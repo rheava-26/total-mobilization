@@ -5655,8 +5655,8 @@ function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one
     const fpal = med === 'w' ? 'he' : pal, fs = (med === 'w' && tier < 1) ? 0 : xfPick(fpal, med, tier, hh);
     if (fs && med !== 'w') {
       const sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xb', x, y, sh: fs, sc, fl, rot: med === 'g' ? Math.max(-.45, Math.min(.45, Math.atan2(groundY(x + R) - groundY(x - R), R * 2))) : 0, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8, fluid: 1 });
-      if (!noSmoke && tier >= 1 && fs.rem.length) { const nr = Math.max(1, Math.round(fs.rem.length * FX_Q * (tier >= 3 ? 1 : .7))), h = xh((x * 5.1) | 0);
-        for (let i = 0; i < nr; i++) { const q = fs.rem[i], hi = xh((h * 4e4 + i * 977) | 0); xremn(x + q.x * sc * fl, y + q.y * sc, R * q.r * .55, hi < .5 ? 0 : 1, fs.T * .55 + delay, 6 + hi * 6, (5 + 5 * hi) * fl * sc, -2 - 3 * hi); } }
+      if (!noSmoke && tier >= 1 && fs.rem.length) { const nr = Math.max(1, Math.round(fs.rem.length * FX_Q * (tier >= 3 ? .6 : .4))), h = xh((x * 5.1) | 0);
+        for (let i = 0; i < nr; i++) { const q = fs.rem[i], hi = xh((h * 4e4 + i * 977) | 0); xremn(x + q.x * sc * fl, y + q.y * sc, R * q.r * .8, hi < .5 ? 0 : 1, fs.T * .55 + delay, 6 + hi * 6, (7 + 6 * hi) * fl * sc, -2 - 3 * hi, fs.rs, fl); } }
       return;
     }
     if (fs && med === 'w') { const bs = xSheet(pal, med, tier, vi % XV[tier], lite, 'b'), sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xs', x, y, sh: fs, sc, fl, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8 }); if (bs) xpush({ k: 'xb', x, y, sh: bs, sc, fl, life: bs.T + delay, ml: bs.T, r: R, cm: bs.ox * sc + 8 }); return; }
@@ -5667,8 +5667,8 @@ function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one
   xpush({ k: 'xb', x, y, sh: bs, sc, fl, life: bs.T + delay, ml: bs.T, r: R, cm });
 }
 /* ===== v4.12 FLUID BAKE — every explosion in the ground/air/water layers is baked from a small Stam "stable fluids" simulation (velocity, smoke density, temperature; semi-Lagrangian advection, Gauss-Seidel pressure projection, buoyancy, vorticity confinement), then CEL-SHADED: temperature posterised into white/yellow/orange/red/deep-red bands, density into soot/charcoal/grey bands with a thin dark rim and top light. The result is a flipbook atlas with the same shape as a v4.11 sheet, so xRenderPart stamps it unchanged. Bakes run in idle time (a ~6ms slice per tick) and until a variant is ready the v4.11 sheets are used, so nothing ever waits. Seeds are deterministic (xrng) — no Math.random. ===== */
-var XF = { sheets: new Map(), px: 0, cap: 28e6, ck: 0, q: [], cur: null, tm: 0, on: true, warm: 0, st: { n: 0, ms: 0, byKey: {}, t0: 0, tEnd: 0 } };
-var XF_TF = [1.2, 2.4, 4.2, 6.5], XF_N = [12, 14, 16, 16], XF_STEPS = [30, 40, 52, 64], XF_W = [40, 56, 64, 80], XF_FS = [2, 2, 2.5, 3];
+var XF = { sheets: new Map(), px: 0, cap: 90e6, ck: 0, q: [], cur: null, tm: 0, on: true, warm: 0, st: { n: 0, ms: 0, byKey: {}, t0: 0, tEnd: 0 } };
+var XF_TF = [1.2, 2.4, 4.2, 6.5], XF_N = [12, 14, 16, 16], XF_STEPS = [30, 40, 52, 64], XF_W = [40, 56, 64, 80], XF_FS = [4, 4, 4, 4];
 function xfCls(pal) { return pal === 'nuke' || pal === 'antimatter' ? 'n' : pal === 'plasma' || pal === 'emp' ? 'e' : 'h'; }
 function xfGeom(cls, med, tier) {   /* domain size in world px (nominal R), grid size, frame scale. Ground domains end exactly on the floor row; air domains are centred on the blast */
   const R = XT[tier].R, n = cls === 'n', e = cls === 'e', ground = med === 'g' || med === 'w'; let rx, up, dn = 0;
@@ -5685,6 +5685,7 @@ function xfCfg(cls, med, tier) {   /* physics per medium: ground = floor + fed c
   if (hi) { c.D0 = .55; c.alpha = .02; c.vr = 1.5; c.cool = .09; c.dis = .02; c.wind = .05; c.fT = 0; }
   if (e) { c.D0 = .4; c.T0 = 1.5; c.alpha = .018; c.cool = .085; c.fT = 0; c.dis = .02; }
   if (n) { c.alpha = .17; c.cool = .033; c.dis = .006; c.r0 = g ? 1.05 : 1.05; c.T0 = 2.3; c.D0 = 1.05; c.vr = 1.0; c.wind = .04; c.vort = 1.35; c.drag = .01; if (g) { c.fT = 16; c.fW = .3; c.fD = .1; c.fH = .22; c.fV = .3; } }
+  if (n && !g && !hi && !wat) c.stem = 14;
   if (wat) { c.r0 = .4; c.T0 = .55; c.D0 = 1.0; c.vr = .55; c.alpha = .03; c.cool = .05; c.wind = .1; c.fT = 12; c.fW = .2; c.fD = .1; c.fH = .05; c.fV = .3; c.fire = false; c.lumps = 3; }
   return c;
 }
@@ -5731,6 +5732,8 @@ function xfStep(s, geo, cfg, dt, k, rng, time) {
   if (cfg.fT && time < cfg.fT) { const cx = (W + 1) * .5, fw = cfg.fW * cpr, fh = (cfg.fHt || .5) * cpr, fade = 1 - time / cfg.fT;
     for (let j = Math.max(1, Math.floor(H - fh)); j <= H; j++) for (let i = Math.max(1, Math.floor(cx - fw * 1.3)); i <= Math.min(W, Math.ceil(cx + fw * 1.3)); i++) { const q = i + S * j, w = Math.max(0, 1 - Math.abs(i - cx) / (fw * 1.3)) * Math.max(0, 1 - (H + .5 - j) / fh) * fade * (.7 + .6 * ((i * 7 + j * 13 + k * 3) % 5) / 4);
       if (w <= 0) continue; d[q] += cfg.fD * w * dt; t[q] += cfg.fH * 2 * w * dt; v[q] -= cfg.fV * w * dt * 1.4; } }
+  if (cfg.stem && time < cfg.stem) { const cx = (W + 1) * .5, cyj = H + .5 - geo.dn / geo.Hd * H, fw = .2 * cpr, fade = 1 - time / cfg.stem;
+    for (let j = Math.max(1, Math.floor(cyj)); j <= H; j++) for (let i = Math.max(1, Math.floor(cx - fw * 1.5)); i <= Math.min(W, Math.ceil(cx + fw * 1.5)); i++) { const q = i + S * j, w = Math.max(0, 1 - Math.abs(i - cx) / (fw * 1.5)) * Math.max(0, 1 - (j - cyj) / (H - cyj + 1)) * fade; if (w <= 0) continue; d[q] += .5 * w * dt; t[q] += .12 * w * dt; v[q] -= 1.6 * w * dt; } }   /* air nuke: a rising stem under the cap */
   /* vorticity confinement — curl, then a force toward the vortex centres so the roll-up stays curly */
   for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) { const w = (v[q + 1] - v[q - 1] - (u[q + S] - u[q - S])) * .5; om[q] = w < 0 ? -w : w; a[q] = w; }
   const ve = cfg.vort * dt * .8;
@@ -5743,8 +5746,11 @@ function xfStep(s, geo, cfg, dt, k, rng, time) {
   xfBnd(s, geo);
 }
 function xfSmooth(x, e0, e1) { x = (x - e0) / (e1 - e0); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+function xfBlur(a, s, o) {   /* 3x3 binomial smooth so the posterised contours come out as smooth curves, not grid stairs */
+  const { W, H, S } = s; o.set(a); for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) o[q] = (a[q] * 4 + (a[q - 1] + a[q + 1] + a[q - S] + a[q + S]) * 2 + a[q - S - 1] + a[q - S + 1] + a[q + S - 1] + a[q + S + 1]) / 16; return o;
+}
 function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one frame: returns the tight alpha bounding box. `out` is an ImageData the size of the frame */
-  const { W, H, S, d, t } = s, Fw = geo.Fw, Fh = geo.Fh, o = out.data, dl = s.dl || (s.dl = new Float32Array(s.N)), ground = geo.ground;
+  const { W, H, S } = s, Fw = geo.Fw, Fh = geo.Fh, o = out.data, d = xfBlur(s.d, s, s.bd || (s.bd = new Float32Array(s.N))), t = xfBlur(s.t, s, s.bt || (s.bt = new Float32Array(s.N))), dl = s.dl || (s.dl = new Float32Array(s.N)), ground = geo.ground;
   for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) dl[q] = d[q] - .85 * (d[q + S] - d[q - S]);   /* top light: a surface that gets denser downward faces up and is lit */
   const sm = P.sm, dk = P.dk, F = P.f, mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
   const SM = [sm, mix(sm, dk, .42), mix(sm, dk, .78), dk], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
@@ -5812,7 +5818,8 @@ function xfRun(job, ms) {   /* advance one bake for up to `ms` of wall time; ret
   const rem = [], { W, H, S, d } = sim, r2 = xrng(991 + job.seed * 31 + job.tier), cand = []; for (let j = 2; j < H; j += 2) for (let i = 2; i < W; i += 2) if (d[i + S * j] > .1) cand.push(i + j * 4096);
   const nr = Math.min(cand.length, [0, 3, 5, 8][job.tier]); for (let q = 0; q < nr; q++) { const c = cand[(r2() * cand.length) | 0], i = c & 4095, j = c >> 12; rem.push({ x: ((i - .5) / W - .5) * geo.Wd, y: (j - .5) / H * geo.Hd - geo.up, r: (.6 + .5 * r2()) });
   }
-  job.ms += performance.now() - t0; const sh = { cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
+  let rs = null; if (job.tier >= 1 && job.cfg.D0 > 0 && rem.length) { try { const fi = n - 2, b1 = job.bb[fi], rc = document.createElement('canvas'); rc.width = Math.max(8, b1[2]); rc.height = Math.max(8, b1[3]); const rx = rc.getContext('2d'); rx.filter = 'blur(2px)'; rx.drawImage(job.cv, (fi % job.cols) * geo.Fw + b1[0], ((fi / job.cols) | 0) * geo.Fh + b1[1], b1[2], b1[3], 0, 0, rc.width, rc.height); rx.filter = 'none'; rx.globalCompositeOperation = 'source-atop'; rx.fillStyle = 'rgba(196,200,208,.55)'; rx.fillRect(0, 0, rc.width, rc.height); rs = rc; } catch (e) {} }
+  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
   XF.st.n++; XF.st.ms += job.ms; XF.st.byKey[job.key] = Math.round(job.ms * 10) / 10; XF.sheets.set(job.key, sh); XF.px += job.cv.width * job.cv.height; xfEvict(sh); return sh;
 }
 function xfEvict(keep) { if (XF.px <= XF.cap) return; const arr = [...XF.sheets.values()].filter(o => o && o !== keep).sort((a, b) => a.t - b.t); for (const o of arr) { if (XF.px <= XF.cap) break; XF.sheets.delete(o.key); XF.px -= o.cv.width * o.cv.height; } }
@@ -5869,13 +5876,13 @@ function xCharPaint(i0, i1, alpha) {   /* soft permanent char band that follows 
 function xrSprite(tone) {
   const key = 'rm' + tone; if (XS[key]) return XS[key]; const cv = document.createElement('canvas'); cv.width = cv.height = 96; const x = cv.getContext('2d'), r = xrng(313 + tone * 17), P = tone ? [[150, 154, 162], [98, 102, 112], [58, 60, 68], [30, 30, 36]] : [[118, 116, 116], [74, 72, 74], [44, 42, 44], [22, 20, 22]];
   const pts = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832 + r(), d = 16 + 10 * r(); pts.push([48 + Math.cos(a) * d, 50 + Math.sin(a) * d * .85, 16 + 9 * r()]); } pts.push([48, 48, 24]);
-  x.fillStyle = 'rgb(' + P[3] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0], q[1], q[2] + 2, 0, 6.2832); x.fill(); }
+  x.filter = 'blur(3px)'; x.fillStyle = 'rgb(' + P[3] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0], q[1], q[2] + 2, 0, 6.2832); x.fill(); }
   x.fillStyle = 'rgb(' + P[2] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0], q[1], q[2], 0, 6.2832); x.fill(); }
   x.fillStyle = 'rgb(' + P[1] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 1, q[1] - q[2] * .22, q[2] * .74, 0, 6.2832); x.fill(); }
   x.fillStyle = 'rgb(' + P[0] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 2, q[1] - q[2] * .45, q[2] * .42, 0, 6.2832); x.fill(); }
-  return XS[key] = cv;
+  x.filter = 'none'; return XS[key] = cv;
 }
-function xremn(x, y, r, tone, delay, dur, vx, vy) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur }); }
+function xremn(x, y, r, tone, delay, dur, vx, vy, spr, fl) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', spr, fl: fl || 1, x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur }); }
 function xwisp(x, gy) { if (G.parts.length > _fxPartCap * .55) return; const h = xh((x * 3.7 + XM.seq++) | 0); xremn(x + (h - .5) * 14, gy - 3, 5 + h * 4, h < .5 ? 0 : 1, 0, 4 + h * 4, (h - .5) * 8 + 6, -9 - h * 6); }
 /* ===== v4.12 FIRESTORM ON THE GROUND (visual only): a burning band that hugs groundY, spreads outward over ~2.5 s, flickers raggedly, throws heavy black smoke and leaves permanent char. Flame tongues are baked once (4 cel-shaded variants) and stamped. ===== */
 function xFlameSpr(v) {
@@ -5886,7 +5893,7 @@ function xFlameSpr(v) {
 function xfireFx(f, dt) {   /* sim hook: smoke and permanent char for one G.fires entry (hash-seeded, no Math.random) */
   if (!f.ml) { f.ml = f.life; xmark(f.x, groundY(f.x), f.r * .55, 6); }
   charAdd(f.x, .06 * dt, f.r * .8);
-  f.sa = (f.sa || 0) + dt * (2.2 + f.r / 60); while (f.sa >= 1) { f.sa -= 1; const h = xh((f.x * 7.7 + (XM.seq++) * 13) | 0), age = f.ml - f.life, rr = f.r * Math.min(1, age / 2.5), wx = f.x + (h - .5) * rr * 1.8; if (G.parts.length < _fxPartCap * .7) xremn(wx, groundY(wx) - 6, 7 + h * 8, 0, 0, 7 + h * 5, (h - .5) * 14 + 8, -16 - h * 12); }
+  f.sa = (f.sa || 0) + dt * (2.2 + f.r / 60); while (f.sa >= 1) { f.sa -= 1; const h = xh((f.x * 7.7 + (XM.seq++) * 13) | 0), age = f.ml - f.life, rr = f.r * Math.min(1, age / 2.5), wx = f.x + (h - .5) * rr * 1.8; if (G.parts.length < _fxPartCap * .7) xremn(wx, groundY(wx) - 6, 12 + h * 12, 0, 0, 7 + h * 5, (h - .5) * 14 + 8, -16 - h * 12); }
 }
 function xFireDraw(f, px, PXm) {   /* render: ground-hugging flame band */
   const ml = f.ml || f.life, age = ml - f.life, grow = Math.min(1, age / 2.5), rr = f.r * (.25 + .75 * grow), fade = Math.min(1, f.life / 1.2), t = animClock * .012, step = 11;
@@ -5944,7 +5951,7 @@ function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kin
     for (let sd = -1; sd <= 1; sd += 2) for (let i = 0; i < N; i++) { const ag = Math.max(0, age - i * .04), dist = R * 3.4 * (1 - Math.exp(-ag * 4.2)) * (1 - i * .03), wx = pt.x + sd * dist, sxp = sx(wx), al = ea * (.62 - i * .035); if (al < .04 || sxp < -60 || sxp > W + 60) continue; const sr = R * (.17 + i * .012) * (.5 + 1.1 * xease(age / .7)), yy = groundY(wx) - sr * .45; c.globalAlpha = al; c.drawImage(spr, sxp - sr, yy - sr, sr * 2, sr * 2); }
     c.globalAlpha = 1; return;
   }
-  if (k === 'xr') { const age = pt.ml - pt.life - pt.d0; if (age < 0 || _dt3) return; const u = age / pt.dur, a = .62 * Math.pow(Math.sin(Math.min(1, u) * 3.1416), .8), r = pt.r * (.7 + .9 * Math.min(1, u)); if (a < .02) return; c.globalAlpha = a; c.drawImage(xrSprite(pt.tone), px - r, pt.y - r, r * 2, r * 2); c.globalAlpha = 1; return; }
+  if (k === 'xr') { const age = pt.ml - pt.life - pt.d0; if (age < 0 || _dt3) return; const u = age / pt.dur, a = (pt.spr ? .4 : .36) * Math.pow(Math.sin(Math.min(1, u) * 3.1416), .8), r = pt.r * (.7 + .9 * Math.min(1, u)); if (a < .02) return; c.globalAlpha = a; if (pt.spr) { const sp = pt.spr, hh = r * 2 * sp.height / sp.width; c.save(); c.translate(px, pt.y); if (pt.fl < 0) c.scale(-1, 1); c.drawImage(sp, -r, -hh * .5, r * 2, hh); c.restore(); } else c.drawImage(xrSprite(pt.tone), px - r, pt.y - r, r * 2, r * 2); c.globalAlpha = 1; return; }
   if (k === 'xscorch') { const a = Math.min(1, pt.life / (pt.ml * .45)) * .6, w = pt.w; c.save(); c.translate(px, pt.y + 1); c.rotate(pt.sl); c.globalAlpha = a; c.drawImage(xSpr('scorch'), -w, -w * .17, w * 2, w * .34); c.restore(); }
 }
 function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and the melt/collapse families) keep the original path; everything else is staged, baked, layer-aware */

@@ -16,7 +16,7 @@ The President asked for "snappy, big on-hit effects, kind of cartoony but not re
 
 I yield the floor, and I turn the volume up.
 
-The Bureau's evidence, in plain terms, runs like this. All sound goes through one flat channel with no direction and no distance, so a Halo dying over the sea sounds exactly like a bunker blown up at your feet. Explosion noise is rebuilt from scratch on every call, which is a hidden cost in big fights. Screen shake keeps only the strongest request, adds random jitter, and reacts the same to a kill far off the screen as to one beside the player. Nothing slows time at all. Big moments arrive as banners and toasts. Music changes only with the phase of the battle, never with the fight itself.
+The Bureau's evidence is plain. All sound goes through one flat channel with no direction and no distance. Screen shake is random, and it reacts the same to a kill far off the screen as to one beside the player. Nothing slows time, and big moments arrive as banners and toasts.
 
 The first of the five bills is The Mix Bus. Its pitch: "Sound is physics, ministers. Light arrives first and the bang arrives later, and the gap is the distance. Give me a stereo panner, a limiter and a voice budget, and the war gets a horizon." Sounds gain a position from left to right and fade with distance, far sounds lose their brightness, and a distant flash arrives before its thump. High-altitude fights sound thin and crackly. The bill caps the number of sounds playing at once at twenty-four and drops the quietest first. The Bureau notes that it is pure addition and touches no unit, cap or price.
 
@@ -30,7 +30,7 @@ The fifth is Legible Mass. Its pitch: "A thousand units is only fun if you can r
 
 The Bureau's hot take is The Warhead Cam. Its opening line: "Fire a strategic strike and the camera leaves your army and rides the warhead." The camera trails the missile through the thin air, time slows to a crawl, and the flash fires near the end. Then the music and the battle bed fall silent for one full second, and the bang arrives late, huge and rolling, because sound travels slower than light. The Bureau's twist is the Hush: "For one second after every big strike, the Roar and the music are cut to nothing." Its player fantasy is one line: "The nuke is not a button. It is a film shot that you directed." The Antimatter Strike gets a science fiction variant, in which the camera pulls away into a white frame, because annihilation blinds sensors. The Bureau asks for a free flavour node on the Directed Energy branch, named Strike Optics, and recommends that it carry no research gate at all.
 
-The Bureau's alliances are simple. It needs the rendering council's blessing on the cached rims, the simulation council's agreement that one time-scale multiplier governs everything, the strike and superweapon councils as partners on the big moments, and the boss and fleet councils for the withdrawal and the flagship. It asks the explosion art board to agree on one shared power scale, so that sound, shake and picture speak the same number. And it promises that every bill ships with a switch.
+The Bureau seeks allies in the rendering council, for the cached rims; the simulation council, for one shared time multiplier; the strike and superweapon councils, for the big moments; and the explosion art board, for one shared power scale. It promises that every bill ships with a switch.
 
 ## Round Two: The Floor Speech
 

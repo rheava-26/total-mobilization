@@ -100,7 +100,7 @@ I prefer Naval's. It gives the fleet a real anti-submarine hunt that grows with 
 ### 4. High Explosive (ARTILLERY-1, ARTILLERY-2)
 **What it does.**
 - Shells and rockets splash 60% of their damage. Thunder (live SPG) splashes 36 px and Tempest (live MLRS) 20 px. Today shells have no blast radius at all.
-- Batteries also fire at a landing craft's predicted impact point while it descends, for half damage.
+- **Registered Targets:** batteries also fire at a landing craft's predicted impact point while it descends, for half damage.
 
 **Votes.** 13. **Inspector.** Clean.
 
@@ -266,7 +266,7 @@ I prefer Naval's. It gives the fleet a real anti-submarine hunt that grows with 
 | 19 | **The Nerve** (DOCKET-2): Fear scales the fleet, with four exits (Attrition, Rout, Orbital Denial, Truce) | It overlaps the Desperation ladder and your "fear makes them invest" idea. Redesign the three together. |
 | 20 | **The Fleet Will Return** (DOCKET-17): a second, stronger fleet after the first withdraws | A good mode, but a mode. Ship it as a scenario option once one invasion feels finished. |
 | 21 | **Standing Plan, Trunk, Power Grid** (DOCKET-5, DOCKET-8, DOCKET-15) | Three large automation layers. The new hotkeys and the stockpile cover the same friction for now. |
-| 22 | **Dead Sky Protocol** (DOCKET-6): EMP, debris and Kessler | It moves into the Desperation sheet as a gambit. |
+| 22 | **Dead Sky Protocol** (DOCKET-6): EMP, debris and Kessler | Its EMP and orbital-burn ideas live on in the Desperation sheet as High-Altitude EMP and Burn the Thermosphere. |
 | 23 | **One Net** (DOCKET-11): synchronised artillery timing | Big and invisible. High Explosive gives artillery its job first. |
 | 24 | The other megaprojects: Orion, Orbital Ring, One City, Blue Belt, Living Continent, Pax Armata, Drowned Capital | Keep them as the Ledger's menu, and pick two after the Aegis ships. |
 

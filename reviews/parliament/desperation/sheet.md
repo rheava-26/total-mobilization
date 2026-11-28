@@ -275,7 +275,7 @@ The Data Center keeps free drone manpower, and now also fully hardens drones in 
 - piloted mass draws Signal Eaters (datalink jammers) and strikes on academies;
 - a mix gets no counter.
 
-**Build:** two lanes. Pass 1 is pilots and doctrines. Pass 2 is EMP, hacking and AI Cores. Wingmen, mesh and the Drone Vault (dormant reserves that launch on a standing trigger) are a HOLD for a third pass.
+**Build:** held for a planning pass with the army cap. When it is planned: pilots and doctrines first, then EMP, hacking and AI Cores; wingmen, mesh and the Drone Vault last.
 
 ---
 

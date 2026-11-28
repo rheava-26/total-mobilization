@@ -16,6 +16,17 @@
 
 All four committee members independently landed on the same skeleton, which is a good sign that it is the right one.
 
+## The President's direction (2026-11-28, after reading this sheet)
+- **Small measures become repeatable in-game actions,** not one-time offers. "Not like, you can only use an EMP once and it never exists again."
+  - The EMP becomes a normal strike that spends a warhead (being built in v4.13).
+  - Reactor Overload and Scorched Earth become building orders.
+- **The big gambits stay YES or NO offers.** That includes contextual late-game ones: "do you want to blow up this factory? Then sure."
+- **Drones and AI** (folds into the held drone-pilots and army-cap planning):
+  - The fleet should be able to mass-EMP and jam your drones. In Ukraine, jamming takes out about 90% of drones.
+  - That pushes you toward autonomous AI drones, which "hide or do their own things".
+  - Thousands of armed autonomous drones over every city raise the risk of an **AI coup**. A coup is a machine-society *transition* with buffs ("holding the entire planet hostage"), not a loss.
+- **One country, not the planet.** Neighbours react to planet-scale gambits: "hey, maybe don't set fire to the entire atmosphere, said the neighbour next door."
+
 ---
 
 ## Part 1: the ladder (SIGN, one build lane)

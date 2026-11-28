@@ -215,7 +215,9 @@ I prefer Naval's. It gives the fleet a real anti-submarine hunt that grows with 
 
 **Votes.** 8. **Inspector.** Clean. Assembly Speed and Shock Posture share one build-time multiplier, so they never stack.
 
-**My call: SIGN, with The Run (MARKET-7) struck.** You asked for ideology research by name. The Run drained 1% of the bank per second, which is the death spiral you ruled out. This choice is also what locks some Desperation measures (see the Desperation sheet).
+**President's ruling (Nov 28): REDESIGN.** Market and Command is a whole system in the style of Victoria 3, not a button at the start. Market auto-builds with your IC: you are influence-rich, mostly on conventional doctrine (energy, plasma, fusion), with little fear. Command is IC-rich and influence-poor, and every decision is yours, with the fear factor and the dangerous doctrines. It links to the banked TM2 society memo. The Run (MARKET-7) stays struck.
+
+~~My call: SIGN, with The Run struck.~~ You asked for ideology research by name. The Run drained 1% of the bank per second, which is the death spiral you ruled out. This choice is also what locks some Desperation measures (see the Desperation sheet).
 
 ### 15. The Regime: the events engine (BOOK-5, STREET-5, Crossbench)
 **What it does.**

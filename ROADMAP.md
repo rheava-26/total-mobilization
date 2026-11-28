@@ -483,6 +483,18 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**✍ SIGNED by the President (2026-11-28, in the doc https://claude.ai/artifact/Cn6YCkJ2CDeR6JNRLKXcxU).**
+- **Second Docket:**
+  - SIGN: 1 National Arsenal, 4 High Explosive, 6 Fleet Reads You, 7 Drop Forecast, 8 Undercut, 9 Sea Floor, 10 Deep Works, 11 Megaproject Ledger, 12 Aegis of Earth, 13 Long Gun (upkeep from income, per standing rule), 16 Civil Defence, 17 The Line, 18 Salvage.
+  - SIGN AMENDED (Speaker's amendments stand): 2 Thermal Field + the shield matrix, 3 The Walls + Aurora, 5 Alarm Panel (+ what the fleet bought), 15 Regime events (= Desperation host).
+  - VETO: 14 Market/Command start button (it becomes a SYSTEM; see the ruling), 25 Sky Dock floor, 26 one-time ally fee, 27 The Run.
+  - HOLD: 19–24 (Nerve, Fleet Will Return, Plan/Trunk/Grid, Dead Sky, One Net, other megaprojects).
+- **Desperation:**
+  - SIGN: L1 Dread + offers, L2 Total War, L3 Stability Armour, L4 strikes off stability, 1 Reactor Overload, 2 Scorched Earth, 3 Conscription, 4 Deadman Charge, 5 Smog Veil, 6 HA-EMP (now the v4.13 player EMP strike), 9 Compliance Field, 11 The Drowning, 13 Grey Goo, V verdict screens + WHAT YOU BECAME.
+  - HOLD: 7 Charter/Lights Out (waits on the Market/Command system), 8 Arm the Population, 10 Spinning Ring, 12 Burn the Thermosphere, 14 Quiet Air, 15 Ignite the Atmosphere, D1/D2 drone pilots.
+  - Comment ruling: **Total War = all three levers at once, below 30% stability** (sheet and doc updated). The fizzle-odds and drone 0.7 questions are unanswered.
+- **Build order after v4.13:** the wave-one docket (Thermal Field + Matrix → The Walls → HE → Alarm Panel → Fleet Reads You → Drop Forecast → Undercut), then the Desperation ladder + signed gambits.
+
 **🔨 IN FLIGHT: v4.12.1 PHOTOSENSITIVITY MODE, then v4.13 FIRST SIGHT (designer, 2026-11-28 late).** Plan: `/root/.claude/plans/lazy-hugging-neumann.md`. **Designer, verbatim gist:**
 - **Photosensitivity:** "I really do not want someone who's photosensitive to click the photosensitivity button and then it just does nothing… if I just lied, it would be fucked up." They want a real mode now, plus an obnoxious full-screen launch warning. Answered: every launch until opted out, plus a title-screen line.
   - The audit found that `applySafeMode` only flips 4 toggles. Beams, additive particles, shield flashes, CSS pulses and the overlays ignore it.

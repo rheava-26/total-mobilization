@@ -57,13 +57,11 @@ A new meter, 0 to 100, separate from the fleet's Fear.
 - **The engine.** It runs on the dormant event engine. Flipping it on serves both this and the Regime events in docket package 15.
 
 ### 1.3 Total War replaces capitulation
-Today, stability at zero freezes production and a share of your army mutinies. That goes. Below 40 stability, Total War rises smoothly to full strength at 0.
+Today, stability at zero freezes production and a share of your army mutinies. That goes. **Below 30 stability** (the President's ruling), Total War rises smoothly to full strength at 0, with **all three levers at once** (the President's ruling):
 
-The first time it starts, you make **one standing choice** for how the state squeezes. You can change it later.
-
-| Mode | What it does at full strength |
+| Lever | At full strength |
 |---|---|
-| **Overtime** (default) | Units build 2.5× faster at up to 10× the IC. Your stockpile buys the end game. |
+| **Overtime** | Units build 2.5× faster at up to 10× the IC. Your stockpile buys the end game. |
 | **The Levy** | Units need 70% less manpower. The people are already in the factories. |
 | **Requisition** | Units can be paid partly in influence, and influence income rises 1.5×. |
 

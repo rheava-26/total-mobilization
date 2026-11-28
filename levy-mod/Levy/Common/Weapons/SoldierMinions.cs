@@ -699,6 +699,20 @@ namespace Levy.Common.Weapons
 		/// </summary>
 		private static readonly Dictionary<string, float> CastFarNames = new() { ["InfectedRemote"] = 14f * 16f };
 		internal static float CastFarPx(Item weapon) => weapon?.ModItem != null && weapon.ModItem.Mod.Name == "CalamityMod" && CastFarNames.TryGetValue(weapon.ModItem.Name, out float px) ? px : 0f;
+		/// <summary>Switch (env LEVY_SUMMONAIM=0): casts leave straight up as before, for the A/B.</summary>
+		private static readonly bool CastAimUp = Environment.GetEnvironmentVariable("LEVY_SUMMONAIM") == "0";
+		/// <summary>
+		/// The velocity a staff's Shoot is handed: a player's points from her to her cursor at shootSpeed, so a staff that throws its shot (the Midnight Sun Beacon, the Dormant Brimseeker) throws it at the enemy. A levy's cast
+		/// used to leave straight up, so those shots rose over him and made their minions 24 tiles from the enemy. A cast at the soldier's own spot keeps the upward velocity.
+		/// </summary>
+		private static Vector2 CastVelocity(SoldierNPC s, Item weapon, Vector2 at)
+		{
+			float sp = Math.Max(1f, weapon.shootSpeed);
+			Vector2 d = at - s.NPC.Center;
+			if (CastAimUp || d.LengthSquared() < 16f * 16f) return new Vector2(0f, -sp);
+			d.Normalize();
+			return d * sp;
+		}
 		private static List<Projectile> RunShoot(SoldierNPC s, Item weapon, int damage, out bool threw)
 		{
 			// a self-ending cast (a bomber, a fist, a field: see SoldierNPC.TransientStaff) is aimed where a player aims it, at the enemy he fights; a minion that stays is cast beside the soldier. Casting every modded staff at the
@@ -739,7 +753,7 @@ namespace Levy.Common.Weapons
 			{
 				if (saved != Slot) { _trueMyPlayer = saved; _faked = true; }
 				using (new AltPolicies.AimScope(d, at))
-					made = HeldWeapons.ShootHooks(s, weapon, new Vector2(0f, -Math.Max(1f, weapon.shootSpeed)), damage, Slot, false, HeldCast(s, weapon, damage), out threw);
+					made = HeldWeapons.ShootHooks(s, weapon, CastVelocity(s, weapon, at), damage, Slot, false, HeldCast(s, weapon, damage), out threw);
 			}
 			finally
 			{

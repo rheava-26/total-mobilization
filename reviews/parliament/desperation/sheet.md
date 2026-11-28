@@ -237,7 +237,7 @@ Real physics comes first. **SCI-FI** marks where it ends.
 
 ---
 
-## Part 3: the Drone Pilots fix (SIGN, two build lanes)
+## Part 3: the Drone Pilots fix (HOLD: the President wants a proper planning pass first, together with abolishing the army cap)
 
 **The evidence (the Wing Commander's, from the code):**
 - The Data Center makes every drone cost **zero manpower**.
@@ -296,7 +296,6 @@ The refusals are listed too, so the player who said no fifty times learns what w
 
 ## Build order I recommend
 1. **Ladder lane:** Dread, the offer engine, Total War, Stability Armour, strikes off stability. Then Tier 1 and 2 gambits 1 to 8.
-2. **Drone lane A:** pilots and doctrines. **Drone lane B:** EMP, hacking and AI Cores.
-3. **Tier 3 and 4 lane:** the Ring, the Drowning, the Thermosphere, Goo, the Quiet Air, Ignition, and the verdict screens and WHAT YOU BECAME.
+2. **Tier 3 and 4 lane:** the Ring, the Drowning, the Thermosphere, Goo, the Quiet Air, Ignition, and the verdict screens and WHAT YOU BECAME.
 
-All of it waits on v4.12 shipping first.
+All of it waits on v4.12 shipping first. Drone pilots and training wait for their own planning pass with the army cap.

@@ -8410,7 +8410,12 @@ function tickLaunchers(dt) {
     if (m.conv + m.nuke < mm) {   /* reload one round per d.reloadT seconds from the national stockpile */
       s.reloadAcc = (s.reloadAcc || 0) + dt;
       if (s.reloadAcc >= (s.d.reloadT || 2)) { const want = siteWant(s, st); if (want && st[want] >= 1) { st[want] -= 1; m[want] += 1; s.reloadAcc = 0; } else s.reloadAcc = s.d.reloadT || 2; }
-    } else s.reloadAcc = 0;
+    } else {
+      s.reloadAcc = 0;
+      /* a magazine already full of ordinary rounds still takes a warhead once one is stockpiled: one round goes back to stock and the warhead replaces it */
+      const wn = s.autoStrike ? (STRAT[s.autoStrike] && STRAT[s.autoStrike].mun === 'nuke') : mm >= 2;
+      if (wn && m.nuke < 1 && m.conv > 0 && st.nuke >= 1) { m.conv -= 1; st.conv += 1; st.nuke -= 1; m.nuke += 1; }
+    }
   }
   tickAutoStrikes(sites);
 }

@@ -5679,12 +5679,12 @@ function xfGeom(cls, med, tier) {   /* domain size in world px (nominal R), grid
 }
 function xfCfg(cls, med, tier) {   /* physics per medium: ground = floor + fed column, low air = open sphere, high air = thin and quick, water = warm steam; n = superweapon (strong buoyancy -> rolling toroidal cap), e = energy (little smoke) */
   const n = cls === 'n', e = cls === 'e', hi = med === 'h', wat = med === 'w', g = med === 'g';
-  const c = { steps: XF_STEPS[tier], ts: 56, alpha: .05, beta: .012, cool: .06, drag: .004, wind: .15, vort: 1.1, dis: .01, r0: .62, T0: 1.7, D0: 1.15, vr: 1.0, fT: 0, fW: .22, fD: .12, fH: .12, fV: .25, lumps: 4, fire: true, ofs: .18 };
-  if (g) { c.r0 = .9; c.vr = 2.2; c.fT = 30; c.fW = .24; c.fD = .6; c.fH = .03; c.fV = [1.5, 2, 2.6, 3][tier]; c.fHt = .7; c.alpha = .08; c.beta = [-.04, -.05, -.07, -.075][tier]; c.wind = .22; c.D0 = 1.0; c.cool = .05; if (tier === 0) c.fT = 8; }
+  const c = { steps: XF_STEPS[tier], ts: 56, alpha: .05, beta: .012, cool: .06, drag: .004, wind: .15, vort: 2.6, dis: .01, r0: .62, T0: 1.7, D0: 1.15, vr: 1.0, fT: 0, fW: .22, fD: .12, fH: .12, fV: .25, lumps: 4, fire: true, ofs: .18 };
+  if (g) { c.vort = 1.5; c.r0 = .9; c.vr = 2.2; c.fT = 30; c.fW = .24; c.fD = .6; c.fH = .03; c.fV = [1.5, 2, 2.6, 3][tier]; c.fHt = .7; c.alpha = .08; c.beta = [-.04, -.05, -.07, -.075][tier]; c.wind = .22; c.D0 = 1.0; c.cool = .05; if (tier === 0) c.fT = 8; }
   else if (!wat) { c.r0 = .95; c.vr = 1.6; c.alpha = .04; c.wind = .07; }
   if (hi) { c.D0 = .55; c.alpha = .02; c.vr = 1.5; c.cool = .09; c.dis = .02; c.wind = .05; c.fT = 0; }
   if (e) { c.D0 = .4; c.T0 = 1.5; c.alpha = .018; c.cool = .085; c.fT = 0; c.dis = .02; }
-  if (n) { c.alpha = .17; c.cool = .033; c.dis = .006; c.r0 = g ? 1.05 : 1.05; c.T0 = 2.3; c.D0 = 1.05; c.vr = 1.0; c.wind = .04; c.vort = 1.35; c.drag = .01; if (g) { c.fT = 16; c.fW = .3; c.fD = .1; c.fH = .22; c.fV = .3; } }
+  if (n) { c.alpha = .17; c.cool = .033; c.dis = .006; c.r0 = g ? 1.05 : 1.05; c.T0 = 2.3; c.D0 = 1.05; c.vr = 1.0; c.wind = .04; c.vort = 3; c.drag = .01; if (g) { c.fT = 16; c.fW = .3; c.fD = .1; c.fH = .22; c.fV = .3; } }
   if (n && !g && !hi && !wat) c.stem = 14;
   if (wat) { c.r0 = .4; c.T0 = .55; c.D0 = 1.0; c.vr = .55; c.alpha = .03; c.cool = .05; c.wind = .1; c.fT = 12; c.fW = .2; c.fD = .1; c.fH = .05; c.fV = .3; c.fire = false; c.lumps = 3; }
   return c;
@@ -5714,12 +5714,12 @@ function xfAdv(dst, src, u, v, dt, s) {
 }
 function xfSources(s, geo, cfg, rng) {   /* the blast itself: a lumpy hot, smoky, outward-moving ball (hemisphere on the floor), seeded */
   const { W, H, S, u, v, d, t } = s, cpr = geo.cpr, r0 = cfg.r0 * cpr, cx = (W + 1) * .5, cy = geo.ground ? H + .5 - cfg.ofs * cpr : H + .5 - geo.dn / geo.Hd * H;
-  const lumps = [{ x: 0, y: 0, r: 1, w: 1 }]; for (let i = 0; i < cfg.lumps; i++) { const a = rng() * 6.2832, dd = .25 + .4 * rng(); lumps.push({ x: Math.cos(a) * dd * r0, y: geo.ground ? -Math.abs(Math.sin(a)) * dd * r0 : Math.sin(a) * dd * r0, r: .55 + .3 * rng(), w: .75 + .25 * rng() }); }
+  const lumps = [{ x: 0, y: 0, r: 1, w: 1 }]; const job_seed = (rng() * 1e6) | 0; for (let i = 0, nl = cfg.lumps + 1 + ((rng() * 2) | 0); i < nl; i++) { const a = rng() * 6.2832, dd = .3 + .45 * rng(); lumps.push({ x: Math.cos(a) * dd * r0, y: geo.ground ? -Math.abs(Math.sin(a)) * dd * r0 : Math.sin(a) * dd * r0, r: .55 + .3 * rng(), w: .75 + .25 * rng() }); }
   for (const L of lumps) {
     const lx = cx + L.x, ly = cy + L.y, rr = r0 * L.r, R2 = rr * 1.25;
     for (let j = Math.max(1, Math.floor(ly - R2)); j <= Math.min(H, Math.ceil(ly + R2)); j++) for (let i = Math.max(1, Math.floor(lx - R2)); i <= Math.min(W, Math.ceil(lx + R2)); i++) {
       const dx = i - lx, dy = j - ly, dd = Math.sqrt(dx * dx + dy * dy), w = 1 - dd / R2; if (w <= 0) continue; const k = i + S * j, ww = Math.sqrt(w) * L.w, ox = i - cx, oy = j - cy, od = Math.sqrt(ox * ox + oy * oy) + .6;
-      if (ww * cfg.T0 > t[k]) t[k] = ww * cfg.T0; if (ww * cfg.D0 > d[k]) d[k] = ww * cfg.D0; u[k] += cfg.vr * ww * ox / od * .5; v[k] += cfg.vr * ww * oy / od * .5;
+      const nz = .5 + 1.0 * xh(i * 73 + j * 151 + job_seed), tn = ww * cfg.T0 * nz; if (tn > t[k]) t[k] = tn; if (ww * cfg.D0 > d[k]) d[k] = ww * cfg.D0; u[k] += cfg.vr * ww * ox / od * .5 + (xh(i * 31 + j * 97 + job_seed + 5) - .5) * cfg.vr * (geo.ground ? .3 : .9) * ww; v[k] += cfg.vr * ww * oy / od * .5 + (xh(i * 57 + j * 13 + job_seed + 9) - .5) * cfg.vr * (geo.ground ? .3 : .9) * ww;
     }
   }
 }
@@ -5753,7 +5753,7 @@ function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one fra
   const { W, H, S } = s, Fw = geo.Fw, Fh = geo.Fh, o = out.data, d = xfBlur(s.d, s, s.bd || (s.bd = new Float32Array(s.N))), t = xfBlur(s.t, s, s.bt || (s.bt = new Float32Array(s.N))), dl = s.dl || (s.dl = new Float32Array(s.N)), ground = geo.ground;
   for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) dl[q] = d[q] - .85 * (d[q + S] - d[q - S]);   /* top light: a surface that gets denser downward faces up and is lit */
   const sm = P.sm, dk = P.dk, F = P.f, mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
-  const SM = [sm, mix(sm, dk, .42), mix(sm, dk, .78), dk], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
+  const SM = [sm, mix(sm, dk, .45), mix(sm, dk, .82)], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
   const xi = new Int32Array(Fw), xf = new Float32Array(Fw); for (let px = 0; px < Fw; px++) { const x = (px + .5) / Fw * W + .5, i0 = Math.min(W, x | 0); xi[px] = i0; xf[px] = x - i0; }
   let bx0 = Fw, by0 = Fh, bx1 = -1, by1 = -1;
   for (let py = 0; py < Fh; py++) {
@@ -5762,14 +5762,14 @@ function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one fra
       const q = xi[px] + ro, fx = xf[px], w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
       const dd = (d[q] * w00 + d[q + 1] * w10 + d[q + S] * w01 + d[q + S + 1] * w11), tt = (t[q] * w00 + t[q + 1] * w10 + t[q + S] * w01 + t[q + S + 1] * w11), o4 = (py * Fw + px) * 4;
       let r = 0, g = 0, bl = 0, al = 0;
-      if (dd > .045) {
-        const ll = dl[q] * w00 + dl[q + 1] * w10 + dl[q + S] * w01 + dl[q + S + 1] * w11; let col = ll < .2 ? SM[0] : ll < .45 ? SM[1] : ll < .8 ? SM[2] : SM[3];
-        if (dd < .105) col = dk; if (dw > 0 && dd > .105) { const k = dw * (ll < .56 ? .6 : .9); col = [col[0] + (dirt[0] * .7 - col[0]) * k, col[1] + (dirt[1] * .7 - col[1]) * k, col[2] + (dirt[2] * .7 - col[2]) * k]; }
+      if (dd > .03) {
+        const ll = dl[q] * w00 + dl[q + 1] * w10 + dl[q + S] * w01 + dl[q + S + 1] * w11; let col = ll < .22 ? SM[0] : ll < .6 ? SM[1] : SM[2];
+        if (dd < .105 && tt > .06) col = dk; if (dw > 0 && dd > .105) { const k = dw * (ll < .56 ? .6 : .9); col = [col[0] + (dirt[0] * .7 - col[0]) * k, col[1] + (dirt[1] * .7 - col[1]) * k, col[2] + (dirt[2] * .7 - col[2]) * k]; }
         if (fireOn && tt > .12 && tt < .22) col = mix(col, F[0], .65 * xfSmooth(tt, .12, .22));
-        r = col[0]; g = col[1]; bl = col[2]; al = xfSmooth(dd, .045, .075) * (dd > 1.1 ? 1 : .97);
+        r = col[0]; g = col[1]; bl = col[2]; al = xfSmooth(dd, .03, .17) * (dd > 1.1 ? 1 : .96);
       }
       if (fireOn && tt > .2) {
-        const fa = xfSmooth(tt, .2, .235); const fc = tt < .36 ? F[0] : tt < .56 ? F[1] : tt < .8 ? F[2] : tt < 1.05 ? F[3] : F[4];
+        const fa = xfSmooth(tt, .2, .235); const fc = tt < .36 ? F[0] : tt < .56 ? F[1] : tt < .85 ? F[2] : tt < 1.3 ? F[3] : F[4];
         if (fa > al * .98 || fa > .5) { r = r + (fc[0] - r) * fa; g = g + (fc[1] - g) * fa; bl = bl + (fc[2] - bl) * fa; al = Math.max(al, fa); }
       }
       if (al > .0) { al *= fade; if (al > .02) { o[o4] = r; o[o4 + 1] = g; o[o4 + 2] = bl; o[o4 + 3] = al * 255; if (al > .024) { if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } continue; } }
@@ -5890,10 +5890,13 @@ function xFlameSpr(v) {
   for (let b = 0; b < 5; b++) { const k = 1 - b * .2, w = 15 * k + (b ? 0 : 2), h = 74 * (1 - b * .17), tx = 20 + lean * k; x.fillStyle = cols[b]; x.beginPath(); x.moveTo(20 - w, 79); x.bezierCurveTo(20 - w * 1.1, 79 - h * .45, 20 - w * .25 + lean * .4 * k, 79 - h * .7, tx, 79 - h); x.bezierCurveTo(20 + w * .3 + lean * .3 * k, 79 - h * .65, 20 + w * 1.1, 79 - h * .4, 20 + w, 79); x.closePath(); x.fill(); }
   return XS[key] = cv;
 }
+function xRemSpr(h) {   /* a sim-derived smoke sprite from any finished sheet, or 0 */
+  let n = 0, pick = 0; for (const sh of XF.sheets.values()) if (sh.rs) { n++; if (h * 997 % 1 < 1 / n || !pick) pick = sh.rs; } return pick;
+}
 function xfireFx(f, dt) {   /* sim hook: smoke and permanent char for one G.fires entry (hash-seeded, no Math.random) */
   if (!f.ml) { f.ml = f.life; xmark(f.x, groundY(f.x), f.r * .55, 6); }
   charAdd(f.x, .06 * dt, f.r * .8);
-  f.sa = (f.sa || 0) + dt * (2.2 + f.r / 60); while (f.sa >= 1) { f.sa -= 1; const h = xh((f.x * 7.7 + (XM.seq++) * 13) | 0), age = f.ml - f.life, rr = f.r * Math.min(1, age / 2.5), wx = f.x + (h - .5) * rr * 1.8; if (G.parts.length < _fxPartCap * .7) xremn(wx, groundY(wx) - 6, 12 + h * 12, 0, 0, 7 + h * 5, (h - .5) * 14 + 8, -16 - h * 12); }
+  f.sa = (f.sa || 0) + dt * (2.2 + f.r / 60); while (f.sa >= 1) { f.sa -= 1; const h = xh((f.x * 7.7 + (XM.seq++) * 13) | 0), age = f.ml - f.life, rr = f.r * Math.min(1, age / 2.5), wx = f.x + (h - .5) * rr * 1.8; if (G.parts.length < _fxPartCap * .7) xremn(wx, groundY(wx) - 6, 26 + h * 22, 0, 0, 7 + h * 5, (h - .5) * 14 + 8, -16 - h * 12, xRemSpr(h), h < .5 ? 1 : -1); }
 }
 function xFireDraw(f, px, PXm) {   /* render: ground-hugging flame band */
   const ml = f.ml || f.life, age = ml - f.life, grow = Math.min(1, age / 2.5), rr = f.r * (.25 + .75 * grow), fade = Math.min(1, f.life / 1.2), t = animClock * .012, step = 11;

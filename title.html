@@ -5010,7 +5010,7 @@ function rearmAircraft(u, d, spd, dt) {   // fly home, land on a carrier deck / 
 }
 function airTargetsList() { GRID_A.sync(); return AIR_LIST.length ? AIR_LIST : FR_LIST; }
 function airOnlyList() { GRID_A.sync(); return AIR_LIST; }   /* v4.5 P shared list; original note: STRICT air/space-only target list — unlike airTargetsList() this does NOT fall back to ground targets, for weapons that must engage air-only (e.g. a boss's dedicated AA gun) */
-function flakHit(t, dmg) { t.hp -= dmg; spark(t.x, t.y, 3); G.parts.push({ k: 'flash', x: t.x, y: t.y, r: 5, life: .08 }); }   // point-defense flak vs a falling lance — instant, so fast lances CAN be shot down
+function flakHit(t, dmg) { kfStamp(t, 'flak'); t.hp -= dmg; spark(t.x, t.y, 3); G.parts.push({ k: 'flash', x: t.x, y: t.y, r: 5, life: .08 }); }   // point-defense flak vs a falling lance — instant, so fast lances CAN be shot down
 function incomingList() { const a = []; for (const p of G.proj) if (p.interceptable && p.life > 0) a.push(p); return a; }   // orbital lances the player can shoot down
 const INC_ARR = [];
 function interceptableProjList() { const a = INC_ARR; a.length = 0; for (const p of G.proj) if ((p.interceptable || p.pdable) && p.life > 0) a.push(p); return a; }   // everything acquireIncoming is allowed to pick — busters/rods/decoys (interceptable) PLUS plain enemy homing missiles (pdable-only, no .interceptable) — snapshotted ONCE per tick into G._incoming so every pd-capable shooter's acquireIncoming call scans a handful of entries instead of all of G.proj. Deliberately WIDER than incomingList() (which stays interceptable-only for its own callers, e.g. homing-missile retargeting) — see the "pdable rounds aren't in incList" comment on the AMI hit-to-kill path
@@ -5325,9 +5325,9 @@ function ferryEmergencyDrop(u) {   // ROBUSTNESS — called from EVERY unit-deat
 // shooters never touch this, so hostile ordnance keeps flying with ceilY:undefined — unrestricted, exactly as
 // before this pass. CEIL_FADE_PX is how many pixels of climb PAST the ceiling a round gets before it's fully spent
 // — a short "running out of atmosphere" grace band, not an instant wall (see updProj's ceiling handling).
-const FIRE_CTX = { ceilY: undefined, am: false };
+const FIRE_CTX = { ceilY: undefined, am: false, psi: false };
 const CEIL_FADE_PX = 120;
-function fireCeil(c, sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin) { FIRE_CTX.ceilY = c ? c * worldH() : undefined; fire(sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin); FIRE_CTX.ceilY = undefined; FIRE_CTX.am = false; }   // every player call site's fire(...) call — c is a weaponCeil() FRACTION (0/falsy = unlimited); wraps the set/call/reset so a call site can never forget to clear FIRE_CTX back out. PERF: forwards positionally (not `...args`) — this is a hot path (every gun, every frame), and rest/spread here measurably cost more than direct parameter passing
+function fireCeil(c, sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin) { FIRE_CTX.ceilY = c ? c * worldH() : undefined; fire(sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin); FIRE_CTX.ceilY = undefined; FIRE_CTX.am = false; FIRE_CTX.psi = false; }   // every player call site's fire(...) call — c is a weaponCeil() FRACTION (0/falsy = unlimited); wraps the set/call/reset so a call site can never forget to clear FIRE_CTX back out. PERF: forwards positionally (not `...args`) — this is a hot path (every gun, every frame), and rest/spread here measurably cost more than direct parameter passing
 /* RECOIL (v4.10, cosmetic only — never read by the sim): heavy-gun fire sites stamp o.kickT = G.time; the renderer eases the stamped sprite back along the barrel over KICK_T seconds of game time */
 const KICK_T = .11, KICK_W = { shell: 1, rail: 1, rod: 1, plasarc: 1 };
 function kickK(o, s) { const t = G.time - o.kickT; if (!(t >= 0 && t < KICK_T)) return 0; const f = 1 - t / KICK_T; return Math.min(3, 1 + s * .3) * f * f; }
@@ -5443,8 +5443,8 @@ function ptSeg(px, py, x1, y1, x2, y2) {   // shortest distance from a point to 
   let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
-function beamHit(x1, y1, x2, y2, dmg, fr, ceilY, fam) { for (const t of (fr ? G.enemies.concat(incomingList()) : friendliesList())) { if (ceilY != null && t.y < ceilY) continue; if (ptSeg(t.x, t.y, x1, y1, x2, y2) < (t.s || t.r || 16) + 8) { t.killBy = 'beam'; const fade = Math.max(.5, 1 - Math.max(0, (TROPO_Y() - t.y) / TROPO_Y()) * .5); hurt(t, dmg * fade); beamImp(t, x1, y1, x2, y2, dmg * fade, fam || 'laser'); } } }   // a laser loses bite the higher it has to reach. ceilY (v4.3, read from FIRE_CTX.ceilY at the fire() call site) is a hard cutoff, not a fade — a beam is instant/hitscan, nothing to climb through and run out of energy over
-function particleHit(x1, y1, x2, y2, dmg, fr) { for (const t of (fr ? G.enemies.concat(incomingList()) : friendliesList())) { if (fr && t.reentry) continue; if (ptSeg(t.x, t.y, x1, y1, x2, y2) < (t.s || t.r || 16) + 8) { t.killBy = 'particle'; t.killX = x1; t.killY = y1; hurt(t, dmg); spark(t.x, t.y, 3); beamImp(t, x1, y1, x2, y2, dmg, 'rail'); } } }   // PARTICLE CANNON — true hitscan: resolves instantly along the beam, punches through EVERYTHING on the line (no falloff at altitude — that's the whole point of it), no flight time to whiff a fast mover
+function beamHit(x1, y1, x2, y2, dmg, fr, ceilY, fam) { for (const t of (fr ? G.enemies.concat(incomingList()) : friendliesList())) { if (ceilY != null && t.y < ceilY) continue; if (ptSeg(t.x, t.y, x1, y1, x2, y2) < (t.s || t.r || 16) + 8) { t.killBy = 'beam'; kfStamp(t, fam === 'plasma' && FIRE_CTX.psi ? 'psi' : (fam || 'laser'), x1, y1); const fade = Math.max(.5, 1 - Math.max(0, (TROPO_Y() - t.y) / TROPO_Y()) * .5); hurt(t, dmg * fade); beamImp(t, x1, y1, x2, y2, dmg * fade, fam || 'laser'); } } }   // a laser loses bite the higher it has to reach. ceilY (v4.3, read from FIRE_CTX.ceilY at the fire() call site) is a hard cutoff, not a fade — a beam is instant/hitscan, nothing to climb through and run out of energy over
+function particleHit(x1, y1, x2, y2, dmg, fr) { for (const t of (fr ? G.enemies.concat(incomingList()) : friendliesList())) { if (fr && t.reentry) continue; if (ptSeg(t.x, t.y, x1, y1, x2, y2) < (t.s || t.r || 16) + 8) { t.killBy = 'particle'; t.killX = x1; t.killY = y1; kfStamp(t, 'rail', x1, y1); hurt(t, dmg); spark(t.x, t.y, 3); beamImp(t, x1, y1, x2, y2, dmg, 'rail'); } } }   // PARTICLE CANNON — true hitscan: resolves instantly along the beam, punches through EVERYTHING on the line (no falloff at altitude — that's the whole point of it), no flight time to whiff a fast mover
 function friendliesList() { GRID_F.sync(); return FR_LIST; }   /* v4.5 P — one shared per-phase list (cached building/district wrappers), see refreshFriendlies; read-only for every caller */
 function gridOfList(list) { return list === G.enemies ? GRID_E : list === FR_LIST ? GRID_F : list === AIR_LIST ? GRID_A : list === G.proj ? GRID_P : null; }
 function near(x, y, list, range, ceilY) { if (list === EL_MARK) return GRID_E.nearest(x, y, range, ceilY, true); if (list === HL_MARK || list === HM_MARK) { const cy = list === HM_MARK ? Math.max(MESO_TOP(), ceilY == null ? -1e9 : ceilY) : ceilY; let b = GRID_E.nearest(x, y, range, cy), bd = b ? (b.x - x) ** 2 + (b.y - y) ** 2 : range * range; for (const t of _incNow) { if (cy != null && t.y < cy) continue; const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < bd) { bd = d; b = t; } } return b; } const g = gridOfList(list); if (g) return g.nearest(x, y, range, ceilY); let b = null, bd = range * range; for (const t of list) { if (ceilY != null && t.y < ceilY) continue; const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < bd) { bd = d; b = t; } } return b; }   // optional ceilY (v4.3) — when given, never picks a candidate above it (world-pixel Y, top-down); every existing caller omits it and is unaffected
@@ -7974,6 +7974,147 @@ function annihilate(x, y, s, big, heavy) {
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = 40 + Math.random() * 90; G.parts.push({ k: 'plasma', x: x + Math.cos(a) * s * 2.4, y: y + Math.sin(a) * s * 2.4, vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp, r: 1.5 + Math.random() * 2.4, life: .18 + Math.random() * .16 }); }   // IMPLOSION — motes sucked INWARD, the opposite of a blast
   for (let i = 0; i < (big ? 6 : 3); i++) { const a = Math.random() * 6.28, sp = 60 + Math.random() * 120; G.parts.push({ k: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.2, life: .2 }); }   // a handful of stray white-hot embers — that's ALL that's left
 }
+/* ===== DEATH BY WEAPON (v4.13) — render only. A big hull (s>=5) or boss that dies to a recognisable weapon gets a staged, weapon-shaped death: a 'dfx' director that owns the hull pieces. The classic death still runs untouched (same sim RNG, same shrapnel); only its chunk/wreck particles are hidden. All director randomness is the private cosmetic stream (fxQ), never the sim's. ===== */
+const _KF = new WeakMap(); let _AF = null;   /* _KF: last weapon family to hit a target (killBy stays as-is, so no sim code sees a change); _AF: family tag areaDamage stamps (nuke) */
+function kfStamp(t, fam, ox, oy) { _KF.set(t, { by: t.killBy, fam, f: G.frameCount, ox, oy }); }
+const DFX_BY = { amslug: 'am', antimatter: 'am', amlance: 'am', plasball: 'plasma', plasarc: 'plasma', plasmasnipe: 'plasma', rod: 'kin', krod: 'kin', rail: 'kin', particle: 'kin', missile: 'he', rocket: 'he', aegismsl: 'he', microrkt: 'he', mirv: 'he', micromis: 'he', bomb: 'he', shell: 'he', he: 'he', buster: 'he', fbomb: 'he', bomblet: 'he', subbomb: 'he' };
+const DFX_FAM = { am: 'am', plasma: 'plasma', laser: 'laser', psi: 'psi', rail: 'kin', nuke: 'nuke', flak: 'flak' };
+function deathPlan(e) {   /* which staged death (or null = keep the classic one) this kill earns */
+  if (!(e.s >= 5) && !e.boss) return null;
+  const k = _KF.get(e); let f = null;
+  if (k && k.by === e.killBy && G.frameCount - k.f <= 24) f = DFX_FAM[k.fam] || null;
+  if (!f) f = DFX_BY[e.killBy] || null;
+  return f;
+}
+const DFX_ST = { am: 'antimatter', plasma: 'plasma', laser: 'fire', kin: 'kinetic', he: 'he', flak: 'he', psi: 'he', nuke: 'he' };
+function _dfxPh() { return typeof photoMode !== 'undefined' && photoMode; }
+function deathFx(e, plan, n0) {
+  if (G.parts.length > _fxPartCap * .9) return;
+  for (let i = n0; i < G.parts.length; i++) { const p = G.parts[i]; if (p.k !== 'shrap' && p.k !== 'text') p.gh = 1; }   /* hide the classic death visuals (hull pieces, flash, boom), keep simulating them; shrapnel stays, it is sim */
+  let live = 0; for (const p of G.parts) if (p.k === 'dfx') live++;
+  const lod = live >= 10 || fxHeavy(), s = e.s, boss = !!e.boss, HX = s * 3, HY = s * 2.2, R = s * 6, kf = _KF.get(e);
+  const gy = isWater(e.x) ? seaLevelY(e.x) : groundY(e.x), pre = boss && plan !== 'nuke' ? 1.5 : 0;
+  let sx0, sy0;   /* where the shot came from */
+  if (kf && kf.ox != null) { sx0 = kf.ox; sy0 = kf.oy; } else if (e.killX != null) { sx0 = e.killX; sy0 = e.killY; } else { const a = Math.random() * 6.283; sx0 = e.x + Math.cos(a) * 200; sy0 = e.y + Math.sin(a) * 200; }
+  let ang = Math.atan2(e.y - sy0, e.x - sx0); if (!isFinite(ang)) ang = 0;
+  const hl = Math.hypot(sx0 - e.x, sy0 - e.y) || 1, hk = Math.min(hl, HX * .8) / hl, hx = (sx0 - e.x) * hk, hy = (sy0 - e.y) * hk;   /* hit point, local, on the hull rim facing the shooter */
+  const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+  const D = { k: 'dfx', x: e.x, y: e.y, art: e.art || e.kind, s, fc: e.vx < 0 ? -1 : 1, plan, boss, lod, t: 0, life: 1, gy, hx, hy, ang, pre, pieces: [], evs: [], ev: 0, drip: 0, trail: 0, cm: s * 14, by: e.killBy };
+  const rnd = Math.random, piece = (o) => { const p = Object.assign({ lx: 0, ly: 0, fr: 0, cl: null, rel: 0, vx: 0, vy: 0, rot: 0, vr: 0, ox: 0, oy: 0, sx: 1, sy: 1, heat: 0, fade: 1, fall: false, grounded: false, gt: 0, dead: false, rad: s * .9, rg: 0 }, o); D.pieces.push(p); return p; };
+  const evt = (t, dx, dy, p, st, kind) => D.evs.push({ t, dx, dy, p, st, kind });
+  if (plan === 'am') {
+    piece({}); D.dur = boss ? 2.6 : 1.25; D.tail = D.dur + .9; D.Rmax = HX * 1.6 + Math.hypot(hx, hy);
+    const hd = Math.hypot(hx, hy) || 1, ux = -hx / hd, uy = -hy / hd, nB = boss ? 12 : 3;   /* containment fails along the hull, starting at the hit and racing across it */
+    for (let i = 0; i < nB; i++) { const f = (i + 1) / (nB + 1), al = f * 2 * HX, jt = (rnd() - .5) * HY; evt(boss ? f * 1.4 : .1 + f * .35, hx + ux * al - uy * jt, hy + uy * al + ux * jt, boss ? Math.min(11, s * .7) : Math.min(9, s * .55), 'antimatter', 'boom'); }
+    if (boss) evt(1.5, 0, 0, 14, 'antimatter', 'boom');   /* the big one: X8 antimatter tier, blastPower('am') caps at 14 */
+    evt(0, hx, hy, s * 2, null, 'ring');
+    D.ga = []; for (let i = 0; i < 14; i++) D.ga.push({ a: i / 14 * 6.283 + (rnd() - .5) * .3, f: .6 + rnd() * .8 });
+    D.sp = []; for (let i = 0; i < (lod ? 10 : 26); i++) { const x0 = (rnd() - .5) * 2 * HX, y0 = (rnd() - .5) * 2 * HY; D.sp.push({ x0, y0, vx: (rnd() - .5) * 26, vy: -8 - rnd() * 22, d: Math.hypot(x0 - hx, y0 - hy) }); }
+  } else if (plan === 'nuke') {
+    piece({}); D.dur = boss ? 1.6 : 1.0; evt(0, 0, 0, s * 2.2, 'nuke', 'ring');
+  } else if (plan === 'psi') {
+    piece({ ly: HY * .3, fall: true, rel: .85, rad: s * .7 }); D.dur = 99;
+  } else if (plan === 'plasma') {
+    piece({ ly: HY * .8, fall: true, rel: .45 + pre, rad: s * .8 }); D.dur = 99;
+    for (let i = 0; i < (boss ? 4 : 0); i++) evt(i * pre / 4, (rnd() - .5) * HX * 1.4, (rnd() - .5) * HY, s * .5, 'plasma', 'boom');
+  } else if (plan === 'laser') {
+    for (const sd of [-1, 1]) piece({ fr: ang, cl: sd < 0 ? [-R, -R, 2 * R, R] : [-R, 0, 2 * R, R], lx: -sa * sd * HY * .45, ly: ca * sd * HY * .45, rel: .1 + pre, fall: true, vx: sd * nx * (28 + rnd() * 20) + ca * 14, vy: sd * ny * (28 + rnd() * 20) - 14, vr: sd * (.5 + rnd() * .7), heat: .8, rad: s * .8 });
+    for (let i = 0; i < (lod ? 3 : 7); i++) { const u = (i / 6 - .5) * 2 * HX; evt(.02 + i * .07, ca * u, sa * u, 3, null, 'spark'); }
+    D.dur = 99;
+  } else if (plan === 'kin') {
+    const N = lod ? 2 : s >= 9 ? 5 : 4; let x0 = -HX * 1.1;
+    for (let i = 0; i < N; i++) {
+      const w = (2.2 * HX / N) * (.75 + rnd() * .5), cl = [x0, -R, i === N - 1 ? 2 * R : w, 2 * R], mid = x0 + w / 2; x0 += w;
+      piece({ fr: ang, cl, lx: mid * ca, ly: mid * sa, rel: .04 + i * .035 + pre, fall: true, vx: ca * (60 + i * 38 + rnd() * 30) + nx * (rnd() - .5) * 50, vy: sa * (60 + i * 38) + ny * (rnd() - .5) * 50 - 36 - rnd() * 30, vr: (rnd() - .5) * 5, rad: s * .8 });
+    }
+    evt(0, hx, hy, s * .9, 'kinetic', 'boom'); evt(.03, -hx * .8, -hy * .8, 0, null, 'spall');
+    D.dur = 99;
+  } else if (plan === 'he' || plan === 'flak') {
+    const flak = plan === 'flak', cols = flak ? (lod ? 3 : 6) : 3, rows = flak ? 1 : 2, cw = 2 * HX / cols, ch = 2 * HY / rows, nb = lod ? 4 : Math.min(16, 5 + Math.round(s * .8));
+    let dmax = 1; for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) dmax = Math.max(dmax, Math.hypot(-HX + (q + .5) * cw - hx, -HY + (r + .5) * ch - hy));
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+      const px0 = -HX + q * cw, py0 = -HY + r * ch, mx = px0 + cw / 2, my = py0 + ch / 2, d = Math.hypot(mx - hx, my - hy) / dmax, an = Math.atan2(my + HY * .2, mx), sp = flak ? 22 + rnd() * 30 : 34 + rnd() * 40;
+      piece({ cl: [px0, py0, cw, ch], lx: mx, ly: my, rel: (flak ? .08 + rnd() * .55 : .15 + d * .85 * (boss ? 1 : .8)) + pre, fall: true, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 30 - rnd() * 30, vr: (rnd() - .5) * (flak ? 9 : 5), heat: .9, rad: Math.min(cw, ch) * .5 });
+    }
+    const T = boss ? pre : flak ? .6 : .9;
+    for (let i = 0; i < nb; i++) evt(i / nb * T, (rnd() - .5) * HX * 1.7, (rnd() - .5) * HY * 1.5, flak ? 2.2 + rnd() * 2 : Math.min(boss ? 12 : 8, s * (.3 + rnd() * .3)), DFX_ST[plan], 'boom');
+    D.dur = 99;
+  }
+  if (boss && pre) evt(pre, 0, 0, Math.min(18, s * 1.2), DFX_ST[plan], 'boom');   /* the breakup, after the secondary chain */
+  D.evs.sort((u, v) => u.t - v.t); G.parts.push(D);
+}
+function dfxStep(pt, dt) {
+  const t = (pt.t += dt), s = pt.s, plan = pt.plan, ph = _dfxPh(), gy = pt.gy;
+  while (pt.ev < pt.evs.length && pt.evs[pt.ev].t <= t) {
+    const v = pt.evs[pt.ev++], wx = pt.x + v.dx, wy = pt.y + v.dy;
+    if (v.kind === 'boom') { qboom(wx, wy, v.p, resolveStyleAt(v.st, wx, wy)); if (!pt.lod) smoke(wx, wy - 2, 1); }
+    else if (v.kind === 'spark') { spark(wx, wy, v.p); if (!pt.lod) smoke(wx, wy, 1); }
+    else if (v.kind === 'spall') { debris(wx, wy, pt.lod ? 6 : 16, pt.ang, .55); spark(wx, wy, 4); }
+    else if (v.kind === 'ring') { if (!ph && plan !== 'am') G.parts.push({ k: 'ring', x: pt.x, y: pt.y, r: 4, max: v.p * 6, life: .5 }); }
+  }
+  let alive = false;
+  for (const p of pt.pieces) {
+    if (p.dead) continue; alive = true;
+    if (plan === 'am') { const k = Math.min(1, t / pt.dur); p.er = pt.Rmax * (pt.boss ? Math.pow(k, 1.4) : 1 - (1 - k) * (1 - k)); if (t > pt.dur) p.dead = true; continue; }
+    if (plan === 'nuke') { const k = t / pt.dur; p.heat = Math.min(1, t / .1); p.fade = Math.max(0, 1 - Math.max(0, k - .25) / .75); p.sx = p.sy = 1 + .25 * k; if (t > pt.dur) p.dead = true; continue; }
+    if (plan === 'plasma') {
+      const k = Math.max(0, Math.min(1, (t - pt.pre - .15) / 1)); p.heat = Math.min(1, t / .5) * (1 - .3 * k); p.sx = 1 + .32 * k; p.sy = 1 - .5 * k;
+      if (t > pt.pre && t < 1.8 + pt.pre && !p.grounded && (pt.drip -= dt) <= 0) { pt.drip = pt.lod ? .2 : .07; G.parts.push({ k: 'molten', x: pt.x + p.ox + (Math.random() - .5) * s * 3, y: pt.y + p.oy + s * 1.2, vx: (Math.random() - .5) * 8, vy: 6 + Math.random() * 20, r: 1.2 + Math.random() * 1.8, life: .9 + Math.random() * .7, grav: 130, gy, dom: 'ground', settled: false, hot: 1 }); }
+    }
+    if (plan === 'psi') { const k = Math.min(1, t / .8); p.sx = 1 - .8 * k; p.sy = 1 - .65 * k; p.rot = .9 * k + p.rg; p.heat = .5 * k; }
+    if (plan === 'laser') p.heat = Math.max(0, .8 - t * .6);
+    if ((plan === 'he' || plan === 'flak') && t >= p.rel) p.heat = Math.max(0, p.heat - dt * 1.4);
+    if (t < p.rel) { if (pt.pre > 0 || plan === 'he' || plan === 'flak') { p.ox = Math.sin(t * 61 + p.lx) * s * .035 * Math.min(1, t * 3); p.oy = Math.cos(t * 53 + p.ly) * s * .025; } continue; }
+    if (p.fall && !p.grounded) {
+      p.vy += (plan === 'psi' ? 260 : 160) * dt; p.ox += p.vx * dt; p.oy += p.vy * dt; if (plan === 'psi') p.rg += 2.4 * dt; else p.rot += p.vr * dt;
+      if (!pt.lod && (pt.trail -= dt) <= 0 && p.vy > 0) { pt.trail = .11; smoke(pt.x + p.ox + p.lx, pt.y + p.oy + p.ly, 1); }
+      if (pt.y + p.oy + p.ly + p.rad >= gy) {
+        p.grounded = true; p.oy = gy - p.rad - pt.y - p.ly; const fell = p.oy > s * 2.5, wx = pt.x + p.ox + p.lx;
+        p.vx = p.vy = p.vr = 0; if (plan !== 'psi') p.rot = Math.max(-.6, Math.min(.6, ((p.rot + 3.1416) % 6.2832 + 6.2832) % 6.2832 - 3.1416));
+        if (fell) {
+          const big = pt.boss ? Math.min(18, s * 1.4) : Math.min(9, s * .6); qboom(wx, gy, big, resolveStyleAt(plan === 'plasma' ? 'plasma' : 'he', wx, gy));
+          if (!ph) G.parts.push({ k: 'shock', x: wx, y: gy, r: 4, max: big * 9, life: .45 });
+          if (pt.boss && !ph && !reducedMotion) shake(Math.min(10, s * .45));
+          if (plan === 'plasma' && pt.by !== 'beam') sludgePool(wx, gy, s, true, pt.lod);
+          if (pt.boss && !isWater(wx)) groundBurst(wx, Math.min(18, s * 1.2), 'he');
+        }
+      }
+    } else if (p.grounded) { p.gt += dt; if (p.gt > 1.6) { p.fade = 1 - (p.gt - 1.6) / .7; if (p.fade <= 0) p.dead = true; } }
+  }
+  if (pt.tail && t < pt.tail) alive = true;
+  if (!alive || t > 10) pt.life = 0; else pt.life = 1;
+}
+function dfxDraw(pt, px) {
+  const A = ART[pt.art]; if (!A) return; const s = pt.s, t = pt.t, plan = pt.plan, ph = _dfxPh(), dim = ph || flashRed, HX = s * 3, sky = dim ? .35 : 1;
+  for (const p of pt.pieces) {
+    if (p.dead || p.fade <= 0) continue;
+    c.save(); c.globalAlpha = p.fade; c.translate(px + p.ox, pt.y + p.oy); c.translate(p.lx, p.ly); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(-p.lx, -p.ly);
+    if (p.cl) { c.rotate(p.fr); c.beginPath(); c.rect(p.cl[0], p.cl[1], p.cl[2], p.cl[3]); c.clip(); c.rotate(-p.fr); }
+    if (plan === 'am') { const B = s * 12; c.save(); c.beginPath(); c.rect(-B, -B, 2 * B, 2 * B); c.arc(pt.hx, pt.hy, Math.max(.01, p.er || 0), 0, 6.283); c.clip('evenodd'); c.save(); c.scale(pt.fc, 1); A(c, s, -.5); c.restore(); c.restore();
+      if (p.er > 2 && !dim) { const er = p.er, bw = Math.max(3, s * .9); c.save(); c.beginPath(); c.arc(pt.hx, pt.hy, er + bw, 0, 6.283); c.arc(pt.hx, pt.hy, er, 0, 6.283, true); c.clip('evenodd'); c.save(); c.scale(pt.fc, 1); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .9 * (1 - Math.min(1, t / pt.dur) * .5); A(c, s, -.5); A(c, s, -.5); c.restore(); c.restore(); }
+      c.restore(); continue; }
+    c.save(); c.scale(pt.fc, 1); A(c, s, -.5);
+    if (p.heat > .03) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, p.heat * p.fade) * (plan === 'nuke' ? (ph ? .35 : 1) : .3); A(c, s, -.5); if (plan === 'nuke') A(c, s, -.5); }
+    c.restore(); c.restore();
+  }
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const py0 = pt.y;
+  if (plan === 'am') {
+    const hx = px + pt.hx, hy = py0 + pt.hy, R = pt.Rmax, p = pt.pieces[0], k = Math.min(1, t / pt.dur);
+    if (t < .35) glow(hx, hy, s * (2 + t * 12), dim ? 'rgba(176,96,255,1)' : 'rgba(236,216,255,1)', (1 - t / .35) * .8 * sky);   /* frame 1: the hit point flares white-violet */
+    if (t < .6) { const f = t / .6, rr = R * 1.3 * (1 - (1 - f) * (1 - f)); c.globalAlpha = (1 - f) * .85; c.strokeStyle = '#b070ff'; c.lineWidth = 3 * (1 - f) + 1; c.beginPath(); c.arc(hx, hy, rr, 0, 6.283); c.stroke(); }   /* violet shock ring */
+    if (t < .55 && pt.ga) { const f = t / .55; c.strokeStyle = dim ? '#c090ff' : '#efe0ff'; c.lineWidth = 1.2; for (const g of pt.ga) { const head = (.2 + 1.6 * f) * R * g.f, tail = Math.max(0, head - s * 4 * g.f); c.globalAlpha = (1 - f) * .8 * sky; c.beginPath(); c.moveTo(hx + Math.cos(g.a) * tail, hy + Math.sin(g.a) * tail); c.lineTo(hx + Math.cos(g.a) * head, hy + Math.sin(g.a) * head); c.stroke(); } }   /* gamma streaks */
+    if (p && !p.dead && p.er > 1) { c.globalAlpha = (1 - k) * .55; c.strokeStyle = '#c488ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(hx, hy, p.er, 0, 6.283); c.stroke(); glow(hx, hy, Math.min(p.er * .6, s * 4), 'rgba(150,70,255,1)', (1 - k) * .22 * sky); }
+    if (pt.sp) { const tl = pt.tail - .25; for (const q of pt.sp) { if (pt.pieces[0].er < q.d) continue; const age = t - (q.d / R) * pt.dur * .6; const al = Math.max(0, 1 - Math.max(0, age) / (tl)) * .9; if (al <= .02) continue; c.globalAlpha = al * sky; c.fillStyle = dim ? '#b080ff' : '#e8d0ff'; c.fillRect(px + q.x0 + q.vx * Math.max(0, age) - .8, py0 + q.y0 + q.vy * Math.max(0, age) - .8, 1.7, 1.7); } }   /* violet sparkles where the hull was */
+    if (t < pt.tail) glow(px, py0, s * 3.4, 'rgba(160,100,255,1)', .09 * Math.min(1, (pt.tail - t) / .5) * sky);   /* faint heat haze over the empty space */
+  }
+  else if (plan === 'laser') { const T = .75 + pt.pre, k = 1 - t / T; if (k > 0) { const ca = Math.cos(pt.ang), sa = Math.sin(pt.ang); c.globalAlpha = k * .9 * sky; c.strokeStyle = '#ff9a40'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(px - ca * HX * 1.4, py0 - sa * HX * 1.4); c.lineTo(px + ca * HX * 1.4, py0 + sa * HX * 1.4); c.stroke(); c.globalAlpha = k * sky; c.strokeStyle = '#fff4dc'; c.lineWidth = 1.3; c.stroke(); } }
+  else if (plan === 'kin') { const k = 1 - t / .3; if (k > 0) { const ca = Math.cos(pt.ang), sa = Math.sin(pt.ang); c.globalAlpha = k * .85 * sky; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(px - ca * HX * 2.4, py0 - sa * HX * 2.4); c.lineTo(px + ca * HX * 2.4, py0 + sa * HX * 2.4); c.stroke(); } }
+  else if (plan === 'psi') { const k = t / .8; if (k < 1) { const r = (1 - k) * s * 5; c.globalAlpha = (1 - k * .6) * .8; c.strokeStyle = '#d8a0ff'; c.lineWidth = 2; c.beginPath(); c.arc(px, py0, r, 0, 6.283); c.stroke(); c.globalAlpha *= .5; c.beginPath(); c.arc(px, py0, r * 1.35, 0, 6.283); c.stroke(); glow(px, py0, s * 3, 'rgba(190,120,255,1)', .3 * k * sky); } }
+  else if (plan === 'plasma') { const p = pt.pieces[0]; if (p && !p.dead) glow(px + p.ox, py0 + p.oy + p.ly * .5, s * 4, 'rgba(255,140,60,1)', .32 * p.heat * p.fade * sky); }
+  else if (plan === 'nuke') { const p = pt.pieces[0]; if (p && !p.dead) glow(px, py0, s * 5, 'rgba(255,240,210,1)', .5 * p.fade * sky); }
+  c.restore(); c.globalAlpha = 1;
+}
 function groundBurst(x, power, style) {   /* staged-explosion path: boom() already drew the ring/dust/scorch/spray when it fired in the same frame at the same spot, so this only adds what boom does not: terrain scar, thrown clods, the wavefront; called alone (beams, quakes) it also draws its own ring, dust and scorch */
   if (CLASSIC_BOOM) return groundBurstClassic(x, power, style);
   if (power >= 10) SFX.rumble(x, groundY(x));
@@ -8044,6 +8185,7 @@ function destroyEnemy(e) {
   }
   if (G.salvage) { const refund = Math.round(5 + (e.maxHp || 10) * .14); G.ic += refund; floatText(e.x, e.y, '+' + refund + ' IC', '#7cffb0'); }   // nanobots reclaim materiel from the wreck
   const s = e.s, big = e.kind === 'bomber' || e.anchored || s >= 5, dom = e.ground ? 'ground' : 'air';
+  const _n0 = G.parts.length, _plan = deathPlan(e);   /* v4.13 — weapon-shaped death for big hulls, layered on the unchanged classic death */
   const frac = (e._lastHit || 0) / (e.maxHp || 1);
   let style = pickStyle(e.killBy, dom, s, frac);
   const dir = (e.killX != null) ? Math.atan2(e.y - e.killY, e.x - e.killX) : 0;
@@ -8074,6 +8216,7 @@ function destroyEnemy(e) {
     for (let i = 0; i < 6; i++) { const dx = e.x + (Math.random() - .5) * 500; spawnEnemy('decoy', dx); const ne = G.enemies[G.enemies.length - 1]; if (ne) ne.y = e.y - 20; }   // decoy: harmless (dmg 0), already falls/interceptable — reused as spectacle debris, not a new mechanic
     for (const o of G.enemies) if (o.escortOf === e) o.escortOf = null;
   }
+  if (_plan) fxQ(deathFx, e, _plan, _n0);
 }
 /* ===== STRATEGIC ARSENAL (player-aimed superweapons — showcase the destruction physics) ===== */
 // STABILITY is a MORAL-WEIGHT meter, not an ordnance tax — it should only be spent by the genuinely unthinkable (WMDs / indiscriminate-atrocity weapons). A big conventional guided missile is just artillery with a longer reach; it costs IC + a cooldown like anything else you build, never political capital.
@@ -8815,14 +8958,14 @@ function areaDamage(x, y, r, dmg, kb) {
   kb = kb || 'bomb';
   const core = r * .42;   // anything inside the inner core takes FULL damage — direct hits are lethal — then linear falloff to the edge
   const fall = dd => { const dist = Math.sqrt(dd); return dist <= core ? 1 : Math.max(0, 1 - (dist - core) / (r - core)); };
-  GRID_E.forNear(x, y, r, e => { const dd = (e.x - x) ** 2 + (e.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); e.killBy = kb; e.killX = x; e.killY = y; e._lastHit = d2; e.hp -= d2; splashImp(e, d2); } });   /* v4.5 P — grid pass; one pass over the friendlies grid handles units and (non-buried) building wrappers */
+  GRID_E.forNear(x, y, r, e => { const dd = (e.x - x) ** 2 + (e.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); e.killBy = kb; e.killX = x; e.killY = y; if (_AF) kfStamp(e, _AF, x, y); e._lastHit = d2; e.hp -= d2; splashImp(e, d2); } });   /* v4.5 P — grid pass; one pass over the friendlies grid handles units and (non-buried) building wrappers */
   GRID_F.forNear(x, y, r, t => { if (t._b) { const b = t._b, dd = (b.x - x) ** 2 + (b.y - y) ** 2; if (dd < r * r) { const d3 = dmg * .55 * fall(dd); b.hp -= d3; splashImp(t, d3); } return; } const u = t; if (!u.d) return; const dd = (u.x - x) ** 2 + (u.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); u.killBy = kb; u.killX = x; u.killY = y; u._lastHit = d2; if (u.squad) hitSquadMember(u, d2, x, y); else u.hp -= d2; splashImp(u, d2); } });   // v3.67: squad-aware — see hitSquadMember (nearest-first, eats through several bodies only if the blast is genuinely big enough)
   shallowUgHit(x, r * .8, dmg * .5);   // the blast caves in shallow tunnels under the crater
 }
 // side-aware splash (friendly hits enemies only; hostile hits your units/buildings/cities) — used by lobbed plasma
 function splashDamage(x, y, r, dmg, friendly, kb, hitReentry) {   // hitReentry: lets this specific splash also land on enemies still in their re-entry descent — off by default (nukes/MIRVs/etc. keep the reentry vulnerability window intact), opted into only by plasmaBurst (see there — plasball is explicitly allowed to detonate on & damage a re-entry target now)
   const core = r * .45, fall = dd => { const dist = Math.sqrt(dd); return dist <= core ? 1 : Math.max(0, 1 - (dist - core) / (r - core)); };
-  if (friendly) { GRID_E.forNear(x, y, r, e => { if (e.reentry && !hitReentry) return; const dd = (e.x - x) ** 2 + (e.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); e.killBy = kb; e.killX = x; e.killY = y; e._lastHit = d2; e.hp -= d2; splashImp(e, d2); } }); }   /* v4.5 P — grid pass */
+  if (friendly) { GRID_E.forNear(x, y, r, e => { if (e.reentry && !hitReentry) return; const dd = (e.x - x) ** 2 + (e.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); e.killBy = kb; e.killX = x; e.killY = y; if (_AF) kfStamp(e, _AF, x, y); e._lastHit = d2; e.hp -= d2; splashImp(e, d2); } }); }   /* v4.5 P — grid pass */
   else {
     GRID_F.forNear(x, y, r, t => { if (t._b) { const b = t._b, dd = (b.x - x) ** 2 + (b.y - y) ** 2; if (dd < r * r) { const d3 = dmg * .5 * fall(dd); b.hp -= d3; splashImp(t, d3); } return; } const u = t; if (!u.d) return; const dd = (u.x - x) ** 2 + (u.y - y) ** 2; if (dd < r * r) { const d2 = dmg * fall(dd); u.killBy = kb; u.killX = x; u.killY = y; u._lastHit = d2; if (u.squad) hitSquadMember(u, d2, x, y); else u.hp -= d2; splashImp(u, d2); } });   // v3.67: squad-aware — see hitSquadMember
     for (const ct of G.cities) { if (ct.hp <= 0) continue; for (const dst of ct.districts) { if (dst.dead) continue; const ddx = ct.x + dst.dx; const dd = (ddx - x) ** 2 + (groundY(ddx) - y) ** 2; if (dd < r * r) { const e2 = dmg * .4 * fall(dd); damageDistrict(ct, dst, e2); G.stab = Math.max(0, G.stab - .012 * e2); } } }
@@ -8851,7 +8994,7 @@ function detonateNuke(x, y) {
     for (let i = 0; i < 42; i++) { const a = (Math.random() - .5) * 1.4; G.parts.push({ k: 'smoke', x: x + (Math.random() - .5) * 70, y: y - Math.random() * 130, vx: Math.cos(a - 1.57) * 18, vy: -28 - Math.random() * 44, r: 6 + Math.random() * 9, life: 1.6 + Math.random() * 1.8 }); }   // mushroom column
     pushCrater({ x, r: 130, depth: .08 }); capCraters();
   }
-  areaDamage(x, y, R, 720); shake(16); SFX.boom(x, y, 99); screenFlash('nuke', .65);
+  _AF = 'nuke'; areaDamage(x, y, R, 720); _AF = null; shake(16); SFX.boom(x, y, 99); screenFlash('nuke', .65);
 }
 function detonateKinetic(x, y) {
   for (let i = 0; i < 2; i++) boom(x, y, 13, 'kinetic');
@@ -9698,7 +9841,7 @@ function updBuildings(dt) {
         if (!active) {
           let t = null, hy = 1e9;
           for (const e of G.enemies) { if (e.reentry || e.y >= TROPO_Y()) continue; const dd = (e.x - b.x) ** 2 + (e.y - by) ** 2; if (dd < b.d.range * b.d.range && e.y < hy) { hy = e.y; t = e; } }
-          if (t) { t.y += 150 * dt; t.vx = (t.vx || 0) * .9; t.tractored = .2; if (t.y > STRATO_Y()) { t.killBy = 'beam'; t.hp -= 150 * dt; if (Math.random() < .6) G.parts.push({ k: 'fire', x: t.x + (Math.random() - .5) * t.s * 1.5, y: t.y - t.s, vx: (Math.random() - .5) * 8, vy: -14 - Math.random() * 18, r: 1.4 + Math.random() * 2.2, life: .2 + Math.random() * .3 }); } G.proj.push({ k: 'beam', x1: b.x, y1: by, x2: t.x, y2: t.y, life: dt * 1.2, friendly: true, dmg: 0, tractor: true }); b.charge = Math.max(0, b.charge - 6 * dt); active = true; }
+          if (t) { t.y += 150 * dt; t.vx = (t.vx || 0) * .9; t.tractored = .2; if (t.y > STRATO_Y()) { t.killBy = 'beam'; kfStamp(t, 'psi'); t.hp -= 150 * dt; if (Math.random() < .6) G.parts.push({ k: 'fire', x: t.x + (Math.random() - .5) * t.s * 1.5, y: t.y - t.s, vx: (Math.random() - .5) * 8, vy: -14 - Math.random() * 18, r: 1.4 + Math.random() * 2.2, life: .2 + Math.random() * .3 }); } G.proj.push({ k: 'beam', x1: b.x, y1: by, x2: t.x, y2: t.y, life: dt * 1.2, friendly: true, dmg: 0, tractor: true }); b.charge = Math.max(0, b.charge - 6 * dt); active = true; }
         }
       }
       if (!active) b.charge = Math.min(b.d.charge, b.charge + 12 * dt);   // idle recharge — no lock, no deflection needed right now
@@ -9725,7 +9868,7 @@ function updBuildings(dt) {
     const baseCf = weaponCeil(b.d, b.d.weapon), wpn = plasma ? 'plasball' : b.d.weapon, cf = plasma ? Math.min(.62, baseCf) : baseCf, bdmg = b.d.dmg * (1 + G.mult.dmg) * (plasma ? 1.6 : 1);   // plasma-armed buildings reach the mesosphere (.40), same class ceiling as any other plasball weapon — not a special stratosphere exemption
     b.cd -= dt; let dmgMul = 1; if (b.key === 'massrail') { let segs = 0; for (const o of G.buildings) if (o.key === 'massrail' && o !== b && Math.abs(o.x - b.x) < 90) segs++; dmgMul = 1 + .6 * segs; }   // mass-driver railway: each adjacent segment makes the shot hit harder
     const buriedAA = b.ug && b.d.ugFire;   /* BURIED AA (B3) — a dug-in SAM/Microrocket/Aegis fires from a muzzle poking out at the surface, and may only lock targets genuinely above ground (incoming ordnance always qualifies — it has no .ground field) */
-    const brng = b.d.range * radarBoost(b.x) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul;   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(b.x, my); } else { const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
+    const brng = b.d.range * radarBoost(b.x) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul; FIRE_CTX.psi = b.key === 'psibeam';   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(b.x, my); } else { const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
   }
 }
 // FIRE CONTROL WAS REMOVED (never worked well, cut for good — see the game's CLAUDE.md) — pickDesignated is kept only because
@@ -9903,7 +10046,7 @@ function updEnemies(dt) {
       for (let i = 0; i < arr.length; i++) { const u = arr[i]; for (let j = i + 1; j < arr.length; j++) sepE(u, arr[j]); for (let j = 0; j < nxt.length; j++) sepE(u, nxt[j]); } } }
   for (const e of G.enemies) {
     if (PD_SAT[e.kind]) { const cfg = PD_SAT[e.kind]; if (e.pdBudget == null) { e.pdRate = cfg.rate; e.pdMax = cfg.max; e.pdBudget = cfg.max; } e.pdBudget = Math.min(e.pdMax, e.pdBudget + e.pdRate * dt); }   // v4.4 SATURABLE PD — every PD-capable hull regens its ammo pool every tick, whether or not it actually swept this frame; pdSweep only ever spends from it, never refills it
-    if (e.mfSlam) { e.y += 2600 * dt; const gy = groundY(e.x); if (e.y >= gy) { e.y = gy; boomW(e.x, gy, 8); groundBurst(e.x, 10); e.hp = 0; e.killBy = 'beam'; } continue; }   /* MIND-FORGE SLAM — driven here every tick (not only while the beam is still overlapping it) so a yanked target reliably falls to its death even if it drifts out of the column or the 2.5s beam expires first; zeroes/overrides all normal movement while slammed */
+    if (e.mfSlam) { e.y += 2600 * dt; const gy = groundY(e.x); if (e.y >= gy) { e.y = gy; boomW(e.x, gy, 8); groundBurst(e.x, 10); e.hp = 0; e.killBy = 'beam'; kfStamp(e, 'psi'); } continue; }   /* MIND-FORGE SLAM — driven here every tick (not only while the beam is still overlapping it) so a yanked target reliably falls to its death even if it drifts out of the column or the 2.5s beam expires first; zeroes/overrides all normal movement while slammed */
     if (e.withdraw || e.liftOff) {   /* LIFT-OFF — withdrawing or stance-lifting craft climb out under their own engines: no ground snap, no weapons, no producers, no point defence, no capture */
       const vy = Math.max(160, (e.y + 80) / 12); e.y -= vy * dt; e.vy = -vy; e.x += (e.vx || 0) * dt * .3; e.reentry = false; e.anchored = false; if (e.hp > 0 && e.smartDot) { e.killBy = 'smart'; e.hp -= e.smartDot * dt; }
       e._glT = (e._glT || 0) - dt; if (e._glT <= 0) { e._glT = .3; G.parts.push({ k: 'fire', x: e.x + (Math.random() - .5) * e.s, y: e.y + e.s, vx: (Math.random() - .5) * 6, vy: 30 + Math.random() * 20, r: 1.4 + Math.random() * 2, life: .25 + Math.random() * .2 }); }
@@ -10447,7 +10590,7 @@ function updProj(dt) {
   filterInPlace(G.proj, p => p.life > 0 && (p.strat || p.k === 'beam' || p.k === 'pbeam' || p.k === 'particlebeam' || p.y > -240));   // PERF: in-place compaction, see filterInPlace() — keep projectiles ANYWHERE in the world (off-screen battles resolve too) — only drop them once they expire or fly off the top of the world. beams have no x/y (use x1..y2)
   if (G.proj.length > 3000) G.proj.splice(0, G.proj.length - 3000);   // hard safety cap so a map-wide barrage can't grow projectiles without bound
 }
-const HERO_PARTS = { fire: 1, ember: 1, ring: 1, flash: 1, molten: 1, chunk: 1, deb: 1, wreck: 1, plasma: 1, text: 1, shard: 1, plume: 1, xb: 1 };   /* the expensive "hero" explosion particle kinds — preserved over the cheap cosmetic ones (smoke/muzzle/spark/tracer/clod/etc.) when G.parts is over budget, see the priority cull at the end of updParts() */
+const HERO_PARTS = { fire: 1, ember: 1, ring: 1, flash: 1, molten: 1, chunk: 1, deb: 1, wreck: 1, dfx: 1, plasma: 1, text: 1, shard: 1, plume: 1, xb: 1 };   /* the expensive "hero" explosion particle kinds — preserved over the cheap cosmetic ones (smoke/muzzle/spark/tracer/clod/etc.) when G.parts is over budget, see the priority cull at the end of updParts() */
 function updShrap(dt) {   /* shrapnel deals damage so it steps inside the fixed sim; updParts leaves it alone */
   for (const pt of G.parts) {
     if (pt.k !== 'shrap' || pt.life <= 0) continue;
@@ -10458,6 +10601,7 @@ function updParts(dt) {
   XM.fr++;
   for (const pt of G.parts) {
     if (pt.xk) { xUpd(pt, dt); continue; }
+    if (pt.k === 'dfx') { fxQ(dfxStep, pt, dt); continue; }   /* v4.13 death-by-weapon director: cosmetic, runs on the private RNG */
     if (pt.k === 'ring' || pt.k === 'shock') { pt.r += (pt.max - pt.r) * (pt.k === 'shock' ? 8 : 9) * dt; pt.life -= dt; continue; }
     if (pt.k === 'flash' || pt.k === 'muzzle') { pt.life -= dt; continue; }
     if (pt.k === 'text') { pt.y += pt.vy * dt; pt.vy *= .9; pt.life -= dt; continue; }
@@ -11086,6 +11230,8 @@ function mzBake(fam) {
   return cv;
 }
 function renderPart(pt, px) {
+  if (pt.gh) return;   /* a superseded wreck/chunk of a staged death: still simulated, no longer drawn */
+  if (pt.k === 'dfx') { dfxDraw(pt, px); return; }
   if (pt.xk) { xRenderPart(pt, px); return; }   /* staged-explosion flipbooks, debris, dust, scorch (see xRenderPart) */
   if (pt.r < 0) pt.r = 0;   // a shrinking particle whose radius briefly undershoots 0 (seen in the orbital-barrage VFX) would throw IndexSizeError on the canvas arc() calls below — clamp it (glow() already self-guards r<=0)
   if (pt.k === 'ring') { const la = Math.max(0, pt.life / .35); c.save(); c.globalCompositeOperation = GCO_ADD; c.globalAlpha = la * .85 * PPA; c.strokeStyle = pt.col || '#ffd9a0'; c.lineWidth = 2; c.beginPath(); c.arc(px, pt.y, pt.r, 0, 6.28); c.stroke(); c.globalAlpha = la * .4 * PPA; c.strokeStyle = pt.col2 || '#fff3da'; c.lineWidth = 4.5; c.beginPath(); c.arc(px, pt.y, pt.r * .82, 0, 6.28); c.stroke(); c.restore(); c.globalAlpha = 1; }

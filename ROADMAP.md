@@ -483,7 +483,19 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
-**🔨 IN FLIGHT: v4.13.0 REAL SOUND (re-scoped 2026-11-29).** The designer's complaints ship first. **v4.13 = lanes R + W + D + X + A**, merged by an integrator (`scratchpad/lanes/INTEGRATE13.md`, 10 gates including the flashmeter, Warhead Plant end to end, and audio fallback). **First Sight (C) + Skyfall/EMP (B) move to v4.14.0 FIRST SIGHT.** Lane results:
+**✅ SHIPPED v4.13.0 REAL SOUND (2026-11-29).** Integrator `a7ee0327`. Conflicts: D's nuke line kept the `_AF` wrapper plus `screenFlash('nuke',.65)`; A's `saveOpts` kept the photo fields plus `snd`. **Added:** photo-mode steady rotors and exhaust; `SFX.splash` on water booms; **bug fix:** silos whose magazines filled with ordinary rounds never loaded a warhead (no Nuclear Strike was possible), so a full magazine now swaps a round for a stockpiled warhead. **Gates:**
+- syntax ✓;
+- 0 pageerrors over 123 s in default, photo ON, Classic and Synth ✓;
+- render mutation ✓;
+- sim identity vs base+W ✓ (small army);
+- options ✓;
+- flashmeter with antimatter deaths: ON 1/s, OFF 2/s ✓;
+- audio 66/66, ≤24 audible, fallback ✓;
+- Warhead Plant end to end (real Extractor → Enrichment → Plant: 6 warheads in 120 s, about 12 MP each; a nuke launched and spent one) ✓;
+- the probe picks canvas on swiftshader ✓.
+
+**Explosion perf:** Claude's interleaved 3×3 run gives render median 60.1 ms (new) vs 52.5 ms (v4.12.1) on 130 simultaneous blasts, **≈14%: inside the 15% bar but marginal**. Update time is 0.3–0.6 vs 0.1–0.2 ms; prebake is similar. Suspect X's live droplets. Watch the next report. Claude's boot check: PASS, 0 errors.
+**Was: IN FLIGHT v4.13.0 REAL SOUND (re-scoped 2026-11-29).** The designer's complaints ship first. **v4.13 = lanes R + W + D + X + A**, merged by an integrator (`scratchpad/lanes/INTEGRATE13.md`, 10 gates including the flashmeter, Warhead Plant end to end, and audio fallback). **First Sight (C) + Skyfall/EMP (B) move to v4.14.0 FIRST SIGHT.** Lane results:
 - **A (recorded audio):** 66 MP3s across 19 families, 1.5 MB, **CC0 + Public Domain only** (OpenGameArt incl. *The Free Firearm Sound Library*; 2 Commons PD files; Commons rate-limited downloads), `audio/CREDITS.md`, Recorded/Synth option, and a Sound test. Spectral flatness rose (blast M 0.34 vs 0.17 synth, auto 0.33 vs 0.16), i.e. more broadband, less tonal. Nobody has listened; the sci-fi families (rail, plasma, beam, antimatter) are the least certain.
 - **X:** shadow-side ink only (≈1.2 px, gaps); fire cools over frames 40–72%, so the last third is smoke; crown splash, droplets and foam replace the geysers. Sim-identical.
 - **D:** weapon-shaped deaths; the antimatter death reworked as violent (flare, annihilation front, chained violet detonations, gamma streaks); sim-identical.

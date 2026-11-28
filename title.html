@@ -1519,8 +1519,9 @@ function capLevels() { if (levels.length > 220) { const old = levels.shift(); re
 // fresh newGame() gets a clean battlefield; every function below guards on G/G.char so it's a safe no-op before newGame
 // has run (e.g. the title→game zoom transition calls drawWorld with G still null). See drawWorld for the render pass. =====
 const CHAR_CELL = 40;   // world-px per scar cell — WORLD_W/40 = 150 cells total, cheap to scan/draw in full every frame
-function charAdd(x, amt) {   // scar a ground cell — PERMANENT (no decay); also (re)starts that cell's ~2min fire window
+function charAdd(x, amt, r) {   // scar a ground cell — PERMANENT (no decay); also (re)starts that cell's ~2min fire window
   if (!G || !G.char) return; const n = G.char.length, i = Math.max(0, Math.min(n - 1, Math.floor(x / CHAR_CELL)));
+  if (r > CHAR_CELL * .6 && !CLASSIC_BOOM) { const i0 = Math.max(0, Math.floor((x - r) / CHAR_CELL)), i1 = Math.min(n - 1, Math.floor((x + r) / CHAR_CELL)); for (let k = i0; k <= i1; k++) { const w = Math.max(0, 1 - Math.abs((k + .5) * CHAR_CELL - x) / (r + CHAR_CELL * .5)); if (w <= 0) continue; G.char[k] = Math.min(1, G.char[k] + amt * (.35 + .65 * w)); G.charFedT[k] = G.time; } terrainTouch(x - r - CHAR_CELL * 4, x + r + CHAR_CELL * 4); return; }
   G.char[i] = Math.min(1, G.char[i] + amt); G.charFedT[i] = G.time; terrainTouch(x - CHAR_CELL * 4, x + CHAR_CELL * 4);   // charBurnT() derives the fire window from this timestamp instead of a live per-frame decay tick
 }
 function charBurnT(i) { const fed = G.charFedT[i]; return fed == null ? 0 : Math.max(0, 1 - (G.time - fed) / 120); }   // 0..1 — how alive a heavily-scarred cell's fire still is, ~2 minutes after last fed, no ticking required to compute it
@@ -1600,6 +1601,7 @@ function paintTerrain(alpha, VH, x0, cz, PX, clampWX) {
     if (cz < .35) {   // zoomed way out — one averaged strip per 4 cells instead of drawing each (well under the ~150-fill budget, still reads as scarred ground)
       for (let i = _ci0 - (((_ci0 % 4) + 4) % 4); i <= _ci1; i += 4) { let sum = 0, cnt = 0; for (let k = Math.max(0, i); k < i + 4 && k <= _ci1 && k < _cn; k++) { sum += G.char[k]; cnt++; } if (!cnt) continue; const avg = sum / cnt; if (avg <= .05) continue; const wx = clampWX((i + 2) * CHAR_CELL), px = wx - cam.x, y = groundY(wx); c.globalAlpha = alpha * Math.min(1, avg * .55); c.fillRect(px - CHAR_CELL * 2, y, CHAR_CELL * 4, 10 + avg * 8); }
       c.globalAlpha = alpha;
+    } else if (!CLASSIC_BOOM) { xCharPaint(_ci0, _ci1, alpha); xMarksPaint(PX, clampWX, alpha);
     } else {
       for (let i = _ci0; i <= _ci1; i++) { const ch = G.char[i]; if (ch <= .05) continue; const wx = i * CHAR_CELL + CHAR_CELL / 2, px = wx - cam.x, y = groundY(wx); c.globalAlpha = alpha * Math.min(1, ch * .55); c.fillRect(px - CHAR_CELL / 2, y, CHAR_CELL, 10 + ch * 8); }
       c.globalAlpha = alpha;
@@ -1610,7 +1612,7 @@ function paintTerrain(alpha, VH, x0, cz, PX, clampWX) {
 function terrainEmbers(cz, PX, clampWX) {
   if (!fullFx || !G || !G.char || cz < .35) return;
   const _cn = G.char.length, _ci0 = Math.max(0, Math.floor(clampWX(wxAt(-PX)) / CHAR_CELL) - 1), _ci1 = Math.min(_cn - 1, Math.ceil(clampWX(wxAt(W + PX)) / CHAR_CELL) + 1);
-  for (let i = _ci0; i <= _ci1; i++) { if (G.char[i] <= .6 || charBurnT(i) <= 0 || G.time < G._fireNextT[i]) continue; G._fireNextT[i] = G.time + .7 + Math.random() * .6; const wx = i * CHAR_CELL + CHAR_CELL / 2 + (Math.random() - .5) * 20, gy = groundY(wx); G.parts.push({ k: 'fire', x: wx, y: gy - 2, vx: (Math.random() - .5) * 6, vy: -14 - Math.random() * 12, r: 1.3 + Math.random() * 1.6, life: .45 + Math.random() * .35 }); }   // ≤1 ember/s/cell, only on-screen, only with Full Effects on — see charBurnT for the ~2min no-decay-tick burnout window
+  for (let i = _ci0; i <= _ci1; i++) { if (G.char[i] <= .6 || charBurnT(i) <= 0 || G.time < G._fireNextT[i]) continue; G._fireNextT[i] = G.time + .7 + Math.random() * .6; const wx = i * CHAR_CELL + CHAR_CELL / 2 + (Math.random() - .5) * 20, gy = groundY(wx); if (!CLASSIC_BOOM) xwisp(wx, gy); G.parts.push({ k: 'fire', x: wx, y: gy - 2, vx: (Math.random() - .5) * 6, vy: -14 - Math.random() * 12, r: 1.3 + Math.random() * 1.6, life: .45 + Math.random() * .35 }); }   // ≤1 ember/s/cell, only on-screen, only with Full Effects on — see charBurnT for the ~2min no-decay-tick burnout window
 }
 function bakeTerrain(VH, cz, PXz, clampWX) {
   const PXt = PXz + Math.ceil(W * .5), CW = W + 2 * PXt, digDepth = cz < .6 ? 0 : UG_VIEW_PAD;
@@ -5776,11 +5778,261 @@ function xSprBake(name) {
   return cv;
 }
 function xpush(pt) { pt.xk = 1; G.parts.push(pt); return pt; }
-function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one body (+ smoke) flipbook pair at (x,y); delay > 0 starts it later (a negative age is simply not drawn yet) */
-  const lite = FX_Q < .6, bs = xSheet(pal, med, tier, vi % XV[tier], lite, 'b'); if (!bs) return;
+function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one body (+ smoke) flipbook pair at (x,y); delay > 0 starts it later (a negative age is simply not drawn yet). A READY fluid sheet replaces the pair; otherwise the v4.11 sheets are the fallback */
+  const lite = FX_Q < .6, hh = (xh((x * 13.7 + y * 3.1 + XM.seq * 7) | 0) * 3) | 0;
+  if (!CLASSIC_BOOM && med !== 'v' && XF.on) {
+    const fpal = med === 'w' ? 'he' : pal, fs = (med === 'w' && tier < 1) ? 0 : xfPick(fpal, med, tier, hh);
+    if (fs && med !== 'w') {
+      const sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xb', x, y, sh: fs, sc, fl, rot: med === 'g' ? Math.max(-.45, Math.min(.45, Math.atan2(groundY(x + R) - groundY(x - R), R * 2))) : 0, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8, fluid: 1 });
+      if (!noSmoke && tier >= 1 && fs.rem.length) { const nr = Math.max(1, Math.round(fs.rem.length * FX_Q * (tier >= 3 ? .6 : .4))), h = xh((x * 5.1) | 0);
+        for (let i = 0; i < nr; i++) { const q = fs.rem[i], hi = xh((h * 4e4 + i * 977) | 0); xremn(x + q.x * sc * fl, y + q.y * sc, R * q.r * .8, hi < .5 ? 0 : 1, fs.T * .55 + delay, 6 + hi * 6, (7 + 6 * hi) * fl * sc, -2 - 3 * hi, fs.rs, fl); } }
+      return;
+    }
+    if (fs && med === 'w') { const bs = xSheet(pal, med, tier, vi % XV[tier], lite, 'b'), sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xs', x, y, sh: fs, sc, fl, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8 }); if (bs) xpush({ k: 'xb', x, y, sh: bs, sc, fl, life: bs.T + delay, ml: bs.T, r: R, cm: bs.ox * sc + 8 }); return; }
+  }
+  const bs = xSheet(pal, med, tier, vi % XV[tier], lite, 'b'); if (!bs) return;
   const sc = xclamp(R / XT[tier].R, .3, 1.7), cm = bs.ox * sc + 8;
   if (!noSmoke && tier > 0 && G.parts.length < _fxPartCap * .96) { const ss = xSheet(pal, med, tier, vi % XV[tier], lite, 's'); if (ss) xpush({ k: 'xs', x, y, sh: ss, sc, fl, life: ss.T + delay, ml: ss.T, r: R, cm: ss.ox * sc + 8 }); }   /* smoke is pushed FIRST so the fire draws over it */
   xpush({ k: 'xb', x, y, sh: bs, sc, fl, life: bs.T + delay, ml: bs.T, r: R, cm });
+}
+/* ===== v4.12 FLUID BAKE — every explosion in the ground/air/water layers is baked from a small Stam "stable fluids" simulation (velocity, smoke density, temperature; semi-Lagrangian advection, Gauss-Seidel pressure projection, buoyancy, vorticity confinement), then CEL-SHADED: temperature posterised into white/yellow/orange/red/deep-red bands, density into soot/charcoal/grey bands with a thin dark rim and top light. The result is a flipbook atlas with the same shape as a v4.11 sheet, so xRenderPart stamps it unchanged. Bakes run in idle time (a ~6ms slice per tick) and until a variant is ready the v4.11 sheets are used, so nothing ever waits. Seeds are deterministic (xrng) — no Math.random. ===== */
+var XF = { sheets: new Map(), px: 0, cap: 90e6, ck: 0, q: [], cur: null, tm: 0, on: true, warm: 0, st: { n: 0, ms: 0, byKey: {}, t0: 0, tEnd: 0 } };
+var XF_TF = [1.2, 2.4, 4.2, 6.5], XF_N = [12, 14, 16, 16], XF_STEPS = [30, 40, 52, 64], XF_W = [40, 56, 64, 80], XF_FS = [4, 4, 4, 4];
+function xfCls(pal) { return pal === 'nuke' || pal === 'antimatter' ? 'n' : pal === 'plasma' || pal === 'emp' ? 'e' : 'h'; }
+function xfGeom(cls, med, tier) {   /* domain size in world px (nominal R), grid size, frame scale. Ground domains end exactly on the floor row; air domains are centred on the blast */
+  const R = XT[tier].R, n = cls === 'n', e = cls === 'e', ground = med === 'g' || med === 'w'; let rx, up, dn = 0;
+  if (med === 'w') { rx = 2.2; up = [3, 3.6, 4.4, 5][tier]; } else if (ground) { rx = n ? [3, 3, 3.2, 3.6][tier] : [3, 3, 2.9, 3.1][tier]; up = n ? [3.4, 4.6, 7, 11][tier] : e ? [3.2, 3.8, 4.6, 6][tier] : [3.6, 5, 6.4, 8][tier]; }
+  else { rx = n ? [3, 3, 3.2, 3.8][tier] : 3; up = n ? [3.6, 4.6, 6, 9.5][tier] : [3.4, 4.2, 4.8, 6.2][tier]; dn = n ? 2.4 : 2.2; }
+  const W = XF_W[tier], Wd = 2 * rx * R, Hd = (up + dn) * R, H = Math.max(24, Math.round(W * Hd / Wd)), fs = XF_FS[tier], Fw = Math.round(W * fs), Fh = Math.round(H * fs);
+  return { R, ground, rx: rx * R, up: up * R, dn: dn * R, Wd, Hd, W, H, Fw, Fh, K: Fw / Wd, cpr: W / (2 * rx) };
+}
+function xfCfg(cls, med, tier) {   /* physics per medium: ground = floor + fed column, low air = open sphere, high air = thin and quick, water = warm steam; n = superweapon (strong buoyancy -> rolling toroidal cap), e = energy (little smoke) */
+  const n = cls === 'n', e = cls === 'e', hi = med === 'h', wat = med === 'w', g = med === 'g';
+  const c = { steps: XF_STEPS[tier], ts: 56, alpha: .05, beta: .012, cool: .06, drag: .004, wind: .15, vort: 2.6, dis: .01, r0: .62, T0: 1.7, D0: 1.15, vr: 1.0, fT: 0, fW: .22, fD: .12, fH: .12, fV: .25, lumps: 4, fire: true, ofs: .18 };
+  if (g) { c.vort = 1.5; c.r0 = .9; c.vr = 2.2; c.fT = 30; c.fW = .24; c.fD = .6; c.fH = .03; c.fV = [1.5, 2, 2.6, 3][tier]; c.fHt = .7; c.alpha = .08; c.beta = [-.04, -.05, -.07, -.075][tier]; c.wind = .22; c.D0 = 1.0; c.cool = .05; if (tier === 0) c.fT = 8; }
+  else if (!wat) { c.r0 = .95; c.vr = 1.6; c.alpha = .04; c.wind = .07; }
+  if (hi) { c.D0 = .55; c.alpha = .02; c.vr = 1.5; c.cool = .09; c.dis = .02; c.wind = .05; c.fT = 0; }
+  if (e) { c.D0 = .4; c.T0 = 1.5; c.alpha = .018; c.cool = .085; c.fT = 0; c.dis = .02; }
+  if (n) { c.alpha = .17; c.cool = .033; c.dis = .006; c.r0 = g ? 1.05 : 1.05; c.T0 = 2.3; c.D0 = 1.05; c.vr = 1.0; c.wind = .04; c.vort = 3; c.drag = .01; if (g) { c.fT = 16; c.fW = .3; c.fD = .1; c.fH = .22; c.fV = .3; } }
+  if (n && !g && !hi && !wat) c.stem = 14;
+  if (wat) { c.r0 = .4; c.T0 = .55; c.D0 = 1.0; c.vr = .55; c.alpha = .03; c.cool = .05; c.wind = .1; c.fT = 12; c.fW = .2; c.fD = .1; c.fH = .05; c.fV = .3; c.fire = false; c.lumps = 3; }
+  return c;
+}
+function xfMake(geo) { const S = geo.W + 2, N = S * (geo.H + 2), f = () => new Float32Array(N); return { W: geo.W, H: geo.H, S, N, u: f(), v: f(), d: f(), t: f(), a: f(), b: f(), p: f(), dv: f(), om: f() }; }
+function xfBnd(s, geo) {   /* open sides and top (zero-gradient); a no-slip-ish floor on ground domains */
+  const { W, H, S, u, v, d, t } = s, ground = geo.ground;
+  for (let i = 1; i <= W; i++) { const a = i, b = i + S, e = i + S * (H + 1), e2 = i + S * H; u[a] = u[b]; v[a] = v[b]; d[a] = 0; t[a] = 0; if (ground) { v[e] = 0; u[e] = u[e2] * .6; d[e] = d[e2]; t[e] = 0; } else { u[e] = u[e2]; v[e] = v[e2]; d[e] = 0; t[e] = 0; } }
+  for (let j = 0; j <= H + 1; j++) { const a = S * j, b = a + 1, e = a + W + 1, e2 = a + W; u[a] = u[b]; v[a] = v[b]; d[a] = 0; t[a] = 0; u[e] = u[e2]; v[e] = v[e2]; d[e] = 0; t[e] = 0; }
+}
+function xfProject(s, geo, iters) {
+  const { W, H, S, u, v, p, dv } = s, ground = geo.ground;
+  for (let j = 1; j <= H; j++) for (let i = 1; i <= W; i++) { const k = i + S * j; dv[k] = -.5 * (u[k + 1] - u[k - 1] + v[k + S] - v[k - S]); }
+  for (let it = 0; it < iters; it++) {
+    for (let j = 1; j <= H; j++) for (let i = 1, k = 1 + S * j; i <= W; i++, k++) p[k] = (dv[k] + p[k - 1] + p[k + 1] + p[k - S] + p[k + S]) * .25;
+    if (ground) for (let i = 1; i <= W; i++) p[i + S * (H + 1)] = p[i + S * H];
+  }
+  for (let j = 1; j <= H; j++) for (let i = 1, k = 1 + S * j; i <= W; i++, k++) { u[k] -= .5 * (p[k + 1] - p[k - 1]); v[k] -= .5 * (p[k + S] - p[k - S]); }
+}
+function xfAdv(dst, src, u, v, dt, s) {
+  const { W, H, S } = s;
+  for (let j = 1; j <= H; j++) for (let i = 1, k = 1 + S * j; i <= W; i++, k++) {
+    let x = i - dt * u[k], y = j - dt * v[k]; if (x < .5) x = .5; else if (x > W + .5) x = W + .5; if (y < .5) y = .5; else if (y > H + .5) y = H + .5;
+    const i0 = x | 0, j0 = y | 0, fx = x - i0, fy = y - j0, q = i0 + S * j0;
+    dst[k] = (src[q] * (1 - fx) + src[q + 1] * fx) * (1 - fy) + (src[q + S] * (1 - fx) + src[q + S + 1] * fx) * fy;
+  }
+}
+function xfSources(s, geo, cfg, rng) {   /* the blast itself: a lumpy hot, smoky, outward-moving ball (hemisphere on the floor), seeded */
+  const { W, H, S, u, v, d, t } = s, cpr = geo.cpr, r0 = cfg.r0 * cpr, cx = (W + 1) * .5, cy = geo.ground ? H + .5 - cfg.ofs * cpr : H + .5 - geo.dn / geo.Hd * H;
+  const lumps = [{ x: 0, y: 0, r: 1, w: 1 }]; const job_seed = (rng() * 1e6) | 0; for (let i = 0, nl = cfg.lumps + 1 + ((rng() * 2) | 0); i < nl; i++) { const a = rng() * 6.2832, dd = .3 + .45 * rng(); lumps.push({ x: Math.cos(a) * dd * r0, y: geo.ground ? -Math.abs(Math.sin(a)) * dd * r0 : Math.sin(a) * dd * r0, r: .55 + .3 * rng(), w: .75 + .25 * rng() }); }
+  for (const L of lumps) {
+    const lx = cx + L.x, ly = cy + L.y, rr = r0 * L.r, R2 = rr * 1.25;
+    for (let j = Math.max(1, Math.floor(ly - R2)); j <= Math.min(H, Math.ceil(ly + R2)); j++) for (let i = Math.max(1, Math.floor(lx - R2)); i <= Math.min(W, Math.ceil(lx + R2)); i++) {
+      const dx = i - lx, dy = j - ly, dd = Math.sqrt(dx * dx + dy * dy), w = 1 - dd / R2; if (w <= 0) continue; const k = i + S * j, ww = Math.sqrt(w) * L.w, ox = i - cx, oy = j - cy, od = Math.sqrt(ox * ox + oy * oy) + .6;
+      const nz = .5 + 1.0 * xh(i * 73 + j * 151 + job_seed), tn = ww * cfg.T0 * nz; if (tn > t[k]) t[k] = tn; if (ww * cfg.D0 > d[k]) d[k] = ww * cfg.D0; u[k] += cfg.vr * ww * ox / od * .5 + (xh(i * 31 + j * 97 + job_seed + 5) - .5) * cfg.vr * (geo.ground ? .3 : .9) * ww; v[k] += cfg.vr * ww * oy / od * .5 + (xh(i * 57 + j * 13 + job_seed + 9) - .5) * cfg.vr * (geo.ground ? .3 : .9) * ww;
+    }
+  }
+}
+function xfStep(s, geo, cfg, dt, k, rng, time) {
+  const { W, H, S, u, v, d, t, a, b, om } = s, cpr = geo.cpr, ground = geo.ground;
+  /* forces: buoyancy (hot rises, smoke is slightly heavy), wind shear, drag, a fed column rising from the floor */
+  const al = cfg.alpha * dt, be = cfg.beta * dt, dr = 1 - cfg.drag * dt, wk = Math.min(1, .07 * dt);
+  for (let j = 1; j <= H; j++) { const hgt = ground ? (H + .5 - j) / H : .5, wt = cfg.wind * (ground ? Math.pow(hgt, 1.15) * 1.6 : 1) * (geo.dir || 1);
+    for (let i = 1, q = 1 + S * j; i <= W; i++, q++) { v[q] -= al * t[q] - be * d[q]; u[q] += (wt - u[q]) * wk; u[q] *= dr; v[q] *= dr; } }
+  if (cfg.fT && time < cfg.fT) { const cx = (W + 1) * .5, fw = cfg.fW * cpr, fh = (cfg.fHt || .5) * cpr, fade = 1 - time / cfg.fT;
+    for (let j = Math.max(1, Math.floor(H - fh)); j <= H; j++) for (let i = Math.max(1, Math.floor(cx - fw * 1.3)); i <= Math.min(W, Math.ceil(cx + fw * 1.3)); i++) { const q = i + S * j, w = Math.max(0, 1 - Math.abs(i - cx) / (fw * 1.3)) * Math.max(0, 1 - (H + .5 - j) / fh) * fade * (.7 + .6 * ((i * 7 + j * 13 + k * 3) % 5) / 4);
+      if (w <= 0) continue; d[q] += cfg.fD * w * dt; t[q] += cfg.fH * 2 * w * dt; v[q] -= cfg.fV * w * dt * 1.4; } }
+  if (cfg.stem && time < cfg.stem) { const cx = (W + 1) * .5, cyj = H + .5 - geo.dn / geo.Hd * H, fw = .2 * cpr, fade = 1 - time / cfg.stem;
+    for (let j = Math.max(1, Math.floor(cyj)); j <= H; j++) for (let i = Math.max(1, Math.floor(cx - fw * 1.5)); i <= Math.min(W, Math.ceil(cx + fw * 1.5)); i++) { const q = i + S * j, w = Math.max(0, 1 - Math.abs(i - cx) / (fw * 1.5)) * Math.max(0, 1 - (j - cyj) / (H - cyj + 1)) * fade; if (w <= 0) continue; d[q] += .5 * w * dt; t[q] += .12 * w * dt; v[q] -= 1.6 * w * dt; } }   /* air nuke: a rising stem under the cap */
+  /* vorticity confinement — curl, then a force toward the vortex centres so the roll-up stays curly */
+  for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) { const w = (v[q + 1] - v[q - 1] - (u[q + S] - u[q - S])) * .5; om[q] = w < 0 ? -w : w; a[q] = w; }
+  const ve = cfg.vort * dt * .8;
+  for (let j = 2; j < H; j++) for (let i = 2, q = 2 + S * j; i < W; i++, q++) { const gx = (om[q + 1] - om[q - 1]) * .5, gy = (om[q + S] - om[q - S]) * .5, ln = Math.sqrt(gx * gx + gy * gy) + 1e-5, w = a[q]; u[q] += ve * gy / ln * w; v[q] -= ve * gx / ln * w; }
+  xfBnd(s, geo); xfProject(s, geo, 14);
+  /* advect everything; cool the fire and thin the smoke */
+  b.set(u); xfAdv(u, b, b, v, dt, s); b.set(v); const uu = a; uu.set(u); xfAdv(v, b, uu, b, dt, s); xfBnd(s, geo); xfProject(s, geo, 12);
+  b.set(d); xfAdv(d, b, u, v, dt, s); b.set(t); xfAdv(t, b, u, v, dt, s);
+  const ck = Math.exp(-cfg.cool * dt), dk = Math.exp(-cfg.dis * dt); for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) { let tv = t[q] * ck, dv = d[q] * dk; t[q] = tv < 1e-3 ? 0 : tv; d[q] = dv < 1e-3 ? 0 : dv; if (u[q] < 1e-4 && u[q] > -1e-4) u[q] = 0; if (v[q] < 1e-4 && v[q] > -1e-4) v[q] = 0; }
+  xfBnd(s, geo);
+}
+function xfSmooth(x, e0, e1) { x = (x - e0) / (e1 - e0); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+function xfBlur(a, s, o) {   /* 3x3 binomial smooth so the posterised contours come out as smooth curves, not grid stairs */
+  const { W, H, S } = s; o.set(a); for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) o[q] = (a[q] * 4 + (a[q - 1] + a[q + 1] + a[q - S] + a[q + S]) * 2 + a[q - S - 1] + a[q - S + 1] + a[q + S - 1] + a[q + S + 1]) / 16; return o;
+}
+function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one frame: returns the tight alpha bounding box. `out` is an ImageData the size of the frame */
+  const { W, H, S } = s, Fw = geo.Fw, Fh = geo.Fh, o = out.data, d = xfBlur(s.d, s, s.bd || (s.bd = new Float32Array(s.N))), t = xfBlur(s.t, s, s.bt || (s.bt = new Float32Array(s.N))), dl = s.dl || (s.dl = new Float32Array(s.N)), ground = geo.ground;
+  for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) dl[q] = d[q] - .85 * (d[q + S] - d[q - S]);   /* top light: a surface that gets denser downward faces up and is lit */
+  const sm = P.sm, dk = P.dk, F = P.f, mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
+  const SM = [sm, mix(sm, dk, .45), mix(sm, dk, .82)], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
+  const xi = new Int32Array(Fw), xf = new Float32Array(Fw); for (let px = 0; px < Fw; px++) { const x = (px + .5) / Fw * W + .5, i0 = Math.min(W, x | 0); xi[px] = i0; xf[px] = x - i0; }
+  let bx0 = Fw, by0 = Fh, bx1 = -1, by1 = -1;
+  for (let py = 0; py < Fh; py++) {
+    const y = (py + .5) / Fh * H + .5, j0 = Math.min(H, y | 0), fy = y - j0, ro = S * j0, heightPx = ground ? Fh - py : 0, dw = ground ? Math.max(0, 1 - heightPx / gh) * (1 - xfSmooth(frac, .05, .5)) * .6 : 0;
+    for (let px = 0; px < Fw; px++) {
+      const q = xi[px] + ro, fx = xf[px], w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      const dd = (d[q] * w00 + d[q + 1] * w10 + d[q + S] * w01 + d[q + S + 1] * w11), tt = (t[q] * w00 + t[q + 1] * w10 + t[q + S] * w01 + t[q + S + 1] * w11), o4 = (py * Fw + px) * 4;
+      let r = 0, g = 0, bl = 0, al = 0;
+      if (dd > .03) {
+        const ll = dl[q] * w00 + dl[q + 1] * w10 + dl[q + S] * w01 + dl[q + S + 1] * w11; let col = ll < .22 ? SM[0] : ll < .6 ? SM[1] : SM[2];
+        if (dd < .105 && tt > .06) col = dk; if (dw > 0 && dd > .105) { const k = dw * (ll < .56 ? .6 : .9); col = [col[0] + (dirt[0] * .7 - col[0]) * k, col[1] + (dirt[1] * .7 - col[1]) * k, col[2] + (dirt[2] * .7 - col[2]) * k]; }
+        if (fireOn && tt > .12 && tt < .22) col = mix(col, F[0], .65 * xfSmooth(tt, .12, .22));
+        r = col[0]; g = col[1]; bl = col[2]; al = xfSmooth(dd, .03, .17) * (dd > 1.1 ? 1 : .96);
+      }
+      if (fireOn && tt > .2) {
+        const fa = xfSmooth(tt, .2, .235); const fc = tt < .36 ? F[0] : tt < .56 ? F[1] : tt < .85 ? F[2] : tt < 1.3 ? F[3] : F[4];
+        if (fa > al * .98 || fa > .5) { r = r + (fc[0] - r) * fa; g = g + (fc[1] - g) * fa; bl = bl + (fc[2] - bl) * fa; al = Math.max(al, fa); }
+      }
+      if (al > .0) { al *= fade; if (al > .02) { o[o4] = r; o[o4 + 1] = g; o[o4 + 2] = bl; o[o4 + 3] = al * 255; if (al > .024) { if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } continue; } }
+      o[o4 + 3] = 0;
+    }
+  }
+  return bx1 < 0 ? [0, 0, 1, 1] : [bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1];
+}
+function xfFlash(x, P, med, tier, s, R, cy, cfg) {   /* the v4.11 build-up: compression flash, bright point, glints, the blinding bloom at superweapon tier and the shock ring — baked on top of the first frames */
+  const T = XT[tier].T * (med === 'h' ? .72 : 1), u = s / T, g = med === 'g', hi = med === 'h'; if (u > .6) return false; let drew = false;
+  { const bu = tier >= 3 ? .045 : tier === 2 ? .07 : .1, bk = u / bu; if (bk < 1) { drew = true; const Rb = R * [1.5, 1.35, 1.9, 2.55][tier] * (tier >= 3 ? .75 + .35 * xease(bk * 2) : 1), al = tier >= 3 ? (bk < .6 ? 1 : 1 - (bk - .6) / .4) : .9 * (1 - bk), gb = x.createRadialGradient(0, cy, 0, 0, cy, Rb);
+    gb.addColorStop(0, 'rgba(255,255,255,' + al + ')'); gb.addColorStop(tier >= 3 ? .55 : .35, 'rgba(255,255,255,' + (al * (tier >= 3 ? .95 : .7)) + ')'); gb.addColorStop(.7, xRamp(P, .85, al * .5)); gb.addColorStop(1, xRamp(P, .6, 0)); x.fillStyle = gb; x.beginPath(); x.arc(0, cy, Rb, 0, 6.2832); x.fill(); } }
+  const cu = s / (T * .22);
+  if (cu < 1) { drew = true; const cr = R * (.28 + .5 * xease(s / (T * .06))) * (1 - .55 * cu), al = Math.pow(1 - cu, .7), gr = x.createRadialGradient(0, cy, 0, 0, cy, cr * 1.5);
+    gr.addColorStop(0, 'rgba(255,255,255,' + al + ')'); gr.addColorStop(.4, xRamp(P, .95, al)); gr.addColorStop(.75, xRamp(P, .6, al * .7)); gr.addColorStop(1, xRamp(P, .3, 0)); x.fillStyle = gr; x.beginPath(); x.arc(0, cy, cr * 1.5, 0, 6.2832); x.fill();
+    x.fillStyle = 'rgba(255,255,255,' + al + ')'; x.beginPath(); x.arc(0, cy, cr * .62, 0, 6.2832); x.fill(); }
+  if (s < T * .09) { drew = true; const k = 1 - s / (T * .09), gl = R * 1.9 * k; x.fillStyle = 'rgba(255,255,255,' + (.85 * k) + ')'; for (let q = 0; q < 4; q++) { const a = q * 1.5708 + .4; x.beginPath(); x.moveTo(Math.cos(a - 1.5708) * R * .07, cy + Math.sin(a - 1.5708) * R * .07); x.lineTo(Math.cos(a) * gl, cy + Math.sin(a) * gl); x.lineTo(Math.cos(a + 1.5708) * R * .07, cy + Math.sin(a + 1.5708) * R * .07); x.closePath(); x.fill(); } }
+  const ru = s / (T * (hi ? .3 : .22));
+  if (ru < 1) { drew = true; const rr = R * (.4 + 1.9 * xease(ru)) * (hi ? 1.3 : 1); x.strokeStyle = 'rgba(255,246,225,' + ((1 - ru) * (hi ? .62 : 1)) + ')'; x.lineWidth = Math.max(1, R * .04); x.beginPath(); if (g) x.arc(0, cy, rr, 3.1416, 6.2832); else x.arc(0, cy, rr, 0, 6.2832); x.stroke();
+    if (g) { x.strokeStyle = 'rgba(255,232,196,' + (.7 * (1 - ru)) + ')'; x.lineWidth = Math.max(.8, R * .03); x.beginPath(); x.ellipse(0, 0, rr * 1.5, rr * .13, 0, 3.1416, 6.2832); x.stroke(); } }
+  return drew;
+}
+function xfStartJob(pal, med, tier, seed) {
+  const cls = xfCls(pal), P0 = XPAL[pal], geo = xfGeom(cls, med, tier), cfg = xfCfg(cls, med, tier), n = XF_N[tier];
+  const P = med === 'w' ? { f: P0.f, sm: [238, 244, 250], dk: [138, 158, 180], dirt: [238, 244, 250] } : P0;
+  if (!(P0.smk > 0)) { cfg.D0 = 0; cfg.fD = 0; } else cfg.D0 = Math.min(1.35, cfg.D0 * (P0.smk > 1 ? 1 : .4 + .6 * P0.smk)), cfg.fD *= Math.min(1, P0.smk);
+  const rng = xrng(4001 + seed * 7919 + tier * 131 + med.charCodeAt(0) * 31 + pal.length * 17 + pal.charCodeAt(0) * 3), cv = document.createElement('canvas'), cols = Math.max(1, Math.min(n, (8192 / geo.Fw) | 0)), rows = Math.ceil(n / cols);
+  cv.width = geo.Fw * cols; cv.height = geo.Fh * rows; const sc = document.createElement('canvas'); sc.width = geo.Fw; sc.height = geo.Fh; const sx = sc.getContext('2d', { willReadFrequently: true });
+  const job = { key: pal + med + tier + seed, pal, med, tier, seed, P, P0, geo, cfg, n, rng, sim: xfMake(geo), cv, x2: cv.getContext('2d'), sc, sx, img: sx.createImageData(geo.Fw, geo.Fh), cols, k: 0, fr: 0, bb: [], ms: 0, dir: rng() < .5 ? -1 : 1, kf: [] };
+  geo.dir = job.dir; for (let i = 0; i < n; i++) job.kf.push(Math.max(1, Math.round(cfg.steps * (i + 1) / n)));
+  job.dts = []; for (let k = 0; k < cfg.steps; k++) job.dts.push(cfg.ts * (Math.pow((k + 1) / cfg.steps, 1.45) - Math.pow(k / cfg.steps, 1.45))); job.tt = 0;
+  xfSources(job.sim, geo, cfg, rng); return job;
+}
+function xfRun(job, ms) {   /* advance one bake for up to `ms` of wall time; returns true when finished */
+  const t0 = performance.now(), { sim, geo, cfg, P, n } = job, Tf = XF_TF[job.tier] * (job.med === 'h' ? .6 : job.med === 'w' ? 1.1 : 1) * (job.pal === 'nuke' ? 1.2 : 1);
+  while (job.fr < n) {
+    if (performance.now() - t0 >= ms) { job.ms += performance.now() - t0; return false; }
+    if (job.k < job.kf[job.fr]) { const dt = job.dts[job.k]; xfStep(sim, geo, cfg, dt, job.k, job.rng, job.tt); job.tt += dt; job.k++; continue; }
+    const i = job.fr, frac = (i + .5) / n, s = Tf * Math.pow(frac, 1.45), fireOn = cfg.fire;
+    let bb = xfShade(sim, geo, cfg, P, i, job.img, frac, fireOn); job.sx.putImageData(job.img, 0, 0);
+    if (fireOn) { const x = job.sx, R = geo.R, K = geo.K, cy = geo.ground ? -R * .34 : 0; x.save(); x.setTransform(K, 0, 0, K, geo.rx * K, geo.up * K); x.lineCap = 'round'; const dr = xfFlash(x, job.P0, job.med, job.tier, s, R, cy, cfg); x.restore();
+      if (dr) { const dd = x.getImageData(0, 0, geo.Fw, geo.Fh).data; let x0 = geo.Fw, y0 = geo.Fh, x1 = -1, y1 = -1; for (let yy = 0; yy < geo.Fh; yy++) { const ro = yy * geo.Fw * 4; for (let xx = 0; xx < geo.Fw; xx++) if (dd[ro + xx * 4 + 3] > 6) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; } } if (x1 >= 0) bb = [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; } }
+    job.bb.push(bb); job.x2.drawImage(job.sc, (i % job.cols) * geo.Fw, ((i / job.cols) | 0) * geo.Fh); job.fr++;
+  }
+  /* remnant anchor points: where smoke is still thick at the end — the hand-off to the drifting puffs */
+  const rem = [], { W, H, S, d } = sim, r2 = xrng(991 + job.seed * 31 + job.tier), cand = []; for (let j = 2; j < H; j += 2) for (let i = 2; i < W; i += 2) if (d[i + S * j] > .1) cand.push(i + j * 4096);
+  const nr = Math.min(cand.length, [0, 3, 5, 8][job.tier]); for (let q = 0; q < nr; q++) { const c = cand[(r2() * cand.length) | 0], i = c & 4095, j = c >> 12; rem.push({ x: ((i - .5) / W - .5) * geo.Wd, y: (j - .5) / H * geo.Hd - geo.up, r: (.6 + .5 * r2()) });
+  }
+  let rs = null; if (job.tier >= 1 && job.cfg.D0 > 0 && rem.length) { try { const fi = n - 2, b1 = job.bb[fi], rc = document.createElement('canvas'); rc.width = Math.max(8, b1[2]); rc.height = Math.max(8, b1[3]); const rx = rc.getContext('2d'); rx.filter = 'blur(2px)'; rx.drawImage(job.cv, (fi % job.cols) * geo.Fw + b1[0], ((fi / job.cols) | 0) * geo.Fh + b1[1], b1[2], b1[3], 0, 0, rc.width, rc.height); rx.filter = 'none'; rx.globalCompositeOperation = 'source-atop'; rx.fillStyle = 'rgba(196,200,208,.55)'; rx.fillRect(0, 0, rc.width, rc.height); rs = rc; } catch (e) {} }
+  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
+  XF.st.n++; XF.st.ms += job.ms; XF.st.byKey[job.key] = Math.round(job.ms * 10) / 10; XF.sheets.set(job.key, sh); XF.px += job.cv.width * job.cv.height; xfEvict(sh); return sh;
+}
+function xfEvict(keep) { if (XF.px <= XF.cap) return; const arr = [...XF.sheets.values()].filter(o => o && o !== keep).sort((a, b) => a.t - b.t); for (const o of arr) { if (XF.px <= XF.cap) break; XF.sheets.delete(o.key); XF.px -= o.cv.width * o.cv.height; } }
+function xfQueue(pal, med, tier, seed, front) { if (!XF.on || med === 'v') return; const key = pal + med + tier + seed; if (XF.sheets.has(key) || (XF.cur && XF.cur.key === key)) return; for (const q of XF.q) if (q[4] === key) return; const it = [pal, med, tier, seed, key]; if (front) XF.q.unshift(it); else XF.q.push(it); if (!XF.tm) XF.tm = setTimeout(xfTick, 30); }
+function xfTick() {   /* idle-time driver: one ~6ms slice per tick, never inside the game's own frame work */
+  XF.tm = 0; if (CLASSIC_BOOM || !XF.on) { if (XF.q.length || XF.cur) XF.tm = setTimeout(xfTick, 400); return; }
+  try { if (!XF.cur) { const it = XF.q.shift(); if (!it) { if (XF.st.t0 && !XF.st.tEnd) XF.st.tEnd = performance.now(); return; } if (!XF.st.t0) XF.st.t0 = performance.now(); XF.cur = xfStartJob(it[0], it[1], it[2], it[3]); }
+    const r = xfRun(XF.cur, 6); if (r) XF.cur = null; } catch (e) { XF.cur = null; try { logErr(e); } catch (e2) {} }
+  XF.tm = setTimeout(xfTick, 10);
+}
+function xfFlush(maxMs) { const t0 = performance.now(); while ((XF.cur || XF.q.length) && performance.now() - t0 < (maxMs || 1e9)) { if (!XF.cur) { const it = XF.q.shift(); XF.cur = xfStartJob(it[0], it[1], it[2], it[3]); } if (xfRun(XF.cur, 1e9)) XF.cur = null; } }
+function xfPick(pal, med, tier, h) {   /* a READY fluid sheet for this blast, or 0 (and the missing seeds are queued) */
+  if (!XF.on || med === 'v') return 0; const s0 = h % 3; let got = 0;
+  for (let k = 0; k < 3; k++) { const key = pal + med + tier + ((s0 + k) % 3), sh = XF.sheets.get(key); if (sh) { sh.t = ++XF.ck; got = sh; break; } }
+  if (!got) xfQueue(pal, med, tier, s0, true); else for (let k = 0; k < 3; k++) if (!XF.sheets.has(pal + med + tier + k)) { xfQueue(pal, med, tier, k, false); break; }
+  return got;
+}
+/* ===== v4.12 PERMANENT WAR DAMAGE + REMNANT SMOKE. Marks are crater-mark decals (a dark bowl, a lighter ejecta rim, debris specks) painted into the cached terrain layer and NEVER removed: past a bound the oldest are baked into a world-wide scar image instead. The heightfield and craters[] are untouched. ===== */
+const XMK_MAX = 420, XMK_BAKE = 200, XMK_SC = .75;
+function xmark(x, gy, R, p) {
+  if (!G) return; const L = G.xmk || (G.xmk = []); if (L.length && Math.abs(L[L.length - 1].x - x) < R * .25 && L[L.length - 1].R >= R) return;
+  const sl = Math.atan2(groundY(x + R) - groundY(x - R), R * 2), h = xh((x * 13.1) | 0 ^ L.length * 7919);
+  L.push({ x, R: Math.max(4, R), a: Math.min(1, .55 + p * .03), sl: Math.max(-.6, Math.min(.6, sl)), s: (h * 1e6) | 0 }); terrainTouch(x - R * 2, x + R * 2);
+  if (L.length > XMK_MAX) xmBake();
+}
+function xmDraw(ctx, px, gy, m) {   /* one mark, in the caller's canvas space (px = screen/layer x, gy = ground y there) */
+  const R = m.R, rx = R * 1.05, ry = Math.max(2, R * .2), s = m.s | 0; ctx.save(); ctx.translate(px, gy); ctx.rotate(m.sl);
+  ctx.globalAlpha *= m.a; ctx.fillStyle = 'rgba(10,6,4,.78)'; ctx.beginPath(); ctx.ellipse(0, 1, rx, ry, 0, 0, 3.1416); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(6,4,3,.55)'; ctx.beginPath(); ctx.ellipse(0, 1, rx * 1.5, ry * .55, 0, 0, 3.1416); ctx.fill();
+  for (let side = -1; side <= 1; side += 2) { const ex = side * rx * (1.02 + .1 * xh(s + side)), ew = R * (.22 + .1 * xh(s + 5 + side)), eh = Math.max(1.5, R * (.07 + .04 * xh(s + 9 + side)));
+    ctx.fillStyle = 'rgba(112,86,58,.9)'; ctx.beginPath(); ctx.ellipse(ex, 0, ew, eh, 0, 3.1416, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(168,140,102,.7)'; ctx.beginPath(); ctx.ellipse(ex - side * ew * .15, -eh * .2, ew * .6, eh * .55, 0, 3.1416, 6.2832); ctx.fill(); }
+  const nsp = 4 + Math.min(14, (R / 5) | 0); for (let i = 0; i < nsp; i++) { const sx = (xh(s + i * 31 + 3) - .5) * R * 3.6, sy = (xh(s + i * 17 + 7) - .6) * Math.max(3, R * .22), sz = .8 + xh(s + i * 13 + 1) * Math.min(2.2, R * .06); ctx.fillStyle = xh(s + i) < .5 ? 'rgba(24,16,10,.9)' : 'rgba(120,94,64,.85)'; ctx.fillRect(sx, sy, sz * 1.4, sz); }
+  ctx.restore();
+}
+function xmBake() {   /* fold the oldest marks into the permanent world-wide scar image — they are never deleted */
+  const L = G.xmk, n = Math.min(XMK_BAKE, L.length); if (!n) return; let B = G.xmkBk;
+  if (!B) { let mn = 1e9, mx = -1e9; for (let x = 0; x <= WORLD_W; x += 24) { const y = groundY(x); if (y < mn) mn = y; if (y > mx) mx = y; } const y0 = Math.floor(mn - 70), h = Math.ceil(mx - mn + 160); if (!(h > 0) || h > 4000) { L.splice(0, n); return; }
+    const cv = document.createElement('canvas'); cv.width = Math.ceil(WORLD_W * XMK_SC); cv.height = Math.ceil(h * XMK_SC); B = G.xmkBk = { cv, x: cv.getContext('2d'), y0, h }; }
+  const x = B.x; x.save(); x.scale(XMK_SC, XMK_SC); x.translate(0, -B.y0); const m = L.splice(0, n); for (const k of m) { x.globalAlpha = 1; xmDraw(x, k.x, groundY(k.x), k); } x.restore(); G.xmkBakedN = (G.xmkBakedN || 0) + n; terrainTouch(0, WORLD_W);
+}
+function xMarksPaint(PX, clampWX, alpha) {   /* called from paintTerrain, inside the terrain cache bake: the permanent layer first, then the live marks */
+  if (!G) return; const lo = clampWX(wxAt(-PX)), hi = clampWX(wxAt(W + PX)), B = G.xmkBk;
+  if (B && hi > lo) { c.globalAlpha = alpha; c.drawImage(B.cv, lo * XMK_SC, 0, (hi - lo) * XMK_SC, B.cv.height, lo - cam.x, B.y0, hi - lo, B.h); }
+  const L = G.xmk; if (L) for (const m of L) { if (m.x < lo - m.R * 2 || m.x > hi + m.R * 2) continue; c.globalAlpha = alpha; xmDraw(c, m.x - cam.x, groundY(m.x), m); }
+  c.globalAlpha = alpha;
+}
+function xCharPaint(i0, i1, alpha) {   /* soft permanent char band that follows the ground line (8px segments, values lerped between scar cells) */
+  const n = G.char.length; c.fillStyle = '#120c08';
+  for (let wx = i0 * CHAR_CELL; wx < (i1 + 1) * CHAR_CELL; wx += 8) { const pos = (wx + 4) / CHAR_CELL - .5, a = Math.max(0, Math.min(n - 1, Math.floor(pos))), b = Math.min(n - 1, a + 1), f = pos - Math.floor(pos), ch = G.char[a] * (1 - f) + G.char[b] * f; if (ch <= .04) continue;
+    const y0 = groundY(wx), y1 = groundY(wx + 8), dp = 5 + ch * 20, px = wx - cam.x; c.globalAlpha = alpha * Math.min(1, ch * .9); c.beginPath(); c.moveTo(px, y0 - 1.5); c.lineTo(px + 8, y1 - 1.5); c.lineTo(px + 8, y1 + dp); c.lineTo(px, y0 + dp); c.closePath(); c.fill(); }
+  c.globalAlpha = alpha;
+}
+/* remnant smoke: slow wind-drifted baked puffs the fluid sheets hand off to (6-12 s), and thin wisps over charred ground */
+function xrSprite(tone) {
+  const key = 'rm' + tone; if (XS[key]) return XS[key]; const cv = document.createElement('canvas'); cv.width = cv.height = 96; const x = cv.getContext('2d'), r = xrng(313 + tone * 17), P = tone ? [[150, 154, 162], [98, 102, 112], [58, 60, 68], [30, 30, 36]] : [[118, 116, 116], [74, 72, 74], [44, 42, 44], [22, 20, 22]];
+  const pts = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832 + r(), d = 16 + 10 * r(); pts.push([48 + Math.cos(a) * d, 50 + Math.sin(a) * d * .85, 16 + 9 * r()]); } pts.push([48, 48, 24]);
+  x.filter = 'blur(3px)'; x.fillStyle = 'rgb(' + P[3] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0], q[1], q[2] + 2, 0, 6.2832); x.fill(); }
+  x.fillStyle = 'rgb(' + P[2] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0], q[1], q[2], 0, 6.2832); x.fill(); }
+  x.fillStyle = 'rgb(' + P[1] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 1, q[1] - q[2] * .22, q[2] * .74, 0, 6.2832); x.fill(); }
+  x.fillStyle = 'rgb(' + P[0] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 2, q[1] - q[2] * .45, q[2] * .42, 0, 6.2832); x.fill(); }
+  x.filter = 'none'; return XS[key] = cv;
+}
+function xremn(x, y, r, tone, delay, dur, vx, vy, spr, fl) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', spr, fl: fl || 1, x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur }); }
+function xwisp(x, gy) { if (G.parts.length > _fxPartCap * .55) return; const h = xh((x * 3.7 + XM.seq++) | 0); xremn(x + (h - .5) * 14, gy - 3, 5 + h * 4, h < .5 ? 0 : 1, 0, 4 + h * 4, (h - .5) * 8 + 6, -9 - h * 6); }
+/* ===== v4.12 FIRESTORM ON THE GROUND (visual only): a burning band that hugs groundY, spreads outward over ~2.5 s, flickers raggedly, throws heavy black smoke and leaves permanent char. Flame tongues are baked once (4 cel-shaded variants) and stamped. ===== */
+function xFlameSpr(v) {
+  const key = 'fl' + v; if (XS[key]) return XS[key]; const cv = document.createElement('canvas'); cv.width = 40; cv.height = 80; const x = cv.getContext('2d'), r = xrng(771 + v * 53), lean = (r() - .5) * 14, cols = ['#3a0e08', '#c8300e', '#ff8a1c', '#ffd23a', '#fff6c8'];
+  for (let b = 0; b < 5; b++) { const k = 1 - b * .2, w = 15 * k + (b ? 0 : 2), h = 74 * (1 - b * .17), tx = 20 + lean * k; x.fillStyle = cols[b]; x.beginPath(); x.moveTo(20 - w, 79); x.bezierCurveTo(20 - w * 1.1, 79 - h * .45, 20 - w * .25 + lean * .4 * k, 79 - h * .7, tx, 79 - h); x.bezierCurveTo(20 + w * .3 + lean * .3 * k, 79 - h * .65, 20 + w * 1.1, 79 - h * .4, 20 + w, 79); x.closePath(); x.fill(); }
+  return XS[key] = cv;
+}
+function xRemSpr(h) {   /* a sim-derived smoke sprite from any finished sheet, or 0 */
+  let n = 0, pick = 0; for (const sh of XF.sheets.values()) if (sh.rs) { n++; if (h * 997 % 1 < 1 / n || !pick) pick = sh.rs; } return pick;
+}
+function xfireFx(f, dt) {   /* sim hook: smoke and permanent char for one G.fires entry (hash-seeded, no Math.random) */
+  if (!f.ml) { f.ml = f.life; xmark(f.x, groundY(f.x), f.r * .55, 6); }
+  charAdd(f.x, .06 * dt, f.r * .8);
+  f.sa = (f.sa || 0) + dt * (2.2 + f.r / 60); while (f.sa >= 1) { f.sa -= 1; const h = xh((f.x * 7.7 + (XM.seq++) * 13) | 0), age = f.ml - f.life, rr = f.r * Math.min(1, age / 2.5), wx = f.x + (h - .5) * rr * 1.8; if (G.parts.length < _fxPartCap * .7) xremn(wx, groundY(wx) - 6, 26 + h * 22, 0, 0, 7 + h * 5, (h - .5) * 14 + 8, -16 - h * 12, xRemSpr(h), h < .5 ? 1 : -1); }
+}
+function xFireDraw(f, px, PXm) {   /* render: ground-hugging flame band */
+  const ml = f.ml || f.life, age = ml - f.life, grow = Math.min(1, age / 2.5), rr = f.r * (.25 + .75 * grow), fade = Math.min(1, f.life / 1.2), t = animClock * .012, step = 11;
+  c.globalAlpha = .5 * fade; c.fillStyle = '#ff5a1a'; c.beginPath(); for (let wx = f.x - rr; wx <= f.x + rr; wx += step) { const X = sx(wx), Y = groundY(wx); if (wx === f.x - rr) c.moveTo(X, Y + 1); else c.lineTo(X, Y + 1); }
+  for (let wx = f.x + rr; wx >= f.x - rr; wx -= step) c.lineTo(sx(wx), groundY(wx) - 4); c.closePath(); c.fill(); c.globalAlpha = 1;
+  const hmax = 50 + f.r * .42;
+  for (let wx = f.x - rr, i = 0; wx <= f.x + rr; wx += step, i++) { const X = sx(wx); if (X < -30 || X > W + 30) continue; const e = Math.max(0, 1 - Math.abs(wx - f.x) / rr), env = Math.pow(e, .55), hh = xh(((wx * .37) | 0) ^ (i * 91)), fl = .65 + .35 * Math.sin(t * (2.4 + hh * 2) + hh * 40), ht = hmax * env * (.55 + .6 * hh) * fl * fade; if (ht < 5) continue; const spr = xFlameSpr(((hh * 4) | 0) & 3), w = ht * .62; c.drawImage(spr, X - w * .5, groundY(wx) + 2 - ht, w, ht); }
 }
 function xmedium(x, y, style, R) {   /* the WORLD picks the layer: vacuum (thermosphere and up) · water surface · ground-hugging · high thin air (stratosphere and up) · low air */
   if (style === 'vacuum' || y < THERMO_Y()) return { m: 'v', y };
@@ -5798,12 +6050,9 @@ function xdebris(x, y, p, tier, pal, med, sd, R) {   /* burning chunks on arcs w
   }
 }
 function xdust(x, gy, R, tier, tone) { if (tier < 1) return; const ml = .5 + tier * .26; xpush({ k: 'xdust', x, y: gy, R, tone, n: [0, 5, 8, 11][tier], life: ml, ml, r: R }); }
-function xscorch(x, gy, R) {   /* a scorch decal on the terrain: bounded list, fading */
-  const sc = XM.scorch; let w = 0; for (let i = 0; i < sc.length; i++) if (sc[i].life > 0) sc[w++] = sc[i]; sc.length = w;
-  const cap = Math.max(8, Math.round(22 * FX_Q)); while (sc.length >= cap) { const o = sc.shift(); o.life = Math.min(o.life, .8); }
-  const sl = Math.atan2(groundY(x + R) - groundY(x - R), R * 2), ml = 13; sc.push(xpush({ k: 'xscorch', x, y: gy, w: R * 1.5, sl, life: ml, ml, r: R }));
-}
+function xscorch(x, gy, R) { xmark(x, gy, R, R / 3); }   /* permanent crater-mark decal (see xmark) */
 function xUpd(pt, dt) {   /* particle update for the staged-explosion kinds (called from updParts) */
+  if (pt.k === 'xr') { pt.life -= dt; pt.t += dt; if (pt.t > pt.d0) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; } return; }
   if (pt.k !== 'xdb') { pt.life -= dt; return; }
   pt.vy += pt.g * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= pt.g ? .992 : 1; pt.rot += pt.vr * dt; pt.burn = Math.max(0, pt.burn - dt * pt.bd); pt.life -= dt;
   if (pt.pop && !pt.popped && pt.life < pt.popAt) { xPop(pt); return; }
@@ -5816,7 +6065,7 @@ function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kin
     if (k === 'xs' && (_dt3 || XM.rn > 70)) return;
     const f = Math.pow(u, .69) * sh.n, fi = Math.min(sh.n - 1, f | 0), fr = f - fi, fw = sh.fw, fh = sh.fh, sc = pt.sc, dw = fw / sh.K * sc, dh = fh / sh.K * sc, dx = -sh.ox * sc, dy = -sh.oy * sc;
     const nb = XM.rn++, blend = !_dt2 && nb < 16 && fi + 1 < sh.n && fr > .06 && (k === 'xs' || u > .1);   /* crossfade only while few blasts are on screen */
-    c.save(); c.translate(px, pt.y); if (pt.fl < 0) c.scale(-1, 1);
+    c.save(); c.translate(px, pt.y); if (pt.rot) c.rotate(pt.rot); if (pt.fl < 0) c.scale(-1, 1);
     if (flashRed && k === 'xb' && fi < 3) c.globalAlpha = .4;
     const k1 = sc / sh.K, b1 = sh.bb[fi];
     c.drawImage(sh.cv, (fi % sh.cols) * fw + b1[0], ((fi / sh.cols) | 0) * fh + b1[1], b1[2], b1[3], dx + b1[0] * k1, dy + b1[1] * k1, b1[2] * k1, b1[3] * k1);
@@ -5834,6 +6083,7 @@ function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kin
     for (let sd = -1; sd <= 1; sd += 2) for (let i = 0; i < N; i++) { const ag = Math.max(0, age - i * .04), dist = R * 3.4 * (1 - Math.exp(-ag * 4.2)) * (1 - i * .03), wx = pt.x + sd * dist, sxp = sx(wx), al = ea * (.62 - i * .035); if (al < .04 || sxp < -60 || sxp > W + 60) continue; const sr = R * (.17 + i * .012) * (.5 + 1.1 * xease(age / .7)), yy = groundY(wx) - sr * .45; c.globalAlpha = al; c.drawImage(spr, sxp - sr, yy - sr, sr * 2, sr * 2); }
     c.globalAlpha = 1; return;
   }
+  if (k === 'xr') { const age = pt.ml - pt.life - pt.d0; if (age < 0 || _dt3) return; const u = age / pt.dur, a = (pt.spr ? .4 : .36) * Math.pow(Math.sin(Math.min(1, u) * 3.1416), .8), r = pt.r * (.7 + .9 * Math.min(1, u)); if (a < .02) return; c.globalAlpha = a; if (pt.spr) { const sp = pt.spr, hh = r * 2 * sp.height / sp.width; c.save(); c.translate(px, pt.y); if (pt.fl < 0) c.scale(-1, 1); c.drawImage(sp, -r, -hh * .5, r * 2, hh); c.restore(); } else c.drawImage(xrSprite(pt.tone), px - r, pt.y - r, r * 2, r * 2); c.globalAlpha = 1; return; }
   if (k === 'xscorch') { const a = Math.min(1, pt.life / (pt.ml * .45)) * .6, w = pt.w; c.save(); c.translate(px, pt.y + 1); c.rotate(pt.sl); c.globalAlpha = a; c.drawImage(xSpr('scorch'), -w, -w * .17, w * 2, w * .34); c.restore(); }
 }
 function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and the melt/collapse families) keep the original path; everything else is staged, baked, layer-aware */
@@ -5843,12 +6093,13 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
   const tier = Math.min(3, (p < 6 ? 0 : p < 13 ? 1 : p < 22 ? 2 : 3) + bump), R = Math.max(6, p * (tier === 0 ? 4.25 : 2.8) * P.rm * vr.r), md = xmedium(x, y, style, R), med = md.m;
   const sd = (Math.imul(++XM.seq, 2654435761) ^ Math.imul((x * 7.31) | 0, 73856093) ^ Math.imul((y * 3.17) | 0, 19349663)) | 0, fl = xh(sd) < .5 ? -1 : 1;
   XM.gFr = XM.fr; XM.gx = x;
+  if (med === 'g') { if (p >= 5) xmark(x, md.y, R * .9, p); charAdd(x, [.04, .16, .4, .9][tier], R * 1.5); }
   if (G.parts.length < _fxPartCap * .985) {
     xspawn(x, md.y, R, tier, pal, med, vi, 0, fl, false);
     if (!heavy && G.parts.length < _fxPartCap * .94) {
       xdebris(x, md.y, p, tier, pal, med, sd, R);
-      if (med === 'g') { if (tier >= 1) xdust(x, md.y, R, tier, P.tone); if (p >= 7) xscorch(x, md.y, R * .9); }
-      if (tier >= 2) { const nsec = tier - 1; for (let i = 0; i < nsec; i++) { const h = xh(sd + 31 * i + 9), h2 = xh(sd + 57 * i + 11), off = (h - .5) * R * 1.7, up = med === 'g' ? R * (.1 + .5 * h2) : (h2 - .5) * R * 1.3; xspawn(x + off, md.y - up, R * (.5 + .22 * h2), tier - 1, pal, med === 'g' && up > R * .3 ? 'a' : med, (sd >>> 4) & 3, .16 + .3 * h2 + i * .12, h < .5 ? 1 : -1, false); } }
+      if (med === 'g' && tier >= 1) xdust(x, md.y, R, tier, P.tone);
+      if (tier >= 2) { const nsec = tier - 1; for (let i = 0; i < nsec; i++) { const h = xh(sd + 31 * i + 9), h2 = xh(sd + 57 * i + 11), off = (h - .5) * R * 1.7, up = med === 'g' ? R * (.1 + .5 * h2) : (h2 - .5) * R * 1.3; if (med === 'g') xspawn(x + off, groundY(x + off), R * (.5 + .22 * h2), tier - 1, pal, 'g', (sd >>> 4) & 3, .16 + .3 * h2 + i * .12, h < .5 ? 1 : -1, false); else xspawn(x + off, md.y - up, R * (.5 + .22 * h2), tier - 1, pal, med, (sd >>> 4) & 3, .16 + .3 * h2 + i * .12, h < .5 ? 1 : -1, false); } }
     }
   }
   if (!heavy) {
@@ -5862,6 +6113,7 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
   else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) blip(180 + Math.random() * 120, .1, 'square', .18); }
 }
 function xWarm() {   /* idle-time prebake of the common sheets so the first big blast does not hitch */
+  if (!XF.warm) { XF.warm = 1; for (const w of [['he','g',1],['he','g',2],['he','a',1],['he','a',2],['he','g',0],['he','a',0],['he','g',3],['he','a',3],['nuke','g',3],['he','h',2],['he','w',1],['he','w',2],['kinetic','g',2],['cluster','a',1],['he','g',1,1],['he','a',2,1],['he','g',2,1],['he','g',3,1],['he','g',1,2],['he','g',2,2],['he','a',2,2]]) xfQueue(w[0], w[1], w[2], w[3] || 0, false); }
   if (CLASSIC_BOOM) return; const q = XM.warm || (XM.warm = [['he', 'g', 0], ['he', 'a', 0], ['he', 'g', 1], ['he', 'a', 1], ['he', 'g', 2], ['he', 'a', 2], ['kinetic', 'g', 1], ['cluster', 'a', 0], ['he', 'v', 1], ['he', 'h', 2], ['nuke', 'g', 3]]);
   const w = q.shift(); if (!w) return; try { xSheet(w[0], w[1], w[2], 0, false, 'b'); xSheet(w[0], w[1], w[2], 0, false, 's'); } catch (e) {}
   setTimeout(xWarm, 120);
@@ -7168,6 +7420,7 @@ function updateGameInner(dt) {
     for (const e of G.enemies) if (Math.abs(e.x - f.x) < f.r && e.y > gy - 40) { e.killBy = 'bomb'; e.hp -= (f.dpsE || 50) * dt; }
     for (const u of G.units) { if (u.d.builder || u.onRail || u.carried) continue; if (Math.abs(u.x - f.x) < f.r && u.y > gy - 50) { const fd = (f.dpsU || 30) * dt; if (u.squad) hitSquadMember(u, fd, f.x, u.y); else u.hp -= fd; } }   // v3.67: route through hitSquadMember so a firestorm cooking a squad drops bodies one at a time instead of quietly draining the aggregate then wiping the whole formation at once (hitSquadMember is the sole authority on a squad's t.hp — see its comment)
     if (Math.random() < .9) { const fx = f.x + (Math.random() - .5) * f.r * 2; G.parts.push({ k: 'fire', x: fx, y: groundY(fx), vx: (Math.random() - .5) * 8, vy: -28 - Math.random() * 34, r: 3 + Math.random() * 4, life: .4 + Math.random() * .6 }); }
+    if (!CLASSIC_BOOM) xfireFx(f, dt);
     if (f.life <= 0) G.fires.splice(i, 1);
   }
   // full-height plasma columns — your Mind-Forge (friendly) OR the Orbital Annihilator's glassing beam (hostile)
@@ -7587,12 +7840,13 @@ function groundBurst(x, power, style) {   /* staged-explosion path: boom() alrea
   if (power >= 10) SFX.rumble();
   charAdd(x, .08);
   const water = isWater(x), gy = water ? seaLevelY(x) : groundY(x), cov = XM.gFr === XM.fr && Math.abs(XM.gx - x) < 90;
-  if (!cov) { G.parts.push({ k: 'shock', x, y: gy, r: 4, max: power * 8, life: .45 }); if (!water) { const tier = power < 6 ? 0 : power < 13 ? 1 : power < 22 ? 2 : 3, R = power * 2.4, fam = XPAL[style] || XPAL.he; if (G.parts.length < _fxPartCap * .94) { xdust(x, gy, R, tier, fam.tone); if (power >= 7) xscorch(x, gy, R * .9); } } }
+  if (!cov) { G.parts.push({ k: 'shock', x, y: gy, r: 4, max: power * 8, life: .45 }); if (!water) { const tier = power < 6 ? 0 : power < 13 ? 1 : power < 22 ? 2 : 3, R = power * 2.4, fam = XPAL[style] || XPAL.he; if (G.parts.length < _fxPartCap * .94) { xdust(x, gy, R, tier, fam.tone); if (power >= 5) xmark(x, gy, R * .9, power); charAdd(x, [.04, .16, .4, .9][tier], R * 1.5); } } }
   if (water) { if (!cov) emitSpray(x, gy, power); }
   else {
     const elev = elevAt(x), tint = elev > .65 ? '#5a5a5a' : elev > SEA_E + .12 ? '#6b4a2e' : '#8a7a4a', nc = Math.ceil(power * (.45 + .4 * FX_Q));
     for (let i = 0; i < nc; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 1.7, sp = 40 + Math.random() * power * 9; G.parts.push({ k: 'clod', x: x + (Math.random() - .5) * power, y: gy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1 + Math.random() * 2.3, rot: Math.random() * 6, vr: (Math.random() - .5) * 10, life: .8 + Math.random(), grav: 150, gy, dom: 'ground', settled: false, col: tint }); }
   }
+  if (!water && power >= 8 && G.parts.length < _fxPartCap * .9) { const ne = Math.max(2, Math.round(power * .3 * FX_Q)), tintE = elevAt(x) > .65 ? '#5a5a5a' : '#4a3422', sdE = (XM.seq * 977 + (x | 0)) | 0; for (let i = 0; i < ne; i++) { const h = xh(sdE + i * 31), h2 = xh(sdE + i * 57 + 5), a = -1.5708 + (h - .5) * 1.1, sp = 70 + h2 * power * 11; G.parts.push({ k: 'clod', x: x + (h2 - .5) * power * .6, y: gy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.6 + h * 2.4, rot: h2 * 6, vr: (h - .5) * 9, life: 1 + h2 * .9, grav: 170, gy, dom: 'ground', settled: false, col: tintE }); } }   /* dirt ejecta thrown in a cone (cosmetic, hash-seeded) */
   if (power >= 12 && !water) { const fam = BOOM_STYLES[style] || BOOM_STYLES.he, cm = fam.crater != null ? fam.crater : 1; if (cm > 0) G.parts.push({ k: 'wavefront', x, y: gy, life: .6, maxLife: .6, spread: 40 + power * cm * 3, col: fam.ring || '#d8c090' }); }
 }
 function groundBurstClassic(x, power, style) {   // shockwave kicks terrain into the air — TERRAIN-AWARE: a water impact sprays instead of throwing dirt, and dirt clods are tinted by the local elevation (sandy/brown low, rocky grey up high). `style` (optional) also decides whether a big-enough burst leaves a WAVEFRONT — a bright line hugging the ground that expands outward along the terrain, scaled by that family's craterMul
@@ -10266,7 +10520,7 @@ function renderGame() {
   // projectiles
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; renderProj(p, px); }   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
-  for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
+  for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
   // Mind-Forge plasma columns
   for (const bm of G.beams) { const px = sx(bm.x); if (px < -bm.r - PX || px > W + bm.r + PX) continue; const gy = groundY(bm.x); const a = Math.min(1, bm.life / .35) * (.7 + .3 * Math.sin(animClock * .05)); const ho = bm.hostile; const grad = c.createLinearGradient(px, 0, px, gy); if (ho) { grad.addColorStop(0, 'rgba(255,90,60,0)'); grad.addColorStop(.45, `rgba(255,110,80,${a * .5})`); grad.addColorStop(1, `rgba(255,200,120,${a * .75})`); } else { grad.addColorStop(0, 'rgba(180,120,255,0)'); grad.addColorStop(.45, `rgba(196,132,255,${a * .45})`); grad.addColorStop(1, `rgba(130,230,255,${a * .7})`); } c.fillStyle = grad; c.fillRect(px - bm.r, 0, bm.r * 2, gy); c.globalAlpha = a; c.fillStyle = ho ? '#fff0e0' : '#eef6ff'; const coreHW = ho ? 5 : 8; c.fillRect(px - coreHW, 0, coreHW * 2, gy); c.shadowColor = ho ? '#ff5a3a' : '#b478ff'; c.shadowBlur = _dt2 ? 0 : (ho ? 22 : 30); c.fillStyle = ho ? '#ffd0b0' : '#dff0ff'; const hotHW = ho ? 2 : 3.5; c.fillRect(px - hotHW, 0, hotHW * 2, gy); c.shadowBlur = 0; c.globalAlpha = a * .5; c.fillStyle = ho ? '#ff8a5a' : '#c896ff'; c.beginPath(); c.ellipse(px, gy, bm.r, 15, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }   /* the friendly Mind-Forge column reads visibly WIDER/BRIGHTER than a hostile glassing beam — it's the strongest weapon in the game */
   // v4.4 — hostile lance telegraph: a thin dashed line from the charging hull to its locked aim point, brightening

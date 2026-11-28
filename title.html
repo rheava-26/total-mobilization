@@ -662,6 +662,8 @@
   <h2>OPTIONS</h2><div class="hd">// SYSTEM CONFIGURATION</div>
   <div class="row"><label>UI Scale</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="uiScale" min="60" max="140" value="100"><span class="v" id="uiScaleV">100%</span></div></div>
   <div class="row"><label>Star Density</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="starDen" min="40" max="240" value="150"><span class="v" id="starDenV">150</span></div></div>
+  <div class="row"><label>Sound Effects Volume <span style="opacity:.55;font-size:10px">— game sounds follow the camera: you hear what you are looking at</span></label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="sfxVol" min="0" max="100" value="100"><span class="v" id="sfxVolV">100%</span></div></div>
+  <div class="row"><label>Music Volume</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="musVol" min="0" max="100" value="55"><span class="v" id="musVolV">55%</span></div></div>
   <div class="row"><label>Edge Scroll</label><div class="toggle on" id="tEdge"><div class="knob"></div></div></div>
   <div class="row"><label>Adaptive Effects <span style="opacity:.55;font-size:10px">— Effects quality scales down when frames run long and back up when they recover. Off pins it at full</span></label><div class="toggle on" id="tFxAuto"><div class="knob"></div></div></div>
   <div class="row"><label>Full Effects <span style="opacity:.55;font-size:10px">— every explosion flourish, unit shadow/glow &amp; lingering smoke. Turn off on low-end devices</span></label><div class="toggle on" id="tFullFx"><div class="knob"></div></div></div>
@@ -1127,65 +1129,157 @@ function chooseEvent(e, choice) {
   closeModal('eventModal'); G._eventOpen = null;
   if (G._evtAutoPause) { G.paused = false; G._evtAutoPause = false; }
 }
-/* ---- sound (WebAudio synth, no files) ---- */
-let actx, mvol, lastShot = 0;
-function initAudio() { if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); mvol = actx.createGain(); mvol.gain.value = .22; mvol.connect(actx.destination); } catch (e) {} }
-function blip(f, dur, type, v) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, actx.currentTime); g.gain.setValueAtTime(v || .3, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0008, actx.currentTime + dur); o.connect(g); g.connect(mvol); o.start(); o.stop(actx.currentTime + dur); }
-function noise(dur, v) { if (!actx) return; const n = (actx.sampleRate * dur) | 0, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = actx.createBufferSource(); s.buffer = b; const g = actx.createGain(); g.gain.value = v || .5; s.connect(g); g.connect(mvol); s.start(); }
-const SFX = { shoot() { const t = performance.now(); if (t - lastShot < 45) return; lastShot = t; blip(380 + Math.random() * 160, .05, 'square', .16); }, launch() { blip(180, .28, 'sawtooth', .22); noise(.18, .3); }, boom() { noise(.5, .8); blip(58, .4, 'sine', .5); }, click() { blip(660, .04, 'triangle', .3); }, build() { blip(300, .1, 'sine', .35); blip(440, .12, 'sine', .25); }, research() { blip(330, .14, 'sine', .3); blip(495, .2, 'sine', .22); blip(660, .26, 'triangle', .16); }, split() { blip(150, .14, 'sawtooth', .34); noise(.22, .55); blip(70, .3, 'sine', .4); }, rip() { noise(.12, .4); blip(220, .08, 'square', .25); }, charge() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140, actx.currentTime); o.frequency.linearRampToValueAtTime(520, actx.currentTime + 1.1); g.gain.setValueAtTime(.001, actx.currentTime); g.gain.linearRampToValueAtTime(.16, actx.currentTime + 1.0); g.gain.exponentialRampToValueAtTime(.0008, actx.currentTime + 1.2); o.connect(g); g.connect(mvol); o.start(); o.stop(actx.currentTime + 1.2); } };   /* v4.4 — a rising charge tone for the telegraphed antimatter lance: pitch climbs as the charge fills, so the player hears the shot coming before it fires */
-let lastWhoom = 0;
-function whoom() { if (!actx) return; const t = performance.now(); if (t - lastWhoom < 60) return; lastWhoom = t; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, actx.currentTime); o.frequency.exponentialRampToValueAtTime(430, actx.currentTime + .12); g.gain.setValueAtTime(.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(.13, actx.currentTime + .04); g.gain.exponentialRampToValueAtTime(.0006, actx.currentTime + .19); o.connect(g); g.connect(mvol); o.start(); o.stop(actx.currentTime + .2); }
-let lastRumble = 0;
-// a deep sub-bass RUMBLE for big ground detonations — a low tone sweeping down under a soft debris bed
-SFX.rumble = function () { if (!actx) return; const t = performance.now(); if (t - lastRumble < 200) return; lastRumble = t; const ct = actx.currentTime;
-  const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(66, ct); o.frequency.exponentialRampToValueAtTime(32, ct + .7); g.gain.setValueAtTime(.0001, ct); g.gain.exponentialRampToValueAtTime(.55, ct + .07); g.gain.exponentialRampToValueAtTime(.0005, ct + .85); o.connect(g); g.connect(mvol); o.start(ct); o.stop(ct + .9);
-  noise(.55, .16);
+/* ---- sound (v4.12 X7: BAKED, SPATIAL, VOICE-BUDGETED) ----
+   Every sound is rendered ONCE at load by an OfflineAudioContext (transient + body + tail layers, 3-4 variants each, a procedural-IR
+   ConvolverNode tail on the big explosions) into AudioBuffers. Playing is just a BufferSource + gain + lowpass + stereo pan: no
+   createBuffer and no oscillator graph per event. Every combat call carries a world (x, y): gain falls off with distance from the
+   camera centre, pan follows screen x, off-screen sound is lowpassed, and anything past ~1.5 screens is culled. A voice budget (global +
+   per family, priority stealing) and 40 ms same-sound aggregation stop click floods; a battle-intensity bed (rumble + crackle) swells
+   with the recent shot volume near the camera instead. Chain: sfxIn -> compressor -> mvol (master) -> destination. Music stays OFF this
+   bus entirely (its own element/iframe volume), so game sounds never duck it. Audio uses its own PRNG: nothing here touches Math.random. */
+let actx, mvol, sfxIn, sfxComp, lastShot = 0, sfxVol = 100;
+const SFX_STAT = { played: 0, aggregated: 0, culled: 0, stolen: 0, dropped: 0, peak: 0, bakeMs: 0, renders: 0, ready: false, byFam: {} };
+let _ar = 0x9e3779b9;
+function arnd() { _ar ^= _ar << 13; _ar ^= _ar >>> 17; _ar ^= _ar << 5; _ar >>>= 0; return _ar / 4294967296; }
+function sfxMaster() { if (mvol) mvol.gain.value = .92 * (sfxVol / 100); }
+function initAudio() { if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); mvol = actx.createGain(); sfxMaster(); mvol.connect(actx.destination); sfxComp = actx.createDynamicsCompressor(); sfxComp.threshold.value = -16; sfxComp.knee.value = 10; sfxComp.ratio.value = 5; sfxComp.attack.value = .004; sfxComp.release.value = .16; sfxIn = actx.createGain(); sfxIn.gain.value = 1; sfxIn.connect(sfxComp); sfxComp.connect(mvol); if (SFX_STAT.ready) sfxStartBed(); } catch (e) {} }
+/* legacy oscillator blip, kept so any caller still compiles; routed onto the SFX bus */
+function blip(f, dur, type, v) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, actx.currentTime); g.gain.setValueAtTime(v || .3, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0008, actx.currentTime + dur); o.connect(g); g.connect(sfxIn); o.start(); o.stop(actx.currentTime + dur); }
+/* legacy noise burst: ONE cached white-noise buffer, re-used with a random start offset (no per-call createBuffer) */
+let _nzBuf = null;
+function noise(dur, v) { if (!actx) return; if (!_nzBuf) { const n = actx.sampleRate * 2 | 0; _nzBuf = actx.createBuffer(1, n, actx.sampleRate); const d = _nzBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = arnd() * 2 - 1; } const s = actx.createBufferSource(); s.buffer = _nzBuf; const g = actx.createGain(), t = actx.currentTime; g.gain.setValueAtTime(v || .5, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(g); g.connect(sfxIn); s.start(t, arnd() * (2 - dur - .05), dur + .02); }
+
+/* ---- the sound bank: name -> duration s, priority 1-5, voice cap, level, reach (hearing radius multiplier), variants, recipe ---- */
+const SND = {};
+const SFX_BANK = {};
+function _def(name, dur, pri, cap, lv, reach, nv, rec) { SND[name] = { dur, pri, cap, lv, reach, nv, rec }; }
+function _mkH(c, r) {
+  const sr = c.sampleRate, out = c.createGain(); out.connect(c.destination);
+  const nbuf = d => { const n = Math.max(1, (sr * d) | 0), b = c.createBuffer(1, n, sr), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = r() * 2 - 1; return b; };
+  let rv = null;
+  const H = { c, r, out, j: (x, a) => x * (1 + (r() - .5) * (a == null ? .16 : a)),
+    env(t0, pk, att, dur, dest) { const g = c.createGain(); g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(.0002, pk), t0 + Math.max(.001, att)); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); g.connect(dest || out); return g; },
+    tone(type, f0, f1, t0, dur, pk, att, dest) { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(Math.max(5, f0), t0); if (f1 != null) o.frequency.exponentialRampToValueAtTime(Math.max(5, f1), t0 + dur); o.connect(H.env(t0, pk, att == null ? .004 : att, dur, dest)); o.start(t0); o.stop(t0 + dur + .02); },
+    nz(t0, dur, pk, att, ft, fa, fb, Q, dest, am) { const s = c.createBufferSource(); s.buffer = nbuf(dur + .05); const f = c.createBiquadFilter(); f.type = ft; f.Q.value = Q || .7; f.frequency.setValueAtTime(fa, t0); if (fb != null) f.frequency.exponentialRampToValueAtTime(Math.max(20, fb), t0 + dur); const g = H.env(t0, pk, att == null ? .003 : att, dur, dest); s.connect(f); f.connect(g); if (am) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = am; lg.gain.value = pk * .5; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0 + dur + .02); } s.start(t0); },
+    verb(dur) { if (rv) return rv; const n = (sr * dur) | 0, ir = c.createBuffer(2, n, sr); for (let ch = 0; ch < 2; ch++) { const a = ir.getChannelData(ch); for (let i = 0; i < n; i++) a[i] = (r() * 2 - 1) * Math.pow(1 - i / n, 2.6); } const cv = c.createConvolver(); cv.buffer = ir; const w = c.createGain(); w.gain.value = .9; cv.connect(w); w.connect(out); const inp = c.createGain(); inp.connect(cv); rv = inp; return rv; } };
+  return H;
+}
+/* weapon families */
+_def('small', .22, 2, 5, .8, 1, 4, h => { h.nz(0, .012, 1, .0005, 'highpass', h.j(2800, .3), 2800, .7); h.nz(0, .07, .55, .001, 'bandpass', h.j(1800, .3), 700, 1.2); h.tone('triangle', h.j(720), 220, 0, .05, .4, .001); h.nz(.03, .13, .13, .01, 'bandpass', 900, 450, .8); });
+_def('auto', .3, 2, 5, .85, 1.1, 4, h => { for (let k = 0; k < 2; k++) { const t = k * .05; h.tone('sine', h.j(175), 68, t, .06, .75 - k * .2, .002); h.nz(t, .05, .6, .001, 'bandpass', h.j(1500, .3), 600, 1); h.nz(t, .01, .7, .0005, 'highpass', 3000, 3000, .7); } h.nz(.06, .18, .12, .01, 'lowpass', 700, 250, .7); });
+_def('heavy', 1.7, 4, 5, 1, 1.6, 3, h => { const v = h.verb(1.3); h.nz(0, .02, 1, .0005, 'highpass', 2200, 900, .8); h.tone('sine', h.j(88), 32, 0, .6, 1.05, .004); h.nz(0, .38, .85, .002, 'lowpass', h.j(1500), 180, .9); h.nz(.01, 1.1, .4, .02, 'lowpass', 520, 120, .7, v); h.tone('triangle', h.j(150), 55, 0, .25, .5, .002); });
+_def('rail', 1, 4, 4, .95, 1.5, 3, h => { h.nz(0, .01, 1, .0003, 'highpass', 5200, 5200, .7); h.tone('sawtooth', h.j(3300), 650, .004, .32, .22, .002); h.tone('sine', h.j(2500), 380, 0, .42, .38, .002); h.tone('sine', h.j(140), 44, 0, .24, .9, .003); h.nz(.02, .6, .16, .02, 'bandpass', 3200, 900, 4, null, 90); });
+_def('plasma', .7, 3, 4, .95, 1.2, 3, h => { h.tone('sine', h.j(230), 48, 0, .3, 1, .006); h.nz(0, .4, .75, .01, 'lowpass', h.j(1000), 140, 5); h.tone('sawtooth', h.j(125), 58, .02, .4, .22, .02); h.nz(.05, .3, .25, .05, 'bandpass', 450, 150, 7); });
+_def('laser', 1.05, 3, 4, .8, 1.2, 3, h => { h.tone('sine', h.j(185), 172, 0, .95, .5, .06); h.tone('sine', h.j(371), 346, 0, .9, .26, .06); h.tone('sawtooth', h.j(93), 90, 0, .9, .1, .08); h.nz(0, .9, .2, .04, 'highpass', 5500, 5500, .7, null, 70); h.nz(0, .9, .1, .06, 'bandpass', 2400, 2400, 3, null, 33); });
+_def('missile', 1.9, 3, 4, .95, 1.5, 3, h => { h.tone('sine', h.j(130), 45, 0, .22, .85, .003); h.nz(.02, .02, .5, .001, 'highpass', 1800, 1800, .7); h.nz(.05, .85, .62, .14, 'bandpass', 250, 2600, 1.2); h.nz(.1, 1.7, .5, .18, 'bandpass', h.j(520), 230, .7); h.tone('sawtooth', 60, 150, .06, 1.5, .12, .2); });
+_def('missileBig', 2.7, 4, 2, 1, 3, 3, h => { const v = h.verb(1.6); h.tone('sine', h.j(95), 30, 0, .5, 1, .004); h.nz(0, .05, .8, .001, 'highpass', 1500, 900, .7); h.nz(.05, 1.1, .75, .2, 'bandpass', 180, 2200, 1.1); h.nz(.1, 2.5, .6, .3, 'bandpass', h.j(420), 160, .7); h.tone('sawtooth', 45, 130, .05, 2.3, .16, .3); h.nz(.1, 1.8, .3, .2, 'lowpass', 600, 120, .7, v); });
+_def('launch', .55, 3, 3, .9, 1.3, 3, h => { h.tone('sine', h.j(120), 42, 0, .2, .9, .003); h.nz(0, .02, .7, .001, 'highpass', 2000, 1000, .8); h.nz(.02, .5, .6, .06, 'bandpass', 300, 2000, 1.2); h.tone('sawtooth', 150, 90, 0, .3, .2, .01); });
+/* explosions, scaled by tier */
+_def('boomS', .95, 3, 6, .9, 1.3, 4, h => { const v = h.verb(.5); h.nz(0, .38, 1, .002, 'lowpass', h.j(2800), 260, .8); h.tone('sine', h.j(112), 38, 0, .42, .95, .003); h.nz(.14, .6, .24, .02, 'bandpass', 800, 300, .7, v); h.nz(0, .012, .6, .0005, 'highpass', 2500, 2500, .7); });
+_def('boomM', 1.8, 4, 4, 1, 2, 4, h => { const v = h.verb(1.1); h.nz(0, .65, 1, .002, 'lowpass', h.j(2500), 150, .8); h.tone('sine', h.j(82), 28, 0, .95, 1.1, .004); h.tone('triangle', h.j(160), 50, 0, .3, .5, .003); h.nz(0, .08, .55, .001, 'highpass', 3000, 3000, .7); h.nz(.08, 1.4, .45, .03, 'lowpass', 900, 130, .7, v); });
+_def('boomB', 3.4, 5, 3, 1, 4, 3, h => { const v = h.verb(2.2); h.nz(0, 1.2, 1, .003, 'lowpass', h.j(2100), 100, .8); h.tone('sine', h.j(66), 22, 0, 1.7, 1.15, .01); h.tone('triangle', h.j(140), 48, 0, .45, .6, .004); h.nz(0, .1, .6, .001, 'highpass', 2500, 2500, .7); for (let k = 0; k < 6; k++) h.nz(.3 + h.r() * 1.6, .06, .16, .002, 'highpass', 1500 + h.r() * 1500, 900, .8); h.nz(.05, 2.6, .6, .05, 'lowpass', 1000, 110, .7, v); });
+_def('nuke', 5.2, 5, 2, 1, 7, 3, h => { const v = h.verb(3.4); h.nz(0, 2.2, 1, .006, 'lowpass', h.j(1700), 70, .8); h.tone('sine', h.j(52), 16, 0, 3.4, 1.3, .02); h.tone('sine', h.j(95), 30, 0, 1.2, .8, .01); h.nz(0, .15, .7, .001, 'highpass', 2200, 2200, .7); h.nz(.1, 4.2, .75, .1, 'lowpass', 800, 70, .7, v); h.nz(.4, 2.4, .35, .3, 'bandpass', 220, 90, .6); });
+/* impacts */
+_def('ping', .8, 2, 4, .75, 1, 4, h => { h.nz(0, .006, .6, .0003, 'highpass', 6000, 6000, .7); const f = h.j(2250, .4); h.tone('sine', f, f * .995, 0, .4, .5, .0008); h.tone('sine', f * 1.513, f * 1.51, 0, .26, .3, .0008); h.tone('sine', f * 2.24, f * 2.23, 0, .14, .16, .0008); });
+_def('thud', .35, 2, 3, .85, .9, 4, h => { h.tone('sine', h.j(135), 46, 0, .14, 1, .002); h.nz(0, .11, .6, .002, 'lowpass', 520, 150, .8); });
+_def('split', .85, 4, 4, 1, 1.6, 3, h => { const v = h.verb(.6); h.tone('sawtooth', h.j(155), 60, 0, .28, .55, .002); h.nz(0, .5, 1, .002, 'lowpass', h.j(3600), 280, .8); h.tone('sine', h.j(90), 34, 0, .55, .9, .003); h.nz(0, .014, .7, .0005, 'highpass', 3500, 3500, .7); h.nz(.1, .6, .25, .02, 'bandpass', 1500, 400, 1, v); });
+_def('rip', .32, 2, 4, .8, 1, 4, h => { h.nz(0, .22, .8, .002, 'bandpass', h.j(2600), 700, 1.5); h.tone('square', h.j(230), 110, 0, .1, .22, .002); h.nz(0, .01, .5, .0005, 'highpass', 3500, 3500, .7); });
+_def('rumble', 1.3, 4, 2, 1, 3, 3, h => { h.tone('sine', h.j(68), 30, 0, 1.0, 1.05, .07); h.nz(0, 1.1, .5, .12, 'lowpass', 220, 70, .7); h.tone('triangle', h.j(45), 26, .05, 1.1, .4, .1); });
+/* UI and one-shots (non-spatial) */
+_def('click', .09, 1, 3, .75, 1, 4, h => { h.nz(0, .005, .9, .0003, 'highpass', 3600, 3600, .7); h.tone('sine', h.j(1900, .1), 1250, 0, .03, .55, .001); h.tone('triangle', h.j(620), 420, 0, .04, .3, .001); });
+_def('build', .5, 1, 3, .85, 1, 3, h => { h.tone('sine', h.j(300, .04), 300, 0, .17, .6, .004); h.tone('sine', h.j(440, .04), 440, .07, .28, .5, .004); h.tone('triangle', h.j(880, .04), 880, .07, .2, .1, .004); h.nz(0, .01, .4, .0005, 'highpass', 3000, 3000, .7); });
+_def('research', 1, 1, 2, .8, 1, 3, h => { [330, 495, 660, 990].forEach((f, i) => { h.tone('sine', f, f, i * .09, .55 - i * .06, .5 - i * .08, .006); h.tone('triangle', f * 2, f * 2, i * .09, .3, .06, .006); }); });
+_def('charge', 1.5, 3, 2, .9, 1.5, 1, h => { h.tone('sawtooth', 140, 520, 0, 1.2, .5, 1.0); h.tone('sine', 70, 260, 0, 1.2, .6, 1.0); h.nz(0, 1.2, .2, 1.0, 'bandpass', 300, 3000, 2); });
+_def('whum', .35, 1, 2, .6, 1, 1, h => { h.tone('sine', 90, 55, 0, .2, .5, .05); });
+_def('whoom', .32, 1, 2, .7, 1, 1, h => { h.tone('sine', 150, 430, 0, .2, .55, .04); h.nz(0, .15, .1, .03, 'bandpass', 800, 2000, 1.2); });
+/* battle-intensity bed loops: low rumble + sparse crackle (looped, volume follows recent shot density) */
+function _bedFill(kind, b, r) { const a = b.getChannelData(0), n = a.length; if (kind === 'rumble') { let lp = 0, lp2 = 0; for (let i = 0; i < n; i++) { lp += (r() * 2 - 1 - lp) * .02; lp2 += (lp - lp2) * .05; a[i] = lp2 * 14 * (.75 + .25 * Math.sin(i / b.sampleRate * 2 * Math.PI * .7)); } } else { for (let i = 0; i < n; i++) a[i] = (r() * 2 - 1) * .015; for (let k = 0; k < n / b.sampleRate * 90; k++) { const p = (r() * (n - 40)) | 0, amp = (.3 + r() * .7) * (r() < .12 ? 1.4 : .6); for (let j = 0; j < 12; j++) a[p + j] += (r() * 2 - 1) * amp * (1 - j / 12); } } let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(a[i])); const k = .9 / (pk || 1); for (let i = 0; i < n; i++) a[i] *= k; const f = 600; for (let i = 0; i < f; i++) { const w = i / f; a[i] *= w; a[n - 1 - i] *= w; } }
+function _rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+let _bakeP = null;
+function bakeSfx() {
+  if (_bakeP) return _bakeP; const t0 = performance.now(), OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return _bakeP = Promise.resolve();
+  const sr = 44100, jobs = []; let seedN = 1;
+  for (const name in SND) { const d = SND[name]; SFX_BANK[name] = []; for (let v = 0; v < d.nv; v++) { const seed = ((seedN++) * 2654435761 + v * 40503) >>> 0, c = new OAC(1, Math.ceil(sr * d.dur), sr), h = _mkH(c, _rng(seed)); d.rec(h); SFX_STAT.renders++; jobs.push(c.startRendering().then(buf => { const a = buf.getChannelData(0); let pk = 0; for (let i = 0; i < a.length; i++) { const m = Math.abs(a[i]); if (m > pk) pk = m; } const k = pk > 0 ? .95 / pk : 1; for (let i = 0; i < a.length; i++) a[i] *= k; SFX_BANK[name][v] = buf; })); } }
+  const bc = new OAC(1, sr * 2, sr); SFX_BANK._bedR = [bc.createBuffer(1, sr * 2, sr)]; SFX_BANK._bedC = [bc.createBuffer(1, sr * 2, sr)]; _bedFill('rumble', SFX_BANK._bedR[0], _rng(777)); _bedFill('crack', SFX_BANK._bedC[0], _rng(778));
+  return _bakeP = Promise.all(jobs).then(() => { SFX_STAT.bakeMs = performance.now() - t0; SFX_STAT.ready = true; if (actx) sfxStartBed(); }).catch(e => { SFX_STAT.err = String(e); });
+}
+/* ---- battle-intensity bed ---- */
+const BED = { lvl: 0, rg: null, cg: null, started: false, cur: 0 };
+function sfxStartBed() {
+  if (BED.started || !actx || !SFX_BANK._bedR) return; BED.started = true;
+  const mk = (buf, ft, fr, q) => { const s = actx.createBufferSource(); s.buffer = buf; s.loop = true; const f = actx.createBiquadFilter(); f.type = ft; f.frequency.value = fr; f.Q.value = q; const g = actx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(sfxIn); s.start(); return g; };
+  BED.rg = mk(SFX_BANK._bedR[0][0], 'lowpass', 180, .7); BED.cg = mk(SFX_BANK._bedC[0][0], 'bandpass', 3200, .5);
+  setInterval(() => { if (!actx) return; BED.lvl *= Math.exp(-.1 / 1.1); const on = typeof mode !== 'undefined' && mode === 'game' && typeof G !== 'undefined' && G && !G.paused, tg = on ? Math.min(.5, .03 * Math.sqrt(BED.lvl)) : 0, t = actx.currentTime; BED.rg.gain.setTargetAtTime(tg * 1.1, t, .25); BED.cg.gain.setTargetAtTime(tg * .55, t, .25); BED.cur = tg; }, 100);
+}
+/* ---- spatial mix: how a sound at world (x, y) reaches the listener (the camera centre) ---- */
+function sfxSpat(x, y, reach) {
+  if (x == null || typeof cam === 'undefined' || !W) return { g: 1, pan: 0, lp: 0, rr: 0 };
+  const z = cam.z || 1, hw = W / (2 * z), hh = H / (2 * z), dx = (x - (cam.x + W / 2)) / hw, dy = (y == null ? 0 : (y - (cam.y + H / 2)) / hh);
+  const rr = Math.hypot(dx, dy * .75) / (reach || 1), CUT = 3;
+  if (rr > CUT) return null;
+  let g = rr <= 1 ? 1 - .45 * rr * rr : .55 * Math.pow((CUT - rr) / (CUT - 1), 2);
+  if (z < 1) g *= Math.pow(z, .5);   /* zoomed out: wider hearing radius (distances are in screens), lower level per event */
+  const lp = rr <= .5 ? 0 : 18000 * Math.pow(.04, Math.min(1, (rr - .5) / 2.5));
+  return { g, pan: Math.max(-.9, Math.min(.9, dx * .85)), lp, rr };
+}
+/* ---- voice budget ---- */
+const VOICES = [], LAST = {}, _vLast = {};
+const SFX_GCAP = 24;
+function _killVoice(v) { try { v.g.gain.cancelScheduledValues(0); v.g.gain.setTargetAtTime(0, actx.currentTime, .012); v.s.stop(actx.currentTime + .06); } catch (e) {} v.dead = true; }
+function sfxPlay(name, x, y, vol) {
+  if (!actx || !sfxIn || !SFX_STAT.ready) return null; const d = SND[name], bank = SFX_BANK[name]; if (!d || !bank || !bank.length) return null;
+  if (actx.state === 'suspended') return null;
+  const sp = sfxSpat(x, y, d.reach); if (!sp) { SFX_STAT.culled++; return null; }
+  const ui = d.pri === 1, w = (vol == null ? 1 : vol) * d.lv * sp.g;
+  if (!ui) BED.lvl += (d.pri >= 4 ? 4 : 1) * sp.g;   /* every audible-ish event feeds the battle bed, even when its own click is aggregated away */
+  const now = performance.now(), L = LAST[name];
+  if (L && now - L.t < 40 && !L.v.dead && Math.abs(L.pan - sp.pan) < .4 && L.v.end > actx.currentTime) {   /* AGGREGATE: a burst of the same sound grows ONE voice louder instead of spawning N clicks */
+    L.n++; SFX_STAT.aggregated++; L.v.g.gain.setTargetAtTime(Math.min(2.1, 1 + .5 * Math.log2(L.n)) * L.base, actx.currentTime, .008); return L.v;
+  }
+  /* per-family cap, then the global cap: steal the lowest-priority/oldest voice if the newcomer outranks it, else drop the newcomer */
+  let fam = 0, famOld = null, tot = 0, low = null; const ct = actx.currentTime;
+  for (let i = VOICES.length - 1; i >= 0; i--) { const v = VOICES[i]; if (v.dead || v.end < ct) { VOICES.splice(i, 1); continue; } if (v.ui) continue; tot++; if (v.name === name) { fam++; if (!famOld || v.t0 < famOld.t0) famOld = v; } if (!low || v.pri < low.pri || (v.pri === low.pri && v.t0 < low.t0)) low = v; }
+  if (fam >= d.cap) { if (famOld.pri <= d.pri) { _killVoice(famOld); SFX_STAT.stolen++; } else { SFX_STAT.dropped++; return null; } }
+  else if (!ui && tot >= SFX_GCAP) { if (low.pri < d.pri || (low.pri === d.pri && low.t0 < ct - .05)) { _killVoice(low); SFX_STAT.stolen++; } else { SFX_STAT.dropped++; return null; } }
+  const k = (arnd() * bank.length) | 0, vi = (k === _vLast[name] && bank.length > 1) ? (k + 1) % bank.length : k; _vLast[name] = vi;
+  const s = actx.createBufferSource(); s.buffer = bank[vi]; s.playbackRate.value = 1 + (arnd() - .5) * .14;
+  const g = actx.createGain(); g.gain.value = w; s.connect(g); let node = g;
+  if (sp.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sp.lp; f.Q.value = .5; node.connect(f); node = f; }
+  if (sp.pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = sp.pan; node.connect(p); node = p; }
+  node.connect(sfxIn);
+  const dur = bank[vi].duration / s.playbackRate.value, v = { s, g, name, pri: d.pri, t0: ct, end: ct + dur, ui, pan: sp.pan };
+  s.onended = () => { try { s.disconnect(); g.disconnect(); node.disconnect(); } catch (e) {} v.dead = true; };
+  s.start(); VOICES.push(v); LAST[name] = { t: now, v, n: 1, base: w, pan: sp.pan };
+  SFX_STAT.played++; SFX_STAT.byFam[name] = (SFX_STAT.byFam[name] || 0) + 1; if (VOICES.length > SFX_STAT.peak) SFX_STAT.peak = VOICES.length;
+  return v;
+}
+/* explosion tier from the burst power p */
+function _boomName(p) { return p == null ? 'boomM' : p < 8 ? 'boomS' : p < 20 ? 'boomM' : p < 50 ? 'boomB' : 'nuke'; }
+const SFX = {
+  play: sfxPlay,
+  /* weapon report by weapon key (x,y = muzzle). The bare Math.random() draws replicate what the old inline blips consumed, so seeded sim runs stay in step */
+  weapon(w, x, y) {
+    if (w === 'beam') { Math.random(); return sfxPlay('laser', x, y, .5); } if (w === 'particle') { Math.random(); return sfxPlay('rail', x, y, .7); } if (w === 'amslug') { Math.random(); return sfxPlay('auto', x, y, .8); }
+    if (w === 'plasma' || w === 'plasball' || w === 'plasarc') { Math.random(); return sfxPlay('plasma', x, y, w === 'plasarc' ? 1 : .8); }
+    if (w === 'rail' || w === 'rod') { Math.random(); return sfxPlay('rail', x, y, w === 'rod' ? 1 : .9); }
+    if (w === 'missile' || w === 'rocket' || w === 'bomb' || w === 'microrkt') return sfxPlay('missile', x, y, w === 'microrkt' ? .5 : .8);
+    if (w === 'shell') return sfxPlay('heavy', x, y); if (w === 'rotary') return sfxPlay('auto', x, y); return sfxPlay('small', x, y); },
+  shoot(x, y) { return sfxPlay('small', x, y); }, auto(x, y) { return sfxPlay('auto', x, y); }, heavy(x, y) { return sfxPlay('heavy', x, y); },
+  launch(x, y) { return sfxPlay('launch', x, y); },
+  boom(x, y, p) { return x == null ? sfxPlay('boomM', null, null, .55) : sfxPlay(_boomName(p), x, y); },
+  click() { return sfxPlay('click'); }, build(x, y) { return sfxPlay('build', x, y); }, research() { return sfxPlay('research'); },
+  split(x, y) { return sfxPlay('split', x, y); }, rip(x, y) { return sfxPlay('rip', x, y); }, charge(x, y) { return sfxPlay('charge', x, y); },
+  rumble(x, y) { return sfxPlay('rumble', x, y); }, whum() { return sfxPlay('whum'); },
+  missile(x, y) { return sfxPlay('missileBig', x, y); }, cruise(x, y) { return sfxPlay('missile', x, y); },
+  ping(x, y) { return sfxPlay('ping', x, y); }, thud(x, y) { return sfxPlay('thud', x, y); },
+  stats: SFX_STAT, voices: VOICES, bank: SFX_BANK, bed: BED
 };
-let lastWhum = 0;
-// a soft, low HOVER cue for main-menu buttons — subtle, throttled so rapid hovers don't machine-gun it
-SFX.whum = function () { if (!actx) return; const t = performance.now(); if (t - lastWhum < 90) return; lastWhum = t; const ct = actx.currentTime;
-  const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, ct); o.frequency.exponentialRampToValueAtTime(55, ct + .18); g.gain.setValueAtTime(.0001, ct); g.gain.exponentialRampToValueAtTime(.08, ct + .05); g.gain.exponentialRampToValueAtTime(.0004, ct + .18); o.connect(g); g.connect(mvol); o.start(ct); o.stop(ct + .19);
-};
+function whoom() { sfxPlay('whoom'); }
+/* WAV export of any baked buffer (16-bit mono PCM) so the sounds can be inspected offline */
+SFX.wav = function (name, v) { const b = SFX_BANK[name] && SFX_BANK[name][v || 0]; if (!b) return null; const a = b.getChannelData(0), n = a.length, o = new DataView(new ArrayBuffer(44 + n * 2)), w4 = (p, s) => { for (let i = 0; i < s.length; i++) o.setUint8(p + i, s.charCodeAt(i)); }; w4(0, 'RIFF'); o.setUint32(4, 36 + n * 2, true); w4(8, 'WAVEfmt '); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, 1, true); o.setUint32(24, b.sampleRate, true); o.setUint32(28, b.sampleRate * 2, true); o.setUint16(32, 2, true); o.setUint16(34, 16, true); w4(36, 'data'); o.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) o.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[i])) * 32767, true); return new Uint8Array(o.buffer); };
 addEventListener('pointerdown', () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); if (mode === 'game' && MUS.on && G) { if (!MUS.started) musPlay(G.phase === 'prep' ? 'prep' : 'combat', 1.6); else musKick(); } else if (mode === 'title') playMenuTheme(); });
-// a real missile ignition: low boom + rising whoosh (used for strategic launches)
-SFX.missile = function () { if (!actx) return; const t = actx.currentTime; noise(.55, .5);
-  const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(64, t); o.frequency.exponentialRampToValueAtTime(440, t + 1.0); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .14); g.gain.exponentialRampToValueAtTime(.02, t + 1.0); o.connect(g); g.connect(mvol); o.start(); o.stop(t + 1.05);
-  const o2 = actx.createOscillator(), g2 = actx.createGain(); o2.type = 'sine'; o2.frequency.setValueAtTime(150, t); o2.frequency.exponentialRampToValueAtTime(56, t + .6); g2.gain.setValueAtTime(.34, t); g2.gain.exponentialRampToValueAtTime(.001, t + .6); o2.connect(g2); g2.connect(mvol); o2.start(); o2.stop(t + .65); };
-let lastCruise = 0;
-// a real cruise-missile launch: tube-eject THUNK → brief coast → motor IGNITION crackle + a turbojet ROAR that Dopplers down as it streaks away (the ignition is timed to the cold-launch pop)
-SFX.cruise = function () {
-  if (!actx) return;
-  const tn = performance.now(); if (tn - lastCruise < 70) return; lastCruise = tn;   // don't stack a wall of roars on a salvo
-  const t0 = actx.currentTime;
-  const igDelay = .24 / (0.45 * ((typeof G !== 'undefined' && G && G.speed) || 1));   // sim runs at 0.45× — line up ignition with the visual pop→ignite moment
-  const ig = t0 + igDelay;
-  // 1) tube-eject thunk (cold launch)
-  const th = actx.createOscillator(), tg = actx.createGain();
-  th.type = 'sine'; th.frequency.setValueAtTime(120, t0); th.frequency.exponentialRampToValueAtTime(46, t0 + .15);
-  tg.gain.setValueAtTime(.0001, t0); tg.gain.exponentialRampToValueAtTime(.3, t0 + .012); tg.gain.exponentialRampToValueAtTime(.0008, t0 + .17);
-  th.connect(tg); tg.connect(mvol); th.start(t0); th.stop(t0 + .2);
-  // shared noise bed for the ignition crackle + sustained roar
-  const dur = igDelay + 1.6;
-  const nb = actx.createBuffer(1, (actx.sampleRate * dur) | 0, actx.sampleRate), nd = nb.getChannelData(0);
-  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  // 2a) ignition crackle — bright transient as the motor lights
-  const cs = actx.createBufferSource(); cs.buffer = nb;
-  const chp = actx.createBiquadFilter(); chp.type = 'highpass'; chp.frequency.value = 1800;
-  const cg = actx.createGain(); cg.gain.setValueAtTime(.0001, ig); cg.gain.exponentialRampToValueAtTime(.26, ig + .02); cg.gain.exponentialRampToValueAtTime(.001, ig + .18);
-  cs.connect(chp); chp.connect(cg); cg.connect(mvol); cs.start(ig); cs.stop(ig + .25);
-  // 2b) motor roar — bandpass noise, brightens at ignition then darkens as it recedes; swells then fades
-  const rs = actx.createBufferSource(); rs.buffer = nb;
-  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .8;
-  bp.frequency.setValueAtTime(820, ig); bp.frequency.exponentialRampToValueAtTime(1100, ig + .25); bp.frequency.exponentialRampToValueAtTime(360, ig + 1.5);
-  const rg = actx.createGain();
-  rg.gain.setValueAtTime(.0001, ig); rg.gain.exponentialRampToValueAtTime(.3, ig + .07); rg.gain.exponentialRampToValueAtTime(.16, ig + .45); rg.gain.exponentialRampToValueAtTime(.0006, ig + 1.55);
-  rs.connect(bp); bp.connect(rg); rg.connect(mvol); rs.start(ig); rs.stop(ig + 1.6);
-  // 2c) jet whine — rises as it accelerates, then Doppler-falls as it speeds away
-  const wh = actx.createOscillator(), wg = actx.createGain();
-  wh.type = 'sawtooth'; wh.frequency.setValueAtTime(76, ig); wh.frequency.exponentialRampToValueAtTime(250, ig + .55); wh.frequency.exponentialRampToValueAtTime(110, ig + 1.5);
-  wg.gain.setValueAtTime(.0001, ig); wg.gain.exponentialRampToValueAtTime(.1, ig + .12); wg.gain.exponentialRampToValueAtTime(.0005, ig + 1.5);
-  wh.connect(wg); wg.connect(mvol); wh.start(ig); wh.stop(ig + 1.55);
-};
+setTimeout(bakeSfx, 30);
 
 /* =====================================================================
    MUSIC — soundtrack playlists streamed from YouTube (no files needed).
@@ -1271,7 +1365,7 @@ const MUS = { on: true, vol: 55, phase: null, idx: { prep: 0, combat: 0 }, yt: n
 lmRefresh();   /* populate MUS.local on load so switching to local mode (or the modal) has tracks ready immediately */
 // MENU-THEME PLAYER — a DEDICATED <audio>, isolated from MUS (which is prep/combat only). Ad-free, plays from a bundled local track ("The Fire Rages") on the title screen; never touches the YouTube/in-game music path.
 const menuThemeAudio = (function () { try { const a = new Audio(); a.id = 'menuTheme'; a.loop = true; a.preload = 'auto'; a.src = 'audio/the_fire_rages.m4a'; a.volume = 0; document.body.appendChild(a); return a; } catch (e) { return null; } })();
-function playMenuTheme() { if (!menuThemeAudio || !MUS.on || mode !== 'title') return; try { menuThemeAudio.volume = (MUS.vol || 55) / 100 * .85; const p = menuThemeAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+function playMenuTheme() { if (!menuThemeAudio || !MUS.on || mode !== 'title') return; try { menuThemeAudio.volume = (MUS.vol == null ? 55 : MUS.vol) / 100 * .85; const p = menuThemeAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 function stopMenuTheme() { if (!menuThemeAudio) return; try { menuThemeAudio.pause(); menuThemeAudio.currentTime = 0; } catch (e) {} }
 function loadYTApi() {
   if (MUS.apiAsked) return; MUS.apiAsked = true;
@@ -1307,7 +1401,7 @@ function musPlay(phase, fadeDur) {
 }
 function musNext() { if (MUS.mode === 'local') return localNext(); const ph = MUS.phase; if (!ph || !MUSIC[ph] || !MUSIC[ph].length) return; MUS.idx[ph] = (MUS.idx[ph] + 1) % MUSIC[ph].length; musPlay(ph, 1.2); }
 function musSkip() { MUS.fails++; if (MUS.fails > ((MUSIC[MUS.phase] || []).length + 1)) { if (!MUS.warned) { MUS.warned = true; toast('♫ playlist empty or unplayable — add YouTube links via the ≣ button'); } return; } musNext(); }
-function musDuck() { if (MUS.started) { MUS.fade = { to: MUS.vol * .28, dur: 2 }; MUS.duckRestore = 8; } }   // BUGFIX: duck the music sharply then AUTO-RESTORE after a hold. It used to set a one-way fade to 28% with no way back, so a boss-spawn duck (updEnemies) left the combat music permanently quiet. Backend-agnostic — musTick applies the resulting fade to whichever of yt/audio is active.
+function musDuck() { }   /* music is the top layer: game events never duck it */
 function musStop() { if (MUS.mode === 'local') return localStop(); MUS.fade = null; MUS.curVol = 0; MUS.started = false; MUS.phase = null; MUS.duckRestore = 0; MUS.adOn = false; MUS.adPoll = 0; if (MUS.yt) try { MUS.yt.pauseVideo(); MUS.yt.setVolume(0); } catch (e) {} }
 function musToggle() { MUS.on = !MUS.on; const mb = document.getElementById('btnMus'); if (mb) mb.classList.toggle('on', MUS.on); if (!MUS.on) { musStop(); if (mode === 'title') stopMenuTheme(); } else { MUS.fails = 0; if (G && mode === 'game') musPlay(G.phase === 'prep' ? 'prep' : 'combat', 1.5); else if (mode === 'title') playMenuTheme(); } toast(MUS.on ? '♫ SOUNDTRACK ON' : '♫ SOUNDTRACK OFF'); }
 function musKick() {
@@ -5200,8 +5294,7 @@ function kickK(o, s) { const t = G.time - o.kickT; if (!(t >= 0 && t < KICK_T)) 
 function fire(sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin) {   // thin (v4.1 D): trailing, backward-compatible flag — set ONLY by the mlrs/hydra burst-fire ripple (see updUnits) to mark a round as a THIN, FAST artillery rocket (see the p.thin speed bump below and the p.thin missile-art tweak in the render pass); every existing call site omits it (undefined -> falsy) and is completely unaffected
   if (weapon === 'none') return;
   const _fireProjStart = G.proj.length;   // CEILING STAMP (v4.3) — rather than thread `ceilY:` into every one of this function's dozen+ proj-push branches (including the rotary/tracer loops that push several rounds each), stamp it once over every round THIS call actually pushed — see _stampFireCeil below
-  if (weapon === 'beam') { if (Math.random() < .3) blip(900, .1, 'sine', .1); } else if (weapon === 'particle') { if (Math.random() < .7) blip(1200, .14, 'sine', .22); } else if (weapon === 'amslug') { if (Math.random() < .5) blip(560, .09, 'sawtooth', .11); }
-  else if (weapon === 'plasma' || weapon === 'plasball' || weapon === 'plasarc') { if (Math.random() < .5) blip(weapon === 'plasarc' ? 230 : 400, .17, 'sawtooth', .16); } else if (weapon === 'rail' || weapon === 'rod') { if (Math.random() < .6) blip(150, .22, 'sawtooth', .28); } else if (weapon === 'missile' || weapon === 'rocket' || weapon === 'bomb' || weapon === 'microrkt') { SFX.cruise(); } else SFX.shoot();
+  SFX.weapon(weapon, sxx, syy);   /* baked weapon-family report, positioned at the muzzle */
   const ang = Math.atan2(ty - syy, tx - sxx);
   {   /* EVERY gun kicks a baked muzzle flipbook at the emitter (v4.10): family 0 small arms, 1 autocannon/rotary, 2 heavy gun, 3 rail, 4 plasma, 5 missile launch; sized by caliber; small/auto thin out under FX_Q (deterministic accumulator, no RNG), heavy/rail/plasma never skip */
     const wf = weapon === 'shell' ? 2 : (weapon === 'rail' || weapon === 'rod' || weapon === 'particle' || weapon === 'beam') ? 3 : (weapon === 'plasma' || weapon === 'plasball' || weapon === 'plasarc') ? 4 : (weapon === 'missile' || weapon === 'rocket' || weapon === 'microrkt' || weapon === 'aegismsl') ? 5 : (weapon === 'rotary' || weapon === 'smart' || weapon === 'amslug') ? 1 : weapon === 'bomb' ? -1 : 0;
@@ -5217,14 +5310,14 @@ function fire(sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, 
   else if (ami && weapon === 'missile') {   // ANTI-MISSILE INTERCEPTOR round — a big HYPERVELOCITY hit-to-kill dart: NO cold pop-up (motor lit at t≥pop=0), leaps hot off the rail at AMI_MSL_LAUNCH, then hard-boosts to AMI_MSL_MAXSPD. Tagged ami:true so the sim clamps its top speed and the renderer draws it large with a bright plume. Hard-locks homeTgt (chases HIGH orbital rounds into space) and proximity-fuses on a near miss.
     const mp = { k: 'missile', ami: true, x: sxx, y: syy, vx: Math.cos(ang) * AMI_MSL_LAUNCH, vy: Math.sin(ang) * AMI_MSL_LAUNCH, spd: AMI_MSL_LAUNCH, maxspd: AMI_MSL_MAXSPD, thrust: AMI_MSL_THRUST, turn: AMI_MSL_TURN, t: 1, pop: 0, burn: MSL_BURN_AMI, life: 6, friendly, dmg, tr: [] };
     if (homeTgt) mp.homeTgt = homeTgt; G.proj.push(mp);
-    boom(sxx, syy, 4); smoke(sxx, syy, 3); G.parts.push({ k: 'flash', x: sxx, y: syy, r: 12, life: .16 }); SFX.launch();   // unmistakable hard boost off the rail: bright launch flash + smoke puff + rail SFX
+    boom(sxx, syy, 4); smoke(sxx, syy, 3); G.parts.push({ k: 'flash', x: sxx, y: syy, r: 12, life: .16 }); SFX.launch(sxx, syy);   // unmistakable hard boost off the rail: bright launch flash + smoke puff + rail SFX
     _stampFireCeil(_fireProjStart);
     return;
   }
   else if (weapon === 'missile' || weapon === 'bomb' || weapon === 'rocket') { const isBomb = weapon === 'bomb', spdMul = isBomb ? 1 : (thin ? 1.8 : 1.4), slow = 22 * spdMul, burn0 = weapon === 'rocket' ? MSL_BURN_ROCKET : isBomb ? MSL_BURN_BOMB : MSL_BURN_DEFAULT, mp = { k: 'missile', x: sxx, y: syy, vx: Math.cos(ang) * slow, vy: Math.sin(ang) * slow - 26, spd: slow, maxspd: (weapon === 'rocket' ? 380 : 320) * spdMul, thrust: 720 * spdMul, turn: 1.6 * spdMul, t: 0, pop: .24, burn: burn0, life: 9, friendly, dmg, tr: [], rocket: weapon === 'rocket', msz: msz, thin: !!thin }; if (!friendly) { mp.pdable = true; mp.hp = 5; } if (weapon === 'bomb') mp.bomb = true; if (homeTgt) mp.homeTgt = homeTgt; if (prox) { mp.prox = true; mp.turn = FIGHTER_MSL_TURN * spdMul; mp.burn = MSL_BURN_FIGHTER; } if (big) mp.big = true; G.proj.push(mp); }   // cold launch: motor burns `burn`s then cuts out & coasts (see updProj); msz = launcher-scale render hint (cosmetic — 'small' fighter / 'large' warship). ENEMY missiles are shot down by point-defence; BOMBS crack shallow tunnels; homeTgt hard-locks a target. v4.1 D rule 2: rocket/missile speed (+ thrust/turn scaled together so turn RADIUS — and hit rate — stays put) x1.4, or x1.8 for a thin mlrs/hydra burst round (rule 3); bombs untouched (glide ordnance, not part of the "fewer/harder/faster" ask)
   else if (weapon === 'plasball' || weapon === 'plasarc') { const arc = weapon === 'plasarc', v = arc ? 540 : 1440; G.proj.push({ k: 'plasball', x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - (arc ? v * .30 : 0), grav: arc ? 150 : 0, spd: v, life: 4, friendly, dmg, big: arc, tr: [] }); }   // PLASMA = a contained kinetic slug fired DEAD STRAIGHT & fast (low power = quick light bolt, high power = heavy arcing tank/arty slug); dumps its heat & spalls violently on contact — NOT a homing bolt. v4.1 D rule 2: plasball (non-arc) was 900, x1.6 — plasarc (the heavy continuous siege arc) is exempt, unchanged
-  else if (weapon === 'smart') { const v = 280; G.proj.push({ k: 'smart', x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, spd: v, life: 5, friendly, dmg, tr: [] }); blip(720, .08, 'square', .12); }   // smart round — homes, latches & disassembles
-  else if (weapon === 'aegismsl') { const v = 150, mp = { k: 'missile', aegis: true, x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, spd: v, maxspd: 640, thrust: 900, turn: 4.4, t: 1, pop: 0, burn: MSL_BURN_AEGIS, life: 3.4, friendly, dmg, tr: [] }; if (homeTgt) mp.homeTgt = homeTgt; G.proj.push(mp); blip(1500, .05, 'square', .1); }   // AEGIS guided interceptor — reuses the homing-missile sim (hard-locks its target via homeTgt, so it chases pdable rounds like the Anti-Missile Interceptor) but flies hot-off-the-rail with NO cold pop-up, a much tighter turn rate and a sleek CYAN dart body — a smart tracking round, visually & mechanically distinct from the CIWS's dumb flak stream
+  else if (weapon === 'smart') { const v = 280; G.proj.push({ k: 'smart', x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, spd: v, life: 5, friendly, dmg, tr: [] }); SFX.play('small', sxx, syy, .6); }   // smart round — homes, latches & disassembles
+  else if (weapon === 'aegismsl') { const v = 150, mp = { k: 'missile', aegis: true, x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, spd: v, maxspd: 640, thrust: 900, turn: 4.4, t: 1, pop: 0, burn: MSL_BURN_AEGIS, life: 3.4, friendly, dmg, tr: [] }; if (homeTgt) mp.homeTgt = homeTgt; G.proj.push(mp); SFX.play('ping', sxx, syy, .4); }   // AEGIS guided interceptor — reuses the homing-missile sim (hard-locks its target via homeTgt, so it chases pdable rounds like the Anti-Missile Interceptor) but flies hot-off-the-rail with NO cold pop-up, a much tighter turn rate and a sleek CYAN dart body — a smart tracking round, visually & mechanically distinct from the CIWS's dumb flak stream
   else if (weapon === 'rail' || weapon === 'rod') { const v = (weapon === 'rod' ? 380 : 520 * 1.6) * (pierce ? 1.7 : 1); G.proj.push({ k: 'rail', x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 3, friendly, dmg, big: weapon === 'rod', pierce: !!pierce }); }   /* pierce = uninterceptable hypervelocity slug (skyrailgun's main gun) — 1.7x muzzle velocity, and the enemy PD/field/dome blocks all explicitly skip p.pierce rounds. v4.1 D rule 2: 'rail' base speed x1.6 (was 520); 'rod' (Tungsten Rods "Zeus") left as-is — not named in the rule 2 speed list, unlike the separate 'krod' orbital-bombardment lance (see orbitalBarrage) which IS */
   else if (weapon === 'amslug') { const v = 640; G.proj.push({ k: 'amslug', x: sxx, y: syy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 3, friendly, dmg, tr: [] }); }   // WHISTLER's microscopic antimatter slug — fast, DEAD STRAIGHT, no homing (fixes the old homing missile that snapped onto the nearest friendly and detonated a few feet out)
   else if (weapon === 'particle') { G.proj.push({ k: 'particlebeam', x1: sxx, y1: syy, x2: tx, y2: ty, life: .14, friendly, dmg }); particleHit(sxx, syy, tx, ty, dmg, friendly); }   // TRUE HITSCAN — single-shot hypervelocity bolt resolves its hit the SAME TICK it fires (no flight time to whiff a fast mover); drawn as an instant beam, not a projectile
@@ -6108,9 +6201,9 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
     if (fam.fires && p >= 14) G.fires.push({ x, r: 40 + p * 2, life: 3 + p * .15 });   /* gameplay-visible ground flame stays exactly as before */
   }
   if (p >= 10) shake(Math.min(8, p * .4) * (fam.shock != null ? fam.shock : 1));
-  if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(); else if (p >= 3 && Math.random() < .3) noise(.16, .4); }
-  else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(); else if (p >= 3 && Math.random() < .3) noise(.12, .3); }
-  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) blip(180 + Math.random() * 120, .1, 'square', .18); }
+  if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(x, y, p); else if (p >= 3 && Math.random() < .3) SFX.play('thud', x, y, .7); }
+  else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(x, y); else if (p >= 3 && Math.random() < .3) SFX.play('rip', x, y, .6); }
+  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) SFX.play('ping', x, y, .5); }
 }
 function xWarm() {   /* idle-time prebake of the common sheets so the first big blast does not hitch */
   if (!XF.warm) { XF.warm = 1; for (const w of [['he','g',1],['he','g',2],['he','a',1],['he','a',2],['he','g',0],['he','a',0],['he','g',3],['he','a',3],['nuke','g',3],['he','h',2],['he','w',1],['he','w',2],['kinetic','g',2],['cluster','a',1],['he','g',1,1],['he','a',2,1],['he','g',2,1],['he','g',3,1],['he','g',1,2],['he','g',2,2],['he','a',2,2]]) xfQueue(w[0], w[1], w[2], w[3] || 0, false); }
@@ -6155,9 +6248,9 @@ function boomClassic(x, y, p, style) {   // THE universal explosion — style (d
     if (fam.dust) emitDust(x, y, p);
   }
   if (p >= 10) shake(Math.min(8, p * .4) * (fam.shock != null ? fam.shock : 1));
-  if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(); else if (p >= 3 && Math.random() < .3) noise(.16, .4); }
-  else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(); else if (p >= 3 && Math.random() < .3) noise(.12, .3); }
-  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) blip(180 + Math.random() * 120, .1, 'square', .18); }
+  if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(x, y, p); else if (p >= 3 && Math.random() < .3) SFX.play('thud', x, y, .7); }
+  else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(x, y); else if (p >= 3 && Math.random() < .3) SFX.play('rip', x, y, .6); }
+  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) SFX.play('ping', x, y, .5); }
 }
 function spark(x, y, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = 30 + Math.random() * 50; G.parts.push({ k: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.2, life: .22 }); } }
 function smoke(x, y, n, col) { const _fxL = fullFx ? 1.8 * _fxLife : 1; for (let i = 0; i < n; i++) G.parts.push({ k: 'smoke', x: x + (Math.random() - .5) * 4, y, vx: (Math.random() - .5) * 10, vy: -14 - Math.random() * 14, r: 1.6 + Math.random() * 2, life: (.9 + Math.random() * .9) * _fxL, col }); }   // Full Effects lets it linger ~1.8x longer. `col` (optional) tints the puff — omitted at every pre-existing call site, so the default grey look never changes
@@ -6511,7 +6604,7 @@ function tickMicroBarrage(dt) {
 function fireHostileColumn(x) {   // the Orbital Annihilator's glassing beam — a hostile full-height plasma column dropped on a city
   G.beams.push({ x, r: 64, life: 1.5, total: 1.5, hostile: true });
   for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 50, groundY(x), 13, 'plasma');
-  G.nukeFlash = .5; shake(14); SFX.split(); SFX.boom(); toast('☢ ANNIHILATION BEAM — A CITY IS BEING GLASSED');
+  G.nukeFlash = .5; shake(14); SFX.split(x, groundY(x)); SFX.boom(x, groundY(x), 99); toast('☢ ANNIHILATION BEAM — A CITY IS BEING GLASSED');
 }
 function playerDroneWeight() { let w = 0; for (const u of G.units) if (u.d.drone) w += unitWeight(u); return w; }   // ECM HIJACKER wave-picker gate (v3.103) — total army-cap weight fielded across ALL drone-family units (swarm bodies counted live, see unitWeight), the same signal the player's own army-cap accounting uses
 // ═════════════════════════════════════════════════════════════════════════════════════════════
@@ -6696,7 +6789,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
 const BOSS_REINFORCE_T = 28;
 function reinforceBoss(e) {
   banner('⚠ THE ' + (e.bossName || 'SUPERWEAPON') + ' IS ENTRENCHING', 'Reinforcements inbound — kill it fast', 4);
-  shake(11); SFX.boom();
+  shake(11); SFX.boom(e.x, e.y, 40);
   if (e.ground) {   // LAND LEVIATHAN — an armor column rallies around the crawler
     const n = 5;
     for (let i = 0; i < n && G.enemies.length < 222; i++) {
@@ -6915,7 +7008,7 @@ function detonateEmpBurst(e) {
   boom(e.x, e.y, 12, 'emp');   // EMP family — the crackling violet arcs; the blackout-radius flash/ring below is a separate, much bigger bespoke effect representing the field itself, not the detonation
   G.parts.push({ k: 'flash', x: e.x, y: e.y, r: 220, life: .5, bloom: true });
   G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: r, life: .8 });
-  shake(13); if (SFX.boom) SFX.boom(); if (SFX.split) SFX.split();
+  shake(13); if (SFX.boom) SFX.boom(e.x, e.y, 30); if (SFX.split) SFX.split(e.x, e.y);
   toast('⚡ EMP — DEFENSE GRID DEGRADED at ' + Math.round(e.x));
   G.empFlash = Math.max(G.empFlash || 0, 1);   // v4.0.1 — a brief violet screen tint on detonation (decays in updateGame, rendered in renderGame alongside nukeFlash/hitFlash)
   const salvos = 1 + ((G.counterBias && G.counterBias.extraSalvos) || 0);   // v4.0.1 — THE FLEET ADAPTS: a heavily missile-AA player gets MORE micromissile carriers per zone, not a scarier single one — see counterBias('aa')
@@ -7457,7 +7550,7 @@ function updateGameInner(dt) {
       G.proj.push({ k: 'amlance', x: e.x, y: e.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, dmg: AMLANCE_DMG * invT(), life: 3, friendly: false, tr: [] });
       G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 1.4, life: .12, bloom: true });
       floatText(e.x, e.y - e.s - 10, '⚡ ANTIMATTER LANCE', '#d9b3ff');
-      if (SFX.launch) SFX.launch();
+      if (SFX.launch) SFX.launch(e.x, e.y);
       G.teleLines.splice(i, 1);
     }
   }
@@ -7612,15 +7705,15 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
   for (const b of G.buildings) if (b.hp <= 0) {
     if (G.stats) G.stats.buildingsLost++;   // AFTER-ACTION — every structure that hit 0 HP this campaign (housing/flooded/emplacement/blast paths all funnel through here)
     if (b.key === 'housing' && !b.captured) { const housingLossHit = 5 * (G.evt && G.evt.reassured ? EVT1.reassureAmplify : 1); if (!G.withdraw) G.stab = Math.max(0, G.stab - housingLossHit); floatText(b.x, groundY(b.x) - 20, '🏚 DISTRICT LOST', '#ff8a6a'); }   // losing housing displaces the populace — a real hit to morale/STABILITY. EVENT #1: if you reassured people the bunkers were safe, losing a block for real hits MUCH harder (EVT1.reassureAmplify)
-    if (b.flooded) { const gy = groundY(b.x); for (let i = 0; i < 10; i++) G.parts.push({ k: 'smoke', x: b.x + (Math.random() - .5) * b.d.w, y: gy - Math.random() * 6, vx: (Math.random() - .5) * 8, vy: -5 - Math.random() * 10, r: 2.5 + Math.random() * 2.5, life: .7 + Math.random() * .6 }); for (let i = 0; i < 8; i++) G.parts.push({ k: 'spark', x: b.x + (Math.random() - .5) * b.d.w, y: gy, vx: (Math.random() - .5) * 40, vy: -18 - Math.random() * 34, r: 1, life: .3 }); noise(.22, .28); }   // DROWNED building: it floods, shorts out & sinks with a hiss of steam — NOT a bomb blast, and it leaves NO crater, so a coastal sink can never chain-detonate the rest of the base
-    else if (b.emplace) { const gy = groundY(b.x); for (let i = 0; i < 7; i++) G.parts.push({ k: 'smoke', x: b.x + (Math.random() - .5) * 14, y: gy - Math.random() * 6, vx: (Math.random() - .5) * 10, vy: -4 - Math.random() * 8, r: 2 + Math.random() * 2, life: .5 + Math.random() * .4 }); for (let i = 0; i < 6; i++) G.parts.push({ k: 'clod', x: b.x + (Math.random() - .5) * 14, y: gy - 2, vx: (Math.random() - .5) * 28, vy: -10 - Math.random() * 18, r: 1.4 + Math.random() * 1.6, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 8, grav: 150, gy: gy, dom: 'ground', settled: false, life: .5 + Math.random() * .4 }); noise(.14, .22); }   // DUG-IN EMPLACEMENT crumbles when its owner moves off / dies: a foxhole caving in with a puff of dirt & clods — NOT an ammo cook-off, so it throws NO shrapnel and can never shred the friendly units standing next to it
-    else { boomW(b.x, b.y - 10, 16, 'collapse'); groundBurst(b.x, 16, 'collapse'); shrapnel(b.x, b.y - 10, 8, 4, 'friendly'); shake(7); SFX.boom(); if (b.d.fallout) { igniteFirestorm(b.x); toast('☢ FALLOUT — enrichment breach'); if (!G.withdraw) G.stab = Math.max(0, G.stab - 6); } }
+    if (b.flooded) { const gy = groundY(b.x); for (let i = 0; i < 10; i++) G.parts.push({ k: 'smoke', x: b.x + (Math.random() - .5) * b.d.w, y: gy - Math.random() * 6, vx: (Math.random() - .5) * 8, vy: -5 - Math.random() * 10, r: 2.5 + Math.random() * 2.5, life: .7 + Math.random() * .6 }); for (let i = 0; i < 8; i++) G.parts.push({ k: 'spark', x: b.x + (Math.random() - .5) * b.d.w, y: gy, vx: (Math.random() - .5) * 40, vy: -18 - Math.random() * 34, r: 1, life: .3 }); SFX.play('boomS', b.x, gy, .6); }   // DROWNED building: it floods, shorts out & sinks with a hiss of steam — NOT a bomb blast, and it leaves NO crater, so a coastal sink can never chain-detonate the rest of the base
+    else if (b.emplace) { const gy = groundY(b.x); for (let i = 0; i < 7; i++) G.parts.push({ k: 'smoke', x: b.x + (Math.random() - .5) * 14, y: gy - Math.random() * 6, vx: (Math.random() - .5) * 10, vy: -4 - Math.random() * 8, r: 2 + Math.random() * 2, life: .5 + Math.random() * .4 }); for (let i = 0; i < 6; i++) G.parts.push({ k: 'clod', x: b.x + (Math.random() - .5) * 14, y: gy - 2, vx: (Math.random() - .5) * 28, vy: -10 - Math.random() * 18, r: 1.4 + Math.random() * 1.6, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 8, grav: 150, gy: gy, dom: 'ground', settled: false, life: .5 + Math.random() * .4 }); SFX.play('thud', b.x, gy, .7); }   // DUG-IN EMPLACEMENT crumbles when its owner moves off / dies: a foxhole caving in with a puff of dirt & clods — NOT an ammo cook-off, so it throws NO shrapnel and can never shred the friendly units standing next to it
+    else { boomW(b.x, b.y - 10, 16, 'collapse'); groundBurst(b.x, 16, 'collapse'); shrapnel(b.x, b.y - 10, 8, 4, 'friendly'); shake(7); SFX.boom(b.x, b.y - 10, 24); if (b.d.fallout) { igniteFirestorm(b.x); toast('☢ FALLOUT — enrichment breach'); if (!G.withdraw) G.stab = Math.max(0, G.stab - 6); } }
     if (!b.flooded) { charAdd(b.x, .4); pushRuin(b); }   // DESTRUCTION LAYER — a flooded building just sinks quietly (no scorch/rubble); every other death leaves a permanent scar + a ruin silhouette (see charAdd/pushRuin, drawn in drawWorld)
     if (G.sel === b) { G.sel = null; refreshSel(); }
   }
   filterInPlace(G.buildings, b => b.hp > 0);   // PERF: in-place compaction, see filterInPlace()
   gridsDirty();   /* v4.5 P — dead entities were just compacted out of the lists */
-  for (const ct of G.cities) if (ct.hp <= 0 && !ct.dead) { ct.dead = true; if (G.stats) G.stats.citiesLost++; boomW(ct.x, groundY(ct.x) - 10, 24, 'collapse'); groundBurst(ct.x, 22, 'collapse'); shake(12); SFX.boom(); if (!G.withdraw) G.stab = Math.max(0, G.stab - 12);
+  for (const ct of G.cities) if (ct.hp <= 0 && !ct.dead) { ct.dead = true; if (G.stats) G.stats.citiesLost++; boomW(ct.x, groundY(ct.x) - 10, 24, 'collapse'); groundBurst(ct.x, 22, 'collapse'); shake(12); SFX.boom(ct.x, groundY(ct.x) - 10, 30); if (!G.withdraw) G.stab = Math.max(0, G.stab - 12);
     const half = ct.w * .5 + 40;   // the fall of a city guts the defenders & infrastructure inside it
     for (const u of G.units) { if (u.d.builder || u.onRail || u.carried) continue; if (Math.abs(u.x - ct.x) < half) { u.killBy = 'bomb'; const cd = u.maxHp * .45; if (u.squad) hitSquadMember(u, cd, ct.x, u.y); else u.hp -= cd; } }   // v3.67: squad-aware — a city falling is a fair "eats through several bodies" blast, but still per-body (not an instant whole-formation wipe)
     for (const b of G.buildings) { if (b.ug) continue; if (Math.abs(b.x - ct.x) < half) b.hp -= b.maxHp * .35; }
@@ -7632,7 +7725,7 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
     for (const u of G.units) if (u.d.domain === 'ground' && !u.d.builder && !u.onRail && !u.carried && Math.abs(u.x - ct.x) < half) fg++;
     if (eg > 0 && fg === 0) ct.capture = Math.min(100, ct.capture + (8 + eg * 3) * dt);
     else if (fg > 0 && eg === 0) ct.capture = Math.max(0, ct.capture - 16 * dt);
-    if (!ct.held && ct.capture >= 100) { ct.held = true; if (G.stats) G.stats.citiesCaptured++; SFX.boom(); setCityCaptured(ct, true); toast('⚠ ' + (ct._cityName || 'CITY') + ' OCCUPIED — stability bleeds while they hold it, and they\'ve SEIZED your factories. Retake it with ground troops'); }
+    if (!ct.held && ct.capture >= 100) { ct.held = true; if (G.stats) G.stats.citiesCaptured++; SFX.boom(ct.x, groundY(ct.x) - 10, 14); setCityCaptured(ct, true); toast('⚠ ' + (ct._cityName || 'CITY') + ' OCCUPIED — stability bleeds while they hold it, and they\'ve SEIZED your factories. Retake it with ground troops'); }
     else if (ct.held && ct.capture <= 0) { ct.held = false; if (G.stats) G.stats.citiesRetaken++; setCityCaptured(ct, false); toast('✅ ' + (ct._cityName || 'CITY') + ' RETAKEN — stability penalty lifted, industry back online'); }
   }
   // OCCUPIED cities get FORTIFIED — once they hold a city the autodrones stop shelling it and instead emplace massive immobile SIEGE GUNS inside it that hammer you (retaking means clearing them out)
@@ -7837,7 +7930,7 @@ function annihilate(x, y, s, big, heavy) {
 }
 function groundBurst(x, power, style) {   /* staged-explosion path: boom() already drew the ring/dust/scorch/spray when it fired in the same frame at the same spot, so this only adds what boom does not: terrain scar, thrown clods, the wavefront; called alone (beams, quakes) it also draws its own ring, dust and scorch */
   if (CLASSIC_BOOM) return groundBurstClassic(x, power, style);
-  if (power >= 10) SFX.rumble();
+  if (power >= 10) SFX.rumble(x, groundY(x));
   charAdd(x, .08);
   const water = isWater(x), gy = water ? seaLevelY(x) : groundY(x), cov = XM.gFr === XM.fr && Math.abs(XM.gx - x) < 90;
   if (!cov) { G.parts.push({ k: 'shock', x, y: gy, r: 4, max: power * 8, life: .45 }); if (!water) { const tier = power < 6 ? 0 : power < 13 ? 1 : power < 22 ? 2 : 3, R = power * 2.4, fam = XPAL[style] || XPAL.he; if (G.parts.length < _fxPartCap * .94) { xdust(x, gy, R, tier, fam.tone); if (power >= 5) xmark(x, gy, R * .9, power); charAdd(x, [.04, .16, .4, .9][tier], R * 1.5); } } }
@@ -7850,7 +7943,7 @@ function groundBurst(x, power, style) {   /* staged-explosion path: boom() alrea
   if (power >= 12 && !water) { const fam = BOOM_STYLES[style] || BOOM_STYLES.he, cm = fam.crater != null ? fam.crater : 1; if (cm > 0) G.parts.push({ k: 'wavefront', x, y: gy, life: .6, maxLife: .6, spread: 40 + power * cm * 3, col: fam.ring || '#d8c090' }); }
 }
 function groundBurstClassic(x, power, style) {   // shockwave kicks terrain into the air — TERRAIN-AWARE: a water impact sprays instead of throwing dirt, and dirt clods are tinted by the local elevation (sandy/brown low, rocky grey up high). `style` (optional) also decides whether a big-enough burst leaves a WAVEFRONT — a bright line hugging the ground that expands outward along the terrain, scaled by that family's craterMul
-  if (power >= 10) SFX.rumble();   // a big ground blast is felt as a deep rumble (throttled internally)
+  if (power >= 10) SFX.rumble(x, groundY(x));   // a big ground blast is felt as a deep rumble (throttled internally)
   charAdd(x, .08);   // DESTRUCTION LAYER — every ground burst scars the ground a little (see charAdd)
   const water = isWater(x), gy = water ? seaLevelY(x) : groundY(x);
   G.parts.push({ k: 'shock', x, y: gy, r: 4, max: power * 8, life: .45 });
@@ -7871,7 +7964,7 @@ function drownUnitQuiet(u) {
   const gy = seaLevelY(u.x), w = (u.d && u.d.w) || (u.d ? u.d.s * 2.4 : 8);
   for (let i = 0; i < 7; i++) G.parts.push({ k: 'smoke', x: u.x + (Math.random() - .5) * w, y: gy - Math.random() * 3, vx: (Math.random() - .5) * 8, vy: -5 - Math.random() * 9, r: 1.6 + Math.random() * 2, life: .6 + Math.random() * .5 });   // rising steam
   for (let i = 0; i < 6; i++) G.parts.push({ k: 'spark', x: u.x + (Math.random() - .5) * w, y: gy, vx: (Math.random() - .5) * 22, vy: -6 - Math.random() * 12, r: .8, life: .22 + Math.random() * .15 });   // a few bubbles/droplets flicking up, not shrapnel
-  noise(.16, .18);
+  SFX.play('boomS', u.x, gy, .5);
 }
 function destroyUnit(u) {
   if (u.swarm) { u.jammed = false; u.jamT = 0; }   // a fully-wiped swarm is about to leave G.units (and stop being ticked by updSwarmSupport) — clear its jam flags so nothing reads a frozen "still jammed" off a corpse
@@ -7887,13 +7980,13 @@ function destroyUnit(u) {
   if (style === 'melt' || style === 'meltdown') { meltDeath(u.x, u.y, d.art, d.s, u.facing || 1, d.domain, style === 'meltdown' || big); if (!heavy) shake(Math.min(3, d.s * .4)); return; }   // ★ LASER KILL — cooked into slag, not blasted; see meltDeath()
   if (style === 'disassemble') { disassemble(u.x, u.y, d.s, big, heavy); if (!heavy) shake(Math.min(2, d.s * .3)); return; }   // NANITE/SMART ROUNDS — dissolved, not blasted
   if (style === 'annihilate') { annihilate(u.x, u.y, d.s, big, heavy); shake(Math.min(9, d.s * 1.1)); if (!heavy) pushCrater({ x: u.x, r: 6 + d.s, depth: .01 }); return; }   // ANTIMATTER — near-total erasure
-  if (style === 'gunned') { deformWreck(u.x, u.y, d.art, d.s, u.facing || 1, d.domain, true); boom(u.x, u.y, Math.min(14, d.s * 1.6)); smoke(u.x, u.y, heavy ? 2 : 4); shrapnel(u.x, u.y, Math.max(2, Math.round(d.s * (heavy ? .5 : .85))), Math.max(2, d.s * .6), 'friendly'); if (d.domain === 'ground') groundBurst(u.x, Math.min(16, d.s * 2.2)); shake(Math.min(6, d.s * .85)); if (big) { shake(9); G.parts.push({ k: 'flash', x: u.x, y: u.y, r: d.s * 2.6, life: .16 }); SFX.boom(); } return; }   // ★ GUNNED KILL (tracer/rifle fire, the most common kill in the game) — a proper boom + billowing smoke + flying shrapnel, same generosity as a blast/split kill; still slumps into a wreck (deformWreck) rather than shattering into frags
+  if (style === 'gunned') { deformWreck(u.x, u.y, d.art, d.s, u.facing || 1, d.domain, true); boom(u.x, u.y, Math.min(14, d.s * 1.6)); smoke(u.x, u.y, heavy ? 2 : 4); shrapnel(u.x, u.y, Math.max(2, Math.round(d.s * (heavy ? .5 : .85))), Math.max(2, d.s * .6), 'friendly'); if (d.domain === 'ground') groundBurst(u.x, Math.min(16, d.s * 2.2)); shake(Math.min(6, d.s * .85)); if (big) { shake(9); G.parts.push({ k: 'flash', x: u.x, y: u.y, r: d.s * 2.6, life: .16 }); SFX.boom(u.x, u.y, d.s * 2); } return; }   // ★ GUNNED KILL (tracer/rifle fire, the most common kill in the game) — a proper boom + billowing smoke + flying shrapnel, same generosity as a blast/split kill; still slumps into a wreck (deformWreck) rather than shattering into frags
   const fam = resolveStyleAt(famForKind(u.killBy), u.x, u.y);   // EXPLOSION FAMILIES — same killBy→family lookup a live projectile impact uses (boomStyleFor), so a unit killed by e.g. a kinetic rod gets the same kinetic-styled death boom; resolveStyleAt still lets altitude/water override it (a naval kill at the waterline sprays, a space kill goes vacuum-silent)
   boom(u.x, u.y, Math.min(24, d.s * 2.2), fam);
-  frags(u.x, u.y, d.art, d.s, u.facing || 1, d.domain, style, dir, power); shrapnel(u.x, u.y, Math.max(2, Math.round(d.s * (style === 'blast' ? 1.1 : .7))), Math.max(2, d.s * .7), 'friendly'); if (style === 'split' || style === 'spall') SFX.split(); else SFX.rip();   // every wreck throws shrapnel now
+  frags(u.x, u.y, d.art, d.s, u.facing || 1, d.domain, style, dir, power); shrapnel(u.x, u.y, Math.max(2, Math.round(d.s * (style === 'blast' ? 1.1 : .7))), Math.max(2, d.s * .7), 'friendly'); if (style === 'split' || style === 'spall') SFX.split(u.x, u.y); else SFX.rip(u.x, u.y);   // every wreck throws shrapnel now
   if (d.domain === 'ground') groundBurst(u.x, Math.min(20, d.s * 2.4), fam);
   shake(Math.min(7, d.s * .9));   // every kill kicks the screen
-  if (big) { shake(11); groundBurst(u.x, 20, fam); shrapnel(u.x, u.y, Math.round(d.s * 1.4), Math.max(4, d.s), 'friendly'); G.parts.push({ k: 'flash', x: u.x, y: u.y, r: d.s * 4, life: .18 }); pushCrater({ x: u.x, r: 24 + d.s * 3, depth: .017 + d.s * .002 }); capCraters(); SFX.boom(); }
+  if (big) { shake(11); groundBurst(u.x, 20, fam); shrapnel(u.x, u.y, Math.round(d.s * 1.4), Math.max(4, d.s), 'friendly'); G.parts.push({ k: 'flash', x: u.x, y: u.y, r: d.s * 4, life: .18 }); pushCrater({ x: u.x, r: 24 + d.s * 3, depth: .017 + d.s * .002 }); capCraters(); SFX.boom(u.x, u.y, d.s * 3); }
 }
 function destroyEnemy(e) {
   G.kills = (G.kills || 0) + 1;
@@ -7912,18 +8005,18 @@ function destroyEnemy(e) {
   if (style === 'melt' || style === 'meltdown') { meltDeath(e.x, e.y, e.art || e.kind, s, e.vx < 0 ? -1 : 1, dom, style === 'meltdown' || big); if (!heavy) shake(Math.min(3, s * .4)); }   // ★ LASER KILL — cooked into slag, not blasted; see meltDeath()
   else if (style === 'disassemble') { disassemble(e.x, e.y, s, big, heavy); if (!heavy) shake(Math.min(2, s * .3)); }   // NANITE/SMART ROUNDS — dissolved, not blasted
   else if (style === 'annihilate') { annihilate(e.x, e.y, s, big, heavy); shake(Math.min(9, s * 1.1)); if (!heavy) pushCrater({ x: e.x, r: 6 + s, depth: .01 }); }   // ANTIMATTER — near-total erasure
-  else if (style === 'gunned') { deformWreck(e.x, e.y, e.art || e.kind, s, e.vx < 0 ? -1 : 1, dom, true); boom(e.x, e.y, Math.min(12, s * 1.5)); smoke(e.x, e.y, heavy ? 2 : 4); shrapnel(e.x, e.y, Math.max(2, Math.round(s * (heavy ? .5 : .85))), Math.max(2, s * .6), 'hostile'); if (e.y > groundY(e.x) - 12) groundBurst(e.x, Math.min(14, s * 2)); shake(Math.min(6, s * .8)); if (big) { shake(8); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 2.6, life: .16 }); SFX.boom(); } }   // ★ GUNNED KILL — same generosity as a blast/split kill (see destroyUnit's twin)
+  else if (style === 'gunned') { deformWreck(e.x, e.y, e.art || e.kind, s, e.vx < 0 ? -1 : 1, dom, true); boom(e.x, e.y, Math.min(12, s * 1.5)); smoke(e.x, e.y, heavy ? 2 : 4); shrapnel(e.x, e.y, Math.max(2, Math.round(s * (heavy ? .5 : .85))), Math.max(2, s * .6), 'hostile'); if (e.y > groundY(e.x) - 12) groundBurst(e.x, Math.min(14, s * 2)); shake(Math.min(6, s * .8)); if (big) { shake(8); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 2.6, life: .16 }); SFX.boom(e.x, e.y, s * 2); } }   // ★ GUNNED KILL — same generosity as a blast/split kill (see destroyUnit's twin)
   else {
     const fam = resolveStyleAt(famForKind(e.killBy), e.x, e.y);   // EXPLOSION FAMILIES — see destroyUnit's twin comment; a boss (below) still gets its own bespoke multi-boom flourish on top of this
     boom(e.x, e.y, Math.min(20, s * 2.1), fam);
-    frags(e.x, e.y, e.art || e.kind, s, 1, dom, style, dir, Math.min(24, s * 2.2)); shrapnel(e.x, e.y, Math.max(2, Math.round(s * (style === 'blast' ? 1 : .6))), Math.max(2, s * .6), 'hostile'); if (style === 'split' || style === 'spall') SFX.rip();
+    frags(e.x, e.y, e.art || e.kind, s, 1, dom, style, dir, Math.min(24, s * 2.2)); shrapnel(e.x, e.y, Math.max(2, Math.round(s * (style === 'blast' ? 1 : .6))), Math.max(2, s * .6), 'hostile'); if (style === 'split' || style === 'spall') SFX.rip(e.x, e.y);
     if (e.y > groundY(e.x) - 12) groundBurst(e.x, Math.min(16, s * 2.2), fam);
     shake(Math.min(6, s * .8));
-    if (big) { shake(8); shrapnel(e.x, e.y, Math.round(s * 1.3), Math.max(3, s * .8), 'hostile'); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 3.4, life: .16 }); SFX.boom(); }
+    if (big) { shake(8); shrapnel(e.x, e.y, Math.round(s * 1.3), Math.max(3, s * .8), 'hostile'); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 3.4, life: .16 }); SFX.boom(e.x, e.y, s * 3); }
   }
   if (e.boss) {   // a superweapon goes down in a spectacular blast — and steadies the nation
     for (let i = 0; i < 6; i++) boom(e.x + (Math.random() - .5) * s * 5, e.y + (Math.random() - .5) * s * 2.5, 16);
-    G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 6, life: .32 }); shake(17); shrapnel(e.x, e.y, Math.round(s * 2.2), s, 'hostile'); G.nukeFlash = Math.max(G.nukeFlash || 0, .5); SFX.split();
+    G.parts.push({ k: 'flash', x: e.x, y: e.y, r: s * 6, life: .32 }); shake(17); shrapnel(e.x, e.y, Math.round(s * 2.2), s, 'hostile'); G.nukeFlash = Math.max(G.nukeFlash || 0, .5); SFX.split(e.x, e.y); SFX.boom(e.x, e.y, s * 5);
     const stabGain = e.kind === 'carrier' ? 15 : 10;   // G4 — the flagship's fall is worth more than any other boss (+15, not the usual +10)
     G.stab = Math.min(100, G.stab + stabGain); floatText(e.x, e.y - s * 2, (e.bossName || 'SUPERWEAPON') + ' DOWN', '#7cffb0'); toast('✅ ' + (e.bossName || 'SUPERWEAPON') + ' DESTROYED — +' + stabGain + '% STABILITY');
     if (G.stats) G.stats.bossKills++;   // AFTER-ACTION — superweapon kill count
@@ -8105,7 +8198,7 @@ function launchStrike(silo, type, tx, ty, air) {
   else if (type === 'mirv') { const vy = -440, apexT = 440 / 240, vx = (tx - sx0) / apexT; G.proj.push({ k: 'mirv', strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx, vy, tx, ty, air, life: 9, friendly: true, dmg: 0, tr: [] }); }   // strong fixed lob → reliably reaches a high apex roughly above the target, then deploys there
   else if (type === 'micromissile') { const nC = 3; for (let i = 0; i < nC; i++) { const aimX = Math.max(60, Math.min(WORLD_W - 60, tx + (i - (nC - 1) / 2) * 90)), vy = -440, apexT = 440 / 240, vx = (aimX - sx0) / apexT; G.proj.push({ k: 'micromis', strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx, vy, tx: aimX, ty, air, split: 6, dmg: 16, life: 9, friendly: true, tr: [] }); } }   // a few carriers fan across the strip, each bursting into a swarm of homing micro-missiles
   else { const sub = type === 'firestorm' ? 'fbomb' : type === 'ballistic' ? 'he' : type === 'antimissile' ? 'am' : 'nuke'; G.proj.push({ k: 'stratmis', sub, strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx: 0, vy: -50, spd: 50, maxspd: 1400, thrust: 900, climb: .85, burnT: 6, t: 0, tx, ty, air, life: 16, friendly: true, tr: [] }); }   // v4.2 — a real fuel-limited profile: climbs, BURNS hard (thrust) for burnT seconds up to 1400px/s, then COASTS at whatever speed it reached; life bumped so a long-range coast still has time to arrive; hp lets enemy PD chew through it instead of one-shotting it (see STRAT_MSL_HP/PD_LANCE_DMG)
-  SFX.missile(); toast('☢ ' + w.name.toUpperCase() + (air ? ' — AIRBURST' : '') + (desperate ? ' — DESPERATION LAUNCH' : '') + ' LAUNCHED'); shake(3);
+  SFX.missile(sx0, sy0); toast('☢ ' + w.name.toUpperCase() + (air ? ' — AIRBURST' : '') + (desperate ? ' — DESPERATION LAUNCH' : '') + ' LAUNCHED'); shake(3);
   if (G.strikeMode) closeStrike();
 }
 // B2 — resolves a G.targeting/pendingStrike (single silo OR the arm-all `silos` array) into actual launches: one silo fires immediately as before; several silos are staggered 0.15s apart via G.strikeQueue (drained in updateGame) — full cost/stability is charged PER LAUNCH exactly as launchStrike always has.
@@ -8574,7 +8667,7 @@ function densestShipClusterNear(x, r) {
 function plasmaLanceFire(e) {
   const tgt = densestShipClusterNear(e.x, 1400); if (tgt == null) return;
   G.teleLines.push({ e, t: LANCE_CHARGE_T, total: LANCE_CHARGE_T, ax: tgt.x, ay: tgt.y, x1: e.x, y1: e.y });
-  if (SFX.charge) SFX.charge(); else if (typeof blip === 'function') blip(160, .3, 'sawtooth', .18);
+  SFX.charge(e.x, e.y);
   floatText(e.x, e.y - e.s - 10, '⚡ LANCE CHARGING', '#d9b3ff');
 }
 // BUNKER-BUSTER TARGET PRIORITY — the autofleet ranks your structures by how much killing them hurts you: air power first, then your economy of war, then anything fragile-and-catastrophic, then the defences shielding a landing, then general infrastructure.
@@ -8632,7 +8725,7 @@ function detonateBuster(x, y) {   // heat-shielded penetrator impact — PINPOIN
   G.hitFlash = Math.max(G.hitFlash || 0, .2);   // a penetrator that GOT THROUGH punches a red flicker across the screen
   G.parts.push({ k: 'flash', x, y: gy - 40, r: 70, life: .35 });
   for (let i = 0; i < 2; i++) boom(x + (Math.random() - .5) * 26, gy, 12, 'seismic');
-  boomW(x, gy - 14, 18, 'seismic'); groundBurst(x, 24, 'seismic'); shake(11); SFX.boom(); if (SFX.rumble) SFX.rumble();
+  boomW(x, gy - 14, 18, 'seismic'); groundBurst(x, 24, 'seismic'); shake(11); SFX.boom(x, gy - 14, 30); SFX.rumble(x, gy);
   pushCrater({ x, r: 36 + Math.random() * 20, depth: .1 }); capCraters();
   for (let i = 0; i < 20; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.0, sp = 90 + Math.random() * 260; G.parts.push({ k: 'clod', x: x + (Math.random() - .5) * 28, y: gy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.4 + Math.random() * 3, rot: Math.random() * 6, vr: (Math.random() - .5) * 11, grav: 150, gy, dom: 'ground', settled: false, life: .8 + Math.random() * 1.1 }); }   // a tighter DIRT KICK over the fireball — still visceral, no longer wide enough to swallow the whole base
   smoke(x, gy, 5); blacksmoke(x, gy, 4);
@@ -8665,7 +8758,7 @@ function barrageTarget() {
 function firePsiLance(x) {
   G.beams.push({ x, r: 120, life: 2.5, total: 2.5 });
   for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 60, groundY(x), 12, i % 2 ? 'kinetic' : 'plasma');   // MIND-FORGE — the column reads as a plasma/kinetic mix, not one flat look, along its own height
-  G.nukeFlash = .5; shake(14); SFX.split(); SFX.boom();
+  G.nukeFlash = .5; shake(14); SFX.split(x, groundY(x)); SFX.boom(x, groundY(x), 99);
 }
 // SHALLOW-TUNNEL HIT — heavy weapons & bombs crack SHALLOW (ugLvl 1) buried structures; DEEP (ugLvl 2) ones shrug most of it off (only a tunnel assault reaches them)
 function shallowUgHit(x, r, dmg) { for (const b of G.buildings) { if (!b.ug) continue; if (Math.abs(b.x - x) > r) continue; const lvl = b.ugLvl || 1, fall = 1 - Math.abs(b.x - x) / r, m = lvl === 1 ? 1 : .18; b.hp -= dmg * m * fall; if (Math.random() < .5) spark(b.x, groundY(b.x) + UG_DEPTH * lvl, 2); } }
@@ -8695,7 +8788,7 @@ function plasmaBurst(x, y, r, dmg, friendly) {   // contained slug dumps its hea
   smoke(x, y, big ? 3 : 1);
   splashDamage(x, y, r, dmg, friendly, 'plasma', true);   // hitReentry:true — plasball is now allowed to airburst on & damage a still-descending re-entry target (see updProj's plasball branch), matching the hitscan 'plasma' beam which already reaches re-entry via beamHit
   shake(big ? 3 : 1.2);   // every plasma hit kicks
-  if (big && Math.random() < .5) SFX.boom(); else if (Math.random() < .6) blip(150, .12, 'square', .18);
+  if (big && Math.random() < .5) SFX.boom(x, y, 12); else if (Math.random() < .6) SFX.play('plasma', x, y, .5);
 }
 function detonateNuke(x, y) {
   const R = 230, high = y < groundY(x) - 110;   // an airburst high in thin air can't form a mushroom — it's a swelling plasma ball
@@ -8709,7 +8802,7 @@ function detonateNuke(x, y) {
     for (let i = 0; i < 42; i++) { const a = (Math.random() - .5) * 1.4; G.parts.push({ k: 'smoke', x: x + (Math.random() - .5) * 70, y: y - Math.random() * 130, vx: Math.cos(a - 1.57) * 18, vy: -28 - Math.random() * 44, r: 6 + Math.random() * 9, life: 1.6 + Math.random() * 1.8 }); }   // mushroom column
     pushCrater({ x, r: 130, depth: .08 }); capCraters();
   }
-  areaDamage(x, y, R, 720); shake(16); SFX.boom(); G.nukeFlash = .65;
+  areaDamage(x, y, R, 720); shake(16); SFX.boom(x, y, 99); G.nukeFlash = .65;
 }
 function detonateKinetic(x, y) {
   for (let i = 0; i < 2; i++) boom(x, y, 13, 'kinetic');
@@ -8717,12 +8810,12 @@ function detonateKinetic(x, y) {
   pushCrater({ x, r: 52, depth: .11 }); capCraters();
   groundBurst(x, 18, 'kinetic'); shrapnel(x, y, 16, 14);
   areaDamage(x, y, 118, 620, 'rod');   // pure kinetic — splits whatever it touches, clean through
-  shake(13); SFX.split(); SFX.boom();
+  shake(13); SFX.split(x, y); SFX.boom(x, y, 40);
 }
 function igniteFirestorm(x) {
   const y = groundY(x); for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 90, y, 11, 'fire');
   charAdd(x, .5);   // DESTRUCTION LAYER — firestorms scorch the ground hard (see charAdd)
-  G.fires.push({ x, r: 90, rMax: FIRESTORM_R, spread: FIRESTORM_SPREAD, life: FIRESTORM_LIFE, dpsE: FIRESTORM_DPS_E, dpsU: FIRESTORM_DPS_U }); groundBurst(x, 10, 'fire'); shake(8); SFX.boom();
+  G.fires.push({ x, r: 90, rMax: FIRESTORM_R, spread: FIRESTORM_SPREAD, life: FIRESTORM_LIFE, dpsE: FIRESTORM_DPS_E, dpsU: FIRESTORM_DPS_U }); groundBurst(x, 10, 'fire'); shake(8); SFX.boom(x, groundY(x), 30);
   for (let i = 0; i < 5; i++) boom(x + (i - 2) * FIRESTORM_R * .3, groundY(x + (i - 2) * FIRESTORM_R * .3), 9, 'fire');   /* a thermobaric front rolls out along the ground */
 }
 const FIRESTORM_R = 340, FIRESTORM_SPREAD = 4, FIRESTORM_LIFE = 15, FIRESTORM_DPS_E = 120, FIRESTORM_DPS_U = 70;   /* tunable — the inferno spreads from 90px to 340px over 4s, burns 15s, cooks 120 hp/s off enemies and 70 hp/s off units */
@@ -8731,7 +8824,7 @@ function detonateHE(x, y) {   // conventional ballistic warhead — strong, smal
   G.parts.push({ k: 'flash', x, y: y - 12, r: R * .7, life: .28 });
   for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 80, y - Math.random() * 30, 14);
   groundBurst(x, 18); shrapnel(x, y, 18, 14); pushCrater({ x, r: 70, depth: .047 }); capCraters();
-  areaDamage(x, y, R, 360); shake(11); SFX.boom();
+  areaDamage(x, y, R, 360); shake(11); SFX.boom(x, y, 40);
 }
 function detonateAntimatter(x, y) {   // antimatter warhead — bigger than a nuke, with a plasma-violet flash
   const R = 300;
@@ -8739,7 +8832,7 @@ function detonateAntimatter(x, y) {   // antimatter warhead — bigger than a nu
   for (let i = 0; i < 5; i++) boom(x + (Math.random() - .5) * 150, y - Math.random() * 60, 20, 'antimatter');
   for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, sp = 40 + Math.random() * 160; G.parts.push({ k: 'plasma', x, y: y - 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, r: 3 + Math.random() * 5, life: .4 + Math.random() * .6 }); }
   groundBurst(x, 38, 'antimatter'); shrapnel(x, y, 30, 22); pushCrater({ x, r: 160, depth: .1 }); capCraters();
-  areaDamage(x, y, R, 1100, 'antimatter'); shake(18); SFX.boom(); SFX.split(); G.nukeFlash = .8;   // tag the kill 'antimatter' (was defaulting to 'bomb') so anything caught in the blast gets the annihilate death FX, not a generic explosion wreck
+  areaDamage(x, y, R, 1100, 'antimatter'); shake(18); SFX.boom(x, y, 99); SFX.split(x, y); G.nukeFlash = .8;   // tag the kill 'antimatter' (was defaulting to 'bomb') so anything caught in the blast gets the annihilate death FX, not a generic explosion wreck
 }
 function detonateStrat(sub, x, y) { if (sub === 'fbomb') igniteFirestorm(x); else if (sub === 'he') detonateHE(x, y); else if (sub === 'am') detonateAntimatter(x, y); else detonateNuke(x, y); }
 /* ═══════════ ☢ EASTER EGG — WORLD WAR THREE ("you win by losing") ═══════════
@@ -8778,7 +8871,7 @@ function incomingRetaliationNuke(tx) {
   if (!G) return;
   // strat:true keeps it alive through the high-altitude cull during the long re-entry (same as the orbital lance/buster)
   G.proj.push({ k: 'nuke', strat: true, x: tx + (Math.random() - .5) * 40, y: -300, vx: (Math.random() - .5) * 30, vy: 240, tx, ty: groundY(tx), life: 12, friendly: false, tr: [] });
-  if (SFX.missile) SFX.missile();
+  if (SFX.missile) SFX.missile(tx, -300);
 }
 // the popup — shown DIRECTLY (EVENTS_LIVE is false, so the normal event scan never fires); reuses #eventModal styling.
 function showWW3Popup() {
@@ -9382,7 +9475,7 @@ function updUnits(dt) {
       u.aim = Math.atan2(tgt.y - u.y, tgt.x - u.x); if (d.domain !== 'air') u.facing = tgt.x >= u.x ? 1 : -1;
       if (u.cd <= 0) { const sy = u.y - (d.domain === 'ground' ? d.s * (1 - GROUND_SEAT_FRAC) : 0) /* muzzle/lead-calc origin height tracks the ground-seat draw offset (GROUND_SEAT_FRAC) so the flash appears at the seated gun, not the old un-seated turret height */, sp = d.domain === 'air' ? 30 : 12, lt = leadTime(d.weapon, u.x, sy, tgt), gj = (d.domain === 'ground' && !d.noGround && !tgt.ground && isGroundGunWeapon(d.weapon)) ? gunAccJitter(d.weapon, u.x, sy, tgt) : 0, ex = tgt.x + (tgt.vx || 0) * lt + (Math.random() - .5) * sp + (Math.random() * 2 - 1) * gj, ey = tgt.y + (tgt.vy || 0) * lt + (Math.random() - .5) * sp + (Math.random() * 2 - 1) * gj, sdmg = d.dmg * (1 + G.mult.dmg) * auraAt(u.x, 'dmg');   // plasma/missile/arc shots lead a moving target by its velocity × time-to-impact; natural aim spread; Ammo Depot / Psionic Relay speed up nearby fire; War Academy boosts nearby DAMAGE. gj (v4.0 C) — GROUND gun accuracy falls off vs a small fast airborne target (gunAccJitter); dedicated AA (noGround) and every non-ground domain are untouched
         const airMsl = d.domain === 'air';   // aircraft missiles HARD-LOCK this unit's OWN acquired target (diversify) + get a proximity fuse; ground/naval/space keep their straight-shot lead
-        if ((tgt.interceptable || tgt.pdable) && !(airMsl && isMissileWeapon(d.weapon))) { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); flakHit(tgt, sdmg); SFX.shoot(); claimDmg(tgt, sdmg); }   /* gun/flak CIWS still pokes an interceptable/pdable contact; a MISSILE-armed aircraft falls through to the fire() branch below and launches a real homing missile at it instead */
+        if ((tgt.interceptable || tgt.pdable) && !(airMsl && isMissileWeapon(d.weapon))) { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); flakHit(tgt, sdmg); SFX.shoot(u.x, u.y); claimDmg(tgt, sdmg); }   /* gun/flak CIWS still pokes an interceptable/pdable contact; a MISSILE-armed aircraft falls through to the fire() branch below and launches a real homing missile at it instead */
         else if (!missileFireGate(u, d.weapon, tgt)) { u.cd = MISSILE_ASSESS_CD; }   // FIRE DISCIPLINE — target already has lethal ordnance committed/inbound, or this unit spent its allotment on a cheap contact: hold & reassess instead of dumping the magazine
         else { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); FIRE_CTX.am = u.key === 'dreadnought'; fireCeil(ceilF, u.x, sy, d.weapon, ex, ey, true, sdmg, airMsl ? tgt : null, airMsl, false, airMsl ? 'small' : 'large', d.pierce, d.bigMissile && (d.weapon === 'rocket' || d.weapon === 'missile'), !!d.burstN); if (d.burstN) { u.burstLeft = d.burstN - 1; u.burstGapT = d.burstGap || .08; u._burstFire = { x: u.x, sy, weapon: d.weapon, ex, ey, dmg: sdmg, pierce: d.pierce, gap: d.burstGap || .08, ceil: ceilF }; }   /* v4.1 D — MISSILE ARTILLERY BURST: this first round fires normally (full lead/lock/ammo/claimDmg bookkeeping below, unchanged); the remaining burstN-1 rounds ripple out on the u.burstGapT tick above at this SAME frozen aim point, each also thin:true (see fire()'s new trailing param + the p.thin missile art tweak) — no extra lead/claimDmg bookkeeping on those, a deliberate simplification */ if (u.maxAmmo) { u.ammo = (u.ammo == null ? u.maxAmmo : u.ammo) - 1; if (u.ammo <= 0) u.rtb = true; } if (isMissileWeapon(d.weapon)) { commitMissile(tgt, sdmg); u._mslCount = (u._mslCount || 0) + 1; } if (KICK_W[d.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; claimDmg(tgt, sdmg); }   // aircraft burn their magazine then rearm; small/large = launcher missile scale; committed damage is booked so other shooters re-aim
       }
@@ -9400,7 +9493,7 @@ function updUnits(dt) {
       u.wCd2 = (u.wCd2 == null ? Math.random() * (d.rate2 || 1) : u.wCd2) - dt;
       if (t2 && u.wCd2 <= 0) { u.wCd2 = jitterCd((d.rate2 || 1) / (1 + G.mult.rof) / auraAt(u.x, 'rof'));
         const sy2 = u.y, lt2 = leadTime(d.weapon2, u.x, sy2, t2), ex2 = t2.x + (t2.vx || 0) * lt2 + (Math.random() - .5) * 14, ey2 = t2.y + (t2.vy || 0) * lt2, sdmg2 = (d.dmg2 != null ? d.dmg2 : d.dmg) * (1 + G.mult.dmg) * auraAt(u.x, 'dmg'), homing = d.weapon2 === 'rocket' || d.weapon2 === 'missile';   // War Academy dmg aura applies to the secondary turret too
-        if (t2.interceptable || t2.pdable) { flakHit(t2, sdmg2); SFX.shoot(); } else { const _hgStart = G.proj.length; fireCeil(ceil2, u.x, sy2, d.weapon2, ex2, ey2, true, sdmg2, homing ? t2 : null, false, undefined, d.domain === 'air' ? 'small' : 'large', false, d.bigMissile && (d.weapon2 === 'rocket' || d.weapon2 === 'missile')); if (d.heavyGun) for (let _hi = _hgStart; _hi < G.proj.length; _hi++) G.proj[_hi].heavy = true; if (KICK_W[d.weapon2] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; }   // HEAVY GUN (v4.4) — mirrors _stampFireCeil: stamp p.heavy on every round THIS secondary-turret shot just pushed (Warthog autocannon / Mastodon chin gun), so the renderer & impact FX can draw/react to it differently from an ordinary tracer
+        if (t2.interceptable || t2.pdable) { flakHit(t2, sdmg2); SFX.shoot(u.x, u.y); } else { const _hgStart = G.proj.length; fireCeil(ceil2, u.x, sy2, d.weapon2, ex2, ey2, true, sdmg2, homing ? t2 : null, false, undefined, d.domain === 'air' ? 'small' : 'large', false, d.bigMissile && (d.weapon2 === 'rocket' || d.weapon2 === 'missile')); if (d.heavyGun) for (let _hi = _hgStart; _hi < G.proj.length; _hi++) G.proj[_hi].heavy = true; if (KICK_W[d.weapon2] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; }   // HEAVY GUN (v4.4) — mirrors _stampFireCeil: stamp p.heavy on every round THIS secondary-turret shot just pushed (Warthog autocannon / Mastodon chin gun), so the renderer & impact FX can draw/react to it differently from an ordinary tracer
         claimDmg(t2, sdmg2); }
     }
     // ⊛ MULTI-TURRET MOUNTS (Phase 2b) — capital ships (d.turrets array) carry an arbitrary number of INDEPENDENT mounts
@@ -9416,7 +9509,7 @@ function updUnits(dt) {
           const ceilT = weaponCeil(T, T.weapon), tT = acquireEnemy(u.x, u.y, rngT, ceilT, T.air ? (e => !e.ground) : airFilter(d));
           if (tT) { u._tcd[_ti] = jitterCd((T.rate || 1) / (1 + G.mult.rof) / auraAt(u.x, 'rof'));
             const syT = u.y, ltT = leadTime(T.weapon, u.x, syT, tT), exT = tT.x + (tT.vx || 0) * ltT + (Math.random() - .5) * 14, eyT = tT.y + (tT.vy || 0) * ltT, sdmgT = T.dmg * (1 + G.mult.dmg) * auraAt(u.x, 'dmg'), homingT = T.weapon === 'rocket' || T.weapon === 'missile';   // War Academy dmg aura applies to every turret too
-            if (tT.interceptable || tT.pdable) { flakHit(tT, sdmgT); SFX.shoot(); } else fireCeil(ceilT, u.x, syT, T.weapon, exT, eyT, true, sdmgT, homingT ? tT : null, false, undefined, d.domain === 'air' ? 'small' : 'large', false, d.bigMissile && homingT); if (KICK_W[T.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; claimDmg(tT, sdmgT); }
+            if (tT.interceptable || tT.pdable) { flakHit(tT, sdmgT); SFX.shoot(u.x, u.y); } else fireCeil(ceilT, u.x, syT, T.weapon, exT, eyT, true, sdmgT, homingT ? tT : null, false, undefined, d.domain === 'air' ? 'small' : 'large', false, d.bigMissile && homingT); if (KICK_W[T.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; claimDmg(tT, sdmgT); }
         }
       }
     }
@@ -9462,7 +9555,7 @@ function updSquadMembers(u, dt, sharedTgt) {
         else if (live) {
           const lt = leadTime(m.weapon, mx, my, m.tgt), ex = m.tgt.x + (m.tgt.vx || 0) * lt, ey = m.tgt.y + (m.tgt.vy || 0) * lt, sdmg = m.dmg * (1 + G.mult.dmg);
           const airMsl = u.d.domain === 'air';   // each flight member fires at its acquired target; aircraft missiles hard-lock it + proximity-fuse
-          if ((m.tgt.interceptable || m.tgt.pdable) && !(airMsl && isMissileWeapon(m.weapon))) { flakHit(m.tgt, sdmg); SFX.shoot(); }   /* gun/flak squads still poke an interceptable/pdable contact; a MISSILE-armed flight falls through and launches a real homing missile at it instead */
+          if ((m.tgt.interceptable || m.tgt.pdable) && !(airMsl && isMissileWeapon(m.weapon))) { flakHit(m.tgt, sdmg); SFX.shoot(u.x, u.y); }   /* gun/flak squads still poke an interceptable/pdable contact; a MISSILE-armed flight falls through and launches a real homing missile at it instead */
           else { fireCeil(m.ceil, mx, my, m.weapon, ex, ey, true, sdmg, airMsl ? m.tgt : null, airMsl, false, airMsl ? 'small' : 'large'); if (KICK_W[m.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; if (u.maxAmmo) { u.ammo = (u.ammo == null ? u.maxAmmo : u.ammo) - 1; if (u.ammo <= 0) u.rtb = true; } if (isMissileWeapon(m.weapon)) { commitMissile(m.tgt, sdmg); u._mslCount = (u._mslCount || 0) + 1; } }   // aircraft SQUADS share one magazine across the flight — mirrors the single-body RTB rule
           claimDmg(m.tgt, sdmg);
           m.burstLeft--;
@@ -9583,7 +9676,7 @@ function updBuildings(dt) {
     const baseCf = weaponCeil(b.d, b.d.weapon), wpn = plasma ? 'plasball' : b.d.weapon, cf = plasma ? Math.min(.62, baseCf) : baseCf, bdmg = b.d.dmg * (1 + G.mult.dmg) * (plasma ? 1.6 : 1);   // plasma-armed buildings reach the mesosphere (.40), same class ceiling as any other plasball weapon — not a special stratosphere exemption
     b.cd -= dt; let dmgMul = 1; if (b.key === 'massrail') { let segs = 0; for (const o of G.buildings) if (o.key === 'massrail' && o !== b && Math.abs(o.x - b.x) < 90) segs++; dmgMul = 1 + .6 * segs; }   // mass-driver railway: each adjacent segment makes the shot hit harder
     const buriedAA = b.ug && b.d.ugFire;   /* BURIED AA (B3) — a dug-in SAM/Microrocket/Aegis fires from a muzzle poking out at the surface, and may only lock targets genuinely above ground (incoming ordnance always qualifies — it has no .ground field) */
-    const brng = b.d.range * radarBoost(b.x) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul;   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(); } else { const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
+    const brng = b.d.range * radarBoost(b.x) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul;   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(b.x, my); } else { const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
   }
 }
 // FIRE CONTROL WAS REMOVED (never worked well, cut for good — see the game's CLAUDE.md) — pickDesignated is kept only because
@@ -9604,7 +9697,7 @@ function demolishSelected() {   // DEMOLITION — undo an overbuild without wait
   G.ic = Math.min(1e9, G.ic + refund);
   G.stab = Math.max(0, G.stab - DEMOLISH_STAB_COST);
   G.buildings.splice(idx, 1); b._gone = true;   /* v4.5 P — membership flag, replaces per-tick G.buildings.indexOf scans */
-  smoke(b.x, b.ug ? groundY(b.x) : groundY(b.x) - b.d.h * .5, 6); SFX.build();
+  smoke(b.x, b.ug ? groundY(b.x) : groundY(b.x) - b.d.h * .5, 6); SFX.build(b.x, b.y);
   toast('⛏ DEMOLISHED ' + b.d.name.toUpperCase() + ' — +' + refund + ' IC reclaimed, −' + DEMOLISH_STAB_COST + '% STABILITY');
   G.sel = null; refreshSel(); buildBuildBar && buildBuildBar();
 }
@@ -9726,7 +9819,7 @@ function flagshipFlakBurst(e) {
     if (u.squad) hitSquadMember(u, FLAK_AIR * invT(), e.x, e.y); else u.hp -= FLAK_AIR * invT();
     spark(u.x, u.y, 2);
   });
-  shake(6); if (SFX.boom) SFX.boom();
+  shake(6); if (SFX.boom) SFX.boom(e.x, e.y, 12);
 }
 // v4.2 — the densest cluster of the flagship's OWN fleet (enemies still up in the space band) — its engines drift
 // toward this once wounded, retreating into the herd rather than sitting still and dying alone out front.
@@ -9777,13 +9870,13 @@ function updEnemies(dt) {
         if (e.ambomb) {   // v4.2 — the flagship's periodic pod is a real ANTIMATTER BOMB: fewer, far harder bomblets, plus a local blackout — the fleet's own answer to your defense grid, not just another cluster drop
           G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 4.5, life: .3, bloom: true });
           for (let i = 0; i < 10; i++) G.parts.push({ k: 'plasma', x: e.x + (Math.random() - .5) * e.s * 2, y: e.y + (Math.random() - .5) * e.s * 2, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, r: 2 + Math.random() * 2, life: .3 + Math.random() * .3 });
-          if (SFX.split) SFX.split(); if (SFX.boom) SFX.boom(); shake(9);
+          if (SFX.split) SFX.split(e.x, e.y); if (SFX.boom) SFX.boom(e.x, e.y, 50); shake(9);
           floatText(e.x, e.y - e.s - 6, '☢ ANTIMATTER BOMB', '#e6b0ff');
           spawnBomblets(e.x, e.y, e.vy, 6, 60 * invT(), 140);
           G.blackout.push({ x: e.x, r: 400, t: 12 });
           e.hp = 0; e.deployed = true; continue;
         }
-        G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 3, life: .2, bloom: true }); if (SFX.split) SFX.split(); shake(4);
+        G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 3, life: .2, bloom: true }); if (SFX.split) SFX.split(e.x, e.y); shake(4);
         floatText(e.x, e.y - e.s - 6, '💥 CLUSTER RELEASE', '#ffb060');
         spawnBomblets(e.x, e.y, e.vy, 8 + 2 * Math.round(G.diff), 13 * (G.diff * (1 + G.invTime / 70)), 70);   // v4.4 — per-bomblet dmg 22→13 and radius 90→70: this cluster pod was "severely weakening" the whole screen on one release; leave the opening carpet and the flagship's ambomb untouched
         e.hp = 0; e.deployed = true; continue;
@@ -9922,7 +10015,7 @@ function updEnemies(dt) {
       if (e.airSupportCd <= 0 && G.enemies.length < 210) { e.airSupportCd = 15 + Math.random() * 7; e.airSupportLeft--; spawnEnemy('interceptor', e.x + (Math.random() - .5) * 300); G.parts.push({ k: 'flash', x: e.x, y: e.y - e.s, r: 6, life: .12 }); floatText(e.x, e.y - e.s - 8, '✈ AIR SUPPORT CALLED', '#9cc4ff'); }
     }
     if (e.quake) {   // EARTHBREAKER PRESS — periodic seismic shock: screen shake, stability hit, damages nearby ground forces & buildings
-      e.qCd = (e.qCd == null ? 3 : e.qCd) - dt; if (e.qCd <= 0) { e.qCd = 4 + Math.random() * 3; shake(13); G.stab = Math.max(0, G.stab - 3); SFX.boom(); floatText(e.x, e.y - e.s - 4, '⚡ EARTHQUAKE', '#9cc4ff');
+      e.qCd = (e.qCd == null ? 3 : e.qCd) - dt; if (e.qCd <= 0) { e.qCd = 4 + Math.random() * 3; shake(13); G.stab = Math.max(0, G.stab - 3); SFX.boom(e.x, e.y, 40); floatText(e.x, e.y - e.s - 4, '⚡ EARTHQUAKE', '#9cc4ff');
         for (const u of G.units) { if (u.d.builder || u.onRail || u.carried || u.d.domain !== 'ground') continue; if (Math.abs(u.x - e.x) < 280) { if (u.squad) hitSquadMember(u, 20, e.x, u.y); else u.hp -= 20; } }   // v3.67: squad-aware — see hitSquadMember
         for (const b of G.buildings) { if (Math.abs(b.x - e.x) >= 320) continue; b.hp -= b.ug ? Math.max(55, b.maxHp * .5) : 16; if (b.ug) { spark(b.x, groundY(b.x) + UG_DEPTH * (b.ugLvl || 1), 4); floatText(b.x, groundY(b.x) - 14, '⚠ TUNNEL COLLAPSE', '#ff8a6a'); } }   // earthquakes RAPIDLY cave in buried structures (seismic shock travels straight into the tunnels)
         for (let i = 0; i < 12; i++) groundBurst(e.x + (Math.random() - .5) * 520, 2);
@@ -12470,7 +12563,7 @@ const starDen = document.getElementById('starDen'), starDenV = document.getEleme
 /* ===== OPTIONS PERSISTENCE — every setting (incl. accessibility) is remembered on this device ===== */
 const IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function applyGrain() { const g = document.querySelector('.grain'); if (g) g.style.display = grainOn ? '' : 'none'; }
-function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: reducedMotion, shake: shakeOn, flash: flashRed, cb: cbMode, grain: grainOn, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM })); } catch (e) {} }
+function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: reducedMotion, shake: shakeOn, flash: flashRed, cb: cbMode, grain: grainOn, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol })); } catch (e) {} }
 function loadOpts() {
   let o = null; try { o = JSON.parse(localStorage.getItem('tm_opts') || 'null'); } catch (e) {}
   if (!o) {   // first run — respect the system's reduced-motion preference; touch devices get edge-scroll off (it fights drag-panning)
@@ -12480,11 +12573,15 @@ function loadOpts() {
     if (o.ui) { uiScale.value = o.ui; root.style.setProperty('--ui-scale', o.ui / 100); uiScaleV.textContent = o.ui + '%'; }
     if (o.star) { starDen.value = o.star; starTarget = o.star; }
     edgeScroll = o.edge !== false; reducedMotion = !!o.motion; shakeOn = o.shake !== false; flashRed = !!o.flash; cbMode = !!o.cb; grainOn = o.grain !== false; fullFx = o.fx !== false; fxAuto = o.fxAuto !== false; REC.mode = o.recTab ? 'tab' : 'game'; SPRITES_ON = o.spr !== false; CLASSIC_PROJ = !!o.cproj; CLASSIC_BOOM = !!o.cboom;
+    if (o.sfx != null) { sfxVol = Math.max(0, Math.min(100, +o.sfx)); sfxMaster(); } if (o.mus != null) MUS.vol = Math.max(0, Math.min(100, +o.mus));
   }
+  const _sv = document.getElementById('sfxVol'), _mv = document.getElementById('musVol'); if (_sv) { _sv.value = sfxVol; document.getElementById('sfxVolV').textContent = sfxVol + '%'; } if (_mv) { _mv.value = MUS.vol; document.getElementById('musVolV').textContent = MUS.vol + '%'; }
   const st = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('on', on); };
   st('tEdge', edgeScroll); st('tMotion', reducedMotion); st('tShake', shakeOn); st('tFlash', flashRed); st('tCb', cbMode); st('tGrain', grainOn); st('tFullFx', fullFx); st('tFxAuto', fxAuto); st('tRecTab', REC.mode === 'tab'); st('tSpr', SPRITES_ON); st('tClassicProj', CLASSIC_PROJ); st('tClassicBoom', CLASSIC_BOOM);
   applyGrain();
 }
+/* SFX and MUSIC volume sliders — separate, persisted; music is its own bus and is never ducked by game sounds */
+(function () { const sv = document.getElementById('sfxVol'), mv = document.getElementById('musVol'); if (sv) sv.addEventListener('input', () => { sfxVol = +sv.value; document.getElementById('sfxVolV').textContent = sfxVol + '%'; sfxMaster(); saveOpts(); }); if (mv) mv.addEventListener('input', () => { MUS.vol = +mv.value; document.getElementById('musVolV').textContent = MUS.vol + '%'; if (MUS.started && !MUS.duckRestore) MUS.fade = { to: MUS.vol, dur: .25 }; if (typeof menuThemeAudio !== 'undefined' && menuThemeAudio && mode === 'title') try { menuThemeAudio.volume = MUS.vol / 100 * .85; } catch (e) {} saveOpts(); }); })();
 const bindToggle = (id, set) => { const el = document.getElementById(id); if (el) el.addEventListener('click', function () { this.classList.toggle('on'); set(this.classList.contains('on')); saveOpts(); }); };
 bindToggle('tEdge', v => edgeScroll = v);
 // TUTORIAL/GUIDANCE match-option toggles — separate from the above (they persist to tm_tut, not tm_opts)

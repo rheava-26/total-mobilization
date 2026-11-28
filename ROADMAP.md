@@ -483,6 +483,16 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**📊 REPORT 13 (v4.12.0, 2026-11-28 night).** VICTORY, General / Full Invasion: 7/7 cities held, min stability 25%, 3:24 in combat, fleet 491 on arrival, 708 kills, 76 strikes. **The new launchers were used:** TEL ×26 and Ballistic Sub ×14; Uranium Enrichment ×27. A diverse army: Falcons 238, Plasma Infantry and Rotators 181 each, Kites 134, Railguns 108, Halos 106 and more. Peak IC income 1,917/s, 367k IC peak bank. **Perf:** avg 17.2 ms (58 fps); worst frame 134 ms. **Raster probe: 1,000 blurred 3 ms / canvas stamps 13 ms / ImageBitmap stamps 17 ms, so v4.12's ImageBitmap switch is SLOWER on the RTX 4060.** Worst window: 45.6 ms frame = sim 3.2 + render 12.4 + js 17.2 + **gap 28.4 ms**, dom 2,686, pre-paint 567 ms over 30 long frames, so the browser's paint and compositing is now the cost, not the game JS. **Designer verdicts:**
+- **Audio:** "sounds fake… way too arcadey".
+- **Explosions** "looked kind of weird". The designer's fix: take out part of the outlines, chosen as the shadow side only.
+- **Water:** the white geyser columns are weird.
+
+**Lanes launched:**
+- **A, recorded audio:** real public-domain, CC0 and CC-BY recordings from Commons and OpenGameArt, with `audio/CREDITS.md`, a Recorded/Synth option and a Sound test panel. X7's spatial system is kept.
+- **X:** shadow-side partial outlines; geysers become a crown splash, droplets and foam.
+- **R:** adaptive canvas-vs-bitmap stamp choice, a DOM leak and per-frame-write audit, and CDP style/layout metrics.
+
 **✍ SIGNED by the President (2026-11-28, in the doc https://claude.ai/artifact/Cn6YCkJ2CDeR6JNRLKXcxU).**
 - **Second Docket:**
   - SIGN: 1 National Arsenal, 4 High Explosive, 6 Fleet Reads You, 7 Drop Forecast, 8 Undercut, 9 Sea Floor, 10 Deep Works, 11 Megaproject Ledger, 12 Aegis of Earth, 13 Long Gun (upkeep from income, per standing rule), 16 Civil Defence, 17 The Line, 18 Salvage.

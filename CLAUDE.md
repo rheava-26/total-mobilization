@@ -20,6 +20,14 @@ build units. Everything's really supposed to scale with volume." No mechanic may
 per-building or per-shot attention to work; anything steerable is optional, automatic by default, or
 one standing choice.
 
+**Intended stacking and costs (designer, 2026-11-28) — these are NOT bugs:** stacking auras (33 radars
+for huge range, mass Ammunition Depots for fire rate) is meant to be "only limited by your money";
+each ally hire permanently shaving the influence cap is the intended late-game influence sink;
+upkeep lowers income but never drains the banked IC (no death spirals). **Be bold:** big, scaling,
+game-changing mechanics are the point ("the heat button was only 1.5×" was too timid), and
+specialising is the point — a huge bonus that applies only against the right target is
+specialisation, not power creep.
+
 **Keep `ROADMAP.md` current and commit it EVERY turn** — it is the living backlog + model handoff
 so nothing is forgotten. Read it at the start of a session.
 

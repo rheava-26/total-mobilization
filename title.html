@@ -752,9 +752,9 @@
   <details class="helpsec"><summary>③ RESEARCH &amp; DOCTRINES</summary><p>
     Press <span class="k">RESEARCH</span> and spend <b>INFLUENCE</b> on the tech tree. <b>Doctrines unlock whole armies</b> — drones, androids, psionics, superhumans — plus the ★ superweapons. Click several nodes to <b>queue</b> them; they auto-start as influence arrives. Research Labs make research faster &amp; cheaper. Hover a node to see the full prerequisite path light up.</p></details>
   <details class="helpsec"><summary>④ ☢ STRATEGIC STRIKES</summary><p>
-    Build a <b>Missile Silo</b> (<span class="k">DEF</span> tab), then press <span class="k">☢ STRIKE</span>, choose a weapon and click the battlefield. Launch sites are marked ▲. Conventional strikes (Heavy Guided Missile, Kinetic Lance, Micromissile Barrage, Combat Drop) cost only <b>IC</b> and a short reload — call them the moment a line breaks. <b>Only the genuinely unthinkable — Nuclear, Cluster MIRV, Firestorm, Antimatter Strike, Mind-Forge — spend STABILITY</b>, your political capital for crossing that line. The reticle <b>snaps to air fleets</b> for airbursts; on touch, tap to aim then hit <span class="k">☢ CONFIRM</span>. Auto silos fire at the densest enemy clusters and spread across them.</p></details>
+    Build a <b>Missile Silo</b> (<span class="k">DEF</span> tab), then press <span class="k">☢ STRIKE</span>, choose a weapon and click the battlefield. Launch sites are marked ▲. Every strike burns one <b>round</b> from the launcher's own magazine plus its <b>IC</b> cost. <b>Munition Factories</b> make conventional rounds and <b>Uranium Enrichment</b> makes nuclear warheads; the stockpile shows in the top bar, and every silo (3 rounds), <b>TEL</b> (2 rounds, built at the Factory) and <b>Ballistic Submarine</b> (6 rounds, built at the Shipyard) reloads from it. More plants mean more rounds, with no cap. Nuclear and MIRV strikes cost a warhead and no stability; <b>Firestorm, Antimatter Strike and Mind-Forge still spend STABILITY</b>. The reticle <b>snaps to air fleets</b> for airbursts; on touch, tap to aim then hit <span class="k">☢ CONFIRM</span>. Set a launcher to <b>⟳ AUTO</b> and it fires the moment a round is loaded, at its standing target: the <b>biggest cluster</b> or the <b>strongest target</b>.</p></details>
   <details class="helpsec"><summary>⑤ SPECIAL RESOURCES</summary><p>
-    Build <b>Extractors</b> on the glowing deposits. Owning Steel / Oil / Rare Earth permanently <b>cheapens</b> its matching unit category (ground / air &amp; naval / space); <b>Uranium</b> additionally softens both the IC and stability cost of every strike — they decide everything late-game. Some tech &amp; weapons (Nuclear, Mind-Forge) require specific deposits.</p></details>
+    Build <b>Extractors</b> on the glowing deposits. Owning Steel / Oil / Rare Earth permanently <b>cheapens</b> its matching unit category (ground / air &amp; naval / space); <b>Uranium</b> additionally cheapens the IC cost and softens the stability cost of every strike — they decide everything late-game. Some tech &amp; weapons (Nuclear, Mind-Forge) require specific deposits.</p></details>
   <details class="helpsec"><summary>⑥ ★ SUPERWEAPONS &amp; THE MIND-FORGE</summary><p>
     Superweapons (Colossus, Titan, Telekinetic Pylon, Dreadnought…) are built from <span class="k">PRODUCE</span> once researched. The <b>MIND-FORGE</b> plasma lance appears in <span class="k">☢ STRIKE</span> once you have <b>Antimatter</b> + <b>Telekinesis</b> researched and own <b>Uranium</b>.</p></details>
   <details class="helpsec"><summary>⑦ BUILDINGS &amp; THEIR COSTS</summary><p>
@@ -2232,6 +2232,48 @@ function gvMlrs(x, s) {   /* Tempest: 8x8 rocket truck — armoured cab forward 
   gvLw(x, s, .05); x.strokeStyle = GV_LT; x.beginPath(); x.moveTo(-.5 * s, -.55 * s); x.lineTo(-.15 * s, -.95 * s); x.stroke();   // elevation ram
   gvLw(x, s, .05); x.strokeStyle = GV_DK; x.beginPath(); x.moveTo(-1.22 * s, -.4 * s); x.lineTo(-1.34 * s, -.12 * s); x.stroke();
 }
+function gvTel(x, s) {   /* Anvil: 10x10 TEL — long five-axle chassis, armoured cab forward (+x), ONE fat canister raised on a hydraulic erector, deployed rear stabilisers. */
+  const wx = [-1.3, -.9, -.5, .35, .75];
+  gvPoly(x, INK, s, [-1.55, -.42, -1.55, -.6, .5, -.6, .5, -.42]);   // chassis deck
+  gvPoly(x, INK, s, [.45, -.42, .45, -.98, .74, -1.02, 1.0, -.76, 1.22, -.7, 1.36, -.42]);   // cab
+  for (const w of wx) gvCirc(x, w * s, -.11 * s, .17 * s, '#090b0e');
+  gvPoly(x, INK, s, [-1.55, -.5, -1.78, -.04, -1.68, -.02, -1.42, -.4]);   // stabiliser jack (planted)
+  x.save(); x.translate(-1.25 * s, -.62 * s); x.rotate(-.98); x.fillStyle = INK; x.fillRect(0, -.42 * s, 2.7 * s, .84 * s); x.restore();
+  gvNS(x);
+  for (const w of wx) gvTyre(x, s, w * s, .17);
+  x.fillStyle = LO(); x.fillRect(-1.55 * s, -.5 * s, 2.05 * s, .08 * s); x.fillStyle = HI(); x.fillRect(-1.55 * s, -.6 * s, 2.05 * s, .035 * s);   // frame rail + lit deck
+  x.fillStyle = INK; for (const w of wx) { x.beginPath(); x.arc(w * s, -.11 * s, .22 * s, Math.PI * 1.04, Math.PI * 1.96); x.lineTo(w * s + .22 * s, -.4 * s); x.lineTo(w * s - .22 * s, -.4 * s); x.closePath(); x.fill(); }   // wheel arches
+  x.fillStyle = HI(); for (const w of wx) x.fillRect((w - .17) * s, -.4 * s, .34 * s, .025 * s);
+  for (const w of wx) gvTyre(x, s, w * s, .165);
+  /* cab */
+  x.globalAlpha = .5; gvPoly(x, LO(), s, [.45, -.42, 1.36, -.42, 1.36, -.54, .45, -.54]); x.globalAlpha = 1;
+  gvPoly(x, HI(), s, [.45, -.98, .74, -1.02, .82, -.97, .45, -.93]);
+  gvPoly(x, GLASS, s, [.78, -.96, .95, -.78, 1.02, -.76, .86, -.96, .78, -.96]); gvPoly(x, GLASS, s, [.54, -.9, .74, -.94, .76, -.72, .54, -.72]);   // windscreen + side window
+  x.fillStyle = '#d8f2ff'; x.globalAlpha = .55; x.fillRect(.57 * s, -.88 * s, .08 * s, .03 * s); x.globalAlpha = 1;
+  x.fillStyle = '#ffe9a8'; x.fillRect(1.3 * s, -.62 * s, .06 * s, .06 * s); x.fillStyle = GV_DK; x.fillRect(1.28 * s, -.5 * s, .1 * s, .06 * s);   // headlight + bumper
+  x.fillStyle = TRIM(); x.fillRect(.5 * s, -.55 * s, .7 * s, .05 * s);
+  gvLw(x, s, .02); x.strokeStyle = GV_LT; x.beginPath(); x.moveTo(.62 * s, -.99 * s); x.lineTo(.52 * s, -1.45 * s); x.stroke();   // whip
+  /* rear stabiliser pad */
+  x.fillStyle = GV_DK; x.fillRect(-1.86 * s, -.06 * s, .34 * s, .07 * s);
+  /* erector ram */
+  gvLw(x, s, .06); x.strokeStyle = GV_LT; x.beginPath(); x.moveTo(-.55 * s, -.58 * s); x.lineTo(.0 * s, -1.28 * s); x.stroke();
+  gvLw(x, s, .03); x.strokeStyle = GV_DK; x.beginPath(); x.moveTo(-.3 * s, -.9 * s); x.lineTo(.0 * s, -1.28 * s); x.stroke();
+  /* canister: hinged tube, banded, with the missile's ogive nose standing out of the muzzle */
+  x.save(); x.translate(-1.25 * s, -.62 * s); x.rotate(-.98);
+  x.fillStyle = INK; x.fillRect(0, -.42 * s, 2.7 * s, .84 * s);
+  x.fillStyle = HI(); x.fillRect(.04 * s, -.42 * s, 2.62 * s, .09 * s);   // sunlit top flank
+  x.fillStyle = LO(); x.fillRect(.04 * s, .3 * s, 2.62 * s, .09 * s);
+  x.fillStyle = GV_MD; for (let k = 0; k < 4; k++) { x.fillRect((.35 + k * .62) * s, -.46 * s, .09 * s, .92 * s); x.fillStyle = HI(); x.fillRect((.35 + k * .62) * s, -.46 * s, .09 * s, .05 * s); x.fillStyle = GV_MD; }   // clamp rings
+  x.fillStyle = '#f2c230'; x.fillRect(1.28 * s, -.4 * s, .16 * s, .8 * s); x.fillStyle = GV_DK; for (let k = 0; k < 4; k++) x.fillRect(1.28 * s, (-.4 + k * .2) * s, .16 * s, .08 * s);   // hazard band
+  x.fillStyle = TRIM(); x.fillRect(.1 * s, .05 * s, 1.0 * s, .06 * s);
+  x.fillStyle = GV_DK; x.fillRect(-.08 * s, -.46 * s, .12 * s, .92 * s);   // breech frame
+  x.fillStyle = '#1a232e'; x.fillRect(2.62 * s, -.46 * s, .1 * s, .92 * s);   // muzzle collar
+  x.fillStyle = '#e6edf3'; x.beginPath(); x.moveTo(2.68 * s, -.3 * s); x.lineTo(3.1 * s, -.22 * s); x.lineTo(3.55 * s, 0); x.lineTo(3.1 * s, .22 * s); x.lineTo(2.68 * s, .3 * s); x.closePath(); x.fill();   // missile ogive
+  x.fillStyle = '#9fb0c2'; x.beginPath(); x.moveTo(2.68 * s, .08 * s); x.lineTo(3.2 * s, .12 * s); x.lineTo(3.1 * s, .22 * s); x.lineTo(2.68 * s, .3 * s); x.closePath(); x.fill();
+  x.fillStyle = '#ff7a3a'; x.fillRect(3.2 * s, -.06 * s, .35 * s, .1 * s);   // warhead tip band
+  x.restore();
+  gvLw(x, s, .05); x.strokeStyle = GV_DK; x.beginPath(); x.moveTo(-1.56 * s, -.4 * s); x.lineTo(-1.74 * s, -.06 * s); x.stroke();
+}
 function gvSam(x, s) {   /* Aegis-AA: 8x8 SAM truck — four-canister rack tilted to launch, hydraulic ram, folded phased-array radar mast. */
   const wx = [-.85, -.45, .4, .8];
   gvPoly(x, INK, s, [-1.1, -.42, -1.1, -.58, .45, -.58, .45, -.42]);
@@ -2371,6 +2413,7 @@ const ART = {
   artillery_p(x, s) { gvSpg(x, s, true); },
   mlrs(x, s) { gvMlrs(x, s); },
   sam(x, s) { gvSam(x, s); },
+  tel(x, s) { gvTel(x, s); },   // TEL "Anvil" — see gvTel
   railgun(x, s, a) { gvRail(x, s, a); },
   inf(x, s) { gvInf(x, s, false); },
   inf_p(x, s) { gvInf(x, s, true); },
@@ -2529,6 +2572,24 @@ const ART = {
     x.fillStyle = TRIM(); x.fillRect(s * 2.0, -s * .02, s * .5, s * .07);   // bow ID flash
     x.globalAlpha = .5; x.fillStyle = '#eaf6ff'; x.fillRect(-s * 2.9, s * .42, s * .45, s * .08); x.fillRect(s * 2.6, s * .3, s * .5, s * .07); x.globalAlpha = 1;   // stern & bow wake foam
     x.fillStyle = '#7fd4ff'; x.globalAlpha = pulseA(.008); x.fillRect(s * .02, -s * 1.56, s * .06, s * .06); x.globalAlpha = 1;   // masthead beacon
+  },
+  sub(x, s) {   // BALLISTIC SUBMARINE "DEEP" — whale-backed hull riding awash, faired sail, raised missile deck with hatch rows, cruciform tail; a wash line and water tint show how deep it sits
+    x.fillStyle = INK; x.beginPath(); x.moveTo(-s * 3.0, s * .2); x.quadraticCurveTo(-s * 2.8, -s * .08, -s * 1.7, -s * .12); x.lineTo(s * 1.9, -s * .12); x.quadraticCurveTo(s * 3.1, -s * .04, s * 3.3, s * .22); x.quadraticCurveTo(s * 3.05, s * .55, s * 1.8, s * .56); x.lineTo(-s * 1.7, s * .56); x.quadraticCurveTo(-s * 2.8, s * .5, -s * 3.0, s * .2); x.closePath(); x.fill();   // whale-back pressure hull
+    x.beginPath(); x.moveTo(-s * 2.2, -s * .1); x.lineTo(-s * 2.0, -s * .3); x.lineTo(-s * .8, -s * .3); x.lineTo(-s * .6, -s * .1); x.closePath(); x.fill();   // raised missile deck
+    x.fillStyle = '#0e141c'; for (let i = 0; i < 4; i++) x.fillRect(s * (-1.9 + i * .3), -s * .27, s * .22, s * .08);   // VLS hatch row
+    x.fillStyle = GV_MD; for (let i = 0; i < 4; i++) x.fillRect(s * (-1.9 + i * .3), -s * .19, s * .22, s * .02);
+    x.fillStyle = INK; x.beginPath(); x.moveTo(-s * .5, -s * .1); x.lineTo(-s * .4, -s * .78); x.lineTo(s * .3, -s * .78); x.lineTo(s * .55, -s * .1); x.closePath(); x.fill();   // faired sail
+    x.fillStyle = HI(); x.beginPath(); x.moveTo(-s * .4, -s * .78); x.lineTo(s * .3, -s * .78); x.lineTo(s * .32, -s * .7); x.lineTo(-s * .38, -s * .7); x.closePath(); x.fill();   // sunlit sail top
+    x.fillStyle = GLASS; x.fillRect(-s * .22, -s * .62, s * .46, s * .08);   // bridge port
+    x.fillStyle = INK; x.fillRect(s * .02, -s * 1.14, s * .06, s * .38); x.fillRect(-s * .08, -s * 1.14, s * .22, s * .05);   // periscope mast + head
+    x.fillStyle = INK; x.beginPath(); x.moveTo(-s * .02, -s * .45); x.lineTo(s * .62, -s * .42); x.lineTo(s * .62, -s * .34); x.lineTo(-s * .02, -s * .36); x.closePath(); x.fill();   // sail plane
+    x.beginPath(); x.moveTo(-s * 2.75, s * .12); x.lineTo(-s * 3.15, -s * .3); x.lineTo(-s * 3.3, -s * .3); x.lineTo(-s * 3.05, s * .22); x.closePath(); x.fill();   // upper tail fin
+    x.beginPath(); x.moveTo(-s * 2.75, s * .34); x.lineTo(-s * 3.15, s * .74); x.lineTo(-s * 3.3, s * .74); x.lineTo(-s * 3.05, s * .26); x.closePath(); x.fill();   // lower tail fin
+    x.fillStyle = HI(); x.beginPath(); x.moveTo(-s * 1.7, -s * .12); x.lineTo(s * 1.9, -s * .12); x.lineTo(s * 2.2, -s * .09); x.lineTo(-s * 1.7, -s * .04); x.closePath(); x.fill();   // sunlit back
+    x.fillStyle = TRIM(); x.fillRect(s * 2.1, s * .02, s * .6, s * .06);   // bow ID flash
+    x.globalAlpha = .38; x.fillStyle = '#1b5878'; x.fillRect(-s * 3.3, s * .06, s * 6.7, s * .56); x.globalAlpha = 1;   // water tint — the hull rides below the surface
+    x.globalAlpha = .6; x.fillStyle = '#eaf6ff'; x.fillRect(-s * 1.9, s * .02, s * 3.6, s * .05); x.fillRect(s * 2.9, s * .06, s * .5, s * .06); x.fillRect(-s * 3.5, s * .1, s * .5, s * .06); x.globalAlpha = 1;   // wash line, bow wave, stern wake
+    x.fillStyle = '#7fd4ff'; x.globalAlpha = pulseA(.008); x.fillRect(s * .03, -s * 1.17, s * .05, s * .05); x.globalAlpha = 1;   // masthead beacon
   },
   cruiser(x, s) {   // MISSILE CRUISER — broader beam than the destroyer, deck dominated by dense VLS cell grids fore & aft
     x.fillStyle = INK; x.beginPath(); x.moveTo(-s * 2.7, -s * .02); x.lineTo(s * 2.6, -s * .06); x.lineTo(s * 3.0, s * .18); x.lineTo(s * 2.25, s * .5); x.lineTo(-s * 2.5, s * .5); x.lineTo(-s * 2.7, s * .2); x.closePath(); x.fill();   // beamy hull
@@ -3351,9 +3412,6 @@ const BART = {
   interceptor(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .44, -h * .5, w * .88, h * .5); x.fillStyle = '#28384a'; x.fillRect(-w * .26, -h * .82, w * .52, h * .4); x.save(); x.translate(0, -h * .82); for (let i = -1; i <= 1; i++) { x.save(); x.rotate(-1.15 + i * .34); x.fillStyle = '#33455a'; x.fillRect(-w * .05, -h * .62, w * .1, h * .62); x.fillStyle = '#ff8a3a'; x.beginPath(); x.moveTo(-w * .05, -h * .62); x.lineTo(0, -h * .78); x.lineTo(w * .05, -h * .62); x.closePath(); x.fill(); x.restore(); } x.restore(); x.fillStyle = '#6dffb0'; x.shadowColor = '#6dffb0'; x.shadowBlur = 6; x.beginPath(); x.arc(0, -h * .62, w * .06, 0, 6.28); x.fill(); x.shadowBlur = 0; },
   shieldgen(x, w, h) { x.fillStyle = '#172230'; x.fillRect(-w * .35, -h * .55, w * .7, h * .55); x.fillStyle = '#23323f'; x.beginPath(); x.moveTo(-w * .2, -h * .55); x.lineTo(0, -h * 1.12); x.lineTo(w * .2, -h * .55); x.closePath(); x.fill(); x.strokeStyle = '#6dffb0'; x.lineWidth = 1.6; x.beginPath(); x.arc(0, -h * 1.12, w * .12, 0, 6.28); x.stroke(); x.fillStyle = '#6dffb0'; x.shadowColor = '#6dffb0'; x.shadowBlur = 8; x.beginPath(); x.arc(0, -h * 1.12, w * .06, 0, 6.28); x.fill(); x.shadowBlur = 0; },
   particlecannon(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .4, -h * .5, w * .8, h * .5); x.fillStyle = '#2a3a4c'; x.fillRect(-w * .22, -h * .82, w * .44, h * .38); x.save(); x.translate(-w * .08, -h * .68); x.rotate(-.5); x.fillStyle = '#33485c'; x.fillRect(0, -h * .1, w * 1.0, h * .2); x.fillStyle = '#7ce0ff'; x.shadowColor = '#7ce0ff'; x.shadowBlur = 8; x.fillRect(w * .92, -h * .08, w * .13, h * .16); x.shadowBlur = 0; x.restore(); },
-  missiletel(x, w, h) { x.fillStyle = '#222e22'; rr(x, -w * .5, -h * .45, w, h * .45, h * .1); x.fill(); x.fillStyle = '#000'; for (let i = -1; i <= 1; i += 2) { x.beginPath(); x.arc(i * w * .3, -h * .03, h * .16, 0, 6.28); x.fill(); } x.save(); x.translate(-w * .08, -h * .45); x.rotate(-.7); x.fillStyle = '#3a4a3a'; x.fillRect(0, -h * .16, w * .7, h * .32); x.restore(); },
-  arsenalship(x, w, h) { x.fillStyle = '#1a2630'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .4, -h * .5); x.lineTo(w * .42, -h * .5); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#26323e'; x.fillRect(-w * .12, -h * .95, w * .24, h * .5); x.fillStyle = '#0a0e14'; for (let i = 0; i < 4; i++) x.fillRect(-w * .34 + i * w * .19, -h * .52, w * .08, h * .12); },
-  missilesub(x, w, h) { x.fillStyle = '#161e26'; rr(x, -w * .5, -h * .3, w, h * .5, h * .25); x.fill(); x.fillStyle = '#222e38'; rr(x, -w * .12, -h * .72, w * .24, h * .44, h * .05); x.fill(); x.fillStyle = '#0a0e14'; for (let i = 0; i < 3; i++) x.fillRect(-w * .2 + i * w * .18, -h * .38, w * .06, h * .1); },
   shipyard(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .5, w * .7, h * .5); x.strokeStyle = '#3a5068'; x.lineWidth = 2; x.beginPath(); x.moveTo(w * .1, -h * .5); x.lineTo(w * .1, -h); x.lineTo(w * .5, -h * .8); x.stroke(); },
   airbase(x, w, h) { x.fillStyle = '#18222e'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .4, -h * .8); x.lineTo(w * .1, -h * .8); x.lineTo(w * .2, 0); x.closePath(); x.fill(); x.fillStyle = '#2c3e50'; x.fillRect(w * .2, -h * .12, w * .3, h * .12); },
   skydock(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .42, w, h * .42);   // apron
@@ -3463,6 +3521,8 @@ const UNIT_DEFS = {
   // the Land Leviathan's second gun — so a warship can duel surface/main targets with its main battery while its AA turret
   // simultaneously swats aircraft. All secondary numbers are conservative & tunable. (This is SEPARATE from the shared
   // capital/naval CIWS anti-ordnance turrets added in v3.44, which stay untouched — that's dumb-flak point defense; this is a real second gun.)
+  tel:      { name: 'TEL "Anvil"', art: 'tel', domain: 'ground', ic: 300, mp: 14, build: 9, hp: 120, armor: 6, range: 240, dmg: 4, rate: 1.2, weapon: 'tracer', speed: 4, s: 5, grp: 1, launcher: true, mag: 2, reloadT: 2, ds: 'Transporter erector launcher. Holds a magazine of 2 rounds that reloads from your munitions stockpile. Launches any strike from wherever it stands, and fires on its own when set to auto.' },
+  sub:      { name: 'Ballistic Submarine "Deep"', art: 'sub', domain: 'naval', ic: 560, mp: 22, build: 16, hp: 240, armor: 20, submerged: true, range: 240, dmg: 6, rate: 1.4, weapon: 'tracer', speed: 6, s: 6, grp: 1, launcher: true, mag: 6, reloadT: 2.5, ds: 'Submerged missile boat. Holds a magazine of 6 rounds that reloads from your munitions stockpile. Takes less than half damage from hits, and fires on its own when set to auto.' },
   destroyer:{ name: 'Destroyer "Squall"', art: 'warship', domain: 'naval', ic: 200, mp: 18, build: 10, hp: 180, armor: 8, range: 560, dmg: 24, rate: 0.99, weapon: 'tracer', speed: 10, s: 6, grp: 1, weapon2: 'rocket', dmg2: 31, rate2: 2.86, range2: 520, wpn2Air: true, ceil2: .56, ds: 'Gun destroyer with laser point defense plus a secondary SAM turret. Sea-based AA. Guns reach the stratosphere.' },
   // MISSILE CRUISER — re-specced as the fleet's AA/POINT-DEFENSE ESCORT (used to be a near-duplicate of the Arsenal Ship's saturation role). Primary is now
   // a modest close-in autocannon (short range, light dmg — self-defense & light surface work only; pd:true so it also snaps at incoming ordnance in its own
@@ -3669,7 +3729,7 @@ const BUILD_DEFS = {
   ciws:     { name: 'CIWS "Sentry"', cat: 'DEF', ic: 130, mp: 35, build: 6, hp: 160, armor: 6, w: 12, h: 12, weapon: 'rotary', range: 560, dmg: 8, rate: 0.16, ceil: .4, noGround: true, ds: 'Close-in weapon system — rotary autocannon spraying flak. Shreds bombs and missiles, intercepts falling rods and lances. Aircraft & ordnance only.' },
   samsite:  { name: 'SAM Battery', cat: 'DEF', ic: 200, mp: 55, build: 9, hp: 180, armor: 6, w: 18, h: 12, weapon: 'rocket', range: 620, dmg: 30, rate: 3, ceil: .60, noGround: true, ugFire: true, ds: 'Static SAM reaching into the mesosphere, not the exosphere. Intercepts falling lances. Can be built underground.' },
   radar:    { name: 'Radar', cat: 'DEF', ic: 100, mp: 40, build: 7, hp: 140, w: 13, h: 18, econ: { stab: 0.3 }, aura: { range: 1.12 }, ds: 'Boosts nearby unit range +12%, and it stacks: ring a heavy gun with several to reach much farther. Also slightly raises your stability cap.' },
-  silo:     { name: 'Missile Silo', cat: 'DEF', ic: 420, mp: 130, build: 20, hp: 320, armor: 6, w: 18, h: 15, strat: true, ds: 'Strategic — enables the strike button. Call nuclear or orbital strikes that cost stability, not a long reload. Bury it to keep it safe.' },
+  silo:     { name: 'Missile Silo', cat: 'DEF', ic: 420, mp: 130, build: 20, hp: 320, armor: 6, w: 18, h: 15, strat: true, mag: 3, reloadT: 1.5, ds: 'Launch site for strategic strikes. Holds a magazine of 3 rounds that reloads from your munitions stockpile. Set it to auto to fire the moment a round is loaded.' },
   aegisbattery:{ name: 'Aegis Battery', cat: 'DEF', ic: 200, mp: 55, build: 9, hp: 200, armor: 8, w: 16, h: 13, weapon: 'aegismsl', guidedpd: true, range: 700, dmg: 20, rate: 0.99, ceil: .60, noGround: true, ugFire: true, req: 'pointdefense', ds: 'Smart interceptor battery — guides one interceptor onto each threat and homes it in. One round per target, sky-facing only. Builds underground. (req Point Defense)' },
   microbattery:{ name: 'Microrocket Battery', cat: 'DEF', ic: 240, mp: 60, build: 10, hp: 210, armor: 6, w: 16, h: 14, weapon: 'microrkt', range: 860, dmg: 29, rate: 2.86, ceil: .56, manual: true, ugFire: true, req: 'microrockets', ds: 'Fires microrockets that split into homing submunitions, each chasing its own target. Shreds swarms & ordnance. Buildable underground. (req Microrockets)' },
   // ── ANTI-MISSILE INTERCEPTOR (all tunable) — the dedicated bombardment counter. ceil:0 → reaches SPACE, so it catches HIGH orbital descents that aircraft can't. FINITE ammo (AMI_AMMO), slow auto-rearm (one missile back every AMI_REARM in-game seconds), so it CANNOT stop a saturation barrage on its own — invest heavily & still triage. Unlocked from START (basic defense, no research gate).
@@ -3710,7 +3770,7 @@ const BUILD_DEFS = {
   cloningfac:{ name: 'Cloning Facility', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 200, w: 18, h: 16, req: 'cloning', econ: { mp: 2 }, garrison: { keys: ['clone'], n: 2 }, gmod: { costClone: .5, mpAll: .1, cloneFast: 1, capb: 8 }, ds: 'Clone units cost −50% IC and grow twice as fast. All units use −10% manpower. +8 army cap and a steady manpower trickle. Keeps a standing guard of clones.' },
   deepore:  { name: 'Deep-Ore Excavator', cat: 'SPEC', ic: 360, mp: 130, build: 17, hp: 320, w: 22, h: 16, reqs: ['spaceage', 'automation'], econ: { ic: 14 }, gmod: { autoFast: 1, costMech: .15 }, ds: 'Big IC boost. Autonomous Plants nanofabricate 70% faster and switch to high-tier mechs (android droids). (req Space Age + Automation)' },
   genefac:  { name: 'Gene Facility', cat: 'SPEC', ic: 200, mp: 90, build: 11, hp: 220, w: 18, h: 16, req: 'biotech', garrison: { keys: ['shock'], n: 1 }, gmod: { bioQual: .35, costBio: .15 }, ds: 'Biological units +35% quality (HP) and −15% IC. Build several — each stacks the bonus. Keeps a gene-boosted shock-trooper guard. (req Biotechnology)' },
-  uranenrich:{ name: 'Uranium Enrichment', cat: 'SPEC', ic: 260, mp: 90, build: 13, hp: 240, w: 18, h: 18, srReq: 'uranium', fallout: true, gmod: { ppBonus: .4 }, ds: 'Enriches uranium, required to arm Nuclear and Ballistic strikes. +40% Power Plant output. Spills a fallout firestorm if destroyed. (needs a Uranium deposit)' },
+  uranenrich:{ name: 'Uranium Enrichment', cat: 'SPEC', ic: 260, mp: 90, build: 13, hp: 240, w: 18, h: 18, srReq: 'uranium', fallout: true, gmod: { ppBonus: .4 }, makesMun: { nuke: .05 }, ds: 'Enriches uranium into one nuclear warhead every 20 seconds and stores 6. Unlocks Nuclear and MIRV strikes and adds 40% Power Plant output. Needs a Uranium deposit. Spills fallout if destroyed.' },
   droneassembly:{ name: 'Automated Assembly Line', cat: 'SPEC', ic: 240, mp: 70, build: 12, hp: 240, w: 20, h: 16, req: 'automation', garrison: { keys: ['cdrone'], n: 2 }, gmod: { droneBatch: 3, droneFast: .6, mechFast: .4, conspd: .3 }, ds: 'Automates production: +30% construction speed sitewide, mechanical units recruit ~40% faster. Drone batches come +3 per order, ~60% faster. Nearby swarms regrow lost bodies here. (req Automation)' },
   datacenter:{ name: 'Data Center', cat: 'SPEC', ic: 280, mp: 200, build: 14, hp: 220, w: 18, h: 18, req: 'automation', garrison: { keys: ['cdrone'], n: 1 }, gmod: { droneNoMp: 1, resSpd: .4 }, ds: 'Costs heavy manpower up front, then drones and autonomous units need zero manpower and research runs +40% faster. Fields a guardian drone. (req Automation)' },
   antimatterex:{ name: 'Antimatter Extractor', cat: 'SPEC', ic: 360, mp: 120, build: 18, hp: 110, armor: 0, w: 18, h: 18, req: 'antimatter', gmod: { amR: 1.2 }, ds: 'Extremely fragile. Slowly produces antimatter, which fuels the Antimatter strike and Antimatter Dreadnoughts. (req Antimatter)' },
@@ -3718,7 +3778,7 @@ const BUILD_DEFS = {
   droidfoundry:{ name: 'Battle-Droid Foundry', cat: 'SPEC', ic: 320, mp: 70, build: 15, hp: 280, w: 22, h: 18, req: 'robotics', prod: 'ground', prodList: ['android', 'cyborg', 'colossus'], garrison: { keys: ['android'], n: 1 }, gmod: { mpAll: .12 }, ds: 'Builds droids and mechs anywhere, self-produces androids, and cuts global manpower −12%. Big IC cost up front. (req Robotics)' },
   spacestation:{ name: 'Space Station', cat: 'SPEC', ic: 440, mp: 150, build: 20, hp: 520, armor: 20, w: 22, h: 22, req: 'spaceage', orbcap: 8, makes: { rocketpart: .8 }, gmod: { noLaunch: 1, costSpace: .3 }, ds: 'Orbital fortress — your space units skip the rocket launch and cost −30%, and it adds +8 orbital lift plus fast rocket-part output. Heavily armored. (req Space Age)' },
   massrail: { name: 'Mass-Driver Railway', cat: 'SPEC', ic: 360, mp: 100, build: 17, hp: 360, armor: 16, w: 26, h: 13, weapon: 'rail', range: 1500, dmg: 64, rate: 5, ceil: 0, manual: true, req: 'orbital', ds: 'A buildable railgun emplacement — place several in a row and every adjacent segment hits harder. Fires into orbit. (req Orbital Operations)' },
-  munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, ds: 'All units cost −8% IC and every garrison holds +1 unit. No research needed.' },
+  munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, makesMun: { conv: .3 }, ds: 'Turns out a conventional round every 3.3 seconds and stores 20. Units cost 8% less IC and every garrison holds 1 more unit. No research needed.' },
   rotaryworks:{ name: 'Rotary Cannon Works', cat: 'INFRA', ic: 240, mp: 70, build: 12, hp: 240, w: 20, h: 14, bDef: 1, ds: 'Arms every city with a CIWS-class rotary cannon that shreds low-flying enemies and shoots down incoming missiles. No research needed.' },
   plasmabastion:{ name: 'Plasma Bastion Works', cat: 'INFRA', ic: 360, mp: 95, build: 15, hp: 300, w: 20, h: 16, req: 'plasma', bDef: 2, ds: 'Upgrades every city\'s defense to heavy plasma cannons, long reach, hard-hitting, fires high into the sky. (req Plasma Weapons)' },
   superconductor:{ name: 'Superconductor Facility', cat: 'SPEC', ic: 260, mp: 90, build: 13, hp: 220, w: 18, h: 18, req: 'directedenergy', gmod: { costElec: .3, resCost: .1 }, ds: 'High-tech electronics (radars, lasers, railguns, satellites, dreadnoughts) cost −30% IC, and research costs −10% influence. (req Directed Energy)' },
@@ -3847,7 +3907,7 @@ function newGame(diff) {
   const dm = diff === 'custom' ? SCEN.diff : ({ recruit: .7, officer: 1, general: 1.4, apocalypse: 2, extinction: 4 }[diff] || 1);
   const intent = diff === 'custom' ? 'custom' : ({ recruit: 'recon', officer: 'decap', general: 'invasion', apocalypse: 'glass', extinction: 'extinction' }[diff] || 'invasion');   // difficulty = the autofleet's INTENT, not just stat bars (custom = the Scenario Editor)
   G = {
-    ic: 320, mp: 180, inf: 50, infBonus: 0, infMomentum: 1, infSpent: false, stab: 65, stabCap: 65, stabReserve: 0, stabReserveMax: 0, res: 0, antimatter: 0, comp: { alloy: 0, rocketpart: 0 }, bmod: {}, diff: dm, intent, allyCd: 0,
+    ic: 320, mp: 180, inf: 50, infBonus: 0, infMomentum: 1, infSpent: false, stab: 65, stabCap: 65, stabReserve: 0, stabReserveMax: 0, res: 0, antimatter: 0, munitions: { conv: 6, nuke: 0 }, comp: { alloy: 0, rocketpart: 0 }, bmod: {}, diff: dm, intent, allyCd: 0,
     cities: [], buildings: [], units: [], enemies: [], proj: [], parts: [], sites: [], nodes: [], fires: [], beams: [], domes: [], teleLines: [], owned: {}, _bgIndex: {},   // BATTLEGROUPS — { [unitKey]: [liveGroupLeaders...] }, see bgOnSpawn/bgDrop near spawnUnit; teleLines — hostile lance charge-up telegraphs (v4.4), see plasmaLanceFire
     // conventional arsenal is unlocked from the start; research = exotic doctrines only
     unlocked: { info: true, mobilize: true, metals: true, rocketry: true, navalpwr: true, avionics: true, orbital: true, kinetics: true }, society: null, dystopia: false,
@@ -5337,6 +5397,7 @@ function hurt(t, dmg, ix, iy) {
     if (t.killBy === 'missile' || t.killBy === 'rocket' || t.killBy === 'bomb') { t.shield = 0; floatText(t.x, t.y, 'SHIELD DOWN', '#7fd4ff'); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 3, max: t.s * 6, life: .3 }); }   // overloaded — this hit's damage carries through below
     else { t.shield = Math.max(0, t.shield - dmg); spark(t.x, t.y, 2); G.parts.push({ k: 'flash', x: t.x, y: t.y, r: 4, life: .08 }); return; }
   }
+  if (t.d && t.d.submerged) dmg *= .4;   /* submerged hulls (ballistic submarine) shrug off most of every hit */
   const ARMOR_NERF = .55, HIT_BUFF = 1.3;   // armor of ALL kinds matters less + hits land harder → combat is decisive & weighty, investments pay off fast
   const armor = ((t.d && t.d.armor) || t.armor || (t._b && t._b.d.armor) || 0) * (t.d && !t._b ? (1 + G.mult.armor) : 1) * ARMOR_NERF;
   // ENERGY SHIELD RULE: only an active shield resists hits. Without one, units get DUMPSTERED — and the less armor, the worse: unarmored (esp. aircraft) die in a couple of hits.
@@ -6960,9 +7021,9 @@ function updateGameInner(dt) {
   CLAIM.clear(); ENG.clear();   // reset this frame's fire-allocation ledger + per-target engagement counts
   G.achT = (G.achT || 0) + dt; if (G.achT >= 1) { G.achT = 0; checkAchievements(); }   // evaluate achievement triggers ~1/s (no-op until any are defined)
   G.evtT = (G.evtT || 0) + dt; if (G.evtT >= 1) { G.evtT = 0; checkEvents(); }   // evaluate SUPER EVENT triggers ~1/s (mirrors checkAchievements above)
-  if (G.strikeQueue && G.strikeQueue.length) { for (let qi = G.strikeQueue.length - 1; qi >= 0; qi--) { const q = G.strikeQueue[qi]; q.delay -= dt; if (q.delay <= 0) { if (G.buildings.indexOf(q.silo) >= 0 && q.silo.done !== false) launchStrike(q.silo, q.type, q.tx, q.ty, q.air); G.strikeQueue.splice(qi, 1); } } }   // B2 — MASS STRIKE counterbattery: each queued silo fires ~0.15s after the last, full cost/stability charged per launch
+  if (G.strikeQueue && G.strikeQueue.length) { for (let qi = G.strikeQueue.length - 1; qi >= 0; qi--) { const q = G.strikeQueue[qi]; q.delay -= dt; if (q.delay <= 0) { if ((q.silo.d.strat ? (G.buildings.indexOf(q.silo) >= 0 && q.silo.done !== false) : q.silo.hp > 0)) launchStrike(q.silo, q.type, q.tx, q.ty, q.air); G.strikeQueue.splice(qi, 1); } } }   // B2 — MASS STRIKE counterbattery: each queued silo fires ~0.15s after the last, full cost/stability charged per launch
   decayStrikeClaims(dt);   // v4.2 — age down the SPREAD FIRE claim ledger every frame so it tracks real time regardless of tick rate
-  G.autoStrikeT = (G.autoStrikeT || 0) + dt; if (G.autoStrikeT >= 1) { G.autoStrikeT = 0; tickAutoStrikes(); }   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
+  tickLaunchers(dt);   /* munitions production + magazine reloads + AUTO fire, every frame (never a once-a-second tick that can skip a ready silo) */   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
   G.advT = (G.advT || 0) + dt; if (G.advT >= 1) { const adt = G.advT; G.advT = 0; if (window.tutAdvTick) window.tutAdvTick(adt); }   // PHASED ONBOARDING — adaptive Advisor + milestone unlock checks ~1/s (no-op unless a tutorial session is active)
   G.histT = (G.histT || 0) + dt; if (G.histT >= 2) { G.histT = 0; sampleHist(); }   // AFTER-ACTION GRAPHS — snapshot key stats every ~2 game-seconds into bounded G.hist arrays
   // economy from buildings
@@ -7034,8 +7095,9 @@ function updateGameInner(dt) {
   // lingering firestorms — cook anything on the ground inside them
   if (G.fires.length) for (let i = G.fires.length - 1; i >= 0; i--) {
     const f = G.fires[i]; f.life -= dt; const gy = groundY(f.x);
-    for (const e of G.enemies) if (Math.abs(e.x - f.x) < f.r && e.y > gy - 40) { e.killBy = 'bomb'; e.hp -= 50 * dt; }
-    for (const u of G.units) { if (u.d.builder || u.onRail || u.carried) continue; if (Math.abs(u.x - f.x) < f.r && u.y > gy - 50) { const fd = 30 * dt; if (u.squad) hitSquadMember(u, fd, f.x, u.y); else u.hp -= fd; } }   // v3.67: route through hitSquadMember so a firestorm cooking a squad drops bodies one at a time instead of quietly draining the aggregate then wiping the whole formation at once (hitSquadMember is the sole authority on a squad's t.hp — see its comment)
+    if (f.rMax && f.r < f.rMax) f.r = Math.min(f.rMax, f.r + (f.rMax - 90) / (f.spread || 4) * dt);   /* FIRESTORM — the inferno spreads outward for its first few seconds */
+    for (const e of G.enemies) if (Math.abs(e.x - f.x) < f.r && e.y > gy - 40) { e.killBy = 'bomb'; e.hp -= (f.dpsE || 50) * dt; }
+    for (const u of G.units) { if (u.d.builder || u.onRail || u.carried) continue; if (Math.abs(u.x - f.x) < f.r && u.y > gy - 50) { const fd = (f.dpsU || 30) * dt; if (u.squad) hitSquadMember(u, fd, f.x, u.y); else u.hp -= fd; } }   // v3.67: route through hitSquadMember so a firestorm cooking a squad drops bodies one at a time instead of quietly draining the aggregate then wiping the whole formation at once (hitSquadMember is the sole authority on a squad's t.hp — see its comment)
     if (Math.random() < .9) { const fx = f.x + (Math.random() - .5) * f.r * 2; G.parts.push({ k: 'fire', x: fx, y: groundY(fx), vx: (Math.random() - .5) * 8, vy: -28 - Math.random() * 34, r: 3 + Math.random() * 4, life: .4 + Math.random() * .6 }); }
     if (f.life <= 0) G.fires.splice(i, 1);
   }
@@ -7555,12 +7617,12 @@ function destroyEnemy(e) {
 // STABILITY is a MORAL-WEIGHT meter, not an ordnance tax — it should only be spent by the genuinely unthinkable (WMDs / indiscriminate-atrocity weapons). A big conventional guided missile is just artillery with a longer reach; it costs IC + a cooldown like anything else you build, never political capital.
 // `taboo: true` marks the strikes that still cost stability — see stratStab() below, which returns 0 for everything else.
 const STRAT = {
-  ballistic: { name: 'Heavy Guided Missile', ic: 35, stab: 5, cd: 5, ds: 'A large powered, guided missile that flies itself to the target with a strong blast and no fallout. Available from any silo, no special resources needed.' },   // CONVENTIONAL — a big precision-guided missile, no different politically from an artillery shell
-  nuke:      { name: 'Nuclear Strike', ic: 60,  stab: 14, cd: 7,  bReq: 'uranenrich', taboo: true, ds: 'Surface-launched ICBM — a massive fireball that flattens a wide area and gouges a deep crater. (req Uranium Enrichment)' },   // TABOO — nuclear weapon
-  kinetic:   { name: 'Kinetic Lance', ic: 40,  stab: 6,  cd: 5,  unitReq: 'rods', ds: 'Orbital tungsten rod — a vertical hypervelocity impact that splits everything it hits. Needs a Tungsten Rods satellite in orbit.' },   // CONVENTIONAL — kinetic-only "rod from god"; no fallout, no fissile material, a precision strike
-  mirv:      { name: 'Cluster MIRV',  ic: 55,  stab: 11, cd: 6,  bReq: 'uranenrich', taboo: true, ds: 'Nuclear cluster missile — lobs high then splits into warheads carpeting a wide strip. (req Uranium Enrichment)' },   // TABOO — nuclear + indiscriminate area coverage
-  micromissile:{ name: 'Micromissile Barrage', ic: 45, stab: 8, cd: 6, req: ['microrockets'], ds: 'A salvo of carrier missiles arcs over the target and bursts into independently-homing micro-missiles. Devastates dispersed aircraft & swarms. (req Microrockets)' },   // CONVENTIONAL — conventional homing munitions, targets individually, no atrocity
-  firestorm: { name: 'Firestorm',     ic: 50,  stab: 10, cd: 6,  taboo: true, ds: 'Thermobaric missile — leaves a lingering inferno that cooks anything inside for seconds.' },   // TABOO — incendiary area weapon, classic war-crime-adjacent munition
+  ballistic: { name: 'Heavy Guided Missile', ic: 35, stab: 5, cd: 5, mun: 'conv', ds: 'A large powered, guided missile that flies itself to the target with a strong blast and no fallout. Available from any silo, no special resources needed.' },   // CONVENTIONAL — a big precision-guided missile, no different politically from an artillery shell
+  nuke:      { name: 'Nuclear Strike', ic: 60,  stab: 0, cd: 7,  bReq: 'uranenrich', mun: 'nuke', ds: 'Surface-launched ICBM with a massive fireball that flattens a wide area and gouges a deep crater. Uses one nuclear warhead and no stability. Needs Uranium Enrichment.' },   // TABOO — nuclear weapon
+  kinetic:   { name: 'Kinetic Lance', ic: 40,  stab: 6,  cd: 5,  mun: 'conv', unitReq: 'rods', ds: 'Orbital tungsten rod — a vertical hypervelocity impact that splits everything it hits. Needs a Tungsten Rods satellite in orbit.' },   // CONVENTIONAL — kinetic-only "rod from god"; no fallout, no fissile material, a precision strike
+  mirv:      { name: 'Cluster MIRV',  ic: 55,  stab: 0, cd: 6,  bReq: 'uranenrich', mun: 'nuke', ds: 'Nuclear cluster missile that lobs high, then splits into warheads carpeting a wide strip. Uses one nuclear warhead and no stability. Needs Uranium Enrichment.' },   // TABOO — nuclear + indiscriminate area coverage
+  micromissile:{ name: 'Micromissile Barrage', ic: 45, stab: 8, cd: 6, mun: 'conv', req: ['microrockets'], ds: 'A salvo of carrier missiles arcs over the target and bursts into independently-homing micro-missiles. Devastates dispersed aircraft & swarms. (req Microrockets)' },   // CONVENTIONAL — conventional homing munitions, targets individually, no atrocity
+  firestorm: { name: 'Firestorm',     ic: 50,  stab: 10, cd: 6,  mun: 'conv', taboo: true, ds: 'Thermobaric missile that sets a wide stretch of ground ablaze. The inferno spreads to 680 px across, burns for 15 seconds and cooks every ground target inside it. Uses one round.' },   // TABOO — incendiary area weapon, classic war-crime-adjacent munition
   antimissile:{ name: 'Antimatter Strike', ic: 80, stab: 18, cd: 14, req: ['antimatter'], bReq: 'antimatterex', amCost: 30, taboo: true, ds: 'An antimatter warhead, far stronger than a nuke. Consumes 30 antimatter from your extractors.' },   // TABOO — WMD, worse than a nuke (NB: key name is legacy; this is the Antimatter Strike, not an interceptor)
   psilance:  { name: 'Mind-Forge',    ic: 90,  stab: 24, cd: 12, req: ['antimatter', 'telekinesis'], srReq: 'uranium', amCost: 200, taboo: true, ds: 'Psionic x energy: drains 200 antimatter and a uranium core into a colossal plasma lance, a beam that annihilates a column at any altitude. Can\'t be spammed.' },   // TABOO — fissile-fed psionic superweapon
   airdrop:   { name: 'Combat Drop',   ic: 55,  stab: 5,  cd: 7,  drop: true, ds: 'Deploy your own squad anywhere on the map — paratroopers in the Information Age, armored drop-pods in the Fusion Age, orbital landings in the Space Age.' },   // CONVENTIONAL — dropping your own troops is never an atrocity
@@ -7619,12 +7681,82 @@ function strikeEta(type, sx, sy, tx, ty) {
   }
   return null;
 }
+/* ===== MUNITIONS — the national stockpile + launcher magazines (silo / TEL / ballistic submarine) =====
+   G.munitions = {conv, nuke}. Munition Factories (d.makesMun.conv) turn out conventional rounds, Uranium Enrichment (d.makesMun.nuke)
+   turns out nuclear warheads, a small national arsenal trickles in for free. Every strike with a `mun` class burns ONE round from
+   the launching site's own magazine; the magazine reloads from the stockpile. Rate scales with how many plants you build —
+   there is NO cap on buildings or rounds, only a storage ceiling per building. */
+const MUN_BASE_CONV = .15;       /* rounds/s from the national arsenal with no plants at all */
+const MUN_START = { conv: 6, nuke: 0 };
+const MUN_STORE_BASE = { conv: 20, nuke: 2 }, MUN_STORE_PER = { conv: 20, nuke: 6 };   /* stockpile ceiling = base + per plant (storage, not a rate cap) */
+function munS() { return G.munitions || (G.munitions = { conv: MUN_START.conv, nuke: MUN_START.nuke }); }
+function munCensus() {   /* plant counts + production rates + storage ceilings, refreshed about once a second */
+  let rc = MUN_BASE_CONV, rn = 0, nc = 0, nn = 0;
+  for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0 || !b.d.makesMun) continue; const m = b.d.makesMun; if (m.conv) { rc += m.conv; nc++; } if (m.nuke) { rn += m.nuke; nn++; } }
+  G._mun = { rc, rn, capC: MUN_STORE_BASE.conv + MUN_STORE_PER.conv * nc, capN: MUN_STORE_BASE.nuke + MUN_STORE_PER.nuke * nn };
+  return G._mun;
+}
+function isSite(o) { return !!(o && o.d && (o.d.strat || o.d.launcher)); }
+function launchSites() { const a = []; for (const b of G.buildings) if (b.d && b.d.strat && b.done !== false) a.push(b); for (const u of G.units) if (u.d && u.d.launcher && u.hp > 0 && !u.carried && !u.mutiny) a.push(u); return a; }
+function siteMag(s) { return s.mag || (s.mag = { conv: 0, nuke: 0 }); }
+function siteMagMax(s) { return s.d.mag || 3; }
+function siteMagN(s) { const m = siteMag(s); return m.conv + m.nuke; }
+function siteLaunchY(s) { return s.d.strat ? bldSurfaceY(s) - s.d.h - 4 : s.y - s.d.s * 1.4 - 4; }
+function siteTopY(s) { return s.d.strat ? bldSurfaceY(s) - s.d.h : s.y - s.d.s * 1.6; }
+function siteReady(s) { return !((s.silocd || 0) > 0); }
+function siteLoaded(s, w) { return !w.mun || siteMag(s)[w.mun] >= 1; }
+function siteCanFire(s, w) { return siteReady(s) && siteLoaded(s, w); }
+function siteMode(s) { return s.autoMode === 'strong' ? 'strong' : 'cluster'; }
+function siteModeLabel(s) { return siteMode(s) === 'strong' ? 'STRONGEST' : 'CLUSTER'; }
+function noRoundToast(w, s) {
+  const m = munS();
+  if (s && m[w.mun] >= 1) return toast('MAGAZINE EMPTY — RELOADING ' + (w.mun === 'nuke' ? 'A WARHEAD' : 'A ROUND'));
+  return toast(w.mun === 'nuke' ? 'NO NUCLEAR WARHEADS — BUILD MORE URANIUM ENRICHMENT' : 'NO ROUNDS — BUILD MORE MUNITION FACTORIES');
+}
+function siteUnload(s) { const m = siteMag(s), st = munS(); st.conv += m.conv; st.nuke += m.nuke; m.conv = 0; m.nuke = 0; s.reloadAcc = 0; }   /* rounds go back to the stockpile when a launcher's standing orders change class */
+/* which round class a site wants next: AUTO sites load what their standing strike burns; manual sites keep their LAST slot for a warhead */
+function siteWant(s, st) {
+  const m = siteMag(s), mm = siteMagMax(s);
+  if (s.autoStrike && STRAT[s.autoStrike] && STRAT[s.autoStrike].mun) return STRAT[s.autoStrike].mun;
+  if (s.autoStrike) return null;
+  if (mm >= 2 && m.nuke < 1 && m.conv >= mm - 1 && st.nuke >= 1) return 'nuke';
+  if (m.conv < mm - (st.nuke >= 1 || m.nuke ? 1 : 0)) return 'conv';
+  return null;
+}
+function tickLaunchers(dt) {
+  if (!G || G.over) return;
+  const st = munS();
+  G._munT = (G._munT || 0) - dt; if (G._munT <= 0 || !G._mun) { G._munT = 1; munCensus(); }
+  const c = G._mun;
+  if (st.conv < c.capC) st.conv = Math.min(c.capC, st.conv + c.rc * dt);
+  if (st.nuke < c.capN) st.nuke = Math.min(c.capN, st.nuke + c.rn * dt);
+  const sites = launchSites(); if (!sites.length) return;
+  for (const s of sites) {
+    if (!s.d.strat && s.silocd > 0) s.silocd = Math.max(0, s.silocd - dt);
+    const m = siteMag(s), mm = siteMagMax(s);
+    if (m.conv + m.nuke < mm) {   /* reload one round per d.reloadT seconds from the national stockpile */
+      s.reloadAcc = (s.reloadAcc || 0) + dt;
+      if (s.reloadAcc >= (s.d.reloadT || 2)) { const want = siteWant(s, st); if (want && st[want] >= 1) { st[want] -= 1; m[want] += 1; s.reloadAcc = 0; } else s.reloadAcc = s.d.reloadT || 2; }
+    } else s.reloadAcc = 0;
+  }
+  tickAutoStrikes(sites);
+}
+function sitePanelHtml(s) {
+  const d = s.d, ready = siteReady(s), mag = siteMag(s), mm = siteMagMax(s), ms = munS(), mode = siteMode(s);
+  let html = `<div class="st"><span>${d.launcher ? 'Launcher' : 'Silo'}</span><b style="color:${ready ? 'var(--mp)' : 'var(--inf)'}">${ready ? 'READY' : 'RELOAD ' + Math.ceil(s.silocd / (0.45 * G.speed)) + 's'}</b></div><div class="st"><span>Magazine</span><b>${mag.conv} rounds · ${mag.nuke} warheads / ${mm}</b></div><div class="st"><span>⟳ Auto-Strike</span><b style="color:${s.autoStrike ? 'var(--mp)' : '#7a8aa0'}">${s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].name.toUpperCase() : 'OFF'}</b></div>`;
+  html += `<button class="pill" title="The standing target for AUTO fire. Biggest cluster hits the densest group of enemies. Strongest target hits the highest-HP enemy, bosses first." style="margin-top:6px;width:100%;font-size:10px" data-act="stratMode">◎ AUTO TARGET: ${mode === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER'} (click to switch)</button>`;
+  for (const t in STRAT) { const w = STRAT[t], av = stratAvail(w), cost = stratCost(w), sc = stratStab(w), can = siteCanFire(s, w) && !av && G.ic >= cost, isAuto = s.autoStrike === t, rl = w.mun ? (w.mun === 'nuke' ? ' · 1 warhead' : ' · 1 round') : '';
+    html += `<div style="display:flex;gap:3px;margin-top:6px"><button class="pill" title="${w.ds}${av ? ' — ' + av : ''}" style="flex:1;font-size:10px;text-align:left;${can ? '' : 'opacity:.45'}" data-act="armSilo" data-arg="${t}">☢ ${w.name} · ${cost} IC${rl}${sc > 0 ? ` · ${w.taboo && G.stab <= sc + 3 ? '⚠ ' : ''}−${sc}% stab` : ''}${av ? ' 🔒 ' + av : ''}</button><button class="pill" title="⚡ Arm every loaded launcher with ${w.name}" style="flex:none;width:24px;font-size:11px;padding:0;${can ? '' : 'opacity:.45'}" data-act="armSiloAll" data-arg="${t}">⚡</button><button class="pill" title="${isAuto ? 'Turn off auto-strike' : 'Auto-fire ' + w.name + ' the moment this launcher has a loaded round'}" style="flex:none;width:24px;font-size:11px;padding:0;${isAuto ? 'background:var(--mp);border-color:var(--mp);color:#04150a' : (av ? 'opacity:.45' : '')}" data-act="toggleAutoStrike" data-arg="${t}">⟳</button></div>`; }
+  return html;
+}
 function launchStrike(silo, type, tx, ty, air) {
   const w = STRAT[type]; if (!w) return;
   if (silo.silocd > 0) return toast('SILO RELOADING');
   const av = stratAvail(w); if (av) return toast(av.toUpperCase());
   const cost = stratCost(w), sc = stratStab(w);
   if (G.ic < cost) return toast('NOT ENOUGH IC FOR ' + w.name.toUpperCase());
+  if (w.mun && siteMag(silo)[w.mun] < 1) return noRoundToast(w, silo);   /* every strike with a round class burns one loaded round from THIS site's magazine */
+  if (w.mun) siteMag(silo)[w.mun] -= 1;
   const desperate = w.taboo && G.stab < sc + 3;   // launching while too unstable to "afford" the full hit — allowed (see STRIKE_STAB_FLOOR), but it bottoms out your stability. Only TABOO strikes spend stability, so only they can be "desperate".
   G.ic -= cost; G.stab = Math.max(STRIKE_STAB_FLOOR, G.stab - sc); silo.silocd = w.cd;
   if (G.stats) { G.stats.strikes[type] = (G.stats.strikes[type] || 0) + 1; G.stats.spentIC += cost; }   // AFTER-ACTION — strategic strikes launched, by type
@@ -7637,7 +7769,7 @@ function launchStrike(silo, type, tx, ty, air) {
   // ☢ EASTER EGG — WORLD WAR THREE: a NUCLEAR strike launched DURING PEACETIME (before the fleet arrives) triggers the joke "you win by losing" ending. Fires exactly once (G.ww3 guard). The player's own nuke still flies — the world just answers it.
   if (type === 'nuke' && G.phase === 'prep' && !G.ww3) triggerWW3(silo);
   if (ty == null) ty = groundY(tx); if (air == null) air = ty < groundY(tx) - 30;
-  const sx0 = silo.x, sy0 = bldSurfaceY(silo) - silo.d.h - 4, g = 240;   // launch from the surface above the launcher (even if buried; sea level for naval platforms)
+  const sx0 = silo.x, sy0 = siteLaunchY(silo), g = 240;   // launch from the surface above the launcher (even if buried; sea level for naval platforms)
   if (w.drop) {   // COMBAT DROP — deploy YOUR OWN troops at the target (era-scaled: paratroopers → drop-pods → orbital landing)
     const era = curEra(), sets = [['inf', 'inf', 'inf', 'inf'], ['shock', 'shock', 'tank'], ['android', 'android', 'cyborg']];
     let list = (sets[era] || sets[0]).map(k => (UNIT_DEFS[k] && (!UNIT_DEFS[k].req || (G.unlocked && G.unlocked[UNIT_DEFS[k].req]))) ? k : 'inf');
@@ -7675,8 +7807,8 @@ function launchTargeting(type, silos, tx, ty, air) {
 function openStrike() {
   if (!G || mode !== 'game' || G.over) return;
   if (G.strikeMode) return closeStrike();
-  const silos = G.buildings.filter(b => b.d && b.d.strat && b.done !== false);
-  if (!silos.length) return toast('BUILD A MISSILE SILO (DEF tab) TO CALL STRIKES');
+  const silos = launchSites();
+  if (!silos.length) return toast('BUILD A MISSILE SILO (DEF tab), A TEL OR A BALLISTIC SUBMARINE TO CALL STRIKES');
   closeAllies();   // the two command panels share the top-center slot — never show both at once
   G.strikeMode = true; G.targeting = null; G.place = null; G.sel = null; refreshSel(); buildBuildBar();
   buildStrikePanel();
@@ -7684,10 +7816,10 @@ function openStrike() {
 function closeStrike() { if (G) G.strikeMode = false; const sp = document.getElementById('strikePanel'); if (sp) sp.classList.remove('show'); const bs = document.getElementById('btnStrike'); if (bs) bs.classList.remove('on'); }
 function buildStrikePanel() {
   const sp = document.getElementById('strikePanel'); if (!sp || !G) return;
-  const silos = G.buildings.filter(b => b.d && b.d.strat && b.done !== false), ready = silos.filter(b => b.silocd <= 0).length;
-  let html = `<button class="cmdx" title="Close (Esc)">×</button><div class="sph">☢ STRATEGIC STRIKE COMMAND · ${ready}/${silos.length} silo${silos.length !== 1 ? 's' : ''} ready · STAB ${Math.round(G.stab)}%</div>`;
-  for (const t in STRAT) { const w = STRAT[t], av = stratAvail(w), cost = stratCost(w), sc = stratStab(w), lowStab = w.taboo && effStab() <= sc + 3, can = ready > 0 && !av && G.ic >= cost;   // stability is NO LONGER a gate — a strike stays selectable at low stab (desperation launch); the ⚠ just warns it will bottom you out. Conventional (non-taboo) strikes have sc===0, so no stab warning and no stab-cost line is shown for them.
-    html += `<div style="display:flex;gap:4px;margin-top:5px"><button class="sopt${can ? '' : ' cant'}" data-st="${t}" style="margin-top:0;flex:1" title="${w.ds}"><b>${w.name}</b>${sc > 0 ? `<span class="sx">${lowStab ? '⚠ ' : ''}−${sc}% STAB</span>` : ''}<br><span style="font-size:9px;color:#9fb6d4">${cost} IC · ${w.cd}s cooldown${av ? ' · 🔒 ' + av : ''}</span></button><button class="pill${can ? '' : ' cant'}" data-stall="${t}" style="flex:none;width:34px;font-size:14px" title="⚡ ARM ALL ready silos with ${w.name} (or hold SHIFT and click the strike)">⚡</button></div>`; }
+  const silos = launchSites(), ready = silos.filter(b => siteReady(b)).length, ms = munS();
+  let html = `<button class="cmdx" title="Close (Esc)">×</button><div class="sph">☢ STRATEGIC STRIKE COMMAND · ${ready}/${silos.length} launcher${silos.length !== 1 ? 's' : ''} ready · STAB ${Math.round(G.stab)}% · ✦ ${Math.floor(ms.conv)} rounds · ${Math.floor(ms.nuke)} warheads</div>`;
+  for (const t in STRAT) { const w = STRAT[t], av = stratAvail(w), cost = stratCost(w), sc = stratStab(w), lowStab = w.taboo && effStab() <= sc + 3, nLoaded = silos.filter(b => siteCanFire(b, w)).length, can = nLoaded > 0 && !av && G.ic >= cost;   // stability is NO LONGER a gate — a strike stays selectable at low stab (desperation launch); the ⚠ just warns it will bottom you out. Conventional (non-taboo) strikes have sc===0, so no stab warning and no stab-cost line is shown for them.
+    html += `<div style="display:flex;gap:4px;margin-top:5px"><button class="sopt${can ? '' : ' cant'}" data-st="${t}" style="margin-top:0;flex:1" title="${w.ds}"><b>${w.name}</b>${sc > 0 ? `<span class="sx">${lowStab ? '⚠ ' : ''}−${sc}% STAB</span>` : ''}<br><span style="font-size:9px;color:#9fb6d4">${cost} IC${w.mun ? ' · 1 ' + (w.mun === 'nuke' ? 'warhead' : 'round') : ''} · ${w.cd}s cooldown${w.mun ? ' · ' + nLoaded + ' loaded' : ''}${av ? ' · 🔒 ' + av : ''}</span></button><button class="pill${can ? '' : ' cant'}" data-stall="${t}" style="flex:none;width:34px;font-size:14px" title="⚡ ARM ALL ready silos with ${w.name} (or hold SHIFT and click the strike)">⚡</button></div>`; }
   html += `<div class="spc">pick a strike → click the battlefield · ▲ marks your launch sites · right-click cancels · SHIFT-click or ⚡ arms every ready silo</div>`;
   sp.innerHTML = html; sp.classList.add('show');
   const xb = sp.querySelector('.cmdx'); if (xb) xb.onclick = closeStrike;   // × closes the panel (the panel had no dismiss before)
@@ -7700,8 +7832,8 @@ function armStrike(type, all) {
   if (all) return armSiloAll(type);
   const av = stratAvail(w); if (av) return toast(av.toUpperCase());
   const cx = wxAt(W / 2); let silo = null, bd = 1e9;
-  for (const b of G.buildings) if (b.d && b.d.strat && b.done !== false && b.silocd <= 0) { const dd = Math.abs(b.x - cx); if (dd < bd) { bd = dd; silo = b; } }
-  if (!silo) return toast('NO SILO READY — they are reloading');
+  for (const b of launchSites()) if (siteCanFire(b, w)) { const dd = Math.abs(b.x - cx); if (dd < bd) { bd = dd; silo = b; } }
+  if (!silo) { if (w.mun && launchSites().some(b => siteReady(b))) return noRoundToast(w, null); return toast('NO LAUNCHER READY — they are reloading'); }
   if (G.ic < stratCost(w)) return toast('NOT ENOUGH IC');
   // NO STABILITY GATE HERE ANYMORE — a desperation launch is always allowed to aim; launchStrike drains stability down to STRIKE_STAB_FLOOR when you fire (was: hard-block when stab < cost + 3, which locked you out during the exact slog when you need a strike most). Only TABOO strikes cost stability at all, so only they can warn about a desperation launch.
   if (w.taboo && G.stab < stratStab(w) + 3) toast('⚠ LOW STABILITY — this will be a DESPERATION LAUNCH');
@@ -8266,8 +8398,10 @@ function detonateKinetic(x, y) {
 function igniteFirestorm(x) {
   const y = groundY(x); for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 90, y, 11, 'fire');
   charAdd(x, .5);   // DESTRUCTION LAYER — firestorms scorch the ground hard (see charAdd)
-  G.fires.push({ x, r: 130, life: 6 }); groundBurst(x, 10, 'fire'); shake(8); SFX.boom();
+  G.fires.push({ x, r: 90, rMax: FIRESTORM_R, spread: FIRESTORM_SPREAD, life: FIRESTORM_LIFE, dpsE: FIRESTORM_DPS_E, dpsU: FIRESTORM_DPS_U }); groundBurst(x, 10, 'fire'); shake(8); SFX.boom();
+  for (let i = 0; i < 5; i++) boom(x + (i - 2) * FIRESTORM_R * .3, groundY(x + (i - 2) * FIRESTORM_R * .3), 9, 'fire');   /* a thermobaric front rolls out along the ground */
 }
+const FIRESTORM_R = 340, FIRESTORM_SPREAD = 4, FIRESTORM_LIFE = 15, FIRESTORM_DPS_E = 120, FIRESTORM_DPS_U = 70;   /* tunable — the inferno spreads from 90px to 340px over 4s, burns 15s, cooks 120 hp/s off enemies and 70 hp/s off units */
 function detonateHE(x, y) {   // conventional ballistic warhead — strong, smaller than a nuke, no fallout
   const R = 150;
   G.parts.push({ k: 'flash', x, y: y - 12, r: R * .7, life: .28 });
@@ -8336,13 +8470,13 @@ function ww3Victory() {
   closeModal('eventModal');
   end(true, 'THE AUTOFLEET DIVERTS (there is nothing left to invade)');   // technically you stopped them
 }
-function armSilo(type, all) { const s = G.sel, w = STRAT[type]; if (!s || !s.d || !s.d.strat) return; if (all) return armSiloAll(type); if (s.silocd > 0) return toast('SILO RELOADING — ' + Math.ceil(s.silocd / (0.45 * G.speed)) + 's'); const av = stratAvail(w); if (av) return toast(av.toUpperCase()); if (G.ic < stratCost(w)) return toast('NOT ENOUGH IC'); if (w.taboo && G.stab < stratStab(w) + 3) toast('⚠ LOW STABILITY — DESPERATION LAUNCH');   /* no hard stability block — a strike is always launchable; launchStrike drains stability to STRIKE_STAB_FLOOR. Only TABOO strikes spend stability at all. */ G.targeting = { silo: s, type }; toast('AIM ' + w.name.toUpperCase() + (IS_TOUCH ? ' — tap to aim, then ☢ CONFIRM' : ' — click a target (right-click to cancel)')); }
+function armSilo(type, all) { const s = G.sel, w = STRAT[type]; if (!isSite(s) || !w) return; if (all) return armSiloAll(type); if (w.mun && !siteLoaded(s, w)) return noRoundToast(w, s); if (s.silocd > 0) return toast('SILO RELOADING — ' + Math.ceil(s.silocd / (0.45 * G.speed)) + 's'); const av = stratAvail(w); if (av) return toast(av.toUpperCase()); if (G.ic < stratCost(w)) return toast('NOT ENOUGH IC'); if (w.taboo && G.stab < stratStab(w) + 3) toast('⚠ LOW STABILITY — DESPERATION LAUNCH');   /* no hard stability block — a strike is always launchable; launchStrike drains stability to STRIKE_STAB_FLOOR. Only TABOO strikes spend stability at all. */ G.targeting = { silo: s, type }; toast('AIM ' + w.name.toUpperCase() + (IS_TOUCH ? ' — tap to aim, then ☢ CONFIRM' : ' — click a target (right-click to cancel)')); }
 // B2 — MASS STRIKES: arms EVERY ready silo for `type` at once (SHIFT+click a strike type, or the ⚡ ARM ALL button); one aim, one confirm → launchStrike fires each armed silo with a short stagger (see G.strikeQueue drain in updateGame) — the "counterbattery". Full cost/stability is still charged PER LAUNCH, exactly as a single strike — that's the price of doing it en masse.
 function armSiloAll(type) {
   const w = STRAT[type]; if (!w || !G) return;
   const av = stratAvail(w); if (av) return toast(av.toUpperCase());
-  const silos = G.buildings.filter(b => b.d && b.d.strat && b.done !== false && b.silocd <= 0);
-  if (!silos.length) return toast('NO SILOS READY');
+  const silos = launchSites().filter(b => siteCanFire(b, w));
+  if (!silos.length) return (w.mun && launchSites().some(b => siteReady(b))) ? noRoundToast(w, null) : toast('NO LAUNCHERS READY');
   if (w.taboo && G.stab < stratStab(w) + 3) toast('⚠ LOW STABILITY — MASS DESPERATION LAUNCH');
   G.targeting = { silos, type };
   const sp = document.getElementById('strikePanel'); if (sp) sp.classList.remove('show');
@@ -8380,19 +8514,25 @@ function pickSpreadTarget(clusters) {
   for (const cl of clusters) { let nearT = Infinity; for (const cm of G._strikeClaims) if (Math.abs(cm.x - cl.x) < STRIKE_CLAIM_R) nearT = Math.min(nearT, cm.t); if (nearT < bestT) { bestT = nearT; best = cl; } }
   return best;
 }
-// B2 — per-silo AUTO: once a second (see updateGame), every silo with `autoStrike` set fires that strike at a live
-// enemy cluster on its own, provided it's ready, unlocked, and can actually afford the cost + stability floor.
-// v4.2 SPREAD FIRE: each ready silo claims a DIFFERENT cluster (via pickSpreadTarget/G._strikeClaims) instead of the
-// whole battery dumping every missile on bestClusterX's single densest target.
-function tickAutoStrikes() {
+// AUTO FIRE — runs EVERY FRAME (tickLaunchers -> here). Any launcher with `autoStrike` set fires the instant it has a loaded round
+// and a ready cooldown. Its one standing target choice is `autoMode`: 'cluster' (default, the densest HP-weighted cluster, spread
+// across clusters via the claim ledger) or 'strong' (the strongest live target, bosses first). Target lists refresh ~5x/s.
+function strongestTargets(n) {
+  const list = [];
+  for (const e of G.enemies) { if (e.reentry || !(e.hp > 0)) continue; list.push({ x: e.x, y: e.y, w: (e.boss ? 1e6 : 0) + (e.hp || 1) }); }
+  list.sort((a, b) => b.w - a.w); return list.slice(0, Math.max(1, n || 1));
+}
+function tickAutoStrikes(sites) {
   if (!G || G.over || G.phase !== 'invasion') return;
-  const clusters = bestClusterTargets(8); if (!clusters.length) return;
-  for (const b of G.buildings) {
-    if (!b.d || !b.d.strat || b.done === false || !b.autoStrike || b.silocd > 0) continue;
-    const w = STRAT[b.autoStrike]; if (!w) continue;
-    if (stratAvail(w)) continue;
-    const cost = stratCost(w), sc = stratStab(w); if (G.ic < cost || G.stab <= sc + 5) continue;
-    const cluster = pickSpreadTarget(clusters); if (!cluster) continue;
+  let any = false; for (const b of sites) if (b.autoStrike && siteReady(b)) { any = true; break; } if (!any) return;
+  const ac = G._autoCache; if (!ac || G.time - ac.t > .2) { G._autoCache = { t: G.time, cluster: bestClusterTargets(8), strong: strongestTargets(8) }; }
+  const cache = G._autoCache;
+  for (const b of sites) {
+    if (!b.autoStrike || !siteReady(b)) continue;
+    const w = STRAT[b.autoStrike]; if (!w || stratAvail(w) || !siteLoaded(b, w)) continue;
+    const cost = stratCost(w), sc = stratStab(w); if (G.ic < cost || (sc > 0 && G.stab <= sc + 5)) continue;
+    const cand = siteMode(b) === 'strong' ? cache.strong : cache.cluster; if (!cand.length) continue;
+    const cluster = pickSpreadTarget(cand); if (!cluster) continue;
     const tx = cluster.x, gy = groundY(tx), ty = cluster.y, air = ty < gy - 30;
     claimStrikeTarget(tx);
     launchStrike(b, b.autoStrike, tx, ty, air);
@@ -10013,7 +10153,7 @@ function renderGame() {
       c.fillStyle = '#ff7a6a'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText('◗ SEIZED', px, gy - b.d.h - 21); c.textAlign = 'left'; }
     if (b.key === 'spacestation' && b.done !== false) drawOrbitalStation(px, groundY(b.x));   // its platform actually sits in orbit
     if (b.key === 'tractorbeam' && b.d.charge) { const chf = Math.max(0, Math.min(1, (b.charge == null ? b.d.charge : b.charge) / b.d.charge)); c.strokeStyle = 'rgba(120,70,100,.4)'; c.lineWidth = 3; c.beginPath(); c.arc(px, gy - b.d.h - 11, 7, 0, 6.2832); c.stroke(); c.strokeStyle = chf > 0 ? 'rgba(216,182,255,.9)' : 'rgba(120,70,100,.6)'; c.lineWidth = 2.4; c.beginPath(); c.arc(px, gy - b.d.h - 11, 7, -1.5708, -1.5708 + 6.2832 * chf); c.stroke(); }   // B4 — small cooldown-style ring showing the tractor beam's deflection charge
-    if (b.autoStrike && STRAT[b.autoStrike]) { c.fillStyle = '#5dff8d'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText('⟳ AUTO', px, gy - b.d.h - 21); c.textAlign = 'left'; }   // B2 — persistent glyph flags an automated silo
+    if (b.autoStrike && STRAT[b.autoStrike]) { c.fillStyle = '#5dff8d'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText('⟳ AUTO · ' + siteModeLabel(b) + ' · ' + siteMagN(b) + '/' + siteMagMax(b), px, gy - b.d.h - 21); c.textAlign = 'left'; }   // B2 — persistent glyph flags an automated silo
     if (!b.ug && curEra() > 0) neonBuilding(px, gy, b.d.w, b.d.h);   // buildings go cyberpunk as the ages advance
     if (G.sel === b) { c.strokeStyle = '#6dffb0'; c.lineWidth = 1.5; c.strokeRect(px - b.d.w / 2 - 3, gy - b.d.h - 5, b.d.w + 6, b.d.h + 8); if (b.d.range) ring(px, gy - b.d.h * .5, b.d.range); }
     if (b.hp < b.maxHp) bar(px, gy - b.d.h - 6, b.d.w, b.hp / b.maxHp); if (b.queue && b.queue.length) bar(px, gy - b.d.h - 11, b.d.w, 1 - b.queue[0].t / b.queue[0].total, false, '#5dff8d'); }
@@ -10069,19 +10209,20 @@ function renderGame() {
   // land-fill cursor
   if (G.terrainMode) { const wx = mwx(), dpx = sx(wx), gy = groundY(wx), mode = G.terrainMode, col = ['', 'rgba(202,160,48,.85)', 'rgba(109,255,176,.85)', 'rgba(78,168,255,.85)'][mode]; c.strokeStyle = col; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(dpx, gy, 44, 0, 6.28); c.stroke(); c.setLineDash([]); c.fillStyle = col; c.font = 'bold 9px Consolas'; c.textAlign = 'center'; c.fillText(TERRAIN_MODES[mode] + ' TERRAIN - 35 IC', dpx, gy - 52); c.textAlign = 'left'; }
   // launch-site markers — show the player exactly where their strikes fire from
+  for (const u of G.units) { if (!u.d.launcher || !u.autoStrike || !STRAT[u.autoStrike]) continue; const px = sx(u.x); if (px < -40 - PX || px > W + 40 + PX) continue; c.fillStyle = '#5dff8d'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText('⟳ AUTO · ' + siteModeLabel(u) + ' · ' + siteMagN(u) + '/' + siteMagMax(u), px, u.y - u.d.s * 1.6 - 8); c.textAlign = 'left'; }   /* TEL / submarine standing-orders label */
   if (G.strikeMode || G.targeting) {
     const armedList = G.targeting ? (G.targeting.silos || (G.targeting.silo ? [G.targeting.silo] : [])) : []; const pulse = .5 + .5 * Math.sin(animClock * .008);
-    for (const b of G.buildings) { if (!b.d || !b.d.strat || b.done === false) continue; const px = sx(b.x); if (px < -40 - PX || px > W + 40 + PX) continue; const gy = bldSurfaceY(b); const ready = b.silocd <= 0; const isArmed = armedList.indexOf(b) >= 0; const col = isArmed ? '#ffd23f' : ready ? '#ff7a7a' : '#7a8aa0';
-      c.strokeStyle = col; c.lineWidth = 1.6; c.globalAlpha = .55 + pulse * .45; c.beginPath(); c.arc(px, gy - b.d.h * .5, 16 + pulse * 6, 0, 6.28); c.stroke();
-      c.beginPath(); c.moveTo(px, gy - b.d.h - 14); c.lineTo(px - 6, gy - b.d.h - 4); c.lineTo(px + 6, gy - b.d.h - 4); c.closePath(); c.fillStyle = col; c.fill();
-      c.globalAlpha = 1; c.fillStyle = col; c.font = 'bold 8px Consolas'; c.textAlign = 'center'; c.fillText(ready ? '▲ LAUNCH SITE' : '▲ RELOADING', px, gy - b.d.h - 18); c.textAlign = 'left';
-      if (isArmed) { c.strokeStyle = 'rgba(255,210,63,.5)'; c.lineWidth = 1.4; c.setLineDash([5, 6]); c.beginPath(); c.moveTo(px, gy - b.d.h - 4); c.lineTo(mouse.x, groundY(wxAt(mouse.x))); c.stroke(); c.setLineDash([]); }
+    for (const b of launchSites()) { const px = sx(b.x); if (px < -40 - PX || px > W + 40 + PX) continue; const bh = b.d.strat ? b.d.h : b.d.s * 1.6, gy = siteTopY(b) + bh; const ready = siteReady(b) && siteMagN(b) > 0; const isArmed = armedList.indexOf(b) >= 0; const col = isArmed ? '#ffd23f' : ready ? '#ff7a7a' : '#7a8aa0';
+      c.strokeStyle = col; c.lineWidth = 1.6; c.globalAlpha = .55 + pulse * .45; c.beginPath(); c.arc(px, gy - bh * .5, 16 + pulse * 6, 0, 6.28); c.stroke();
+      c.beginPath(); c.moveTo(px, gy - bh - 14); c.lineTo(px - 6, gy - bh - 4); c.lineTo(px + 6, gy - bh - 4); c.closePath(); c.fillStyle = col; c.fill();
+      c.globalAlpha = 1; c.fillStyle = col; c.font = 'bold 8px Consolas'; c.textAlign = 'center'; c.fillText((siteReady(b) ? (siteMagN(b) > 0 ? '▲ LAUNCH SITE ' : '▲ EMPTY ') : '▲ RELOADING ') + siteMagN(b) + '/' + siteMagMax(b), px, gy - bh - 18); c.textAlign = 'left';
+      if (isArmed) { c.strokeStyle = 'rgba(255,210,63,.5)'; c.lineWidth = 1.4; c.setLineDash([5, 6]); c.beginPath(); c.moveTo(px, gy - bh - 4); c.lineTo(mouse.x, groundY(wxAt(mouse.x))); c.stroke(); c.setLineDash([]); }
     }
     if (G.strikeMode && !G.targeting) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(255,120,120,.85)'; c.font = 'bold 11px Consolas'; c.textAlign = 'center'; c.fillText('STRATEGIC COMMAND — pick a strike above', W / 2, 78); c.textAlign = 'left'; c.restore(); }
   }
   // strategic targeting reticle — follows the AIR aim point (snaps to airborne enemies), so you can airburst
   if (G.targeting) { const ap = (G.pendingStrike && G.pendingStrike.ap) || strikeAimPoint(), px = sx(ap.x), gy = ap.y, w = STRAT[G.targeting.type]; const col = ap.air ? '#ff9a3a' : '#ff5a5a'; /* a touch-aimed strike PINS the reticle where you tapped until you confirm */
-    const etaSilo = G.targeting.silo || (G.targeting.silos && G.targeting.silos[0]); const eta = etaSilo ? strikeEta(G.targeting.type, etaSilo.x, bldSurfaceY(etaSilo) - etaSilo.d.h - 4, ap.x, ap.y) : null; const etaTxt = eta != null ? (' · ETA ' + eta.toFixed(1) + 's') : '';   // B1 — live flight-time readout while aiming
+    const etaSilo = G.targeting.silo || (G.targeting.silos && G.targeting.silos[0]); const eta = etaSilo ? strikeEta(G.targeting.type, etaSilo.x, siteLaunchY(etaSilo), ap.x, ap.y) : null; const etaTxt = eta != null ? (' · ETA ' + eta.toFixed(1) + 's') : '';   // B1 — live flight-time readout while aiming
     c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.arc(px, gy, 16, 0, 6.28); c.moveTo(px - 24, gy); c.lineTo(px + 24, gy); c.moveTo(px, gy - 24); c.lineTo(px, gy + 24); c.stroke(); c.setLineDash([3, 5]); c.beginPath(); c.arc(px, gy, 60, 0, 6.28); c.stroke(); c.setLineDash([]); if (ap.air) { c.setLineDash([4, 6]); c.beginPath(); c.moveTo(px, gy); c.lineTo(px, groundY(ap.x)); c.stroke(); c.setLineDash([]); } c.fillStyle = col; c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillText('☢ ' + (w ? w.name.toUpperCase() : 'STRIKE') + (ap.air ? ' ✈ AIRBURST' : '') + etaTxt, px, gy - 28); c.textAlign = 'left'; }
   // nuclear flash — screen-fixed (drawn in identity space so it covers the viewport regardless of vertical scroll)
   if (G.nukeFlash > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = `rgba(255,250,236,${G.nukeFlash * (flashRed ? .18 : 1)})`; c.fillRect(0, 0, W, H); c.restore(); }   // flash-reduction caps the full-screen strobe
@@ -10893,9 +11034,7 @@ function refreshSel() {
     if (d.garrison) { const g = d.garrison, gk = g.keys || (g.unit ? [g.unit] : (g.key ? [g.key] : [])), gn = gk.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' / '); if (gn) html += `<div class="st"><span>Garrison</span><b>${g.n || 1} × ${gn}</b></div>`; }
     if (d.garrAura) { const ga = d.garrAura, gan = ga.units.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' + '), tgt = ga.target === 'air' ? 'Airbase' : 'Factory'; html += `<div class="st"><span>Arms nearby</span><b style="color:#ffd86b">every ${tgt} within ${ga.r || 300}px: +${gan}</b></div>`; }
     if (d.prodList) { const pn = d.prodList.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' · '); html += `<div class="st"><span>Produces</span><b style="color:#bfe9ff">${pn}</b></div>`; }
-    if (d.strat) { const ready = s.silocd <= 0; html += `<div class="st"><span>Silo</span><b style="color:${ready ? 'var(--mp)' : 'var(--inf)'}">${ready ? 'READY' : 'RELOAD ' + Math.ceil(s.silocd / (0.45 * G.speed)) + 's'}</b></div><div class="st"><span>⟳ Auto-Strike</span><b style="color:${s.autoStrike ? 'var(--mp)' : '#7a8aa0'}">${s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].name.toUpperCase() : 'OFF'}</b></div>`;   // B2 — ⚡ ARM ALL + ⟳ AUTO sit next to the per-type ☢ button (SHIFT-click a ☢ button also arms every ready silo)
-      for (const t in STRAT) { const w = STRAT[t], av = stratAvail(w), cost = stratCost(w), sc = stratStab(w), can = ready && !av && G.ic >= cost, isAuto = s.autoStrike === t;
-        html += `<div style="display:flex;gap:3px;margin-top:6px"><button class="pill" title="${w.ds}${av ? ' — ' + av : ''}" style="flex:1;font-size:10px;text-align:left;${can ? '' : 'opacity:.45'}" data-act="armSilo" data-arg="${t}">☢ ${w.name} · ${cost} IC${sc > 0 ? ` · ${w.taboo && G.stab <= sc + 3 ? '⚠ ' : ''}−${sc}% stab` : ''}${av ? ' 🔒 ' + av : ''}</button><button class="pill" title="⚡ Arm every ready silo with ${w.name}" style="flex:none;width:24px;font-size:11px;padding:0;${can ? '' : 'opacity:.45'}" data-act="armSiloAll" data-arg="${t}">⚡</button><button class="pill" title="${isAuto ? 'Turn off auto-strike' : 'Auto-fire ' + w.name + ' at the densest enemy clusters, spreading across them, whenever this silo can afford it'}" style="flex:none;width:24px;font-size:11px;padding:0;${isAuto ? 'background:var(--mp);border-color:var(--mp);color:#04150a' : (av ? 'opacity:.45' : '')}" data-act="toggleAutoStrike" data-arg="${t}">⟳</button></div>`; } }
+    if (d.strat) html += sitePanelHtml(s);   /* silo — shared launcher panel (magazine, AUTO + target mode, strike list) */
     html += `<button class="pill" title="Tear it down — reclaims ${Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${Math.round((d.ic || 0) * .4)} IC</button>`; }
   else {
     /* stat row additions — fire rate & speed alongside the existing HP/Armor + Range/Dmg, mirroring the same d.rate/d.speed fields renderProdDetail's PRODUCE card already shows; skipped when the def has none */
@@ -10905,6 +11044,7 @@ function refreshSel() {
     const swarmTxt = s.swarm ? `<div class="st"><span>Swarm</span><b style="color:#ffd23f">${swarmBodies(s)} / ${(s.squadCfg && s.squadCfg.nMax) || swarmBodies(s)}${s.regrowing ? ' ↻' : ''}${s.jammed ? ' ⚠ JAMMED' : ''}</b></div>` : '';   // SWARMS (v3.103) — live body count / cap, plus regrow/jam status right on the card
     const allyTxt = s.ally ? `<div class="st"><span>Origin</span><b style="color:#5be0ff">ALLIED CONTINGENT · 70% quality</b></div>` : '';   // v4.0.3 — allied units are off the army cap but visibly worse than a purpose-built one (see applyAllyQuality)
     html += `<div class="id">${d.ds || ''}</div><div class="st"><span>HP / Armor</span><b>${Math.round(s.hp)} / ${d.armor || 0}</b></div><div class="st"><span>Range / Dmg</span><b>${d.range} / ${d.dmg}</b></div>` + rateTxt + spdTxt + wgtTxt + swarmTxt + allyTxt + `<div class="st"><span>Domain</span><b>${(d.domain || '').toUpperCase()}</b></div>` + (d.upkeep ? `<div class="st"><span>Upkeep</span><b style="color:#ff8a6a">${d.upkeep} IC/s</b></div>` : '') + `<div class="st"><span>Status</span><b>${s.job ? 'BUILDING' : (near(s.x, s.y, G.enemies, d.range || 1) ? 'ENGAGING' : 'HOLDING')}</b></div>` + unitBuffHtml(s);
+    if (d.launcher) html += sitePanelHtml(s);   /* TEL / ballistic submarine — same magazine + AUTO controls as a silo */
   }
   if (html === info._html) return;   // only rebuild the panel when its content actually changed — avoids destroying the buttons ~60×/s (which ate every click) and re-drawing the preview each frame
   info._html = html; info.innerHTML = html;
@@ -11087,7 +11227,7 @@ const TIPS = [
   'Allies costs influence once, permanently lowering your influence cap, to summon a battalion. Allied units sit off army cap at 70% quality.',
   'Entrenched, dug-in ground units soak up to 60% of incoming damage. Let them hold a position rather than shuffling them around.',
   'Killing a boss superweapon gives you back +10 stability. Prioritize the big ones — they\'re also spawning the smaller waves.',
-  'Space out your launch sites — TELs, Arsenal Ships and Ballistic Subs all fire strikes, so one hit can\'t knock out your whole arsenal.',
+  'Space out your launch sites — TELs and Ballistic Submarines fire strikes from wherever they stand, so one hit can\'t knock out your whole arsenal.',
   'If you don\'t have a lot of anti-orbital, investing in Railgun Lances can help fill a screen.',
   'Spamming is not a pointless strategy, but the autodrones adapt to your playstyle if you leave gaps in your defensive line.',
   'Infantry are the only unit type that will passively build fixed gun emplacements and defensive structures where they\'re stationed.',
@@ -11854,7 +11994,7 @@ function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pe
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
 // buttons keep working even though the panel's innerHTML is rebuilt as the selection's stats change
-document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); });
+document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); });
 // DELEGATED clicks for the PRODUCTION side panel — quantity stepper + BUILD. One listener on the persistent #pdetail
 // element so the buttons survive its innerHTML being rebuilt on every selection / cap change.
 document.getElementById('pdetail').addEventListener('click', e => {
@@ -11938,7 +12078,7 @@ function syncHUD() {
     const infCellEl = document.querySelector('.cell.inf'); const prevMom = G._momPrev == null ? 1 : G._momPrev; if (infCellEl && prevMom >= 1.5 && mom <= 1.0001) { infCellEl.classList.remove('momreset'); void infCellEl.offsetWidth; infCellEl.classList.add('momreset'); } G._momPrev = mom; }   // MOMENTUM RESET FLASH — a spend snapped ×N back to ×1; brief border flash via the .momreset keyframe (CSS auto-clears via the animation, no timer needed)
   setHTML(document.getElementById('hStab'), Math.round(effStab()) + ((G.stabReserve || 0) > 0.5 ? '<span style="color:#7cffb0" title="Stability reserve — absorbs losses first; stability holds at cap until this is spent">+' + Math.round(G.stabReserve) + '</span>' : '') + ' / ' + Math.round(G.stabCap || 100) + (G.stabOffset > 1 ? ' <span style="color:#ff8a6a">⚠−' + Math.round(G.stabOffset) + '</span>' : '') + (G.crisis ? ' <span style="color:#ff6a6a">⚠ CRISIS</span>' : '') + (stabPreview ? ' <span style="color:' + stabPreview.col + '">' + stabPreview.txt + '</span>' : '') + ((G.superN || 0) > 0 ? ' <span style="color:#ff8a6a" title="' + G.superN + ' Superhuman Cadres — each lowers your max stability by 3%">⚡−' + (3 * G.superN) + '</span>' : ''));   /* EFFECTIVE stability, +RESERVE (green, absorbing shield) / CAP; ⚠ flags research-unrest; CRISIS flags an active capitulation crisis; ⚡ flags Superhuman Cadre upkeep eating the ceiling; hover a research/special building to preview its stability impact here */
   setText(document.getElementById('hRes'), ['', 'I', 'II', 'III'][curTier()]); setText(document.getElementById('resR'), ['', 'INFO', 'FUSION', 'SPACE'][curTier()] + ' AGE');
-  const sb = document.getElementById('srBar'); const owned = Object.keys(G.owned).filter(k => G.owned[k]); const am = (G.antimatter || 0) > 0 ? `<span class="sr" style="color:#c8a0ff" data-tip="Antimatter — produced by Antimatter Extractors. Fuels the Antimatter strike & Dreadnoughts.">☢ Antimatter ${Math.floor(G.antimatter)}</span>` : ''; const parts = owned.map(k => `<span class="sr" data-tip="${SR[k].name} — ${SR[k].ds}">◆ ${SR[k].name}×${G.owned[k]}</span>`); setHTML(sb, (parts.length || am) ? parts.join('') + am : '<span class="none">no special resources</span>');
+  const sb = document.getElementById('srBar'); const owned = Object.keys(G.owned).filter(k => G.owned[k]); const am = (G.antimatter || 0) > 0 ? `<span class="sr" style="color:#c8a0ff" data-tip="Antimatter — produced by Antimatter Extractors. Fuels the Antimatter strike & Dreadnoughts.">☢ Antimatter ${Math.floor(G.antimatter)}</span>` : ''; const parts = owned.map(k => `<span class="sr" data-tip="${SR[k].name} — ${SR[k].ds}">◆ ${SR[k].name}×${G.owned[k]}</span>`); const mS = munS(), mC = G._mun || munCensus(), munChip = `<span class="sr" style="color:#ffb86b" data-tip="Munitions stockpile. Rounds feed conventional strikes and warheads feed nuclear strikes. Munition Factories make rounds, Uranium Enrichment makes warheads, and every silo, TEL and submarine reloads from here.">✦ Rounds ${Math.floor(mS.conv)}/${mC.capC} (+${mC.rc.toFixed(1)}/s) · Warheads ${Math.floor(mS.nuke)}/${mC.capN}</span>`; setHTML(sb, munChip + parts.join('') + am);
   const ob = document.getElementById('objBig'), os = document.getElementById('objSub');
   const alive = G.cities.filter(ct => ct.hp > 0 && !ct.held).length;
   const resNote = G.research ? ' · ◣ ' + RESEARCH[G.research.key].name + ' ' + Math.round(G.research.paid / G.research.cost * 100) + '%' : '';
@@ -11956,7 +12096,7 @@ function syncHUD() {
   const rb = document.getElementById('btnRes'); if (rb) rb.classList.toggle('on', !!G.research);
   const rpb = document.getElementById('resProgBar'); if (rpb) { if (G.research && G.research.cost > 0) { rpb.style.display = 'block'; rpb.style.width = Math.min(100, (G.research.paid / G.research.cost) * 100) + '%'; } else rpb.style.display = 'none'; }   // research-button progress fill
   if (!G.targeting) G.pendingStrike = null; const scf = document.getElementById('strikeConfirm'); if (scf) scf.classList.toggle('show', !!(G.pendingStrike && G.targeting));   // touch strike-confirm bar tracks the aimed state
-  if (G.pendingStrike && G.targeting) { const scb = document.getElementById('strikeConfirmBtn'); if (scb) { const p = G.pendingStrike, siloForEta = p.silo || (p.silos && p.silos[0]), eta = siloForEta ? strikeEta(p.type, siloForEta.x, bldSurfaceY(siloForEta) - siloForEta.d.h - 4, p.ap.x, p.ap.y) : null; setText(scb, '☢ CONFIRM STRIKE' + (p.silos && p.silos.length > 1 ? ' ×' + p.silos.length : '') + (eta != null ? ' · ETA ' + eta.toFixed(1) + 's' : '')); } }   // B1/B2 — confirm bar shows flight ETA and the mass-strike silo count
+  if (G.pendingStrike && G.targeting) { const scb = document.getElementById('strikeConfirmBtn'); if (scb) { const p = G.pendingStrike, siloForEta = p.silo || (p.silos && p.silos[0]), eta = siloForEta ? strikeEta(p.type, siloForEta.x, siteLaunchY(siloForEta), p.ap.x, p.ap.y) : null; setText(scb, '☢ CONFIRM STRIKE' + (p.silos && p.silos.length > 1 ? ' ×' + p.silos.length : '') + (eta != null ? ' · ETA ' + eta.toFixed(1) + 's' : '')); } }   // B1/B2 — confirm bar shows flight ETA and the mass-strike silo count
   { const gh = document.getElementById('ghint'); if (gh) gh.style.opacity = (G.time < 60 || (G.tut && G.tut.tips)) ? 1 : 0; }   // shown in the build-bar header for the first 60s of a match, or the whole time if G.tut.tips (advisor tips) is on
   if (!G.hintProd && G.time > 25) { G.hintProd = true; toast('🏭 Your factories are idle — press the pulsing PRODUCE button (top bar) to raise an army'); }   // playtest onboarding: point at PRODUCE if it's gone unused
   document.getElementById('backBtn').style.display = G.paused ? 'block' : 'none';

@@ -5848,7 +5848,7 @@ function xDrawWater(x, P, tier, L, s, T, R) {   /* water: a flash above the surf
   if (ca > .01) {   /* crown: two curved walls, a notched rim of tongues, a lit left edge and a few ribs */
     const H = R * (.95 + .12 * tier) * rise * (1 - .8 * fall), wb = R * .34, wt = R * (.5 + .55 * rise + .25 * fall) * (1 + .1 * tier), n = 9 + tier * 2, ry = -H;
     x.fillStyle = pb + ca + ')'; x.beginPath(); x.moveTo(-wb, 0); x.quadraticCurveTo(-wb * 1.1, -H * .55, -wt, ry * .86);
-    { const n2 = 6 + tier, y0 = ry * .84; for (let i = 0; i < n2; i++) { const f0 = i / n2, f1 = (i + 1) / n2, jg = sp[i % sp.length], lh = H * (.16 + .2 * jg.len) * (1 - Math.abs((f0 + f1) / 2 - .5) * .7); x.quadraticCurveTo(-wt + 2 * wt * (f0 + f1) / 2 + (jg.len - .9) * wt * .12, y0 - lh * 1.9, -wt + 2 * wt * f1, y0 + (i % 2 ? 1 : -1) * H * .03); } }
+    { const n2 = 6 + tier, y0 = ry * .84, fb = i => i <= 0 ? 0 : i >= n2 ? 1 : (i + (sp[(i * 3 + 1) % sp.length].len - .9) * .9) / n2; for (let i = 0; i < n2; i++) { const f0 = fb(i), f1 = fb(i + 1), jg = sp[(i * 2) % sp.length], lh = H * (.07 + .36 * jg.len * jg.len) * (1 - Math.abs((f0 + f1) / 2 - .5) * .7); x.quadraticCurveTo(-wt + 2 * wt * (f0 + f1) / 2 + (jg.len - .9) * wt * .12, y0 - lh * 1.9, -wt + 2 * wt * f1, y0 + (i % 2 ? 1 : -1) * H * .03); } }
     x.lineTo(wt, ry * .84); x.quadraticCurveTo(wb * 1.1, -H * .55, wb, 0); x.closePath(); x.fill();
     x.strokeStyle = pw + (ca * .85) + ')'; x.lineWidth = Math.max(.8, R * .035); x.stroke();
     x.fillStyle = pw + (ca * .55) + ')'; x.beginPath(); x.moveTo(-wb, 0); x.quadraticCurveTo(-wb * 1.1, -H * .55, -wt, ry * .86); x.lineTo(-wt * .55, ry * .8); x.quadraticCurveTo(-wb * .55, -H * .5, -wb * .3, 0); x.closePath(); x.fill();
@@ -5875,7 +5875,7 @@ function xwSplash(x, y, R, tier, seed) {   /* live droplets for a water hit: a r
   const n = Math.max(2, Math.round(([5, 10, 18, 28][tier] + R * .1) * Math.max(.4, FX_Q)));
   for (let i = 0; i < n; i++) {
     const h0 = xh(seed + i * 7919 + 21), h1 = xh(seed + i * 104729 + 22), h2 = xh(seed + i * 15485863 + 23), ap = R * (.9 + 1.9 * h1 * h1), vy0 = Math.sqrt(2 * 320 * ap), vx = (h0 - .5) * vy0 * .9 * (.4 + .6 * h2), lf = 3 * vy0 / 320;
-    xpush({ k: 'xwd', x: x + (h2 - .5) * R * .6, y: y - 1, vx: Math.max(-vy0 * .55, Math.min(vy0 * .55, vx)), vy: -vy0, g: 320, r: Math.max(1.1, R * (.04 + .045 * h2)), sea: y, life: lf, ml: lf });
+    xpush({ k: 'xwd', x: x + (h2 - .5) * R * .6, y: y - 1, vx: Math.max(-vy0 * .55, Math.min(vy0 * .55, vx)), vy: -vy0, g: 320, r: Math.max(.8, R * (.024 + .027 * h2)), sea: y, life: lf, ml: lf });
   }
 }
 function xSheet(pal, med, tier, vi, lite, kind) {   /* lazy bake + LRU: sheets are keyed, stamped with a use counter, and the oldest dropped past a pixel budget */
@@ -6007,12 +6007,13 @@ function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one fra
   const sm = P.sm, dk = P.dk, F = P.f, mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
   const SM = [sm, mix(sm, dk, .45), mix(sm, dk, .82)], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
   const xi = new Int32Array(Fw), xf = new Float32Array(Fw); for (let px = 0; px < Fw; px++) { const x = (px + .5) / Fw * W + .5, i0 = Math.min(W, x | 0); xi[px] = i0; xf[px] = x - i0; }
+  const fe = 1 - xfSmooth(frac, .4, .72);   /* the fire cools out before the smoke thins: the last third of every sheet is smoke-coloured */
   let bx0 = Fw, by0 = Fh, bx1 = -1, by1 = -1;
   for (let py = 0; py < Fh; py++) {
     const y = (py + .5) / Fh * H + .5, j0 = Math.min(H, y | 0), fy = y - j0, ro = S * j0, heightPx = ground ? Fh - py : 0, dw = ground ? Math.max(0, 1 - heightPx / gh) * (1 - xfSmooth(frac, .05, .5)) * .6 : 0;
     for (let px = 0; px < Fw; px++) {
       const q = xi[px] + ro, fx = xf[px], w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-      const dd = (d[q] * w00 + d[q + 1] * w10 + d[q + S] * w01 + d[q + S + 1] * w11), tt = (t[q] * w00 + t[q + 1] * w10 + t[q + S] * w01 + t[q + S + 1] * w11), o4 = (py * Fw + px) * 4;
+      const dd = (d[q] * w00 + d[q + 1] * w10 + d[q + S] * w01 + d[q + S + 1] * w11), tt = (t[q] * w00 + t[q + 1] * w10 + t[q + S] * w01 + t[q + S + 1] * w11) * fe, o4 = (py * Fw + px) * 4;
       let r = 0, g = 0, bl = 0, al = 0;
       if (dd > .03) {
         const ll = dl[q] * w00 + dl[q + 1] * w10 + dl[q + S] * w01 + dl[q + S + 1] * w11; let col = ll < .22 ? SM[0] : ll < .6 ? SM[1] : SM[2];

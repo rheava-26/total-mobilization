@@ -7953,7 +7953,7 @@ function deathFx(e, plan, n0) {
   for (let i = n0; i < G.parts.length; i++) { const p = G.parts[i]; if (p.k !== 'shrap' && p.k !== 'text') p.gh = 1; }   /* hide the classic death visuals (hull pieces, flash, boom), keep simulating them; shrapnel stays, it is sim */
   let live = 0; for (const p of G.parts) if (p.k === 'dfx') live++;
   const lod = live >= 10 || fxHeavy(), s = e.s, boss = !!e.boss, HX = s * 3, HY = s * 2.2, R = s * 6, kf = _KF.get(e);
-  const gy = isWater(e.x) ? seaLevelY(e.x) : groundY(e.x), pre = boss && plan !== 'am' && plan !== 'nuke' ? 1.5 : 0;
+  const gy = isWater(e.x) ? seaLevelY(e.x) : groundY(e.x), pre = boss && plan !== 'nuke' ? 1.5 : 0;
   let sx0, sy0;   /* where the shot came from */
   if (kf && kf.ox != null) { sx0 = kf.ox; sy0 = kf.oy; } else if (e.killX != null) { sx0 = e.killX; sy0 = e.killY; } else { const a = Math.random() * 6.283; sx0 = e.x + Math.cos(a) * 200; sy0 = e.y + Math.sin(a) * 200; }
   let ang = Math.atan2(e.y - sy0, e.x - sx0); if (!isFinite(ang)) ang = 0;
@@ -7963,7 +7963,13 @@ function deathFx(e, plan, n0) {
   const rnd = Math.random, piece = (o) => { const p = Object.assign({ lx: 0, ly: 0, fr: 0, cl: null, rel: 0, vx: 0, vy: 0, rot: 0, vr: 0, ox: 0, oy: 0, sx: 1, sy: 1, heat: 0, fade: 1, fall: false, grounded: false, gt: 0, dead: false, rad: s * .9, rg: 0 }, o); D.pieces.push(p); return p; };
   const evt = (t, dx, dy, p, st, kind) => D.evs.push({ t, dx, dy, p, st, kind });
   if (plan === 'am') {
-    piece({}); D.dur = boss ? 1.9 : 1.15; D.Rmax = HX * 1.6 + Math.hypot(hx, hy);
+    piece({}); D.dur = boss ? 2.6 : 1.25; D.tail = D.dur + .9; D.Rmax = HX * 1.6 + Math.hypot(hx, hy);
+    const hd = Math.hypot(hx, hy) || 1, ux = -hx / hd, uy = -hy / hd, nB = boss ? 12 : 3;   /* containment fails along the hull, starting at the hit and racing across it */
+    for (let i = 0; i < nB; i++) { const f = (i + 1) / (nB + 1), al = f * 2 * HX, jt = (rnd() - .5) * HY; evt(boss ? f * 1.4 : .1 + f * .35, hx + ux * al - uy * jt, hy + uy * al + ux * jt, boss ? Math.min(11, s * .7) : Math.min(9, s * .55), 'antimatter', 'boom'); }
+    if (boss) evt(1.5, 0, 0, 14, 'antimatter', 'boom');   /* the big one: X8 antimatter tier, blastPower('am') caps at 14 */
+    evt(0, hx, hy, s * 2, null, 'ring');
+    D.ga = []; for (let i = 0; i < 14; i++) D.ga.push({ a: i / 14 * 6.283 + (rnd() - .5) * .3, f: .6 + rnd() * .8 });
+    D.sp = []; for (let i = 0; i < (lod ? 10 : 26); i++) { const x0 = (rnd() - .5) * 2 * HX, y0 = (rnd() - .5) * 2 * HY; D.sp.push({ x0, y0, vx: (rnd() - .5) * 26, vy: -8 - rnd() * 22, d: Math.hypot(x0 - hx, y0 - hy) }); }
   } else if (plan === 'nuke') {
     piece({}); D.dur = boss ? 1.6 : 1.0; evt(0, 0, 0, s * 2.2, 'nuke', 'ring');
   } else if (plan === 'psi') {
@@ -8004,12 +8010,12 @@ function dfxStep(pt, dt) {
     if (v.kind === 'boom') { qboom(wx, wy, v.p, resolveStyleAt(v.st, wx, wy)); if (!pt.lod) smoke(wx, wy - 2, 1); }
     else if (v.kind === 'spark') { spark(wx, wy, v.p); if (!pt.lod) smoke(wx, wy, 1); }
     else if (v.kind === 'spall') { debris(wx, wy, pt.lod ? 6 : 16, pt.ang, .55); spark(wx, wy, 4); }
-    else if (v.kind === 'ring') { if (!ph) G.parts.push({ k: 'ring', x: pt.x, y: pt.y, r: 4, max: v.p * 6, life: .5 }); }
+    else if (v.kind === 'ring') { if (!ph && plan !== 'am') G.parts.push({ k: 'ring', x: pt.x, y: pt.y, r: 4, max: v.p * 6, life: .5 }); }
   }
   let alive = false;
   for (const p of pt.pieces) {
     if (p.dead) continue; alive = true;
-    if (plan === 'am') { const k = Math.min(1, t / pt.dur); p.er = pt.Rmax * (1 - (1 - k) * (1 - k)); if (t > pt.dur) p.dead = true; continue; }
+    if (plan === 'am') { const k = Math.min(1, t / pt.dur); p.er = pt.Rmax * (pt.boss ? Math.pow(k, 1.4) : 1 - (1 - k) * (1 - k)); if (t > pt.dur) p.dead = true; continue; }
     if (plan === 'nuke') { const k = t / pt.dur; p.heat = Math.min(1, t / .1); p.fade = Math.max(0, 1 - Math.max(0, k - .25) / .75); p.sx = p.sy = 1 + .25 * k; if (t > pt.dur) p.dead = true; continue; }
     if (plan === 'plasma') {
       const k = Math.max(0, Math.min(1, (t - pt.pre - .15) / 1)); p.heat = Math.min(1, t / .5) * (1 - .3 * k); p.sx = 1 + .32 * k; p.sy = 1 - .5 * k;
@@ -8035,22 +8041,33 @@ function dfxStep(pt, dt) {
       }
     } else if (p.grounded) { p.gt += dt; if (p.gt > 1.6) { p.fade = 1 - (p.gt - 1.6) / .7; if (p.fade <= 0) p.dead = true; } }
   }
+  if (pt.tail && t < pt.tail) alive = true;
   if (!alive || t > 10) pt.life = 0; else pt.life = 1;
 }
 function dfxDraw(pt, px) {
-  const A = ART[pt.art]; if (!A) return; const s = pt.s, t = pt.t, plan = pt.plan, ph = _dfxPh(), HX = s * 3, sky = ph ? .35 : 1;
+  const A = ART[pt.art]; if (!A) return; const s = pt.s, t = pt.t, plan = pt.plan, ph = _dfxPh(), dim = ph || flashRed, HX = s * 3, sky = dim ? .35 : 1;
   for (const p of pt.pieces) {
     if (p.dead || p.fade <= 0) continue;
     c.save(); c.globalAlpha = p.fade; c.translate(px + p.ox, pt.y + p.oy); c.translate(p.lx, p.ly); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(-p.lx, -p.ly);
     if (p.cl) { c.rotate(p.fr); c.beginPath(); c.rect(p.cl[0], p.cl[1], p.cl[2], p.cl[3]); c.clip(); c.rotate(-p.fr); }
-    if (plan === 'am') { const B = s * 12; c.beginPath(); c.rect(-B, -B, 2 * B, 2 * B); c.arc(pt.hx, pt.hy, Math.max(.01, p.er || 0), 0, 6.283); c.clip('evenodd'); }
+    if (plan === 'am') { const B = s * 12; c.save(); c.beginPath(); c.rect(-B, -B, 2 * B, 2 * B); c.arc(pt.hx, pt.hy, Math.max(.01, p.er || 0), 0, 6.283); c.clip('evenodd'); c.save(); c.scale(pt.fc, 1); A(c, s, -.5); c.restore(); c.restore();
+      if (p.er > 2 && !dim) { const er = p.er, bw = Math.max(3, s * .9); c.save(); c.beginPath(); c.arc(pt.hx, pt.hy, er + bw, 0, 6.283); c.arc(pt.hx, pt.hy, er, 0, 6.283, true); c.clip('evenodd'); c.save(); c.scale(pt.fc, 1); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .9 * (1 - Math.min(1, t / pt.dur) * .5); A(c, s, -.5); A(c, s, -.5); c.restore(); c.restore(); }
+      c.restore(); continue; }
     c.save(); c.scale(pt.fc, 1); A(c, s, -.5);
     if (p.heat > .03) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, p.heat * p.fade) * (plan === 'nuke' ? (ph ? .35 : 1) : .3); A(c, s, -.5); if (plan === 'nuke') A(c, s, -.5); }
     c.restore(); c.restore();
   }
   c.save(); c.globalCompositeOperation = 'lighter';
   const py0 = pt.y;
-  if (plan === 'am') { const p = pt.pieces[0]; if (p && !p.dead && p.er > 1) { const k = Math.min(1, t / pt.dur), a = (1 - k) * .9; glow(px + pt.hx, py0 + pt.hy, Math.min(p.er * 1.15, s * 7), 'rgba(176,96,255,1)', a * .55 * sky); c.globalAlpha = a; c.strokeStyle = '#c488ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(px + pt.hx, py0 + pt.hy, p.er, 0, 6.283); c.stroke(); c.globalAlpha = a * .5; c.strokeStyle = '#f2e0ff'; c.lineWidth = 1; c.beginPath(); c.arc(px + pt.hx, py0 + pt.hy, p.er * .94, 0, 6.283); c.stroke(); } }
+  if (plan === 'am') {
+    const hx = px + pt.hx, hy = py0 + pt.hy, R = pt.Rmax, p = pt.pieces[0], k = Math.min(1, t / pt.dur);
+    if (t < .35) glow(hx, hy, s * (2 + t * 12), dim ? 'rgba(176,96,255,1)' : 'rgba(236,216,255,1)', (1 - t / .35) * .8 * sky);   /* frame 1: the hit point flares white-violet */
+    if (t < .6) { const f = t / .6, rr = R * 1.3 * (1 - (1 - f) * (1 - f)); c.globalAlpha = (1 - f) * .85; c.strokeStyle = '#b070ff'; c.lineWidth = 3 * (1 - f) + 1; c.beginPath(); c.arc(hx, hy, rr, 0, 6.283); c.stroke(); }   /* violet shock ring */
+    if (t < .55 && pt.ga) { const f = t / .55; c.strokeStyle = dim ? '#c090ff' : '#efe0ff'; c.lineWidth = 1.2; for (const g of pt.ga) { const head = (.2 + 1.6 * f) * R * g.f, tail = Math.max(0, head - s * 4 * g.f); c.globalAlpha = (1 - f) * .8 * sky; c.beginPath(); c.moveTo(hx + Math.cos(g.a) * tail, hy + Math.sin(g.a) * tail); c.lineTo(hx + Math.cos(g.a) * head, hy + Math.sin(g.a) * head); c.stroke(); } }   /* gamma streaks */
+    if (p && !p.dead && p.er > 1) { c.globalAlpha = (1 - k) * .55; c.strokeStyle = '#c488ff'; c.lineWidth = 2.5; c.beginPath(); c.arc(hx, hy, p.er, 0, 6.283); c.stroke(); glow(hx, hy, Math.min(p.er * .6, s * 4), 'rgba(150,70,255,1)', (1 - k) * .22 * sky); }
+    if (pt.sp) { const tl = pt.tail - .25; for (const q of pt.sp) { if (pt.pieces[0].er < q.d) continue; const age = t - (q.d / R) * pt.dur * .6; const al = Math.max(0, 1 - Math.max(0, age) / (tl)) * .9; if (al <= .02) continue; c.globalAlpha = al * sky; c.fillStyle = dim ? '#b080ff' : '#e8d0ff'; c.fillRect(px + q.x0 + q.vx * Math.max(0, age) - .8, py0 + q.y0 + q.vy * Math.max(0, age) - .8, 1.7, 1.7); } }   /* violet sparkles where the hull was */
+    if (t < pt.tail) glow(px, py0, s * 3.4, 'rgba(160,100,255,1)', .09 * Math.min(1, (pt.tail - t) / .5) * sky);   /* faint heat haze over the empty space */
+  }
   else if (plan === 'laser') { const T = .75 + pt.pre, k = 1 - t / T; if (k > 0) { const ca = Math.cos(pt.ang), sa = Math.sin(pt.ang); c.globalAlpha = k * .9 * sky; c.strokeStyle = '#ff9a40'; c.lineWidth = 3.2; c.beginPath(); c.moveTo(px - ca * HX * 1.4, py0 - sa * HX * 1.4); c.lineTo(px + ca * HX * 1.4, py0 + sa * HX * 1.4); c.stroke(); c.globalAlpha = k * sky; c.strokeStyle = '#fff4dc'; c.lineWidth = 1.3; c.stroke(); } }
   else if (plan === 'kin') { const k = 1 - t / .3; if (k > 0) { const ca = Math.cos(pt.ang), sa = Math.sin(pt.ang); c.globalAlpha = k * .85 * sky; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(px - ca * HX * 2.4, py0 - sa * HX * 2.4); c.lineTo(px + ca * HX * 2.4, py0 + sa * HX * 2.4); c.stroke(); } }
   else if (plan === 'psi') { const k = t / .8; if (k < 1) { const r = (1 - k) * s * 5; c.globalAlpha = (1 - k * .6) * .8; c.strokeStyle = '#d8a0ff'; c.lineWidth = 2; c.beginPath(); c.arc(px, py0, r, 0, 6.283); c.stroke(); c.globalAlpha *= .5; c.beginPath(); c.arc(px, py0, r * 1.35, 0, 6.283); c.stroke(); glow(px, py0, s * 3, 'rgba(190,120,255,1)', .3 * k * sky); } }

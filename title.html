@@ -3479,7 +3479,7 @@ const ART = {
    Overlays (bars, selection and shield rings, berms, contact shadows, badges) stay live in the callers. Option "Cached Unit Art" / F9 flips SPRITES_ON; OFF is exactly the old live path.
    ===================================================================== */
 let SPRITES_ON = true;
-const SPR = { m: new Map(), meta: new Map(), bytes: 0, cap: 96e6, frame: 0, zb: 0, bs: 1, fms: 0, pn: 0, budget: 6, bakes: 0, rebakes: 0, bmps: 0, bmpHits: 0, hits: 0, live: 0, stale: 0, bakeMs: 0, logAt: 0 };
+const SPR = { m: new Map(), meta: new Map(), bytes: 0, cap: 96e6, frame: 0, zb: 0, bs: 1, fms: 0, pn: 0, budget: 6, bakes: 0, rebakes: 0, bmps: 0, bmpHits: 0, src: '', pend: [], hits: 0, live: 0, stale: 0, bakeMs: 0, logAt: 0 };
 const SPR_DT = 33, SPR_PAL = [[INK_DEF, GLASS_DEF], [ALLY_INK, ALLY_GLASS], [ENEMY_INK, ENEMY_GLASS]], SPR_SHADOW = [null, 'rgba(0,0,0,.55)', 'rgba(0,0,0,.5)'];
 function sprStat() { return '[sprites] ' + SPR.m.size + ' entries, ' + (SPR.bytes / 1048576).toFixed(1) + ' MB, bakes ' + SPR.bakes + ', repaints ' + SPR.rebakes + ', bitmaps ' + SPR.bmps + ' (stamped ' + SPR.bmpHits + '), stamps ' + SPR.hits + ', live ' + SPR.live + ', bake ms ' + SPR.bakeMs.toFixed(0); }
 function sprFrame() {   /* once per renderGame: new frame budget, zoom bucket (1.5% steps so a stamp is within 0.75% of true scale), LRU trim, periodic size log */
@@ -3514,9 +3514,14 @@ function sprPaint(e) {   /* (re)draw an entry's art onto its canvas at the entry
   INK = p[0]; GLASS = p[1]; try { ART[e.k](x, e.sq, e.a); } finally { INK = i0; GLASS = g0; }
   e.tb = e.m.anim ? (animClock / SPR_DT) | 0 : 0; const dt = performance.now() - t0; SPR.fms += dt; SPR.bakeMs += dt;
 }
-function sprBitmap(e) {   /* finished STATIC sprites become immutable ImageBitmaps (GPU textures, never read back, never demoted to CPU raster); the canvas keeps stamping until the bitmap resolves, then is released */
-  if (typeof createImageBitmap !== 'function') return;
+function sprBitmap(e) {   /* finished STATIC sprites become immutable ImageBitmaps (GPU textures, never read back, never demoted to CPU raster); the canvas keeps stamping until the bitmap resolves, then is released. SPR.src is the machine's pick from the start-of-match stamp probe: '' undecided (entries wait in SPR.pend), 'canvas' keeps them canvases, 'bitmap' converts */
+  if (typeof createImageBitmap !== 'function' || SPR.src === 'canvas') return;
+  if (SPR.src !== 'bitmap') { if (SPR.pend.length < 600) SPR.pend.push(e); return; }
   try { createImageBitmap(e.cv).then(bm => { if (e.gone) { try { bm.close(); } catch (er) {} return; } e.bm = bm; e.cv.width = e.cv.height = 0; e.cv = null; SPR.bmps++; }, () => {}); } catch (er) {}
+}
+function sprPick(src) {   /* settle the sprite source once: flush the entries that waited for the probe into bitmaps, or let them stay canvases */
+  if (SPR.src) return; SPR.src = src === 'bitmap' ? 'bitmap' : 'canvas'; const q = SPR.pend; SPR.pend = [];
+  if (SPR.src === 'bitmap') for (const e of q) if (!e.gone && e.cv && !e.bm) sprBitmap(e);
 }
 function sprMake(key, k, m, sq, pal, sh, a) {
   const bs = SPR.bs, ox = Math.ceil((m.l * sq + 4) * bs), oy = Math.ceil((m.t * sq + 4) * bs), w = ox + Math.ceil((m.r * sq + 4) * bs), h = oy + Math.ceil((m.b * sq + 4) * bs);
@@ -7458,8 +7463,9 @@ function perfProbe() {
     const pilot = blur(100), n = Math.max(100, Math.min(1000, Math.floor(1000 * 100 / Math.max(pilot * 10, 1))));
     const b = blur(n) * 1000 / n, sm = stamp(n) * 1000 / n;
     res = { blurMs: +b.toFixed(1), stampMs: +sm.toFixed(1), ratio: +(b / Math.max(sm, .05)).toFixed(1), n };
-    if (typeof createImageBitmap === 'function') createImageBitmap(sp).then(bm => { try { stampSrc(bm, 20); const bt = stampSrc(bm, n) * 1000 / n; res.bmpMs = +bt.toFixed(1); bm.close(); } catch (er) {} }, () => {});   /* the same stamp from an ImageBitmap (what the game's sprite cache stamps once baked); lands a moment later */
-  } catch (er) { res = null; }
+    if (typeof createImageBitmap === 'function') createImageBitmap(sp).then(bm => { try { stampSrc(bm, 20); const bt = stampSrc(bm, n) * 1000 / n; res.bmpMs = +bt.toFixed(1); const cs = [], bs = []; for (let r = 0; r < 3; r++) { cs.push(stampSrc(sp, n)); bs.push(stampSrc(bm, n)); } cs.sort((p, q) => p - q); bs.sort((p, q) => p - q); res.canMed = +(cs[1] * 1000 / n).toFixed(1); res.bmpMed = +(bs[1] * 1000 / n).toFixed(1); res.src = res.bmpMed <= res.canMed * .85 ? 'bitmap' : 'canvas'; bm.close(); } catch (er) {} sprPick(res.src); }, () => sprPick('canvas'));   /* the same stamp from an ImageBitmap (what the game's sprite cache stamps once baked); lands a moment later */
+  } catch (er) { res = null; sprPick('canvas'); }
+  if (!(typeof createImageBitmap === 'function')) sprPick('canvas');
   PERF_PROBE.res = res; try { const st = G && G.stats; if (res && st) { if (!st.machine) perfMachine(); if (st.machine) st.machine.probe = res; } } catch (er) {}
   return res;
 }
@@ -11638,7 +11644,7 @@ function frame(now) {
       // panel — was running full-rate at 60Hz. Throttled to ~30Hz (imperceptible on text readouts/progress bars) —
       // still every other frame, so nothing reads as stale; only the DOM-write rate drops. dt here is REAL time
       // (frame()'s own dt, not the scaled sim dt), so the throttle rate is independent of game speed.
-      hudAcc += dt; if (hudAcc >= 1 / 30) { hudAcc = 0; syncHUD(); }
+      hudAcc += dt; if (hudAcc >= 1 / 10) { hudAcc = 0; syncHUD(); }
     }
     if (mode !== 'game') drawVignette();
     if (toastT > 0) toastT -= dt;
@@ -12066,7 +12072,7 @@ function aarPerfHTML() {
   const fr = log.filter(r => r.frame > 0); let avg = 0, wst = 0, over = 0; for (const r of fr) { avg += r.frame; wst = Math.max(wst, r.worst); if (r.frame > PERF_BUDGET_MS) over++; } avg = fr.length ? avg / fr.length : 0;
   const hz = PERF_HZ || (log[log.length - 1].hz); let mach = (navigator.hardwareConcurrency || '?') + ' cores · pixel ratio ' + (window.devicePixelRatio || 1) + ' · viewport ' + innerWidth + '×' + innerHeight + ' · ' + (hz ? 'about ' + hz + ' Hz display' : 'refresh rate unknown') + ' · ' + esc(aarPerfUA());
   const mc = perfMachine(); mach += ' · GPU: ' + esc(mc.gpu) + (mc.soft ? ' <span style="color:#ff8a5a">— hardware acceleration is OFF</span>' : '') + (mc.mem ? ' · ' + mc.mem + ' GB memory' : '');
-  const pr = mc.probe; if (pr) mach += '<br>Raster probe: 1,000 blurred shapes ' + pr.blurMs.toFixed(0) + ' ms, 1,000 stamps ' + pr.stampMs.toFixed(0) + ' ms (' + pr.ratio.toFixed(1) + '× faster stamped)' + (pr.bmpMs != null ? ', 1,000 bitmap stamps ' + pr.bmpMs.toFixed(0) + ' ms' : ''); else mach += '<br>Raster probe: not run this match';
+  const pr = mc.probe; if (pr) mach += '<br>Raster probe: 1,000 blurred shapes ' + pr.blurMs.toFixed(0) + ' ms, 1,000 stamps ' + pr.stampMs.toFixed(0) + ' ms (' + pr.ratio.toFixed(1) + '× faster stamped)' + (pr.bmpMs != null ? ', 1,000 bitmap stamps ' + pr.bmpMs.toFixed(0) + ' ms' : '') + ', sprites stamped from ' + (SPR.src || 'canvas'); else mach += '<br>Raster probe: not run this match';
   const sum = fr.length ? 'Average frame ' + avg.toFixed(1) + ' ms (' + (1000 / avg).toFixed(0) + ' fps). Worst single frame ' + wst.toFixed(0) + ' ms. ' + Math.round(over / fr.length * 100) + '% of the match ran slower than 60 fps. Hardware acceleration: ' + (perfMachine().soft ? 'OFF' : 'on') + '.' : 'No rendered frames were timed this match; only simulation cost was recorded.';
   const f1 = v => (+v).toFixed(1), tr = a => '<tr>' + a.map((x, i) => (i ? '<td class="v">' : '<td>') + esc(x) + '</td>').join('') + '</tr>';
   let h = '<style>.aar-perf p{margin:4px 0;font:12px Consolas,monospace;color:#9fb6d4}.aar-perf table{width:100%;border-collapse:collapse;margin:6px 0 8px}.aar-perf td,.aar-perf th{padding:3px 8px;border-bottom:1px dashed rgba(150,190,240,.15);font:12px Consolas,monospace;text-align:right;color:#d8ecff}.aar-perf th{color:#7fa8d8;font-weight:600}.aar-perf td:first-child,.aar-perf th:first-child{text-align:left}.aar-perf .pimgs{display:flex;gap:6px;margin-bottom:14px}.aar-perf figure{flex:1;margin:0;min-width:0}.aar-perf figure img{width:100%;max-width:100%;display:block;border-radius:5px;border:1px solid #1a2c46}.aar-perf figcaption{font:10px Consolas,monospace;color:#9fb6d4;text-align:center;margin-top:3px}.aar-perf img.pchart{width:100%;max-width:100%;display:block;border-radius:6px;border:1px solid #1a2c46}</style><div class="aar-perf">';
@@ -12570,14 +12576,17 @@ function syncHUD() {
 // getBoundingClientRect reads at ~30fps, same cadence as the rest of syncHUD) — recomputed every tick rather
 // than only on resize because the topbar's OWN height changes as its content changes (e.g. TURN MODE's step
 // buttons appearing/disappearing), not just the viewport size.
+let _lhcDirty = true, _lhcRO = null;   /* the chrome only re-measures when the topbar, subbar or ready panel actually resized; every other tick costs nothing (no forced layout, no style write) */
 function layoutHudChrome() {
+  if (!_lhcRO && typeof ResizeObserver === 'function') { try { _lhcRO = new ResizeObserver(() => { _lhcDirty = true; }); for (const q of ['.topbar', '#subbar', '#tutReady']) { const el = document.querySelector(q); if (el) _lhcRO.observe(el); } addEventListener('resize', () => { _lhcDirty = true; }); } catch (er) { _lhcRO = null; } }
+  if (_lhcRO) { const r0 = document.getElementById('tutReady'); if (r0 && !r0._ro) { r0._ro = 1; _lhcRO.observe(r0); } if (!_lhcDirty) return; } _lhcDirty = false;
   const tb = document.querySelector('.topbar'); if (!tb) return;
   const tRect = tb.getBoundingClientRect();
   let bottom = tRect.bottom;
   const sb = document.getElementById('subbar');
-  if (sb) { sb.style.top = Math.round(tRect.bottom + 2) + 'px'; const sRect = sb.getBoundingClientRect(); if (sRect.bottom > bottom) bottom = sRect.bottom; }
+  if (sb) { const v = Math.round(tRect.bottom + 2) + 'px'; if (sb._top !== v) { sb._top = v; sb.style.top = v; } const sRect = sb.getBoundingClientRect(); if (sRect.bottom > bottom) bottom = sRect.bottom; }
   const rp = document.getElementById('tutReady');
-  if (rp) rp.style.top = Math.round(bottom + 8) + 'px';
+  if (rp) { const v = Math.round(bottom + 8) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } }
 }
 
 // tooltips

@@ -1256,7 +1256,7 @@ const SFX = {
     if (w === 'shell') return sfxPlay('heavy', x, y); if (w === 'rotary') return sfxPlay('auto', x, y); return sfxPlay('small', x, y); },
   shoot(x, y) { return sfxPlay('small', x, y); }, auto(x, y) { return sfxPlay('auto', x, y); }, heavy(x, y) { return sfxPlay('heavy', x, y); },
   launch(x, y) { return sfxPlay('launch', x, y); },
-  boom(x, y, p) { return sfxPlay(x == null ? 'boomB' : _boomName(p), x, y); },
+  boom(x, y, p) { return x == null ? sfxPlay('boomM', null, null, .55) : sfxPlay(_boomName(p), x, y); },
   click() { return sfxPlay('click'); }, build(x, y) { return sfxPlay('build', x, y); }, research() { return sfxPlay('research'); },
   split(x, y) { return sfxPlay('split', x, y); }, rip(x, y) { return sfxPlay('rip', x, y); }, charge(x, y) { return sfxPlay('charge', x, y); },
   rumble(x, y) { return sfxPlay('rumble', x, y); }, whum() { return sfxPlay('whum'); },
@@ -6408,7 +6408,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
 const BOSS_REINFORCE_T = 28;
 function reinforceBoss(e) {
   banner('⚠ THE ' + (e.bossName || 'SUPERWEAPON') + ' IS ENTRENCHING', 'Reinforcements inbound — kill it fast', 4);
-  shake(11); SFX.boom();
+  shake(11); SFX.boom(e.x, e.y, 40);
   if (e.ground) {   // LAND LEVIATHAN — an armor column rallies around the crawler
     const n = 5;
     for (let i = 0; i < n && G.enemies.length < 222; i++) {
@@ -6627,7 +6627,7 @@ function detonateEmpBurst(e) {
   boom(e.x, e.y, 12, 'emp');   // EMP family — the crackling violet arcs; the blackout-radius flash/ring below is a separate, much bigger bespoke effect representing the field itself, not the detonation
   G.parts.push({ k: 'flash', x: e.x, y: e.y, r: 220, life: .5, bloom: true });
   G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: r, life: .8 });
-  shake(13); if (SFX.boom) SFX.boom(); if (SFX.split) SFX.split();
+  shake(13); if (SFX.boom) SFX.boom(e.x, e.y, 30); if (SFX.split) SFX.split(e.x, e.y);
   toast('⚡ EMP — DEFENSE GRID DEGRADED at ' + Math.round(e.x));
   G.empFlash = Math.max(G.empFlash || 0, 1);   // v4.0.1 — a brief violet screen tint on detonation (decays in updateGame, rendered in renderGame alongside nukeFlash/hitFlash)
   const salvos = 1 + ((G.counterBias && G.counterBias.extraSalvos) || 0);   // v4.0.1 — THE FLEET ADAPTS: a heavily missile-AA player gets MORE micromissile carriers per zone, not a scarier single one — see counterBias('aa')

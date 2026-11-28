@@ -3278,16 +3278,16 @@ const ART = {
    Overlays (bars, selection and shield rings, berms, contact shadows, badges) stay live in the callers. Option "Cached Unit Art" / F9 flips SPRITES_ON; OFF is exactly the old live path.
    ===================================================================== */
 let SPRITES_ON = true;
-const SPR = { m: new Map(), meta: new Map(), bytes: 0, cap: 96e6, frame: 0, zb: 0, bs: 1, fms: 0, pn: 0, budget: 6, bakes: 0, rebakes: 0, hits: 0, live: 0, stale: 0, bakeMs: 0, logAt: 0 };
+const SPR = { m: new Map(), meta: new Map(), bytes: 0, cap: 96e6, frame: 0, zb: 0, bs: 1, fms: 0, pn: 0, budget: 6, bakes: 0, rebakes: 0, bmps: 0, bmpHits: 0, hits: 0, live: 0, stale: 0, bakeMs: 0, logAt: 0 };
 const SPR_DT = 33, SPR_PAL = [[INK_DEF, GLASS_DEF], [ALLY_INK, ALLY_GLASS], [ENEMY_INK, ENEMY_GLASS]], SPR_SHADOW = [null, 'rgba(0,0,0,.55)', 'rgba(0,0,0,.5)'];
-function sprStat() { return '[sprites] ' + SPR.m.size + ' entries, ' + (SPR.bytes / 1048576).toFixed(1) + ' MB, bakes ' + SPR.bakes + ', repaints ' + SPR.rebakes + ', stamps ' + SPR.hits + ', live ' + SPR.live + ', bake ms ' + SPR.bakeMs.toFixed(0); }
+function sprStat() { return '[sprites] ' + SPR.m.size + ' entries, ' + (SPR.bytes / 1048576).toFixed(1) + ' MB, bakes ' + SPR.bakes + ', repaints ' + SPR.rebakes + ', bitmaps ' + SPR.bmps + ' (stamped ' + SPR.bmpHits + '), stamps ' + SPR.hits + ', live ' + SPR.live + ', bake ms ' + SPR.bakeMs.toFixed(0); }
 function sprFrame() {   /* once per renderGame: new frame budget, zoom bucket (1.5% steps so a stamp is within 0.75% of true scale), LRU trim, periodic size log */
   SPR.frame++; SPR.fms = 0; SPR.pn = 0; SPR.zb = Math.round(Math.log(cam.z || 1) / 0.0148886); SPR.bs = Math.exp(SPR.zb * 0.0148886);
   if (SPR.bytes > SPR.cap) sprTrim(); if (SPR.bakes - SPR.logAt >= 300) { SPR.logAt = SPR.bakes; console.log(sprStat()); }
 }
 function sprTrim() {   /* least-recently-stamped entries go first until the cache is back under 70% of its cap */
   const all = [...SPR.m.entries()].sort((p, q) => p[1].last - q[1].last), goal = SPR.cap * .7;
-  for (const [key, e] of all) { if (SPR.bytes <= goal || e.last === SPR.frame) break; SPR.m.delete(key); SPR.bytes -= e.bytes; if (e.cv) e.cv.width = e.cv.height = 0; }
+  for (const [key, e] of all) { if (SPR.bytes <= goal || e.last === SPR.frame) break; SPR.m.delete(key); SPR.bytes -= e.bytes; e.gone = true; if (e.cv) e.cv.width = e.cv.height = 0; if (e.bm) { try { e.bm.close(); } catch (er) {} e.bm = null; } }
 }
 function sprMeta(k) {   /* one-time probe of ART[k] at size 8 with the unit shadow on: aimed? animated? how far does it reach? */
   const m = { ok: false, aimed: false, anim: false, l: 0, r: 0, t: 0, b: 0 }; SPR.meta.set(k, m); const fn = ART[k]; if (!fn) return m;
@@ -3313,11 +3313,15 @@ function sprPaint(e) {   /* (re)draw an entry's art onto its canvas at the entry
   INK = p[0]; GLASS = p[1]; try { ART[e.k](x, e.sq, e.a); } finally { INK = i0; GLASS = g0; }
   e.tb = e.m.anim ? (animClock / SPR_DT) | 0 : 0; const dt = performance.now() - t0; SPR.fms += dt; SPR.bakeMs += dt;
 }
+function sprBitmap(e) {   /* finished STATIC sprites become immutable ImageBitmaps (GPU textures, never read back, never demoted to CPU raster); the canvas keeps stamping until the bitmap resolves, then is released */
+  if (typeof createImageBitmap !== 'function') return;
+  try { createImageBitmap(e.cv).then(bm => { if (e.gone) { try { bm.close(); } catch (er) {} return; } e.bm = bm; e.cv.width = e.cv.height = 0; e.cv = null; SPR.bmps++; }, () => {}); } catch (er) {}
+}
 function sprMake(key, k, m, sq, pal, sh, a) {
   const bs = SPR.bs, ox = Math.ceil((m.l * sq + 4) * bs), oy = Math.ceil((m.t * sq + 4) * bs), w = ox + Math.ceil((m.r * sq + 4) * bs), h = oy + Math.ceil((m.b * sq + 4) * bs);
   if (!(w > 0 && h > 0) || w > 700 || h > 700) { const dead = { dead: true, last: SPR.frame, bytes: 0 }; SPR.m.set(key, dead); return dead; }   /* too big to be worth baking at this zoom: stays live */
   const e = { cv: document.createElement('canvas'), k, sq, pal, sh, a, m, ox, oy, w, h, bs, x0: -ox / bs, y0: -oy / bs, dw: w / bs, dh: h / bs, tb: -1, last: SPR.frame, bytes: w * h * 4, dead: false };
-  e.cv.width = w; e.cv.height = h; SPR.bytes += e.bytes; SPR.m.set(key, e); sprPaint(e); SPR.bakes++; return e;
+  e.cv.width = w; e.cv.height = h; SPR.bytes += e.bytes; SPR.m.set(key, e); sprPaint(e); SPR.bakes++; if (!m.anim) sprBitmap(e); return e;
 }
 /* cachedArt(k, s, a, pal, sh): stamp ART[k] at the current transform origin. pal 0/1/2 = player/ally/enemy ink, sh 0/1/2 = no shadow / player shadow / enemy shadow. Returns false if the caller must draw it live (budget, probe backlog, oversize). Caller has already applied c.scale(facing, 1) and has no shadow active. */
 function cachedArt(k, s, a, pal, sh) {
@@ -3333,7 +3337,7 @@ function cachedArt(k, s, a, pal, sh) {
   if (m.anim) { const tb = (animClock / SPR_DT) | 0; if (e.tb !== tb) { if (SPR.fms <= SPR.budget) { sprPaint(e); SPR.rebakes++; } else SPR.stale++; } }
   let dx = 0, dy = 0; const mt = c.getTransform();   /* snap the stamp to whole device pixels so the baked edges stay crisp instead of being bilinear-smeared at fractional positions */
   if (mt.b === 0 && mt.c === 0 && mt.a !== 0 && mt.d !== 0) { dx = (Math.round(mt.e) - mt.e) / mt.a; dy = (Math.round(mt.f) - mt.f) / mt.d; }
-  c.drawImage(e.cv, e.x0 + dx, e.y0 + dy, e.dw, e.dh); SPR.hits++; return true;
+  if (e.bm) { c.drawImage(e.bm, e.x0 + dx, e.y0 + dy, e.dw, e.dh); SPR.bmpHits++; } else c.drawImage(e.cv, e.x0 + dx, e.y0 + dy, e.dw, e.dh); SPR.hits++; return true;
 }
 
 /* =====================================================================
@@ -4098,7 +4102,7 @@ function unitReqUnmet(d, grp) { grp = grp || d.grp || 1;
   return null;
 }
 function unitCost(d) {
-  const n = facsFor(d.domain).length, disc = Math.max(.22, 1 - .09 * Math.max(0, n - 1)), b = bmod();
+  const n = (d.facKey ? facsForUnit(d) : facsFor(d.domain)).length, disc = Math.max(.22, 1 - .09 * Math.max(0, n - 1)), b = bmod();
   let cm = 1 - (G.mult.cost || 0) - (b.cost || 0);
   if (d.domain === 'ground') cm -= b.costGround || 0; else if (d.domain === 'air') cm -= b.costAir || 0; else if (d.domain === 'naval') cm -= b.costNaval || 0; else if (d.domain === 'space') cm -= b.costSpace || 0;
   if (d.drone) cm -= b.costDrone || 0; if (d.mech) cm -= b.costMech || 0; if (d.elec) cm -= b.costElec || 0; if (d.bio) cm -= b.costBio || 0; if (d.clone) cm -= b.costClone || 0;
@@ -6941,11 +6945,12 @@ function perfProbe() {
     const x = oc.getContext('2d'), sp = document.createElement('canvas'); sp.width = sp.height = 24; const sx = sp.getContext('2d'); sx.fillStyle = '#5dff8d'; sx.beginPath(); sx.moveTo(12, 1); sx.lineTo(22, 20); sx.lineTo(2, 20); sx.closePath(); sx.fill(); sx.strokeStyle = '#fff'; sx.stroke();
     const flush = () => x.getImageData(0, 0, 1, 1);
     const blur = n => { const t = performance.now(); x.save(); x.shadowBlur = 2.4; x.shadowColor = '#5dff8d'; x.fillStyle = '#2a8'; for (let i = 0; i < n; i++) { const px = (i * 97) % (w - 24) + 6, py = (i * 53) % (h - 24) + 6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 14, py + 4); x.lineTo(px + 6, py + 14); x.closePath(); x.fill(); } x.restore(); flush(); return performance.now() - t; };
-    const stamp = n => { const t = performance.now(); for (let i = 0; i < n; i++) x.drawImage(sp, (i * 97) % (w - 24), (i * 53) % (h - 24)); flush(); return performance.now() - t; };
+    const stampSrc = (src, n) => { const t = performance.now(); for (let i = 0; i < n; i++) x.drawImage(src, (i * 97) % (w - 24), (i * 53) % (h - 24)); flush(); return performance.now() - t; }, stamp = n => stampSrc(sp, n);
     blur(20); stamp(20); x.clearRect(0, 0, w, h);   /* warm-up */
     const pilot = blur(100), n = Math.max(100, Math.min(1000, Math.floor(1000 * 100 / Math.max(pilot * 10, 1))));
     const b = blur(n) * 1000 / n, sm = stamp(n) * 1000 / n;
     res = { blurMs: +b.toFixed(1), stampMs: +sm.toFixed(1), ratio: +(b / Math.max(sm, .05)).toFixed(1), n };
+    if (typeof createImageBitmap === 'function') createImageBitmap(sp).then(bm => { try { stampSrc(bm, 20); const bt = stampSrc(bm, n) * 1000 / n; res.bmpMs = +bt.toFixed(1); bm.close(); } catch (er) {} }, () => {});   /* the same stamp from an ImageBitmap (what the game's sprite cache stamps once baked); lands a moment later */
   } catch (er) { res = null; }
   PERF_PROBE.res = res; try { const st = G && G.stats; if (res && st) { if (!st.machine) perfMachine(); if (st.machine) st.machine.probe = res; } } catch (er) {}
   return res;
@@ -11470,7 +11475,7 @@ function aarPerfHTML() {
   const fr = log.filter(r => r.frame > 0); let avg = 0, wst = 0, over = 0; for (const r of fr) { avg += r.frame; wst = Math.max(wst, r.worst); if (r.frame > PERF_BUDGET_MS) over++; } avg = fr.length ? avg / fr.length : 0;
   const hz = PERF_HZ || (log[log.length - 1].hz); let mach = (navigator.hardwareConcurrency || '?') + ' cores · pixel ratio ' + (window.devicePixelRatio || 1) + ' · viewport ' + innerWidth + '×' + innerHeight + ' · ' + (hz ? 'about ' + hz + ' Hz display' : 'refresh rate unknown') + ' · ' + esc(aarPerfUA());
   const mc = perfMachine(); mach += ' · GPU: ' + esc(mc.gpu) + (mc.soft ? ' <span style="color:#ff8a5a">— hardware acceleration is OFF</span>' : '') + (mc.mem ? ' · ' + mc.mem + ' GB memory' : '');
-  const pr = mc.probe; if (pr) mach += '<br>Raster probe: 1,000 blurred shapes ' + pr.blurMs.toFixed(0) + ' ms, 1,000 stamps ' + pr.stampMs.toFixed(0) + ' ms (' + pr.ratio.toFixed(1) + '× faster stamped)'; else mach += '<br>Raster probe: not run this match';
+  const pr = mc.probe; if (pr) mach += '<br>Raster probe: 1,000 blurred shapes ' + pr.blurMs.toFixed(0) + ' ms, 1,000 stamps ' + pr.stampMs.toFixed(0) + ' ms (' + pr.ratio.toFixed(1) + '× faster stamped)' + (pr.bmpMs != null ? ', 1,000 bitmap stamps ' + pr.bmpMs.toFixed(0) + ' ms' : ''); else mach += '<br>Raster probe: not run this match';
   const sum = fr.length ? 'Average frame ' + avg.toFixed(1) + ' ms (' + (1000 / avg).toFixed(0) + ' fps). Worst single frame ' + wst.toFixed(0) + ' ms. ' + Math.round(over / fr.length * 100) + '% of the match ran slower than 60 fps. Hardware acceleration: ' + (perfMachine().soft ? 'OFF' : 'on') + '.' : 'No rendered frames were timed this match; only simulation cost was recorded.';
   const f1 = v => (+v).toFixed(1), tr = a => '<tr>' + a.map((x, i) => (i ? '<td class="v">' : '<td>') + esc(x) + '</td>').join('') + '</tr>';
   let h = '<style>.aar-perf p{margin:4px 0;font:12px Consolas,monospace;color:#9fb6d4}.aar-perf table{width:100%;border-collapse:collapse;margin:6px 0 8px}.aar-perf td,.aar-perf th{padding:3px 8px;border-bottom:1px dashed rgba(150,190,240,.15);font:12px Consolas,monospace;text-align:right;color:#d8ecff}.aar-perf th{color:#7fa8d8;font-weight:600}.aar-perf td:first-child,.aar-perf th:first-child{text-align:left}.aar-perf .pimgs{display:flex;gap:6px;margin-bottom:14px}.aar-perf figure{flex:1;margin:0;min-width:0}.aar-perf figure img{width:100%;max-width:100%;display:block;border-radius:5px;border:1px solid #1a2c46}.aar-perf figcaption{font:10px Consolas,monospace;color:#9fb6d4;text-align:center;margin-top:3px}.aar-perf img.pchart{width:100%;max-width:100%;display:block;border-radius:6px;border:1px solid #1a2c46}</style><div class="aar-perf">';

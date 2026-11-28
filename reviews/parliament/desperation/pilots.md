@@ -2,7 +2,7 @@
 
 ## 1. Opening
 
-Mr. President, I flew the old swarm wars. I watched four thousand drones turn into confetti because one little jammer sat at the edge of range and sang the wrong song. Nobody flinched, because nobody was home. A drone with no one behind it is a bullet with opinions. You said you cannot print seven billion drones without anyone able to pilot them. You are right. So make that the choice. Either you train people, or you trust your machines, and the enemy gets to attack whichever one you picked. I will keep it to one button. Build the academy. Pick the doctrine. Never touch a pilot by hand.
+President, I flew the old swarm wars. I watched four thousand drones turn into confetti because one little jammer sat at the edge of range and sang the wrong song. Nobody flinched, because nobody was home. A drone with no one behind it is a bullet with opinions. You said you cannot print seven billion drones without anyone able to pilot them. You are right. So make that the choice. Either you train people, or you trust your machines, and the enemy gets to attack whichever one you picked. I will keep it to one button. Build the academy. Pick the doctrine. Never touch a pilot by hand.
 
 ## 2. How drones work today, with evidence
 

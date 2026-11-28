@@ -2,7 +2,7 @@
 
 ## Opening
 
-I have read every civil-defence plan the Cold War produced. Mr. President, here is the honest truth about them. A planet is hard to hurt and easy to wreck. Most of what you want to do to the Autofleet will not work. A few things will, and they are all ugly. A reactor does not explode like a bomb. A dam does not stop a spacecraft. But a flooded plain, a smoke-dark sky and a burning refinery are real, and they cost a nation its farmland, its cities and its sanity. I will tell you what each one truly does. Anything beyond science I mark SCI-FI. You will pay in land and in people.
+I have read every civil-defence plan the Cold War produced. President, here is the honest truth about them. A planet is hard to hurt and easy to wreck. Most of what you want to do to the Autofleet will not work. A few things will, and they are all ugly. A reactor does not explode like a bomb. A dam does not stop a spacecraft. But a flooded plain, a smoke-dark sky and a burning refinery are real, and they cost a nation its farmland, its cities and its sanity. I will tell you what each one truly does. Anything beyond science I mark SCI-FI. You will pay in land and in people.
 
 ## The ladder
 
@@ -168,4 +168,4 @@ Reactor Overload, Dam Breach, Refinery Inferno, EMP and Salted Earth are real, s
 
 ## Hot take
 
-The best desperate measure is the cheapest and most boring one: the Demolition Charge under every city. It is real, small, and fits the One-Button Law, because it fires on its own at the moment of capture. It turns every lost city into a trap and tells the Autofleet "you may take it, but not keep it." It scares the enemy more than any fantasy superweapon, and it costs only what the President already said he wants to charge for: the planet itself. The glamorous gambits are theatre. This one wins wars.
+The best desperate measure is the cheapest and most boring one: the Demolition Charge under every city. It is real, small, and fits the One-Button Law, because it fires on its own at the moment of capture. It turns every lost city into a trap and tells the Autofleet "you may take it, but not keep it." It scares the enemy more than any fantasy superweapon, and it costs only what the President already chose to charge for: the planet itself. The glamorous gambits are theatre. This one wins wars.

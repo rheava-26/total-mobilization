@@ -1266,7 +1266,7 @@ const SFX = {
     if (w === 'rail' || w === 'rod') { Math.random(); return sfxPlay('rail', x, y, w === 'rod' ? 1 : .9); }
     if (w === 'missile' || w === 'rocket' || w === 'bomb' || w === 'microrkt') return sfxPlay('missile', x, y, w === 'microrkt' ? .5 : .8);
     if (w === 'shell') return sfxPlay('heavy', x, y); if (w === 'rotary') return sfxPlay('auto', x, y); return sfxPlay('small', x, y); },
-  shoot(x, y) { return sfxPlay('small', x, y); }, auto(x, y) { return sfxPlay('auto', x, y); }, heavy(x, y) { return sfxPlay('heavy', x, y); },
+  shoot(x, y) { const t = performance.now(); if (t - lastShot >= 45) { lastShot = t; Math.random(); } /* the old rate-limited blip's one draw, so seeded runs stay in step */ return sfxPlay('small', x, y); }, auto(x, y) { return sfxPlay('auto', x, y); }, heavy(x, y) { return sfxPlay('heavy', x, y); },
   launch(x, y) { return sfxPlay('launch', x, y); },
   boom(x, y, p) { return x == null ? sfxPlay('boomM', null, null, .55) : sfxPlay(_boomName(p), x, y); },
   click() { return sfxPlay('click'); }, build(x, y) { return sfxPlay('build', x, y); }, research() { return sfxPlay('research'); },
@@ -6209,7 +6209,7 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
   if (p >= 10) shake(Math.min(8, p * .4) * (fam.shock != null ? fam.shock : 1));
   if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(x, y, p); else if (p >= 3 && Math.random() < .3) SFX.play('thud', x, y, .7); }
   else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(x, y); else if (p >= 3 && Math.random() < .3) SFX.play('rip', x, y, .6); }
-  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) SFX.play('ping', x, y, .5); }
+  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) { Math.random(); /* the old pitch draw */ SFX.play('ping', x, y, .5); } }
 }
 function xWarm() {   /* idle-time prebake of the common sheets so the first big blast does not hitch */
   if (!XF.warm) { XF.warm = 1; for (const w of [['he','g',1],['he','g',2],['he','a',1],['he','a',2],['he','g',0],['he','a',0],['he','g',3],['he','a',3],['nuke','g',3],['he','h',2],['he','w',1],['he','w',2],['kinetic','g',2],['cluster','a',1],['he','g',1,1],['he','a',2,1],['he','g',2,1],['he','g',3,1],['he','g',1,2],['he','g',2,2],['he','a',2,2]]) xfQueue(w[0], w[1], w[2], w[3] || 0, false); }
@@ -6256,7 +6256,7 @@ function boomClassic(x, y, p, style) {   // THE universal explosion — style (d
   if (p >= 10) shake(Math.min(8, p * .4) * (fam.shock != null ? fam.shock : 1));
   if (fam.sfx === 'boom') { if (p >= 5 && Math.random() < .7) SFX.boom(x, y, p); else if (p >= 3 && Math.random() < .3) SFX.play('thud', x, y, .7); }
   else if (fam.sfx === 'split') { if (p >= 5 && Math.random() < .6) SFX.split(x, y); else if (p >= 3 && Math.random() < .3) SFX.play('rip', x, y, .6); }
-  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) SFX.play('ping', x, y, .5); }
+  else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) { Math.random(); /* the old pitch draw */ SFX.play('ping', x, y, .5); } }
 }
 function spark(x, y, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = 30 + Math.random() * 50; G.parts.push({ k: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 1.2, life: .22 }); } }
 function smoke(x, y, n, col) { const _fxL = fullFx ? 1.8 * _fxLife : 1; for (let i = 0; i < n; i++) G.parts.push({ k: 'smoke', x: x + (Math.random() - .5) * 4, y, vx: (Math.random() - .5) * 10, vy: -14 - Math.random() * 14, r: 1.6 + Math.random() * 2, life: (.9 + Math.random() * .9) * _fxL, col }); }   // Full Effects lets it linger ~1.8x longer. `col` (optional) tints the puff — omitted at every pre-existing call site, so the default grey look never changes

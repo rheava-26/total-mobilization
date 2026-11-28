@@ -664,6 +664,8 @@
   <div class="row"><label>UI Scale</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="uiScale" min="60" max="140" value="100"><span class="v" id="uiScaleV">100%</span></div></div>
   <div class="row"><label>Star Density</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="starDen" min="40" max="240" value="150"><span class="v" id="starDenV">150</span></div></div>
   <div class="row"><label>Sound Effects Volume <span style="opacity:.55;font-size:10px">— game sounds follow the camera: you hear what you are looking at</span></label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="sfxVol" min="0" max="100" value="100"><span class="v" id="sfxVolV">100%</span></div></div>
+  <div class="row"><label>Sound Effects <span style="opacity:.55;font-size:10px">— recorded field sounds, or the built-in synthesized set. Credits are in audio/CREDITS.md</span></label><button class="pill" id="sndModeBtn">SOUND: RECORDED</button></div>
+  <div class="row" style="flex-wrap:wrap"><label>Sound Test <span style="opacity:.55;font-size:10px">— each press plays the next variant at the camera centre</span></label><div id="sndTest" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"></div></div>
   <div class="row"><label>Music Volume</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="musVol" min="0" max="100" value="55"><span class="v" id="musVolV">55%</span></div></div>
   <div class="row"><label>Edge Scroll</label><div class="toggle on" id="tEdge"><div class="knob"></div></div></div>
   <div class="row"><label>Adaptive Effects <span style="opacity:.55;font-size:10px">— Effects quality scales down when frames run long and back up when they recover. Off pins it at full</span></label><div class="toggle on" id="tFxAuto"><div class="knob"></div></div></div>
@@ -794,6 +796,7 @@
     <b>THE FLEET FLAGSHIP.</b> A whole battle group anchored in high orbit, not a lone hull — bombarders, frigate pickets, shield carriers and a satellite screen ride with it. A shield absorbs hits until it goes quiet, then rebuilds fast, and a periodic antimatter flak burst clears the sky in front of it. Only space-reaching weapons (railguns, satellites, orbital guns, or a strategic strike) can touch it, and killing it takes a full quarter off the fleet meter.<br>
     <b>WITHDRAWAL TO ORBIT.</b> If the fleet's ground assault is getting wrecked, it calls the landing off — surviving beachhead troops LIFT OFF back to orbit (nothing is lost, they simply rejoin the fleet) and it leans on bombardment instead for a while, then commits ground forces again once it reads an opening.<br>
     Destroy the fleet and the survivors lift off. Kill what you can before they clear the sky.</p></details>
+  <details class="helpsec"><summary>⑨ CREDITS</summary><p>Weapon, explosion and impact sounds are real recordings under public-domain, CC0 and CC-BY licences. Titles, authors and sources are listed in <b>audio/CREDITS.md</b>.</p></details>
   <div class="actions"><button class="pill primary" onclick="closeModal('helpModal')">UNDERSTOOD</button></div>
 </div></div>
 
@@ -1143,7 +1146,7 @@ const SFX_STAT = { played: 0, aggregated: 0, culled: 0, stolen: 0, dropped: 0, p
 let _ar = 0x9e3779b9;
 function arnd() { _ar ^= _ar << 13; _ar ^= _ar >>> 17; _ar ^= _ar << 5; _ar >>>= 0; return _ar / 4294967296; }
 function sfxMaster() { if (mvol) mvol.gain.value = .92 * (sfxVol / 100); }
-function initAudio() { if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); mvol = actx.createGain(); sfxMaster(); mvol.connect(actx.destination); sfxComp = actx.createDynamicsCompressor(); sfxComp.threshold.value = -16; sfxComp.knee.value = 10; sfxComp.ratio.value = 5; sfxComp.attack.value = .004; sfxComp.release.value = .16; sfxIn = actx.createGain(); sfxIn.gain.value = 1; sfxIn.connect(sfxComp); sfxComp.connect(mvol); if (SFX_STAT.ready) sfxStartBed(); } catch (e) {} }
+function initAudio() { if (actx) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); mvol = actx.createGain(); sfxMaster(); mvol.connect(actx.destination); sfxComp = actx.createDynamicsCompressor(); sfxComp.threshold.value = -16; sfxComp.knee.value = 10; sfxComp.ratio.value = 5; sfxComp.attack.value = .004; sfxComp.release.value = .16; sfxIn = actx.createGain(); sfxIn.gain.value = 1; sfxIn.connect(sfxComp); sfxComp.connect(mvol); if (SFX_STAT.ready) sfxStartBed(); sfxLoadRec(); } catch (e) {} }
 /* legacy oscillator blip, kept so any caller still compiles; routed onto the SFX bus */
 function blip(f, dur, type, v) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, actx.currentTime); g.gain.setValueAtTime(v || .3, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0008, actx.currentTime + dur); o.connect(g); g.connect(sfxIn); o.start(); o.stop(actx.currentTime + dur); }
 /* legacy noise burst: ONE cached white-noise buffer, re-used with a random start offset (no per-call createBuffer) */
@@ -1192,6 +1195,7 @@ _def('build', .5, 1, 3, .85, 1, 3, h => { h.tone('sine', h.j(300, .04), 300, 0, 
 _def('research', 1, 1, 2, .8, 1, 3, h => { [330, 495, 660, 990].forEach((f, i) => { h.tone('sine', f, f, i * .09, .55 - i * .06, .5 - i * .08, .006); h.tone('triangle', f * 2, f * 2, i * .09, .3, .06, .006); }); });
 _def('charge', 1.5, 3, 2, .9, 1.5, 1, h => { h.tone('sawtooth', 140, 520, 0, 1.2, .5, 1.0); h.tone('sine', 70, 260, 0, 1.2, .6, 1.0); h.nz(0, 1.2, .2, 1.0, 'bandpass', 300, 3000, 2); });
 _def('whum', .35, 1, 2, .6, 1, 1, h => { h.tone('sine', 90, 55, 0, .2, .5, .05); });
+_def('splash', 1.1, 2, 3, .85, 1.2, 3, h => { h.nz(0, .02, .7, .0005, 'highpass', 2500, 2500, .7); h.nz(0, .5, .8, .004, 'bandpass', h.j(2600, .3), 700, .8); h.nz(.06, .7, .3, .06, 'highpass', 1800, 900, .7); });
 _def('whoom', .32, 1, 2, .7, 1, 1, h => { h.tone('sine', 150, 430, 0, .2, .55, .04); h.nz(0, .15, .1, .03, 'bandpass', 800, 2000, 1.2); });
 /* battle-intensity bed loops: low rumble + sparse crackle (looped, volume follows recent shot density) */
 function _bedFill(kind, b, r) { const a = b.getChannelData(0), n = a.length; if (kind === 'rumble') { let lp = 0, lp2 = 0; for (let i = 0; i < n; i++) { lp += (r() * 2 - 1 - lp) * .02; lp2 += (lp - lp2) * .05; a[i] = lp2 * 14 * (.75 + .25 * Math.sin(i / b.sampleRate * 2 * Math.PI * .7)); } } else { for (let i = 0; i < n; i++) a[i] = (r() * 2 - 1) * .015; for (let k = 0; k < n / b.sampleRate * 90; k++) { const p = (r() * (n - 40)) | 0, amp = (.3 + r() * .7) * (r() < .12 ? 1.4 : .6); for (let j = 0; j < 12; j++) a[p + j] += (r() * 2 - 1) * amp * (1 - j / 12); } } let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(a[i])); const k = .9 / (pk || 1); for (let i = 0; i < n; i++) a[i] *= k; const f = 600; for (let i = 0; i < f; i++) { const w = i / f; a[i] *= w; a[n - 1 - i] *= w; } }
@@ -1229,10 +1233,10 @@ const VOICES = [], LAST = {}, _vLast = {};
 const SFX_GCAP = 24;
 function _killVoice(v) { try { v.g.gain.cancelScheduledValues(0); v.g.gain.setTargetAtTime(0, actx.currentTime, .012); v.s.stop(actx.currentTime + .06); } catch (e) {} v.dead = true; }
 function sfxPlay(name, x, y, vol) {
-  if (!actx || !sfxIn || !SFX_STAT.ready) return null; const d = SND[name], bank = SFX_BANK[name]; if (!d || !bank || !bank.length) return null;
+  if (!actx || !sfxIn || !SFX_STAT.ready) return null; const d = SND[name], bank = _bankFor(name); if (!d || !bank || !bank.length) return null;
   if (actx.state === 'suspended') return null;
   const sp = sfxSpat(x, y, d.reach); if (!sp) { SFX_STAT.culled++; return null; }
-  const ui = d.pri === 1, w = (vol == null ? 1 : vol) * d.lv * sp.g;
+  const ui = d.pri === 1, w = (vol == null ? 1 : vol) * d.lv * sp.g * (bank === SFX_BANK[name] ? 1 : (REC_TRIM[name] || 1));
   if (!ui) BED.lvl += (d.pri >= 4 ? 4 : 1) * sp.g;   /* every audible-ish event feeds the battle bed, even when its own click is aggregated away */
   const now = performance.now(), L = LAST[name];
   if (L && now - L.t < 40 && !L.v.dead && Math.abs(L.pan - sp.pan) < .4 && L.v.end > actx.currentTime) {   /* AGGREGATE: a burst of the same sound grows ONE voice louder instead of spawning N clicks */
@@ -1255,6 +1259,32 @@ function sfxPlay(name, x, y, vol) {
   SFX_STAT.played++; SFX_STAT.byFam[name] = (SFX_STAT.byFam[name] || 0) + 1; if (VOICES.length > SFX_STAT.peak) SFX_STAT.peak = VOICES.length;
   return v;
 }
+/* ---- recorded sounds: real field recordings (credits in audio/CREDITS.md), decoded after the first gesture into SFX_REC. The synth bank above stays as the fallback:
+   a family with no decoded file (blocked fetch, file:// open, decode error) keeps playing its synth variants. Option tm_opts.snd: 'rec' (default) | 'synth'. ---- */
+let sndMode = 'rec'; try { const _so = JSON.parse(localStorage.getItem('tm_opts') || 'null'); if (_so && _so.snd === 'synth') sndMode = 'synth'; } catch (e) {}
+const SFX_REC = {}, REC_STAT = { want: 0, loaded: 0, failed: 0, bytes: 0, done: false, files: {} };
+const REC_N = { small: 4, auto: 4, heavy: 4, missile: 3, launch: 3, missileBig: 3, boomS: 4, boomM: 4, boomB: 4, rumble: 3, nuke: 3, ping: 4, thud: 4, rip: 4, splash: 3, rail: 3, plasma: 3, laser: 3, split: 3 };
+const REC_TRIM = {auto: 0.861, boomB: 0.55, boomM: 0.596, boomS: 0.785, heavy: 0.724, laser: 1.096, launch: 0.638, missile: 0.299, missileBig: 0.372, nuke: 0.589, ping: 0.933, plasma: 1.096, rail: 1.778, rip: 1.096, rumble: 0.891, small: 0.759, split: 0.479, thud: 0.794};   /* per-family level that matches each recording's loudness to the synth it replaces, so the mix stays balanced */
+function _bankFor(name) { if (sndMode === 'rec') { const r = SFX_REC[name]; if (r && r.length) return r; } return SFX_BANK[name]; }
+let _recP = null;
+function sfxLoadRec() {
+  if (_recP || !actx || sndMode !== 'rec') return _recP; const jobs = [];
+  for (const fam in REC_N) for (let v = 1; v <= REC_N[fam]; v++) {
+    const url = 'audio/' + fam + '_' + v + '.mp3'; REC_STAT.want++;
+    jobs.push(fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(ab => { REC_STAT.files[url] = ab.byteLength; REC_STAT.bytes += ab.byteLength; return actx.decodeAudioData(ab); }).then(buf => { (SFX_REC[fam] = SFX_REC[fam] || []).push(buf); REC_STAT.loaded++; }).catch(() => { REC_STAT.failed++; }));
+  }
+  return _recP = Promise.all(jobs).then(() => { REC_STAT.done = true; });
+}
+/* sound test: one press plays the next variant of a family at the camera centre, bypassing the voice budget */
+const _tstI = {};
+function sfxTest(name) { if (!actx || !sfxIn) { initAudio(); } if (!actx || !sfxIn || !SND[name]) return ''; if (actx.state === 'suspended') actx.resume(); const bank = _bankFor(name); if (!bank || !bank.length) return ''; const i = (_tstI[name] = ((_tstI[name] == null ? -1 : _tstI[name]) + 1) % bank.length), s = actx.createBufferSource(), g = actx.createGain(), rec = bank !== SFX_BANK[name]; s.buffer = bank[i]; g.gain.value = SND[name].lv * (rec ? (REC_TRIM[name] || 1) : 1); s.connect(g); g.connect(sfxIn); s.start(); return (rec ? 'recorded ' : 'synth ') + (i + 1) + '/' + bank.length; }
+(function () {
+  const b = document.getElementById('sndModeBtn'), box = document.getElementById('sndTest'); if (!b) return;
+  const lbl = () => { b.textContent = 'SOUND: ' + (sndMode === 'rec' ? 'RECORDED' : 'SYNTH'); };
+  lbl(); b.addEventListener('click', () => { sndMode = sndMode === 'rec' ? 'synth' : 'rec'; if (sndMode === 'rec') { initAudio(); sfxLoadRec(); } lbl(); try { saveOpts(); } catch (e) {} });
+  if (!box) return; const NAMES = { small: 'Small arms', auto: 'Rotary / MG', heavy: 'Tank gun / howitzer', missile: 'Missile', launch: 'Launch', missileBig: 'Big missile', boomS: 'Blast S', boomM: 'Blast M', boomB: 'Blast L', nuke: 'Nuke', rumble: 'Distant rumble', ping: 'Ricochet', thud: 'Metal impact', rip: 'Debris', splash: 'Water splash', rail: 'Rail', plasma: 'Plasma', laser: 'Beam', split: 'Antimatter' };
+  for (const k in NAMES) { const p = document.createElement('button'); p.className = 'pill'; p.textContent = '▶ ' + NAMES[k]; p.title = k; p.addEventListener('click', () => { p.title = k + ' - ' + (sfxTest(k) || 'not ready'); }); box.appendChild(p); }
+})();
 /* explosion tier from the burst power p */
 function _boomName(p) { return p == null ? 'boomM' : p < 8 ? 'boomS' : p < 20 ? 'boomM' : p < 50 ? 'boomB' : 'nuke'; }
 const SFX = {
@@ -12569,7 +12599,7 @@ const starDen = document.getElementById('starDen'), starDenV = document.getEleme
 /* ===== OPTIONS PERSISTENCE — every setting (incl. accessibility) is remembered on this device ===== */
 const IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function applyGrain() { const g = document.querySelector('.grain'); if (g) g.style.display = grainOn ? '' : 'none'; }
-function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: reducedMotion, shake: shakeOn, flash: flashRed, cb: cbMode, grain: grainOn, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol })); } catch (e) {} }
+function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: reducedMotion, shake: shakeOn, flash: flashRed, cb: cbMode, grain: grainOn, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol, snd: sndMode })); } catch (e) {} }
 function loadOpts() {
   let o = null; try { o = JSON.parse(localStorage.getItem('tm_opts') || 'null'); } catch (e) {}
   if (!o) {   // first run — respect the system's reduced-motion preference; touch devices get edge-scroll off (it fights drag-panning)

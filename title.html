@@ -5812,7 +5812,7 @@ function xDrawBody(x, P, med, tier, L, s, T, R) {   /* ground / low air / high a
 function xDrawSmoke(x, P, med, tier, L, s, T, R) {   /* the long dark roll: a rising column + mushroom cap on the ground, drifting billows in the air, white steam over water */
   const u = s / T, fadeA = 1 - xease((u - .5) / .5), inA = xease((s - T * .1) / (T * .18)), A = fadeA * inA * (P.smk > 1 ? 1 : P.smk) * (med === 'h' ? .45 : 1); if (A <= .01) return;
   const warmK = xclamp(1 - s / (T * .3), 0, 1), g = med === 'g';
-  if (med === 'w') { const Pw = { f: P.f, sm: [232, 238, 244], dk: [150, 166, 182], smk: 1 }; let i = 0; for (const p of L.puff) { const sa = Math.max(0, s - p.dl * T), k = xease(sa / (T * .6)), rr = R * (.4 + .5 * k) * (.8 + p.r0), px = Math.cos(p.a) * R * .6 * p.d * k, py = -R * (.5 + 1.2 * k * (.4 + p.h)); xPuff(x, Pw, px, py, rr, A * .75, 0, p.ph); i++; } return; }
+  if (med === 'w') { const Pw = { f: P.f, sm: [246, 250, 254], dk: [200, 216, 230], smk: 1 }; let i = 0; for (const p of L.puff) { const sa = Math.max(0, s - p.dl * T), k = xease(sa / (T * .6)), rr = R * (.4 + .5 * k) * (.8 + p.r0), px = Math.cos(p.a) * R * .6 * p.d * k, py = -R * (.5 + 1.2 * k * (.4 + p.h)); xPuff(x, Pw, px, py, rr * .7, A * .16, 0, p.ph); i++; } return; }
   if (g && tier >= 2) {   /* MUSHROOM — stem puffs stacked up a rising column, a rolling cap on top, fire-lit from beneath while young */
     const Hm = R * (tier >= 3 ? 5.4 : 4.1) * xease(s / (T * .45)), sw = R * .12, warm = warmK * (tier >= 3 ? 1 : .75);
     if (Hm > R * .4) { const gw = xease(s / (T * .3)), g2 = x.createLinearGradient(-R * .5, 0, R * .5, 0), dk = P.dk, sm = P.sm; g2.addColorStop(0, 'rgba(' + dk + ',' + (A * .9) + ')'); g2.addColorStop(.38, 'rgba(' + ((sm[0] + dk[0]) / 2 | 0) + ',' + ((sm[1] + dk[1]) / 2 | 0) + ',' + ((sm[2] + dk[2]) / 2 | 0) + ',' + (A * .85) + ')'); g2.addColorStop(1, 'rgba(' + dk + ',' + (A * .9) + ')'); x.fillStyle = g2; x.beginPath();
@@ -5841,15 +5841,42 @@ function xDrawSpace(x, P, tier, L, s, T, R) {   /* vacuum: a bright sphere, a th
   for (const p of L.sp) { const life = xclamp(1 - s / (T * .6), 0, 1); if (life <= .02) continue; const t0 = Math.max(0, s - .04 * p.len), sp = p.sp * R * .6, d1 = sp * s / (1 + s * 2.2), d0 = sp * t0 / (1 + t0 * 2.2), ca = Math.cos(p.a), sn = Math.sin(p.a);
     x.strokeStyle = xRamp(P, .85, life * .9); x.lineWidth = (R * .03 + .5) * life + .3; x.beginPath(); x.moveTo(ca * d0, sn * d0); x.lineTo(ca * d1, sn * d1); x.stroke(); }
 }
-function xDrawWater(x, P, tier, L, s, T, R) {   /* water: a flash above the surface for explosive hits, a spray column with a cauliflower top, droplets, a foam ring */
-  const u = s / T;
+function xDrawWater(x, P, tier, L, s, T, R) {   /* water: a flash above the surface for explosive hits, a translucent scalloped crown sheet that rises and collapses, a short ragged column on big hits, a spreading foam patch and a ripple. The flying droplets are live particles (xwSplash), not baked */
+  const u = s / T, pb = 'rgba(214,234,248,', pw = 'rgba(244,250,255,', sp = L.sp, cl = L.cl.length ? L.cl : sp;
   if (tier >= 1 && s < T * .2) { const k = 1 - s / (T * .2); xFire(x, P, 0, -R * .4, R * .55 * (.6 + .4 * xease(s / (T * .08))), k, k); }
-  const fk = xease(s / (T * .3)), fa = 1 - xease((u - .45) / .5);
-  if (fa > .01) { const H = R * 2.3 * fk * (1 - .25 * xease((u - .35) / .5)), wb = R * .3, wt = wb * (1.3 + .5 * fk), gr = x.createLinearGradient(-wt, 0, wt, 0);
-    gr.addColorStop(0, 'rgba(150,190,216,' + (.9 * fa) + ')'); gr.addColorStop(.55, 'rgba(236,246,255,' + (.95 * fa) + ')'); gr.addColorStop(1, 'rgba(252,254,255,' + (.95 * fa) + ')'); x.fillStyle = gr; x.beginPath(); x.moveTo(-wb, 0); x.lineTo(-wt, -H); x.lineTo(wt, -H); x.lineTo(wb, 0); x.closePath(); x.fill();
-    for (let j = 0; j < 5; j++) { const bx = (j - 2) * wt * .52, by = -H + Math.sin(j * 1.9) * H * .05; x.fillStyle = 'rgba(' + (236 + j * 3) + ',' + (246 + j) + ',255,' + (.95 * fa) + ')'; x.beginPath(); x.arc(bx, by, wt * .46, 0, 6.2832); x.fill(); } }
-  for (const c of L.cl.length ? L.cl : L.sp.slice(0, 8)) { const a = -1.5708 + (c.a + 1.5708) * .5, vx = Math.cos(a) * (c.sp || 5) * R * .7, vy = Math.sin(a) * (c.sp || 5) * R * .8, px = vx * s, py = vy * s + .5 * R * 8 * s * s; if (py > 0) continue; const la = xclamp(1 - (u - .4) / .6, 0, 1); x.fillStyle = 'rgba(236,246,255,' + la + ')'; x.beginPath(); x.arc(px, py, Math.max(.8, R * .045), 0, 6.2832); x.fill(); }
-  const ru = xease(u / .8), fa2 = 1 - xease((u - .3) / .7); if (fa2 > .01) { const rx = R * (.6 + 2.2 * ru); x.strokeStyle = 'rgba(244,250,255,' + (.9 * fa2) + ')'; x.lineWidth = Math.max(1, R * .05); x.beginPath(); x.ellipse(0, 0, rx, rx * .16, 0, 0, 6.2832); x.stroke(); x.strokeStyle = 'rgba(214,236,252,' + (.5 * fa2) + ')'; x.lineWidth = Math.max(1.5, R * .12); x.beginPath(); x.ellipse(0, 0, rx * .86, rx * .13, 0, 0, 6.2832); x.stroke(); }
+  const rise = xease(s / (T * .22)), fall = xease((u - .3) / .42), ca = (1 - xease((u - .42) / .4)) * .74;
+  if (ca > .01) {   /* crown: two curved walls, a notched rim of tongues, a lit left edge and a few ribs */
+    const H = R * (.95 + .12 * tier) * rise * (1 - .8 * fall), wb = R * .34, wt = R * (.5 + .55 * rise + .25 * fall) * (1 + .1 * tier), n = 9 + tier * 2, ry = -H;
+    x.fillStyle = pb + ca + ')'; x.beginPath(); x.moveTo(-wb, 0); x.quadraticCurveTo(-wb * 1.1, -H * .55, -wt, ry * .86);
+    { const n2 = 6 + tier, y0 = ry * .84; for (let i = 0; i < n2; i++) { const f0 = i / n2, f1 = (i + 1) / n2, jg = sp[i % sp.length], lh = H * (.16 + .2 * jg.len) * (1 - Math.abs((f0 + f1) / 2 - .5) * .7); x.quadraticCurveTo(-wt + 2 * wt * (f0 + f1) / 2 + (jg.len - .9) * wt * .12, y0 - lh * 1.9, -wt + 2 * wt * f1, y0 + (i % 2 ? 1 : -1) * H * .03); } }
+    x.lineTo(wt, ry * .84); x.quadraticCurveTo(wb * 1.1, -H * .55, wb, 0); x.closePath(); x.fill();
+    x.strokeStyle = pw + (ca * .85) + ')'; x.lineWidth = Math.max(.8, R * .035); x.stroke();
+    x.fillStyle = pw + (ca * .55) + ')'; x.beginPath(); x.moveTo(-wb, 0); x.quadraticCurveTo(-wb * 1.1, -H * .55, -wt, ry * .86); x.lineTo(-wt * .55, ry * .8); x.quadraticCurveTo(-wb * .55, -H * .5, -wb * .3, 0); x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(150,186,214,' + (ca * .5) + ')'; x.lineWidth = Math.max(.7, R * .025); for (let i = 0; i < 3; i++) { const f = (i + 1) / 4 - .5; x.beginPath(); x.moveTo(f * wb * 1.6, -H * .08); x.quadraticCurveTo(f * (wb + wt) * .9, -H * .5, f * wt * 1.7, ry * .8); x.stroke(); }
+  }
+  if (tier >= 2) {   /* big hits only: a short tapered column with ragged sides and a pointed, broken tip — translucent, never flat-topped */
+    const ka = xease(s / (T * .26)), kf = 1 - xease((u - .28) / .34), a = .6 * kf; if (a > .02) {
+      const Hc = R * (1.5 + .5 * (tier - 2)) * ka * (1 - .3 * (1 - kf)), w0 = R * .3, m = 7;
+      x.fillStyle = pb + a + ')'; x.beginPath(); x.moveTo(-w0, 0);
+      for (let i = 1; i <= m; i++) { const f = i / m, jg = cl[i % cl.length], wd = w0 * (1 - f * .92) * (1 + (jg.sz - .075) * 4 * (i % 2 ? 1 : -.5)); x.lineTo(-wd, -Hc * f); }
+      x.lineTo(R * .02, -Hc * 1.08);
+      for (let i = m; i >= 1; i--) { const f = i / m, jg = cl[(i + 3) % cl.length], wd = w0 * (1 - f * .92) * (1 + (jg.sz - .075) * 4 * (i % 2 ? -.5 : 1)); x.lineTo(wd, -Hc * f); }
+      x.lineTo(w0, 0); x.closePath(); x.fill(); x.strokeStyle = pw + (a * .8) + ')'; x.lineWidth = Math.max(.7, R * .03); x.stroke();
+      x.fillStyle = pw + (a * .6) + ')'; for (let j = 0; j < 3; j++) { const jf = .55 + j * .2, wd = w0 * (1 - jf * .92); x.beginPath(); x.arc(-wd * .2 + (j - 1) * wd * .5, -Hc * jf - R * .04, Math.max(1, R * (.07 - j * .015)), 0, 6.2832); x.fill(); }
+    }
+  }
+  const ru = xease(u / .85), fa = (1 - xease((u - .25) / .75)) * .6;   /* foam patch + ripple on the surface */
+  if (fa > .01) { const rx = R * (.5 + 2 * ru), ry = Math.max(1.5, rx * .1); x.fillStyle = pw + fa + ')'; x.beginPath(); x.ellipse(0, -ry * .3, rx * .8, ry * .7, 0, 0, 6.2832); x.fill();
+    for (let i = 0; i < 12; i++) { const q = sp[i % sp.length], f = (i / 12) * 2 - 1 + (q.len - .9) * .3, bx = f * rx, bs = Math.max(.8, R * .05 * (.6 + q.len)); x.beginPath(); x.ellipse(bx, -ry * (.2 + .3 * (i % 3)), bs * 1.8, bs * .7, 0, 0, 6.2832); x.fill(); }
+    x.strokeStyle = 'rgba(214,236,252,' + (fa * .7) + ')'; x.lineWidth = Math.max(1, R * .04); x.beginPath(); x.ellipse(0, 0, rx * 1.15, ry * 1.1, 0, 0, 6.2832); x.stroke(); }
+}
+function xwSplash(x, y, R, tier, seed) {   /* live droplets for a water hit: a ring of drops thrown up and out from the crown, falling back under gravity. Cosmetic: deterministic from `seed`, no Math.random */
+  if ((typeof photoMode !== 'undefined' && photoMode) || G.parts.length > _fxPartCap * .9) return;
+  const n = Math.max(2, Math.round(([5, 10, 18, 28][tier] + R * .1) * Math.max(.4, FX_Q)));
+  for (let i = 0; i < n; i++) {
+    const h0 = xh(seed + i * 7919 + 21), h1 = xh(seed + i * 104729 + 22), h2 = xh(seed + i * 15485863 + 23), ap = R * (.9 + 1.9 * h1 * h1), vy0 = Math.sqrt(2 * 320 * ap), vx = (h0 - .5) * vy0 * .9 * (.4 + .6 * h2), lf = 3 * vy0 / 320;
+    xpush({ k: 'xwd', x: x + (h2 - .5) * R * .6, y: y - 1, vx: Math.max(-vy0 * .55, Math.min(vy0 * .55, vx)), vy: -vy0, g: 320, r: Math.max(1.1, R * (.04 + .045 * h2)), sea: y, life: lf, ml: lf });
+  }
 }
 function xSheet(pal, med, tier, vi, lite, kind) {   /* lazy bake + LRU: sheets are keyed, stamped with a use counter, and the oldest dropped past a pixel budget */
   const key = pal + med + tier + vi + (lite ? 'l' : '') + kind; let sh = XM.sheets.get(key);
@@ -5875,7 +5902,7 @@ function xpush(pt) { pt.xk = 1; G.parts.push(pt); return pt; }
 function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one body (+ smoke) flipbook pair at (x,y); delay > 0 starts it later (a negative age is simply not drawn yet). A READY fluid sheet replaces the pair; otherwise the v4.11 sheets are the fallback */
   const lite = FX_Q < .6, hh = (xh((x * 13.7 + y * 3.1 + XM.seq * 7) | 0) * 3) | 0;
   if (!CLASSIC_BOOM && med !== 'v' && XF.on) {
-    const fpal = med === 'w' ? 'he' : pal, fs = (med === 'w' && tier < 1) ? 0 : xfPick(fpal, med, tier, hh);
+    const fpal = med === 'w' ? 'he' : pal, fs = med === 'w' ? 0 : xfPick(fpal, med, tier, hh);
     if (fs && med !== 'w') {
       const sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xb', am: pal === 'antimatter' ? 1 : 0, x, y, sh: fs, sc, fl, rot: med === 'g' ? Math.max(-.45, Math.min(.45, Math.atan2(groundY(x + R) - groundY(x - R), R * 2))) : 0, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8, fluid: 1 });
       if (!noSmoke && tier >= 1 && fs.rem.length) { const nr = Math.max(1, Math.round(fs.rem.length * FX_Q * (tier >= 3 ? .6 : .4))), h = xh((x * 5.1) | 0);
@@ -5975,6 +6002,8 @@ function xfBlur(a, s, o) {   /* 3x3 binomial smooth so the posterised contours c
 function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one frame: returns the tight alpha bounding box. `out` is an ImageData the size of the frame */
   const { W, H, S } = s, Fw = geo.Fw, Fh = geo.Fh, o = out.data, d = xfBlur(s.d, s, s.bd || (s.bd = new Float32Array(s.N))), t = xfBlur(s.t, s, s.bt || (s.bt = new Float32Array(s.N))), dl = s.dl || (s.dl = new Float32Array(s.N)), ground = geo.ground;
   for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) dl[q] = d[q] - .85 * (d[q + S] - d[q - S]);   /* top light: a surface that gets denser downward faces up and is lit */
+  const rw = s.rw || (s.rw = new Float32Array(s.N)), gm = s.gm || (s.gm = new Float32Array(s.N)), ppc = Fw / W;   /* ink rim: shadow side only — the outward normal of the fire contour against the light (upper left, mostly overhead so a mirrored sheet still reads lit from above) */
+  for (let j = 1; j <= H; j++) for (let i = 1, q = 1 + S * j; i <= W; i++, q++) { const gx = (t[q + 1] - t[q - 1]) * .5, gy = (t[q + S] - t[q - S]) * .5, mg = Math.sqrt(gx * gx + gy * gy); gm[q] = mg; rw[q] = mg > 1e-5 ? 1 - xfSmooth((-gx * -.35 + -gy * -.94) / mg, -.5, .35) : 0; }
   const sm = P.sm, dk = P.dk, F = P.f, mix = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k];
   const SM = [sm, mix(sm, dk, .45), mix(sm, dk, .82)], dirt = P.dirt || [88, 64, 40], fade = 1 - xfSmooth(frac, .72, 1) , gh = geo.R * 1.15 * geo.K;
   const xi = new Int32Array(Fw), xf = new Float32Array(Fw); for (let px = 0; px < Fw; px++) { const x = (px + .5) / Fw * W + .5, i0 = Math.min(W, x | 0); xi[px] = i0; xf[px] = x - i0; }
@@ -5987,12 +6016,13 @@ function xfShade(s, geo, cfg, P, fr, out, frac, fireOn) {   /* cel-shade one fra
       let r = 0, g = 0, bl = 0, al = 0;
       if (dd > .03) {
         const ll = dl[q] * w00 + dl[q + 1] * w10 + dl[q + S] * w01 + dl[q + S + 1] * w11; let col = ll < .22 ? SM[0] : ll < .6 ? SM[1] : SM[2];
-        if (dd < .105 && tt > .06) col = dk; if (dw > 0 && dd > .105) { const k = dw * (ll < .56 ? .6 : .9); col = [col[0] + (dirt[0] * .7 - col[0]) * k, col[1] + (dirt[1] * .7 - col[1]) * k, col[2] + (dirt[2] * .7 - col[2]) * k]; }
+        if (dd < .105 && tt > .06) { const rb = (rw[q] * w00 + rw[q + 1] * w10 + rw[q + S] * w01 + rw[q + S + 1] * w11) * xfSmooth(xh((px / 6 | 0) * 7349 + (py / 6 | 0) * 911), .22, .34); col = mix(col, dk, rb); } if (dw > 0 && dd > .105) { const k = dw * (ll < .56 ? .6 : .9); col = [col[0] + (dirt[0] * .7 - col[0]) * k, col[1] + (dirt[1] * .7 - col[1]) * k, col[2] + (dirt[2] * .7 - col[2]) * k]; }
         if (fireOn && tt > .12 && tt < .22) col = mix(col, F[0], .65 * xfSmooth(tt, .12, .22));
         r = col[0]; g = col[1]; bl = col[2]; al = xfSmooth(dd, .03, .17) * (dd > 1.1 ? 1 : .96);
       }
       if (fireOn && tt > .2) {
-        const fa = xfSmooth(tt, .2, .235); const fc = tt < .36 ? F[0] : tt < .56 ? F[1] : tt < .85 ? F[2] : tt < 1.3 ? F[3] : F[4];
+        const fa = xfSmooth(tt, .2, .235); let fc = tt < .36 ? F[0] : tt < .56 ? F[1] : tt < .85 ? F[2] : tt < 1.3 ? F[3] : F[4];
+        if (tt < .36) { const rb = (rw[q] * w00 + rw[q + 1] * w10 + rw[q + S] * w01 + rw[q + S + 1] * w11), gq = (gm[q] * w00 + gm[q + 1] * w10 + gm[q + S] * w01 + gm[q + S + 1] * w11), dpx = (tt - .2) / (gq + 1e-4) * ppc; fc = mix(F[1], F[0], Math.max(xfSmooth(.16 / (gq + 1e-4) * ppc, 5, 11), rb * (1 - xfSmooth(dpx, .7, 1.9)) * xfSmooth(xh((px / 6 | 0) * 7349 + (py / 6 | 0) * 911), .22, .34))); }   /* a wide cool band is a charred body and stays dark; only a thin band hugging a hotter core is the rim */
         if (fa > al * .98 || fa > .5) { r = r + (fc[0] - r) * fa; g = g + (fc[1] - g) * fa; bl = bl + (fc[2] - bl) * fa; al = Math.max(al, fa); }
       }
       if (al > .0) { al *= fade; if (al > .02) { o[o4] = r; o[o4 + 1] = g; o[o4 + 2] = bl; o[o4 + 3] = al * 255; if (al > .024) { if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } continue; } }
@@ -6147,10 +6177,11 @@ function xdust(x, gy, R, tier, tone) { if (tier < 1) return; const ml = .5 + tie
 function xscorch(x, gy, R) { xmark(x, gy, R, R / 3); }   /* permanent crater-mark decal (see xmark) */
 function xUpd(pt, dt) {   /* particle update for the staged-explosion kinds (called from updParts) */
   if (pt.k === 'xr') { pt.life -= dt; pt.t += dt; if (pt.t > pt.d0) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; } return; }
+  if (pt.k === 'xwd') { pt.vy += pt.g * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.vy > 0 && pt.y >= pt.sea) pt.life = 0; return; }
   if (pt.k !== 'xdb') { pt.life -= dt; return; }
   pt.vy += pt.g * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= pt.g ? .992 : 1; pt.rot += pt.vr * dt; pt.burn = Math.max(0, pt.burn - dt * pt.bd); pt.life -= dt;
   if (pt.pop && !pt.popped && pt.life < pt.popAt) { xPop(pt); return; }
-  if (pt.g > 0 && pt.vy > 0) { const gy = isWater(pt.x) ? seaLevelY(pt.x) : groundY(pt.x); if (pt.y >= gy) { pt.y = gy; if (pt.pop && !pt.popped) xPop(pt, 1); pt.life = 0; } }
+  if (pt.g > 0 && pt.vy > 0) { const gy = isWater(pt.x) ? seaLevelY(pt.x) : groundY(pt.x); if (pt.y >= gy) { pt.y = gy; if (isWater(pt.x)) { if (G.parts.length < _fxPartCap * .9 && pt.r > 1.7) { const wr = 6 + pt.r * 3; xspawn(pt.x, gy, wr, 0, 'he', 'w', pt.v, 0, (pt.seed & 8) ? -1 : 1, true); xwSplash(pt.x, gy, wr, 0, pt.seed); } } else if (pt.pop && !pt.popped) xPop(pt, 1); pt.life = 0; } }
 }
 const XAMF = new WeakMap(); XAMF.t = -99;
 function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kinds */
@@ -6177,6 +6208,7 @@ function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kin
       c.save(); c.translate(px, pt.y); c.rotate(Math.atan2(vy, vx) + 3.1416); c.globalAlpha = a * (vac ? .9 : hot ? .95 : Math.min(1, pt.life) * .8); c.drawImage(xSpr(vac ? 'trailV' : hot ? 'trailH' : 'trailS'), 0, -hh / 2, Lt, hh); c.restore(); }
     c.save(); c.translate(px, pt.y); if (pt.burn > .3 && !_dt2) { c.globalAlpha = a * pt.burn; c.drawImage(xSpr('glow'), -pt.r * 3, -pt.r * 3, pt.r * 6, pt.r * 6); } c.rotate(pt.rot); c.globalAlpha = a; c.drawImage(xSpr('ch' + pt.v), -pt.r * 1.3, -pt.r * 1.3, pt.r * 2.6, pt.r * 2.6); c.restore(); return;
   }
+  if (k === 'xwd') { if (_dt3) return; const a = Math.min(1, pt.life * 3) * .85, sp = Math.hypot(pt.vx, pt.vy), r = pt.r, st = Math.min(3, 1 + sp * .004); c.save(); c.translate(px, pt.y); c.rotate(Math.atan2(pt.vy, pt.vx)); c.globalAlpha = a; c.fillStyle = '#e4f2fc'; c.beginPath(); c.ellipse(0, 0, r * st, r, 0, 0, 6.2832); c.fill(); c.globalAlpha = a * .5; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(-r * .2, -r * .25, r * .45, 0, 6.2832); c.fill(); c.restore(); return; }
   if (k === 'xdust') {
     if (_dt3) return; const age = pt.ml - pt.life, u = age / pt.ml, spr = xSpr('dust' + pt.tone), N = _dt2 ? Math.ceil(pt.n / 2) : pt.n, R = pt.R, ea = Math.pow(1 - u, 1.3);
     for (let sd = -1; sd <= 1; sd += 2) for (let i = 0; i < N; i++) { const ag = Math.max(0, age - i * .04), dist = R * 3.4 * (1 - Math.exp(-ag * 4.2)) * (1 - i * .03), wx = pt.x + sd * dist, sxp = sx(wx), al = ea * (.62 - i * .035); if (al < .04 || sxp < -60 || sxp > W + 60) continue; const sr = R * (.17 + i * .012) * (.5 + 1.1 * xease(age / .7)), yy = groundY(wx) - sr * .45; c.globalAlpha = al; c.drawImage(spr, sxp - sr, yy - sr, sr * 2, sr * 2); }
@@ -6194,7 +6226,7 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
   XM.gFr = XM.fr; XM.gx = x;
   if (med === 'g') { if (p >= 5) xmark(x, md.y, R * .9, p); charAdd(x, [.04, .16, .4, .9][tier], R * 1.5); }
   if (G.parts.length < _fxPartCap * .985) {
-    xspawn(x, md.y, R, tier, pal, med, vi, 0, fl, false);
+    xspawn(x, md.y, R, tier, pal, med, vi, 0, fl, false); if (med === 'w') xwSplash(x, md.y, R, tier, sd);
     if (!heavy && G.parts.length < _fxPartCap * .94) {
       xdebris(x, md.y, p, tier, pal, med, sd, R);
       if (med === 'g' && tier >= 1) xdust(x, md.y, R, tier, P.tone);
@@ -6212,8 +6244,8 @@ function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and 
   else if (fam.sfx === 'blip') { if (p >= 3 && Math.random() < .5) { Math.random(); /* the old pitch draw */ SFX.play('ping', x, y, .5); } }
 }
 function xWarm() {   /* idle-time prebake of the common sheets so the first big blast does not hitch */
-  if (!XF.warm) { XF.warm = 1; for (const w of [['he','g',1],['he','g',2],['he','a',1],['he','a',2],['he','g',0],['he','a',0],['he','g',3],['he','a',3],['nuke','g',3],['he','h',2],['he','w',1],['he','w',2],['kinetic','g',2],['cluster','a',1],['he','g',1,1],['he','a',2,1],['he','g',2,1],['he','g',3,1],['he','g',1,2],['he','g',2,2],['he','a',2,2]]) xfQueue(w[0], w[1], w[2], w[3] || 0, false); }
-  if (CLASSIC_BOOM) return; const q = XM.warm || (XM.warm = [['he', 'g', 0], ['he', 'a', 0], ['he', 'g', 1], ['he', 'a', 1], ['he', 'g', 2], ['he', 'a', 2], ['kinetic', 'g', 1], ['cluster', 'a', 0], ['he', 'v', 1], ['he', 'h', 2], ['nuke', 'g', 3]]);
+  if (!XF.warm) { XF.warm = 1; for (const w of [['he','g',1],['he','g',2],['he','a',1],['he','a',2],['he','g',0],['he','a',0],['he','g',3],['he','a',3],['nuke','g',3],['he','h',2],['kinetic','g',2],['cluster','a',1],['he','g',1,1],['he','a',2,1],['he','g',2,1],['he','g',3,1],['he','g',1,2],['he','g',2,2],['he','a',2,2]]) xfQueue(w[0], w[1], w[2], w[3] || 0, false); }
+  if (CLASSIC_BOOM) return; const q = XM.warm || (XM.warm = [['he', 'g', 0], ['he', 'a', 0], ['he', 'g', 1], ['he', 'a', 1], ['he', 'g', 2], ['he', 'a', 2], ['kinetic', 'g', 1], ['cluster', 'a', 0], ['he', 'v', 1], ['he', 'h', 2], ['nuke', 'g', 3], ['he', 'w', 1], ['he', 'w', 2], ['he', 'w', 0], ['he', 'w', 3]]);
   const w = q.shift(); if (!w) return; try { xSheet(w[0], w[1], w[2], 0, false, 'b'); xSheet(w[0], w[1], w[2], 0, false, 's'); } catch (e) {}
   setTimeout(xWarm, 120);
 }

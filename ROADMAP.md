@@ -483,7 +483,27 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
-**🔨 IN FLIGHT: v4.14.0 FIRST SIGHT (integrator running, `scratchpad/lanes/INTEGRATE14.md`).**
+**✅ SHIPPED v4.14.0 FIRST SIGHT (2026-11-29, integrator `faf80f90`, merged `edbe37b0`).** **Conflicts:**
+- laneB, 4 hunks: `sfxPlay` far-field plus `REC_TRIM`; the gun line `FIRE_CTX.psi` plus EMP half-range; `mfSlam` plus `empFall`.
+- laneC, 5 hunks: options; `sfxPlay` `dly` with `_bankFor`, so the delayed bang uses recorded buffers; `saveOpts` photo plus cine.
+
+**Bug fixed:** the squad wobble read the real-time `animClock`, so beats changed the sim. Now `G.time`, as is the `updEnemies` hold-sway.
+
+**Beat flash cap:** the overlay is held to ≤.12 and fades in real time, and flash particles draw at ×0.5. Nuke plus beat peaks at mean luminance .589, against .968 unguarded. Photo and reduced-motion mode get the late bang only.
+
+**Gates:**
+- 0 pageerrors over 120 s in default, photo ON, cine Off, and all intents;
+- render mutation ✓;
+- sim identity Full vs Off with 3 beats ✓;
+- flashmeter ON 1.5/s, OFF 2.5/s, red 0;
+- skyfall at 40 s: Officer 47/230 (3 corridors), General 98/491 (4 corridors). The Officer count is below the formula's 58; uninvestigated.
+- EMP strike ✓;
+- beat camera restore exact, pip ✓, nukes no beat ✓;
+- explosion perf −2% vs v4.13.
+
+**Weak:** the boss beat fires at `destroyEnemy` and doesn't wait for D's staged death. Claude's boot check: PASS, 0 errors.
+
+**Was: IN FLIGHT v4.14.0 FIRST SIGHT.**
 - **Lane C** `604f45e1`: beats are sim-identical across Off/Short/Full (seeded hash 7f0c298f). It fixed 2 sim reads of the real-time `animClock`, now `G.time`: a real determinism bug, and it changes sim values slightly vs v4.12. Camera restore is exact; drift is capped at 25%; off-screen events get a pip; nukes never trigger.
   - Seen in its frames: slow-mo stretches the full-screen white flash and the big flash particles, so the sky washes grey-white. The integrator caps them during beats and wires photo and reduced-motion mode to Short with no slowdown and no zoom.
 - **Lane B** `18ecf4fc`:

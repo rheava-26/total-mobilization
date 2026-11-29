@@ -446,7 +446,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.13.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.14.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -478,6 +478,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.14.0 — FIRST SIGHT</b><br><b>First sight.</b> The first time each boss falls or each superweapon fires, the camera eases in, time slows and the bang arrives late, then play resumes. Options has a Cinematics setting: Full, Short or Off. Photosensitivity Mode and reduced motion keep only the late bang.<br><b>Opening barrage.</b> The fleet's opening barrage fills the sky with burning re-entries, with glows and rumbles from beyond the screen edge.<br><b>Mass drop.</b> The mass drop lands sooner and in corridors, sized to the fleet.<br><b>EMP blackouts.</b> An enemy EMP blackout stays visible on the ground until it ends.<br><b>EMP Burst.</b> A new strike spends one nuclear warhead to knock out drones and slow enemy fire for ten seconds. It also blacks out your own unprotected surface buildings in range.</p>
     <p><b>v4.13.0 — REAL SOUND</b><br><b>Recorded sound.</b> Weapons and explosions use recordings of real guns, missiles and blasts. Options has a Recorded or Synth switch and a Sound test panel that plays every sound family. Credits are in audio/CREDITS.md.<br><b>Explosions.</b> Blasts are outlined on the shadow side only. Fire burns out before the smoke does. Water hits throw a crown splash, droplets and foam.<br><b>Ship deaths.</b> Enemy ships die in a way that matches the weapon that killed them. Antimatter erases hulls in violet.<br><b>Warhead Plant.</b> Nuclear warheads are assembled at a staffed Warhead Plant from enriched uranium or reactor plutonium. Each warhead costs 12 manpower.<br><b>Sprites.</b> Units are drawn with whichever method is faster on your machine.<br><b>Photosensitivity Mode.</b> Rotors and engine exhaust stay steady.</p>
     <p><b>v4.12.1 — PHOTOSENSITIVITY MODE</b><br><b>Photosensitivity Mode.</b> One switch in Options removes full-screen flashes, bright blasts and beam glare. It turns off screen shake, film grain and pulsing interface lights. The title screen shows whether it is on. It starts on if your system asks for reduced motion.<br><b>Warning.</b> A short notice appears at launch until the mode is on or you tick Don't show this again.<br><b>Every mode.</b> Full-screen flashes are limited to two a second. The Mind-Forge column, EMP markers, saturated point-defence rings and lock rings no longer strobe.<br><b>Still being improved.</b> Tell us if anything still flashes.</p>
     <p><b>v4.12.0 — LOUD AND LOADED</b><br><b>Explosions.</b> Blasts are baked from a fluid simulation and sit on the terrain. Every big blast leaves a permanent scorch or crater mark and charred ground. Smoke remnants drift on after the fireball fades.<br><b>Firestorms.</b> A firestorm burns along the ground and follows its slope.<br><b>Sound.</b> Audio follows the camera. Each weapon has its own voice, and the music always stays on top. SFX and music volume have separate sliders.<br><b>Hits.</b> Every hit shows an impact. Blast size follows the weapon and its damage. Antimatter weapons detonate in a large violet blast, with the bright flash limited to one every 1.5 seconds.<br><b>Strikes.</b> The nation keeps a stockpile of munitions and warheads. Munition Factories raise the munitions stock and Uranium Enrichment raises the warhead stock. A nuclear strike spends one warhead. A silo set to AUTO fires whenever it is loaded. Mobile Launchers (Factory) and Ballistic Submarines (Shipyard) are units you can build and fire.<br><b>Hotkeys.</b> 1, 2 and 3 open Produce, Research and Strike. Enter produces the highlighted item. The manual lists every key.<br><b>Sky capital ships.</b> Their price counts the airbases and sky docks that build them.</p>
@@ -4521,7 +4522,7 @@ const SQ_ALIVE = [];
 function stepSquadBodies(u, cfg, dt) {
   if (!lodOnScreen(u.x, u.y)) { if (((u._id || 0) + G.frameCount) & 1) return; dt *= 2; }   /* v4.5 P — body wobble is cosmetic: off-screen squads relax toward formation every 2nd tick with a 2x step (30 Hz sim) */
   const alive = SQ_ALIVE; alive.length = 0; for (const m of u.members) if (m.alive) alive.push(m); if (!alive.length) return;
-  const pullK0 = SQUAD_PULL_K * ((cfg.lerp || 6) / 6), t = animClock * .001;
+  const pullK0 = SQUAD_PULL_K * ((cfg.lerp || 6) / 6), t = G.time / .45;   /* sim time, not the real-time animClock: the squad wobble is read by the sim (member muzzle positions), so a First Sight slow-down must not change it */
   for (let ai = 0; ai < alive.length; ai++) { const m = alive[ai];
     const jphase = m.jphase || 0, jspeed = m.jspeed || 1;
     const jx = m.ox + Math.sin(t * jspeed + jphase) * SQUAD_JITTER_AMP, jy = m.oy + Math.cos(t * jspeed * .82 + jphase * 1.3) * SQUAD_JITTER_AMP * .6;
@@ -9130,7 +9131,7 @@ function detonatePlayerEmp(x, y) {
   if (G.phase === 'invasion') G.blackout.push({ x, r: R, t: T, tm: T, pl: true });
   boom(x, y, 12, 'emp'); G.parts.push({ k: 'flash', x, y, r: 200, life: .5, bloom: true }); G.parts.push({ k: 'ring', x, y, r: 10, max: R, life: .9 });
   shake(8); if (SFX.boom) SFX.boom(x, y, 30); if (SFX.split) SFX.split(x, y); screenFlash('emp', .7);
-  toast('⚡ EMP BURST — ' + nd + ' drones down, ' + ns + ' hostiles disrupted' + (nb ? ', ' + nb + ' of your buildings offline' : ''));
+  toast('⚡ EMP burst: ' + nd + ' drones down, ' + ns + ' hostiles disrupted' + (nb ? ', ' + nb + ' of your buildings offline' : '') + '.');
 }
 function detonateStrat(sub, x, y) { if (sub === 'fbomb') igniteFirestorm(x); else if (sub === 'he') detonateHE(x, y); else if (sub === 'am') detonateAntimatter(x, y); else if (sub === 'emp') detonatePlayerEmp(x, y); else detonateNuke(x, y); }
 /* ═══════════ ☢ EASTER EGG — WORLD WAR THREE ("you win by losing") ═══════════
@@ -10191,7 +10192,7 @@ function updEnemies(dt) {
       if (!e.reinforced && e.activeT >= BOSS_REINFORCE_T) { e.reinforced = true; reinforceBoss(e); }
     }
     if (e.orbital) {   // ORBITAL ANNIHILATOR — hangs in orbit, charges, then drops a glassing column on the nearest city
-      e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(animClock * .0006) * 6 * dt)); e.y = e.hold;
+      e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * 1.333) * 6 * dt)); e.y = e.hold;
       e.chargeT -= dt;
       if (e.aimCity == null && e.chargeT <= 3) { let best = null, bd = 1e9; for (const ct of G.cities) if (ct.hp > 0) { const d = Math.abs(ct.x - e.x); if (d < bd) { bd = d; best = ct; } } e.aimCity = best ? best.x : e.x; }
       if (e.aimCity != null && e.chargeT <= 2 && e.chargeT > 0) { const cx = e.aimCity; if (Math.random() < .7) G.parts.push({ k: 'spark', x: cx + (Math.random() - .5) * 30, y: groundY(cx) - Math.random() * 220, vx: (Math.random() - .5) * 16, vy: -30 - Math.random() * 50, r: 1.4, life: .4 }); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 1.3, life: .1 }); }
@@ -10983,9 +10984,9 @@ function renderGame() {
     c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.arc(px, gy, 16, 0, 6.28); c.moveTo(px - 24, gy); c.lineTo(px + 24, gy); c.moveTo(px, gy - 24); c.lineTo(px, gy + 24); c.stroke(); c.setLineDash([3, 5]); c.beginPath(); c.arc(px, gy, 60, 0, 6.28); c.stroke(); c.setLineDash([]); if (ap.air) { c.setLineDash([4, 6]); c.beginPath(); c.moveTo(px, gy); c.lineTo(px, groundY(ap.x)); c.stroke(); c.setLineDash([]); } c.fillStyle = col; c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillText('☢ ' + (w ? w.name.toUpperCase() : 'STRIKE') + (ap.air ? ' ✈ AIRBURST' : '') + etaTxt, px, gy - 28); c.textAlign = 'left'; }
   // nuclear flash — screen-fixed (drawn in identity space so it covers the viewport regardless of vertical scroll)
   drawBarrageGlow();   /* v4.13 B — the top-of-screen sky glow while the sky is falling */
-  { const _nf = Math.max(G.nukeFlash || 0, flashLevel('nuke')); if (_nf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,170,90,${Math.min(.06, _nf * .1)})` : `rgba(255,250,236,${_nf * (flashRed ? .18 : 1)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // flash-reduction caps the full-screen strobe
-  { const _hf = Math.max(G.hitFlash || 0, flashLevel('hit')); if (_hf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,60,40,${Math.min(.06, _hf * .1)})` : `rgba(255,40,30,${_hf * (flashRed ? .3 : 1) * .5})`; c.fillRect(0, 0, W, H); c.restore(); } }   // RED impact flicker when a penetrator lands
-  { const _ef = Math.max(G.empFlash || 0, flashLevel('emp')); if (_ef > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(170,110,255,${Math.min(.06, _ef * .1)})` : `rgba(170,110,255,${_ef * (flashRed ? .18 : 1) * .5})`; c.fillRect(0, 0, W, H); c.restore(); } }   // v4.0.1 — VIOLET flash when an antimatter EMP warhead detonates
+  { const _nf = Math.max(G.nukeFlash || 0, flashLevel('nuke')); if (_nf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,170,90,${Math.min(.06, _nf * .1)})` : `rgba(255,250,236,${fsOverlay(_nf * (flashRed ? .18 : 1))})`; c.fillRect(0, 0, W, H); c.restore(); } }   // flash-reduction caps the full-screen strobe
+  { const _hf = Math.max(G.hitFlash || 0, flashLevel('hit')); if (_hf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,60,40,${Math.min(.06, _hf * .1)})` : `rgba(255,40,30,${fsOverlay(_hf * (flashRed ? .3 : 1) * .5)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // RED impact flicker when a penetrator lands
+  { const _ef = Math.max(G.empFlash || 0, flashLevel('emp')); if (_ef > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(170,110,255,${Math.min(.06, _ef * .1)})` : `rgba(170,110,255,${fsOverlay(_ef * (flashRed ? .18 : 1) * .5)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // v4.0.1 — VIOLET flash when an antimatter EMP warhead detonates
 }
 function ring(px, y, r) { c.strokeStyle = 'rgba(109,255,176,.25)'; c.lineWidth = 1; c.setLineDash([4, 6]); c.beginPath(); c.arc(px, y, r, 0, 6.28); c.stroke(); c.setLineDash([]); }
 // BATTLEGROUPS — tiny monospace group-size badge over a battlegroup LEADER (mirrors the boss-name label style
@@ -11386,6 +11387,7 @@ function renderPart(pt, px) {
   else if (pt.k === 'flash') {   // life0 (set by a styled boom() family) makes the fade proportional to THAT flash's own declared duration instead of the fixed .26/.12 divisor a plain he/legacy flash (life0 undefined) still falls back to — same pixel-identical he look as before, but a kinetic flash (life .09) now visibly snaps out fast instead of fading on the he timescale. col/col2 (outer glow / core) likewise fall back to the original hardcoded amber-white pair when absent.
     const life0 = pt.life0 != null ? pt.life0 : (pt.bloom ? .26 : .12);
     let lf = photoMode ? Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - pt.life / life0))) * PPA : Math.max(0, pt.life / life0) * (flashRed ? .4 : 1);   /* photo mode: a soft swell (no instant pop) at x0.35 */
+    if (FS.ph) lf *= .5;   /* First Sight beat: flashes at half strength so the fireball stays visible */
     if (pt.dim) lf *= .55;   // COLLAPSE — a dulled puff, not a bright bloom
     const outer = pt.col ? hexToRgba(pt.col) : (pt.bloom ? 'rgba(255,228,168,1)' : 'rgba(255,242,210,1)');
     const inner = pt.col2 ? hexToRgba(pt.col2) : (pt.bloom ? 'rgba(255,250,235,1)' : 'rgba(255,255,255,1)');
@@ -11912,10 +11914,13 @@ function firstSight(id, x, y) {
   } catch (e) {}
 }
 const fsEase = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+/* FIRST SIGHT white-wash guard: while a beat runs, the slow-down stretches every sim-time fade, so full-screen overlays are capped at .12 and fade out in real time over .6 s, and 'flash' particles draw at half strength */
+function fsOverlay(a) { const b = FS.ph; if (!b) return a; return Math.min(a, .12) * Math.max(0, 1 - (b.back ? 1 : b.t / .6)); }
 function fsTick(dt) {
   if (!G || mode !== 'game') { FS.ts = 1; FS.a = 0; FS.ph = null; return; }
   if (FS.g !== G) fsReset(); FS.t += dt;
   if (FS.pip) { FS.pip.t += dt; if (FS.pip.t > FS.pip.life) FS.pip = null; }
+  if (FS.ph && !FS.ph.back && (fsEff() === 'sound' || fsEff() === 'off')) { FS.ph.back = true; FS.ph.bt = 0; FS.ph.ub = FS.ph.u; }   /* Photosensitivity Mode / reduced motion switched on mid-beat: time and view return at once */
   const b = FS.ph; if (!b) { FS.ts = 1; FS.a = 0; FS.input = false; return; }
   if (!b.moved && (Math.abs(cam.x - b.lx) > .5 || Math.abs(cam.y - b.ly) > .5)) b.moved = true;   /* the player moved the view: it is theirs, never pull it back */
   if (!b.zmoved && Math.abs((cam.z || 1) - b.lz) > .002) b.zmoved = true;

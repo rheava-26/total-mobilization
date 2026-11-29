@@ -446,7 +446,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.13.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.14.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -478,6 +478,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.14.0 — FIRST SIGHT</b><br><b>First sight.</b> The first time each boss falls or each superweapon fires, the camera eases in, time slows and the bang arrives late, then play resumes. Options has a Cinematics setting: Full, Short or Off. Photosensitivity Mode and reduced motion keep only the late bang.<br><b>Opening barrage.</b> The fleet's opening barrage fills the sky with burning re-entries, with glows and rumbles from beyond the screen edge.<br><b>Mass drop.</b> The mass drop lands sooner and in corridors, sized to the fleet.<br><b>EMP blackouts.</b> An enemy EMP blackout stays visible on the ground until it ends.<br><b>EMP Burst.</b> A new strike spends one nuclear warhead to knock out drones and slow enemy fire for ten seconds. It also blacks out your own unprotected surface buildings in range.</p>
     <p><b>v4.13.0 — REAL SOUND</b><br><b>Recorded sound.</b> Weapons and explosions use recordings of real guns, missiles and blasts. Options has a Recorded or Synth switch and a Sound test panel that plays every sound family. Credits are in audio/CREDITS.md.<br><b>Explosions.</b> Blasts are outlined on the shadow side only. Fire burns out before the smoke does. Water hits throw a crown splash, droplets and foam.<br><b>Ship deaths.</b> Enemy ships die in a way that matches the weapon that killed them. Antimatter erases hulls in violet.<br><b>Warhead Plant.</b> Nuclear warheads are assembled at a staffed Warhead Plant from enriched uranium or reactor plutonium. Each warhead costs 12 manpower.<br><b>Sprites.</b> Units are drawn with whichever method is faster on your machine.<br><b>Photosensitivity Mode.</b> Rotors and engine exhaust stay steady.</p>
     <p><b>v4.12.1 — PHOTOSENSITIVITY MODE</b><br><b>Photosensitivity Mode.</b> One switch in Options removes full-screen flashes, bright blasts and beam glare. It turns off screen shake, film grain and pulsing interface lights. The title screen shows whether it is on. It starts on if your system asks for reduced motion.<br><b>Warning.</b> A short notice appears at launch until the mode is on or you tick Don't show this again.<br><b>Every mode.</b> Full-screen flashes are limited to two a second. The Mind-Forge column, EMP markers, saturated point-defence rings and lock rings no longer strobe.<br><b>Still being improved.</b> Tell us if anything still flashes.</p>
     <p><b>v4.12.0 — LOUD AND LOADED</b><br><b>Explosions.</b> Blasts are baked from a fluid simulation and sit on the terrain. Every big blast leaves a permanent scorch or crater mark and charred ground. Smoke remnants drift on after the fireball fades.<br><b>Firestorms.</b> A firestorm burns along the ground and follows its slope.<br><b>Sound.</b> Audio follows the camera. Each weapon has its own voice, and the music always stays on top. SFX and music volume have separate sliders.<br><b>Hits.</b> Every hit shows an impact. Blast size follows the weapon and its damage. Antimatter weapons detonate in a large violet blast, with the bright flash limited to one every 1.5 seconds.<br><b>Strikes.</b> The nation keeps a stockpile of munitions and warheads. Munition Factories raise the munitions stock and Uranium Enrichment raises the warhead stock. A nuclear strike spends one warhead. A silo set to AUTO fires whenever it is loaded. Mobile Launchers (Factory) and Ballistic Submarines (Shipyard) are units you can build and fire.<br><b>Hotkeys.</b> 1, 2 and 3 open Produce, Research and Strike. Enter produces the highlighted item. The manual lists every key.<br><b>Sky capital ships.</b> Their price counts the airbases and sky docks that build them.</p>
@@ -695,6 +696,7 @@
   <div class="row"><label>Cached Unit Art <span style="opacity:.55;font-size:10px">— Draws each unit from a cached picture. Much faster with large armies. Off redraws every unit live. F9 flips it during a match</span></label><div class="toggle on" id="tSpr"><div class="knob"></div></div></div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>ACCESSIBILITY</b></div>
   <div class="row"><label>Photosensitivity Mode <span style="opacity:.55;font-size:10px">— Removes full-screen flashes, bright blasts and beam glare. Turns off screen shake, film grain and pulsing lights, and locks the four settings below.</span></label><div class="toggle" id="tPhoto"><div class="knob"></div></div></div>
+  <div class="row"><label>Cinematics <span style="opacity:.55;font-size:10px">— the one-time zoom and slow-down on a boss kill or superweapon's first shot. Short skips the zoom; Off disables it</span></label><button class="pill" id="bCine" onclick="cycleCine()">FULL</button></div>
   <div class="row"><label>Reduced Motion <span style="opacity:.55;font-size:10px">— stills the aurora, meteors &amp; planet spin</span></label><div class="toggle" id="tMotion"><div class="knob"></div></div></div>
   <div class="row"><label>Screen Shake</label><div class="toggle on" id="tShake"><div class="knob"></div></div></div>
   <div class="row"><label>Flash Reduction <span style="opacity:.55;font-size:10px">— dims nuke and muzzle flashes</span></label><div class="toggle" id="tFlash"><div class="knob"></div></div></div>
@@ -1265,14 +1267,14 @@ function sfxSpat(x, y, reach) {
 const VOICES = [], LAST = {}, _vLast = {};
 const SFX_GCAP = 24;
 function _killVoice(v) { try { v.g.gain.cancelScheduledValues(0); v.g.gain.setTargetAtTime(0, actx.currentTime, .012); v.s.stop(actx.currentTime + .06); } catch (e) {} v.dead = true; }
-function sfxPlay(name, x, y, vol) {
+function sfxPlay(name, x, y, vol, dly) {   /* dly: optional start delay in seconds (First Sight's distance-late bang) */
   if (!actx || !sfxIn || !SFX_STAT.ready) return null; const d = SND[name], bank = _bankFor(name); if (!d || !bank || !bank.length) return null;
   if (actx.state === 'suspended') return null;
-  const sp = sfxSpat(x, y, d.reach); if (!sp) { SFX_STAT.culled++; return null; }
+  const sp = sfxSpat(x, y, d.reach); if (!sp) { SFX_STAT.culled++; if (d.pri >= 4 && (name === 'boomM' || name === 'boomB' || name === 'nuke')) farImpact(x); return null; }   /* v4.13 B — an impact beyond hearing range still reaches you as a low far-field rumble (see farImpact) */
   const ui = d.pri === 1, w = (vol == null ? 1 : vol) * d.lv * sp.g * (bank === SFX_BANK[name] ? 1 : (REC_TRIM[name] || 1));
   if (!ui) BED.lvl += (d.pri >= 4 ? 4 : 1) * sp.g;   /* every audible-ish event feeds the battle bed, even when its own click is aggregated away */
   const now = performance.now(), L = LAST[name];
-  if (L && now - L.t < 40 && !L.v.dead && Math.abs(L.pan - sp.pan) < .4 && L.v.end > actx.currentTime) {   /* AGGREGATE: a burst of the same sound grows ONE voice louder instead of spawning N clicks */
+  if (!dly && L && now - L.t < 40 && !L.v.dead && Math.abs(L.pan - sp.pan) < .4 && L.v.end > actx.currentTime) {   /* AGGREGATE: a burst of the same sound grows ONE voice louder instead of spawning N clicks */
     L.n++; SFX_STAT.aggregated++; L.v.g.gain.setTargetAtTime(Math.min(2.1, 1 + .5 * Math.log2(L.n)) * L.base, actx.currentTime, .008); return L.v;
   }
   /* per-family cap, then the global cap: steal the lowest-priority/oldest voice if the newcomer outranks it, else drop the newcomer */
@@ -1286,9 +1288,9 @@ function sfxPlay(name, x, y, vol) {
   if (sp.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sp.lp; f.Q.value = .5; node.connect(f); node = f; }
   if (sp.pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = sp.pan; node.connect(p); node = p; }
   node.connect(sfxIn);
-  const dur = bank[vi].duration / s.playbackRate.value, v = { s, g, name, pri: d.pri, t0: ct, end: ct + dur, ui, pan: sp.pan };
+  const dur = bank[vi].duration / s.playbackRate.value, v = { s, g, name, pri: d.pri, t0: ct, end: ct + (dly > 0 ? dly : 0) + dur, ui, pan: sp.pan };
   s.onended = () => { try { s.disconnect(); g.disconnect(); node.disconnect(); } catch (e) {} v.dead = true; };
-  s.start(); VOICES.push(v); LAST[name] = { t: now, v, n: 1, base: w, pan: sp.pan };
+  if (dly > 0) s.start(ct + dly); else s.start(); VOICES.push(v); LAST[name] = { t: now, v, n: 1, base: w, pan: sp.pan };
   SFX_STAT.played++; SFX_STAT.byFam[name] = (SFX_STAT.byFam[name] || 0) + 1; if (VOICES.length > SFX_STAT.peak) SFX_STAT.peak = VOICES.length;
   return v;
 }
@@ -1318,6 +1320,11 @@ function sfxTest(name) { if (!actx || !sfxIn) { initAudio(); } if (!actx || !sfx
   if (!box) return; const NAMES = { small: 'Small arms', auto: 'Rotary / MG', heavy: 'Tank gun / howitzer', missile: 'Missile', launch: 'Launch', missileBig: 'Big missile', boomS: 'Blast S', boomM: 'Blast M', boomB: 'Blast L', nuke: 'Nuke', rumble: 'Distant rumble', ping: 'Ricochet', thud: 'Metal impact', rip: 'Debris', splash: 'Water splash', rail: 'Rail', plasma: 'Plasma', laser: 'Beam', split: 'Antimatter' };
   for (const k in NAMES) { const p = document.createElement('button'); p.className = 'pill'; p.textContent = '▶ ' + NAMES[k]; p.title = k; p.addEventListener('click', () => { p.title = k + ' - ' + (sfxTest(k) || 'not ready'); }); box.appendChild(p); }
 })();
+/* v4.13 B — FAR FIELD: a heavy impact too distant to hear is replayed as ONE low 'rumble' at the edge of hearing on the matching side, rate-limited to ~4/s and routed through the normal voice budget (cap 3, aggregated). Cosmetic: no Math.random, no sim state. */
+let _farT = 0;
+function farImpact(x) { const now = performance.now(); if (now - _farT < 260 || typeof cam === 'undefined' || !W) return; _farT = now; const z = cam.z || 1, hw = W / (2 * z), cx = cam.x + W / 2; sfxPlay('rumble', cx + (x < cx ? -1 : 1) * hw * 2.2, cam.y + H / 2, .5); }
+/* v4.13 B — HORIZON FLASH: an impact just off-screen throws a dim orange glow onto the screen edge. At most one per .45 game-s, none under Photosensitivity Mode; drawn by drawBarrageFx. */
+function horizonFlash(x, y, p) { if ((typeof photoMode !== 'undefined' && photoMode) || !G || p < 8 || typeof cam === 'undefined' || !W) return; const z = cam.z || 1, d = x - (cam.x + W / 2); if (Math.abs(d) < W / (2 * z) + 30) return; if (G.time - (G._hzT == null ? -9 : G._hzT) < .45) return; G._hzT = G.time; const a = G._hz || (G._hz = []); a.push({ s: d < 0 ? -1 : 1, y, t0: G.time, p }); if (a.length > 6) a.shift(); }
 /* explosion tier from the burst power p */
 function _boomName(p) { return p == null ? 'boomM' : p < 8 ? 'boomS' : p < 20 ? 'boomM' : p < 50 ? 'boomB' : 'nuke'; }
 const SFX = {
@@ -1331,7 +1338,7 @@ const SFX = {
     if (w === 'shell') return sfxPlay('heavy', x, y); if (w === 'rotary') return sfxPlay('auto', x, y); return sfxPlay('small', x, y); },
   shoot(x, y) { const t = performance.now(); if (t - lastShot >= 45) { lastShot = t; Math.random(); } /* the old rate-limited blip's one draw, so seeded runs stay in step */ return sfxPlay('small', x, y); }, auto(x, y) { return sfxPlay('auto', x, y); }, heavy(x, y) { return sfxPlay('heavy', x, y); },
   launch(x, y) { return sfxPlay('launch', x, y); },
-  boom(x, y, p) { return x == null ? sfxPlay('boomM', null, null, .55) : sfxPlay(_boomName(p), x, y); },
+  boom(x, y, p) { if (x != null) horizonFlash(x, y, p); return x == null ? sfxPlay('boomM', null, null, .55) : sfxPlay(_boomName(p), x, y); },
   click() { return sfxPlay('click'); }, build(x, y) { return sfxPlay('build', x, y); }, research() { return sfxPlay('research'); },
   split(x, y) { return sfxPlay('split', x, y); }, rip(x, y) { return sfxPlay('rip', x, y); }, charge(x, y) { return sfxPlay('charge', x, y); },
   splash(x, y, v) { return sfxPlay('splash', x, y, v); },
@@ -4515,7 +4522,7 @@ const SQ_ALIVE = [];
 function stepSquadBodies(u, cfg, dt) {
   if (!lodOnScreen(u.x, u.y)) { if (((u._id || 0) + G.frameCount) & 1) return; dt *= 2; }   /* v4.5 P — body wobble is cosmetic: off-screen squads relax toward formation every 2nd tick with a 2x step (30 Hz sim) */
   const alive = SQ_ALIVE; alive.length = 0; for (const m of u.members) if (m.alive) alive.push(m); if (!alive.length) return;
-  const pullK0 = SQUAD_PULL_K * ((cfg.lerp || 6) / 6), t = animClock * .001;
+  const pullK0 = SQUAD_PULL_K * ((cfg.lerp || 6) / 6), t = G.time / .45;   /* sim time, not the real-time animClock: the squad wobble is read by the sim (member muzzle positions), so a First Sight slow-down must not change it */
   for (let ai = 0; ai < alive.length; ai++) { const m = alive[ai];
     const jphase = m.jphase || 0, jspeed = m.jspeed || 1;
     const jx = m.ox + Math.sin(t * jspeed + jphase) * SQUAD_JITTER_AMP, jy = m.oy + Math.cos(t * jspeed * .82 + jphase * 1.3) * SQUAD_JITTER_AMP * .6;
@@ -6453,11 +6460,24 @@ function curIntent() {
 }
 // nudge a landing zone OUT of a city's inner footprint to its outskirts — the autodrones assault from the edges, they don't drop dead-centre on a city
 function avoidCityCenter(x, pad) { pad = pad == null ? 70 : pad; for (const ct of G.cities) { if (ct.hp <= 0) continue; const edge = ct.w * .5 + pad, d = x - ct.x; if (Math.abs(d) < edge) { x = ct.x + (d >= 0 ? 1 : -1) * edge; break; } } return Math.max(120, Math.min(WORLD_W - 120, x)); }
+/* v4.13 B — DROP CORRIDORS: the mass skyfall no longer scatters across the whole strip; it falls down 3-5 narrow corridors (more at higher difficulty) picked when phase 3 opens and marked on the ground 8s before the drop (see drawBlackoutZones). A capital-hunting intent lines its corridors up on the capital. */
+function pickSkyCorridors(it) {
+  const cap = G.cities.find(c => c.capital), nc = G.diff >= 1.9 ? 5 : G.diff >= 1.3 ? 4 : 3, out = [];
+  if (it.capital && cap) { for (let i = 0; i < nc; i++) out.push(avoidCityCenter(cap.x + (i - (nc - 1) / 2) * 340 + (Math.random() - .5) * 80)); return out; }
+  const lo = 300, seg = (WORLD_W - 600) / nc;
+  for (let i = 0; i < nc; i++) out.push(avoidCityCenter(lo + seg * (i + .2 + Math.random() * .6)));
+  return out;
+}
 function doSkyfall(it) {   // a GIANT mass-drop right after the opening bombardment + ground landings on the neglected flanks
-  toast('☄☄ MASS SKYFALL — THE WHOLE SKY IS DROPPING'); shake(14); SFX.boom();
-  const cap = G.cities.find(c => c.capital), n = it.skyfall;
+  const base = it.skyfall || 0, corr = (G._corr && G._corr.length) ? G._corr : (base > 0 ? (G._corr = pickSkyCorridors(it)) : []);
+  /* v4.13 B — the skyfall is sized by the fleet (skyfall + 15% of fleetMax; fleetMax already carries difficulty x intent), CAPPED at 450 bodies for the frame budget, and DRAWN FROM G.fleet so the total enemy count is unchanged: the threat is front-loaded, not added */
+  let n = base > 0 ? Math.round(base + .15 * (G.fleetMax || 0)) : 0;
+  n = Math.max(0, Math.min(n, 450, Math.floor(G.fleet || 0), 900 - G.enemies.length));
+  G.fleet = Math.max(0, (G.fleet || 0) - n); G._skyN = n; if (base > 0) G._corrDrop = G.time;
+  toast(base > 0 ? '☄☄ MASS SKYFALL — ' + n + ' CONTACTS DOWN ' + corr.length + ' CORRIDORS' : '☄☄ MASS SKYFALL — THE WHOLE SKY IS DROPPING'); shake(14); SFX.boom();
+  if (typeof BED !== 'undefined') BED.lvl += 500;
   for (let i = 0; i < n; i++) {
-    const x = avoidCityCenter(it.capital && cap ? Math.max(120, Math.min(WORLD_W - 120, cap.x + (Math.random() - .5) * 900)) : 100 + Math.random() * (WORLD_W - 200));
+    const x = Math.max(100, Math.min(WORLD_W - 100, corr[i % corr.length] + (Math.random() - .5) * 260));
     const r = Math.random(); const kind = r < .42 ? 'drone' : r < .60 ? 'gunship' : r < .74 ? 'interceptor' : r < .86 ? 'bomber' : r < .95 ? 'gtank' : 'gmech';
     spawnEnemy(kind, x);
   }
@@ -7114,7 +7134,7 @@ function densestAntiAirX() {
 function detonateEmpBurst(e) {
   e.hp = 0;
   const r = 700 * Math.max(.35, Math.min(1, 1 - (e.hold - e.y) / e.hold));   /* B3 — ALTITUDE-SCALED BLACKOUT: it goes off wherever it dies. Shot down high (e.y still far short of e.hold) leaves it a long way from arming, so the zone is small (floor .35 -> r 245); let it fall all the way to e.hold (the stratosphere) and it gives the full r 700 */
-  G.blackout.push({ x: e.x, r, t: 14 });
+  G.blackout.push({ x: e.x, r, t: 14, tm: 14 });
   boom(e.x, e.y, 12, 'emp');   // EMP family — the crackling violet arcs; the blackout-radius flash/ring below is a separate, much bigger bespoke effect representing the field itself, not the detonation
   G.parts.push({ k: 'flash', x: e.x, y: e.y, r: 220, life: .5, bloom: true });
   G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: r, life: .8 });
@@ -7151,7 +7171,7 @@ function phase2Suppression(it) {
 // UNLESS a Psionic Relay's own aura or a nearby Data Center resists it. Never returns > 1.
 function empMul(x, kind) {
   if (!G.blackout || !G.blackout.length) return 1;
-  let inZone = false; for (const z of G.blackout) if (z.t > 0 && Math.abs(z.x - x) < z.r) { inZone = true; break; }
+  let inZone = false; for (const z of G.blackout) if (!z.pl && z.t > 0 && Math.abs(z.x - x) < z.r) { inZone = true; break; }   /* v4.13 B — a z.pl zone is the PLAYER's EMP strike: it never degrades your own units, only flagged buildings (see detonatePlayerEmp) */
   if (!inZone) return 1;
   let m = kind === 'bld' ? .35 : kind === 'radar' ? .5 : kind === 'drone' ? .5 : 1;
   for (const b of G.buildings) {
@@ -7187,6 +7207,7 @@ function shockwaveBurst(e) {
 function phase3AllOut(it) {
   const bn = (G.intent === 'invasion' || G.intent === 'glass' || G.intent === 'extinction') ? ESC.OPEN_BOMBARDERS : 0;   /* the bombardment intents all open phase 3 with the full wall; decap/recon get none */
   if (bn > 0) openingBombarders(it, bn);
+  if ((it.skyfall || 0) > 0) { G._corr = pickSkyCorridors(it); G._corrDrop = null; toast('⚠ DROP CORRIDORS MARKED — the mass wave lands in 8 seconds'); }   /* v4.13 B — the corridors are drawn on the ground from now until 14s after the drop */
   G._skyfallDelayT = 8; G._skyfallIt = it;   // phase3Skyfall(it) fires after this delay (ticked in updateInvPhases) — gives the bombarder wall time to settle before the mass wave arrives
 }
 // B3 (deferred half of PHASE 3 — see phase3AllOut above): the mass skyfall drop, boss reinforcements
@@ -7274,7 +7295,7 @@ function updateInvPhases(it, dt) {
   if (!G._intelScanned && G.invTime >= 15) { G._intelScanned = true; G._intelNextT = G.invTime + 45; scanEnemyIntel(); }   // first read at ~15s in
   else if (G._intelScanned && G.invTime >= (G._intelNextT || Infinity)) { G._intelNextT = G.invTime + 45; scanEnemyIntel(); }   // v4.0.1 — THE FLEET ADAPTS: re-read every ~45s for the rest of the match, not just once
   if (G.intent === 'recon') { if (G.invPhase < 4 && G.invTime >= 18) G.invPhase = 4; }
-  else { if (G.invPhase < 2 && G.invTime >= 18) enterInvPhase(2, it); if (G.invPhase < 3 && G.invTime >= 50) enterInvPhase(3, it); if (G.invPhase === 3) G.invPhase = 4; }
+  else { if (G.invPhase < 2 && G.invTime >= 18) enterInvPhase(2, it); if (G.invPhase < 3 && G.invTime >= 32) enterInvPhase(3, it);   /* v4.13 B — phase 3 (bombarders) 50 -> 32, so the skyfall (+8s) lands at invTime 40 */ if (G.invPhase === 3) G.invPhase = 4; }
   if (G.invPhase >= 4) tickPhase4(it, dt);
   tickFleetStance(it, dt);
 }
@@ -7746,16 +7767,17 @@ function updateGameInner(dt) {
   if (G.phase === 'prep') { if (G.prepTimer < 12 && !G.warned) { G.warned = true; toast('⚠ FLEET INBOUND — SCREENING FIRE IMMINENT'); musDuck(); } G.prepTimer -= dt; if (G.prepTimer <= 0) { const it = curIntent(); G.phase = 'invasion'; if (G.stats) G.stats.snap._wantPrep = true;   /* AFTER-ACTION — "THE FORTRESS" snapshot; just FLAGS it (captured in frame(), right after renderGame() draws a complete fresh frame — see captureSnap's callers) */ G.fleetMax = Math.round(270 * G.diff * it.fleetMul); G.fleet = G.fleetMax; if (G.stats) G.stats.fleetStartMax = G.fleetMax;   /* AFTER-ACTION — size of the autofleet at the moment it arrived */
 G.supersPlan = buildSupersPlan(it);   /* v4.0.1 — THE FLEET ADAPTS: a per-match COPY of this intent's boss schedule, made ONCE here — the supers consumer below reads/mutates THIS, never INTENT itself, so a spaceReach-triggered delay (see scanEnemyIntel) can't leak into a later match or a different intent. v4.2 WAVE ORDER — buildSupersPlan also pushes any pre-phase-3 entry into the phase-3 window (see there) */
 G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = it.orbital; G.skyfallN = it.skyfall; G.skyfallT = -1;   /* v4.2 WAVE ORDER — a large sentinel: doWave is gated to invPhase >= 3 anyway, and this keeps it from ever firing in the ~8s window between phase 3 opening and phase3Skyfall actually setting G.waveT = 6 */   /* v4.0 E: PHASE 3 · ALL-OUT now fires doSkyfall() itself at t=50s — the old bombard+2s auto-timer is disabled (-1, never fires) so it can't double-drop */ G.busterN = G.intent === 'decap' ? decapBusterBudget() : Math.round((it.buster || 0) * G.diff); G.busterCd = 1.2; G.busterFired = 0; G.busterThrough = 0; G.busterKilled = 0; MUS.fails = 0; musPlay('combat', 5); shake(12); toast('☄ ' + it.label + ' — ' + it.tip); /* v4.2: openingBombarders(it) now fires from phase3AllOut, synchronously as phase 3 opens — no boss platforms at t=0 */ openingAAsalvo(it);   /* the invasion OPENS with a rank of bombarders strung across the whole map (orbital-bombardment intents only, see ESC.OPEN_*) plus a rank of anti-air micromissile carriers hunting the player's aircraft */ enterInvPhase(1, it);   /* v4.0 E — THE AUTOFLEET'S PLAN: announce + kick off PHASE 1 · SCREENING */
-      if (it.buster > 0) { G.acqPhase = true; G.acqT = 15; G.acqLockT = .8; G.acqOrder = null; banner('⚠ TARGET ACQUISITION', 'The autofleet is aligning its bunker-busters on your PRIMARY TARGETS — air-defense grid online', 16); musDuck(); }
+      if (it.buster > 0) { G.acqPhase = true; G.acqT = 8; G.acqLockT = .8; G.acqOrder = null; banner('☢ MISSILES LAUNCHED', 'Orbital penetrators inbound — the fleet is locking your primary targets — BRACE FOR IMPACT', 6); shake(15); musDuck();   /* v4.13 B — the 8s lock-on now opens WITH the launch banner (the penetrators land inside it, so the banner no longer arrives after the hits) */ }
       maybeReinforce(it); } }   // ALLIED REINFORCEMENTS — a "you're not alone" surge sized to how underprepared you are (fires once)
   else if (G.phase === 'invasion') {
     const it = curIntent();
     // TARGET-ACQUISITION telegraph — before the first strike the fleet spends ~15s LOCKING your priority targets (red reticles crawl across your base) behind a klaxon banner. Nothing attacks yet — this is your window to brace — then: MISSILES LAUNCHED.
     if (G.acqPhase) { G.acqT -= dt;
       if (!G.acqOrder) G.acqOrder = G.buildings.filter(b => b.done !== false && !b.captured && b.hp > 0).sort((a, b) => busterScore(b) - busterScore(a)).slice(0, 24);
-      G.acqLockT -= dt; if (G.acqLockT <= 0) { const nb = G.acqOrder.find(b => !b._acqLock && b.hp > 0); if (nb) { nb._acqLock = 1; if (SFX.click) SFX.click(); } G.acqLockT = Math.max(.2, 13 / (G.acqOrder.length + 1)); }
-      if (G.acqT <= 0) { G.acqPhase = false; for (const b of G.buildings) b._acqLock = 0; banner('☢ MISSILES LAUNCHED', 'Orbital penetrators inbound — BRACE FOR IMPACT', 3.5); shake(15); screenFlash('nuke', .3); if (SFX.boom) SFX.boom(); musDuck(); } }
+      G.acqLockT -= dt; if (G.acqLockT <= 0) { const nb = G.acqOrder.find(b => !b._acqLock && b.hp > 0); if (nb) { nb._acqLock = 1; if (SFX.click) SFX.click(); } G.acqLockT = Math.max(.2, 6 / (G.acqOrder.length + 1)); }
+      if (G.acqT <= 0) { G.acqPhase = false; for (const b of G.buildings) b._acqLock = 0; shake(8); if (SFX.boom) SFX.boom(); } }
     if (!G.acqPhase) G.invTime += dt;
+    tickBarrageBed(dt);   /* v4.13 B — a rising rumble bed from the first launch until the skyfall lands */
     if (!G.acqPhase && !G.withdraw && !G.over && G.phase === 'invasion' && G.fleet <= 0 && G.invPhase >= 3 && breakCount() <= withdrawThreshold()) startWithdraw();   /* the fleet is spent: the survivors lift off and the match ends when the sky clears */
     if (!G.acqPhase) updateInvPhases(it, dt);   /* v4.0 E — THE AUTOFLEET'S PLAN: advances invPhase (screening -> blackout -> all-out -> reinforce/morale), ticks blackout-zone decay + phase-2/phase-4 ongoing effects */
     if (!G.acqPhase && !G.withdraw) tickMicroBarrage(dt);   /* v4.0.4 B — the ~400-bomblet dispersed opening barrage, phases 1-2 only (see openingMicroBarrage/tickMicroBarrage) */
@@ -8273,7 +8295,7 @@ function destroyEnemy(e) {
     const stabGain = e.kind === 'carrier' ? 15 : 10;   // G4 — the flagship's fall is worth more than any other boss (+15, not the usual +10)
     G.stab = Math.min(100, G.stab + stabGain); floatText(e.x, e.y - s * 2, (e.bossName || 'SUPERWEAPON') + ' DOWN', '#7cffb0'); toast('✅ ' + (e.bossName || 'SUPERWEAPON') + ' DESTROYED — +' + stabGain + '% STABILITY');
     if (G.stats) G.stats.bossKills++;   // AFTER-ACTION — superweapon kill count
-    if (e.kind) markEver('boss', e.kind);   // ACHIEVEMENT: Kaiju Hunter — destroy all four superweapon types across rounds
+    if (e.kind) markEver('boss', e.kind); if (e.kind) firstSight('boss:' + e.kind, e.x, e.y);   // ACHIEVEMENT: Kaiju Hunter — destroy all four superweapon types across rounds
   }
   if (e.kind === 'carrier') {   // G4 — FLAGSHIP DESTROYED: a quarter of the whole invasion fleet goes down with it, every escort still holding position loses its parent, and a spread of harmless falling debris sells the scale of the wreck
     G.fleet = Math.max(0, G.fleet - Math.round((G.fleetMax || 0) * .25));
@@ -8295,6 +8317,7 @@ const STRAT = {
   firestorm: { name: 'Firestorm',     ic: 50,  stab: 10, cd: 6,  mun: 'conv', taboo: true, ds: 'Thermobaric missile that sets a wide stretch of ground ablaze. The inferno spreads to 680 px across, burns for 15 seconds and cooks every ground target inside it. Uses one round.' },   // TABOO — incendiary area weapon, classic war-crime-adjacent munition
   antimissile:{ name: 'Antimatter Strike', ic: 80, stab: 18, cd: 14, req: ['antimatter'], bReq: 'antimatterex', amCost: 30, taboo: true, ds: 'An antimatter warhead, far stronger than a nuke. Consumes 30 antimatter from your extractors.' },   // TABOO — WMD, worse than a nuke (NB: key name is legacy; this is the Antimatter Strike, not an interceptor)
   psilance:  { name: 'Mind-Forge',    ic: 90,  stab: 24, cd: 12, req: ['antimatter', 'telekinesis'], srReq: 'uranium', amCost: 200, taboo: true, ds: 'Psionic x energy: drains 200 antimatter and a uranium core into a colossal plasma lance, a beam that annihilates a column at any altitude. Can\'t be spammed.' },   // TABOO — fissile-fed psionic superweapon
+  emp:       { name: 'EMP Burst', ic: 50, stab: 0, cd: 8, mun: 'nuke', ds: 'A high-altitude pulse with an 850 px radius. Enemy drones lose control and fall, and all other enemy fire runs at 35% for 10 seconds. Your own surface buildings in range go offline; buried ones and those within 400 px of a Data Center are spared. Uses one nuclear warhead.' },
   airdrop:   { name: 'Combat Drop',   ic: 55,  stab: 5,  cd: 7,  drop: true, ds: 'Deploy your own squad anywhere on the map — paratroopers in the Information Age, armored drop-pods in the Fusion Age, orbital landings in the Space Age.' },   // CONVENTIONAL — dropping your own troops is never an atrocity
 };
 function stratCost(w) { return Math.round(w.ic * (G.owned.uranium ? .7 : 1)); }    // Uranium cheapens the IC of strategic strikes
@@ -8328,7 +8351,7 @@ function strikeEta(type, sx, sy, tx, ty) {
   const w = STRAT[type]; if (!w) return null;
   if (type === 'airdrop' || type === 'psilance') return null;
   const gy = groundY(tx), air = ty < gy - 30, DT = .05, CAP = 30;
-  if (type === 'ballistic' || type === 'nuke' || type === 'firestorm' || type === 'antimissile') {   // stratmis profile: CLIMB → BURN (thrust, re-aimed at target) → COAST (gravity + drag, light residual steering only)
+  if (type === 'ballistic' || type === 'nuke' || type === 'firestorm' || type === 'antimissile' || type === 'emp') {   // stratmis profile: CLIMB → BURN (thrust, re-aimed at target) → COAST (gravity + drag, light residual steering only)
     const p = { x: sx, y: sy, vx: 0, vy: -50, spd: 50, maxspd: 1400, thrust: 900, climb: .85, burnT: 6, t: 0 };
     for (let simT = 0; simT < CAP; simT += DT) {
       p.t += DT; const burnEnd = p.climb + p.burnT, burning = p.t < burnEnd;
@@ -8447,6 +8470,7 @@ function launchStrike(silo, type, tx, ty, air) {
   // ☢ EASTER EGG — WORLD WAR THREE: a NUCLEAR strike launched DURING PEACETIME (before the fleet arrives) triggers the joke "you win by losing" ending. Fires exactly once (G.ww3 guard). The player's own nuke still flies — the world just answers it.
   if (type === 'nuke' && G.phase === 'prep' && !G.ww3) triggerWW3(silo);
   if (ty == null) ty = groundY(tx); if (air == null) air = ty < groundY(tx) - 30;
+  if (type === 'emp') { ty = Math.min(ty, STRATO_Y()); air = true; }   /* v4.13 B — the EMP always bursts high, over the target */
   const sx0 = silo.x, sy0 = siteLaunchY(silo), g = 240;   // launch from the surface above the launcher (even if buried; sea level for naval platforms)
   if (w.drop) {   // COMBAT DROP — deploy YOUR OWN troops at the target (era-scaled: paratroopers → drop-pods → orbital landing)
     const era = curEra(), sets = [['inf', 'inf', 'inf', 'inf'], ['shock', 'shock', 'tank'], ['android', 'android', 'cyborg']];
@@ -8459,7 +8483,7 @@ function launchStrike(silo, type, tx, ty, air) {
   else if (type === 'kinetic') { G.proj.push({ k: 'krod', strat: true, hp: STRAT_MSL_HP, x: tx + (Math.random() - .5) * 4, y: -260, vx: 0, vy: 640, tx, ty, air, life: 7, friendly: true, tr: [] }); }
   else if (type === 'mirv') { const vy = -440, apexT = 440 / 240, vx = (tx - sx0) / apexT; G.proj.push({ k: 'mirv', strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx, vy, tx, ty, air, life: 9, friendly: true, dmg: 0, tr: [] }); }   // strong fixed lob → reliably reaches a high apex roughly above the target, then deploys there
   else if (type === 'micromissile') { const nC = 3; for (let i = 0; i < nC; i++) { const aimX = Math.max(60, Math.min(WORLD_W - 60, tx + (i - (nC - 1) / 2) * 90)), vy = -440, apexT = 440 / 240, vx = (aimX - sx0) / apexT; G.proj.push({ k: 'micromis', strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx, vy, tx: aimX, ty, air, split: 6, dmg: 16, life: 9, friendly: true, tr: [] }); } }   // a few carriers fan across the strip, each bursting into a swarm of homing micro-missiles
-  else { const sub = type === 'firestorm' ? 'fbomb' : type === 'ballistic' ? 'he' : type === 'antimissile' ? 'am' : 'nuke'; G.proj.push({ k: 'stratmis', sub, strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx: 0, vy: -50, spd: 50, maxspd: 1400, thrust: 900, climb: .85, burnT: 6, t: 0, tx, ty, air, life: 16, friendly: true, tr: [] }); }   // v4.2 — a real fuel-limited profile: climbs, BURNS hard (thrust) for burnT seconds up to 1400px/s, then COASTS at whatever speed it reached; life bumped so a long-range coast still has time to arrive; hp lets enemy PD chew through it instead of one-shotting it (see STRAT_MSL_HP/PD_LANCE_DMG)
+  else { const sub = type === 'firestorm' ? 'fbomb' : type === 'ballistic' ? 'he' : type === 'antimissile' ? 'am' : type === 'emp' ? 'emp' : 'nuke'; G.proj.push({ k: 'stratmis', sub, strat: true, hp: STRAT_MSL_HP, x: sx0, y: sy0, vx: 0, vy: -50, spd: 50, maxspd: 1400, thrust: 900, climb: .85, burnT: 6, t: 0, tx, ty, air, life: 16, friendly: true, tr: [] }); }   // v4.2 — a real fuel-limited profile: climbs, BURNS hard (thrust) for burnT seconds up to 1400px/s, then COASTS at whatever speed it reached; life bumped so a long-range coast still has time to arrive; hp lets enemy PD chew through it instead of one-shotting it (see STRAT_MSL_HP/PD_LANCE_DMG)
   SFX.missile(sx0, sy0); toast('☢ ' + w.name.toUpperCase() + (air ? ' — AIRBURST' : '') + (desperate ? ' — DESPERATION LAUNCH' : '') + ' LAUNCHED'); shake(3);
   if (G.strikeMode) closeStrike();
 }
@@ -9018,6 +9042,7 @@ function barrageTarget() {
   return Math.max(120, Math.min(WORLD_W - 120, cap + (Math.random() - .5) * WORLD_W * .7));
 }
 function firePsiLance(x) {
+  firstSight('sw:mindforge', x, groundY(x) - 200);
   G.beams.push({ x, r: 120, life: 2.5, total: 2.5 });
   for (let i = 0; i < 3; i++) boom(x + (Math.random() - .5) * 60, groundY(x), 12, i % 2 ? 'kinetic' : 'plasma');   // MIND-FORGE — the column reads as a plasma/kinetic mix, not one flat look, along its own height
   screenFlash('nuke', .5); shake(14); SFX.split(x, groundY(x)); SFX.boom(x, groundY(x), 99);
@@ -9089,6 +9114,7 @@ function detonateHE(x, y) {   // conventional ballistic warhead — strong, smal
   areaDamage(x, y, R, 360); shake(11); SFX.boom(x, y, 40);
 }
 function detonateAntimatter(x, y) {   // antimatter warhead — bigger than a nuke, with a plasma-violet flash
+  firstSight('sw:amstrike', x, y);
   const R = 300;
   G.parts.push({ k: 'flash', x, y: y - 24, r: R, life: .5 });
   for (let i = 0; i < 5; i++) boom(x + (Math.random() - .5) * 150, y - Math.random() * 60, 20, 'antimatter');
@@ -9096,7 +9122,18 @@ function detonateAntimatter(x, y) {   // antimatter warhead — bigger than a nu
   groundBurst(x, 38, 'antimatter'); shrapnel(x, y, 30, 22); pushCrater({ x, r: 160, depth: .1 }); capCraters();
   areaDamage(x, y, R, 1100, 'antimatter'); shake(18); SFX.boom(x, y, 99); SFX.split(x, y); screenFlash('nuke', .8);   // tag the kill 'antimatter' (was defaulting to 'bomb') so anything caught in the blast gets the annihilate death FX, not a generic explosion wreck
 }
-function detonateStrat(sub, x, y) { if (sub === 'fbomb') igniteFirestorm(x); else if (sub === 'he') detonateHE(x, y); else if (sub === 'am') detonateAntimatter(x, y); else detonateNuke(x, y); }
+/* v4.13 B — THE PLAYER EMP: a high-altitude pulse. Enemy drone-family kinds in range (drone, decoy, jammer, hijacker, whistler, escortfighter) lose control and fall; every other enemy in range fires at x0.35 for T seconds; your own unburied buildings in range go offline (half range) unless a Data Center is within 400px. */
+const EMP_DRONE_KINDS = { drone: 1, decoy: 1, jammer: 1, hijacker: 1, whistler: 1, escortfighter: 1 };
+function detonatePlayerEmp(x, y) {
+  const R = 850, T = 10; let nd = 0, ns = 0, nb = 0;
+  for (const e of G.enemies) { if (!(e.hp > 0) || Math.abs(e.x - x) > R) continue; e.empUntil = G.time + T; ns++; if (EMP_DRONE_KINDS[e.kind] && !e.reentry && !e.ground && !e.boss && !e.empFall) { e.empFall = true; e.vy = Math.max(e.vy || 0, 30); nd++; } }
+  for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0 || b.ug || Math.abs(b.x - x) > R) continue; let safe = false; for (const o of G.buildings) if (o.key === 'datacenter' && o.done !== false && !o.captured && o.hp > 0 && Math.abs(o.x - b.x) < 400) { safe = true; break; } if (safe) continue; b._empUntil = G.time + T; nb++; }
+  if (G.phase === 'invasion') G.blackout.push({ x, r: R, t: T, tm: T, pl: true });
+  boom(x, y, 12, 'emp'); G.parts.push({ k: 'flash', x, y, r: 200, life: .5, bloom: true }); G.parts.push({ k: 'ring', x, y, r: 10, max: R, life: .9 });
+  shake(8); if (SFX.boom) SFX.boom(x, y, 30); if (SFX.split) SFX.split(x, y); screenFlash('emp', .7);
+  toast('⚡ EMP burst: ' + nd + ' drones down, ' + ns + ' hostiles disrupted' + (nb ? ', ' + nb + ' of your buildings offline' : '') + '.');
+}
+function detonateStrat(sub, x, y) { if (sub === 'fbomb') igniteFirestorm(x); else if (sub === 'he') detonateHE(x, y); else if (sub === 'am') detonateAntimatter(x, y); else if (sub === 'emp') detonatePlayerEmp(x, y); else detonateNuke(x, y); }
 /* ═══════════ ☢ EASTER EGG — WORLD WAR THREE ("you win by losing") ═══════════
    Launching a NUCLEAR strike during PEACETIME (phase==='prep', before the fleet lands) ends the
    world in dark comedy: −90% stability, every other silo + the world's powers salvo nukes back at
@@ -9739,7 +9776,7 @@ function updUnits(dt) {
         const airMsl = d.domain === 'air';   // aircraft missiles HARD-LOCK this unit's OWN acquired target (diversify) + get a proximity fuse; ground/naval/space keep their straight-shot lead
         if ((tgt.interceptable || tgt.pdable) && !(airMsl && isMissileWeapon(d.weapon))) { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); flakHit(tgt, sdmg); SFX.shoot(u.x, u.y); claimDmg(tgt, sdmg); }   /* gun/flak CIWS still pokes an interceptable/pdable contact; a MISSILE-armed aircraft falls through to the fire() branch below and launches a real homing missile at it instead */
         else if (!missileFireGate(u, d.weapon, tgt)) { u.cd = MISSILE_ASSESS_CD; }   // FIRE DISCIPLINE — target already has lethal ordnance committed/inbound, or this unit spent its allotment on a cheap contact: hold & reassess instead of dumping the magazine
-        else { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); FIRE_CTX.am = u.key === 'dreadnought'; fireCeil(ceilF, u.x, sy, d.weapon, ex, ey, true, sdmg, airMsl ? tgt : null, airMsl, false, airMsl ? 'small' : 'large', d.pierce, d.bigMissile && (d.weapon === 'rocket' || d.weapon === 'missile'), !!d.burstN); if (d.burstN) { u.burstLeft = d.burstN - 1; u.burstGapT = d.burstGap || .08; u._burstFire = { x: u.x, sy, weapon: d.weapon, ex, ey, dmg: sdmg, pierce: d.pierce, gap: d.burstGap || .08, ceil: ceilF }; }   /* v4.1 D — MISSILE ARTILLERY BURST: this first round fires normally (full lead/lock/ammo/claimDmg bookkeeping below, unchanged); the remaining burstN-1 rounds ripple out on the u.burstGapT tick above at this SAME frozen aim point, each also thin:true (see fire()'s new trailing param + the p.thin missile art tweak) — no extra lead/claimDmg bookkeeping on those, a deliberate simplification */ if (u.maxAmmo) { u.ammo = (u.ammo == null ? u.maxAmmo : u.ammo) - 1; if (u.ammo <= 0) u.rtb = true; } if (isMissileWeapon(d.weapon)) { commitMissile(tgt, sdmg); u._mslCount = (u._mslCount || 0) + 1; } if (KICK_W[d.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; claimDmg(tgt, sdmg); }   // aircraft burn their magazine then rearm; small/large = launcher missile scale; committed damage is booked so other shooters re-aim
+        else { u.cd = jitterCd(d.rate / (1 + G.mult.rof) / auraAt(u.x, 'rof')); FIRE_CTX.am = u.key === 'dreadnought'; fsFire(u.key, u.x, sy); fireCeil(ceilF, u.x, sy, d.weapon, ex, ey, true, sdmg, airMsl ? tgt : null, airMsl, false, airMsl ? 'small' : 'large', d.pierce, d.bigMissile && (d.weapon === 'rocket' || d.weapon === 'missile'), !!d.burstN); if (d.burstN) { u.burstLeft = d.burstN - 1; u.burstGapT = d.burstGap || .08; u._burstFire = { x: u.x, sy, weapon: d.weapon, ex, ey, dmg: sdmg, pierce: d.pierce, gap: d.burstGap || .08, ceil: ceilF }; }   /* v4.1 D — MISSILE ARTILLERY BURST: this first round fires normally (full lead/lock/ammo/claimDmg bookkeeping below, unchanged); the remaining burstN-1 rounds ripple out on the u.burstGapT tick above at this SAME frozen aim point, each also thin:true (see fire()'s new trailing param + the p.thin missile art tweak) — no extra lead/claimDmg bookkeeping on those, a deliberate simplification */ if (u.maxAmmo) { u.ammo = (u.ammo == null ? u.maxAmmo : u.ammo) - 1; if (u.ammo <= 0) u.rtb = true; } if (isMissileWeapon(d.weapon)) { commitMissile(tgt, sdmg); u._mslCount = (u._mslCount || 0) + 1; } if (KICK_W[d.weapon] && d.domain !== 'air' && d.domain !== 'space') u.kickT = G.time; claimDmg(tgt, sdmg); }   // aircraft burn their magazine then rearm; small/large = launcher missile scale; committed damage is booked so other shooters re-aim
       }
     }
     // ⊕ SECONDARY TURRET (Phase 2a) — a multi-turreted warship's SECOND gun fires on its OWN cooldown at its OWN acquired
@@ -9938,7 +9975,7 @@ function updBuildings(dt) {
     const baseCf = weaponCeil(b.d, b.d.weapon), wpn = plasma ? 'plasball' : b.d.weapon, cf = plasma ? Math.min(.62, baseCf) : baseCf, bdmg = b.d.dmg * (1 + G.mult.dmg) * (plasma ? 1.6 : 1);   // plasma-armed buildings reach the mesosphere (.40), same class ceiling as any other plasball weapon — not a special stratosphere exemption
     b.cd -= dt; let dmgMul = 1; if (b.key === 'massrail') { let segs = 0; for (const o of G.buildings) if (o.key === 'massrail' && o !== b && Math.abs(o.x - b.x) < 90) segs++; dmgMul = 1 + .6 * segs; }   // mass-driver railway: each adjacent segment makes the shot hit harder
     const buriedAA = b.ug && b.d.ugFire;   /* BURIED AA (B3) — a dug-in SAM/Microrocket/Aegis fires from a muzzle poking out at the surface, and may only lock targets genuinely above ground (incoming ordnance always qualifies — it has no .ground field) */
-    const brng = b.d.range * radarBoost(b.x) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul; FIRE_CTX.psi = b.key === 'psibeam';   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(b.x, my); } else { const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
+    const brng = b.d.range * radarBoost(b.x) * (b._empUntil > G.time ? .5 : 1) * (plasma ? 1.5 : 1), _emy = buriedAA ? groundY(b.x) - 6 : b.y - b.d.h * .5, _efiltBase = b.d.noGround ? notNearGround : null, _efilt = buriedAA ? (e => (!_efiltBase || _efiltBase(e)) && (e.k ? true : e.y < groundY(e.x) - 10)) : _efiltBase; let t = null; if (b.cd <= 0 && !((b._acqT -= dt) > 0)) { if (canIntercept(b.d)) t = acquireIncoming(b.x, _emy, brng, cf, _efilt); if (!t) t = acquireEnemy(b.x, _emy, brng, cf, _efilt); if (!t) b._acqT = .2 + Math.random() * .2; }   /* v4.5 P — the shot only happens at cd<=0, so scan then; an idle gun re-scans every 0.2-0.4s */ if (t && b.cd <= 0) {   /* GATED BY AIR-CAPABILITY, NOT THE OLD `pd` FLAG (v3.88.0) — any weapon-armed emplacement that can shoot an airborne enemy here (range/ceil/_efilt, same as acquireEnemy) PRIORITIZES incoming ordnance over auto-acquiring an enemy — so a defensive grid actually answers the bombardment instead of ignoring it to plink drones. Passing `_efilt` keeps a CIWS-type (noGround) gun's altitude puzzle intact against ordnance too */   /* CIWS-type guns (noGround) refuse ground units & deck-huggers — engage aircraft & incoming ordnance only */ b.cd = jitterCd(b.d.rate / auraAt(b.x, 'rof') / empMul(b.x, 'bld')); const my = _emy, sdmg = bdmg * dmgMul; FIRE_CTX.psi = b.key === 'psibeam';   /* v4.0 E PHASE 2 BLACKOUT — this gun recharges slower while blacked out (empMul<1 stretches the interval); resisted near a Psionic Relay/Data Center */ if ((t.interceptable || t.pdable) && b.d.guidedpd) { fireCeil(cf, b.x, my, wpn, t.x, t.y, true, sdmg, t, undefined, undefined, 'large'); } else if (t.interceptable || t.pdable) { flakHit(t, sdmg); SFX.shoot(b.x, my); } else { fsFire(b.key, b.x, my); const lt = leadTime(wpn, b.x, my, t), gj = (!t.ground && !b.d.noGround && isGroundGunWeapon(wpn)) ? gunAccJitter(wpn, b.x, my, t) : 0; fireCeil(cf, b.x, my, wpn, t.x + (t.vx || 0) * lt + (Math.random() * 2 - 1) * gj, t.y + (t.vy || 0) * lt + (Math.random() * 2 - 1) * gj, true, sdmg, undefined, undefined, undefined, 'large'); if (b.d.heavy || b.key === 'massrail') { boom(b.x, my - b.d.h * .5, 5); smoke(b.x, my - b.d.h * .4, 3); shake(3); } } claimDmg(t, sdmg); }   /* gj (v4.0 C) — GROUND/BUILDING gun accuracy falls off vs a small fast airborne target; b.d.noGround (CIWS/SAM/Aegis/AMI) is exempt, and plasma-armed (wpn:'plasball') is naturally excluded — not in isGroundGunWeapon's set */
   }
 }
 // FIRE CONTROL WAS REMOVED (never worked well, cut for good — see the game's CLAUDE.md) — pickDesignated is kept only because
@@ -10117,6 +10154,7 @@ function updEnemies(dt) {
   for (const e of G.enemies) {
     if (PD_SAT[e.kind]) { const cfg = PD_SAT[e.kind]; if (e.pdBudget == null) { e.pdRate = cfg.rate; e.pdMax = cfg.max; e.pdBudget = cfg.max; } e.pdBudget = Math.min(e.pdMax, e.pdBudget + e.pdRate * dt); }   // v4.4 SATURABLE PD — every PD-capable hull regens its ammo pool every tick, whether or not it actually swept this frame; pdSweep only ever spends from it, never refills it
     if (e.mfSlam) { e.y += 2600 * dt; const gy = groundY(e.x); if (e.y >= gy) { e.y = gy; boomW(e.x, gy, 8); groundBurst(e.x, 10); e.hp = 0; e.killBy = 'beam'; kfStamp(e, 'psi'); } continue; }   /* MIND-FORGE SLAM — driven here every tick (not only while the beam is still overlapping it) so a yanked target reliably falls to its death even if it drifts out of the column or the 2.5s beam expires first; zeroes/overrides all normal movement while slammed */
+    if (e.empFall) { e.vy = (e.vy || 0) + 560 * dt; e.y += e.vy * dt; e.x += (e.vx || 0) * dt * .4; e.aim = (e.aim || 0) + dt * 5; e._empSm = (e._empSm || 0) - dt; if (e._empSm <= 0) { e._empSm = .14; G.parts.push({ k: 'smoke', x: e.x, y: e.y, vx: 0, vy: -12, r: 3, life: .6 }); } const gy = groundY(e.x); if (e.y >= gy) { e.y = gy; boomW(e.x, gy, 5); e.hp = 0; e.killBy = 'beam'; } continue; }   /* v4.13 B — an EMP-killed drone has lost control: it tumbles under gravity and dies on impact */
     if (e.withdraw || e.liftOff) {   /* LIFT-OFF — withdrawing or stance-lifting craft climb out under their own engines: no ground snap, no weapons, no producers, no point defence, no capture */
       const vy = Math.max(160, (e.y + 80) / 12); e.y -= vy * dt; e.vy = -vy; e.x += (e.vx || 0) * dt * .3; e.reentry = false; e.anchored = false; if (e.hp > 0 && e.smartDot) { e.killBy = 'smart'; e.hp -= e.smartDot * dt; }
       e._glT = (e._glT || 0) - dt; if (e._glT <= 0) { e._glT = .3; G.parts.push({ k: 'fire', x: e.x + (Math.random() - .5) * e.s, y: e.y + e.s, vx: (Math.random() - .5) * 6, vy: 30 + Math.random() * 20, r: 1.4 + Math.random() * 2, life: .25 + Math.random() * .2 }); }
@@ -10135,7 +10173,7 @@ function updEnemies(dt) {
           if (SFX.split) SFX.split(e.x, e.y); if (SFX.boom) SFX.boom(e.x, e.y, 50); shake(9);
           floatText(e.x, e.y - e.s - 6, '☢ ANTIMATTER BOMB', '#e6b0ff');
           spawnBomblets(e.x, e.y, e.vy, 6, 60 * invT(), 140);
-          G.blackout.push({ x: e.x, r: 400, t: 12 });
+          G.blackout.push({ x: e.x, r: 400, t: 12, tm: 12 });
           e.hp = 0; e.deployed = true; continue;
         }
         G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 3, life: .2, bloom: true }); if (SFX.split) SFX.split(e.x, e.y); shake(4);
@@ -10154,7 +10192,7 @@ function updEnemies(dt) {
       if (!e.reinforced && e.activeT >= BOSS_REINFORCE_T) { e.reinforced = true; reinforceBoss(e); }
     }
     if (e.orbital) {   // ORBITAL ANNIHILATOR — hangs in orbit, charges, then drops a glassing column on the nearest city
-      e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(animClock * .0006) * 6 * dt)); e.y = e.hold;
+      e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * 1.333) * 6 * dt)); e.y = e.hold;
       e.chargeT -= dt;
       if (e.aimCity == null && e.chargeT <= 3) { let best = null, bd = 1e9; for (const ct of G.cities) if (ct.hp > 0) { const d = Math.abs(ct.x - e.x); if (d < bd) { bd = d; best = ct; } } e.aimCity = best ? best.x : e.x; }
       if (e.aimCity != null && e.chargeT <= 2 && e.chargeT > 0) { const cx = e.aimCity; if (Math.random() < .7) G.parts.push({ k: 'spark', x: cx + (Math.random() - .5) * 30, y: groundY(cx) - Math.random() * 220, vx: (Math.random() - .5) * 16, vy: -30 - Math.random() * 50, r: 1.4, life: .4 }); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 1.3, life: .1 }); }
@@ -10189,7 +10227,7 @@ function updEnemies(dt) {
         const vm = e.spd * 1.6; e.vx = Math.max(-vm, Math.min(vm, e.vx)) * Math.pow(.96, dt * DK); e.vy = Math.max(-vm, Math.min(vm, e.vy)) * Math.pow(.96, dt * DK);
         e.x += e.vx * dt; e.y += e.vy * dt; e.x = Math.max(20, Math.min(WORLD_W - 20, e.x));
         const et = near(p.x, p.y, _friendlyList, 700);   // engages air/ground/naval alike — whatever's actually threatening the parent
-        if (et) { e.aim = Math.atan2(et.y - e.y, et.x - e.x); e.cd = (e.cd == null ? 0 : e.cd) - dt; if (e.cd <= 0) { e.cd = jitterCd(e.rate || 1.6); const ly = leadTime(e.weapon, e.x, e.y, et); fire(e.x, e.y, e.weapon, et.x + (et.vx || 0) * ly, et.y, false, e.dmg, undefined, undefined, undefined, 'small'); } }
+        if (et) { e.aim = Math.atan2(et.y - e.y, et.x - e.x); e.cd = (e.cd == null ? 0 : e.cd) - dt * (e.empUntil > G.time ? .35 : 1); if (e.cd <= 0) { e.cd = jitterCd(e.rate || 1.6); const ly = leadTime(e.weapon, e.x, e.y, et); fire(e.x, e.y, e.weapon, et.x + (et.vx || 0) * ly, et.y, false, e.dmg, undefined, undefined, undefined, 'small'); } }
         e.escPdCd = (e.escPdCd == null ? .1 : e.escPdCd) - dt;   // MOBILE SATELLITE — swats incoming player rounds (missiles, strategic strikes included — "act like mobile satellites") near itself OR its parent; only pierce (uninterceptable) and beam/instant weapons are exempt; blocks a volley, not one round
         if (e.escPdCd <= 0) { e.escPdCd = .35; pdSweep(e, 220, 2); }   // v4.4 — dropped the parent's second centre and tightened 300→220: an escort screen alone was ALSO lancing anything near its parent, doubling the wall's effective coverage
       }
@@ -10340,7 +10378,7 @@ function updEnemies(dt) {
         } else { const ax = e.air ? 46 : e.ground ? 30 : 16; e.vx += Math.sign(tgt.x - e.x) * ax * dt; e.vx *= Math.pow(e.air ? .94 : .97, dt * DK); e.x += e.vx * dt; e.x = Math.max(20, Math.min(WORLD_W - 20, e.x)); }
       }
       if (e.ground) e.y = landY(e.x) - e.s;   // landed enemy armor rides the terrain (or the sea surface, amphibious)
-      const ly = leadTime(e.weapon, e.x, e.y, tgt); e.aim = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.cd -= dt; const inFireRange = e.range == null || (tgt.x - e.x) ** 2 + (tgt.y - e.y) ** 2 <= e.range * e.range; if (e.cd <= 0 && inFireRange) { e.cd = jitterCd(e.rate || 1.6); fire(e.x, e.y, e.weapon, tgt.x + (tgt.vx || 0) * ly, tgt.y, false, e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); if (e.ground && KICK_W[e.weapon]) e.kickT = G.time; if (e.ammo != null) e.ammo--; }   // most enemies acquire the nearest friendly anywhere (they close range first); range-CLAMPED units (the bombarder's orbital sats) HOLD FIRE unless the target is within their local reach — no more whole-map sniping. whistlers burn through their antimatter-round pool, then dive (see the whistler block above)
+      const ly = leadTime(e.weapon, e.x, e.y, tgt); e.aim = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.cd -= dt * (e.empUntil > G.time ? .35 : 1); const inFireRange = e.range == null || (tgt.x - e.x) ** 2 + (tgt.y - e.y) ** 2 <= e.range * e.range; if (e.cd <= 0 && inFireRange) { e.cd = jitterCd(e.rate || 1.6); fire(e.x, e.y, e.weapon, tgt.x + (tgt.vx || 0) * ly, tgt.y, false, e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); if (e.ground && KICK_W[e.weapon]) e.kickT = G.time; if (e.ammo != null) e.ammo--; }   // most enemies acquire the nearest friendly anywhere (they close range first); range-CLAMPED units (the bombarder's orbital sats) HOLD FIRE unless the target is within their local reach — no more whole-map sniping. whistlers burn through their antimatter-round pool, then dive (see the whistler block above)
       if (e.weapon2) {   // SECONDARY WEAPON — bosses fight with more than one gun, on an independent cooldown, so they can't be trivially kited or hard-tanked by a single target type. wpn2Air restricts it to a STRICT air/space target list (no ground fallback) — e.g. the leviathan's AA gun.
         const tgt2 = e.wpn2Air ? near(e.x, e.y, _airOnlyList, e.wpn2Range || 1e9) : tgt;
         if (tgt2) { const ly2 = leadTime(e.weapon2, e.x, e.y, tgt2); e.wCd2 = (e.wCd2 == null ? Math.random() * (e.rate2 || 1) : e.wCd2) - dt; if (e.wCd2 <= 0) { e.wCd2 = jitterCd(e.rate2 || 1.2); fire(e.x, e.y, e.weapon2, tgt2.x + (tgt2.vx || 0) * ly2, tgt2.y, false, e.dmg2 != null ? e.dmg2 : e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); } }
@@ -10512,7 +10550,7 @@ function updProj(dt) {
       if (CLASSIC_PROJ || ((p._tk = (p._tk | 0) + 1) & 1) || !p.tr.length) p.tr.push({ x: p.x, y: p.y, b: burning ? 1 : 0 }); if (p.tr.length > TRC(26)) p.tr.shift();
       if (burning) { if (CLASSIC_PROJ && Math.random() < .8) G.parts.push({ k: 'smoke', x: p.x - p.vx * .01, y: p.y - p.vy * .01, vx: (Math.random() - .5) * 10, vy: 6 + Math.random() * 12, r: 2 + Math.random() * 3, life: .5 + Math.random() * .6 }); if (Math.random() < (CLASSIC_PROJ ? .85 : .12)) G.parts.push({ k: 'ember', x: p.x - p.vx * .012, y: p.y - p.vy * .012, vx: (Math.random() - .5) * 14, vy: (Math.random() - .5) * 14, r: 1 + Math.random() * 1.3, life: .16 + Math.random() * .14, tw: Math.random() * 6 }); }   // smoke trail + a brighter exhaust flare — BOTH cut out the instant the motor burns out (coasting = no plume)
       p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-      if (p.t > p.climb && GRID_E.anyWithin(p.x, p.y, 46, true, false)) { detonateStrat(p.sub, p.x, p.y); p.life = 0; }   // AIRBURST on a fleet → strikes hit the air
+      if (p.t > p.climb && p.sub !== 'emp' && GRID_E.anyWithin(p.x, p.y, 46, true, false)) { detonateStrat(p.sub, p.x, p.y); p.life = 0; }   // AIRBURST on a fleet → strikes hit the air
       if (p.life > 0) { const arrived = (!aimUp && ((p.x - p.tx) ** 2 + (p.y - p.ty) ** 2 < 22 * 22)) || (p.t > p.climb && p.y >= groundY(p.x)); if (arrived) { detonateStrat(p.sub, p.x, p.air ? p.ty : groundY(p.x)); p.life = 0; } }   // burst at the aimed altitude, or ground
       continue;
     }
@@ -10738,6 +10776,44 @@ function drawOrbitalStation(px, gy) {   // a Space Station puts an actual platfo
 }
 const RSTAT = { culled: 0, drawn: 0 };   // PERF instrumentation — off-screen entities skipped vs drawn this frame (read by the headless bench / a live overlay); pure counters, no gameplay effect
 let _dt2 = false, _dt3 = false;   /* v4.8 E zoom-ladder flags, set once per renderGame pass */
+/* ===== v4.13 B — THE SCREENING FIRE: everything below is render-only (no sim state, no Math.random) ===== */
+let _STREAK = null, _SKYBAND = null, _skyG = 0, _skyGt = 0;
+function bakeBarrageSprites() {   /* baked ONCE: a tapered re-entry streak (tail up, white-hot head down) and a top-of-screen glow band; stamped with drawImage, never rebuilt per frame */
+  _STREAK = document.createElement('canvas'); _STREAK.width = 16; _STREAK.height = 128; let g = _STREAK.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, 'rgba(255,90,20,0)'); gr.addColorStop(.55, 'rgba(255,120,40,.35)'); gr.addColorStop(.9, 'rgba(255,200,120,.85)'); gr.addColorStop(1, 'rgba(255,250,230,1)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(8, 0); g.lineTo(15, 124); g.lineTo(8, 128); g.lineTo(1, 124); g.closePath(); g.fill();
+  _SKYBAND = document.createElement('canvas'); _SKYBAND.width = 4; _SKYBAND.height = 256; g = _SKYBAND.getContext('2d'); gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, 'rgba(255,110,50,.9)'); gr.addColorStop(.35, 'rgba(255,90,40,.3)'); gr.addColorStop(1, 'rgba(255,70,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+}
+function drawBarrageFx(VY0, VY1, PX) {
+  if (!G || G.phase !== 'invasion') { _skyG *= .9; return; }
+  if (!_STREAK) bakeBarrageSprites();
+  let nAll = 0, nVis = 0, drawn = 0; const a0 = Math.min(.85, .8 * PPA);
+  c.save(); c.globalCompositeOperation = GCO_ADD;
+  for (const e of G.enemies) { if (!e.reentry || !(e.vy > 70)) continue; nAll++; const px = sx(e.x); if (px < -40 - PX || px > W + 40 + PX) continue; nVis++; const len = Math.min(340, e.vy * .5); if (e.y < VY0 || e.y - len > VY1 || drawn > 420) continue; drawn++; const w = Math.max(5, e.s * 2.2); c.globalAlpha = a0 * Math.min(1, e.vy / 250); c.drawImage(_STREAK, px - w / 2, e.y - len + e.s * .5, w, len); }
+  for (const p of G.proj) { if (p.friendly !== false || !(p.vy > 150) || !(p.k === 'krod' || p.k === 'buster' || p.k === 'decoy')) continue; nAll++; const px = sx(p.x); if (px < -40 - PX || px > W + 40 + PX) continue; nVis++; const len = Math.min(340, p.vy * .5); if (p.y < VY0 || p.y - len > VY1 || drawn > 420) continue; drawn++; const w = Math.max(5, (p.s || 3) * 1.9); c.globalAlpha = a0 * Math.min(1, p.vy / 250); c.drawImage(_STREAK, px - w / 2, p.y - len, w, len); }
+  c.restore();
+  const dA = Math.min(100, Math.max(0, animClock - _skyGt)); _skyGt = animClock; _skyG += (Math.min(1, (nAll * .4 + nVis) / 50) - _skyG) * (1 - Math.exp(-dA / 1000 * 1.2));
+  if (G._hz && G._hz.length) { for (let i = G._hz.length - 1; i >= 0; i--) { const h = G._hz[i], f = 1 - (G.time - h.t0) / .45; if (f <= 0) { G._hz.splice(i, 1); continue; } glow(h.s < 0 ? -PX + 8 : W + PX - 8, h.y - 24, 110 + h.p * 4, 'rgba(255,150,70,1)', .5 * f); } }
+}
+function drawBarrageGlow() { if (_skyG < .02 || !_SKYBAND) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = GCO_ADD; c.globalAlpha = .32 * _skyG * PPA; c.drawImage(_SKYBAND, 0, 0, W, H * .5); c.restore(); }
+function bldEmp(b) { if (b.ug) return false; if (b._empUntil > G.time) return true; return empMul(b.x, 'radar') < .99; }
+function drawBlackoutZones(VY0, VY1, PX) {
+  if (!G) return;
+  if (G.blackout && G.blackout.length) for (const z of G.blackout) {
+    if (!(z.t > 0)) continue; if (!z.tm) z.tm = z.t; const px = sx(z.x); if (px < -z.r - PX || px > W + z.r + PX) continue;
+    const gy = groundY(z.x), f = Math.max(0, Math.min(1, z.t / z.tm)), tint = Math.min(1, z.t / 2.5), pl = !!z.pl;
+    c.save(); c.beginPath(); c.arc(px, gy, z.r, Math.PI, 0); c.closePath(); c.globalAlpha = .2 * tint; c.fillStyle = pl ? '#06283a' : '#150a30'; c.fill();
+    c.globalAlpha = .12 + .5 * f; c.strokeStyle = pl ? '#7fe4ff' : '#b890ff'; c.lineWidth = 2.5; c.setLineDash([14, 12]); c.beginPath(); c.arc(px, gy, z.r, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore();
+  }
+  if (G._corr && G._corr.length && !G.withdraw && (G._corrDrop == null || G.time - G._corrDrop < 14)) for (const cx of G._corr) {
+    const px = sx(cx); if (px < -160 - PX || px > W + 160 + PX) continue; const gy = groundY(cx), top = Math.max(VY0 + 160, 0), pre = G._corrDrop == null;
+    c.save(); c.globalAlpha = pre ? .07 : .12; c.fillStyle = '#ff5a30'; c.fillRect(px - 130, top, 260, gy - top); c.globalAlpha = .45; c.strokeStyle = '#ff7a50'; c.lineWidth = 2; c.setLineDash([16, 14]); c.beginPath(); c.moveTo(px - 130, top); c.lineTo(px - 130, gy); c.moveTo(px + 130, top); c.lineTo(px + 130, gy); c.stroke(); c.setLineDash([]);
+    c.globalAlpha = .75; c.fillStyle = '#ff8a60'; c.beginPath(); for (let k = 0; k < 3; k++) { const yy = Math.max(top, gy - 600) + k * 34; c.moveTo(px - 14, yy); c.lineTo(px + 14, yy); c.lineTo(px, yy + 20); c.closePath(); } c.fill(); c.restore();
+  }
+  if (G._lz3 && G._lz3.length && !G.withdraw && G.invTime - (G._phase3T || 0) < 40) for (const lx of G._lz3) { const px = sx(lx); if (px < -80 - PX || px > W + 80 + PX) continue; const gy = groundY(lx); c.save(); c.globalAlpha = .6; c.strokeStyle = '#ff5a5a'; c.lineWidth = 2; c.beginPath(); c.arc(px, gy - 4, 34, Math.PI, 0); c.stroke(); c.fillStyle = '#ff7a6a'; c.beginPath(); c.moveTo(px - 8, gy - 52); c.lineTo(px + 8, gy - 52); c.lineTo(px, gy - 38); c.closePath(); c.fill(); c.restore(); }
+}
+function tickBarrageBed(dt) { if (typeof BED === 'undefined' || !G || G.withdraw || G._corrDrop != null) return; const ramp = Math.max(0, Math.min(1, (G.invTime || 0) / 40)); BED.lvl += (3 + 9 * ramp) * dt; }
 function renderGame() {
   sprFrame();   /* unit sprite cache: per-frame bake budget + zoom bucket */
   _glowFrameCount = 0; XM.rn = 0;   // WHITE-OUT CLAMP — fresh budget of additive glow draws every frame, see glow()
@@ -10827,7 +10903,7 @@ function renderGame() {
     if (b.ug) { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
     if (!b.ug && !b.d.needWater) drawFoundation(b.x, px, gy, b.d.w * .55);   // sit level on uneven ground (naval platforms float, no foundation)
     c.save(); c.translate(px, gy); (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); c.restore();
-    if (!b.ug && G.blackout && G.blackout.length) { let inZ = false; for (const z of G.blackout) if (z.t > 0 && Math.abs(z.x - b.x) < z.r) { inZ = true; break; } if (inZ) { c.save(); c.globalAlpha = .6 + .25 * Math.sin(animClock * .01 + b.x); c.fillStyle = '#ffe45a'; c.font = '10px monospace'; c.fillText('⚡', px - 4, gy - b.d.h - 10); c.restore(); } }   // v4.0 E PHASE 2 BLACKOUT — a small flickering glyph over anything caught in a live EMP zone
+    if (!b.ug && ((G.blackout && G.blackout.length) || b._empUntil > G.time) && bldEmp(b)) { c.save(); c.globalAlpha = .34; c.fillStyle = '#05060f'; c.fillRect(px - b.d.w / 2, gy - b.d.h, b.d.w, b.d.h); c.globalAlpha = .8; c.fillStyle = '#ffe45a'; c.font = '10px monospace'; c.fillText('⚡', px - 4, gy - b.d.h - 10); if (!photoMode && b.d.weapon) { const _ph = animClock / 700 + b.x * .37; if (_ph % 1 < .16) { const _sa = ((Math.floor(_ph) * 7919) % 100) / 100; c.globalAlpha = .9; c.fillStyle = '#bfe8ff'; c.fillRect(px - b.d.w * .4 + _sa * b.d.w * .8, gy - b.d.h * (.3 + .55 * ((_sa * 13) % 1)), 2, 2); } } c.restore(); }   // v4.13 B — an offline building: dark windows, a steady glyph, and an occasional slow spark on turrets (under 1.5 Hz, none in Photosensitivity Mode)
     if (b.captured) { glow(px, gy - b.d.h * .55, b.d.w * .9, 'rgba(255,70,60,1)', .16 + .08 * Math.sin(animClock * .01));   // SEIZED industry — hostile red haze + a drone flag
       c.strokeStyle = '#ff5a5a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, gy - b.d.h - 4); c.lineTo(px, gy - b.d.h - 18); c.stroke(); c.fillStyle = '#ff5a5a'; c.fillRect(px, gy - b.d.h - 18, 7, 5);
       c.fillStyle = '#ff7a6a'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText('◗ SEIZED', px, gy - b.d.h - 21); c.textAlign = 'left'; }
@@ -10842,6 +10918,7 @@ function renderGame() {
   // body pays for its own shadowed art draw + healthbar, which is the actual perf cost (not the cheap per-frame JS
   // update). Past a live-squad threshold, or once a squad reads as tiny on screen, drawSquadUnit switches every
   // squad to a single cheap cluster glyph instead of N fully-detailed bodies — see drawSquadUnit/drawSquadCluster.
+  drawBlackoutZones(VY0, VY1, PX);   /* v4.13 B — persistent EMP zones (dome tint + boundary) and the sky-drop corridor markers */
   let liveSquadN = 0; for (const su of G.units) if (su.squad && su.hp > 0) liveSquadN++;
   const squadLOD = liveSquadN > SQUAD_LOD_N || (cam.z || 1) < SQUAD_LOD_ZOOM;
   for (const u of G.units) { if (u.carried) continue;   // 🚁 aboard a transport heli — not drawn on the ground at all (see the u.carried guard in updUnits)
@@ -10874,6 +10951,7 @@ function renderGame() {
     if (b.shieldHits) for (const h of b.shieldHits) { const f = 1 - h.t / .5; if (f <= 0) continue; const spread = .12 + (1 - f) * .85; c.globalCompositeOperation = GCO_ADD; c.globalAlpha = f * .85 * PPA; c.strokeStyle = '#e8fff6'; c.lineWidth = 3.2 * f + .8; c.shadowColor = '#9cffd0'; c.shadowBlur = _dt2 ? 0 : (10); c.beginPath(); c.arc(px, gy, r, h.ang - spread, h.ang + spread); c.stroke(); c.shadowBlur = 0; c.globalCompositeOperation = 'source-over'; }   // impact ripple: a bright arc that widens across the shell as it fades
     c.globalAlpha = 1; c.restore(); }
   // projectiles
+  drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
@@ -10905,9 +10983,10 @@ function renderGame() {
     const etaSilo = G.targeting.silo || (G.targeting.silos && G.targeting.silos[0]); const eta = etaSilo ? strikeEta(G.targeting.type, etaSilo.x, siteLaunchY(etaSilo), ap.x, ap.y) : null; const etaTxt = eta != null ? (' · ETA ' + eta.toFixed(1) + 's') : '';   // B1 — live flight-time readout while aiming
     c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.arc(px, gy, 16, 0, 6.28); c.moveTo(px - 24, gy); c.lineTo(px + 24, gy); c.moveTo(px, gy - 24); c.lineTo(px, gy + 24); c.stroke(); c.setLineDash([3, 5]); c.beginPath(); c.arc(px, gy, 60, 0, 6.28); c.stroke(); c.setLineDash([]); if (ap.air) { c.setLineDash([4, 6]); c.beginPath(); c.moveTo(px, gy); c.lineTo(px, groundY(ap.x)); c.stroke(); c.setLineDash([]); } c.fillStyle = col; c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillText('☢ ' + (w ? w.name.toUpperCase() : 'STRIKE') + (ap.air ? ' ✈ AIRBURST' : '') + etaTxt, px, gy - 28); c.textAlign = 'left'; }
   // nuclear flash — screen-fixed (drawn in identity space so it covers the viewport regardless of vertical scroll)
-  { const _nf = Math.max(G.nukeFlash || 0, flashLevel('nuke')); if (_nf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,170,90,${Math.min(.06, _nf * .1)})` : `rgba(255,250,236,${_nf * (flashRed ? .18 : 1)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // flash-reduction caps the full-screen strobe
-  { const _hf = Math.max(G.hitFlash || 0, flashLevel('hit')); if (_hf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,60,40,${Math.min(.06, _hf * .1)})` : `rgba(255,40,30,${_hf * (flashRed ? .3 : 1) * .5})`; c.fillRect(0, 0, W, H); c.restore(); } }   // RED impact flicker when a penetrator lands
-  { const _ef = Math.max(G.empFlash || 0, flashLevel('emp')); if (_ef > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(170,110,255,${Math.min(.06, _ef * .1)})` : `rgba(170,110,255,${_ef * (flashRed ? .18 : 1) * .5})`; c.fillRect(0, 0, W, H); c.restore(); } }   // v4.0.1 — VIOLET flash when an antimatter EMP warhead detonates
+  drawBarrageGlow();   /* v4.13 B — the top-of-screen sky glow while the sky is falling */
+  { const _nf = Math.max(G.nukeFlash || 0, flashLevel('nuke')); if (_nf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,170,90,${Math.min(.06, _nf * .1)})` : `rgba(255,250,236,${fsOverlay(_nf * (flashRed ? .18 : 1))})`; c.fillRect(0, 0, W, H); c.restore(); } }   // flash-reduction caps the full-screen strobe
+  { const _hf = Math.max(G.hitFlash || 0, flashLevel('hit')); if (_hf > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(255,60,40,${Math.min(.06, _hf * .1)})` : `rgba(255,40,30,${fsOverlay(_hf * (flashRed ? .3 : 1) * .5)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // RED impact flicker when a penetrator lands
+  { const _ef = Math.max(G.empFlash || 0, flashLevel('emp')); if (_ef > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = photoMode ? `rgba(170,110,255,${Math.min(.06, _ef * .1)})` : `rgba(170,110,255,${fsOverlay(_ef * (flashRed ? .18 : 1) * .5)})`; c.fillRect(0, 0, W, H); c.restore(); } }   // v4.0.1 — VIOLET flash when an antimatter EMP warhead detonates
 }
 function ring(px, y, r) { c.strokeStyle = 'rgba(109,255,176,.25)'; c.lineWidth = 1; c.setLineDash([4, 6]); c.beginPath(); c.arc(px, y, r, 0, 6.28); c.stroke(); c.setLineDash([]); }
 // BATTLEGROUPS — tiny monospace group-size badge over a battlegroup LEADER (mirrors the boss-name label style
@@ -11308,6 +11387,7 @@ function renderPart(pt, px) {
   else if (pt.k === 'flash') {   // life0 (set by a styled boom() family) makes the fade proportional to THAT flash's own declared duration instead of the fixed .26/.12 divisor a plain he/legacy flash (life0 undefined) still falls back to — same pixel-identical he look as before, but a kinetic flash (life .09) now visibly snaps out fast instead of fading on the he timescale. col/col2 (outer glow / core) likewise fall back to the original hardcoded amber-white pair when absent.
     const life0 = pt.life0 != null ? pt.life0 : (pt.bloom ? .26 : .12);
     let lf = photoMode ? Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - pt.life / life0))) * PPA : Math.max(0, pt.life / life0) * (flashRed ? .4 : 1);   /* photo mode: a soft swell (no instant pop) at x0.35 */
+    if (FS.ph) lf *= .5;   /* First Sight beat: flashes at half strength so the fireball stays visible */
     if (pt.dim) lf *= .55;   // COLLAPSE — a dulled puff, not a bright bloom
     const outer = pt.col ? hexToRgba(pt.col) : (pt.bloom ? 'rgba(255,228,168,1)' : 'rgba(255,242,210,1)');
     const inner = pt.col2 ? hexToRgba(pt.col2) : (pt.bloom ? 'rgba(255,250,235,1)' : 'rgba(255,255,255,1)');
@@ -11812,11 +11892,76 @@ function interpEnter() {   /* swap every unit/enemy/projectile to its interpolat
   for (const p of G.proj) { p._rx = p.x; p._ry = p.y; const px = p.px; if (px !== undefined && p.x !== undefined) { const dx = p.x - px, dy = p.y - p.py; if (dx < 300 && dx > -300 && dy < 300 && dy > -300) { p.x = px + dx * a; p.y = p.py + dy * a; } } }
 }
 function interpExit() { for (const u of G.units) { u.x = u._rx; u.y = u._ry; u.aim = u._ra; } for (const e of G.enemies) { e.x = e._rx; e.y = e._ry; e.aim = e._ra; } for (const p of G.proj) { p.x = p._rx; p.y = p._ry; } }
+/* ---- FIRST SIGHT cinematics (v4.12.1 C) — render/camera/audio only, never reads or writes sim state. The first time each registered event happens in a match (a boss kill, a superweapon's first shot) there is ONE short beat: a slight zoom, the world slows to 25% and the edges darken, the bang arrives late by distance, then the camera eases back. Once per kind per match, 45 s global cooldown, any player input cancels. Time dilation only lowers how many FIXED sim steps run per real second (SIM_STEP is never changed), so the sim stays bit-identical. Register future megaprojects by adding a FIRST_SIGHT key and calling firstSight(id, x, y) (or fsFire(key, x, y) from a firing site). */
+const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' } };
+const FS_SRC = { massrail: 'sw:massrail', siegegun: 'sw:siegegun', particlecannon: 'sw:particlecannon', dreadnought: 'sw:dreadnought', rods: 'sw:rods', psibeam: 'sw:psibeam' };   /* firing unit/building key -> registry id */
+let cineMode = 'full';   /* 'full' | 'short' (slowdown + sound, no zoom) | 'off' */
+const FS = { g: null, t: 0, cd: -1e9, ph: null, ts: 1, a: 0, input: false, pip: null }, FS_CD = 45, FS_ZOOM = 1.12, FS_DRIFT = .25;
+function fsEff() { if (cineMode === 'off') return 'off'; if (reducedMotion || (typeof photoMode !== 'undefined' && photoMode)) return 'sound'; return cineMode; }
+function fsReset() { FS.g = G; FS.t = 0; FS.cd = -1e9; FS.ph = null; FS.ts = 1; FS.a = 0; FS.pip = null; FS.input = false; }
+function fsBang(x, y, d) { if (typeof actx === 'undefined' || !actx) return; try { if (!sfxPlay('nuke', x, y, .8, d)) sfxPlay('nuke', null, null, .3, d); } catch (e) {} }
+function fsFire(key, x, y) { const id = FS_SRC[key]; if (id) firstSight(id, x, y); }
+function firstSight(id, x, y) {
+  try {
+    if (!FIRST_SIGHT[id] || !G || mode !== 'game' || cineMode === 'off' || G.paused || G.over) return;
+    if (FS.g !== G) fsReset(); const seen = G.firstSeen || (G.firstSeen = {}); if (seen[id]) return; if (FS.t - FS.cd < FS_CD) return;
+    seen[id] = 1; FS.cd = FS.t; const eff = fsEff(), z = cam.z || 1, sx = W / 2 + (x - cam.x - W / 2) * z, sy = H / 2 + (y - cam.y - H / 2) * z, on = sx > W * .04 && sx < W * .96 && sy > H * .04 && sy < H * .96;
+    fsBang(x, y, Math.min(1.6, Math.hypot(x - (cam.x + W / 2), y - (cam.y + H / 2)) / 2000));   /* the delayed bang plays everywhere, on or off screen */
+    if (!on) { FS.pip = { x, y, t: 0, life: 3.5, n: FIRST_SIGHT[id].n }; return; }
+    if (eff === 'sound') return;
+    FS.ph = { t: 0, x, y, x0: cam.x, y0: cam.y, z0: z, zoom: eff === 'full', lx: cam.x, ly: cam.y, lz: z, moved: false, zmoved: false, back: false, u: 0, ub: 0, bt: 0 };
+    if (FS.ph.zoom) { const m = Math.max(.5, typeof zoomMin === 'function' ? zoomMin() : .83); FS.ph.tz = Math.max(m, Math.min(3, z * FS_ZOOM)); FS.ph.tx = cam.x + FS_DRIFT * (x - (cam.x + W / 2)); FS.ph.ty = cam.y + FS_DRIFT * (y - (cam.y + H / 2)); }
+  } catch (e) {}
+}
+const fsEase = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+/* FIRST SIGHT white-wash guard: while a beat runs, the slow-down stretches every sim-time fade, so full-screen overlays are capped at .12 and fade out in real time over .6 s, and 'flash' particles draw at half strength */
+function fsOverlay(a) { const b = FS.ph; if (!b) return a; return Math.min(a, .12) * Math.max(0, 1 - (b.back ? 1 : b.t / .6)); }
+function fsTick(dt) {
+  if (!G || mode !== 'game') { FS.ts = 1; FS.a = 0; FS.ph = null; return; }
+  if (FS.g !== G) fsReset(); FS.t += dt;
+  if (FS.pip) { FS.pip.t += dt; if (FS.pip.t > FS.pip.life) FS.pip = null; }
+  if (FS.ph && !FS.ph.back && (fsEff() === 'sound' || fsEff() === 'off')) { FS.ph.back = true; FS.ph.bt = 0; FS.ph.ub = FS.ph.u; }   /* Photosensitivity Mode / reduced motion switched on mid-beat: time and view return at once */
+  const b = FS.ph; if (!b) { FS.ts = 1; FS.a = 0; FS.input = false; return; }
+  if (!b.moved && (Math.abs(cam.x - b.lx) > .5 || Math.abs(cam.y - b.ly) > .5)) b.moved = true;   /* the player moved the view: it is theirs, never pull it back */
+  if (!b.zmoved && Math.abs((cam.z || 1) - b.lz) > .002) b.zmoved = true;
+  if (!b.back && (FS.input || G.paused || G.over || b.moved || b.zmoved)) { b.back = true; b.bt = 0; b.ub = b.u; }
+  FS.input = false;
+  if (b.back) {   /* cancelled: time returns at once, the view eases home in 0.2 s (only the parts the player did not touch) */
+    b.bt += dt; b.u = b.ub * (1 - fsEase(b.bt / .2)); FS.ts = 1; if (b.bt >= .2) b.u = 0;
+  } else {
+    b.t += dt; const t = b.t;
+    b.u = t < .6 ? fsEase(t / .6) : t < 1.25 ? 1 : 1 - fsEase((t - 1.25) / .75);
+    FS.ts = t < .15 ? 1 - .75 * fsEase(t / .15) : t < .95 ? .25 : t < 1.25 ? .25 + .75 * fsEase((t - .95) / .3) : 1;
+    if (t >= 2) b.u = 0;
+  }
+  const done = b.back ? b.bt >= .2 : b.t >= 2;
+  if (b.zoom) {
+    if (done) { if (!b.zmoved) cam.z = b.z0; if (!b.moved) { cam.x = b.x0; cam.y = b.y0; } }
+    else { if (!b.zmoved) cam.z = b.z0 + (b.tz - b.z0) * b.u; if (!b.moved) { cam.x = clampCam(b.x0 + (b.tx - b.x0) * b.u); cam.y = clampCamY(b.y0 + (b.ty - b.y0) * b.u); } }
+  }
+  b.lx = cam.x; b.ly = cam.y; b.lz = cam.z || 1;
+  FS.a = b.zoom ? b.u : (1 - FS.ts) / .75;
+  if (done) { FS.ph = null; FS.ts = 1; FS.a = 0; }
+}
+for (const ev of ['keydown', 'mousedown', 'pointerdown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { if (FS.ph) FS.input = true; }, { capture: true, passive: true });
+let fsVig = null, fsVigKey = '';
+function fsDraw() {
+  if (FS.a > .01) {   /* edge darkening: one cached radial-gradient canvas stamped with drawImage — no live blur */
+    const key = W + 'x' + H; if (fsVigKey !== key || !fsVig) { fsVigKey = key; fsVig = document.createElement('canvas'); fsVig.width = W; fsVig.height = H; const x = fsVig.getContext('2d'); x.translate(W / 2, H / 2); x.scale(W / 2, H / 2); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1.45); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,4,12,.62)'); x.fillStyle = g; x.fillRect(-2, -2, 4, 4); }
+    c.globalAlpha = Math.min(1, FS.a); c.drawImage(fsVig, 0, 0); c.globalAlpha = 1;
+  }
+  const p = FS.pip; if (p && G && !G.hideHUD) {   /* off-screen event: a steady edge pip points at it */
+    const z = cam.z || 1, sx = W / 2 + (p.x - cam.x - W / 2) * z, sy = H / 2 + (p.y - cam.y - H / 2) * z, m = 46, dx = sx - W / 2, dy = sy - H / 2;
+    if (Math.abs(dx) <= W / 2 - m && Math.abs(dy) <= H / 2 - m) return;   /* it scrolled into view: pip no longer needed */
+    const k = Math.min((W / 2 - m) / (Math.abs(dx) || 1e-6), (H / 2 - m) / (Math.abs(dy) || 1e-6)), px = W / 2 + dx * k, py = H / 2 + dy * k, ang = Math.atan2(dy, dx), fade = Math.min(1, (p.life - p.t) / .6, p.t / .15 + .01);
+    c.save(); c.globalAlpha = fade * .9; c.translate(px, py); c.rotate(ang); c.fillStyle = '#ffd27a'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, 0); c.lineTo(-9, -10); c.lineTo(-4, 0); c.lineTo(-9, 10); c.closePath(); c.stroke(); c.fill(); c.rotate(-ang); c.font = 'bold 11px Consolas'; c.textAlign = Math.cos(ang) > 0 ? 'right' : 'left'; c.fillStyle = '#ffe9b8'; c.fillText(p.n, Math.cos(ang) > 0 ? -22 : 22, 4); c.restore();
+  }
+}
 const DK = 60 / 0.45;   /* per-call damping k became Math.pow(k, dt * DK): identical to the old once-per-frame k at 60 Hz, speed 1 (game dt = real * 0.45) */
 const SIM_HZ = 30, SIM_STEP = 1 / SIM_HZ; let simAcc = 0, simAlpha = 0;   /* real-seconds fixed step; simAlpha (0..1) is read by the renderer */
 function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
-  const paused = mode === 'game' && G && G.paused; if (!paused) animClock += dt * 1000;
+  const paused = mode === 'game' && G && G.paused; if (!paused) animClock += dt * 1000 * FS.ts;   /* animClock is read by a few sim sites (squad wobble, enemy hold sway), so it advances in SIM time: First Sight's slow-down scales it with the step rate and the sim stays identical */
   if (paused && G.ach && !G.over) G.ach.pausedT += dt;   // ACHIEVEMENT: "You done yet?" — accumulate real seconds spent paused
   try {
     c.clearRect(0, 0, W, H);
@@ -11828,12 +11973,14 @@ function frame(now) {
     if (mode === 'title') { const tx = mouse.active ? earth.homeX + (mouse.x - earth.homeX) * .06 : earth.homeX, ty = mouse.active ? earth.homeY + (mouse.y - earth.homeY) * .06 : earth.homeY; earth.x += (tx - earth.x) * Math.min(1, dt * 4); earth.y += (ty - earth.y) * Math.min(1, dt * 4); drawEarth(1, 1); }
     else if (mode === 'zoom') { let t = (now - zoomStart) / 1000 / ZOOM_DUR; if (t >= 1) { t = 1; enterGame(); } const ez = t * t * (3 - 2 * t), scale = 1 + ez * 70, ea = 1 - Math.min(1, Math.max(0, (t - .3) / .4)); drawEarth(scale, ea); const gv = Math.min(1, Math.max(0, (t - .45) / .5)); if (gv > 0) { c.save(); c.translate(0, -cam.y); drawWorld(gv); c.restore(); } const fl = Math.max(0, 1 - Math.abs(t - .5) / .18) * .6; if (fl > 0) { c.fillStyle = `rgba(210,230,255,${fl})`; c.fillRect(0, 0, W, H); } }
     else {
-      if (G) updateCamera(dt);
+      if (G) { try { fsTick(dt); } catch (e) { FS.ts = 1; FS.a = 0; FS.ph = null; } updateCamera(dt); }   /* First Sight beat: camera + time scale (render-side only) */
       if (G && !paused && !G.over) {   /* FIXED SIM STEP — the sim runs at SIM_HZ regardless of monitor refresh; the renderer interpolates between the last two steps via simAlpha */
-        simAcc = Math.min(simAcc + dt, 3 * SIM_STEP); let _sn = 0;
+        const _fb = FS.ph && FS.ph.zoom && !FS.ph.moved && !FS.ph.zmoved ? FS.ph : null, _fsv = _fb ? [cam.x, cam.y, cam.z] : null; if (_fb) { cam.z = _fb.z0; cam.x = _fb.x0; cam.y = _fb.y0; }   /* the sim (LOD windows, view-relative spawns) always sees the player's own camera, never the First Sight beat's zoom, so the beat cannot change it */
+        simAcc = Math.min(simAcc + dt * FS.ts, 3 * SIM_STEP); let _sn = 0;
         while (simAcc >= SIM_STEP && !G.over && !G.paused) { try { updateGame(SIM_STEP * 0.45 * G.speed); } catch (e) { logErr(e); gridsDirty(); } simAcc -= SIM_STEP; _sn++; }
         simAlpha = Math.max(0, Math.min(.999, simAcc / SIM_STEP)); perfAdd('steps', _sn);
-        if (G && !G.over && !G.paused) { _pfT = performance.now(); try { updParts(dt * 0.45 * G.speed); } catch (e) { logErr(e); } perfLap('parts'); }
+        if (G && !G.over && !G.paused) { _pfT = performance.now(); try { updParts(dt * FS.ts * 0.45 * G.speed); } catch (e) { logErr(e); } perfLap('parts'); }
+        if (_fb) { cam.x = _fsv[0]; cam.y = _fsv[1]; cam.z = _fsv[2]; }
       } else simAcc = 0;
       try { perfCapStep(); } catch (e) {}   /* PERFORMANCE TIMELINE — one queued whole-map snapshot per frame, drawn BEFORE the real render so it is never shown */
       const _rT0 = performance.now();
@@ -11850,7 +11997,7 @@ function frame(now) {
       // Same two logical moments as before (outset ~1.2s in, the instant before re-entry) — just relocated + flag-gated.
       if (G && G.stats) { if (G.stats.snap._wantStart && !G.stats.snap.start) { captureSnap('start'); G.stats.snap._wantStart = false; } if (G.stats.snap._wantPrep && !G.stats.snap.prep) { captureSnap('prep'); G.stats.snap._wantPrep = false; } if (G.stats.snap._wantEnd && !G.stats.snap.end) { captureSnap('end'); G.stats.snap._wantEnd = false; } }
       if (_snapSaved) { cam.z = _snapSaved.z; cam.x = _snapSaved.x; cam.y = _snapSaved.y; cam.manualT = _snapSaved.manualT; }   // restore the real live cam — only THIS one rendered frame used the postcard pose
-      drawVignette();   // frame the battle — drawn before the minimap so screen-fixed UI stays crisp
+      drawVignette(); try { fsDraw(); } catch (e) {}   // frame the battle — drawn before the minimap so screen-fixed UI stays crisp
       if (G && !G.hideHUD) drawMinimap(); perfAdd('render', performance.now() - _rT0); perfOverlay(now);   // minimap is screen-fixed — drawn OUTSIDE the world translate; hidden with the rest of the HUD
       if (G && G.crisis && !G.over) {   // CAPITULATION CRISIS banner — clearly visible, clearly recoverable: shows the guaranteed recovery ramping stability back up so the player can see they're being clawed out of it
         const target = Math.min(G.stabCap || 100, CRISIS_SAFE_FLOOR[(G.crisisK || 1) - 1]), frac = Math.max(0, Math.min(1, G.stab / target)), pulse = 0.55 + Math.abs(Math.sin(now / 260)) * 0.35;
@@ -12831,7 +12978,7 @@ const starDen = document.getElementById('starDen'), starDenV = document.getEleme
 /* ===== OPTIONS PERSISTENCE — every setting (incl. accessibility) is remembered on this device ===== */
 const IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function applyGrain() { const g = document.querySelector('.grain'); if (g) g.style.display = grainOn ? '' : 'none'; }
-function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: photoMode ? PHOTO_PRE.motion : reducedMotion, shake: photoMode ? PHOTO_PRE.shake : shakeOn, flash: photoMode ? PHOTO_PRE.flash : flashRed, cb: cbMode, grain: photoMode ? PHOTO_PRE.grain : grainOn, photo: photoMode, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol, snd: sndMode })); } catch (e) {} }
+function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: photoMode ? PHOTO_PRE.motion : reducedMotion, shake: photoMode ? PHOTO_PRE.shake : shakeOn, flash: photoMode ? PHOTO_PRE.flash : flashRed, cb: cbMode, grain: photoMode ? PHOTO_PRE.grain : grainOn, photo: photoMode, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol, snd: sndMode, cine: cineMode })); } catch (e) {} }
 function loadOpts() {
   let o = null; try { o = JSON.parse(localStorage.getItem('tm_opts') || 'null'); } catch (e) {}
   if (!o) {   // first run — respect the system's reduced-motion preference; touch devices get edge-scroll off (it fights drag-panning)
@@ -12841,13 +12988,16 @@ function loadOpts() {
     if (o.ui) { uiScale.value = o.ui; root.style.setProperty('--ui-scale', o.ui / 100); uiScaleV.textContent = o.ui + '%'; }
     if (o.star) { starDen.value = o.star; starTarget = o.star; }
     edgeScroll = o.edge !== false; reducedMotion = !!o.motion; shakeOn = o.shake !== false; flashRed = !!o.flash; cbMode = !!o.cb; grainOn = o.grain !== false; fullFx = o.fx !== false; fxAuto = o.fxAuto !== false; REC.mode = o.recTab ? 'tab' : 'game'; SPRITES_ON = o.spr !== false; CLASSIC_PROJ = !!o.cproj; CLASSIC_BOOM = !!o.cboom; if (o.photo) setPhoto(true);
+    cineMode = (o.cine === 'short' || o.cine === 'off') ? o.cine : 'full';
     if (o.sfx != null) { sfxVol = Math.max(0, Math.min(100, +o.sfx)); sfxMaster(); } if (o.mus != null) MUS.vol = Math.max(0, Math.min(100, +o.mus));
   }
   const _sv = document.getElementById('sfxVol'), _mv = document.getElementById('musVol'); if (_sv) { _sv.value = sfxVol; document.getElementById('sfxVolV').textContent = sfxVol + '%'; } if (_mv) { _mv.value = MUS.vol; document.getElementById('musVolV').textContent = MUS.vol + '%'; }
   const st = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('on', on); };
   st('tEdge', edgeScroll); st('tMotion', reducedMotion); st('tShake', shakeOn); st('tFlash', flashRed); st('tCb', cbMode); st('tGrain', grainOn); st('tFullFx', fullFx); st('tFxAuto', fxAuto); st('tRecTab', REC.mode === 'tab'); st('tSpr', SPRITES_ON); st('tClassicProj', CLASSIC_PROJ); st('tClassicBoom', CLASSIC_BOOM);
-  applyGrain();
+  applyGrain(); syncCine();
 }
+function syncCine() { const b = document.getElementById('bCine'); if (b) b.textContent = cineMode.toUpperCase(); }
+function cycleCine() { cineMode = cineMode === 'full' ? 'short' : cineMode === 'short' ? 'off' : 'full'; if (cineMode === 'off') { FS.ph = null; FS.ts = 1; FS.a = 0; } syncCine(); saveOpts(); }
 /* SFX and MUSIC volume sliders — separate, persisted; music is its own bus and is never ducked by game sounds */
 (function () { const sv = document.getElementById('sfxVol'), mv = document.getElementById('musVol'); if (sv) sv.addEventListener('input', () => { sfxVol = +sv.value; document.getElementById('sfxVolV').textContent = sfxVol + '%'; sfxMaster(); saveOpts(); }); if (mv) mv.addEventListener('input', () => { MUS.vol = +mv.value; document.getElementById('musVolV').textContent = MUS.vol + '%'; if (MUS.started && !MUS.duckRestore) MUS.fade = { to: MUS.vol, dur: .25 }; if (typeof menuThemeAudio !== 'undefined' && menuThemeAudio && mode === 'title') try { menuThemeAudio.volume = MUS.vol / 100 * .85; } catch (e) {} saveOpts(); }); })();
 const bindToggle = (id, set) => { const el = document.getElementById(id); if (el) el.addEventListener('click', function () { if (photoMode && PHOTO_LOCKED.has(id)) { toast('Photosensitivity Mode keeps this setting fixed'); return; } this.classList.toggle('on'); set(this.classList.contains('on')); saveOpts(); }); };

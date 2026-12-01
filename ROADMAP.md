@@ -483,6 +483,24 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**🌙 THE PRESIDENT'S NIGHT ORDERS (2026-12-01, late).** Plan doc with tick boxes: https://claude.ai/artifact/HoumDELggbHz8qFgLW97Ma ("The Plan: v4.18 to v5.0").
+- **Desperation voice:** neutral and clinical, the RimWorld way (organ harvesting gets the same brevity as surgery). Gameplay costs only, never moral framing; every measure is just a button. Desperation appears only when you are losing. All three D-lanes were told.
+- **Measures panel (lane DP, building on `v418de`):** a Victoria 3 decisions-style side panel. It is draggable, non-modal, never pauses, has no roll or auto-decline, and appears only while losing. ENACT asks for a second click; greyed cards show their requirements.
+- **Queued for v4.19 (after v4.17 ships):**
+  - **FX:** a big-gun focus beat (audio ducks, the edges blur, a slight zoom with no camera move, then ease back; at most every 20 s; an Options switch); a missile launch flare (a four-point star that flickers, then shrinks, steady in photo mode); muzzle flashes as quick pops; an explosion lifetime audit.
+  - **OG2:** about 30,000 IC (3,000 down plus a funding rate of 100/250/500 IC/s, ≥180 s); 40,000 HP, armour 30; a 12,000 IC shield; 600 IC per shot; over-penetration.
+  - **MG:** a manpower governor that keeps MP below 800 by building a picked ground mix.
+  - **HK:** a full-keyboard layout plus rebinding.
+- **Retrograde Parliament launched:** 14 Keepers, then Adversaries, then Clerks. Files are in `reviews/parliament/retrograde/`.
+- **Congress deep read:** the President asked for every seat to be read deeply, not summarised. The four strangest papers are printed verbatim in the side session "Congress Reading Room: the strange ones".
+- **Big designs (not built until designed):**
+  - training replaces the army cap (proficiency, cloning skips training, a doctrine per arm, a Training Congress next);
+  - supply as a bonus, never a gate (IC → Munition Works → depot stock per family);
+  - an ATOMIC branch (tactical nukes, nuclear propulsion, Orion; draws on the warhead stockpile; fallout on death);
+  - countries as scenarios (after v5.0).
+- **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
+- **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
+
 **🏛 CONGRESSES FILED (2026-12-01): Projects, Space and Research.** 60 proposals; Inspectors cut 14; registers in `reviews/parliament/congress/<c>/register.md`. All three checklists are in the Decisions doc (https://claude.ai/artifact/RJiQrLod7Fobcub29teQ9J) with my call on each, waiting for the President's ticks. Nothing gets built until ticked.
 - **Cross-cutting calls in the doc:** +3 stability cap per finished project (35 points of headroom); Fear +0.3–0.5 per project; four cross-Congress duplicates (Spires over Cloud Seeding, Decoy Nation over Datalink Exploit, SIGINT over Oracle, Penning before the Gauntlet); and "steal their ships" (Reclamation Yard, Prize Crews, Swarm Dominion) designed once, with the held army cap.
 - **My yes-first picks:**

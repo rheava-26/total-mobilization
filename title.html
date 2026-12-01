@@ -6319,7 +6319,7 @@ function xwSplash(x, y, R, tier, seed) {   /* live droplets for a water hit: a r
 function xSheet(pal, med, tier, vi, lite, kind) {   /* lazy bake + LRU: sheets are keyed, stamped with a use counter, and the oldest dropped past a pixel budget */
   const key = pal + med + tier + vi + (lite ? 'l' : '') + kind; let sh = XM.sheets.get(key);
   if (sh !== undefined) { if (sh) sh.t = ++XM.ck; return sh; }
-  sh = xBake(pal, med, tier, vi, lite, kind); if (sh && kind === 'b') sh.P = sh.T * (pal === 'nuke' || pal === 'antimatter' ? 1 : [.4, .4, .5625, .3375][tier]); XM.sheets.set(key, sh);
+  sh = xBake(pal, med, tier, vi, lite, kind); if (sh && kind === 'b') sh.tr = tier; if (sh && kind === 'b') sh.P = sh.T * (pal === 'nuke' || pal === 'antimatter' ? 1 : [.4, .4, .5625, .3375][tier]); XM.sheets.set(key, sh);
   if (sh) { sh.t = ++XM.ck; sh.key = key; XM.px += sh.cv.width * sh.cv.height; if (XM.px > XM.cap) { let old = null; for (const o of XM.sheets.values()) if (o && o !== sh && (!old || o.t < old.t)) old = o; while (old && XM.px > XM.cap) { XM.sheets.delete(old.key); XM.px -= old.cv.width * old.cv.height; old = null; for (const o of XM.sheets.values()) if (o && o !== sh && (!old || o.t < old.t)) old = o; } } }
   return sh;
 }
@@ -6344,7 +6344,7 @@ function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one
     if (fs && med !== 'w') {
       const sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xb', am: pal === 'antimatter' ? 1 : 0, x, y, sh: fs, sc, fl, rot: med === 'g' ? Math.max(-.45, Math.min(.45, Math.atan2(groundY(x + R) - groundY(x - R), R * 2))) : 0, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8, fluid: 1 });
       if (!noSmoke && tier >= 1 && fs.rem.length) { const nr = Math.max(1, Math.round(fs.rem.length * FX_Q * (tier >= 3 ? .6 : .4))), h = xh((x * 5.1) | 0);
-        for (let i = 0; i < nr; i++) { const q = fs.rem[i], hi = xh((h * 4e4 + i * 977) | 0); xremn(x + q.x * sc * fl, y + q.y * sc, R * q.r * .8, hi < .5 ? 0 : 1, fs.T * .55 + delay, 6 + hi * 6, (7 + 6 * hi) * fl * sc, -2 - 3 * hi, fs.rs, fl, fs.P / fs.T); } }
+        for (let i = 0; i < nr; i++) { const q = fs.rem[i], hi = xh((h * 4e4 + i * 977) | 0); xremn(x + q.x * sc * fl, y + q.y * sc, R * q.r * .8, hi < .5 ? 0 : 1, fs.T * .55 + delay, 6 + hi * 6, (7 + 6 * hi) * fl * sc, -2 - 3 * hi, fs.rs, fl); } }
       return;
     }
     if (fs && med === 'w') { const bs = xSheet(pal, med, tier, vi % XV[tier], lite, 'b'), sc = xclamp(R / XT[tier].R, .3, 1.7); xpush({ k: 'xs', x, y, sh: fs, sc, fl, life: fs.T + delay, ml: fs.T, r: R, cm: fs.ox * sc + 8 }); if (bs) xpush({ k: 'xb', x, y, sh: bs, sc, fl, life: bs.T + delay, ml: bs.T, r: R, cm: bs.ox * sc + 8 }); return; }
@@ -6511,7 +6511,7 @@ function xfRun(job, ms) {   /* advance one bake for up to `ms` of wall time; ret
   const nr = Math.min(cand.length, [0, 3, 5, 8][job.tier]); for (let q = 0; q < nr; q++) { const c = cand[(r2() * cand.length) | 0], i = c & 4095, j = c >> 12; rem.push({ x: ((i - .5) / W - .5) * geo.Wd, y: (j - .5) / H * geo.Hd - geo.up, r: (.6 + .5 * r2()) });
   }
   let rs = null; if (job.tier >= 1 && job.cfg.D0 > 0 && rem.length) { try { const fi = n - 2, b1 = job.bb[fi], rc = document.createElement('canvas'); rc.width = Math.max(8, b1[2]); rc.height = Math.max(8, b1[3]); const rx = rc.getContext('2d'); rx.filter = 'blur(2px)'; rx.drawImage(job.cv, (fi % job.cols) * geo.Fw + b1[0], ((fi / job.cols) | 0) * geo.Fh + b1[1], b1[2], b1[3], 0, 0, rc.width, rc.height); rx.filter = 'none'; rx.globalCompositeOperation = 'source-atop'; rx.fillStyle = 'rgba(196,200,208,.55)'; rx.fillRect(0, 0, rc.width, rc.height); rs = rc; } catch (e) {} }
-  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, P: (job.pal === 'nuke' || job.pal === 'antimatter') ? Tf : XF_BAND[job.tier], kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
+  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, P: (job.pal === 'nuke' || job.pal === 'antimatter') ? Tf : XF_BAND[job.tier], tr: job.tier, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
   XF.st.n++; XF.st.ms += job.ms; XF.st.byKey[job.key] = Math.round(job.ms * 10) / 10; XF.sheets.set(job.key, sh); XF.px += job.cv.width * job.cv.height; xfEvict(sh); return sh;
 }
 function xfEvict(keep) { if (XF.px <= XF.cap) return; const arr = [...XF.sheets.values()].filter(o => o && o !== keep).sort((a, b) => a.t - b.t); for (const o of arr) { if (XF.px <= XF.cap) break; XF.sheets.delete(o.key); XF.px -= o.cv.width * o.cv.height; } }
@@ -6574,6 +6574,10 @@ function xrSprite(tone) {
   x.fillStyle = 'rgb(' + P[0] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 2, q[1] - q[2] * .45, q[2] * .42, 0, 6.2832); x.fill(); }
   x.filter = 'none'; return XS[key] = cv;
 }
+const XB_FIRE = [.2, .225, .185, .242], XB_SMOKE = .85;
+function xbAge(sh, age) {   /* v4.18 FX: the flash and fire phases of a blast sheet play compressed (k = P/T); once the fire is out the smoke and remnant tail plays at 85% of its old length. Render-side only: the particle's sim life is the sheet's full T. */
+  const k = sh.P ? sh.P / sh.T : 1; if (k >= 1) return age; const sf = XB_FIRE[sh.tr || 0] * sh.T, pf = sf * k; return age < pf || !sh.tr ? age / k : sf + (age - pf) / XB_SMOKE;   /* small blasts (tier 0) stay short */
+}
 function xremn(x, y, r, tone, delay, dur, vx, vy, spr, fl, dk) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', spr, fl: fl || 1, x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur, dk: dk || 1 }); }   /* dk (v4.18 FX): the smoke puff shows up when the faster-playing blast it grows from has burned out, not at the sheet's old end */
 function xwisp(x, gy) { if (G.parts.length > _fxPartCap * .55) return; const h = xh((x * 3.7 + XM.seq++) | 0); xremn(x + (h - .5) * 14, gy - 3, 5 + h * 4, h < .5 ? 0 : 1, 0, 4 + h * 4, (h - .5) * 8 + 6, -9 - h * 6); }
 /* ===== v4.12 FIRESTORM ON THE GROUND (visual only): a burning band that hugs groundY, spreads outward over ~2.5 s, flickers raggedly, throws heavy black smoke and leaves permanent char. Flame tongues are baked once (4 cel-shaded variants) and stamped. ===== */
@@ -6626,7 +6630,7 @@ const XAMF = new WeakMap(); XAMF.t = -99;
 function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kinds */
   const k = pt.k;
   if (k === 'xb' || k === 'xs') {
-    const sh = pt.sh, age = pt.ml - pt.life; if (age < 0) return; const u = age / (sh.P || sh.T); if (u >= 1) return;
+    const sh = pt.sh, age = pt.ml - pt.life; if (age < 0) return; const u = xbAge(sh, age) / sh.T; if (u >= 1) return;
     if (k === 'xs' && (_dt3 || XM.rn > 70)) return;
     const f = Math.pow(u, .69) * sh.n; let fi = Math.min(sh.n - 1, f | 0), fr = f - fi; if (photoMode && k === 'xb' && fi < 3 && sh.n > 3) { fi = 3; fr = 0; }   /* photo mode: the bright opening frames are never shown */ const fw = sh.fw, fh = sh.fh, sc = pt.sc, dw = fw / sh.K * sc, dh = fh / sh.K * sc, dx = -sh.ox * sc, dy = -sh.oy * sc;
     const nb = XM.rn++, blend = !_dt2 && nb < 16 && fi + 1 < sh.n && fr > .06 && (k === 'xs' || u > .1);   /* crossfade only while few blasts are on screen */
@@ -7984,7 +7988,7 @@ function lgFire(ch, t) {
 function lgHit(f, t, mul) {
   if (mul >= 1) fxBeatImpact(t.x, t.y, 1);   /* v4.18 FX */
   if (!(t.hp > 0)) return; const d = f.dmg * mul; t.killBy = 'rail'; kfStamp(t, 'kinetic'); dealDamage(t, d, 'kinetic', 'direct', t.x, t.y); t.heat = Math.min(100, (t.heat || 0) + f.heat * mul);
-  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? 15 : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
+  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? ((t.s || 0) >= 5 ? 24 : 15) : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
 }
 function longGunTick(dt) {
   if (!G || !G.buildings) return; const L = G.lg;
@@ -8959,10 +8963,11 @@ function deathFx(e, plan, n0) {
       piece({ cl: [px0, py0, cw, ch], lx: mx, ly: my, rel: (flak ? .08 + rnd() * .55 : .15 + d * .85 * (boss ? 1 : .8)) + pre, fall: true, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 30 - rnd() * 30, vr: (rnd() - .5) * (flak ? 9 : 5), heat: .9, rad: Math.min(cw, ch) * .5 });
     }
     const T = boss ? pre : flak ? .6 : .9;
-    for (let i = 0; i < nb; i++) evt(i / nb * T, (rnd() - .5) * HX * 1.7, (rnd() - .5) * HY * 1.5, flak ? 2.2 + rnd() * 2 : Math.min(boss ? 12 : 8, s * (.3 + rnd() * .3)), DFX_ST[plan], 'boom');
+    for (let i = 0; i < nb; i++) evt(i / nb * T, (rnd() - .5) * HX * 1.7, (rnd() - .5) * HY * 1.5, flak ? 2.2 + rnd() * 2 : Math.min(boss ? 18 : 14, s * (.7 + rnd() * .6)), DFX_ST[plan], 'boom');
     D.dur = 99;
   }
-  if (boss && pre) evt(pre, 0, 0, Math.min(18, s * 1.2), DFX_ST[plan], 'boom');   /* the breakup, after the secondary chain */
+  if (boss && pre) evt(pre, 0, 0, Math.min(28, s * 1.8), DFX_ST[plan], 'boom');   /* the breakup, after the secondary chain */
+  if (e.killBy === 'rail' && s >= 5) evt(.04, 0, 0, Math.min(30, s * 2.4), 'kinetic', 'boom');   /* v4.18 FX — a railgun kill on a capital hull is a very huge blast */
   D.evs.sort((u, v) => u.t - v.t); G.parts.push(D);
 }
 function dfxStep(pt, dt) {
@@ -10881,7 +10886,7 @@ function ogImpact(b, h) {
   fxBeatImpact(h.x, h.y, 1);   /* v4.18 FX */
   const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
   t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
-  if (t.hp > 0) { boom(t.x, t.y, 20); spark(t.x, t.y, 8); }
+  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); }
   G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
 }
 function ogBake() {

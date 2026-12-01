@@ -503,6 +503,15 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **AE `251e16fd` (Aegis of Earth) DONE:** stretches split at >600 px gaps; dome HP 1,500×n; regen 4%/s after 5 s; reboot at 25%; Dome Breaker ×3 via the `proj:aegis` axis; ripples capped ~3/s. Perf borderline (+3–19% update) — the integrator must watch it.
 - **Still building:** OG (the monumental Orbital Gun: 96×130 px, 2,400 IC, 1,400·t, slew 14°/s, 1.5 s lock, 20 s cooldown, range 2,800, big-target priority; Lure Hulks answer from 2 guns) and **DE** (the Desperation ladder) on `v417pl`.
   - DE covers: the offers engine on the revived event modal (fixing re-fire, no timeout, and Space unpausing a popup); Dread; Total War replacing the crisis (all three levers below 30% plus an influence floor, since influence income is 0 at stability 0; 1% desertion; no coup); Stability Armour; strikes off stability (**Firestorm 10 was missed by the sheet**; MIRV already 0); the **own-nuke stability leak fixed** (`areaDamage` hit your own housing and fallout buildings).
+- **DE `dbc71019` (the Desperation ladder) DONE:**
+  - the offers engine: `registerOffer` and its own pause; auto-NO at 20 s real; a NO cools the offer 120 s;
+  - Dread;
+  - Total War (stab 30/15/0 → build ×1/1.43/2.5, MP per unit 48/31/14, influence floor 0.6–1.5/s; desertion 1 per 10 s at 0; no crisis or coup);
+  - Stability Armour ×0.88/0.76 at 80/100;
+  - every strike at 0 stability;
+  - own nukes cost 0 stab and 0 Dread.
+  - Weak: Dread hits 100 fast in heavy invasions (GA owns the retune). Branch `v418de` = `dbc71019`.
+- **GA and GB launched early from `v418de`** (not waiting for v4.17); the v4.18 integrator merges them onto shipped v4.17.
 - **Then GA** (Overload and Scorch building orders, the Deadman Charge, Smog Veil, Compliance Field) and **GB** (The Drowning: `SEA_E` const→let, enemy-ground drowning and a city flood rule are new code; Grey Goo; verdict screens; WHAT YOU BECAME), both on DE's engine.
 - Held items stay held.
 - **Audit notes:** `G.dystopia`/`society('dystopia')` is dead code; `G.char` scorch is cosmetic (no gameplay fallout ground existed).

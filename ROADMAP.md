@@ -515,6 +515,17 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - `v419pre` (OG2 + MG + HK on v4.17.1; brief `PRE19.md`) with the Esc back-out, the Space-proof photo warning and the Aegis-look shield;
   - `v420pre` (DN + DS + TS + HS on v4.17.1; brief `PRE20.md`) with the Assessor patrol, the slope lake, thunderheads, the DS rail test and Aegis/Long Gun at +3.
   - The final releases are then single merges onto each shipped predecessor.
+- **`v419pre` READY (`b8925507`):**
+  - OG2, MG and HK merged on v4.17.1. The only conflict was OG2 vs FX in `ogImpact`; both kept.
+  - The fold-ins (Esc back-out, Space/Enter-proof photo warning, Aegis-look shield) were committed by Claude under the President's plan approval after the subagent's commit was denied.
+  - Gates:
+    - 0 pageerrors in default, photo and 3 intents;
+    - render mutation ✓;
+    - HK 78/79 (Esc on Produce is two presses by design);
+    - OG2 funding 270/180/180 s; shield ×3; pierce 50%;
+    - MG peak 844 at threshold 800 with 46.5/s income;
+    - determinism identical to v4.17.1;
+    - flashmeter ON 1/s.
 - **v4.20 integration fold-ins:**
   - the Assessor patrols phantom clusters (moves to the biggest unrevealed cluster every 30 s);
   - the HS lake fills to the dam crest on sloped ground, and the flood is verified visually;

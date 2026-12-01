@@ -8726,25 +8726,30 @@ function tsBand(cl) {   /* the cloud band of one cell, baked to its own canvas o
 }
 function drawTempest(c, sx, PX) {
   if (!G || !G.buildings) return; const cells = tsCells(); if (!cells.length) return; if (!TS_PUFF) tsPuffBake();
-  const pm = typeof photoMode !== 'undefined' && photoMode, calm = pm || reducedMotion, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1), clk = calm ? 0 : animClock;
+  const pm = typeof photoMode !== 'undefined' && photoMode, calm = pm || reducedMotion, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1), clk = calm ? 0 : animClock, ga0 = c.globalAlpha, ss0 = c.strokeStyle, lw0 = c.lineWidth, ldo0 = c.lineDashOffset;   /* state put back by hand: no save/restore per cell */
   for (const cl of cells) {
     if (sx(cl.x1) < -120 - PX || sx(cl.x0) > W + 120 + PX) continue; const top = cl.top, off = cl.off, A = off ? .3 : 1;
-    c.save();
     c.strokeStyle = off ? 'rgba(120,130,140,.25)' : 'rgba(140,220,255,.4)'; c.lineWidth = Math.max(1, 1.2 * zk); c.beginPath(); c.moveTo(sx(cl.x0), groundY(cl.x0) - cl.a.d.h * .94); c.lineTo(sx(cl.x1), groundY(cl.x1) - cl.b.d.h * .94); c.stroke();
     const lo = Math.max(cl.x0, wxAt(-140 - PX)), hi = Math.min(cl.x1, wxAt(W + 140 + PX));
     if (!off) { c.strokeStyle = 'rgba(160,196,214,.2)'; c.lineWidth = Math.max(1, zk); c.setLineDash([12, 28]); c.lineDashOffset = -((clk * .04) % 40);
       c.beginPath(); for (let x = Math.ceil(lo / 52) * 52; x <= hi; x += 52) { const gy = groundY(x); c.moveTo(sx(x), top + 70); c.lineTo(sx(x) - 14, gy); } c.stroke(); c.setLineDash([]); }
     c.globalAlpha = A; { const bk = tsBand(cl); c.drawImage(bk, sx(cl.x0 - TSB_PAD) + (calm ? 0 : Math.sin(clk * .0002) * 6), cl.top - TSB_UP); }   /* one stamp of the cached thunderhead band per cell */
-    c.restore();
+    c.globalAlpha = ga0;
   }
+  c.strokeStyle = ss0; c.lineWidth = lw0; c.lineDashOffset = ldo0;
 }
 function drawTempestFx(c, sx, PX) {
-  const L = G && G.ts; if (!L || !L.bolts.length) return; const pm = typeof photoMode !== 'undefined' && photoMode, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1);
+  const L = G && G.ts; if (!L || !L.bolts.length) return; const pm = typeof photoMode !== 'undefined' && photoMode, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1), bl = L.bolts, lo = -PX - 200, hi = W + PX + 200;
+  c.lineJoin = 'bevel'; c.lineCap = 'butt'; let nb = 0;   /* thin dim bolts: bevel joins and butt caps stroke several times faster and look the same at 1-2 px */
+  /* every dim bolt shares one style, so they go down as two paths (halo, core) and two strokes; the few bright ones (at most 3 a second) follow one by one */
+  for (const b of bl) { const p = b.p; if (!p.length || (b.bright && !pm)) continue; const x0 = sx(p[0][0]); if (x0 < lo || x0 > hi) continue; nb++; }
+  if (nb) for (let pass = 0; pass < 2; pass++) { c.strokeStyle = pass ? (pm ? 'rgba(150,170,195,.26)' : 'rgba(190,210,235,.4)') : (pm ? 'rgba(130,150,180,.12)' : 'rgba(150,180,215,.22)'); c.lineWidth = pass ? Math.max(1, zk) : Math.max(2, 2 * zk); c.beginPath();
+    for (const b of bl) { const p = b.p; if (!p.length || (b.bright && !pm)) continue; const x0 = sx(p[0][0]); if (x0 < lo || x0 > hi) continue; c.moveTo(x0, p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); }
+    c.stroke(); }
   c.lineJoin = 'round'; c.lineCap = 'round';
-  for (const b of L.bolts) { const p = b.p; if (!p.length) continue; if (sx(p[0][0]) < -PX - 200 || sx(p[0][0]) > W + PX + 200) continue; const f = 1 - b.t / TS.BOLT_LIFE, hot = b.bright && !pm;   /* bolts off screen are skipped */
-    c.strokeStyle = hot ? 'rgba(150,200,255,' + (.45 * f).toFixed(3) + ')' : pm ? 'rgba(130,150,180,.12)' : 'rgba(150,180,215,.22)'; c.lineWidth = hot ? Math.max(4, 4 * zk) : Math.max(2, 2 * zk); c.beginPath(); c.moveTo(sx(p[0][0]), p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); c.stroke();
-    c.strokeStyle = hot ? 'rgba(235,246,255,' + f.toFixed(3) + ')' : pm ? 'rgba(150,170,195,.26)' : 'rgba(190,210,235,.4)'; c.lineWidth = hot ? Math.max(1.4, 1.6 * zk) : Math.max(1, zk); c.beginPath(); c.moveTo(sx(p[0][0]), p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); c.stroke();
-    if (hot) { const q = p[p.length - 1]; glow(sx(q[0]), q[1], Math.max(24, 6 * zk), 'rgba(190,225,255,1)', .5 * f); } }
+  if (!pm) for (const b of bl) { const p = b.p; if (!p.length || !b.bright) continue; const x0 = sx(p[0][0]); if (x0 < lo || x0 > hi) continue; const f = 1 - b.t / TS.BOLT_LIFE;
+    for (let pass = 0; pass < 2; pass++) { c.strokeStyle = pass ? 'rgba(235,246,255,' + f.toFixed(3) + ')' : 'rgba(150,200,255,' + (.45 * f).toFixed(3) + ')'; c.lineWidth = pass ? Math.max(1.4, 1.6 * zk) : Math.max(4, 4 * zk); c.beginPath(); c.moveTo(x0, p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); c.stroke(); }
+    const q = p[p.length - 1]; glow(sx(q[0]), q[1], Math.max(24, 6 * zk), 'rgba(190,225,255,1)', .5 * f); }
   c.lineCap = 'butt';
 }
 /* ---- the fleet's answer: the Cloudburner flash-boils one storm cell, then moves to the next ---- */

@@ -483,6 +483,39 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**🏛 CONGRESSES FILED (2026-12-01): Projects, Space and Research.** 60 proposals; Inspectors cut 14; registers in `reviews/parliament/congress/<c>/register.md`. All three checklists are in the Decisions doc (https://claude.ai/artifact/RJiQrLod7Fobcub29teQ9J) with my call on each, waiting for the President's ticks. Nothing gets built until ticked.
+- **Cross-cutting calls in the doc:** +3 stability cap per finished project (35 points of headroom); Fear +0.3–0.5 per project; four cross-Congress duplicates (Spires over Cloud Seeding, Decoy Nation over Datalink Exploit, SIGINT over Oracle, Penning before the Gauntlet); and "steal their ships" (Reclamation Yard, Prize Crews, Swarm Dominion) designed once, with the held army cap.
+- **My yes-first picks:**
+  - Projects: Decoy Nation, Deep Shelter, Tempest Spires, Hoover Spillway, Rosetta Spire.
+  - Space: Space Posture, Orbital Carrier, Constellation Net plus Shepherd Ring, L-Point Anchorage, ASAT silos.
+  - Research: Spoofed Scans, Docket junctions (the combos-change-the-world gap), Rust Culture, Penning Minefield, SIGINT Net, Verdicts after v4.18.
+- **Code facts the Inspectors found:**
+  - `passable` tests water only (ridges don't block);
+  - there is no mine system, no day/night cycle and no team-flip;
+  - `spaceFleet` and the orbit Fear axes don't exist;
+  - the stability cap clamps at 100 from a base of 65.
+
+**🔨 IN FLIGHT: v4.17 PROJECTS + v4.18 DESPERATION (2026-12-01).**
+- **PL `e3467948` (the Ledger) DONE:** a PROJECTS tab with fog, commit, stages and the `'sections'` req (high-water mark); a signed `G.projCap`; `G.socTags`; the Fear `tP` bar; the API `registerProject`/`projUnlocked`/`registerSectionCounter`/`projReq`.
+  - `commitFirst:true` avoids a deadlock (sections locked behind the commit).
+  - Entries: aegis (shieldtech, 80 inf, 3 pylons → Fortress, +2 cap, +0.4 fear) and longgun (60 inf, 10 sections → Gun State, +2, +0.5).
+- **LG `02f23cc7` (the Long Gun) DONE:** chain math N=40 → range 6,300, damage 11,300; 60% pierce; 40 IC/shot; Interdiction at 20; Interdictor HP 800t×(1+N/20); First Sight. Weak: Interdictor untuned; barrel thin at zoom-out (art pass later).
+- **AE `251e16fd` (Aegis of Earth) DONE:** stretches split at >600 px gaps; dome HP 1,500×n; regen 4%/s after 5 s; reboot at 25%; Dome Breaker ×3 via the `proj:aegis` axis; ripples capped ~3/s. Perf borderline (+3–19% update) — the integrator must watch it.
+- **Still building:** OG (the monumental Orbital Gun: 96×130 px, 2,400 IC, 1,400·t, slew 14°/s, 1.5 s lock, 20 s cooldown, range 2,800, big-target priority; Lure Hulks answer from 2 guns) and **DE** (the Desperation ladder) on `v417pl`.
+  - DE covers: the offers engine on the revived event modal (fixing re-fire, no timeout, and Space unpausing a popup); Dread; Total War replacing the crisis (all three levers below 30% plus an influence floor, since influence income is 0 at stability 0; 1% desertion; no coup); Stability Armour; strikes off stability (**Firestorm 10 was missed by the sheet**; MIRV already 0); the **own-nuke stability leak fixed** (`areaDamage` hit your own housing and fallout buildings).
+- **DE `dbc71019` (the Desperation ladder) DONE:**
+  - the offers engine: `registerOffer` and its own pause; auto-NO at 20 s real; a NO cools the offer 120 s;
+  - Dread;
+  - Total War (stab 30/15/0 → build ×1/1.43/2.5, MP per unit 48/31/14, influence floor 0.6–1.5/s; desertion 1 per 10 s at 0; no crisis or coup);
+  - Stability Armour ×0.88/0.76 at 80/100;
+  - every strike at 0 stability;
+  - own nukes cost 0 stab and 0 Dread.
+  - Weak: Dread hits 100 fast in heavy invasions (GA owns the retune). Branch `v418de` = `dbc71019`.
+- **GA and GB launched early from `v418de`** (not waiting for v4.17); the v4.18 integrator merges them onto shipped v4.17.
+- **Then GA** (Overload and Scorch building orders, the Deadman Charge, Smog Veil, Compliance Field) and **GB** (The Drowning: `SEA_E` const→let, enemy-ground drowning and a city flood rule are new code; Grey Goo; verdict screens; WHAT YOU BECAME), both on DE's engine.
+- Held items stay held.
+- **Audit notes:** `G.dystopia`/`society('dystopia')` is dead code; `G.char` scorch is cosmetic (no gameplay fallout ground existed).
+
 **✅ SHIPPED v4.16.0 DEEP & SEA (2026-12-01, integrator `10f1a5fd`).**
 - **Lanes:**
   - **CD `5c0edc14`:** Reconstruction Depot (a district per 20 s at 60% for 60 IC: the first time districts can ever come back); Siren Net (evacuation on rod, buster, bombpod, Annihilator and beam; stability loss ×0.30); Salvage (3+6% capped at 400; Yard ×1.5 within 700 px; Nanotech 5+14% with no double-dip; SALVAGE IC in the report).

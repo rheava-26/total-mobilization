@@ -501,6 +501,15 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**✅ RETROGRADE PARLIAMENT FILED (2026-12-01, overnight).** All 14 seats are done: Keeper, Adversary and register each. The Speaker's digest is `reviews/parliament/retrograde/speaker_digest.md`. The decisions are in the Plan doc's "Retrograde checklist" tab: the top 12, every seat's key calls, and the collisions.
+- **My override:** Uranium Enrichment becomes +20% to Power Plants within 450 px, only while the deposit is held, at a rising cost per copy, with Grid Raid as the answer (the President's own "maybe 20%").
+- **Notable calls:**
+  - NO to buildings costing no influence (ROADMAP 470 doctrine);
+  - YES to Combat Drop paying for its troops (flagged as a nerf);
+  - HOLD on the armour-cliff smoothing (it makes every enemy below armour 4 7–22% tougher);
+  - Glass stops landing troops, matching its promise;
+  - the photosensitivity warning stays every launch until opted out.
+
 **📜 RETROGRADE PARLIAMENT + DEEP READ (2026-12-01, overnight).**
 - **Congress deep read:** I read all 12 seat papers myself. It is the "Deep read" tab of the Decisions doc: every seat's diagnosis, proposals, hot take and my take, plus "What the checklists lost" (9 boxes):
   - lift as a flow, not a cap;

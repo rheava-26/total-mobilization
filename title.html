@@ -3491,6 +3491,10 @@ const ART = {
     x.fillStyle = '#242a30'; x.fillRect(-s * .3, -s * 1.0, s * .6, s * .45);   // sensor mast
     x.fillStyle = GLOW; x.beginPath(); x.arc(0, -s * .95, s * .1, 0, 6.28); x.fill();
   },
+  edambuster(x, s) {   // DAM BUSTER — a blunt heat-shielded drop pod with a fat charge canister and a blue-white seeker
+    x.fillStyle = '#1b1c1f'; x.beginPath(); x.moveTo(0, s * 1.5); x.lineTo(s * .85, s * .2); x.lineTo(s * .6, -s * 1.1); x.lineTo(-s * .6, -s * 1.1); x.lineTo(-s * .85, s * .2); x.closePath(); x.fill();
+    x.fillStyle = '#34373d'; x.fillRect(-s * .5, -s * .8, s, s * .5); x.fillStyle = '#ff7a30'; x.fillRect(-s * .5, -s * .1, s, s * .22); x.fillStyle = '#9fd8ff'; x.beginPath(); x.arc(0, s * .75, s * .2, 0, 6.28); x.fill();
+  },
   edomebreaker(x, s) {   // DOME BREAKER — wedge-nosed heavy hull with a lance prow and an amber breach lens
     x.fillStyle = '#15171b'; x.beginPath(); x.moveTo(-s * 1.8, -s * .4); x.lineTo(s * .9, -s * .55); x.lineTo(s * 2.3, 0); x.lineTo(s * .9, s * .55); x.lineTo(-s * 1.8, s * .45); x.closePath(); x.fill();
     x.fillStyle = '#2b2f36'; x.beginPath(); x.moveTo(-s * 1.5, -s * .4); x.lineTo(s * .9, -s * .55); x.lineTo(s * 1.2, -s * .3); x.lineTo(-s * 1.5, -s * .2); x.closePath(); x.fill();
@@ -3804,6 +3808,7 @@ const BART = {
   spacestation(x, w, h) { x.fillStyle = '#1a2735'; rr(x, -w * .4, -h * .75, w * .8, h * .6, w * .12); x.fill(); x.fillStyle = '#0e1726'; x.fillRect(-w * .85, -h * .5, w * .45, h * .16); x.fillRect(w * .4, -h * .5, w * .45, h * .16); x.fillStyle = '#5fe0ff'; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(-w * .2 + i * w * .2, -h * .5, w * .05, 0, 6.28); x.fill(); } x.strokeStyle = '#5fe0ff'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, -h * .45, w * .5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); },
   longgunsec(x, w, h) { x.fillStyle = '#2c3844'; x.fillRect(-w * .5, -h, w, 2.5); x.fillRect(-w * .5, -2.5, w, 2.5); x.fillStyle = '#6b4a32'; x.fillRect(-w * .38, -h + 1, 5, h - 2); x.fillRect(w * .38 - 5, -h + 1, 5, h - 2); x.fillStyle = '#b27a4a'; x.fillRect(-w * .38, -h + 1, 1.6, h - 2); x.fillRect(w * .38 - 5, -h + 1, 1.6, h - 2); x.fillStyle = '#4a5d70'; x.fillRect(-w * .06, -h - 1, w * .12, 2); },
   shelterring(x, w, h) { x.fillStyle = '#1c2630'; x.fillRect(-w * .5, -h, w, h); x.strokeStyle = '#5fd0b0'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(0, -h * .5, w * .38, h * .34, 0, 0, 6.2832); x.stroke(); x.beginPath(); x.ellipse(0, -h * .5, w * .2, h * .18, 0, 0, 6.2832); x.stroke(); x.fillStyle = '#ffd23f'; x.fillRect(-w * .06, -h * .62, w * .12, h * .24); x.fillStyle = '#34505e'; x.fillRect(-w * .5, -h, w, 2); x.fillRect(-w * .5, -2, w, 2); },
+  damsec(x, w, h) { x.fillStyle = '#5d676d'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .4, -h); x.lineTo(w * .4, -h); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#7e8a91'; x.beginPath(); x.moveTo(-w * .42, -h * .08); x.lineTo(-w * .35, -h * .94); x.lineTo(w * .35, -h * .94); x.lineTo(w * .42, -h * .08); x.closePath(); x.fill(); x.fillStyle = '#a3afb5'; x.fillRect(-w * .44, -h - 3, w * .88, 3.5); x.fillStyle = '#1f2d37'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .06, -h * .74, w * .12, h * .5); x.fillStyle = '#6fb7e6'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .02, -h * .3, w * .04, h * .26); x.fillStyle = '#ffd23f'; x.fillRect(-w * .42, -h - 6, 2.4, 3); x.fillRect(w * .42 - 2.4, -h - 6, 2.4, 3); },
   massrail(x, w, h) { x.fillStyle = '#202a33'; x.fillRect(-w * .5, -h * .4, w, h * .4); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .46, w, h * .1); x.save(); x.translate(-w * .4, -h * .5); x.rotate(-.12); x.fillStyle = '#15181c'; x.fillRect(0, -w * .06, w * 1.3, w * .12); x.fillStyle = '#7dd0ff'; x.shadowColor = '#7dd0ff'; x.shadowBlur = 6; x.fillRect(w * 1.2, -w * .07, w * .12, w * .14); x.shadowBlur = 0; x.restore(); },
   warheadplant(x, w, h) { x.fillStyle = '#10161e'; x.fillRect(-w * .5, -h * .55, w, h * .55); x.fillStyle = '#26323f'; x.fillRect(-w * .5, -h * .62, w, h * .07); x.fillStyle = '#3a4a5c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .43); x.fillStyle = '#ff5a3c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .06); x.fillStyle = '#ffd23f'; for (let i = -2; i <= 2; i++) x.fillRect(i * w * .17 - w * .03, -h * .38, w * .06, h * .2); x.strokeStyle = '#8a97a6'; x.lineWidth = Math.max(.6, w * .03); x.beginPath(); x.moveTo(-w * .62, 0); x.lineTo(-w * .62, -h * .4); x.moveTo(w * .62, 0); x.lineTo(w * .62, -h * .4); x.moveTo(-w * .62, -h * .3); x.lineTo(w * .62, -h * .3); x.moveTo(-w * .62, -h * .12); x.lineTo(w * .62, -h * .12); x.stroke(); x.fillStyle = '#7dff8a'; x.fillRect(-w * .5, -h * .15, w * .08, h * .1); },
   munitionfac(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .6, w, h * .6); x.fillStyle = '#2c3e50'; x.fillRect(w * .26, -h * .95, w * .1, h * .4); for (let i = -1; i <= 1; i++) { x.fillStyle = '#ffd23f'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .28); x.fillStyle = '#a05030'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .06); } },
@@ -4134,6 +4139,7 @@ const BUILD_DEFS = {
   spacestation:{ name: 'Space Station', cat: 'SPEC', ic: 440, mp: 150, build: 20, hp: 520, armor: 20, w: 22, h: 22, req: 'spaceage', orbcap: 8, makes: { rocketpart: .8 }, gmod: { noLaunch: 1, costSpace: .3 }, ds: 'Orbital fortress — your space units skip the rocket launch and cost −30%, and it adds +8 orbital lift plus fast rocket-part output. Heavily armored. (req Space Age)' },
   longgunsec: { name: 'Long Gun Section', cat: 'SPEC', ic: 300, mp: 40, build: 12, hp: 900, armor: 12, w: 36, h: 14, autoBury: 2, upkeep: 0.6, projReq: 'longgun', ds: 'A buried section of one continuous railgun. Sections laid end to end fire a slug every 20 seconds at the toughest enemy within 1,500 + 120 px per section. The slug does 900 + 260 damage per section, hits a second hull behind the first for 60%, and heats its target. Each section costs 0.6 IC per second and each shot 40 IC.' },
   shelterring: { name: 'Shelter Ring', cat: 'SPEC', ic: 220, mp: 40, build: 14, hp: 700, armor: 12, w: 40, h: 14, autoBury: 1, upkeep: 1, projReq: 'deepshelter', shelterSite: true, ds: 'A buried shelter vault. It must sit under a city or within 300 px of a Rail Hub. While sirens are evacuating a city above it, that city\'s districts take 50% less damage. Costs 1 IC per second.' },
+  damsec: { name: 'Dam Section', cat: 'ECON', ic: 520, mp: 60, build: 24, hp: 1400, armor: 12, w: 70, h: 34, econ: { ic: 6 }, hsChain: true, projReq: 'spillway', ds: 'A concrete dam wall 70 px wide that adds 6 IC per second. The first section goes anywhere on land and each later one must stand within 75 px of the chain. From two sections a reservoir fills behind the chain. If two neighbouring sections fall, the lake bursts into a flood wave that deals 400 damage to every ground unit and building it passes, friend and foe.' },
   massrail: { name: 'Mass-Driver Railway', cat: 'SPEC', ic: 360, mp: 100, build: 17, hp: 360, armor: 16, w: 26, h: 13, weapon: 'rail', range: 1500, dmg: 64, rate: 5, ceil: 0, manual: true, req: 'orbital', ds: 'A buildable railgun emplacement — place several in a row and every adjacent segment hits harder. Fires into orbit. (req Orbital Operations)' },
   warheadplant:{ name: 'Warhead Plant', cat: 'SPEC', ic: 420, mp: 60, build: 14, hp: 300, w: 20, h: 16, fallout: true, makesMun: { asm: .06 }, ds: 'Assembles nuclear warheads from weapons-grade material. Each warhead takes 12 manpower to staff. Fed by Uranium Enrichment, or slowly by reactor plutonium from Power Plants. Stores 6 warheads.' },
   munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, makesMun: { conv: .3 }, ds: 'Turns out a conventional round every 3.3 seconds and stores 20. Units cost 8% less IC and every garrison holds 1 more unit. No research needed.' },
@@ -4659,7 +4665,7 @@ const CRISIS_COUNT_FORGIVE = 60; // seconds to forgive ONE crisis off the runnin
 // invTime units are GAME-seconds (see G.invTime += dt inside the invasion branch of updateGame), matching how the
 // rest of the invasion pacing (waves, bosses) is already timed — NOT wall-clock seconds.
 const WITHDRAW_BREAK_FRAC = .15;   // the autofleet withdraws once its fleet is fully landed and the force left on the field is at most this fraction of the fleet (min 10 hostiles)
-const WITHDRAW_NONFORCE = { interdictor: 1, tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, lurehulk: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
+const WITHDRAW_NONFORCE = { dambuster: 1, interdictor: 1, tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, lurehulk: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
 const STALEMATE_WINDOW  = 240;   // game-seconds with ZERO progress from either side before we call it a draw
 const STALEMATE_ABS_CAP = 900;   // absolute safety cap: an unresolved invasion this long ends in a stalemate no matter what
 const UG_AA_FILT = e => e.k ? true : (e.burrower || e.y < groundY(e.x) - 10); UG_AA_FILT.ugAA = 1;   /* a buried gun with no ground restriction can lock a submerged Burrower */
@@ -4675,6 +4681,7 @@ function canPlace(key, wx, ug) {
   if (d.onNode) { const n = nodeNear(wx); return n && !n.used; }
   if (d.needWater) return findWater(wx) !== null && Math.abs(findWater(wx) - wx) < 120;
   if (elevAt(wx) < SEA_E + .02) return false;  // not in water (unless dock/shipyard)
+  if (d.hsChain && !hsPlaceOk(wx)) return false;   /* v4.20 HS - a Dam Section must touch the chain */
   for (const b of G.buildings) if (!b.ug && !b.emplace && Math.abs(b.x - wx) < (b.d.w + d.w) * OVERLAP_FRAC + 2) return false;   // dug-in/fortified units raise auto-emplacement mini-forts (b.emplace) — those never block a real build (same leniency buildings already get overlapping each other)
   for (const s of G.sites) if (!s.ug && Math.abs(s.x - wx) < (s.d.w + d.w) * OVERLAP_FRAC + 2) return false;
   return true;
@@ -4693,7 +4700,7 @@ function placeBuilding(key, wx) {
   const d = BUILD_DEFS[key];
   const lock = bldLocked(d); if (lock) return toast(lock);
   const ug = placeUg(key), ugLvl = digLevel(key), native = ug && (d.rail || d.autoBury);   // buildings DESIGNED to live underground (rail hubs, auto-bury forges, buried hangars) pay NO burial surcharge
-  if (!canPlace(key, wx, ug)) return toast(ug ? 'CANNOT TUNNEL HERE' : d.seabed ? 'SEABED SITES NEED DEEP WATER' : 'CANNOT BUILD HERE');
+  if (!canPlace(key, wx, ug)) return toast(ug ? 'CANNOT TUNNEL HERE' : d.seabed ? 'SEABED SITES NEED DEEP WATER' : d.hsChain && elevAt(wx) >= SEA_E + .02 && !hsPlaceOk(wx) ? 'DAM SECTIONS MUST TOUCH THE CHAIN' : 'CANNOT BUILD HERE');
   const ugMul = ug && !native ? 1.5 + (ugLvl - 1) * .6 : 1;   // burying a SURFACE building costs extra; digging DEEP costs even more — native-underground buildings are exempt
   const icc = Math.round(d.ic * ugMul), mpc = Math.round(d.mp * (ug && !native ? 1.3 : 1) * ugMul), infc = infCostOf(d, ug && !native ? ugLvl : 0);
   const canAff = G.ic >= icc && G.mp >= mpc && G.inf >= infc;
@@ -7303,6 +7310,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'tlander') Object.assign(e, { hp: 700 * t, s: 8, armor: 10, spd: 0, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, art: 'etlander' });   /* floats where it lands and seeds a Hunter every 14 s, up to 4 */
   else if (kind === 'thunter') Object.assign(e, { hp: 150 * t, s: 4, armor: 8, spd: 0, hold: groundY(wxw) - 3, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, deep: true, sbHunter: true, art: 'ethunter' });   /* seabed crawler, driven by sbHunterTick */
   else if (kind === 'cloudburner') Object.assign(e, { hp: 1600 * t, s: 12, armor: 12, spd: 0, hold: STRATO_Y() - 40, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, art: 'ecloudburner' });   /* v4.20 TS: boils storm cells (tsBurnerTick) */
+  else if (kind === 'dambuster') Object.assign(e, { hp: 220 * t, s: 7, armor: 10, spd: 0, hold: groundY(wxw) - 4, weapon: 'none', dmg: 0, rate: 0, dives: true, pod: true, dbust: true, art: 'edambuster' });   /* v4.20 HS: a drop pod that steers onto the weakest Dam Section and detonates there (damBusterFall) */
   else if (kind === 'domebreaker') Object.assign(e, { hp: 1700 * t, s: 13, armor: 16, spd: 8, hold: MESO_Y() - 10, weapon: 'plasarc', dmg: 70, rate: 3.2, dives: false, air: true, art: 'edomebreaker' });   /* v4.17 AE: heavy platform whose rounds pass through Aegis domes and hit dome HP x3 (see aegisDbkHit) */
   /* v4.15 WL — THE WALLS: five heavies the fleet commits against your dominant damage family (see FLEET_INVEST), one live at a time each */
   else if (kind === 'burrower') Object.assign(e, { hp: 240 * t, s: 6, armor: 6, spd: 60, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, burrower: true, art: 'eburrower' });   /* tunnels under the soil, surfaces beneath buried buildings and digs at them */
@@ -7741,6 +7749,7 @@ function fearAxes() {
   const share = tot > 400 && topF ? topV / tot : 0;
   const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3, decoys: dnN / DN.N }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4; norm['proj:aegis'] = aegisTotalMax() / AEGIS.NORM;
   norm['proj:shelter'] = dsRingCount() / DS.N;   /* v4.20 DS - rings / 4 */
+  norm.dam = hsLiveCount() / HS.N;   /* v4.20 HS - sections / 10 */
   return { air, sky, strikes: st, aura, buried, fam: topF, famShare: share, norm };
 }
 function fearLive(kind) { let n = 0; for (const e of G.enemies) if (e.kind === kind && e.hp > 0) n++; return n; }
@@ -7775,7 +7784,7 @@ function fearAuraBonus(b) {
   let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a = G.auraBB.get(k); if (!a) continue; for (const o of a) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; }
   return Math.min(52, 6 * n);
 }
-const WALL_NAME = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', basalt: 'Basalt crawler', prism: 'Prism frigate', bastion: 'Bastion hulk', thornback: 'Thornback', aurora: 'Aurora ship', domebreaker: 'Dome Breaker' };
+const WALL_NAME = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', basalt: 'Basalt crawler', prism: 'Prism frigate', bastion: 'Bastion hulk', thornback: 'Thornback', aurora: 'Aurora ship', domebreaker: 'Dome Breaker', dambuster: 'Dam Buster' };
 function fearOnKill(e) {
   const f = G.fear; if (!f) return;
   if (WALL_NAME[e.fkind]) { toast(WALL_NAME[e.fkind] + ' destroyed.'); firstSight('wall:' + e.fkind, e.x, e.y); }
@@ -9949,7 +9958,7 @@ function plasmaLanceFire(e) {
 }
 // BUNKER-BUSTER TARGET PRIORITY — the autofleet ranks your structures by how much killing them hurts you: air power first, then your economy of war, then anything fragile-and-catastrophic, then the defences shielding a landing, then general infrastructure.
 function busterScore(b) { return busterScoreBase(b) + fearAuraBonus(b) + (b._dnMark > G.time ? 40 : 0); }   /* v4.15 F — AURA BOMBING: once the fleet has invested, Radar / Ammunition Depot (any aura) clusters score higher the denser they are */
-function busterScoreBase(b) { const d = b.d, k = b.key; if (k === 'phantom') return dnRevealed(b) ? 12 : 92; /* v4.20 DN */ if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
+function busterScoreBase(b) { const d = b.d, k = b.key; if (k === 'phantom') return dnRevealed(b) ? 12 : 92; /* v4.20 DN */ if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore' || k === 'damsec') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
 function busterClaims(b) { let n = 0; for (const p of G.proj) if (p.k === 'buster' && p.life > 0 && Math.abs(p.tx - b.x) < 44) n++; return n; }   // how many penetrators are already inbound on this target (so a salvo spreads rather than over-killing one thing)
 // DECAPITATION ADAPTIVE BUSTER BUDGET — a flat 26×diff salvo used to wipe out players who hadn't built any anti-air yet.
 // Instead, measure the player's actual anti-air interception capacity — AA-capable units (Hailstorm, SAM "Aegis-AA", any
@@ -11103,10 +11112,102 @@ function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to targ
 registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys that waste your Orbital Guns\' shots. A pair of cheap hollow hulls drifts at stratosphere height and looks huge to the guns.', axis: 'og', minBand: 1, cap: 3, need: .5,
   score: () => ogCount() >= 2 ? 1 : 0, alive: () => fearLive('lurehulk'),
   grant() { const gs = ogGuns(); let sx0 = 0; for (const g of gs) sx0 += g.x; const cx = gs.length ? sx0 / gs.length : fearRandX(); for (let i = 0; i < 2; i++) { const e = fearSpawn('lurehulk', fearClamp(cx + (i ? 1 : -1) * (420 + 160 * i), 200, WORLD_W - 200)); if (e) e._dr = i ? 1 : -1; } } });
+/* =====================================================================
+   v4.20 HS - THE HOOVER SPILLWAY. Dam Sections (+6 IC/s each) chain along the ground; from two sections a lake fills behind
+   the chain; two adjacent losses breach it and a flood wave rolls downhill. The fleet answers with the Dam Buster.
+   ===================================================================== */
+const HS = { W: 70, H: 34, ADJ: 75, LINK: 78, N: 10, FILL: 20, DRAIN: 8, RANGE: 1200, TIME: 6, FDMG: 400, LIGHT: 3, CHARGE: 2500, SPLASH: 500, SPLASHR: 100, LAKE_PER: 70, LAKE_MAX: 640, STEP: 12 };
+const HS_CH = []; let _hsG = null, _hsF = -1, _hsB = -1;
+function hsChains() {
+  if (!G || !G.buildings) return HS_CH; if (_hsG === G && _hsF === G.frameCount && _hsB === G.buildings.length) return HS_CH; _hsG = G; _hsF = G.frameCount; _hsB = G.buildings.length; HS_CH.length = 0;
+  const s = []; for (const b of G.buildings) if (b.key === 'damsec' && b.done !== false && !b.captured && b.hp > 0) s.push(b); if (!s.length) return HS_CH;
+  s.sort((a, b) => a.x - b.x); let cur = [s[0]]; const flush = () => { HS_CH.push({ secs: cur, n: cur.length, x0: cur[0].x, x1: cur[cur.length - 1].x }); };
+  for (let i = 1; i < s.length; i++) { if (s[i].x - s[i - 1].x > HS.LINK) { flush(); cur = [s[i]]; } else cur.push(s[i]); }
+  flush(); return HS_CH;
+}
+function hsLiveCount() { let n = 0; if (G && G.buildings) for (const b of G.buildings) if (b.key === 'damsec' && b.done !== false && !b.captured && b.hp > 0) n++; return n; }
+function hsWeakest() { let best = null; if (G && G.buildings) for (const b of G.buildings) { if (b.key !== 'damsec' || b.done === false || b.captured || b.hp <= 0) continue; if (!best || b.hp < best.hp || (b.hp === best.hp && b.x < best.x)) best = b; } return best; }
+function hsPlaceOk(wx) {   /* the first section goes anywhere; every later one must stand within 75 px of the chain */
+  let any = false; for (const b of G.buildings) if (b.key === 'damsec' && !b.captured && b.hp > 0) { any = true; if (Math.abs(b.x - wx) <= HS.ADJ) return true; }
+  for (const s of G.sites) if (s.key === 'damsec') { any = true; if (Math.abs(s.x - wx) <= HS.ADJ) return true; }
+  return !any;
+}
+function hsUphill(x) { return groundY(x - 300) <= groundY(x + 300) ? -1 : 1; }   /* the side whose ground is higher (a smaller y is higher) */
+function hsLake(ch) {
+  const S = G.hs, key = Math.round(ch.x0) + '|' + ch.n; let L = S.lakes[key]; if (L && G.time - L.t < 2) return L;
+  const side = hsUphill((ch.x0 + ch.x1) / 2); let yL = -1e9; for (const b of ch.secs) yL = Math.max(yL, groundY(b.x) - HS.H + 6);   /* the lowest crest sets the water line */
+  const edge = side < 0 ? ch.x0 - HS.W / 2 : ch.x1 + HS.W / 2, maxLen = Math.min(HS.LAKE_MAX, HS.LAKE_PER * ch.n); let len = 0;
+  for (let k = 1; k * HS.STEP <= maxLen; k++) { const x = edge + side * k * HS.STEP; if (x < 40 || x > WORLD_W - 40 || groundY(x) <= yL) break; len = k * HS.STEP; }
+  len = Math.max(90, len); const pts = []; for (let k = 0; k * HS.STEP <= len; k++) { const x = edge + side * k * HS.STEP; pts.push(x, groundY(x)); }
+  L = S.lakes[key] = { t: G.time, side, edge, yL, len, pts }; return L;
+}
+function spillwayTick(dt) {
+  if (!G || !G.buildings) return; const S = G.hs || (G.hs = { fill: 0, recs: [], floods: [], lakes: {}, spentN: 0 });
+  const secs = []; for (const b of G.buildings) if (b.key === 'damsec' && b.done !== false) secs.push(b);
+  if (!secs.length && !S.recs.length && !S.floods.length && S.fill <= 0) return;
+  for (const b of secs) if (!b._hsRec) { for (let i = S.recs.length - 1; i >= 0; i--) { const r = S.recs[i]; if (r.dead && Math.abs(r.x - b.x) < 30) S.recs.splice(i, 1); } b._hsRec = { x: b.x, b, dead: false, spent: false }; S.recs.push(b._hsRec); }
+  for (const r of S.recs) if (!r.dead && r.b.hp <= 0 && !r.b.captured) r.dead = true;
+  S.spentN = 0; for (const r of S.recs) if (r.dead && r.spent) S.spentN++;
+  if (S.fill >= .5 && S.spentN === 0) {   /* a breach needs two adjacent sections both destroyed while the lake holds water */
+    const dead = S.recs.filter(r => r.dead).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < dead.length; i++) if (dead[i].x - dead[i - 1].x <= HS.LINK) { hsBreach((dead[i].x + dead[i - 1].x) / 2); dead[i].spent = dead[i - 1].spent = true; break; }
+  }
+  const chs = hsChains(); let ok = false; for (const c of chs) if (c.n >= 2) ok = true;
+  S.spentN = 0; for (const r of S.recs) if (r.dead && r.spent) S.spentN++;
+  const want = ok && S.spentN === 0 ? 1 : 0; S.fill = want > S.fill ? Math.min(1, S.fill + dt / HS.FILL) : Math.max(0, S.fill - dt / HS.DRAIN);
+  for (let i = S.floods.length - 1; i >= 0; i--) { const f = S.floods[i]; hsFloodStep(f, dt); if (f.t > HS.TIME + 1.6) S.floods.splice(i, 1); }
+}
+function hsBreach(gx) {
+  const S = G.hs, dir = -hsUphill(gx); S.floods.push({ x0: gx, dir, t: 0, r: 0, hit: new Set() });
+  toast('THE DAM HAS BREACHED. A flood wave rolls downhill.'); try { SFX.boom(gx, groundY(gx) - 10, 30); } catch (er) {}
+  floatText(gx, groundY(gx) - 30, 'DAM BREACH', '#7fd0ff');
+}
+function hsFloodStep(f, dt) {
+  f.t += dt; const r0 = f.r, r1 = Math.min(HS.RANGE, HS.RANGE * f.t / HS.TIME); f.r = r1; if (r1 <= r0) return;
+  const a = f.x0 + f.dir * r0, b = f.x0 + f.dir * r1, lo = Math.min(a, b) - 4, hi = Math.max(a, b) + 4;
+  for (const u of G.units) { if (u.hp <= 0 || u.carried || u.onRail || u._cellar || !u.d || u.d.domain !== 'ground' || u.x < lo || u.x > hi || f.hit.has(u)) continue; f.hit.add(u); dealDamage(u, HS.FDMG, 'explosive', 'area', u.x, u.y); }
+  for (const e of G.enemies) { if (e.hp <= 0 || !e.ground || e.reentry || e.sub || e.deep || e.x < lo || e.x > hi || f.hit.has(e)) continue; f.hit.add(e); e.killBy = 'bomb'; if (e.s < HS.LIGHT) e.hp = 0; else dealDamage(e, HS.FDMG, 'explosive', 'area', e.x, e.y); }
+  for (const bl of G.buildings) { if (bl.hp <= 0 || bl.ug || bl.d.seabed || bl.done === false || bl.x < lo || bl.x > hi || f.hit.has(bl)) continue; f.hit.add(bl); dealDamage(bl, HS.FDMG, 'explosive', 'bldg'); }
+}
+/* ---- drawing: the lake behind the chain (flat fills, baked points) and the moving water front ---- */
+function drawSpillway(c, sx, PX) {
+  const S = G.hs; if (!S || S.fill <= 0) return; const pm = typeof photoMode !== 'undefined' && photoMode, f = S.fill, chs = hsChains();
+  for (const ch of chs) { if (ch.n < 2) continue; const L = hsLake(ch), len = L.len * f, yT = L.yL + (1 - f) * HS.H * .9; if (len < 8) continue; const px0 = sx(L.edge), px1 = sx(L.edge + L.side * len); if (Math.max(px0, px1) < -PX || Math.min(px0, px1) > W + PX) continue;
+    c.fillStyle = 'rgba(40,110,160,.58)'; c.beginPath(); c.moveTo(px0, yT); let lastK = 0;
+    for (let k = 0; k * HS.STEP <= len + .01 && k * 2 + 1 < L.pts.length; k++) { c.lineTo(sx(L.pts[k * 2]), Math.max(yT + 3, L.pts[k * 2 + 1])); lastK = k; }
+    c.lineTo(sx(L.pts[lastK * 2]), yT); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(190,230,255,.55)'; c.lineWidth = 1.2; c.beginPath(); const ph = pm ? 0 : animClock / 1500; for (let k = 0; k <= lastK; k++) { const xx = sx(L.pts[k * 2]), yy = yT + (pm ? 0 : Math.sin(ph + k * .7) * 1.1); k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); }
+}
+function drawSpillwayFlood(c, sx, PX) {
+  const S = G.hs; if (!S || !S.floods.length) return;
+  for (const f of S.floods) { const fade = f.t > HS.TIME ? Math.max(0, 1 - (f.t - HS.TIME) / 1.6) : 1, front = f.x0 + f.dir * f.r, tail = f.x0 + f.dir * Math.max(0, f.r - 420); if (f.r < 6) continue;
+    if (Math.max(sx(front), sx(tail)) < -PX || Math.min(sx(front), sx(tail)) > W + PX) continue; const n = Math.max(2, Math.ceil(Math.abs(front - tail) / 14)), top = [];
+    c.fillStyle = 'rgba(70,150,205,' + (.6 * fade).toFixed(3) + ')'; c.beginPath(); for (let i = 0; i <= n; i++) { const x = tail + (front - tail) * i / n, u = i / n, h = 8 + 38 * Math.pow(u, .8), y = groundY(x) - h; top.push(sx(x), y); i ? c.lineTo(sx(x), y) : c.moveTo(sx(x), y); }
+    for (let i = n; i >= 0; i--) { const x = tail + (front - tail) * i / n; c.lineTo(sx(x), groundY(x) + 1); } c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(225,244,255,' + (.7 * fade).toFixed(3) + ')'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i < top.length; i += 2) i ? c.lineTo(top[i], top[i + 1]) : c.moveTo(top[i], top[i + 1]); c.stroke(); }
+}
+/* ---- the Dam Buster: a drop pod that steers onto the weakest Dam Section and detonates there ---- */
+function damBusterFall(e, dt) {
+  const t = hsWeakest(); if (t) { const dx = t.x - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 120 * dt); e._dbT = t; }
+  const gy = groundY(e.x); if (e.y < gy - 8) return false;
+  const tg = e._dbT && e._dbT.hp > 0 ? e._dbT : t, x = tg ? tg.x : e.x;
+  for (const b of G.buildings) { if (b.key !== 'damsec' || b.hp <= 0 || b.done === false) continue; if (b === tg) dealDamage(b, HS.CHARGE, 'explosive', 'bldg'); else if (Math.abs(b.x - x) <= HS.SPLASHR) dealDamage(b, HS.SPLASH, 'explosive', 'bldg'); }
+  boomW(x, gy - 14, 20, 'seismic'); groundBurst(x, 26, 'seismic'); shake(8); SFX.boom(x, gy - 14, 40); floatText(x, gy - 34, 'DAM BUSTER', '#ff8a6a');
+  e.hp = 0; e.deployed = true; return true;
+}
+registerProject({ id: 'spillway', kind: 'edifice', name: 'The Hoover Spillway', branch: 'economy', research: ['directedenergy'], commitFirst: true, commitInf: 70,
+  teaser: 'A lake that did not exist, and power enough to run a nation.',
+  desc: 'Raise ten Dam Sections in one chain beside a Power Plant. Each section adds 6 IC per second. Once the dam closes the stability ceiling rises by 3 and the fleet takes notice.',
+  stages: [ { name: 'Close the Dam', note: 'A Power Plant must stand, and ten Dam Sections must stand in one chain.', reqs: [ { type: 'build', key: 'powerplant', n: 1, label: 'Power Plant' }, { type: 'sections', key: 'damsec', n: HS.N, label: 'Dam Sections' } ], build: { secs: 30 } } ],
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Hydraulic'), PFX.fear(.4)) });
+registerInvestment('dambuster', { label: 'Dam Buster', short: 'A Dam Buster drops onto your weakest Dam Section with a 2,500 charge. It can be shot down on the way.', axis: 'dam', minBand: 2, cap: 1, need: .5,
+  alive: () => fearLive('dambuster'), grant() { const t = hsWeakest(); if (!t) return; const e = fearSpawn('dambuster', t.x); if (e) firstSight('wall:dambuster', e.x, Math.max(60, e.y)); } });
+PROJ_ANSWER_LINE.dambuster = 'Dam Buster: it falls on your weakest Dam Section with a 2,500 charge.';
 function updBuildings(dt) {
   updCivil(dt);
   longGunTick(dt);
   tempestTick(dt);   /* v4.20 TS */
+  spillwayTick(dt);   /* v4.20 HS */
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -11362,6 +11463,7 @@ function updEnemies(dt) {
       }
       if (Math.random() < .2 + e.vy / 600) G.parts.push({ k: 'fire', x: e.x + (Math.random() - .5) * e.s * 1.6, y: e.y - e.s, vx: (Math.random() - .5) * 8, vy: -16 - Math.random() * 22, r: 1.4 + Math.random() * 2.4, life: .22 + Math.random() * .3 });   // only really glows hot once it's moving fast
       if (e.empburst && fullFx) { e._sparkTick = (e._sparkTick || 0) + 1; if (e._sparkTick % 3 === 0) G.parts.push({ k: 'plasma', x: e.x + (Math.random() - .5) * e.s * 1.4, y: e.y + (Math.random() - .5) * e.s, vx: (Math.random() - .5) * 14, vy: (Math.random() - .5) * 14, r: 1 + Math.random(), life: .3 + Math.random() * .2 }); }   // v4.0.1 — a violet sparkle trail (reuses the 'plasma' particle's violet palette) off the falling warhead itself, at most every 3rd tick, Full Effects only
+      if (e.dbust && damBusterFall(e, dt)) continue;   /* v4.20 HS */
       if (e.y >= e.hold) { e.reentry = false; e.y = e.hold; e.vy = 0; boom(e.x, e.y, Math.min(8, e.s + 1), resolveStyleAt('he', e.x, e.y)); if (e.empburst) { detonateEmpBurst(e); continue; }   /* v4.0 E PHASE 2 BLACKOUT — the warhead itself, not a landed unit: detonate on arrival at STRATO_Y and remove it */ if (e.shieldgen) { e.dome = spawnShieldDome(e.x, e); for (let i = 0; i < 3; i++) { spawnEnemy(Math.random() < .6 ? 'gtank' : 'gmech', e.x + (i - 1) * 48); const ne = G.enemies[G.enemies.length - 1]; ne.reentry = false; ne.y = ne.hold; } floatText(e.x, e.y - e.s, '🛡 SHIELD GENERATOR DEPLOYED — DESTROY IT TO DROP THE DOME', '#9cc4ff'); } if (e.breacher) { e.fieldOn = true; e.fieldMax = e.fieldHp; floatText(e.x, e.y - e.s, '⛨ BEACHHEAD ANCHOR — DEFLECTOR FIELD UP', '#c9a6ff'); shake(6); G.parts.push({ k: 'ring', x: e.x, y: e.y, r: e.fieldR * .4, max: e.fieldR * 1.15, life: .55 }); } if ((e.boss || e.harvester) && !e._arrivedBanner) { e._arrivedBanner = true; const onGround = !!e.ground; const nm = e.bossName || (e.harvester ? 'AUTODRONE HARVESTER' : 'AUTODRONE SUPERWEAPON'); banner('⚠ WARNING — ' + nm + (onGround ? ' HAS MADE GROUNDFALL' : ' IS ON STATION'), onGround ? 'It will fortify and call reinforcements — destroy it fast' : 'Overwhelming orbital pressure — bring it down before it digs in', 4.5); shake(14); SFX.boom(); G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 6, max: 90, life: .7 }); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: 22, life: .22, bloom: true }); } }   // reached its layer → on touchdown the Shield Striker raises its dome AND disgorges a ground squad; a Beachhead Anchor throws up its deflector field; and EVERY boss/super-tier arrival (leviathan, hive, bombarder, annihilator, harvester...) fires its own big styled alert + on-map flash ONCE (guarded by _arrivedBanner) so nothing sneaks in unnoticed
       continue;
     }
@@ -12131,6 +12233,7 @@ function renderGame() {
   }
   drawLongGun(c, sx, PX);   /* v4.17 LG */
   drawTempest(c, sx, PX);   /* v4.20 TS */
+  drawSpillway(c, sx, PX);   /* v4.20 HS */
   // construction sites
   for (const s of G.sites) { const px = sx(s.x); if (px < -40 - PX || px > W + 40 + PX) continue; const oy = s.ug ? UG_DEPTH * (s.ugLvl || 1) : 0, gy = (s.d.needWater ? seaLevelY(s.x) : groundY(s.x)) + oy; /* naval sites build at the water SURFACE, not the seabed */ if (s.ug) { c.strokeStyle = 'rgba(60,48,32,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(px, groundY(s.x)); c.lineTo(px, gy - s.d.h * .4); c.stroke(); } c.globalAlpha = .4; c.save(); c.translate(px, gy); (BART[s.key] || BART.factory)(c, s.d.w, s.d.h); c.restore(); c.globalAlpha = 1; bar(px, gy - s.d.h - 6, s.d.w, s.prog / s.total, false, '#caa030'); c.strokeStyle = 'rgba(202,160,48,.6)'; c.setLineDash([4, 4]); c.strokeRect(px - s.d.w / 2, gy - s.d.h, s.d.w, s.d.h); c.setLineDash([]); }
   // buildings
@@ -12193,6 +12296,7 @@ function renderGame() {
   fxFlareFlush();   /* v4.18 FX — the launch flares queued by the projectile pass, drawn in one batch */
   drawDecoyFx(c, sx);   /* v4.20 DN */
   drawTempestFx(c, sx, PX);   /* v4.20 TS */
+  drawSpillwayFlood(c, sx, PX);   /* v4.20 HS */
   drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
@@ -13142,7 +13246,7 @@ function interpEnter() {   /* swap every unit/enemy/projectile to its interpolat
 }
 function interpExit() { for (const u of G.units) { u.x = u._rx; u.y = u._ry; u.aim = u._ra; } for (const e of G.enemies) { e.x = e._rx; e.y = e._ry; e.aim = e._ra; } for (const p of G.proj) { p.x = p._rx; p.y = p._ry; } }
 /* ---- FIRST SIGHT cinematics (v4.12.1 C) — render/camera/audio only, never reads or writes sim state. The first time each registered event happens in a match (a boss kill, a superweapon's first shot) there is ONE short beat: a slight zoom, the world slows to 25% and the edges darken, the bang arrives late by distance, then the camera eases back. Once per kind per match, 45 s global cooldown, any player input cancels. Time dilation only lowers how many FIXED sim steps run per real second (SIM_STEP is never changed), so the sim stays bit-identical. Register future megaprojects by adding a FIRST_SIGHT key and calling firstSight(id, x, y) (or fsFire(key, x, y) from a firing site). */
-const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:longgun': { n: 'THE LONG GUN' }, 'boss:interdictor': { n: 'THE INTERDICTOR' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' }, 'wall:domebreaker': { n: 'DOME BREAKER' } };
+const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:longgun': { n: 'THE LONG GUN' }, 'boss:interdictor': { n: 'THE INTERDICTOR' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' }, 'wall:domebreaker': { n: 'DOME BREAKER' }, 'wall:dambuster': { n: 'DAM BUSTER' } };
 const FS_SRC = { massrail: 'sw:massrail', siegegun: 'sw:siegegun', particlecannon: 'sw:particlecannon', dreadnought: 'sw:dreadnought', rods: 'sw:rods', psibeam: 'sw:psibeam' };   /* firing unit/building key -> registry id */
 let cineMode = 'full';   /* 'full' | 'short' (slowdown + sound, no zoom) | 'off' */
 const FS = { g: null, t: 0, cd: -1e9, ph: null, ts: 1, a: 0, input: false, pip: null }, FS_CD = 45, FS_ZOOM = 1.12, FS_DRIFT = .25;
@@ -13692,6 +13796,7 @@ registerInvestment('deephunter', { label: 'Deep Hunter', short: 'A Deep Hunter b
   alive: () => fearLive('deephunter'),
   grant() { const r = dsRings(); if (!r.length) return; const t = r[0]; let bx = fearClamp(t.x + (t.x < WORLD_W / 2 ? 700 : -700), 160, WORLD_W - 160); const dry = x => !isWater(x) && !isWater(x - 70) && !isWater(x + 70); for (let d = 0; d < 3000 && !dry(bx); d += 20) { const l = fearClamp(bx - d, 160, WORLD_W - 160), rr2 = fearClamp(bx + d, 160, WORLD_W - 160); if (dry(l)) { bx = l; break; } if (dry(rr2)) { bx = rr2; break; } } fearSpawn('deephunter', bx); } });
 EKIND_LABEL.cloudburner = 'Cloudburner';   /* v4.20 TS */
+EKIND_LABEL.dambuster = 'Dam Buster';   /* v4.20 HS */
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }

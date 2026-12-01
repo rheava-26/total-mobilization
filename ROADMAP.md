@@ -483,6 +483,34 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**✅ SHIPPED v4.15.0 THE MATRIX (2026-12-01, integrator `f08e1658`).**
+- **Stage 2 lanes:**
+  - WL `86286a51`: five Walls. Heat retune: deposit laser 2.5 / plasma 1.8 / fire 3.0; cooling air 4 / vacuum 1.5 / water 12. 20 lasers bring Basalt to heat 70 in 7.9 s; pure kinetic never heats it.
+  - UC `15021f19`: latch plus ×1.15 `_mark`; latched shifters are untargetable by direct fire (area still hits); mark uptime about 0.24; 8 of 10 survive.
+  - HE `2bc81608`: ballistic solver, 60% explosive splash, Registered Targets (`G._regZ`).
+- **Wall time-to-kill vs the resisted monoculture:** Basalt 2.96× (on target); Prism 1.6×; Aurora 1.7×; Bastion 3.9×. The proxy units' DPS is uneven. A mixed army is fastest everywhere.
+- **Gates:**
+  - 0 pageerrors in all modes; render mutation ✓.
+  - **Routing neutral:** identical to v415s1 except enemy gtank shells, which also use the HE solver now (a known, intended change).
+  - Fear ramp 0→3.26; `fleetMax` unchanged.
+  - Forecast 7/7 exact.
+  - **Artillery miss (median): 300 px 95.8→2.7, 500 px 93.5→1.4, 640 px 245.8→2.0, 780 px 278.7→1.5. Artillery had effectively never hit at range.**
+  - Flashmeter on 1, off 2.
+  - Sim time +4% (wall clock noisy).
+  - **Memory flat:** 28–38 MB over 300 s, same as v4.14; no leak; HE's OOM was not reproducible.
+- **Fold-ins:**
+  - The Officer skyfall at 47 is correct (fleet 230: 12 + round(.15×230)).
+  - The First Sight boss beat waits 1.5 s for the staged death.
+  - Stale comments fixed.
+- **Claude's boot check:** PASS.
+- **Watch in the next report:** Flak Belt lethality vs light air; the Walls are dark silhouettes at zoom-out (art pass); enemy gtank shells are now accurate too.
+
+**v4.16 DEEP & SEA briefs ready** (`scratchpad/lanes/V16_COMMON.md`, SF, DW, CD, LN). Audit findings:
+- **Enemy ground units fire at ANY range** (`e.range` null) and nothing stops their advance. LN measures it and reports; the President decides.
+- **City districts never revive** today.
+- **Salvage already exists** under Nanotech (5+14% maxHp), so the signed universal 3+6% becomes the base, with Nanotech as the upgrade.
+- **`maxElev` depends on viewport height**, so seabed depth uses elevation units.
+
 **🔨 IN FLIGHT: THE SIGNED DOCKET IN WAVES (2026-12-01).**
 **v4.15 stage 1 DONE → `v415s1` (local, `5427f230`).** Clean merges; Claude's boot PASS and flashmeter ON max 1/s.
 - **M `28ce3f80`:** `dealDamage` with direct and area modes routes every weapon path. **Matrix and heat off = bit-identical to v4.14** (2 seeds).

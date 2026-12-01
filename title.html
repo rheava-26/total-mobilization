@@ -208,6 +208,28 @@
   .alertbanner .ab-sub { font-size: clamp(11px, 1.7vw, 15px); letter-spacing: 2px; color: #ffd6d6; margin-top: 9px; text-shadow: 0 2px 6px rgba(0,0,0,.85); }
   @keyframes abpulse { 0%,100%{opacity:1} 50%{opacity:.5} }
   /* touch strike confirmation — a deliberate second tap so a stray finger can't launch a nuke */
+  /* MEASURES panel — non-modal side panel (drag by header; bottom sheet under 700px) */
+  #measuresPanel { position: fixed; z-index: 15; display: none; width: 340px; max-width: calc(100vw - 16px); flex-direction: column; background: rgba(8,14,26,.96); border: 1px solid #4a6a96; border-radius: 7px; box-shadow: 0 10px 34px rgba(0,0,0,.55); color: #cfe0f5; font-size: 11px; }
+  #measuresPanel.show { display: flex; }
+  #measuresPanel .mhd { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; font-size: 11px; letter-spacing: 2px; color: #9fc4ff; border-bottom: 1px solid #243b5c; cursor: move; touch-action: none; user-select: none; }
+  #measuresPanel .mx { cursor: pointer; padding: 0 4px; color: #9fb4d0; } #measuresPanel .mx:hover { color: #fff; }
+  #measuresPanel .mbody { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  #measuresPanel .mnone { padding: 10px 4px; color: #9fb4d0; }
+  #measuresPanel .mcard { border: 1px solid #2a4468; border-radius: 6px; padding: 8px 9px; background: rgba(16,26,44,.9); }
+  #measuresPanel .mcard.hl { border-color: #9fc4ff; }
+  #measuresPanel .mcard.grey, #measuresPanel .mcard.cool { opacity: .55; }
+  #measuresPanel .mt { font-size: 12px; letter-spacing: 1px; color: #fff; margin-bottom: 5px; }
+  #measuresPanel .mrow { display: flex; gap: 8px; margin: 2px 0; line-height: 1.35; } #measuresPanel .mrow b { flex: 0 0 62px; color: #7fa0cc; font-weight: normal; letter-spacing: .5px; }
+  #measuresPanel .mreq { margin-top: 6px; color: #ffcf8a; }
+  #measuresPanel .menact { margin-top: 7px; width: 100%; min-height: 32px; font: inherit; letter-spacing: 2px; color: #fff; background: #1f4a7a; border: 1px solid #4a9fe0; border-radius: 5px; cursor: pointer; }
+  #measuresPanel .menact:hover { background: #2a5e9a; } #measuresPanel .menact.conf { background: #8a4a1a; border-color: #ffaa5a; }
+  #measuresPanel.sheet { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 55vh !important; border-radius: 10px 10px 0 0; }
+  #measuresPanel.sheet .mhd { cursor: default; }
+  #btnMeasures { position: relative; } #btnMeasures #mCount { margin-left: 4px; }
+  #btnMeasures.mpulse::after { content: ""; position: absolute; inset: -1px; border-radius: 4px; pointer-events: none; box-shadow: 0 0 14px 2px rgba(255,170,90,.6); opacity: 0; animation: mPulse 1.2s ease-in-out 3; }   /* finite, opacity only (about 0.8 Hz) */
+  @keyframes mPulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+  body.photo #btnMeasures.mpulse::after { animation: none; } body.photo #btnMeasures.mpulse { outline: 2px solid #ffaa5a; outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { #btnMeasures.mpulse { outline: 2px solid #ffaa5a; outline-offset: 1px; } }
   #strikeConfirm { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 17; background: rgba(20,8,10,.96); border: 1px solid var(--inf); border-radius: 8px; padding: 12px 16px; display: none; text-align: center; box-shadow: 0 14px 44px rgba(0,0,0,.6), 0 0 20px rgba(255,90,90,.25); }
   #strikeConfirm.show { display: block; }
   #strikeConfirm .scq { font-size: 10px; letter-spacing: 1.5px; color: #ffb0a0; margin-bottom: 9px; }
@@ -883,6 +905,7 @@
     <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers. Key: 1.">PRODUCE</div>
     <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech. Key: 2.">RESEARCH<i id="resProgBar"></i></div>
     <div class="hbtn has-tip" id="btnStrike" data-k="3" data-tip="Strategic strike — opens the launch overview, marks your silos, and lets you call a nuclear/orbital strike. Strikes cost stability. Key: 3.">☢ STRIKE</div>
+    <div class="hbtn has-tip" id="btnMeasures" data-k="5" style="display:none" data-tip="Measures — the actions open to you while stability is low. Opens a side panel and the game keeps running. Key: 5.">MEASURES <span id="mCount">0</span></div>
     <div class="hbtn has-tip" id="btnPause" data-tip="Pause / resume. Key: Space." onclick="togglePause()">❚❚</div>
     <span id="speedBtns" style="display:contents"><div class="hbtn has-tip" id="btnSpeed" data-spd="1" data-tip="Game speed — click to cycle. Keys: [ and ].">1x</div></span>
     <span id="stepBtns" style="display:none"><div class="hbtn step" data-step="1">+1s</div><div class="hbtn step" data-step="3">+3s</div><div class="hbtn step" data-step="5">+5s</div><div class="hbtn step" data-step="10">+10s</div></span>
@@ -895,7 +918,7 @@
   <div class="subbar" id="subbar">
     <div class="cell garr" data-tip="Garrison — a separate auto-defense track. Bunkers, Barracks, Garrison Factories & Airbases spawn free defenders up to a weight budget set by your Garrison Stockpiles. Each live garrisoner drains a little IC/s upkeep."><div class="l has-tip">GARRISON</div><div class="n" id="hGarr">0/0</div><div class="r" id="garrR">-0.0/s</div></div>
     <div class="cell fear" id="fearChip" data-tip="Fleet Fear (0 to 4) — how much your industry, army and strikes worry the autofleet. Each band it crosses makes the fleet commit one answer to your strongest force. It never adds hostiles. Click to open the Alarm Panel."><div class="l has-tip">FEAR</div><div class="n" id="hFear">0.0</div><div class="r" id="fearR">CALM</div></div>
-    <div class="cell dread" id="dreadChip" data-tip="Dread (0 to 100) — how frightened your people are of the war. It rises when the fleet destroys your buildings, units and cities, and when it lands somewhere new. Your own weapons never raise it. The more frightened they are, the more often desperate measures are offered."><div class="l has-tip">DREAD</div><div class="n" id="hDread">0</div><div class="r" id="dreadR">CALM</div></div>
+    <div class="cell dread" id="dreadChip" data-tip="Dread (0 to 100) — how frightened your people are of the war. It rises when the fleet destroys your buildings, units and cities, and when it lands somewhere new. Your own weapons never raise it. Higher Dread opens higher tiers of measures."><div class="l has-tip">DREAD</div><div class="n" id="hDread">0</div><div class="r" id="dreadR">CALM</div></div>
     <div class="cell res" data-tip="Tech Era — research is bought with influence in the Research tree. Advancing to Fusion or Space Age unlocks higher tiers."><div class="l has-tip">TECH ERA</div><div class="n" id="hRes">I</div><div class="r" id="resR">INFO AGE</div></div>
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
   </div>
@@ -958,6 +981,7 @@
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>
 <div class="alertbanner" id="alertBanner"></div>
+<div id="measuresPanel" role="dialog" aria-label="Measures"><div class="mhd" id="measuresHd"><span>MEASURES</span><span class="mx" id="measuresX" title="Close (Esc)">✕</span></div><div class="mbody" id="measuresBody"></div></div>
 <div id="strikeConfirm"><div class="scq">☢ STRIKE AIMED — tap the map to re-aim, or:</div><button class="pill primary" id="strikeConfirmBtn" onclick="confirmStrike()">☢ CONFIRM STRIKE</button><button class="pill" onclick="gameCancel()">✕ ABORT</button></div>
 <div id="nowPlaying"></div>
 <div id="ytplayer" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none"></div>
@@ -1184,10 +1208,11 @@ const EVENTS_LIVE = true;   /* the scan is live for the desperate-measure offers
    DESPERATION: Dread, the offers engine and Total War.
    API for the lanes that add gambits (GA small offers, GB planet-scale offers and verdict screens):
 
-     registerOffer({ id, tier, gate, title, them, us, place, cost, accept, cooldown, repeat })
+     registerOffer({ id, tier, gate, req, title, them, us, place, cost, accept, cooldown, repeat })
        id        unique string. Registering the same id again replaces the entry.
        tier      1 to 4. Tier 1 is offered at any stress; tier 2, 3 and 4 open when Dread reaches 30, 60 and 85 (DE.TIER_AT).
-       gate()    optional. Returns true while the player owns the research and buildings the offer needs. Re-checked every roll.
+       gate()    optional. Returns true while the player owns the research and buildings the offer needs.
+       req       optional. A string or function naming what a failed gate needs, shown on the greyed card (for example 'Needs Uranium Enrichment').
        title     short heading string.
        them      one line on what it does to the enemy. A string, or a function (G) returning one.
        us        one line on what it does to us. A string or function.
@@ -1197,15 +1222,14 @@ const EVENTS_LIVE = true;   /* the scan is live for the desperate-measure offers
        cooldown  game-seconds before a refused offer can return. Default DE.COOL (120).
        repeat    true if the offer may be accepted more than once per match. Default false: an accepted offer never returns.
      State:   G.dread (0 to 100), G.offers = { cd:{id:time}, accepted:{id:true}, noRun, lastT, open },
-              G.stats.offers = [{ id, t, accepted, auto }] (every answer, in order; auto means the 20 s timer ran out).
-     Calls:   offerPool() offers that pass tier, cooldown and gate right now; offerChance() the per-second roll chance;
-              offerShow(id) force-opens an offer (tests and scripted moments); offerAnswer(yes) answers the open one;
+              G.stats.offers = [{ id, t, accepted, auto }] (every enactment, in order).
+     Calls:   offerPool() offers that pass tier, cooldown and gate right now; measuresOpen() whether measures are open;
+              offerShow(id) opens the panel on an offer (tests and scripted moments);
               dreadAdd(n, isLoss) adds Dread; isLoss (default true) also marks the moment as a loss, which pauses Dread decay.
-     The roll: once a second, chance = DE.BASE x (stability gap below the cap, 0 to 1) x (1 + Dread/50). It is 0 while effective
-              stability is at or above 55% of the cap, and 0 while you are winning (fleet below 25% and nothing lost for 30 s).
-              At least DE.SPACING game-seconds separate two offers.
-     The popup: reuses #eventModal, pauses the game with its own flag (G._offerPause), blocks Space and togglePause (G._eventOpen),
-              and declines itself after DE.TIMEOUT real seconds. NO starts the cooldown; three NOs in a row cool Dread by 10.
+     Availability: measuresOpen() is true in the invasion while effective stability is below 55% of the cap and you are not winning
+              (fleet below 25% and nothing lost for 30 s). While it holds, every offer that passes tier, gate and cooldown is available.
+              Nothing is rolled and nothing pauses the game. The MEASURES button and its side panel show the list.
+              offerShow(id) opens the panel on that card; offerAnswer(true) enacts it. Enacting logs { id, t, accepted:true, auto:false }.
      Total War: twT() is 0 at stability 30 and above, ramping to 1 at 0. Never a game over from stability.
      Stability Armour: stabArmour() multiplies damage to buildings and cities; 1 at 60 and below, 0.76 at 100.
      Own weapons: G._own is true while a player strike detonates. Anything it kills or hurts is stamped _own and costs no Dread
@@ -1217,7 +1241,6 @@ const DE = { TIER_AT: [0, 0, 30, 60, 85], BASE: .02, QUIET: .55, SPACING: 40, CO
   D_BLDG: 1, D_HOUSING: 3, D_UNIT: .05, D_DISTRICT: 2, D_CITY: 12, D_LANDING: 1.5, D_DECAY: .1, D_QUIET: 3, WIN_FLEET: .25, WIN_QUIET: 30 };
 const EVT_HD = '// COMMAND DECISION — the game is paused until you choose';
 const OFFERS = [];
-let _offerTimer = 0;
 function registerOffer(o) { if (!o || !o.id) return null; const d = Object.assign({ tier: 1, cooldown: DE.COOL, repeat: false }, o), i = OFFERS.findIndex(x => x.id === d.id); if (i >= 0) OFFERS[i] = d; else OFFERS.push(d); return d; }
 function offerTxt(v) { try { return typeof v === 'function' ? v(G) : (v || ''); } catch (e) { return ''; } }
 function offerEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -1231,54 +1254,114 @@ function offerPool() {
   for (const o of OFFERS) { if ((DE.TIER_AT[o.tier] || 0) > dr) continue; if (!o.repeat && G.offers.accepted[o.id]) continue; if ((G.offers.cd[o.id] || 0) > G.time) continue; let ok = true; try { ok = !o.gate || !!o.gate(G); } catch (e) { ok = false; } if (ok) a.push(o); }
   return a;
 }
-function offerChance() {
-  if (!G || G.over || G.withdraw || G.phase !== 'invasion') return 0;
+function measuresOpen() {
+  if (!G || G.over || G.withdraw || G.phase !== 'invasion') return false;
   const cap = G.stabCap || 65, es = effStab();
-  if (es >= DE.QUIET * cap) return 0;   /* comfortable: never */
-  if (G.fleetMax > 0 && G.fleet / G.fleetMax < DE.WIN_FLEET && G.time - (G._lossT == null ? -1e9 : G._lossT) > DE.WIN_QUIET) return 0;   /* winning: never */
-  const gap = Math.max(0, Math.min(1, (cap - es) / cap));
-  return DE.BASE * gap * (1 + (G.dread || 0) / 50);
-}
-function offerRoll() {
-  if (!G || G._eventOpen || G.over || G.time - G.offers.lastT < DE.SPACING) return;
-  const p = offerChance(); if (p <= 0) return;
-  const pool = offerPool(); if (!pool.length) return;
-  if (Math.random() >= p) return;
-  offerShow(pool[Math.floor(Math.random() * pool.length)].id);
-}
-function offerShow(id) {
-  const o = OFFERS.find(x => x.id === id); if (!o || !G || G._eventOpen || G.over) return false;
-  G._eventOpen = { offer: o }; G.offers.open = o.id; G.offers.t0 = performance.now();
-  G._offerPause = !G.paused; G.paused = true;   /* its own pause flag: the tutorial's _evtAutoPause is never touched */
-  const row = (k, v) => v ? '<div class="ofl"><b>' + k + '</b><span>' + offerEsc(v) + '</span></div>' : '';
-  let pl = ''; try { pl = o.place ? (o.place(G) || '') : ''; } catch (e) {}
-  const titleEl = document.getElementById('eventTitle'), bodyEl = document.getElementById('eventBody'), chEl = document.getElementById('eventChoices');
-  if (titleEl) titleEl.textContent = o.title;
-  if (bodyEl) bodyEl.innerHTML = row('Them', offerTxt(o.them)) + row('Us', offerTxt(o.us)) + row('Place', pl) + row('Cost', offerTxt(o.cost));
-  if (chEl) { chEl.innerHTML = '<button class="pill primary evtChoice" id="offerYes">YES</button><button class="pill evtChoice" id="offerNo">NO</button>'; document.getElementById('offerYes').onclick = () => offerAnswer(true); document.getElementById('offerNo').onclick = () => offerAnswer(false); }
-  evtSetHd('// DESPERATE MEASURE — the game is paused · declined automatically in ' + DE.TIMEOUT + ' s');
-  openModal('eventModal');
-  clearInterval(_offerTimer); _offerTimer = setInterval(offerTick, 250);
-  try { SFX.research(); } catch (er) {}
+  if (es >= DE.QUIET * cap) return false;   /* comfortable: closed */
+  if (G.fleetMax > 0 && G.fleet / G.fleetMax < DE.WIN_FLEET && G.time - (G._lossT == null ? -1e9 : G._lossT) > DE.WIN_QUIET) return false;   /* winning: closed */
   return true;
 }
-function offerTick() {
-  if (!G || G.over || mode !== 'game' || !G.offers || !G.offers.open) { clearInterval(_offerTimer); if (G && G.offers && G.offers.open) offerClose(); return; }
-  const left = DE.TIMEOUT - (performance.now() - G.offers.t0) / 1000;
-  if (left <= 0) return offerAnswer(false, true);
-  evtSetHd('// DESPERATE MEASURE — the game is paused · declined automatically in ' + Math.ceil(left) + ' s');
+function offerChance() { return measuresOpen() ? 1 : 0; }
+/* ---- MEASURES panel: a draggable, non-modal side panel. It never pauses the game and never rolls dice. ---- */
+let _mConf = null, _mPrev = {}, _mToastT = -1e9, _mLastT = 0, _mOpenP = false, _mHl = null, _mScroll = false, _mDrag = null;
+function offerReq(o) {
+  const p = []; if ((DE.TIER_AT[o.tier] || 0) > (G.dread || 0)) p.push('Opens at Dread ' + DE.TIER_AT[o.tier]);
+  let ok = true; try { ok = !o.gate || !!o.gate(G); } catch (e) { ok = false; }
+  if (!ok) p.push(offerTxt(o.req) || 'Requirement not met');
+  return p.join(' · ');
 }
-function offerClose() {
-  clearInterval(_offerTimer); closeModal('eventModal'); evtSetHd();
-  if (G) { G._eventOpen = null; if (G.offers) G.offers.open = null; if (G._offerPause) { G.paused = false; G._offerPause = false; } }
+function measuresList() {
+  const out = [], st = G.offers;
+  for (const o of OFFERS) {
+    if (!o.repeat && st.accepted[o.id]) continue;
+    if (st.force === o.id) { out.push({ o, s: 'avail', req: '' }); continue; }
+    const rq = offerReq(o);
+    if (rq) out.push({ o, s: 'grey', req: rq });
+    else if ((st.cd[o.id] || 0) > G.time) out.push({ o, s: 'cool', req: 'Cooling down' });
+    else out.push({ o, s: 'avail', req: '' });
+  }
+  return out.filter(x => x.s === 'avail').concat(out.filter(x => x.s !== 'avail'));
 }
-function offerAnswer(yes, auto) {
-  if (!G || !G.offers || !G.offers.open) return;
-  const o = OFFERS.find(x => x.id === G.offers.open), st = G.offers; offerClose(); if (!o) return;
-  if (G.stats) G.stats.offers.push({ id: o.id, t: Math.round(G.time), accepted: !!yes, auto: !!auto });
-  st.lastT = G.time;
-  if (yes) { st.accepted[o.id] = true; st.noRun = 0; try { o.accept(G); } catch (e) { logErr(e); } toast('✔ ' + o.title); }
-  else { st.cd[o.id] = G.time + (o.cooldown || DE.COOL); st.noRun++; if (st.noRun >= DE.NO_RUN) { st.noRun = 0; G.dread = Math.max(0, (G.dread || 0) - DE.NO_RELIEF); toast('Three refusals in a row. Your people steady themselves.'); } else toast(auto ? 'The offer lapsed.' : 'Refused.'); }
+function measuresEnact(id, bypass) {
+  const o = OFFERS.find(x => x.id === id); if (!o || !G || G.over || !G.offers) return false;
+  if (!bypass) { const x = measuresList().find(y => y.o.id === id); if (!measuresOpen() || !x || x.s !== 'avail') return false; }
+  const st = G.offers; st.lastT = G.time; st.accepted[o.id] = true;
+  if (o.repeat) st.cd[o.id] = G.time + (o.cooldown || DE.COOL);
+  if (G.stats) G.stats.offers.push({ id: o.id, t: Math.round(G.time), accepted: true, auto: false });
+  try { o.accept(G); } catch (e) { logErr(e); }
+  toast('✔ ' + o.title); try { SFX.research(); } catch (er) {}
+  return true;
+}
+function measuresPlace() {
+  const pn = document.getElementById('measuresPanel'); if (!pn) return;
+  const vw = innerWidth, vh = innerHeight, sheet = vw < 700; pn.classList.toggle('sheet', sheet);
+  if (sheet) { pn.style.left = pn.style.top = pn.style.maxHeight = pn.style.width = ''; return; }
+  const pw = Math.min(340, vw - 16), sb = document.getElementById('subbar') || document.querySelector('.topbar'), top0 = (sb ? sb.getBoundingClientRect().bottom : 60) + 8;
+  let x = vw - pw - 8, y = top0, mh = Math.max(160, (typeof MM !== 'undefined' && MM.h > 0 ? MM.y : vh) - 8 - top0);
+  try { const sv = JSON.parse(localStorage.getItem('tm_measuresPos') || 'null'); if (sv && isFinite(sv.x) && isFinite(sv.y)) { x = sv.x; y = sv.y; mh = Math.max(160, vh - y - 8); } } catch (e) {}
+  x = Math.max(0, Math.min(vw - pw, x)); y = Math.max(0, Math.min(vh - 80, y));
+  pn.style.width = pw + 'px'; pn.style.left = x + 'px'; pn.style.top = y + 'px'; pn.style.maxHeight = Math.min(560, mh) + 'px';
+}
+function measuresRender(list, open) {
+  const body = document.getElementById('measuresBody'); if (!body) return;
+  const row = (k, v) => v ? '<div class="mrow"><b>' + k + '</b><span>' + offerEsc(v) + '</span></div>' : '';
+  let h = '';
+  if (!list.length || (!open && !(G.offers && G.offers.force))) h = '<div class="mnone">No measures available. Stability is above 55% of the cap.</div>';
+  else for (const x of list) {
+    const o = x.o; let pl = ''; try { pl = o.place ? (o.place(G) || '') : ''; } catch (e) {}
+    const conf = _mConf && _mConf.id === o.id;
+    h += '<div class="mcard ' + x.s + (_mHl === o.id ? ' hl' : '') + '" data-id="' + offerEsc(o.id) + '"><div class="mt">' + offerEsc(o.title) + '</div>' + row('Enemy', offerTxt(o.them)) + row('Nation', offerTxt(o.us)) + row('Location', pl) + row('Cost', offerTxt(o.cost))
+      + (x.s === 'avail' ? '<button class="menact' + (conf ? ' conf' : '') + '" tabindex="-1" data-id="' + offerEsc(o.id) + '">' + (conf ? 'CONFIRM' : 'ENACT') + '</button>' : '<div class="mreq">' + offerEsc(x.req) + '</div>') + '</div>';
+  }
+  if (body._h !== h) { body._h = h; body.innerHTML = h; }
+  if (_mScroll) { _mScroll = false; const el = body.querySelector('.mcard.hl'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
+}
+function measuresTick(force) {
+  if (!G || mode !== 'game' || !G.offers) return;
+  const now = performance.now(); if (!force && now - _mLastT < 500) return; _mLastT = now;
+  const open = measuresOpen(), list = (open || G.offers.force) ? measuresList() : [], av = list.filter(x => x.s === 'avail'), btn = document.getElementById('btnMeasures');
+  if (btn) { btn.style.display = open ? '' : 'none'; setText(document.getElementById('mCount'), String(av.length)); }
+  if (open) {
+    let fresh = false; for (const x of av) if (!_mPrev[x.o.id]) fresh = true;
+    if (fresh) {
+      if (btn) { btn.classList.remove('mpulse'); void btn.offsetWidth; btn.classList.add('mpulse'); clearTimeout(btn._pt); btn._pt = setTimeout(() => btn.classList.remove('mpulse'), 4000); }
+      if (now - _mToastT > 10000) { _mToastT = now; toast('New measure available.'); }
+    }
+  }
+  _mPrev = {}; if (open) for (const x of av) _mPrev[x.o.id] = 1;
+  if (_mOpenP) measuresRender(list, open);
+}
+function measuresPanelOpen() { const pn = document.getElementById('measuresPanel'); if (!pn || !G) return; _mOpenP = true; pn.classList.add('show'); measuresPlace(); measuresTick(true); const b = document.getElementById('btnMeasures'); if (b) b.classList.add('on'); }
+function measuresClose() {
+  _mOpenP = false; _mConf = null; _mHl = null; const pn = document.getElementById('measuresPanel'); if (pn) pn.classList.remove('show'); const b = document.getElementById('btnMeasures'); if (b) b.classList.remove('on');
+  if (G && G.offers) { G.offers.open = null; G.offers.force = null; }
+}
+function measuresToggle() { if (_mOpenP) measuresClose(); else if (G && mode === 'game' && measuresOpen()) measuresPanelOpen(); }
+function offerShow(id) {
+  const o = OFFERS.find(x => x.id === id); if (!o || !G || G.over || !G.offers) return false;
+  G.offers.force = id; G.offers.open = id; _mHl = id; _mScroll = true; measuresPanelOpen(); return true;
+}
+function offerAnswer(yes) {
+  if (!G || !G.offers || !G.offers.open) return; const id = G.offers.open;
+  if (yes) measuresEnact(id, true); measuresClose(); measuresTick(true);
+}
+{
+  const body = document.getElementById('measuresBody'), hd = document.getElementById('measuresHd'), bt = document.getElementById('btnMeasures');
+  if (body) body.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.menact'); if (!b || !G) return; b.blur(); const id = b.dataset.id, now = performance.now();
+    if (_mConf && _mConf.id === id && now < _mConf.until) { _mConf = null; const fc = !!(G.offers && G.offers.force === id); measuresEnact(id, fc); if (fc) measuresClose(); measuresTick(true); return; }
+    _mConf = { id, until: now + 3000 }; measuresTick(true); setTimeout(() => { if (_mConf && _mConf.id === id && performance.now() >= _mConf.until - 20) { _mConf = null; measuresTick(true); } }, 3050);
+  });
+  if (bt) bt.addEventListener('click', measuresToggle);
+  const xb = document.getElementById('measuresX'); if (xb) xb.addEventListener('click', measuresClose);
+  if (hd) {
+    hd.addEventListener('pointerdown', e => { const pn = document.getElementById('measuresPanel'); if (!pn || pn.classList.contains('sheet') || (e.target.id === 'measuresX')) return; const r = pn.getBoundingClientRect(); _mDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); });
+    hd.addEventListener('pointermove', e => { if (!_mDrag) return; const pn = document.getElementById('measuresPanel'), pw = pn.offsetWidth; const x = Math.max(0, Math.min(innerWidth - pw, e.clientX - _mDrag.dx)), y = Math.max(0, Math.min(innerHeight - 60, e.clientY - _mDrag.dy)); pn.style.left = x + 'px'; pn.style.top = y + 'px'; pn.style.maxHeight = Math.min(560, Math.max(160, innerHeight - y - 8)) + 'px'; });
+    const end = () => { if (!_mDrag) return; _mDrag = null; const pn = document.getElementById('measuresPanel'); try { localStorage.setItem('tm_measuresPos', JSON.stringify({ x: parseFloat(pn.style.left) || 0, y: parseFloat(pn.style.top) || 0 })); } catch (er) {} };
+    hd.addEventListener('pointerup', end); hd.addEventListener('pointercancel', end);
+  }
+  addEventListener('resize', () => { if (_mOpenP) measuresPlace(); });
+  setInterval(() => { if (_mOpenP && (mode !== 'game' || !G)) measuresClose(); }, 1000);
 }
 function dreadHud() {
   if (!G) return; const d = Math.round(G.dread || 0), ch = document.getElementById('dreadChip');
@@ -1289,14 +1372,14 @@ function dreadHud() {
 function desertUnitQuiet(u) { ferryEmergencyDrop(u); if (!u.builder && !(u.d && u.d.builder)) G.unitsLost = (G.unitsLost || 0) + 1; floatText(u.x, u.y - 8, 'DESERTED', '#ff8a6a'); }
 /* the Universal Conscription offer proves the engine: no gate, so every player can meet it */
 registerOffer({ id: 'conscription', tier: 1, title: 'Universal conscription',
-  them: 'Every adult becomes a soldier. The fleet meets a far larger army.',
-  us: 'Manpower cap doubles and the army cap rises by half.',
-  cost: 'IC income falls 25% for the rest of the match.',
+  them: 'Faces a larger standing army.',
+  us: 'Manpower cap ×2. Army cap ×1.5.',
+  cost: 'IC income ×0.75 for the rest of the match.',
   accept: g => { g.mpCapMul = 2; g.armyCapMul = 1.5; g.icMul = .75; } });
 function checkEvents() {
+  try { measuresTick(); } catch (err) { logErr(err); }
   if (!G || G._eventOpen || !EVENTS_LIVE) return;
   for (const e of EVENTS) { if (!e.live) continue; const last = G.firedEvents[e.id]; if (last && (e.once || G.time - last < (e.cool || 90))) continue; let hit = false; try { hit = !!e.trigger(G); } catch (err) {} if (hit) { fireEvent(e); return; } }
-  try { offerRoll(); } catch (err) { logErr(err); }
 }   // one popup at a time; mirrors checkAchievements()'s per-second scan
 function fireEvent(e) {
   G.firedEvents[e.id] = G.time || .001; G._eventOpen = e;
@@ -14279,7 +14362,7 @@ function syncHUD() {
   setText(document.getElementById('hInf'), Math.floor(G.inf) + ' (' + Math.round(combatWeight()) + '/' + armyCap() + ')' + (INF_CAP() < 600 ? ' · cap ' + INF_CAP() : ''));
   { const ir = document.getElementById('infR'); const mom = G.infMomentum || 1; if (ir) { setText(ir, '+' + (G.infR || 0).toFixed(1) + '/s ×' + mom.toFixed(1)); const t = Math.max(0, Math.min(1, (mom - 1) / 2)); const lerp = (a, b) => Math.round(a + (b - a) * t); ir.style.color = 'rgb(' + lerp(0x6d, 0xff) + ',' + lerp(0xff, 0xd2) + ',' + lerp(0xb0, 0x7a) + ')'; ir.style.opacity = (0.6 + 0.4 * t).toFixed(2); }   // MOMENTUM READOUT — the live ×N multiplier + a gold lerp as it climbs 1→3 (see MOM_CAP/MOM_TAU)
     const infCellEl = document.querySelector('.cell.inf'); const prevMom = G._momPrev == null ? 1 : G._momPrev; if (infCellEl && prevMom >= 1.5 && mom <= 1.0001) { infCellEl.classList.remove('momreset'); void infCellEl.offsetWidth; infCellEl.classList.add('momreset'); } G._momPrev = mom; }   // MOMENTUM RESET FLASH — a spend snapped ×N back to ×1; brief border flash via the .momreset keyframe (CSS auto-clears via the animation, no timer needed)
-  try { dreadHud(); } catch (e) {}
+  try { dreadHud(); measuresTick(); } catch (e) {}
   setHTML(document.getElementById('hStab'), Math.round(effStab()) + ((G.stabReserve || 0) > 0.5 ? '<span style="color:#7cffb0" title="Stability reserve — absorbs losses first; stability holds at cap until this is spent">+' + Math.round(G.stabReserve) + '</span>' : '') + ' / ' + Math.round(G.stabCap || 100) + (G.stabOffset > 1 ? ' <span style="color:#ff8a6a">⚠−' + Math.round(G.stabOffset) + '</span>' : '') + (twT() > .005 ? ' <span style="color:#ff9a4a" title="Total War: units build faster, cost more and need fewer people. Influence income rises.">TOTAL WAR ' + Math.round(twT() * 100) + '%</span>' : '') + (stabPreview ? ' <span style="color:' + stabPreview.col + '">' + stabPreview.txt + '</span>' : '') + ((G.superN || 0) > 0 ? ' <span style="color:#ff8a6a" title="' + G.superN + ' Superhuman Cadres — each lowers your max stability by 3%">⚡−' + (3 * G.superN) + '</span>' : ''));   /* EFFECTIVE stability, +RESERVE (green, absorbing shield) / CAP; ⚠ flags research-unrest; TOTAL WAR flags how far the nation has turned to war footing; ⚡ flags Superhuman Cadre upkeep eating the ceiling; hover a research/special building to preview its stability impact here */
   setText(document.getElementById('hRes'), ['', 'I', 'II', 'III'][curTier()]); setText(document.getElementById('resR'), ['', 'INFO', 'FUSION', 'SPACE'][curTier()] + ' AGE');
   const sb = document.getElementById('srBar'); const owned = Object.keys(G.owned).filter(k => G.owned[k]); const am = (G.antimatter || 0) > 0 ? `<span class="sr" style="color:#c8a0ff" data-tip="Antimatter — produced by Antimatter Extractors. Fuels the Antimatter strike & Dreadnoughts.">☢ Antimatter ${Math.floor(G.antimatter)}</span>` : ''; const parts = owned.map(k => `<span class="sr" data-tip="${SR[k].name} — ${SR[k].ds}">◆ ${SR[k].name}×${G.owned[k]}</span>`); const mS = munS(), mC = G._mun || munCensus(), munChip = `<span class="sr" style="color:#ffb86b" data-tip="Munitions stockpile. Rounds feed conventional strikes and warheads feed nuclear strikes. Munition Factories make rounds. Warhead Plants assemble warheads, fed by ${mC.enr ? 'enrichment' : 'no enrichment'}${mC.pp ? ', reactors' : ''}. Every silo, TEL and submarine reloads from here.">✦ Rounds ${Math.floor(mS.conv)}/${mC.capC} (+${mC.rc.toFixed(1)}/s) · Warheads ${Math.floor(mS.nuke)}/${mC.capN} (+${mC.rn.toFixed(2)}/s)</span>`; setHTML(sb, munChip + parts.join('') + am);
@@ -14557,6 +14640,7 @@ addEventListener('keydown', e => {
     if (ctx === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return kbEat(e); }
     if (ctx === 'strike') { closeStrike(); return kbEat(e); }
     if (ctx === 'build') { if (KB.build.lvl === 'item') { KB.build.lvl = 'cat'; G.place = null; buildBuildBar(); } else kbBuildOff(); return kbEat(e); }
+    if (_mOpenP) { measuresClose(); return kbEat(e); }
     const ap = document.getElementById('alliesPanel'); if (ap && ap.classList.contains('show')) { closeAllies(); return kbEat(e); }
     return;
   }
@@ -14584,6 +14668,7 @@ addEventListener('keydown', e => {
     if (d === 2) { kbEat(e); document.getElementById('btnRes').click(); return; }
     if (d === 3) { kbEat(e); document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return; }
     if (d === 4) { kbEat(e); const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
+    if (d === 5) { kbEat(e); measuresToggle(); return; }
     return;
   }
   if (e.key === 'Tab' && (ctx === 'prod' || ctx === 'build')) {

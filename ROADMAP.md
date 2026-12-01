@@ -483,6 +483,25 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**✅ SHIPPED v4.16.0 DEEP & SEA (2026-12-01, integrator `10f1a5fd`).**
+- **Lanes:**
+  - **CD `5c0edc14`:** Reconstruction Depot (a district per 20 s at 60% for 60 IC: the first time districts can ever come back); Siren Net (evacuation on rod, buster, bombpod, Annihilator and beam; stability loss ×0.30); Salvage (3+6% capped at 400; Yard ×1.5 within 700 px; Nanotech 5+14% with no double-dip; SALVAGE IC in the report).
+  - **DW `6a344aa8`:** Abyssal level 3 at 150 px (2.7× cost, +9 influence). Buster 17 / rod 13 / tunnels 0 at Abyssal; the quake still 2,500. Mantle Tap +12. Buried silo ×1.25 and airwing ×1.27. Burrowers 0/1/3 at 20/40/80% buried share (via Fear).
+  - **SF `f6e83f29`:** seabed OTEC, Current Turbine and Hydrophones (forecast lead 10/22/40 s); 0 flooded; ×0.4 damage; sheltered from rods and busters; Trench Lander → Hunters (only ships hit them unless surfaced).
+  - **LN `dd2f3927`:** Curtain Wall (holds a 6-gtank column; Rampart Breaker at 8+ walls does ×4); infantry pin (×0.6 fire, ×0.65 move; +25% from artillery, rail, rod and bomb; ×1.4375 with the Undercut); rail-hub cellars; Mammoth Breach ×3.
+- **Enemy long-range ground fire: 7.5% of Decap shots fly over 1,000 px but 0 hit,** so it is harmless and left alone.
+- **Integrator fixes:** the restored `!d.seabed` in `ugAllowed` (a merge bug); Burrowers kept ≥70 px from water; the Alarm Panel lists the new answers plus a buried/walls/seabed clause.
+- **Gates:** 0 pageerrors in all modes and intents; render mutation ✓; flashmeter on 1 / off 2.
+  - **Perf ≈1.09 median (1.00–1.32), marginal, though the new build carried the extra buildings.**
+  - Memory flat (a weak run).
+- **Claude's boot check:** PASS.
+
+**v4.17 PROJECTS briefs ready** (`scratchpad/lanes/PL.md`, AE, LG):
+- **PL:** the Ledger, ported from `origin/megaprojects-wip` (v3.83's PROJECTS tab: stages, reqs, fog, commit). New: a `'sections'` req; a signed `G.projCap` (NOT `mult.stab`, which is ×30 and drops negatives); `G.socTags`; the Fear `tP` term.
+- **AE:** Aegis of Earth (pylon stretches; dome 1,500×n; the Dome Breaker).
+- **LG:** the Long Gun (a buried, sectioned railgun; fires via a surface shaft every 20 s; pierces one hull; Interdiction at 20 sections; the Interdictor boss at 40).
+- Sequenced: PL first, then AE + LG.
+
 **✅ SHIPPED v4.15.0 THE MATRIX (2026-12-01, integrator `f08e1658`).**
 - **Stage 2 lanes:**
   - WL `86286a51`: five Walls. Heat retune: deposit laser 2.5 / plasma 1.8 / fire 3.0; cooling air 4 / vacuum 1.5 / water 12. 20 lasers bring Basalt to heat 70 in 7.9 s; pure kinetic never heats it.

@@ -256,6 +256,22 @@
   .aar-snap .cap { margin-top: 6px; font: 600 10px Consolas, monospace; letter-spacing: 1px; color: #9fb6d4; text-align: center; }
   /* research — node graph */
   #resModal .modal { width: 98vw; max-width: 1500px; height: 95vh; max-height: 95vh; padding: 16px 20px; display: flex; flex-direction: column; position: relative; }
+  /* MEGAPROJECT LEDGER tab */
+  .resTabs { display: flex; gap: 8px; margin: 2px 0 8px; } .resTabs .tabBtn { padding: 6px 16px; font-size: 11px; opacity: .6; } .resTabs .tabBtn.on { opacity: 1; border-color: var(--term); color: var(--term); }
+  .projView { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 2px 8px; }
+  .projGroup { margin-bottom: 18px; } .projGroupHd { font-size: 12px; letter-spacing: 3px; color: var(--term); border-bottom: 1px solid var(--line); padding-bottom: 5px; margin-bottom: 10px; }
+  .projCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .projCard { background: rgba(10,16,28,.8); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .projCard.proj-revealed { border-color: var(--res); box-shadow: 0 0 0 1px var(--res) inset; } .projCard.proj-building { border-color: var(--stab); } .projCard.proj-done { border-color: var(--mp); background: rgba(93,255,141,.08); } .projCard.kbsel { outline: 2px solid var(--term); }
+  .projCardHd { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .projKind { font-size: 8px; letter-spacing: 1.5px; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,.08); color: #cdd9ea; }
+  .projKind-forge { background: rgba(255,90,90,.18); color: #ff9a8a; } .projKind-edifice { background: rgba(78,168,255,.18); color: #8fc4ff; } .projKind-doctrine { background: rgba(200,155,255,.18); color: var(--res); }
+  .projName { font-weight: 700; font-size: 13px; letter-spacing: .5px; color: #eaf2ff; } .projK { margin-left: auto; font: 700 10px Consolas, monospace; color: var(--term); }
+  .projTeaser { font-size: 11px; color: #9fb6c4; font-style: italic; margin-bottom: 8px; line-height: 1.4; } .projDesc { font-size: 11px; color: #c4d4e8; line-height: 1.4; margin-bottom: 8px; }
+  .projReqs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; } .projReq { font-size: 10px; color: #8fa6c4; } .projReq.met { color: var(--mp); } .projReq .projReqL, .projReq .projReqN { display: inline-block; } .projReq .projReqN { float: right; }
+  .projBar { height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; margin-top: 3px; overflow: hidden; clear: both; } .projBar i { display: block; height: 100%; background: var(--term); } .projBar.big { height: 8px; } .projReq.met .projBar i { background: var(--mp); }
+  .projStatus { font-size: 11px; color: var(--stab); margin-bottom: 6px; letter-spacing: .5px; } .projStatus.done { color: var(--mp); }
+  .projCommit { width: 100%; margin-top: 4px; } .projCommit.cant { opacity: .5; } .projHidden { font-size: 10px; color: #6f86a4; margin: 6px 0; }
   .resHead { display: flex; align-items: center; gap: 18px; font-size: 12px; letter-spacing: 1px; margin-bottom: 8px; flex-wrap: wrap; }
   .resHead b { color: #eaf2ff; } .resLegend { font-size: 10px; color: var(--term); letter-spacing: 1px; margin-left: auto; }
   .resActive { font-size: 11px; color: var(--res); }
@@ -446,7 +462,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.16.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.17.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -478,6 +494,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.17.0 — PROJECTS</b><br><b>National megaprojects.</b> The Projects tab in the research menu lists undertakings you commission once and feed with sections. Committing costs influence. Each finished project writes a society tag, shifts your stability cap and raises the fleet's Fear.<br><b>Aegis of Earth.</b> Shield Pylons within 600 px of each other form a stretch, and every stretch of two or more raises one planetary dome over its length. The dome holds 1,500 HP per pylon, recharges 4% a second after 5 seconds without a hit, and reboots at 25% once broken. Friendly shots pass through.<br><b>The Long Gun.</b> A railgun buried in contiguous sections. Range is 1,500 pixels plus 120 per section and damage is 900 plus 260 per section. It locks a target for 1.5 seconds, fires every 20 seconds for 40 IC, and its slug pierces a second hull at 60% damage.<br><b>The Orbital Gun.</b> A monumental emplacement, 96 by 130 pixels. It turns 14 degrees a second toward the largest ship in reach of 2,800 pixels, locks for 1.5 seconds and fires one slug every 20 seconds. A Mass Driver Railway within 600 pixels raises its damage and turn rate by half, and a Power Plant within 600 pixels shortens its cooldown to 16 seconds.<br><b>The fleet answers.</b> Dome Breakers fire rounds that pass through domes and strike their HP three times as hard. Penetrators fall on a Long Gun from 20 sections, and at 40 sections the Interdictor anchors above it and shells the barrel. Two Orbital Guns draw Lure Hulks: decoys that look huge to the guns and waste their shots.</p>
     <p><b>v4.16.0 — DEEP & SEA</b><br><b>The sea floor.</b> OTEC Plants, Current Turbines and Hydrophone Arrays sit on the seabed in deep water. They never flood, take 60% less damage and are skipped by rods, busters and beams. Each Hydrophone adds 6 seconds to the landing forecast, up to 40 seconds. Five seabed buildings or three ships call Trench Landers, which seed Hunters that crawl the sea bed. Ships and subs can hit them.<br><b>The Abyssal layer.</b> A fourth dig depth, 150 px down, costs 2.7 times as much. Abyssal buildings shrug off busters, rods and tunnel assaults. Only the Earthbreaker quake reaches them. The Mantle Tap gives 12 IC. Buried silos reload 25% faster and buried airwings rearm 25% faster. Burrowers tunnel under the soil and dig out buried industry once it passes 30% of your income.<br><b>Districts can be rebuilt.</b> The Reconstruction Depot revives a ruined district every 20 seconds at 60% health for 60 IC.<br><b>Sirens that evacuate.</b> A Siren Net clears a city when a rod, buster, bomb pod or annihilator beam targets it. Stability loss from that city drops to 30%.<br><b>Salvage.</b> Every kill refunds 3 IC plus 6% of its maximum health, capped at 400. A Salvage Yard adds 50% within 700 px. The after-action report lists salvage IC.<br><b>The Line.</b> Curtain Walls halt enemy ground columns until broken. Eight walls call a Rampart Breaker that hits walls four times as hard. Infantry hits pin ground enemies for 3 seconds, slowing them and adding 25% damage from artillery, rails and bombs. Infantry near a rail hub shelter in cellars during a barrage. Mammoth shells deal triple damage to anchored enemies, shields and walls.</p>
     <p><b>v4.15.0 — THE MATRIX</b><br><b>Weapon families.</b> Every weapon belongs to a family: kinetic, laser, plasma or explosive. Shields stop plasma and make missiles burst early. Lasers and rail rounds pass through shields. Heavy armour shrugs off cold rounds, and plasma melts it.<br><b>Heat.</b> Heat builds under lasers, plasma and fire. Kinetic hits count up to three times on hot hulls, and very hot hulls spray shrapnel.<br><b>Fear.</b> The fleet's Fear runs from 0 to 4 and shows in the Alarm Panel. It rises with what you build and use, and the fleet answers with counters to your strongest damage type. It never sends more ships.<br><b>Investments.</b> The fleet commits to investments such as the Interceptor Frigate and the Flak Belt. There are five Walls: Basalt Crawler, Prism Frigate, Bastion Hulk, Thornback and Aurora Ship. Each one stops one family of weapon. At the top of the ramp the Orbital Siege Station anchors in orbit and cuts your income and stability cap.<br><b>Landing forecast.</b> The landing zone is marked on the ground and the minimap ten seconds before the drop. Idle heavy armour within 2400 pixels rushes the zone at 60 percent more speed and 25 percent more damage until it meets the enemy.<br><b>Artillery.</b> Artillery shells land on target at every range. High-explosive rounds splash for 60 percent of their damage. Idle batteries drop one registered volley on the marked landing zone as the drop touches down.<br><b>Shapeshifters.</b> Shapeshifters dive onto armour and latch on. Latched Shapeshifters cannot be hit by direct fire, and the hull they hold takes 15 percent more damage.</p>
     <p><b>v4.14.0 — FIRST SIGHT</b><br><b>First sight.</b> The first time each boss falls or each superweapon fires, the camera eases in, time slows and the bang arrives late, then play resumes. Options has a Cinematics setting: Full, Short or Off. Photosensitivity Mode and reduced motion keep only the late bang.<br><b>Opening barrage.</b> The fleet's opening barrage fills the sky with burning re-entries, with glows and rumbles from beyond the screen edge.<br><b>Mass drop.</b> The mass drop lands sooner and in corridors, sized to the fleet.<br><b>EMP blackouts.</b> An enemy EMP blackout stays visible on the ground until it ends.<br><b>EMP Burst.</b> A new strike spends one nuclear warhead to knock out drones and slow enemy fire for ten seconds. It also blacks out your own unprotected surface buildings in range.</p>
@@ -1121,6 +1138,7 @@ function evtReqMet(req, g) {
   if (typeof req === 'function') return !!req(g);
   if (req.research) return !!g.unlocked[req.research];
   if (req.society) return g.society === req.society;
+  if (req.tag) return !!(g.socTags && g.socTags.has(req.tag));
   if (req.building) return g.buildings.some(b => b.key === req.building && b.done !== false && !b.captured);
   return true;
 }
@@ -3459,6 +3477,21 @@ const ART = {
     x.fillStyle = '#242a30'; x.fillRect(-s * .3, -s * 1.0, s * .6, s * .45);   // sensor mast
     x.fillStyle = GLOW; x.beginPath(); x.arc(0, -s * .95, s * .1, 0, 6.28); x.fill();
   },
+  edomebreaker(x, s) {   // DOME BREAKER — wedge-nosed heavy hull with a lance prow and an amber breach lens
+    x.fillStyle = '#15171b'; x.beginPath(); x.moveTo(-s * 1.8, -s * .4); x.lineTo(s * .9, -s * .55); x.lineTo(s * 2.3, 0); x.lineTo(s * .9, s * .55); x.lineTo(-s * 1.8, s * .45); x.closePath(); x.fill();
+    x.fillStyle = '#2b2f36'; x.beginPath(); x.moveTo(-s * 1.5, -s * .4); x.lineTo(s * .9, -s * .55); x.lineTo(s * 1.2, -s * .3); x.lineTo(-s * 1.5, -s * .2); x.closePath(); x.fill();
+    x.fillStyle = '#0c0c0c'; x.fillRect(s * 1.1, -s * .09, s * 1.5, s * .18); x.fillRect(-s * .4, -s * .95, s * .8, s * .42);   // lance prow + upper housing
+    x.fillStyle = '#ffb454'; x.beginPath(); x.arc(s * 2.55, 0, s * .12, 0, 6.28); x.fill(); x.fillStyle = '#ff7a30'; x.beginPath(); x.arc(0, -s * .72, s * .13, 0, 6.28); x.fill();
+    x.strokeStyle = '#3a3f48'; x.lineWidth = Math.max(1, s * .06); for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(-s * 1.4 + i * s * .5, -s * .35); x.lineTo(-s * 1.4 + i * s * .5, s * .4); x.stroke(); }
+  },
+  elurehulk(x, s) {   // LURE HULK — a hollow, inflatable-looking decoy: a pale ribbed envelope with an empty gondola
+    x.fillStyle = 'rgba(214,176,160,.34)'; x.beginPath(); x.ellipse(0, -s * .1, s * 2.1, s * .78, 0, 0, 6.2832); x.fill();
+    x.strokeStyle = '#d9b4a0'; x.lineWidth = Math.max(1, s * .1); x.beginPath(); x.ellipse(0, -s * .1, s * 2.1, s * .78, 0, 0, 6.2832); x.stroke();
+    x.strokeStyle = 'rgba(190,140,120,.7)'; x.lineWidth = Math.max(.8, s * .06); for (let i = -3; i <= 3; i++) { x.beginPath(); x.ellipse(i * s * .5, -s * .1, s * Math.max(.12, .5 - Math.abs(i) * .06), s * .78 * Math.sqrt(Math.max(.05, 1 - (i * .5 / 2.1) ** 2)), 0, 0, 6.2832); x.stroke(); }
+    x.fillStyle = '#ff9a6a'; x.fillRect(-s * 2.3, -s * .18, s * .3, s * .16); x.fillRect(s * 2, -s * .18, s * .3, s * .16);   // tip beacons
+    x.strokeStyle = '#8a6a58'; x.lineWidth = Math.max(.8, s * .05); x.beginPath(); x.moveTo(-s * .6, s * .62); x.lineTo(-s * .3, s * 1.0); x.moveTo(s * .6, s * .62); x.lineTo(s * .3, s * 1.0); x.stroke();
+    x.fillStyle = '#4a3a34'; x.fillRect(-s * .4, s * .98, s * .8, s * .34);   // empty gondola
+  },
   ethornback(x, s) {   // THORNBACK — spiked flak carpet: a long dark back lined with thorns
     x.fillStyle = '#1b1612'; x.beginPath(); x.moveTo(-s * 2.2, s * .1); x.lineTo(-s * 1.4, -s * .4); x.lineTo(s * 1.4, -s * .4); x.lineTo(s * 2.3, s * .1); x.lineTo(s * 1.2, s * .5); x.lineTo(-s * 1.3, s * .5); x.closePath(); x.fill();
     x.fillStyle = '#0c0a08'; for (let i = 0; i < 9; i++) { const tx = -s * 1.7 + i * s * .43; x.beginPath(); x.moveTo(tx - s * .13, -s * .4); x.lineTo(tx, -s * (1.0 + (i % 3) * .22)); x.lineTo(tx + s * .13, -s * .4); x.closePath(); x.fill(); }   // thorns
@@ -3472,6 +3505,14 @@ const ART = {
     x.fillStyle = '#34445c'; x.beginPath(); x.moveTo(-s * .8, -s * .42); x.lineTo(s * 1.2, -s * .3); x.lineTo(s * 1.0, -s * .12); x.lineTo(-s * .9, -s * .1); x.closePath(); x.fill();
     x.fillStyle = '#7fffd0'; x.beginPath(); x.arc(s * .2, 0, s * .2, 0, 6.28); x.fill(); x.fillStyle = '#d8fff0'; x.beginPath(); x.arc(s * .2, 0, s * .09, 0, 6.28); x.fill();   // field core
     x.fillStyle = '#0d0d0d'; x.fillRect(-s * 1.7, -s * .12, s * .5, s * .24);   // emitter housing
+  },
+  einterdictor(x, s) {   // THE INTERDICTOR — a heavy hull hung on a long anchor spike, pointed down at the buried barrel
+    x.fillStyle = '#14161a'; x.beginPath(); x.moveTo(-s * .2, s * .3); x.lineTo(s * .2, s * .3); x.lineTo(0, s * 1.9); x.closePath(); x.fill();
+    x.fillStyle = '#1b1d22'; rr(x, -s * .95, -s * .5, s * 1.9, s * .8, s * .22); x.fill();
+    x.fillStyle = '#2b3038'; rr(x, -s * .6, -s * .78, s * 1.2, s * .4, s * .12); x.fill();
+    x.strokeStyle = '#3b4450'; x.lineWidth = Math.max(1.5, s * .1); x.beginPath(); x.moveTo(-s * .95, -s * .1); x.lineTo(-s * 1.5, s * .55); x.moveTo(s * .95, -s * .1); x.lineTo(s * 1.5, s * .55); x.stroke();
+    x.fillStyle = '#ff5a4a'; x.beginPath(); x.arc(0, -s * .1, s * .13, 0, 6.28); x.fill();
+    x.fillStyle = '#7dd0ff'; x.fillRect(-s * .03, s * .3, s * .06, s * .9);
   },
   esiegestation(x, s) {   // ORBITAL SIEGE STATION — ring truss, solar vanes, a downward emitter dish with a red lens
     x.strokeStyle = '#2a2d33'; x.lineWidth = Math.max(1.5, s * .12); x.beginPath(); x.ellipse(0, 0, s * 1.5, s * .55, 0, 0, 6.28); x.stroke();
@@ -3690,6 +3731,7 @@ const BART = {
   microbattery(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .4, -h * .5, w * .8, h * .5); x.save(); x.translate(0, -h * .78); x.rotate(-.7); x.fillStyle = '#2a3a4c'; x.fillRect(-w * .1, -h * .32, w * .5, h * .5); x.fillStyle = '#0a0e14'; for (let r = 0; r < 2; r++) for (let q = 0; q < 2; q++) x.fillRect(w * .02 + r * w * .2, -h * .26 + q * w * .2, w * .11, w * .11); x.restore(); },
   interceptor(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .44, -h * .5, w * .88, h * .5); x.fillStyle = '#28384a'; x.fillRect(-w * .26, -h * .82, w * .52, h * .4); x.save(); x.translate(0, -h * .82); for (let i = -1; i <= 1; i++) { x.save(); x.rotate(-1.15 + i * .34); x.fillStyle = '#33455a'; x.fillRect(-w * .05, -h * .62, w * .1, h * .62); x.fillStyle = '#ff8a3a'; x.beginPath(); x.moveTo(-w * .05, -h * .62); x.lineTo(0, -h * .78); x.lineTo(w * .05, -h * .62); x.closePath(); x.fill(); x.restore(); } x.restore(); x.fillStyle = '#6dffb0'; x.shadowColor = '#6dffb0'; x.shadowBlur = 6; x.beginPath(); x.arc(0, -h * .62, w * .06, 0, 6.28); x.fill(); x.shadowBlur = 0; },
   shieldgen(x, w, h) { x.fillStyle = '#172230'; x.fillRect(-w * .35, -h * .55, w * .7, h * .55); x.fillStyle = '#23323f'; x.beginPath(); x.moveTo(-w * .2, -h * .55); x.lineTo(0, -h * 1.12); x.lineTo(w * .2, -h * .55); x.closePath(); x.fill(); x.strokeStyle = '#6dffb0'; x.lineWidth = 1.6; x.beginPath(); x.arc(0, -h * 1.12, w * .12, 0, 6.28); x.stroke(); x.fillStyle = '#6dffb0'; x.shadowColor = '#6dffb0'; x.shadowBlur = 8; x.beginPath(); x.arc(0, -h * 1.12, w * .06, 0, 6.28); x.fill(); x.shadowBlur = 0; },
+  aegispylon(x, w, h) { x.fillStyle = '#16212e'; x.fillRect(-w * .5, -h * .16, w, h * .16); x.fillStyle = '#22344a'; x.beginPath(); x.moveTo(-w * .26, -h * .16); x.lineTo(-w * .1, -h * .94); x.lineTo(w * .1, -h * .94); x.lineTo(w * .26, -h * .16); x.closePath(); x.fill(); x.fillStyle = '#3a587a'; x.fillRect(-w * .05, -h * .9, w * .1, h * .72); x.strokeStyle = '#8affd8'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(0, -h * .98, w * .34, h * .07, 0, 0, 6.28); x.stroke(); x.fillStyle = '#c8fff0'; x.beginPath(); x.arc(0, -h * 1.0, w * .1, 0, 6.28); x.fill(); },
   particlecannon(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .4, -h * .5, w * .8, h * .5); x.fillStyle = '#2a3a4c'; x.fillRect(-w * .22, -h * .82, w * .44, h * .38); x.save(); x.translate(-w * .08, -h * .68); x.rotate(-.5); x.fillStyle = '#33485c'; x.fillRect(0, -h * .1, w * 1.0, h * .2); x.fillStyle = '#7ce0ff'; x.shadowColor = '#7ce0ff'; x.shadowBlur = 8; x.fillRect(w * .92, -h * .08, w * .13, h * .16); x.shadowBlur = 0; x.restore(); },
   shipyard(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .5, w * .7, h * .5); x.strokeStyle = '#3a5068'; x.lineWidth = 2; x.beginPath(); x.moveTo(w * .1, -h * .5); x.lineTo(w * .1, -h); x.lineTo(w * .5, -h * .8); x.stroke(); },
   airbase(x, w, h) { x.fillStyle = '#18222e'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .4, -h * .8); x.lineTo(w * .1, -h * .8); x.lineTo(w * .2, 0); x.closePath(); x.fill(); x.fillStyle = '#2c3e50'; x.fillRect(w * .2, -h * .12, w * .3, h * .12); },
@@ -3733,7 +3775,7 @@ const BART = {
   autofactory(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .65, w, h * .65); x.beginPath(); for (let i = 0; i < 4; i++) { const rx = -w * .5 + i * w * .25; x.moveTo(rx, -h * .65); x.lineTo(rx + w * .12, -h * .92); x.lineTo(rx + w * .25, -h * .65); } x.fill(); x.fillStyle = '#caa030'; x.fillRect(w * .26, -h * 1.05, w * .1, h * .42); x.fillStyle = '#6dffb0'; x.beginPath(); x.arc(-w * .3, -h * .4, w * .07, 0, 6.28); x.arc(w * .0, -h * .4, w * .07, 0, 6.28); x.fill(); },
   silo(x, w, h) { x.fillStyle = '#202a33'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .42, -h * .9); x.lineTo(w * .42, -h * .9); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#0c1116'; x.fillRect(-w * .28, -h, w * .56, h * .2); x.fillStyle = '#3a4a58'; x.fillRect(-w * .22, -h * .95, w * .44, h * .14); x.fillStyle = '#ffd23f'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .03, -h * .5, w * .06, h * .12); x.strokeStyle = '#ff5a3a'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(0, -h); x.lineTo(0, -h * 1.3); x.stroke(); },
   railhub(x, w, h) { x.fillStyle = '#241c14'; rr(x, -w * .5, -h, w, h, 4); x.fill(); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .34, w, h * .18); x.fillStyle = '#12181e'; x.fillRect(-w * .4, -h * .92, w * .8, h * .5); x.fillStyle = '#caa030'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .02, -h * .9, w * .04, h * .46); x.fillStyle = '#6dffb0'; x.beginPath(); x.arc(0, -h * .58, w * .08, 0, 6.28); x.fill(); },
-  siegegun(x, w, h) { x.fillStyle = '#26323e'; x.fillRect(-w * .5, -h * .42, w, h * .42); x.beginPath(); x.arc(0, -h * .42, w * .42, Math.PI, 0); x.fill(); x.fillStyle = '#1a232c'; x.fillRect(-w * .5, -h * .42, w, h * .1); x.save(); x.translate(0, -h * .55); x.rotate(-1.02); x.fillStyle = '#15181c'; x.fillRect(0, -w * .11, h * 1.7, w * .22); x.fillStyle = '#0a0c0f'; x.fillRect(h * 1.5, -w * .14, w * .22, w * .28); x.fillStyle = '#3a5068'; for (let i = 1; i < 4; i++) x.fillRect(i * h * .4, -w * .12, w * .04, w * .24); x.restore(); x.fillStyle = '#2c3e50'; x.fillRect(-w * .28, -h * .62, w * .56, w * .14); },
+  siegegun(x, w, h) { ogDraw(x, _ogB); },   /* the baked monument: see ORBITAL GUN */
   // ---- SPECIAL-RESOURCE BUILDINGS ----
   psionicrelay(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .22, -h * .5, w * .44, h * .5); x.fillStyle = '#2a2038'; x.beginPath(); x.moveTo(-w * .3, -h * .5); x.lineTo(0, -h * 1.25); x.lineTo(w * .3, -h * .5); x.closePath(); x.fill(); x.strokeStyle = '#c184ff'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(0, -h * 1.1, w * .26, w * .12, 0, 0, 6.28); x.stroke(); x.fillStyle = '#d8b6ff'; x.shadowColor = '#c184ff'; x.shadowBlur = 8; x.beginPath(); x.arc(0, -h * 1.28, w * .12, 0, 6.28); x.fill(); x.shadowBlur = 0; },
   cloningfac(x, w, h) { x.fillStyle = '#16283a'; rr(x, -w * .5, -h * .7, w, h * .7, w * .08); x.fill(); x.fillStyle = '#0c3a44'; for (let i = -1; i <= 1; i++) { x.beginPath(); x.ellipse(i * w * .28, -h * .4, w * .12, h * .28, 0, 0, 6.28); x.fill(); } x.fillStyle = '#5fffd0'; for (let i = -1; i <= 1; i++) { x.globalAlpha = .6; x.beginPath(); x.arc(i * w * .28, -h * .42, w * .05, 0, 6.28); x.fill(); } x.globalAlpha = 1; },
@@ -3746,6 +3788,7 @@ const BART = {
   ammodepot(x, w, h) { x.fillStyle = '#2a2418'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .42, -h * .55); x.lineTo(w * .42, -h * .55); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .62, w, h * .12); x.fillStyle = '#ffd23f'; x.fillRect(-w * .12, -h * .45, w * .24, h * .3); x.fillStyle = '#0a0c0f'; x.fillRect(-w * .04, -h * .5, w * .08, h * .18); },
   droidfoundry(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .65, w, h * .65); x.beginPath(); for (let i = 0; i < 3; i++) { const rx = -w * .5 + i * w * .33; x.moveTo(rx, -h * .65); x.lineTo(rx + w * .16, -h * .95); x.lineTo(rx + w * .33, -h * .65); } x.fill(); x.fillStyle = '#8f9aa6'; x.fillRect(-w * .12, -h * .45, w * .24, h * .3); x.fillStyle = '#ff5a3a'; x.fillRect(-w * .06, -h * .4, w * .12, h * .06); },
   spacestation(x, w, h) { x.fillStyle = '#1a2735'; rr(x, -w * .4, -h * .75, w * .8, h * .6, w * .12); x.fill(); x.fillStyle = '#0e1726'; x.fillRect(-w * .85, -h * .5, w * .45, h * .16); x.fillRect(w * .4, -h * .5, w * .45, h * .16); x.fillStyle = '#5fe0ff'; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(-w * .2 + i * w * .2, -h * .5, w * .05, 0, 6.28); x.fill(); } x.strokeStyle = '#5fe0ff'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, -h * .45, w * .5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); },
+  longgunsec(x, w, h) { x.fillStyle = '#2c3844'; x.fillRect(-w * .5, -h, w, 2.5); x.fillRect(-w * .5, -2.5, w, 2.5); x.fillStyle = '#6b4a32'; x.fillRect(-w * .38, -h + 1, 5, h - 2); x.fillRect(w * .38 - 5, -h + 1, 5, h - 2); x.fillStyle = '#b27a4a'; x.fillRect(-w * .38, -h + 1, 1.6, h - 2); x.fillRect(w * .38 - 5, -h + 1, 1.6, h - 2); x.fillStyle = '#4a5d70'; x.fillRect(-w * .06, -h - 1, w * .12, 2); },
   massrail(x, w, h) { x.fillStyle = '#202a33'; x.fillRect(-w * .5, -h * .4, w, h * .4); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .46, w, h * .1); x.save(); x.translate(-w * .4, -h * .5); x.rotate(-.12); x.fillStyle = '#15181c'; x.fillRect(0, -w * .06, w * 1.3, w * .12); x.fillStyle = '#7dd0ff'; x.shadowColor = '#7dd0ff'; x.shadowBlur = 6; x.fillRect(w * 1.2, -w * .07, w * .12, w * .14); x.shadowBlur = 0; x.restore(); },
   warheadplant(x, w, h) { x.fillStyle = '#10161e'; x.fillRect(-w * .5, -h * .55, w, h * .55); x.fillStyle = '#26323f'; x.fillRect(-w * .5, -h * .62, w, h * .07); x.fillStyle = '#3a4a5c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .43); x.fillStyle = '#ff5a3c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .06); x.fillStyle = '#ffd23f'; for (let i = -2; i <= 2; i++) x.fillRect(i * w * .17 - w * .03, -h * .38, w * .06, h * .2); x.strokeStyle = '#8a97a6'; x.lineWidth = Math.max(.6, w * .03); x.beginPath(); x.moveTo(-w * .62, 0); x.lineTo(-w * .62, -h * .4); x.moveTo(w * .62, 0); x.lineTo(w * .62, -h * .4); x.moveTo(-w * .62, -h * .3); x.lineTo(w * .62, -h * .3); x.moveTo(-w * .62, -h * .12); x.lineTo(w * .62, -h * .12); x.stroke(); x.fillStyle = '#7dff8a'; x.fillRect(-w * .5, -h * .15, w * .08, h * .1); },
   munitionfac(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .6, w, h * .6); x.fillStyle = '#2c3e50'; x.fillRect(w * .26, -h * .95, w * .1, h * .4); for (let i = -1; i <= 1; i++) { x.fillStyle = '#ffd23f'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .28); x.fillStyle = '#a05030'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .06); } },
@@ -4030,8 +4073,9 @@ const BUILD_DEFS = {
   // ── ANTI-MISSILE INTERCEPTOR (all tunable) — the dedicated bombardment counter. ceil:0 → reaches SPACE, so it catches HIGH orbital descents that aircraft can't. FINITE ammo (AMI_AMMO), slow auto-rearm (one missile back every AMI_REARM in-game seconds), so it CANNOT stop a saturation barrage on its own — invest heavily & still triage. Unlocked from START (basic defense, no research gate).
   interceptor:{ name: 'Anti-Missile Interceptor', cat: 'DEF', ic: 500, mp: 60, build: 14, hp: 300, armor: 8, w: 18, h: 18, weapon: 'missile', range: 1250, dmg: 143, rate: 2.2, ceil: 0, noGround: true, ami: true, ammo: 4, ds: 'Anti-bombardment battery. Launches a hit-to-kill interceptor at ordnance at any altitude. Magazine of 4, reloads one every ~10s. Prioritizes rods and busters.' },
   shieldgen:{ name: 'Shield Generator', cat: 'DEF', ic: 320, mp: 90, build: 14, hp: 300, armor: 10, w: 18, h: 18, shieldR: 130, shieldHp: 900, upkeep: 2, req: 'shieldtech', ds: 'Projects a shield dome over whatever is beside it — rods, missiles & bombs splash against it until battered down, then it recharges. (req Deflector Shields)' },
+  aegispylon:{ name: 'Aegis Pylon', cat: 'DEF', ic: 260, mp: 40, build: 10, hp: 400, armor: 10, w: 12, h: 34, upkeep: 5, projReq: 'aegis', ds: 'A tall shield pylon. Pylons no more than 600 px apart form a stretch, and every stretch of 2 or more raises one dome over its full length, reaching up through the stratosphere. The dome holds 1,500 HP per pylon in the stretch and recharges 4% a second after 5 seconds without a hit. If it breaks it returns at 25%.' },
   particlecannon:{ name: 'Particle Cannon', cat: 'DEF', ic: 440, mp: 80, build: 16, hp: 380, armor: 12, w: 22, h: 16, weapon: 'particle', range: 1600, dmg: 130, rate: 4.5, ceil: 0, manual: true, heavy: true, req: 'particlebeam', ds: 'Single-shot hypervelocity particle bolt, near-instant, punches through anything at any altitude. (req Particle Beams)' },
-  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 460, mp: 90, build: 18, hp: 440, armor: 14, w: 24, h: 16, weapon: 'rail', range: 1500, dmg: 72, rate: 5.5, heavy: true, ceil: 0, manual: true, req: 'orbitalcmd', ds: 'Giant surface cannon hurling hypervelocity rounds into the upper atmosphere and space. Slow, long-ranged, devastating. (req Orbital Command)' },
+  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 2400, mp: 300, build: 60, hp: 6000, armor: 20, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'Colossal surface railgun. It turns slowly to track the largest ship in reach and fires one hypervelocity slug every 20 seconds. Kills most heavy hulls in a single shot. Reaches every altitude to 2,800 pixels.' },
   // INFRASTRUCTURE (underground)
   railhub:  { name: 'Rail Hub', cat: 'INFRA', ic: 220, mp: 60, build: 12, hp: 280, w: 20, h: 12, rail: true, ds: 'Underground rail node, auto-buried. Build two or more — idle troops dive into the tunnels and redeploy at rail speed to the hub nearest the fighting. Infantry within 250 px shelter inside during orbital barrages and come out 4 seconds after the all-clear.' },
   curtain:  { name: 'Curtain Wall', cat: 'INFRA', ic: 25, mp: 2, build: 2, hp: 600, armor: 8, w: 10, h: 12, curtain: true, upkeep: .5 / 60, ds: 'A cheap wall segment with 600 HP. Enemy ground units cannot pass until it is broken. Costs 0.5 IC per minute each. Eight or more walls draw out Rampart Breakers, which hit walls four times as hard.' },
@@ -4073,6 +4117,7 @@ const BUILD_DEFS = {
   ammodepot:{ name: 'Ammunition Depot', cat: 'DEF', ic: 160, mp: 60, build: 9, hp: 220, w: 18, h: 14, aura: { rof: 1.25, r: 260 }, garrison: { keys: ['inf', 'aa'], n: 2 }, ds: 'Nearby units fire +25% faster, and it keeps a small defensive garrison. No research needed.' },
   droidfoundry:{ name: 'Battle-Droid Foundry', cat: 'SPEC', ic: 320, mp: 70, build: 15, hp: 280, w: 22, h: 18, req: 'robotics', prod: 'ground', prodList: ['android', 'cyborg', 'colossus'], garrison: { keys: ['android'], n: 1 }, gmod: { mpAll: .12 }, ds: 'Builds droids and mechs anywhere, self-produces androids, and cuts global manpower −12%. Big IC cost up front. (req Robotics)' },
   spacestation:{ name: 'Space Station', cat: 'SPEC', ic: 440, mp: 150, build: 20, hp: 520, armor: 20, w: 22, h: 22, req: 'spaceage', orbcap: 8, makes: { rocketpart: .8 }, gmod: { noLaunch: 1, costSpace: .3 }, ds: 'Orbital fortress — your space units skip the rocket launch and cost −30%, and it adds +8 orbital lift plus fast rocket-part output. Heavily armored. (req Space Age)' },
+  longgunsec: { name: 'Long Gun Section', cat: 'SPEC', ic: 300, mp: 40, build: 12, hp: 900, armor: 12, w: 36, h: 14, autoBury: 2, upkeep: 0.6, projReq: 'longgun', ds: 'A buried section of one continuous railgun. Sections laid end to end fire a slug every 20 seconds at the toughest enemy within 1,500 + 120 px per section. The slug does 900 + 260 damage per section, hits a second hull behind the first for 60%, and heats its target. Each section costs 0.6 IC per second and each shot 40 IC.' },
   massrail: { name: 'Mass-Driver Railway', cat: 'SPEC', ic: 360, mp: 100, build: 17, hp: 360, armor: 16, w: 26, h: 13, weapon: 'rail', range: 1500, dmg: 64, rate: 5, ceil: 0, manual: true, req: 'orbital', ds: 'A buildable railgun emplacement — place several in a row and every adjacent segment hits harder. Fires into orbit. (req Orbital Operations)' },
   warheadplant:{ name: 'Warhead Plant', cat: 'SPEC', ic: 420, mp: 60, build: 14, hp: 300, w: 20, h: 16, fallout: true, makesMun: { asm: .06 }, ds: 'Assembles nuclear warheads from weapons-grade material. Each warhead takes 12 manpower to staff. Fed by Uranium Enrichment, or slowly by reactor plutonium from Power Plants. Stores 6 warheads.' },
   munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, makesMun: { conv: .3 }, ds: 'Turns out a conventional round every 3.3 seconds and stores 20. Units cost 8% less IC and every garrison holds 1 more unit. No research needed.' },
@@ -4127,7 +4172,7 @@ const RESEARCH = {
   fusion:   { name: 'FUSION AGE', tier: 1, branch: 'age', x: 500, y: 300, pre: ['info'], cost: 110, time: 16, inf: 5, eff: '★ +45% Industrial Capacity, +5 influence/sec. Upgrades Combat Drones into heavy Hornet missile drones. Aircraft gain a higher ceiling.', apply: g => g.mult.econ += .45 },
   spaceage: { name: 'SPACE AGE', tier: 2, branch: 'age', x: 880, y: 300, pre: ['fusion'], cost: 280, time: 30, eff: '★ +70% Industrial Capacity, +10 army cap. Railgun launch slings satellites to orbit. Unlocks the Space Station & Deep-Ore Excavator.', blds: ['spacestation', 'deepore'], apply: g => { g.mult.econ += .7; g.mult.capb += 10; society('machine'); } },
   // ===== SPACE (branches off the SPACE AGE — orbital dominance) =====
-  orbitalcmd:  { name: 'Orbital Command', tier: 2, branch: 'space', x: 660, y: 410, pre: ['fusion'], cost: 240, time: 24, eff: '★ Seize orbit. Space Centers and Space Stations lift three times as much. +12 army cap, +12% range. Unlocks the Orbital Gun.', blds: ['siegegun'], apply: g => { g.mult.capb += 12; g.mult.range += .12; g.mult.orbLift = (g.mult.orbLift || 1) * 3; } },
+  orbitalcmd:  { name: 'Orbital Command', tier: 2, branch: 'space', x: 660, y: 410, pre: ['fusion'], cost: 240, time: 24, eff: '★ Seize orbit. Space Centers and Space Stations lift three times as much. +12 army cap, +12% range. Unlocks the Orbital Gun, a colossal railgun that one-shots heavy hulls.', blds: ['siegegun'], apply: g => { g.mult.capb += 12; g.mult.range += .12; g.mult.orbLift = (g.mult.orbLift || 1) * 3; } },
   // CUT: massdrivers (pure +35% dmg) and voidengine (pure +80% IC/+20% dmg) removed — invisible stat-stick leaves that never touched the world. Neither was a prerequisite for anything, so the clean cut orphans nothing (rods stay available via the pre-unlocked 'kinetics').
   // ===== ENERGY (top-spine, conventional→exotic) =====
   directedenergy:{ name: 'Directed Energy', tier: 1, branch: 'energy', x: 300, y: 210, pre: ['info'], cost: 55, time: 11, eff: '+10% weapon damage. Unlocks the Laser Tower, the Laser Interceptor "Warden", the Laser Plane "Solaris", and the Superconductor Facility.', units: ['pdjet', 'laserplane'], blds: ['lasertower', 'superconductor'], apply: g => g.mult.dmg += .1 },
@@ -4176,6 +4221,117 @@ function society(kind) { TERRAIN_FORCE++;
 }
 
 /* =====================================================================
+   MEGAPROJECT LEDGER — civilization-scale undertakings in the PROJECTS tab of the research menu.
+   API (for later lanes):
+     registerProject(def)   push a project onto PROJECTS .
+       def = { id, kind:'forge'|'edifice'|'doctrine', name, branch, research:[keys], teaser, desc,
+               commitInf:N          influence paid when COMMIT is pressed,
+               commitFirst:true     COMMIT is offered as soon as research is met (stage reqs then HOLD the build) —
+                                    use it when the project's own buildings are locked behind projReq,
+               reqs:[...], build:{secs,ic}   (flat)   OR   stages:[{name,note,reqs,build}],
+               effect: PFX.all(PFX.projCap(+2), PFX.tag('Fortress'), PFX.fear(.4)) }
+     projUnlocked(id)       true once the project is COMMITTED (use it to open its buildings).
+     A building def may declare projReq:'aegis'; bldLocked() keeps it locked until that project is committed.
+     req types: build, unit, ic, mp, antimatter, research and {type:'sections', key, n}. Sections count a high-water mark of
+       live buildings of `key`, so losing one never regresses a finished stage. A lane whose sections form a chain (stretch)
+       calls registerSectionCounter(key, ()=>liveCount) to replace the plain building count.
+     PFX effects: projCap(n) adds a signed n to G.projCap (the stability cap), tag(name) adds to G.socTags (a Set),
+       fear(x) adds to G.projFear (the PROJECTS bar of the Alarm Panel, capped at 1 in the sample).
+     Society: G.socTags holds project tags; G.society stays the sky string. Event reqs accept {tag:'Fortress'}.
+   Held for the President: the other megaprojects. Only the two below are live. */
+const PFX = {
+  econ: mult => g => { g.mult.econ += mult; },
+  mod: (field, amt) => g => { g.mult[field] += amt; },
+  society: kind => g => { if (typeof society === 'function') society(kind); },
+  spawn: (key, n, near) => g => { const a = projAnchor(near); for (let i = 0; i < (n || 1); i++) spawnUnit(key, (a ? a.x : WORLD_W / 2) + (i - ((n || 1) - 1) / 2) * 40); },
+  rule: (flag, val) => g => { (g.projectRules = g.projectRules || {})[flag] = (val === undefined ? true : val); },
+  projCap: n => g => { g.projCap = (g.projCap || 0) + n; },
+  tag: name => g => { if (!g.socTags) g.socTags = new Set(); g.socTags.add(name); },
+  fear: x => g => { g.projFear = (g.projFear || 0) + x; },
+  all: (...fns) => g => { for (const f of fns) f(g); },
+};
+const PROJECTS = [];
+const PROJ_COUNTERS = {};
+function registerSectionCounter(key, fn) { PROJ_COUNTERS[key] = fn; }
+function registerProject(def) { if (def.research === undefined) def.research = []; const i = PROJECTS.findIndex(p => p.id === def.id); if (i >= 0) PROJECTS[i] = def; else PROJECTS.push(def); return def; }
+registerProject({ id: 'aegis', kind: 'edifice', name: 'Aegis of Earth', branch: 'defense', research: ['shieldtech'], commitFirst: true, commitInf: 80,
+  teaser: 'A ring of pylons that wraps the nation in one shield.',
+  desc: 'Raise three Aegis pylons in one unbroken stretch. Once the ring closes the stability ceiling rises by 2 and the fleet takes notice.',
+  stages: [ { name: 'Close the Ring', note: 'Pylons must stand in a single stretch before the lattice can be charged.', reqs: [ { type: 'sections', key: 'aegispylon', n: 3, label: 'Aegis Pylon sections' } ], build: { secs: 30 } } ],
+  effect: PFX.all(PFX.projCap(2), PFX.tag('Fortress'), PFX.fear(.4)) });
+registerProject({ id: 'longgun', kind: 'forge', name: 'The Long Gun', branch: 'military', research: [], commitFirst: true, commitInf: 60,
+  teaser: 'A barrel measured in kilometres.',
+  desc: 'Lay ten sections of barrel end to end. Once it is chambered the stability ceiling rises by 2 and the fleet takes notice.',
+  stages: [ { name: 'Lay the Barrel', note: 'Every section must stand before the breech can be sealed.', reqs: [ { type: 'sections', key: 'longgunsec', n: 10, label: 'Long Gun sections' } ], build: { secs: 40 } } ],
+  effect: PFX.all(PFX.projCap(2), PFX.tag('Gun State'), PFX.fear(.5)) });
+function projState(id) { if (!G.projects) G.projects = {}; return G.projects[id] || (G.projects[id] = { committed: false, progress: 0, icPaid: 0, built: false, stage: 0 }); }
+function projUnlocked(id) { const s = G && G.projects && G.projects[id]; return !!(s && (s.committed || s.built)); }
+function countBuildings(key) { let n = 0; if (G.buildings) for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured) n++; return n; }
+function countBuildingsNear(key, ax, radius) { let n = 0; if (G.buildings && ax != null) for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured && Math.abs(b.x - ax) <= radius) n++; return n; }
+function countUnits(key) { let n = 0; if (G.units) for (const u of G.units) if (u.key === key && u.hp > 0) n++; return n; }
+function projAnchor(near) { return (G && G.cities && G.cities.length) ? (G.cities.find(c => c.capital) || G.cities[0]) : null; }
+function projSecs(key) { const live = PROJ_COUNTERS[key] ? PROJ_COUNTERS[key]() : countBuildings(key), m = G.projSecs || (G.projSecs = {}); if (live > (m[key] || 0)) m[key] = live; return m[key] || 0; }
+function projStages(p) { return (p.stages && p.stages.length) ? p.stages : [ { name: p.name, reqs: p.reqs || [], build: p.build || {} } ]; }
+function projCurStage(p) { const stages = projStages(p), st = projState(p.id), i = Math.max(0, Math.min(st.stage || 0, stages.length - 1)); return { stage: stages[i], index: i, stages }; }
+function projReqProgress(req) {
+  switch (req.type) {
+    case 'build':
+      if (req.radius) { const a = projAnchor(req.near); return { have: a ? countBuildingsNear(req.key, a.x, req.radius) : 0, need: req.n }; }
+      return { have: countBuildings(req.key), need: req.n };
+    case 'sections': return { have: projSecs(req.key), need: req.n };
+    case 'unit': return { have: countUnits(req.key), need: req.n };
+    case 'ic': return { have: Math.floor(G.ic || 0), need: req.n };
+    case 'mp': return { have: Math.floor(G.mp || 0), need: req.n };
+    case 'antimatter': return { have: Math.floor(G.antimatter || 0), need: req.n };
+    case 'research': return { have: (G.unlocked && G.unlocked[req.key]) ? 1 : 0, need: 1 };
+    default: return { have: 0, need: 1 };
+  }
+}
+function projReqMet(req) { const pr = projReqProgress(req); return pr.have >= pr.need; }
+/* fog: hidden (research missing) -> hinted (reqs unmet) -> revealed (ready to COMMIT) -> building -> done. commitFirst projects skip the req check. */
+function projFog(p) {
+  const st = projState(p.id);
+  if (st.built) return 'done';
+  if (st.committed) return 'building';
+  if (p.research.length && !p.research.every(k => G.unlocked && G.unlocked[k])) return 'hidden';
+  return (p.commitFirst || projStages(p)[0].reqs.every(projReqMet)) ? 'revealed' : 'hinted';
+}
+function updateProjects(dt) {
+  if (!G.projects) return;
+  for (const p of PROJECTS) {
+    const st = G.projects[p.id]; if (!st || !st.committed || st.built) continue;
+    const { stage, index, stages } = projCurStage(p);
+    if (stage.reqs && stage.reqs.length && !stage.reqs.every(projReqMet)) continue;
+    const b = stage.build || {};
+    let speedMul = 1;
+    if (b.speedBy) {
+      if (typeof b.speedBy === 'string') speedMul += 0.15 * countBuildings(b.speedBy);
+      else { const a = projAnchor(b.speedBy.near); speedMul += 0.15 * (a ? countBuildingsNear(b.speedBy.key, a.x, b.speedBy.radius) : 0); }
+    }
+    st.progress = (st.progress || 0) + dt * speedMul;
+    if (b.ic) { const rate = b.ic / Math.max(.1, b.secs), pay = Math.min(G.ic, rate * dt, b.ic - (st.icPaid || 0)); if (pay > 0) { G.ic -= pay; st.icPaid = (st.icPaid || 0) + pay; } }
+    const icDone = !b.ic || (st.icPaid || 0) >= b.ic;
+    if (st.progress >= (b.secs || 0) && icDone) {
+      if (index < stages.length - 1) { st.stage = index + 1; st.progress = 0; st.icPaid = 0; toast('◈ Stage complete: ' + p.name + (stages[index + 1].name ? (' — ' + stages[index + 1].name) : '')); try { SFX.build(); } catch (e) {} }
+      else {
+        st.built = true; p.effect(G);
+        toast('🏛 Project complete: ' + p.name); try { (SFX.research || SFX.build || (() => {}))(); } catch (e) {}
+        { const a = projAnchor(), ax = a ? a.x : WORLD_W / 2; if (!FIRST_SIGHT['proj:' + p.id]) FIRST_SIGHT['proj:' + p.id] = { n: p.name.toUpperCase() }; firstSight('proj:' + p.id, ax, groundY(ax) - 160); }
+      }
+    }
+  }
+}
+function commitProject(id) {
+  const p = PROJECTS.find(x => x.id === id); if (!p || projFog(p) !== 'revealed') return;
+  const cost = p.commitInf || 0; if (G.inf < cost) { toast('NEEDS ' + cost + ' INFLUENCE TO COMMIT'); return; }
+  G.inf -= cost; if (cost) { G.infSpent = true; if (G.stats) G.stats.spentInf += cost; }
+  const st = projState(id); st.committed = true; st.progress = 0; st.icPaid = 0; st.stage = 0;
+  try { SFX.build(); } catch (e) {}
+  toast('◈ Project committed: ' + p.name);
+  buildProjects();
+}
+
+/* =====================================================================
    SCENARIO / NEW GAME
    ===================================================================== */
 // ── INHERITED NATION (all tunable) — you take command of an existing country, not bare dirt. Every city
@@ -4207,7 +4363,7 @@ function newGame(diff) {
     ic: 320, mp: 180, inf: 50, infBonus: 0, infMomentum: 1, infSpent: false, stab: 65, stabCap: 65, stabReserve: 0, stabReserveMax: 0, res: 0, antimatter: 0, munitions: { conv: 6, nuke: 0 }, comp: { alloy: 0, rocketpart: 0 }, bmod: {}, diff: dm, intent, allyCd: 0,
     cities: [], buildings: [], units: [], enemies: [], proj: [], parts: [], sites: [], nodes: [], fires: [], beams: [], domes: [], teleLines: [], owned: {}, _bgIndex: {},   // BATTLEGROUPS — { [unitKey]: [liveGroupLeaders...] }, see bgOnSpawn/bgDrop near spawnUnit; teleLines — hostile lance charge-up telegraphs (v4.4), see plasmaLanceFire
     // conventional arsenal is unlocked from the start; research = exotic doctrines only
-    unlocked: { info: true, mobilize: true, metals: true, rocketry: true, navalpwr: true, avionics: true, orbital: true, kinetics: true }, society: null, dystopia: false,
+    unlocked: { info: true, mobilize: true, metals: true, rocketry: true, navalpwr: true, avionics: true, orbital: true, kinetics: true }, society: null, dystopia: false, projCap: 0, projFear: 0, socTags: new Set(), projects: {}, projSecs: {},
     firedEvents: {}, evt: {}, evtT: 0, _eventOpen: null,   // SUPER EVENTS state
     // PHASED ONBOARDING — inert by default (off:true → normal game does nothing); window.startTutorial flips it on. phase: orient→industry→doctrine→strikes→done
     tut: { phase: 'done', off: true, icR0: 0, doctrineFired: false, strikesFired: false, icHist: [], stabHist: [], advCd: 0, lastTip: '', curTip: null,
@@ -4486,7 +4642,7 @@ const CRISIS_COUNT_FORGIVE = 60; // seconds to forgive ONE crisis off the runnin
 // invTime units are GAME-seconds (see G.invTime += dt inside the invasion branch of updateGame), matching how the
 // rest of the invasion pacing (waves, bosses) is already timed — NOT wall-clock seconds.
 const WITHDRAW_BREAK_FRAC = .15;   // the autofleet withdraws once its fleet is fully landed and the force left on the field is at most this fraction of the fleet (min 10 hostiles)
-const WITHDRAW_NONFORCE = { tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
+const WITHDRAW_NONFORCE = { interdictor: 1, tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, lurehulk: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
 const STALEMATE_WINDOW  = 240;   // game-seconds with ZERO progress from either side before we call it a draw
 const STALEMATE_ABS_CAP = 900;   // absolute safety cap: an unresolved invasion this long ends in a stalemate no matter what
 const UG_AA_FILT = e => e.k ? true : (e.burrower || e.y < groundY(e.x) - 10); UG_AA_FILT.ugAA = 1;   /* a buried gun with no ground restriction can lock a submerged Burrower */
@@ -4510,6 +4666,7 @@ function infCostOf(d, ugLvl) { return Math.round(d.ic * .035) + 2 + (ugLvl ? 3 *
 function bldLocked(d) {   // returns a reason string if this building can't be built yet, else null
   if (d.req && !G.unlocked[d.req]) return 'REQUIRES RESEARCH: ' + (RESEARCH[d.req] ? RESEARCH[d.req].name : d.req);
   if (d.reqs) for (const r of d.reqs) if (!G.unlocked[r]) return 'REQUIRES RESEARCH: ' + (RESEARCH[r] ? RESEARCH[r].name : r);
+  if (d.projReq && !projUnlocked(d.projReq)) { const pj = PROJECTS.find(x => x.id === d.projReq); return 'REQUIRES PROJECT: ' + (pj ? pj.name : d.projReq); }
   if (d.srReq && !G.owned[d.srReq]) return 'NEEDS A ' + SR[d.srReq].name.toUpperCase() + ' DEPOSIT';
   return null;
 }
@@ -7116,15 +7273,18 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'cataphract') Object.assign(e, { hp: 120 * t, s: 5.5, armor: 10, spd: 22, hold: STRATO_Y() - 10, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ecataphract' });   /* anti-ship frigate: 4 salvos of 3 x 90 at your ships, then a reload (fearEnemyTick) */
   else if (kind === 'ifrigate') Object.assign(e, { hp: 90 * t, s: 5, armor: 6, spd: 14, hold: MESO_Y() - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'eifrigate' });   /* point-defence frigate: ~2 player missiles per second within 500 px (fearEnemyTick -> pdSweep) */
   else if (kind === 'siegestation') Object.assign(e, { hp: 1500 * t, s: 14, armor: 14, spd: 0, hold: SPACE_Y() * .6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'ORBITAL SIEGE STATION', art: 'esiegestation' });   /* band-4 investment: anchored in the exosphere, only space-reach weapons touch it; while it lives income x0.85 and the stability cap -8 (fearIcMul / fearCapPen) */
+  else if (kind === 'interdictor') Object.assign(e, { hp: 800 * t * (1 + lgLongestN() / 20), s: 15, armor: 16, spd: 0, hold: STRATO_Y() - 30, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'THE INTERDICTOR', art: 'einterdictor' });   /* v4.17 LG: hangs in the stratosphere over the longest Long Gun chain and shells it (lgInterdictorTick) */
   /* v4.16 SF — TRENCH LANDERS: sea-surface pods that seed seabed Hunters */
   else if (kind === 'tlander') Object.assign(e, { hp: 700 * t, s: 8, armor: 10, spd: 0, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, art: 'etlander' });   /* floats where it lands and seeds a Hunter every 14 s, up to 4 */
   else if (kind === 'thunter') Object.assign(e, { hp: 150 * t, s: 4, armor: 8, spd: 0, hold: groundY(wxw) - 3, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, deep: true, sbHunter: true, art: 'ethunter' });   /* seabed crawler, driven by sbHunterTick */
+  else if (kind === 'domebreaker') Object.assign(e, { hp: 1700 * t, s: 13, armor: 16, spd: 8, hold: MESO_Y() - 10, weapon: 'plasarc', dmg: 70, rate: 3.2, dives: false, air: true, art: 'edomebreaker' });   /* v4.17 AE: heavy platform whose rounds pass through Aegis domes and hit dome HP x3 (see aegisDbkHit) */
   /* v4.15 WL — THE WALLS: five heavies the fleet commits against your dominant damage family (see FLEET_INVEST), one live at a time each */
   else if (kind === 'burrower') Object.assign(e, { hp: 240 * t, s: 6, armor: 6, spd: 60, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, burrower: true, art: 'eburrower' });   /* tunnels under the soil, surfaces beneath buried buildings and digs at them */
   else if (kind === 'basalt') Object.assign(e, { hp: 2600 * t, s: 16, armor: 20, spd: 7, hold: landY(wxw) - 12, weapon: 'shell', dmg: 70, rate: 5.5, dives: false, ground: true, art: 'ebasalt' });   /* siege crawler: armour class (kinetic x0.5 cold, up to x3 hot); shells your line */
   else if (kind === 'prism') Object.assign(e, { hp: 1800 * t, s: 14, armor: 6, spd: 9, hold: STRATO_Y() - 14, weapon: 'rocket', dmg: 40, rate: 4.2, dives: false, air: true, mirror: true, art: 'eprism' });   /* mirror frigate: lasers x0.35, plasma x1.8 */
   else if (kind === 'bastion') Object.assign(e, { hp: 2000 * t, s: 16, armor: 8, spd: 8, hold: MESO_Y() + 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ebastion' });   /* point-defence hulk: 6 rounds per 4 s within 400 px (fearEnemyTick) */
   else if (kind === 'thornback') Object.assign(e, { hp: 1500 * t, s: 15, armor: 6, spd: 20, hold: TROPO_Y() - 40, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ethornback' });   /* flak carpet: player aircraft within 500 px take x3 flak (fearEnemyTick) */
+  else if (kind === 'lurehulk') Object.assign(e, { hp: 60 * t, s: 9, armor: 0, spd: 0, hold: STRATO_Y() - 10, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, lure: true, art: 'elurehulk' });   /* decoy hull: huge size signature, little hull; drifts at stratosphere height (fearEnemyTick) and draws Orbital Gun shots */
   else if (kind === 'rampbreaker') Object.assign(e, { hp: 1100 * t, s: 9, armor: 14, spd: 12, hold: landY(wxw) - 9, weapon: 'shell', dmg: 55, rate: 4.2, dives: false, ground: true, wallMul: 4, art: 'mammoth' });   /* siege ram: hunts Curtain Walls and hits them x4 (see fearEnemyTick) */
   else if (kind === 'aurora') Object.assign(e, { hp: 1800 * t, s: 14, armor: 6, spd: 10, hold: STRATO_Y() - 20, weapon: 'rail', dmg: 36, rate: 4.5, dives: false, air: true, shield: Math.round(900 * t), noOverload: true, noTrickle: true, art: 'eaurora' });   /* magnetic-shield ship: shield class while the personal shield stands, regen +5/s after 5 s quiet */
   else Object.assign(e, { hp: 200 * t, s: 7, armor: 10, spd: 0, hold: landY(wxw) - 7, weapon: 'rocket', dmg: 25, rate: 3.52, dives: false, anchored: true, producer: true, prodCd: 7, harvester: true, reinforceEligible: true, art: 'eharvester' });   // harvester — lands, anchors, keeps dropping reinforcements, and (like the other anchored superweapons) calls in one support group if it survives long enough
@@ -7527,7 +7687,8 @@ function fearSample(f) {
   f.tI = fearClamp(FEAR.K_I * Math.log2(Math.max(1e-6, f.gross / (FEAR.BASE_I * diff))), 0, FEAR.CAP_I);
   f.tA = fearClamp(FEAR.K_A * Math.log2(Math.max(1e-6, f.army / (FEAR.BASE_A * diff))), 0, FEAR.CAP_A);
   f.tS = fearClamp(FEAR.K_S * Math.log2(1 + f.strikes), 0, FEAR.CAP_S);
-  f.raw = Math.min(4, f.tI + f.tA + f.tS);
+  f.tP = Math.min(1, G.projFear || 0);
+  f.raw = Math.min(4, f.tI + f.tA + f.tS + f.tP);
   f.samples.push(f.raw); if (f.samples.length > FEAR.WIN) f.samples.shift();
   let s = 0; for (const v of f.samples) s += v; f.F = s / f.samples.length;
   f.hist10.push(f.F); if (f.hist10.length > 11) f.hist10.shift(); f.trend = f.F - f.hist10[0];
@@ -7550,7 +7711,7 @@ function fearAxes() {
   let aura = 0; if (G.auraBB) for (const arr of G.auraBB.values()) for (const b of arr) { let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a2 = G.auraBB.get(k); if (!a2) continue; for (const o of a2) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; } if (n > aura) aura = n; }
   const bf = (G.stats && G.stats.dmgByFam) || {}; let tot = 0, topF = null, topV = 0; for (const k in bf) { tot += bf[k]; if (bf[k] > topV) { topV = bf[k]; topF = k; } }
   const share = tot > 400 && topF ? topV / tot : 0;
-  const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3 }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4;
+  const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3 }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4; norm['proj:aegis'] = aegisTotalMax() / AEGIS.NORM;
   return { air, sky, strikes: st, aura, buried, fam: topF, famShare: share, norm };
 }
 function fearLive(kind) { let n = 0; for (const e of G.enemies) if (e.kind === kind && e.hp > 0) n++; return n; }
@@ -7585,7 +7746,7 @@ function fearAuraBonus(b) {
   let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a = G.auraBB.get(k); if (!a) continue; for (const o of a) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; }
   return Math.min(52, 6 * n);
 }
-const WALL_NAME = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', basalt: 'Basalt crawler', prism: 'Prism frigate', bastion: 'Bastion hulk', thornback: 'Thornback', aurora: 'Aurora ship' };
+const WALL_NAME = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', basalt: 'Basalt crawler', prism: 'Prism frigate', bastion: 'Bastion hulk', thornback: 'Thornback', aurora: 'Aurora ship', domebreaker: 'Dome Breaker' };
 function fearOnKill(e) {
   const f = G.fear; if (!f) return;
   if (WALL_NAME[e.fkind]) { toast(WALL_NAME[e.fkind] + ' destroyed.'); firstSight('wall:' + e.fkind, e.x, e.y); }
@@ -7663,6 +7824,7 @@ function fearEnemyTick(e, dt) {
     return { x: t.x, y: e.hold };
   }
   if (k === 'bastion') { e.pdBudget = e.pdBudget == null ? BASTION_PD : Math.min(BASTION_PD, e.pdBudget + BASTION_PD / BASTION_PER * dt); e.pcd = (e.pcd == null ? .5 : e.pcd) - dt; if (e.pcd <= 0) { e.pcd = .5; e.pdExpl = 1; pdSweep(e, BASTION_R, 3); } return null; }
+  if (k === 'lurehulk') { if (e._dr == null) e._dr = (e._id % 2) ? 1 : -1; e.x += e._dr * 9 * dt; if (e.x < 200) e._dr = 1; else if (e.x > WORLD_W - 200) e._dr = -1; e.y += (e.hold + Math.sin(G.time * .3 + (e._id || 0)) * 6 - e.y) * Math.min(1, 1.2 * dt); return null; }
   if (k === 'thornback') {
     e.fcd = (e.fcd == null ? .8 : e.fcd) - dt;
     if (e.fcd <= 0) { _fbuf.length = 0; GRID_A.forNear(e.x, e.y, THORN_R, u => { if (u.hp <= 0 || u.carried || !u.d || u.d.domain !== 'air') return; if ((u.x - e.x) ** 2 + (u.y - e.y) ** 2 <= THORN_R * THORN_R) _fbuf.push(u); });
@@ -7672,6 +7834,7 @@ function fearEnemyTick(e, dt) {
   }
   if (k === 'tlander') { sbLanderTick(e, dt); return null; }
   if (k === 'aurora') { e.lastHitT = (e.lastHitT == null ? 999 : e.lastHitT) + dt; if (e.shield < e.maxShield && e.lastHitT >= 5) e.shield = Math.min(e.maxShield, e.shield + 5 * dt); return null; }
+  if (k === 'interdictor') { if (e.reentry) return null; lgInterdictorTick(e, dt); return null; }
   if (k === 'siegestation') { e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * .5) * 5 * dt)); e.y = e.hold; e.rc = (e.rc == null ? 2 : e.rc) - dt; if (e.rc <= 0) { e.rc = 3; G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: 70, life: .8 }); } return null; }
   return null;
 }
@@ -7748,6 +7911,26 @@ registerInvestment('thornback', { label: 'Thornback', short: 'A Thornback flak c
   score: (ax) => (ax.norm.air || 0) * (fearLive('flakpod') > 0 ? 1.1 : .9), alive: () => fearLive('thornback'), grant() { fearSpawn('thornback', wallSpawnX(u => u.d.domain === 'air' && !u.d.capital)); } });
 registerInvestment('aurora', { label: 'Aurora Ship', short: 'An Aurora ship projects a magnetic shield of 900. Plasma and explosives barely scratch it. Lasers and kinetic fire break it, then the hull is medium armour.', axis: 'fam:plasma', minBand: 1, cap: 1, need: .6,
   alive: () => fearLive('aurora'), grant() { fearSpawn('aurora', wallSpawnX(u => u.d.domain === 'ground' || u.d.domain === 'air')); } });
+registerInvestment('domebreaker', { label: 'Dome Breaker', short: 'A Dome Breaker takes station over your Aegis. Its rounds pass through the domes and hit their HP three times as hard.', axis: 'proj:aegis', minBand: 2, cap: 1, need: .6,
+  alive: () => fearLive('domebreaker'), grant() { const x = aegisBestX(); fearSpawn('domebreaker', fearClamp(x != null ? x + (Math.random() < .5 ? -1 : 1) * 700 : fearRandX(), 160, WORLD_W - 160)); } });
+let _agTex = null;
+function drawAegisDomes(PX) {   /* v4.17 AE: the sky itself armoured. A baked band stamped over each stretch, clipped to the dome, slow wavering lines and a rim. No gradients per frame, no shadowBlur. */
+  const A = G._aegis; if (!A || !A.str.length) return;
+  if (!_agTex) { _agTex = document.createElement('canvas'); _agTex.width = 4; _agTex.height = 128; const g = _agTex.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(120,255,210,.10)'); gr.addColorStop(.5, 'rgba(110,230,255,.16)'); gr.addColorStop(.85, 'rgba(120,255,200,.30)'); gr.addColorStop(1, 'rgba(150,255,220,.48)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); }
+  const calm = reducedMotion || (typeof photoMode !== 'undefined' && photoMode), ph = calm ? 0 : animClock * .0003;
+  for (const r of A.str) {
+    const px = sx(r.x), pa = r.a; if (px + pa < -PX || px - pa > W + PX) continue;
+    c.save();
+    if (r.down) { c.globalAlpha = .12; c.strokeStyle = '#8affd8'; c.lineWidth = 1.2; c.setLineDash([10, 18]); c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); continue; }
+    const f = Math.max(0, Math.min(1, r.shieldHp / r.max)), dim = calm ? .55 : 1;
+    c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, Math.PI, 0); c.closePath(); c.save(); c.clip(); c.globalAlpha = (.45 + .55 * f) * dim; c.drawImage(_agTex, 0, 0, 4, 128, px - pa, r.gy - r.H, pa * 2, r.H); c.restore();
+    c.globalCompositeOperation = GCO_ADD; c.lineWidth = 9; c.strokeStyle = 'rgba(110,255,210,1)'; c.globalAlpha = (.08 + .10 * f) * dim; c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, Math.PI, 0); c.stroke(); c.lineWidth = 2.4; c.strokeStyle = 'rgba(170,255,230,1)'; c.globalAlpha = (.35 + .5 * f) * dim; c.stroke();
+    const xa = Math.max(r.x0, cam.x - 40 - PX), xb = Math.min(r.x1, cam.x + W + 40 + PX);
+    for (let k = 0; k < 2; k++) { const sc = .78 - k * .2; c.globalAlpha = (.20 + .22 * f) * dim; c.lineWidth = 1.6 - k * .4; c.strokeStyle = k ? 'rgba(120,200,255,1)' : 'rgba(130,255,200,1)'; c.beginPath(); let first = true; for (let wx = xa; wx <= xb; wx += 28) { const u = (wx - r.x) / pa; if (Math.abs(u) >= sc) continue; const ye = r.gy - r.H * Math.sqrt(sc * sc - u * u) * (1 + (calm ? 0 : .035 * Math.sin(wx * .006 + ph * (2 + k) + k * 2))) + (calm ? 0 : 6 * Math.sin(wx * .011 - ph * 3)); first ? c.moveTo(sx(wx), ye) : c.lineTo(sx(wx), ye); first = false; } c.stroke(); }
+    for (const h of r.shieldHits) { const q = 1 - h.t / .6; if (q <= 0) continue; const tp = Math.atan2(Math.sin(h.ang) / r.H, Math.cos(h.ang) / pa), sp = .04 + (1 - q) * .12; c.globalAlpha = q * .5 * dim; c.strokeStyle = '#e8fff6'; c.lineWidth = 3 * q + .8; c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, tp - sp, tp + sp); c.stroke(); }
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.restore();
+  }
+}
 function drawBurrowWake(c, px, e) {   /* a Burrower under the soil: a dark tunnel streak below ground and a heaved mound on the surface, flat fills only */
   const gy = groundY(e.x), d = e.vx < 0 ? 1 : -1;
   c.fillStyle = 'rgba(30,20,12,.55)'; c.beginPath(); c.ellipse(px, e.y, e.s * 1.5, e.s * .5, 0, 0, 6.2832); c.fill();
@@ -7759,8 +7942,126 @@ function burrowCount(share) { return share > .7 ? 3 : share > .3 ? 1 : 0; }
 registerInvestment('burrower', { label: 'Burrowers', short: 'Burrowers tunnel under the soil and dig out your buried industry. They are hittable once they surface.', axis: 'buried', minBand: 1, cap: 2, need: .3,
   score: (ax) => ax.buried > .3 ? ax.buried : 0, alive: () => fearLive('burrower'),
   grant() { const n = burrowCount(G._buriedShare || 0); let sx = 0, c = 0; for (const b of G.buildings) if (b.ug && b.hp > 0 && b.done !== false) { sx += b.x; c++; } const x0 = c ? sx / c : fearRandX(); for (let i = 0; i < n; i++) { let bx = fearClamp(x0 + (i - (n - 1) / 2) * 160 + (i % 2 ? 420 : -420), 160, WORLD_W - 160); const dry = x => !isWater(x) && !isWater(x - 70) && !isWater(x + 70); for (let d = 0; d < 3000 && !dry(bx); d += 20) { const l = fearClamp(bx - d, 160, WORLD_W - 160), r = fearClamp(bx + d, 160, WORLD_W - 160); if (dry(l)) { bx = l; break; } if (dry(r)) { bx = r; break; } } /* v4.16 integration - land only */ fearSpawn('burrower', bx); } } });
+/* ===== v4.17 LG — THE LONG GUN: sections laid end to end underground form ONE railgun. Chains are contiguous runs (centre gap <= (wa+wb)/2 + 8 px); losing a middle section splits the chain. A chain fires from its middle section's shaft every 20 s at the highest hp+shield enemy in range, after a 1.5 s lock. Range 1500+120N, damage 900+260N, pierces one hull for 60%, heats the target by min(100, 4N), costs 40 IC per shot (skipped below 40 IC). Fleet answer: 20 sections -> Interdiction busters; 40 -> the Interdictor boss (HP 800t x (1+N/20)). ===== */
+const LG = { W: 36, H: 14, SLEW: 1.5, CD: 20, SHOT_IC: 40, R0: 1500, RN: 120, D0: 900, DN: 260, PIERCE: .6, HEAT: 4, GAP: 8, I_N: 20, B_N: 40, SPD: 14000, FLY: .25 };
+const LG_CH = []; let _lgG = null, _lgF = -1, _lgB = -1;
+function longGunChains() {
+  if (!G) return LG_CH; if (_lgG === G && _lgF === G.frameCount && _lgB === G.buildings.length) return LG_CH; _lgG = G; _lgF = G.frameCount; _lgB = G.buildings.length; LG_CH.length = 0;
+  const s = []; for (const b of G.buildings) if (b.key === 'longgunsec' && b.done !== false && !b.captured && b.hp > 0) s.push(b); if (!s.length) return LG_CH;
+  s.sort((a, b) => a.x - b.x); let cur = [s[0]];
+  const flush = () => { const n = cur.length, mid = cur[(n - 1) >> 1]; let cd = 0; for (const b of cur) if (b.lgCd > cd) cd = b.lgCd; LG_CH.push({ secs: cur, n, x0: cur[0].x, x1: cur[n - 1].x, cx: (cur[0].x + cur[n - 1].x) / 2, mid, cd, range: LG.R0 + LG.RN * n, dmg: LG.D0 + LG.DN * n }); };
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; if (b.x - a.x > (a.d.w + b.d.w) / 2 + LG.GAP) { flush(); cur = [b]; } else cur.push(b); }
+  flush(); return LG_CH;
+}
+function lgLongest() { let best = null; for (const c of longGunChains()) if (!best || c.n > best.n) best = c; return best; }
+function lgLongestN() { const c = lgLongest(); return c ? c.n : 0; }
+registerSectionCounter('longgunsec', () => G && G.buildings ? lgLongestN() : 0);
+function lgEligible(e) { return e.hp > 0 && !e.sub && !e.pod && !e.decoy && e.y > 0 && !e.withdraw; }
+function lgOnScreen(x, y) { const z = cam.z || 1, sxp = W / 2 + (x - cam.x - W / 2) * z, syp = H / 2 + (y - cam.y - H / 2) * z; return sxp > W * .04 && sxp < W * .96 && syp > H * .04 && syp < H * .96; }
+function lgAcquire(mx, my, R) { let best = null, bw = -1; for (const e of G.enemies) { if (!lgEligible(e)) continue; const dx = e.x - mx, dy = e.y - my; if (dx * dx + dy * dy > R * R) continue; const w = e.hp + (e.shield || 0); if (w > bw) { bw = w; best = e; } } return best; }
+function lgSecond(mx, my, t, R) {   /* the hull behind: nearest enemy past the first on the line muzzle -> target */
+  const dx = t.x - mx, dy = t.y - my, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; let best = null, bs = 1e9;
+  for (const e of G.enemies) { if (e === t || !lgEligible(e)) continue; const ex = e.x - mx, ey = e.y - my; const s = ex * ux + ey * uy; if (s <= L || s > R) continue; const perp = Math.abs(ex * uy - ey * ux); if (perp > (e.s || 4) + 16) continue; if (s < bs) { bs = s; best = e; } }
+  return best;
+}
+function lgFire(ch, t) {
+  const m = ch.mid, mx = m.x, my = groundY(mx) - 6, L = G.lg || (G.lg = { fx: [], shots: 0 });
+  G.ic -= LG.SHOT_IC; for (const b of ch.secs) b.lgCd = LG.CD; m.lgT = 0; m.lgTgt = null;
+  const t2 = lgSecond(mx, my, t, ch.range), d1 = Math.hypot(t.x - mx, t.y - my), d2 = t2 ? Math.hypot(t2.x - t.x, t2.y - t.y) : 0, tot = d1 + d2, spd = tot / (LG.FLY + tot / LG.SPD), a1 = d1 / spd, a2 = t2 ? (d1 + d2) / spd : a1;
+  L.fx.push({ x0: mx, y0: my, t1: t, t2, p1: { x: t.x, y: t.y }, p2: t2 ? { x: t2.x, y: t2.y } : null, t: 0, a1, a2, end: a2 + .8, dmg: ch.dmg, heat: Math.min(100, LG.HEAT * ch.n), n: ch.n, h1: false, h2: false, d1, d2, tot });
+  L.shots++; L.last = { n: ch.n, dmg: ch.dmg, range: ch.range, t2: !!t2, at: G.time };
+  const pm = typeof photoMode !== 'undefined' && photoMode;
+  smoke(mx, groundY(mx), 10); spark(mx, groundY(mx) - 4, 6); G.parts.push({ k: 'ring', x: mx, y: groundY(mx) - 4, r: 6, max: 60, life: .5 }); if (!pm) G.parts.push({ k: 'flash', x: mx, y: my - 6, r: 46, life: .16 });
+  floatText(mx, groundY(mx) - 34, 'LONG GUN · ' + ch.n + ' SECTIONS', '#9fd8ff'); try { sfxPlay('heavy', mx, my, 1); sfxPlay('rumble', mx, groundY(mx), .8); } catch (er) {}
+  if (FS.g === G && !FS.ph && !(G.firstSeen && G.firstSeen['sw:longgun'])) FS.cd = -1e9;   /* the first shot is its own event: the 45 s beat cooldown (the project's completion beat) never swallows it */
+  firstSight('sw:longgun', lgOnScreen(t.x, t.y) ? t.x : mx, lgOnScreen(t.x, t.y) ? t.y : my);
+}
+function lgHit(f, t, mul) {
+  if (!(t.hp > 0)) return; const d = f.dmg * mul; t.killBy = 'rail'; kfStamp(t, 'kinetic'); dealDamage(t, d, 'kinetic', 'direct', t.x, t.y); t.heat = Math.min(100, (t.heat || 0) + f.heat * mul);
+  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? 15 : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
+}
+function longGunTick(dt) {
+  if (!G || !G.buildings) return; const L = G.lg;
+  for (const b of G.buildings) if (b.lgCd > 0) b.lgCd = b.lgCd > dt ? b.lgCd - dt : 0;
+  const chs = longGunChains();
+  if (L && L.fx.length) for (let i = L.fx.length - 1; i >= 0; i--) { const f = L.fx[i]; f.t += dt; if (f.t1.hp > 0) { f.p1.x = f.t1.x; f.p1.y = f.t1.y; } if (f.t2 && f.t2.hp > 0) { f.p2.x = f.t2.x; f.p2.y = f.t2.y; }
+    if (!f.h1 && f.t >= f.a1) { f.h1 = true; lgHit(f, f.t1, 1); } if (f.t2 && !f.h2 && f.t >= f.a2) { f.h2 = true; lgHit(f, f.t2, LG.PIERCE); } if (f.t >= f.end) L.fx.splice(i, 1); }
+  if (!chs.length) return; const lg = L || (G.lg = { fx: [], shots: 0 });
+  let nMax = 0; for (const ch of chs) if (ch.n > nMax) nMax = ch.n;
+  const f2 = G.fear || (G.fear = fearNew());
+  if (nMax >= LG.I_N && !lg.t20) { lg.t20 = 1; G.projFear = (G.projFear || 0) + .5; if (f2.owed.indexOf(1) < 0) f2.owed.push(1); }
+  if (nMax >= LG.B_N && !lg.t40) { lg.t40 = 1; if (f2.owed.indexOf(1) < 0) f2.owed.push(1); }
+  for (const ch of chs) {
+    ch.cd = 0; for (const b of ch.secs) if (b.lgCd > ch.cd) ch.cd = b.lgCd; const m = ch.mid;
+    for (const b of ch.secs) if (b !== m && (b.lgT || b.lgTgt)) { b.lgT = 0; b.lgTgt = null; }
+    if (ch.cd > 0 || G.phase === 'prep') { m.lgT = 0; m.lgTgt = null; continue; }
+    const my = groundY(m.x) - 6; let t = m.lgTgt; if (t) { const dx = t.x - m.x, dy = t.y - my; if (!lgEligible(t) || dx * dx + dy * dy > ch.range * ch.range) t = null; }
+    if (!t) { t = lgAcquire(m.x, my, ch.range); m.lgT = 0; } m.lgTgt = t; if (!t) continue;
+    m.lgT = (m.lgT || 0) + dt; if (m.lgT >= LG.SLEW) { if (G.ic < LG.SHOT_IC) { m.lgT = LG.SLEW; continue; } lgFire(ch, t); }
+  }
+}
+/* ---- drawing: the buried barrel as one continuous machine, then the shaft, lock line and slug above ground ---- */
+function drawLongGun(c, sx, PX) {
+  const chs = longGunChains(); if (!chs.length) return; const pm = typeof photoMode !== 'undefined' && photoMode;
+  const yy = x => groundY(x) + UG_DEPTH * 2 - LG.H * .5, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1), wmin = 3 * zk;   /* the barrel reads at least 3 screen px at every zoom */
+  for (const ch of chs) {
+    const xa = ch.x0 - LG.W * .5 - 2, xb = ch.x1 + LG.W * .5 + 2; if (sx(xb) < -40 - PX || sx(xa) > W + 40 + PX) continue;
+    const lo = Math.max(xa, wxAt(-60 - PX)), hi = Math.min(xb, wxAt(W + 60 + PX)), mid = ch.mid;
+    const path = () => { c.beginPath(); let first = true; for (let x = lo; x < hi + 10; x += 10) { const xx = Math.min(x, hi); if (first) { c.moveTo(sx(xx), yy(xx)); first = false; } else c.lineTo(sx(xx), yy(xx)); } };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(10,8,6,.62)'; c.lineWidth = Math.max(24, wmin * 2.4); path(); c.stroke();
+    c.strokeStyle = '#1b232c'; c.lineWidth = Math.max(11, wmin * 1.3); path(); c.stroke();
+    c.strokeStyle = '#3d4d5c'; c.lineWidth = 1.2; c.save(); c.translate(0, -4.4); path(); c.stroke(); c.restore();
+    c.strokeStyle = '#080c10'; c.lineWidth = Math.max(6, wmin); path(); c.stroke();
+    const lockF = mid.lgTgt ? Math.min(1, (mid.lgT || 0) / LG.SLEW) : 0, fr = ch.cd > 0 ? 1 - ch.cd / LG.CD : 1, ca = (.16 + .62 * fr) * (pm ? .6 : 1);
+    c.strokeStyle = 'rgba(80,170,255,' + (ca * .35).toFixed(3) + ')'; c.lineWidth = Math.max(8, wmin * 1.1); path(); c.stroke();
+    c.strokeStyle = 'rgba(125,208,255,' + ca.toFixed(3) + ')'; c.lineWidth = Math.max(2.2, wmin * .5); path(); c.stroke();
+    if (lockF > 0) { c.strokeStyle = 'rgba(240,250,255,' + (lockF * (pm ? .5 : .9)).toFixed(3) + ')'; c.lineWidth = 1.2; path(); c.stroke(); }
+    c.lineCap = 'butt'; c.strokeStyle = '#8a5a38'; c.lineWidth = 2.4; c.beginPath(); for (let x = Math.ceil(lo / 18) * 18; x <= hi; x += 18) { const px = sx(x), y = yy(x); c.moveTo(px, y - 7); c.lineTo(px, y + 7); } c.stroke();
+    c.strokeStyle = '#c28a56'; c.lineWidth = .8; c.beginPath(); for (let x = Math.ceil(lo / 18) * 18; x <= hi; x += 18) { const px = sx(x) - .8, y = yy(x); c.moveTo(px, y - 6); c.lineTo(px, y + 6); } c.stroke();
+    const mx = mid.x, mpx = sx(mx), gy = groundY(mx), ty = yy(mx);
+    if (mpx > -30 - PX && mpx < W + 30 + PX) {
+      c.strokeStyle = '#0a0d10'; c.lineWidth = 7; c.beginPath(); c.moveTo(mpx, gy + 2); c.lineTo(mpx, ty); c.stroke();
+      c.strokeStyle = 'rgba(125,208,255,' + (ca * .8).toFixed(3) + ')'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(mpx, gy + 2); c.lineTo(mpx, ty); c.stroke();
+      c.fillStyle = '#2a3540'; c.fillRect(mpx - 8, gy - 4, 16, 5); c.fillStyle = '#10161c'; c.fillRect(mpx - 4, gy - 5, 8, 2); c.fillStyle = fr >= 1 ? '#9fe0ff' : '#34546a'; c.fillRect(mpx - 1, gy - 5, 2, 2);
+      c.fillStyle = 'rgba(159,216,255,.85)'; c.font = 'bold 8px Consolas'; c.textAlign = 'center'; c.fillText('LONG GUN ' + ch.n + ' · ' + (ch.range | 0) + ' PX', mpx, gy - 10); c.textAlign = 'left';
+    }
+  }
+}
+function lgPt(f, i) { return i === 0 ? { x: f.x0, y: f.y0 } : i === 1 ? f.p1 : f.p2; }
+function drawLongGunFx(c, sx, PX) {
+  const L = G.lg; if (!L) return; const pm = typeof photoMode !== 'undefined' && photoMode, cap = pm ? .35 : 1;
+  for (const ch of longGunChains()) { const m = ch.mid, t = m.lgTgt; if (!t || !(m.lgT > 0) || !(t.hp > 0)) continue; const f = Math.min(1, m.lgT / LG.SLEW), mx = sx(m.x), my = groundY(m.x) - 6, tx = sx(t.x);
+    c.strokeStyle = 'rgba(170,225,255,' + ((.1 + .5 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1 + f; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(mx, my); c.lineTo(tx, t.y); c.stroke(); c.setLineDash([]);
+    const r = (t.s || 5) * 2 + 8 + (1 - f) * 22; c.strokeStyle = 'rgba(200,238,255,' + ((.3 + .6 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.arc(tx, t.y, r, 0, 6.2832); c.stroke(); }
+  for (const f of L.fx) {
+    const pts = [lgPt(f, 0), lgPt(f, 1)]; if (f.t2) pts.push(lgPt(f, 2)); const fade = f.t > (f.t2 ? f.a2 : f.a1) ? Math.max(0, 1 - (f.t - (f.t2 ? f.a2 : f.a1)) / .8) : 1, spd = f.tot / (LG.FLY + f.tot / LG.SPD), head = Math.min(f.tot, spd * f.t);
+    c.lineCap = 'round'; let acc = 0;
+    for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], sl = Math.hypot(B.x - A.x, B.y - A.y) || 1, s0 = Math.max(0, Math.min(1, (head - acc) / sl)), tl = Math.max(0, Math.min(1, (head - acc - 420) / sl)); acc += sl; if (s0 <= 0) continue;
+      const ax = sx(A.x), bx = ax + (sx(B.x) - ax) * s0, by = A.y + (B.y - A.y) * s0, ox = ax + (sx(B.x) - ax) * tl, oy = A.y + (B.y - A.y) * tl, a = (i === 1 ? .6 : 1) * cap;
+      c.strokeStyle = 'rgba(90,170,255,' + (.28 * fade * a).toFixed(3) + ')'; c.lineWidth = 7; c.beginPath(); c.moveTo(ax, A.y); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(200,236,255,' + (.9 * fade * a).toFixed(3) + ')'; c.lineWidth = 3; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,' + (fade * a).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke(); }
+    c.lineCap = 'butt'; }
+}
+/* ---- the fleet's answer: Interdiction busters at 20 sections, the Interdictor at 40 ---- */
+function lgInterdictorTick(e, dt) {
+  const ch = lgLongest(); if (ch) { const dx = ch.cx - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 70 * dt); e.x = Math.max(140, Math.min(WORLD_W - 140, e.x)); } e.y = e.hold;
+  e.shellCd = (e.shellCd == null ? 4 : e.shellCd) - dt; if (e.shellCd > 0 || !ch) return; e.shellCd = 5; e.shellI = (e.shellI || 0) + 1;
+  const sec = ch.secs[(e.shellI * 7) % ch.n], gy = groundY(sec.x), dm = 110 * (e.tt || 1);
+  G.proj.push({ k: 'beam', x1: e.x, y1: e.y, x2: sec.x, y2: gy, life: .25, friendly: false, dmg: 0 }); boomW(sec.x, gy - 4, 12, 'seismic'); groundBurst(sec.x, 10, 'seismic'); shake(6);
+  for (const b of ch.secs) if (Math.abs(b.x - sec.x) < 46) { dealDamage(b, dm, 'explosive', 'bldg'); spark(b.x, groundY(b.x) + UG_DEPTH * 2, 3); }
+  floatText(sec.x, gy - 18, '⚠ INTERDICTOR SHELL', '#ff8a6a');
+}
+registerInvestment('longgun_i', { label: 'Interdiction', short: 'Penetrators fall on the Long Gun. They are aimed at the barrel itself.', axis: 'proj:longgun', minBand: 1, cap: 3, need: .5,
+  score: () => { const n = lgLongestN(); return n >= LG.I_N && n < LG.B_N ? 1 : (n >= LG.B_N && fearLive('interdictor') > 0 ? 1 : 0); }, alive: () => 0,
+  grant() { const ch = lgLongest(); if (!ch) return; const k = Math.min(6, 2 + Math.floor(ch.n / 20)); for (let i = 0; i < k; i++) { const sec = ch.secs[Math.min(ch.n - 1, Math.floor((i + .5) * ch.n / k))]; spawnBuster(sec.x + (i % 2 ? 16 : -16)); } } });
+registerInvestment('longgun_b', { label: 'The Interdictor', short: 'The Interdictor anchors in the stratosphere above the Long Gun and shells the barrel. Its hull grows with every section.', axis: 'proj:longgun', minBand: 1, cap: 1, need: .5,
+  score: () => lgLongestN() >= LG.B_N ? 2 : 0, alive: () => fearLive('interdictor'),
+  grant() { const ch = lgLongest(); if (ch) fearSpawn('interdictor', ch.cx); } });
 /* ---- ALARM PANEL (right slot, invasion) + FEAR chip (subbar) ---- */
 const FEAR_COL = ['#7cffb0', '#e8d68a', '#ffb454', '#ff7a4a', '#ff4d4d'];
+const PROJ_ANSWER_LINE = { domebreaker: 'Dome Breaker: its rounds hit Aegis domes three times as hard.', longgun_b: 'Interdictor: it shells the Long Gun barrel from the stratosphere.', lurehulk: 'Lure Hulks: decoys that draw your Orbital Gun shots.' };
 function fearSay(f) {
   if (G.phase !== 'invasion' && f.F < .3) return 'The fleet is not in orbit yet. Your build-up is already being measured.';
   if (f.F < .25) return 'The fleet sees little to fear. It has committed nothing.';
@@ -7791,15 +8092,15 @@ function fearHud(force) {
   const show = G.phase === 'invasion' && _apOpen && mode === 'game';
   if (!show) { if (_apEl) _apEl.classList.remove('show'); return; }
   const el = alarmNode(); if (!el.classList.contains('show')) { el.classList.add('show'); _lhcDirty = true; }
-  const sig = Math.round((G._buriedShare || 0) * 100) + '|' + curtainWalls().length + '|' + sbSeabedCount() + '|' + Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
+  const sig = Math.round((G._buriedShare || 0) * 100) + '|' + curtainWalls().length + '|' + sbSeabedCount() + '|' + Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + (f.tP || 0).toFixed(2) + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
   if (force || el._sig !== sig) { el._sig = sig;
     const fe = el.querySelector('.ap-f'); setText(fe, f.F.toFixed(1)); fe.style.color = col; setText(el.querySelector('.ap-band'), f.band ? 'BAND ' + f.band : 'CALM'); setText(el.querySelector('.ap-tr'), f.trend > .05 ? '▲ rising' : f.trend < -.05 ? '▼ falling' : '▬ steady');
     el.querySelector('.ap-needle').style.left = (fearClamp(f.F / 4, 0, 1) * 100).toFixed(1) + '%';
     const fmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n);
     const bar = (nm, v, cap, txt, tip) => '<div class="ap-row" title="' + tip + '"><span class="ap-l">' + nm + '</span><span class="ap-b"><i style="width:' + (fearClamp(v / cap, 0, 1) * 100).toFixed(0) + '%"></i></span><span class="ap-v">' + txt + '</span></div>';
-    setHTML(el.querySelector('.ap-bars'), bar('INDUSTRY', f.tI, FEAR.CAP_I, Math.round(f.gross) + ' IC/s', 'Gross IC income against a baseline of ' + Math.round(FEAR.BASE_I * (G.diff || 1)) + ' IC/s.') + bar('ARMY', f.tA, FEAR.CAP_A, fmt(f.army) + ' IC', 'Value of your fielded units and armed emplacements.') + bar('STRIKES', f.tS, FEAR.CAP_S, f.strikes + ' / 60s', 'Strategic launches in the last minute.') + ((G._buriedShare || 0) > 0 ? bar('BURIED', G._buriedShare, 1, Math.round(G._buriedShare * 100) + '%', 'Share of your industry income that sits underground. Above 30% the fleet sends Burrowers.') : ''));
+    setHTML(el.querySelector('.ap-bars'), bar('INDUSTRY', f.tI, FEAR.CAP_I, Math.round(f.gross) + ' IC/s', 'Gross IC income against a baseline of ' + Math.round(FEAR.BASE_I * (G.diff || 1)) + ' IC/s.') + bar('ARMY', f.tA, FEAR.CAP_A, fmt(f.army) + ' IC', 'Value of your fielded units and armed emplacements.') + bar('STRIKES', f.tS, FEAR.CAP_S, f.strikes + ' / 60s', 'Strategic launches in the last minute.') + bar('PROJECTS', f.tP || 0, 1, (f.tP || 0).toFixed(1), 'Fear from finished megaprojects.') + ((G._buriedShare || 0) > 0 ? bar('BURIED', G._buriedShare, 1, Math.round(G._buriedShare * 100) + '%', 'Share of your industry income that sits underground. Above 30% the fleet sends Burrowers.') : ''));
     f.say = fearSay(f); setText(el.querySelector('.ap-say'), f.say);
-    let rows = ''; for (const r of f.inv) { const d = FLEET_INVEST[r.key], n = d && d.alive ? d.alive() : 0; rows += '<div class="ap-inv"><i style="background:' + (n > 0 ? '#ff7a4a' : '#5a6b7c') + '"></i><span>' + r.label + '</span><em>band ' + r.band + ' · ' + (n > 0 ? (r.key === 'aurabomb' ? 'active' : n + ' alive') : 'spent') + '</em></div>'; }
+    let rows = ''; for (const r of f.inv) { const d = FLEET_INVEST[r.key], n = d && d.alive ? d.alive() : 0; rows += '<div class="ap-inv"><i style="background:' + (n > 0 ? '#ff7a4a' : '#5a6b7c') + '"></i><span>' + r.label + '</span><em>band ' + r.band + ' · ' + (n > 0 ? (r.key === 'aurabomb' ? 'active' : n + ' alive') : 'spent') + '</em></div>'; const pl = PROJ_ANSWER_LINE[r.key]; if (pl) rows += '<div class="ap-none">' + pl + '</div>'; }
     if (f.owed.length && f.F >= 1) { const w = Math.max(0, Math.ceil(FEAR.GAP - (G.time - f.lastGrant))); rows += '<div class="ap-inv ap-next"><i></i><span>Next answer</span><em>' + (w > 0 ? 'in ' + w + ' s' : 'awaiting a target') + '</em></div>'; }
     if (!rows) rows = '<div class="ap-none">None yet. The first answer arrives at band 1.</div>';
     setHTML(el.querySelector('.ap-list'), rows);
@@ -8094,6 +8395,8 @@ function updateGameInner(dt) {
   decayStrikeClaims(dt);   // v4.2 — age down the SPREAD FIRE claim ledger every frame so it tracks real time regardless of tick rate
   tickLaunchers(dt);   /* munitions production + magazine reloads + AUTO fire, every frame (never a once-a-second tick that can skip a ready silo) */   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
   G.advT = (G.advT || 0) + dt; if (G.advT >= 1) { const adt = G.advT; G.advT = 0; if (window.tutAdvTick) window.tutAdvTick(adt); }   // PHASED ONBOARDING — adaptive Advisor + milestone unlock checks ~1/s (no-op unless a tutorial session is active)
+  updateProjects(dt);   /* megaproject ledger */
+  aegisTick(dt);   /* v4.17 AE */
   tickFear(dt);   /* v4.15 F — Fear sampler + investment scheduler, 1 Hz inside */
   G.histT = (G.histT || 0) + dt; if (G.histT >= 2) { G.histT = 0; sampleHist(); }   // AFTER-ACTION GRAPHS — snapshot key stats every ~2 game-seconds into bounded G.hist arrays
   // economy from buildings
@@ -8125,7 +8428,7 @@ function updateGameInner(dt) {
   G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(900, G.mp + mpR * dt); G.res += resR * dt;
   if (G.stats) { if (icR > 0) G.stats.earnedIC += icR * dt; if (mpR > 0) G.stats.earnedMP += mpR * dt; G.stats.peakIC = Math.max(G.stats.peakIC, G.ic); G.stats.peakMP = Math.max(G.stats.peakMP, G.mp); }   // AFTER-ACTION — cumulative gross income + peak banked totals (read only, no gameplay effect)
   G.superN = 0; for (const u of G.units) if (u.key === 'superhuman') G.superN++;   // Superhuman Cadres carry a standing upkeep — near-immortal flying laser demigods have lasting societal & political implications
-  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen()));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
+  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen() + (G.projCap || 0)));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
   let stabRegen = G.stab < G.stabCap ? Math.min(0.5, (G.stabCap - G.stab) * 0.05) : Math.max(-1, (G.stabCap - G.stab) * 0.1);   // stability GAIN is slow & LIMITED — it only trends toward the cap; anything above the cap (e.g. a boss-kill bonus, or the reserve below) drifts back down; a cap DROP pulls stability toward the new, lower ceiling at this same gentle pace — never an instant hit
   G.stab = Math.max(0, Math.min(100, G.stab + stabRegen * dt));
   // STABILITY RESERVE — Comms Towers / Propaganda Bureaus / Radar quietly bank a small reserve (capped hard at 100 total,
@@ -10509,8 +10812,141 @@ function updCivil(dt) {
     if (G.stats) { G.stats.revived = (G.stats.revived || 0) + 1; G.stats.spentIC += 60; } const dx = tc.x + td.dx; floatText(dx, groundY(dx) - 30, 'DISTRICT RESTORED', '#7cffb0'); for (let i = 0; i < 6; i++) G.parts.push({ k: 'spark', x: dx + (i - 3) * 4, y: groundY(dx) - 4, vx: (i - 3) * 8, vy: -40, life: .5 });
   }
 }
+/* ===== v4.17 OG - THE ORBITAL GUN, a monument =====================================================================
+   A 96x130 surface railgun. The barrel slews toward the LARGEST ship in reach (size s first, then hull), must hold the aim for
+   CHARGE seconds, then fires one hypervelocity slug (a hitscan with a zooming streak) and cools down for CD seconds. Damage 1400t.
+   Aura bonuses: a Mass-Driver Railway segment within AUX_R gives x1.5 damage and slew; a Power Plant or Superconductor Facility within
+   AUX_R cuts the cooldown by 20%. The fleet's answer is the Lure Hulk (see the registration at the end of this block). Sprites are baked
+   once (base, barrel, coil glow, hub, muzzle glow) and stamped; no live shadowBlur, no per-frame gradients. */
+let _ogB = null;
+const OG = { RANGE: 2800, SLEW: 14 * Math.PI / 180, CHARGE: 1.5, CD: 20, DMG: 1400, L: 164, PIV: 54, TOL: .03, V: 24000, GRID_CUT: .8, MD_MUL: 1.5, AUX_R: 600, STREAK: .9, REST: -1.3, _k: null };
+function ogGuns() { const a = []; for (const b of G.buildings) if (b.key === 'siegegun' && b.done !== false && !b.captured && b.hp > 0) a.push(b); return a; }
+function ogCount() { let n = 0; for (const b of G.buildings) if (b.key === 'siegegun' && b.done !== false && !b.captured && b.hp > 0) n++; return n; }
+function ogAux(b) { if ((b._ogAuxT || 0) > G.time) return; b._ogAuxT = G.time + 1; let md = false, gr = false; const oth = []; for (const o of G.buildings) { if (o === b || o.done === false || o.captured || o.hp <= 0) continue; if (o.key === 'siegegun') oth.push(o); if (Math.abs(o.x - b.x) > OG.AUX_R) continue; if (o.key === 'massrail') md = true; else if (o.key === 'powerplant' || o.key === 'superconductor') gr = true; } b._ogMd = md; b._ogGr = gr; b._ogOthers = oth; }
+function ogPick(b, py, rng) {   /* the largest ship in reach: size first (big = s >= 5 always beats small), then hull, then the nearer one */
+  const oth = []; if (b._ogOthers) for (const o of b._ogOthers) if (o._ogT && o._ogT.hp > 0) oth.push(o._ogT);   /* a target another gun has locked is left to it */
+  let best = null, bb = -1, bs = -1, bh = -1, bd = 1e18; const r2 = rng * rng;
+  for (const e of G.enemies) {
+    if (e.hp <= 0 || e.reentry || e.pod || e.sub || e.carried) continue;
+    const dx = e.x - b.x, dy = e.y - py, d2 = dx * dx + dy * dy; if (d2 > r2) continue; if (oth.length && oth.indexOf(e) >= 0) continue;
+    const s = e.s || 0, big = s >= 5 ? 1 : 0;
+    if (big > bb || (big === bb && (s > bs || (s === bs && (e.hp > bh || (e.hp === bh && d2 < bd)))))) { best = e; bb = big; bs = s; bh = e.hp; bd = d2; }
+  }
+  return best;
+}
+function ogGlow(b) { if (!b || b.ogAng == null || !b._ogT) return 0; return Math.max(0, Math.min(1, b.ogOn / OG.CHARGE, 1 - b.ogCd / OG.CHARGE)); }
+function ogTick(b, dt) {
+  const gy = bldBaseY(b), py = gy - OG.PIV;
+  if (b.ogAng == null) { b.ogAng = OG.REST; b.ogOn = 0; b.ogCd = 0; b._ogPickT = 0; b._ogRT = 0; }
+  ogAux(b); if ((b._ogRT -= dt) <= 0) { b._ogRT = .25; b._ogRb = radarBoost(b.x); b._ogRf = empMul(b.x, 'bld') * auraAt(b.x, 'rof'); }   /* range and fire-rate auras are re-read four times a second */
+  if (b._ogHit) { const h = b._ogHit; h.w -= dt; if (h.w <= 0) { b._ogHit = null; ogImpact(b, h); } }
+  const emp = b._empUntil > G.time; b.ogCd = Math.max(0, b.ogCd - dt * b._ogRf);
+  const rng = OG.RANGE * b._ogRb * (emp ? .5 : 1); let t = b._ogT;
+  if (t && (t.hp <= 0 || t.reentry || (t.x - b.x) ** 2 + (t.y - py) ** 2 > rng * rng)) { t = null; b.ogOn = 0; }
+  b._ogPickT -= dt;
+  if (!t || (b._ogPickT <= 0 && b.ogOn < .3)) { b._ogPickT = .3; const n = ogPick(b, py, rng); if (n !== t) { t = n; b.ogOn = 0; } }
+  b._ogT = t; if (!t) { b.ogOn = 0; return; }
+  const dx = t.x - b.x, dy = t.y - py; let a = Math.atan2(dy, dx);
+  if (a > 0) a = dx >= 0 ? Math.min(a, .12) : Math.max(a - 6.2832, -Math.PI - .12);   /* the barrel only works the sky side of the horizon */
+  const sp = OG.SLEW * (b._ogMd ? OG.MD_MUL : 1) * (emp ? .5 : 1) * dt, d = a - b.ogAng;
+  if (Math.abs(d) <= sp) b.ogAng = a; else b.ogAng += (d > 0 ? sp : -sp);
+  b.ogOn = Math.abs(a - b.ogAng) < OG.TOL ? b.ogOn + dt : 0;
+  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) ogFire(b, t, gy, py);
+}
+function ogFire(b, t, gy, py) {
+  const ang = b.ogAng, mx = b.x + Math.cos(ang) * OG.L, my = py + Math.sin(ang) * OG.L, tNow = G.diff * (1 + (G.invTime || 0) / 70);
+  const dmg = OG.DMG * tNow * (1 + G.mult.dmg) * (b._ogMd ? OG.MD_MUL : 1), dist = Math.hypot(t.x - mx, t.y - my);
+  b.ogCd = OG.CD * (b._ogGr ? OG.GRID_CUT : 1); b.ogOn = 0; b.ogKick = G.time; b.ogShots = (b.ogShots || 0) + 1;
+  fsFire('siegegun', mx, my);
+  b._ogHit = { t, dmg, mx, my, x: t.x, y: t.y, w: Math.min(.14, dist / OG.V) };
+  G.proj.push({ k: 'particlebeam', og: 1, x1: mx, y1: my, x2: t.x, y2: t.y, life: OG.STREAK, max: OG.STREAK, friendly: true, dmg: 0 });
+  /* muzzle blast: a huge boom, a ground dust ring, a shockwave, a heavy report */
+  boom(mx, my, 24);
+  G.parts.push({ k: 'ring', x: mx, y: my, r: 10, max: 300, life: .5 });
+  for (let i = -6; i <= 6; i++) { const gx = b.x + i * 15; G.parts.push({ k: 'smoke', x: gx, y: groundY(gx) - 3, vx: i * 34, vy: -8 - (i & 1) * 5, r: 8 + (6 - Math.abs(i)) * 1.1, life: 1.8, col: '#8a7a66' }); }
+  for (let i = 0; i < 5; i++) G.parts.push({ k: 'smoke', x: mx + Math.cos(ang) * i * 16, y: my + Math.sin(ang) * i * 16, vx: Math.cos(ang) * 40, vy: -10, r: 5 + i, life: 1.2, col: '#9aa4ae' });
+  try { SFX.play('heavy', b.x, my, 1); SFX.play('nuke', b.x, my, .55); } catch (e) {}
+  shake(11);
+}
+function ogImpact(b, h) {
+  const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
+  t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
+  if (t.hp > 0) { boom(t.x, t.y, 20); spark(t.x, t.y, 8); }
+  G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
+}
+function ogBake() {
+  if (OG._k) return OG._k;
+  const mk = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
+  const vg = (x, y0, y1, a, b) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  const hg = (x, x0, x1, a, m, b) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, a); g.addColorStop(.45, m); g.addColorStop(1, b); return g; };
+  /* BASE: buried skirt, plinth with hazard band, armoured body, capacitor towers, turret drum and saddle. Origin = ground centre. */
+  const B = mk(150, 118), x = B.getContext('2d'); x.translate(75, 92);
+  x.fillStyle = vg(x, 0, 24, '#2b343e', '#0f1419'); x.fillRect(-56, 0, 112, 24); x.fillStyle = '#566374'; x.fillRect(-58, -2, 116, 4);
+  x.fillStyle = vg(x, -18, 0, '#506074', '#28313d'); x.beginPath(); x.moveTo(-53, 0); x.lineTo(53, 0); x.lineTo(46, -18); x.lineTo(-46, -18); x.closePath(); x.fill();
+  x.save(); x.beginPath(); x.rect(-51, -9, 102, 6); x.clip(); x.fillStyle = '#c9a227'; x.fillRect(-51, -9, 102, 6); x.fillStyle = '#15181c'; for (let i = -66; i < 60; i += 12) { x.beginPath(); x.moveTo(i, -3); x.lineTo(i + 6, -3); x.lineTo(i + 12, -9); x.lineTo(i + 6, -9); x.closePath(); x.fill(); } x.restore();
+  x.fillStyle = vg(x, -46, -18, '#5d6f85', '#2e3946'); x.beginPath(); x.moveTo(-46, -18); x.lineTo(46, -18); x.lineTo(38, -46); x.lineTo(-38, -46); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(8,14,22,.55)'; x.lineWidth = 1; for (let i = -3; i <= 3; i++) { x.beginPath(); x.moveTo(i * 12, -18); x.lineTo(i * 9.4, -46); x.stroke(); } x.beginPath(); x.moveTo(-42, -32); x.lineTo(42, -32); x.stroke();
+  x.fillStyle = 'rgba(200,214,228,.45)'; for (let i = -3; i <= 3; i++) for (let j = 0; j < 2; j++) x.fillRect(i * 11.5 - 5.5, -22 - j * 13, 1.6, 1.6);
+  x.fillStyle = '#0c1016'; x.fillRect(-4, -17, 9, 15); x.fillStyle = '#f0b060'; x.fillRect(-1, -14, 3, 1.4);   /* a person-sized service door */
+  x.fillStyle = '#e8c070'; for (let i = 0; i < 6; i++) x.fillRect(-35 + i * 4, -38, 2, 2);   /* lit windows along the upper deck */
+  x.fillStyle = '#e8c070'; for (let i = 0; i < 6; i++) x.fillRect(13 + i * 4, -38, 2, 2);
+  for (const sg of [-1, 1]) {   /* capacitor towers */
+    const cx = sg * 44; x.fillStyle = hg(x, cx - 7, cx + 7, '#6a7c92', '#46576c', '#1f2935'); x.fillRect(cx - 7, -58, 14, 42);
+    x.fillStyle = '#2f7da0'; for (let k = 0; k < 5; k++) x.fillRect(cx - 7, -54 + k * 8, 14, 2); x.fillStyle = '#7a8da3'; x.fillRect(cx - 8, -60, 16, 4);
+    x.fillStyle = '#ff5a48'; x.fillRect(cx - 1, -64, 2, 4);
+  }
+  x.strokeStyle = '#2b3744'; x.lineWidth = 3; for (const sg of [-1, 1]) { x.beginPath(); x.moveTo(sg * 38, -50); x.lineTo(sg * 26, -52); x.stroke(); }
+  x.fillStyle = vg(x, -52, -44, '#71849c', '#33404f'); x.fillRect(-34, -52, 68, 8); x.strokeStyle = 'rgba(8,14,22,.6)'; for (let i = -30; i <= 30; i += 10) { x.beginPath(); x.moveTo(i, -52); x.lineTo(i, -44); x.stroke(); }
+  x.fillStyle = vg(x, -68, -50, '#7d90a8', '#2c3745'); x.beginPath(); x.moveTo(-30, -50); x.lineTo(30, -50); x.lineTo(22, -68); x.lineTo(-22, -68); x.closePath(); x.fill();
+  x.fillStyle = '#a8b8cc'; x.fillRect(-22, -69, 44, 2);
+  /* BARREL: points +x from the pivot; breech, recoil tubes, tapered tube, joint bands, four coil sleeves, slotted muzzle brake */
+  const R = mk(236, 80), r = R.getContext('2d'); r.translate(56, 40);
+  r.fillStyle = vg(r, -26, -20, '#a9bacd', '#4a5868'); r.fillRect(0, -26, 118, 6); r.fillStyle = vg(r, 20, 26, '#a9bacd', '#4a5868'); r.fillRect(0, 20, 118, 6);
+  r.fillStyle = vg(r, -22, 22, '#74869b', '#202a36'); r.fillRect(-50, -22, 64, 44); r.fillStyle = '#141b23'; r.fillRect(-50, -22, 6, 44); r.fillStyle = 'rgba(8,14,22,.5)'; for (let i = -38; i < 12; i += 8) r.fillRect(i, -22, 1.4, 44);
+  r.fillStyle = vg(r, -15, 15, '#8396ac', '#1b242e'); r.beginPath(); r.moveTo(12, -15); r.lineTo(152, -11); r.lineTo(152, 11); r.lineTo(12, 15); r.closePath(); r.fill();
+  for (let i = 0; i < 5; i++) { const xx = 12 + i * 31, hh = 18 - i * 1.2; r.fillStyle = vg(r, -hh, hh, '#98aabf', '#2a3441'); r.fillRect(xx, -hh, 5, hh * 2); }
+  for (let k = 0; k < 4; k++) { const x0 = 28 + k * 31, hf = 21 - k * 1.6; r.fillStyle = vg(r, -hf, hf, '#3a5a78', '#121c27'); r.fillRect(x0, -hf, 20, hf * 2); r.fillStyle = '#6a94bb'; for (let xx = x0 + 2; xx < x0 + 19; xx += 4) r.fillRect(xx, -hf, 1.5, hf * 2); r.fillStyle = '#0c141c'; r.fillRect(x0, -hf, 20, 2); r.fillRect(x0, hf - 2, 20, 2); }
+  r.fillStyle = vg(r, -17, 17, '#8ea0b4', '#232d38'); r.fillRect(150, -17, 20, 34); r.fillStyle = '#080c10'; for (let i = 0; i < 3; i++) r.fillRect(154 + i * 5, -11, 2.4, 22);
+  r.fillStyle = '#b8c8da'; r.fillRect(168, -17, 3, 34);
+  /* COIL GLOW: the same silhouette lit, additive; baked once with a soft halo */
+  const Gk = mk(236, 80), g = Gk.getContext('2d'); g.translate(56, 40); g.shadowColor = 'rgba(120,225,255,1)'; g.shadowBlur = 7;
+  g.fillStyle = 'rgba(140,235,255,.95)'; for (let k = 0; k < 4; k++) { const x0 = 28 + k * 31, hf = 21 - k * 1.6; for (let xx = x0 + 2; xx < x0 + 19; xx += 4) g.fillRect(xx, -hf, 1.5, hf * 2); }
+  for (let i = 0; i < 3; i++) g.fillRect(154 + i * 5, -11, 2.4, 22);
+  g.fillStyle = 'rgba(120,220,255,.55)'; g.fillRect(12, -13, 140, 2); g.fillRect(12, 11, 140, 2); g.fillRect(-46, -3, 58, 6);
+  /* HUB: the trunnion cap that sits over the pivot */
+  const Hk = mk(52, 52), h = Hk.getContext('2d'); h.translate(26, 26); const hr = h.createRadialGradient(-5, -6, 2, 0, 0, 22); hr.addColorStop(0, '#9fb2c8'); hr.addColorStop(.6, '#4a5a6e'); hr.addColorStop(1, '#1b232d');
+  h.fillStyle = hr; h.beginPath(); h.arc(0, 0, 22, 0, 6.2832); h.fill(); h.strokeStyle = '#0d131a'; h.lineWidth = 2; h.stroke(); h.fillStyle = '#c4d2e2'; for (let i = 0; i < 8; i++) { const aa = i * .7854; h.fillRect(Math.cos(aa) * 15 - 1.2, Math.sin(aa) * 15 - 1.2, 2.4, 2.4); }
+  h.fillStyle = '#10171f'; h.beginPath(); h.arc(0, 0, 7, 0, 6.2832); h.fill();
+  const Mk = mk(64, 64), m = Mk.getContext('2d'), mg = m.createRadialGradient(32, 32, 0, 32, 32, 32); mg.addColorStop(0, 'rgba(255,255,255,1)'); mg.addColorStop(.25, 'rgba(180,240,255,.8)'); mg.addColorStop(.6, 'rgba(90,190,255,.28)'); mg.addColorStop(1, 'rgba(60,150,255,0)'); m.fillStyle = mg; m.fillRect(0, 0, 64, 64);
+  return (OG._k = { base: B, barrel: R, glow: Gk, hub: Hk, mg: Mk });
+}
+function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the live gun, the build ghost and the construction site */
+  const K = ogBake(), ang = b && b.ogAng != null ? b.ogAng : OG.REST, lvl = b ? ogGlow(b) : 0;
+  c.drawImage(K.base, -75, -92);
+  let kick = 0; if (b && b.ogKick != null) { const u = (G.time - b.ogKick) / .9; if (u >= 0 && u < 1) kick = 18 * (1 - u) * (1 - u); }
+  c.save(); c.translate(0, -OG.PIV); c.rotate(ang); if (Math.cos(ang) < 0) c.scale(1, -1);
+  c.drawImage(K.barrel, -56 - kick, -40);
+  if (lvl > .01) { c.globalCompositeOperation = GCO_ADD; c.globalAlpha = Math.min(1, lvl * PHA); c.drawImage(K.glow, -56 - kick, -40); const ms = 40 + 70 * lvl; c.globalAlpha = Math.min(1, lvl * .9 * PHA); c.drawImage(K.mg, OG.L + 4 - kick - ms / 2, -ms / 2, ms, ms); }
+  c.restore();
+  c.drawImage(K.hub, -26, -OG.PIV - 26);
+  if (b && lvl > .05 && b._ogT && b._ogT.hp > 0) { const t = b._ogT; c.save(); c.globalAlpha = .3 * lvl * PHA; c.strokeStyle = '#ff7a5a'; c.lineWidth = 1; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(Math.cos(ang) * OG.L, -OG.PIV + Math.sin(ang) * OG.L); c.lineTo(t.x - b.x, t.y - bldBaseY(b)); c.stroke(); c.setLineDash([]); c.restore(); }
+}
+function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to target in about a tenth of a second, the line and a thin afterimage fade out */
+  const k = (typeof photoMode !== 'undefined' && photoMode) ? .35 : 1, a0 = Math.max(0, p.life / p.max), a = a0 * a0 * k, x1 = sx(p.x1), x2 = sx(p.x2), age = p.max - p.life, hp = Math.min(1, age / .1), hx = x1 + (x2 - x1) * hp, hy = p.y1 + (p.y2 - p.y1) * hp;
+  c.save(); c.globalCompositeOperation = GCO_ADD; c.lineCap = 'round';
+  c.globalAlpha = a0 * .3 * k; c.strokeStyle = '#8fdcff'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(x2, p.y2); c.stroke();
+  c.globalAlpha = a * .3; c.lineWidth = 18; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a * .55; c.strokeStyle = '#c4ecff'; c.lineWidth = 7; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.restore();
+  glow(x1, p.y1, 60, 'rgba(190,236,255,1)', a0 * k * .8); glow(hx, hy, 34, 'rgba(225,246,255,1)', a0 * k); if (hp >= 1) glow(x2, p.y2, 90, 'rgba(255,236,200,1)', a * .8);
+}
+registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys that waste your Orbital Guns\' shots. A pair of cheap hollow hulls drifts at stratosphere height and looks huge to the guns.', axis: 'og', minBand: 1, cap: 3, need: .5,
+  score: () => ogCount() >= 2 ? 1 : 0, alive: () => fearLive('lurehulk'),
+  grant() { const gs = ogGuns(); let sx0 = 0; for (const g of gs) sx0 += g.x; const cx = gs.length ? sx0 / gs.length : fearRandX(); for (let i = 0; i < 2; i++) { const e = fearSpawn('lurehulk', fearClamp(cx + (i ? 1 : -1) * (420 + 160 * i), 200, WORLD_W - 200)); if (e) e._dr = i ? 1 : -1; } } });
 function updBuildings(dt) {
   updCivil(dt);
+  longGunTick(dt);
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -10534,6 +10970,7 @@ function updBuildings(dt) {
       if (!active) b.charge = Math.min(b.d.charge, b.charge + 12 * dt);   // idle recharge — no lock, no deflection needed right now
       continue;
     }
+    if (b.key === 'siegegun') { ogTick(b, dt); continue; }   /* v4.17 OG - the Orbital Gun has its own slow-slew fire branch */
     if (b.d.ami) {   // ANTI-MISSILE INTERCEPTOR — finite magazine of HOMING interceptors vs incoming orbital ordnance; ceil 0 reaches clear into space
       if (b.ammo == null) b.ammo = b.d.ammo;   // init the magazine on first tick
       if (b.ammo < b.d.ammo) { b.rearm = (b.rearm || 0) + dt; if (b.rearm >= AMI_REARM) { b.rearm -= AMI_REARM; b.ammo = Math.min(b.d.ammo, b.ammo + 1); } }   // slow auto-rearm: one interceptor back every AMI_REARM in-game seconds
@@ -10962,7 +11399,7 @@ function updEnemies(dt) {
         } else { const ax = e.air ? 46 : e.ground ? 30 : 16, _ox = e.x; e.vx += Math.sign(tgt.x - e.x) * ax * dt; e.vx *= Math.pow(e.air ? .94 : .97, dt * DK); e.x += e.vx * dt * (e._pinT > G.time ? LN.PIN_SLOW : 1); e.x = Math.max(20, Math.min(WORLD_W - 20, e.x)); if (e.ground) curtainClamp(e, _ox); }
       }
       if (e.ground && !e.sub) e.y = landY(e.x) - e.s;   // landed enemy armor rides the terrain (or the sea surface, amphibious)
-      const ly = leadTime(e.weapon, e.x, e.y, tgt); e.aim = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.cd -= dt * (e.empUntil > G.time ? .35 : 1) * (e._pinT > G.time ? LN.PIN_SLOW : 1); const inFireRange = e.range == null || (tgt.x - e.x) ** 2 + (tgt.y - e.y) ** 2 <= e.range * e.range; if (e.cd <= 0 && inFireRange) { e.cd = jitterCd(e.rate || 1.6); fire(e.x, e.y, e.weapon, tgt.x + (tgt.vx || 0) * ly, tgt.y, false, e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); if (e.ground && KICK_W[e.weapon]) e.kickT = G.time; if (e.ammo != null) e.ammo--; }   // most enemies acquire the nearest friendly anywhere (they close range first); range-CLAMPED units (the bombarder's orbital sats) HOLD FIRE unless the target is within their local reach — no more whole-map sniping. whistlers burn through their antimatter-round pool, then dive (see the whistler block above)
+      const ly = leadTime(e.weapon, e.x, e.y, tgt); e.aim = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.cd -= dt * (e.empUntil > G.time ? .35 : 1) * (e._pinT > G.time ? LN.PIN_SLOW : 1); const inFireRange = e.range == null || (tgt.x - e.x) ** 2 + (tgt.y - e.y) ** 2 <= e.range * e.range; if (e.cd <= 0 && inFireRange) { e.cd = jitterCd(e.rate || 1.6); { const _dp0 = G.proj.length; fire(e.x, e.y, e.weapon, tgt.x + (tgt.vx || 0) * ly, tgt.y, false, e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); if (e.fkind === 'domebreaker') for (let _di = _dp0; _di < G.proj.length; _di++) G.proj[_di].dbk = true; } if (e.ground && KICK_W[e.weapon]) e.kickT = G.time; if (e.ammo != null) e.ammo--; }   // most enemies acquire the nearest friendly anywhere (they close range first); range-CLAMPED units (the bombarder's orbital sats) HOLD FIRE unless the target is within their local reach — no more whole-map sniping. whistlers burn through their antimatter-round pool, then dive (see the whistler block above)
       if (e.weapon2) {   // SECONDARY WEAPON — bosses fight with more than one gun, on an independent cooldown, so they can't be trivially kited or hard-tanked by a single target type. wpn2Air restricts it to a STRICT air/space target list (no ground fallback) — e.g. the leviathan's AA gun.
         const tgt2 = e.wpn2Air ? near(e.x, e.y, _airOnlyList, e.wpn2Range || 1e9) : tgt;
         if (tgt2) { const ly2 = leadTime(e.weapon2, e.x, e.y, tgt2); e.wCd2 = (e.wCd2 == null ? Math.random() * (e.rate2 || 1) : e.wCd2) - dt; if (e.wCd2 <= 0) { e.wCd2 = jitterCd(e.rate2 || 1.2); fire(e.x, e.y, e.weapon2, tgt2.x + (tgt2.vx || 0) * ly2, tgt2.y, false, e.dmg2 != null ? e.dmg2 : e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); } }
@@ -11010,10 +11447,56 @@ function updSwarmSupport(dt) {
     } else u.regrowing = false;
   }
 }
+/* ===== v4.17 AE — THE AEGIS OF EARTH: Aegis Pylons within 600 px of each other form a STRETCH; a stretch of 2+ raises one shared dome over [first pylon - 300, last pylon + 300]. Dome HP = 1,500 x pylons, recharging 4%/s of max after 5 s unhit; at 0 it drops until it regrows to 25%. Records persist on G._aegis and carry their HP fraction across rebuilds. ===== */
+const AEGIS = { GAP: 600, PAD: 300, HP: 1500, REGEN: .04, QUIET: 5, REBOOT: .25, DBK_MUL: 3, NORM: 12000 };
+const AG_PYL = [];
+function aegisRecs() { const g = G._aegis; if (g) return g; return G._aegis = { recs: [], str: [], key: -1, cnt: -1, maxN: 0, rl: [] }; }
+function aegisRebuild() {   /* pylons -> stretches; each stretch inherits the HP fraction of the old records it shares pylons with */
+  const A = aegisRecs(), L = AG_PYL.slice().sort((a, b) => a.x - b.x), out = [], old = A.recs;
+  let cur = null;
+  for (const b of L) { if (cur && b.x - cur.last.x <= AEGIS.GAP) { cur.p.push(b); cur.last = b; } else { cur = { p: [b], last: b }; out.push(cur); } }
+  const recs = [];
+  for (const st of out) {
+    const n = st.p.length; if (n < 2) continue;
+    const x0 = st.p[0].x - AEGIS.PAD, x1 = st.last.x + AEGIS.PAD, cx = (x0 + x1) / 2, a = (x1 - x0) / 2, gy = groundY(cx), set = new Set(st.p);
+    let same = null; for (const r of old) if (r.set.size === set.size) { let all = true; for (const pb of r.set) if (!set.has(pb)) { all = false; break; } if (all) { same = r; break; } }
+    if (same) { same.gy = gy; recs.push(same); continue; }   /* unchanged stretch keeps its record (HP, ripples) */
+    const H = Math.max(160, Math.min(a * .9, gy - MESO_Y())), max = AEGIS.HP * n;
+    let oh = 0, om = 0, down = false, lh = -1e9, any = false; for (const r of old) { let sh = false; for (const pb of r.set) if (set.has(pb)) { sh = true; break; } if (sh) { oh += r.shieldHp; om += r.max; any = true; if (r.down) down = true; if (r.lastHit > lh) lh = r.lastHit; } }
+    const frac = any ? Math.min(1, oh / om) : 1;
+    recs.push({ x: cx, x0, x1, a, H, gy, n, max, shieldHp: frac * max, down: any ? (down && frac < AEGIS.REBOOT) : false, lastHit: any ? lh : -1e9, prev: frac * max, set, shieldHits: [] });
+  }
+  A.recs = recs; A.str = recs; let mx = 0; for (const st of out) if (st.p.length > mx) mx = st.p.length; A.maxN = mx;
+}
+function aegisSync() {   /* the pylon list is rebuilt once per tick inside shieldBlocks; make the stretches follow it */
+  const A = aegisRecs(); if (A.key !== AG_PYL.stamp) { aegisRebuild(); A.key = AG_PYL.stamp; }
+}
+function aegisPylonScan() { AG_PYL.length = 0; for (const b of G.buildings) if (b.key === 'aegispylon' && b.done !== false && !b.captured && b.hp > 0) AG_PYL.push(b); AG_PYL.f = G.frameCount; AG_PYL.b = G.buildings; AG_PYL.bn = G.buildings.length; AG_PYL.stamp = (AG_PYL.stamp || 0) + 1; }
+function aegisFresh() { if (AG_PYL.b !== G.buildings || AG_PYL.bn !== G.buildings.length || AG_PYL.f !== G.frameCount) aegisPylonScan(); }
+function aegisStretchMax() { if (!G || !G.buildings) return 0; aegisFresh(); aegisSync(); return aegisRecs().maxN || 0; }
+function aegisTotalMax() { if (!G || !G.buildings) return 0; aegisStretchMax(); let t = 0; for (const r of aegisRecs().str) t += r.max; return t; }
+function aegisBestX() { aegisStretchMax(); let b = null; for (const r of aegisRecs().str) if (!b || r.max > b.max) b = r; return b ? b.x : null; }
+function aegisAt(x, y) { const A = G._aegis; if (!A) return null; for (const r of A.str) { if (r.down || r.shieldHp <= 0 || x < r.x0 || x > r.x1 || y > r.gy + 24) continue; const dx = (x - r.x) / r.a, dy = (r.gy - y) / r.H; if (dx * dx + dy * dy < 1) return r; } return null; }
+function aegisDbkHit(p) {   /* a Dome Breaker round passes through the dome once, hitting its HP x3 */
+  const r = aegisAt(p.x, p.y); if (!r) return; p.dbkHit = 1; r.shieldHp -= ((p.dmg || 0) + 30) * AEGIS.DBK_MUL; spark(p.x, p.y, 3); r.shieldHits.push({ ang: Math.atan2(p.y - r.gy, p.x - r.x), t: 0 });
+}
+function aegisTick(dt) {
+  aegisStretchMax(); const A = G._aegis; if (!A || !A.str.length) return; const now = G.time;
+  for (const r of A.str) {
+    if (r.shieldHp < r.prev - .01) r.lastHit = now;
+    if (r.shieldHp <= 0) { r.shieldHp = 0; r.down = true; }
+    if (now - r.lastHit >= AEGIS.QUIET && r.shieldHp < r.max) r.shieldHp = Math.min(r.max, r.shieldHp + AEGIS.REGEN * r.max * dt);
+    if (r.down && r.shieldHp >= AEGIS.REBOOT * r.max) r.down = false;
+    r.prev = r.shieldHp;
+    const h = r.shieldHits; if (h.length) { for (const q of h) q.t += dt; let w = 0; for (let i = 0; i < h.length; i++) { const q = h[i]; if (q.t >= .6) continue; if (!q.ok) { while (A.rl.length && now - A.rl[0] > 1) A.rl.shift(); if (A.rl.length >= 3) continue; q.ok = 1; A.rl.push(now); } h[w++] = q; } h.length = Math.min(w, 3); }   /* ripples coalesce: at most 3 new ones a second across all domes */
+  }
+}
+registerSectionCounter('aegispylon', () => aegisStretchMax());
 const SG_LIST = [], BR_LIST = []; let _sgKey = null, _brKey = null;
-function shieldBlocks(x, y) {   // is this point inside a friendly DEFLECTOR DOME? — now a FULL bubble around a live Shield Generator, so it also reaches BELOW the surface and covers ships / the water, not just the air above
+function shieldBlocks(x, y, dbk) {   // is this point inside a friendly DEFLECTOR DOME? — now a FULL bubble around a live Shield Generator, so it also reaches BELOW the surface and covers ships / the water, not just the air above
   if (_sgKey !== G.buildings || SG_LIST.f !== G.frameCount || SG_LIST.n !== G.buildings.length) { SG_LIST.length = 0; for (const b of G.buildings) if (b.key === 'shieldgen') SG_LIST.push(b); _sgKey = G.buildings; SG_LIST.f = G.frameCount; SG_LIST.n = G.buildings.length; }   /* v4.5 P — candidate list rebuilt once per tick instead of scanning every building per projectile */
   for (const b of SG_LIST) { if (b.done === false || b.captured || (b.shieldHp || 0) <= 0) continue; const base = groundY(b.x), r = b.d.shieldR; if ((x - b.x) ** 2 + (y - base) ** 2 < r * r) return b; }
+  aegisFresh(); aegisSync(); if (!dbk) { const ar = aegisAt(x, y); if (ar) return ar; }   /* Aegis stretch domes; Dome Breaker rounds pass (see aegisDbkHit) */
   return null;
 }
 function updProj(dt) {
@@ -11047,7 +11530,7 @@ function updProj(dt) {
       p.fade = over > 0 ? 1 - over / CEIL_FADE_PX : 1;
       if (over > 0) { p.puffT = (p.puffT || 0) - dt; if (p.puffT <= 0) { p.puffT = .2; smoke(p.x, p.y, 1); } }
     }
-    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { const sh = shieldBlocks(p.x, p.y); if (sh) { sh.shieldHp -= (p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
+    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { if (p.dbk && !p.dbkHit) aegisDbkHit(p); const sh = shieldBlocks(p.x, p.y, p.dbk); if (sh) { sh.shieldHp -= (p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const fld = enemyField(p.x, p.y); if (fld) { fld.fieldHp -= ((p.dmg || 10) + (p.big ? 30 : 12)) * (p.br ? LN.BREACH_MUL : 1); spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 7, life: .12 }); (fld.fieldHits || (fld.fieldHits = [])).push({ ang: Math.atan2(p.y - fld.y, p.x - fld.x), t: 0 }); p.life = 0; continue; } }   // ENEMY DEFLECTOR FIELD scrubs YOUR incoming rounds (incl. the AoE that bypasses armour) until it's battered down; beams & strategic strikes punch straight through it
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const dm = enemyDome({ x: p.x, y: p.y }); if (dm) { const bm = p.br ? LN.BREACH_MUL : 1, room = Math.max(0, (dm.frameCap != null ? dm.frameCap : 1e9) - (dm.frameAbs || 0)) * bm, applied = Math.min(((p.dmg || 10) + (p.big ? 30 : 12)) * bm, room); dm.hp -= applied; dm.frameAbs = (dm.frameAbs || 0) + applied / bm; spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 8, life: .13 }); (dm.shieldHits || (dm.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(dm.x), p.x - dm.x), t: 0 }); p.life = 0; continue; } }   // BEACHHEAD SHIELD DOME — mirrors the field check above: catches YOUR incoming round IN FLIGHT (missiles, plasma, MIRV submunitions — everything that would've silently splashed via areaDamage/splashDamage, completely bypassing the dome) before it can detonate. Same per-frame DPS cap as the hurt()-side soak below; beams & strategic strikes punch straight through it, matching the field
     if ((p.k === 'tracer' || p.k === 'rotary' || p.k === 'shell') && p.y < STRATO_Y()) p.vy += 140 * dt;   /* B1 BULLET DROP — autocannon/flak/shell rounds that stray above the stratosphere line get pulled back down by gravity, so a fighter's gun can't plink targets sailing into orbit; keyed strictly on kind so missiles/beams/rods (guided, unaffected by gunfire ballistics here) never see this */
@@ -11486,14 +11969,15 @@ function renderGame() {
       c.strokeStyle = 'rgba(140,116,80,.7)'; c.lineWidth = 2; c.beginPath(); for (let x = A.x; x <= B.x; x += 8) { const yy = groundY(x) + UG_DEPTH - 4; (x === A.x) ? c.moveTo(sx(x), yy) : c.lineTo(sx(x), yy); } c.stroke();
       c.strokeStyle = 'rgba(90,75,55,.55)'; c.lineWidth = 1; for (let x = A.x; x <= B.x; x += 13) { const yy = groundY(x) + UG_DEPTH - 4; c.beginPath(); c.moveTo(sx(x), yy - 3); c.lineTo(sx(x), yy + 3); c.stroke(); } }
   }
+  drawLongGun(c, sx, PX);   /* v4.17 LG */
   // construction sites
   for (const s of G.sites) { const px = sx(s.x); if (px < -40 - PX || px > W + 40 + PX) continue; const oy = s.ug ? UG_DEPTH * (s.ugLvl || 1) : 0, gy = (s.d.needWater ? seaLevelY(s.x) : groundY(s.x)) + oy; /* naval sites build at the water SURFACE, not the seabed */ if (s.ug) { c.strokeStyle = 'rgba(60,48,32,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(px, groundY(s.x)); c.lineTo(px, gy - s.d.h * .4); c.stroke(); } c.globalAlpha = .4; c.save(); c.translate(px, gy); (BART[s.key] || BART.factory)(c, s.d.w, s.d.h); c.restore(); c.globalAlpha = 1; bar(px, gy - s.d.h - 6, s.d.w, s.prog / s.total, false, '#caa030'); c.strokeStyle = 'rgba(202,160,48,.6)'; c.setLineDash([4, 4]); c.strokeRect(px - s.d.w / 2, gy - s.d.h, s.d.w, s.d.h); c.setLineDash([]); }
   // buildings
   for (const b of G.buildings) { const px = sx(b.x); if (px < -80 - PX || px > W + 80 + PX) continue; const gy = bldBaseY(b);
     if (_blipLOD) { c.fillStyle = 'rgba(170,178,190,.85)'; c.fillRect(px - _blipS, gy - _blipS * 1.5, _blipS * 2, _blipS * 1.5); continue; }   // HUD-LESS FULL-MAP VIEW — a tiny grey tick instead of the full sprite + foundation/neon/badge draw below
-    if (b.ug) { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
+    if (b.ug && b.key !== 'longgunsec') { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
     if (!b.ug && !b.d.needWater && !b.d.seabed) drawFoundation(b.x, px, gy, b.d.w * .55);   // sit level on uneven ground (naval platforms float, no foundation)
-    c.save(); c.translate(px, gy); (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); c.restore(); if (b.d.seabed) seabedWash(c, px, gy, b.d.w, b.d.h, seaLevelY(b.x));
+    c.save(); c.translate(px, gy); _ogB = b; (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); _ogB = null; c.restore(); if (b.d.seabed) seabedWash(c, px, gy, b.d.w, b.d.h, seaLevelY(b.x));
     if (!b.ug && ((G.blackout && G.blackout.length) || b._empUntil > G.time) && bldEmp(b)) { c.save(); c.globalAlpha = .34; c.fillStyle = '#05060f'; c.fillRect(px - b.d.w / 2, gy - b.d.h, b.d.w, b.d.h); c.globalAlpha = .8; c.fillStyle = '#ffe45a'; c.font = '10px monospace'; c.fillText('⚡', px - 4, gy - b.d.h - 10); if (!photoMode && b.d.weapon) { const _ph = animClock / 700 + b.x * .37; if (_ph % 1 < .16) { const _sa = ((Math.floor(_ph) * 7919) % 100) / 100; c.globalAlpha = .9; c.fillStyle = '#bfe8ff'; c.fillRect(px - b.d.w * .4 + _sa * b.d.w * .8, gy - b.d.h * (.3 + .55 * ((_sa * 13) % 1)), 2, 2); } } c.restore(); }   // v4.13 B — an offline building: dark windows, a steady glyph, and an occasional slow spark on turrets (under 1.5 Hz, none in Photosensitivity Mode)
     if (b.captured) { glow(px, gy - b.d.h * .55, b.d.w * .9, 'rgba(255,70,60,1)', .16 + .08 * Math.sin(animClock * .01));   // SEIZED industry — hostile red haze + a drone flag
       c.strokeStyle = '#ff5a5a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, gy - b.d.h - 4); c.lineTo(px, gy - b.d.h - 18); c.stroke(); c.fillStyle = '#ff5a5a'; c.fillRect(px, gy - b.d.h - 18, 7, 5);
@@ -11534,6 +12018,7 @@ function renderGame() {
   for (const dm of G.domes) { const px = sx(dm.x); if (px < -dm.r - PX || px > W + dm.r + PX) continue; const _flying = dm.y != null; const gy = _flying ? dm.y : groundY(dm.x), a = Math.max(.18, dm.hp / dm.maxHp); c.save(); c.beginPath(); if (_flying) c.arc(px, gy, dm.r, 0, 6.28); else c.arc(px, gy, dm.r, Math.PI, 0);   /* v4.1 F J2 — a FLYING dome (shieldcarrier) draws as a full circle at its own altitude instead of the ground-anchored upper semicircle */ c.globalAlpha = .08 + .06 * Math.sin(animClock * .01); c.fillStyle = '#5a8cff'; c.fill(); c.globalAlpha = .3 + .4 * a; c.strokeStyle = '#9cc4ff'; c.lineWidth = 2; c.shadowColor = '#9cc4ff'; c.shadowBlur = _dt2 ? 0 : (8); c.stroke(); c.shadowBlur = 0;
     if (dm.shieldHits) for (const h of dm.shieldHits) { const f = 1 - h.t / .5; if (f <= 0) continue; const spread = .12 + (1 - f) * .85; c.globalCompositeOperation = GCO_ADD; c.globalAlpha = f * .85 * PPA; c.strokeStyle = '#e8f4ff'; c.lineWidth = 3.2 * f + .8; c.shadowColor = '#9cc4ff'; c.shadowBlur = _dt2 ? 0 : (10); c.beginPath(); c.arc(px, gy, dm.r, h.ang - spread, h.ang + spread); c.stroke(); c.shadowBlur = 0; c.globalCompositeOperation = 'source-over'; }   // impact ripple where YOUR fire is landing on it — same visual language as the friendly shield generator & enemy field so it reads as "absorbing", not "nothing happening"
     c.globalAlpha = 1; c.restore(); }
+  drawAegisDomes(PX);
   for (const e of G.enemies) { if (!e.breacher || !e.fieldOn || (e.fieldHp || 0) <= 0) continue; const px = sx(e.x); if (px < -e.fieldR - PX || px > W + e.fieldR + PX) continue; const a = Math.max(.12, e.fieldHp / (e.fieldMax || e.fieldHp)); c.save(); c.globalAlpha = .05 + .05 * Math.sin(animClock * .011); c.fillStyle = '#a072ff'; c.beginPath(); c.arc(px, e.y, e.fieldR, 0, 6.28); c.fill(); c.globalAlpha = .22 + .4 * a; c.strokeStyle = '#c9a6ff'; c.lineWidth = 1.6; c.shadowColor = '#c9a6ff'; c.shadowBlur = _dt2 ? 0 : (7); c.beginPath(); c.arc(px, e.y, e.fieldR, 0, 6.28); c.stroke(); c.shadowBlur = 0; if (e.fieldHits) for (const h of e.fieldHits) { const hx = px + Math.cos(h.ang) * e.fieldR, hy = e.y + Math.sin(h.ang) * e.fieldR; c.globalAlpha = Math.max(0, .6 - h.t * 1.2); c.fillStyle = '#eadcff'; c.beginPath(); c.arc(hx, hy, 3, 0, 6.28); c.fill(); } c.globalAlpha = 1; c.restore(); }   // BEACHHEAD ANCHOR deflector field — violet projectile-scrub bubble, brightens where your rounds are being scrubbed, fades as it's battered down
   // FRIENDLY deflector shields — green domes over your Shield Generators; the field also continues DOWN INTO THE WATER, and each hit sends a ripple spreading across the shell
   for (const b of G.buildings) { if (b.key !== 'shieldgen' || b.done === false || b.captured) continue; const px = sx(b.x); if (px < -b.d.shieldR - PX || px > W + b.d.shieldR + PX) continue; const gy = groundY(b.x), r = b.d.shieldR, a = Math.max(0, (b.shieldHp || 0) / b.d.shieldHp); if (a <= 0) continue; c.save();
@@ -11543,7 +12028,8 @@ function renderGame() {
     c.globalAlpha = 1; c.restore(); }
   // projectiles
   drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
-  for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
+  for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }
+  drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
   // Mind-Forge plasma columns
@@ -11880,6 +12366,7 @@ function renderProj(p, px) {
     c.restore(); }
   else if (p.k === 'rail') { c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); const col = p.big ? '#fff' : '#bfe9ff'; c.strokeStyle = col; c.lineWidth = p.big ? 3 : 2; c.shadowColor = col; c.shadowBlur = _dt2 ? 0 : (12); c.beginPath(); c.moveTo(-(p.big ? 28 : 18), 0); c.lineTo(4, 0); c.stroke(); c.shadowBlur = 0; c.restore(); }
   else if (p.k === 'amslug') { c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); c.strokeStyle = 'rgba(200,150,255,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-14, 0); c.lineTo(2, 0); c.stroke(); c.fillStyle = '#ecd9ff'; c.shadowColor = '#c8a0ff'; c.shadowBlur = _dt2 ? 0 : (10); c.beginPath(); c.arc(2, 0, 2.2, 0, 6.28); c.fill(); c.shadowBlur = 0; c.restore(); }   // antimatter slug — a short violet streak tipped with a glowing pellet
+  else if (p.k === 'particlebeam' && p.og) { ogStreak(p); }   /* v4.17 OG - the Orbital Gun's slug streak */
   else if (p.k === 'particlebeam') {   // PARTICLE CANNON — instant hitscan bolt: a razor-thin, ultra-bright beam that snaps on then vanishes fast (crisper & shorter-lived than the plasma lance — this reads as ONE hit, not a sustained lance)
     const a = Math.max(0, p.life / .14) * PHA, x1 = sx(p.x1), x2 = sx(p.x2), col = p.friendly ? '#a8ecff' : '#ff9ad0';
     c.save(); c.globalCompositeOperation = GCO_ADD; c.lineCap = 'round';
@@ -12487,7 +12974,7 @@ function interpEnter() {   /* swap every unit/enemy/projectile to its interpolat
 }
 function interpExit() { for (const u of G.units) { u.x = u._rx; u.y = u._ry; u.aim = u._ra; } for (const e of G.enemies) { e.x = e._rx; e.y = e._ry; e.aim = e._ra; } for (const p of G.proj) { p.x = p._rx; p.y = p._ry; } }
 /* ---- FIRST SIGHT cinematics (v4.12.1 C) — render/camera/audio only, never reads or writes sim state. The first time each registered event happens in a match (a boss kill, a superweapon's first shot) there is ONE short beat: a slight zoom, the world slows to 25% and the edges darken, the bang arrives late by distance, then the camera eases back. Once per kind per match, 45 s global cooldown, any player input cancels. Time dilation only lowers how many FIXED sim steps run per real second (SIM_STEP is never changed), so the sim stays bit-identical. Register future megaprojects by adding a FIRST_SIGHT key and calling firstSight(id, x, y) (or fsFire(key, x, y) from a firing site). */
-const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' } };
+const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:longgun': { n: 'THE LONG GUN' }, 'boss:interdictor': { n: 'THE INTERDICTOR' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' }, 'wall:domebreaker': { n: 'DOME BREAKER' } };
 const FS_SRC = { massrail: 'sw:massrail', siegegun: 'sw:siegegun', particlecannon: 'sw:particlecannon', dreadnought: 'sw:dreadnought', rods: 'sw:rods', psibeam: 'sw:psibeam' };   /* firing unit/building key -> registry id */
 let cineMode = 'full';   /* 'full' | 'short' (slowdown + sound, no zoom) | 'off' */
 const FS = { g: null, t: 0, cd: -1e9, ph: null, ts: 1, a: 0, input: false, pip: null }, FS_CD = 45, FS_ZOOM = 1.12, FS_DRIFT = .25;
@@ -12707,7 +13194,7 @@ function showTip() { const t = document.getElementById('toast'); if (!t) return;
 function banner(main, sub, dur) { const el = document.getElementById('alertBanner'); if (!el) return; el.innerHTML = `<div class="ab-main">${main}</div>` + (sub ? `<div class="ab-sub">${sub}</div>` : ''); el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), (dur || 4) * 1000); }   // BIG centre-screen alert, independent of the toast so major events can't be buried by build messages
 function hideBanner() { const el = document.getElementById('alertBanner'); if (el) { el.classList.remove('show'); clearTimeout(el._t); } }
 function openModal(id) { const m = document.getElementById(id); if (m) m.classList.add('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && typeof mode !== 'undefined' && mode === 'game' && !G.over && !G.paused) { G.paused = true; G._resAutoPause = true; } if (id === 'optsModal' && typeof syncTutOptToggles === 'function') syncTutOptToggles(); if (id === 'tutPromptModal' && typeof renderTutModeGrid === 'function') renderTutModeGrid(); }   // the research tree fills the whole screen — pause the battle while it's open so you're not fighting blind
-function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && G._resAutoPause) { G.paused = false; G._resAutoPause = false; } if (id === 'resModal') { const RC = window.__resCam; if (RC) { RC.pts.clear(); RC.drag = null; RC.pinch = null; RC.moved = false; RC.centered = false; } const d = document.getElementById('resDetail'); if (d) d.classList.remove('show'); const bd = document.getElementById('resBoard'); if (bd) bd.classList.remove('scan', 'grabbing'); clearTimeout(resHoverT); } }   // null-safe: #resModal is created lazily, so Esc before opening it must not crash. Auto-resume only if WE paused (respects a manual pause)
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && G._resAutoPause) { G.paused = false; G._resAutoPause = false; } if (id === 'resModal') { if (typeof resTab !== 'undefined' && resTab !== 'research') switchResTab('research'); const RC = window.__resCam; if (RC) { RC.pts.clear(); RC.drag = null; RC.pinch = null; RC.moved = false; RC.centered = false; } const d = document.getElementById('resDetail'); if (d) d.classList.remove('show'); const bd = document.getElementById('resBoard'); if (bd) bd.classList.remove('scan', 'grabbing'); clearTimeout(resHoverT); } }   // null-safe: #resModal is created lazily, so Esc before opening it must not crash. Auto-resume only if WE paused (respects a manual pause)
 function doAct(a) { if (a === 'play') startDeploy(); else if (a === 'tutorial') openTutPrompt(); else if (a === 'scen') openModal('scenModal'); else if (a === 'opts') openModal('optsModal'); else if (a === 'exit') toast('THERE IS NO STANDING DOWN, COMMANDER'); }
 function startDeploy() { closeModal('scenModal'); closeModal('optsModal'); if (mode !== 'title') return; if (pendingDiff === 'extinction' && !window.__extinctConfirmed) { openModal('extinctConfirm'); return; }   /* EXTINCTION is 30x — make the player say YES on purpose (I ACCEPT sets __extinctConfirmed then re-calls startDeploy) */ mode = 'zoom'; zoomStart = performance.now(); document.getElementById('ui').classList.add('hidden'); const f = document.getElementById('footer'); f.style.opacity = 0; f.style.display = 'none'; newGame(pendingDiff); }   // display:none, not just opacity:0 — the footer's CHANGELOG/ACHIEVEMENTS links keep pointer-events:auto, so an invisible footer was still catching clicks mid-game
 function enterGame() { if (mode === 'game') return; mode = 'game'; document.body.classList.remove('hud-hidden'); document.getElementById('gameHud').classList.add('show'); stopMenuTheme(); MUS.fails = 0; musPlay('prep', 2.2); setTimeout(() => { if (mode === 'game') startTutorial(TUT); }, 650);   /* startTutorial reads TUT's toggles itself — a "no thanks" TUT is a safe no-op call */
@@ -12851,7 +13338,7 @@ function renderAARCharts() {
 // COMBAT HEATMAP, all fed by G.stats (tracked live during play — see the hook sites: spawnUnit, finishSite,
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
-const EKIND_LABEL = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+const EKIND_LABEL = { lurehulk: 'Lure Hulk', domebreaker: 'Dome Breaker', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', interdictor: 'The Interdictor', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }
@@ -12966,7 +13453,7 @@ function renderAARResearch() {
   const dang = st.dangerousResearched || st.researched.filter(r => RESEARCH[r.key] && RESEARCH[r.key].dang).length;
   const era = ['Information', 'Fusion', 'Space'][st.eraReached != null ? st.eraReached : curEra()];
   const socName = st.society || G.society;
-  html += '<div class="aar-stats aar-panel-wide">' + aarStatRow('Doctrines Researched', st.researched.length) + aarStatRow('Dangerous Doctrines', dang) + aarStatRow('Era Reached', era) + aarStatRow('Society', socName ? (socName.charAt(0).toUpperCase() + socName.slice(1)) : 'Baseline') + aarStatRow('Buildings Lost', st.buildingsLost || 0) + '</div>';
+  html += '<div class="aar-stats aar-panel-wide">' + aarStatRow('Doctrines Researched', st.researched.length) + aarStatRow('Dangerous Doctrines', dang) + aarStatRow('Era Reached', era) + aarStatRow('Society', (socName ? (socName.charAt(0).toUpperCase() + socName.slice(1)) : 'Baseline') + (G.socTags && G.socTags.size ? ' · ' + [...G.socTags].join(', ') : '')) + aarStatRow('Buildings Lost', st.buildingsLost || 0) + '</div>';
   html += '<div class="aar-chart"><h4>RESEARCH TIMELINE</h4><div class="aar-list">';
   if (!st.researched.length) html += '<div class="aar-empty" style="padding:10px">// no doctrines researched — a purely conventional war</div>';
   else for (const rr of st.researched) { const r = RESEARCH[rr.key]; if (!r) continue; const tm = mmss(rr.t / (0.45 * (G.speed || 1))); html += '<div class="aar-row"><span class="aar-name">' + r.name + (r.dang ? ' <span style="color:#ff8a7a">⚠</span>' : '') + '</span><span class="aar-time">' + tm + '</span></div>'; }
@@ -13305,17 +13792,92 @@ function resHighlight(key, on) {
   board.querySelectorAll('.rnode2').forEach(n => { if (need.has(n.dataset.key)) n.classList.add('need'); });
   board.querySelectorAll('svg line').forEach(l => { if ((l.dataset.b === key || need.has(l.dataset.b)) && need.has(l.dataset.a)) l.classList.add('pathlit'); });
 }
+// ── MEGAPROJECT LEDGER UI — the PROJECTS tab. The tree just goes display:none so window.__resCam survives switching back.
+let resTab = 'research';
+function switchResTab(tab) {
+  const m = document.getElementById('resModal'); if (!m) return;
+  const on = tab === 'projects'; resTab = on ? 'projects' : 'research';
+  const set = (id, d) => { const el = document.getElementById(id); if (el) el.style.display = d; };
+  set('resBoard', on ? 'none' : ''); set('resCats', on ? 'none' : ''); set('projView', on ? 'block' : 'none');
+  const lg = m.querySelector('.resLegend'); if (lg) lg.style.display = on ? 'none' : '';
+  const dt = document.getElementById('resDetail'); if (dt) { dt.classList.remove('show'); if (on) dt.style.display = 'none'; else dt.style.display = ''; }
+  const tb = document.getElementById('tabResearch'), tp = document.getElementById('tabProjects'); if (tb) tb.classList.toggle('on', !on); if (tp) tp.classList.toggle('on', on);
+  KB.pjSel = null; if (on) buildProjects(); else if (window.__resApplyCam) window.__resApplyCam();
+}
+const PROJ_KIND_LABEL = { forge: 'FORGE', edifice: 'EDIFICE', doctrine: 'DOCTRINE' };
+function projReqLabel(req) {
+  if (req.label) return req.label;
+  switch (req.type) {
+    case 'build': return req.n + '× ' + ((BUILD_DEFS[req.key] && BUILD_DEFS[req.key].name) || req.key) + (req.radius ? (' near ' + (req.near || 'capital')) : '');
+    case 'sections': return ((BUILD_DEFS[req.key] && BUILD_DEFS[req.key].name) || req.key) + ' sections';
+    case 'unit': return req.n + '× ' + ((UNIT_DEFS[req.key] && UNIT_DEFS[req.key].name) || req.key);
+    case 'ic': return req.n.toLocaleString() + ' IC';
+    case 'mp': return req.n.toLocaleString() + ' Manpower';
+    case 'antimatter': return req.n.toLocaleString() + ' Antimatter';
+    case 'research': return ((RESEARCH[req.key] && RESEARCH[req.key].name) || req.key) + ' researched';
+    default: return req.type;
+  }
+}
+function projReqRowHtml(req) {
+  const pr = projReqProgress(req), pct = pr.need ? Math.min(100, pr.have / pr.need * 100) : 100, met = pr.have >= pr.need;
+  return `<div class="projReq${met ? ' met' : ''}"><span class="projReqL">${projReqLabel(req)}</span><span class="projReqN">${Math.min(pr.have, pr.need)}/${pr.need}</span><div class="projBar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+}
+function projCardInner(p, k) {
+  const fog = projFog(p), st = projState(p.id), stages = projStages(p), staged = stages.length > 1;
+  let html = `<div class="projCardHd"><span class="projKind projKind-${p.kind}">${PROJ_KIND_LABEL[p.kind] || p.kind}</span><span class="projName">${p.name}</span>${k ? `<span class="projK">[${k}]</span>` : ''}</div>`;
+  const cost = p.commitInf || 0;
+  if (fog === 'hinted') html += `<div class="projTeaser">${p.teaser}</div><div class="projReqs">` + stages[0].reqs.map(projReqRowHtml).join('') + `</div>`;
+  else if (fog === 'revealed') {
+    html += `<div class="projTeaser">${p.teaser}</div><div class="projDesc">${p.desc}</div>`;
+    if (!p.commitFirst) html += `<div class="projReqs">` + stages[0].reqs.map(projReqRowHtml).join('') + `</div>`;
+    if (staged) html += `<div class="projStatus">Plan: ` + stages.map(s => s.name || '').join(' → ') + `</div>`;
+    html += `<button class="pill projCommit${G.inf >= cost ? '' : ' cant'}" data-commit="${p.id}">COMMIT${cost ? ' — ' + cost + ' INFLUENCE' : ''}</button>`;
+  } else if (fog === 'building') {
+    const { stage, index } = projCurStage(p), b = stage.build || {};
+    const pct = Math.min(100, (st.progress || 0) / Math.max(.1, b.secs || 1) * 100), unmet = (stage.reqs || []).filter(r => !projReqMet(r));
+    html += `<div class="projDesc">${p.desc}</div>`;
+    html += staged ? `<div class="projStatus">Stage ${index + 1} of ${stages.length}: ${stage.name || ''}</div>` : `<div class="projStatus">Under construction</div>`;
+    if (stage.note) html += `<div class="projTeaser">${stage.note}</div>`;
+    if (stage.reqs && stage.reqs.length) html += `<div class="projReqs">` + stage.reqs.map(projReqRowHtml).join('') + `</div>`;
+    html += unmet.length ? `<div class="projStatus">Waiting on construction</div>` : '';
+    html += `<div class="projBar big"><i style="width:${pct.toFixed(0)}%"></i></div>`;
+  } else if (fog === 'done') html += `<div class="projDesc">${p.desc}</div><div class="projStatus done">Complete</div>`;
+  return html;
+}
+/* The ledger keeps one persistent card element per project and only rewrites a card whose markup changed (setHTML),
+   so the 10 Hz tick never swallows a COMMIT click. */
+function buildProjects() {
+  const pv = document.getElementById('projView'); if (!pv || !G) return;
+  const vis = []; const hid = {};
+  for (const p of PROJECTS) { const fog = projFog(p); if (fog === 'hidden') hid[p.kind + '|' + p.branch] = (hid[p.kind + '|' + p.branch] || 0) + 1; else vis.push(p); }
+  const sig = vis.map(p => p.id).join(',') + '#' + JSON.stringify(hid);
+  if (pv._sig !== sig) {
+    pv._sig = sig; let html = '';
+    for (const kind of ['forge', 'edifice', 'doctrine']) {
+      const list = vis.filter(p => p.kind === kind), hk = Object.keys(hid).filter(x => x.split('|')[0] === kind); if (!list.length && !hk.length) continue;
+      html += `<div class="projGroup"><h3 class="projGroupHd">${PROJ_KIND_LABEL[kind]}</h3><div class="projCards">` + list.map(p => `<div class="projCard" id="projCard_${p.id}" data-pid="${p.id}"></div>`).join('') + `</div>`;
+      for (const x of hk) html += `<div class="projHidden">${hid[x]} undiscovered project(s) down the ${x.split('|')[1]} path</div>`;
+      html += `</div>`;
+    }
+    pv.innerHTML = html || '<div class="projHidden">No megaprojects defined yet.</div>'; pv._h = null;
+  }
+  vis.forEach((p, i) => { const el = document.getElementById('projCard_' + p.id); if (!el) return; const cn = 'projCard proj-' + projFog(p) + (KB.pjSel === p.id ? ' kbsel' : ''); if (el.className !== cn) el.className = cn; setHTML(el, projCardInner(p, i < 9 ? i + 1 : 0)); });
+}
+function kbProjCommit(i) { const vis = PROJECTS.filter(p => projFog(p) !== 'hidden'), p = vis[i]; if (!p) return; KB.pjSel = p.id; if (projFog(p) === 'revealed') commitProject(p.id); else toast(projFog(p) === 'hinted' ? 'REQUIREMENTS NOT MET' : 'ALREADY COMMITTED'); buildProjects(); }
 function buildResearch() {
   let m = document.getElementById('resModal');
   if (!m) {
     m = document.createElement('div'); m.className = 'modal-bg'; m.id = 'resModal';
     m.innerHTML = `<div class="modal"><h2>RESEARCH — DOCTRINE TREE</h2>
+      <div class="resTabs"><button class="pill tabBtn on" id="tabResearch" onclick="switchResTab('research')">RESEARCH</button><button class="pill tabBtn" id="tabProjects" onclick="switchResTab('projects')">PROJECTS</button></div>
       <div class="resHead"><span>Influence <b id="resInf">0</b></span><span>Income <b id="resIncome">+0/s</b></span><span>Era <b id="resEra">—</b></span><span class="resActive" id="resActive"></span><span class="resLegend">hover a node → its detail + prerequisites light up (blue) · drag to pan · pinch / scroll to zoom · ★ superweapon · red = dangerous · ONE research at a time</span></div>
       <div class="resCats" id="resCats"></div>
       <div class="resBoard" id="resBoard"><div class="resCanvas" id="resCanvas"><svg id="resSvg" viewBox="0 0 1200 600" preserveAspectRatio="none"></svg></div></div>
+      <div class="projView" id="projView"></div>
       <div id="resDetail" class="resDetail"></div>
       <div class="actions"><button class="pill" onclick="closeModal('resModal')">CLOSE</button></div></div>`;
     document.body.appendChild(m);
+    m.querySelector('#projView').addEventListener('click', e => { const b = e.target.closest('[data-commit]'); if (b) commitProject(b.dataset.commit); });
     // PAN + PINCH-ZOOM camera — one-finger drag pans, two fingers pinch-zoom, wheel zooms; taps still select nodes. Works on phone (the old version was mouse-scroll only).
     const bd = m.querySelector('#resBoard'), cv = m.querySelector('#resCanvas');
     const RC = { x: 0, y: 0, z: 1, pts: new Map(), drag: null, pinch: null, moved: false }; window.__resCam = RC;
@@ -13412,6 +13974,7 @@ function tickResearchUI() {
   const act = document.getElementById('resActive');
   if (act) { const q = G.resQueue.length ? ' · QUEUE: ' + G.resQueue.map(k => RESEARCH[k].name).join(' → ') : ''; act.textContent = (G.research ? ('◣ RESEARCHING ' + RESEARCH[G.research.key].name + ' — ' + Math.round(G.research.paid / G.research.cost * 100) + '% funded') : (G.resQueue.length ? 'starting queue…' : 'no active research — click nodes to queue them')) + q; }
   const bar = m.querySelector('.rnode2.active .rbar > i'); if (bar && G.research) bar.style.width = Math.min(100, (G.research.paid / G.research.cost) * 100) + '%';
+  if (resTab === 'projects') buildProjects();   /* keep the ledger live while its tab is open */
 }
 
 // canvas interaction
@@ -13770,7 +14333,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { if (KB.holdCode === code || (e.key === 'Enter' && KB.hold) || ((d >= 0) && KB.hold)) kbEat(e); return; }   /* the hold timer owns repeats */
   /* Escape — back out one level */
   if (e.key === 'Escape') {
-    if (ctx === 'res') { if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
+    if (ctx === 'res') { if (resTab === 'projects') { switchResTab('research'); return kbEat(e); } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
     if (ctx === 'aim') { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return kbEat(e); }
     if (ctx === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return kbEat(e); }
     if (ctx === 'strike') { closeStrike(); return kbEat(e); }
@@ -13779,6 +14342,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (ctx === 'res') {
+    if (e.key === 'Tab') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return kbEat(e); }
+    if (resTab === 'projects') { if (idx >= 0 && !e.shiftKey) { kbProjCommit(idx); return kbEat(e); } if (e.key === 'Enter') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); return kbEat(e); } return; }
     if (idx >= 0 && !e.shiftKey) { if (KB.rLvl === 'cat') kbResCat(idx); else kbResItem(idx); return kbEat(e); }
     if (e.key === 'Enter') { kbResEnter(); return kbEat(e); }
     return;

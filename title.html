@@ -410,7 +410,7 @@
     .footer { font-size: 10px; }
   }
   /* HIDE-HUD (screenshot / cinematic mode) — H toggles it; the toast still shows the hint */
-  body.hud-hidden .topbar, body.hud-hidden .subbar, body.hud-hidden #ghint, body.hud-hidden #buildbar, body.hud-hidden #zoomctl, body.hud-hidden #produce, body.hud-hidden .info, body.hud-hidden #backBtn, body.hud-hidden #strikeConfirm, body.hud-hidden #nowPlaying, body.hud-hidden #drawerTab, body.hud-hidden #hudDrawer, body.hud-hidden #tutReady { display: none !important; }
+  body.hud-hidden .topbar, body.hud-hidden .subbar, body.hud-hidden #ghint, body.hud-hidden #buildbar, body.hud-hidden #zoomctl, body.hud-hidden #produce, body.hud-hidden .info, body.hud-hidden #backBtn, body.hud-hidden #strikeConfirm, body.hud-hidden #nowPlaying, body.hud-hidden #drawerTab, body.hud-hidden #hudDrawer, body.hud-hidden #tutReady, body.hud-hidden #alarmPanel { display: none !important; }
   #recDot { display: none; position: fixed; right: 52px; top: 10px; z-index: 19; pointer-events: auto; cursor: pointer; font-size: 18px; line-height: 1; padding: 7px 9px; color: #ff4040; background: rgba(14,23,38,.55); border: 1px solid var(--line); border-radius: 4px; animation: recPulse 1s ease-in-out infinite; }
   #recDot.show { display: block; }
   .hbtn.rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff3030; margin-right: 7px; animation: recPulse 1s ease-in-out infinite; }
@@ -866,6 +866,7 @@
        still glanceable at all times. Same ids as before (hGarr/garrR/hRes/resR/srBar) so update code is untouched. -->
   <div class="subbar" id="subbar">
     <div class="cell garr" data-tip="Garrison — a separate auto-defense track. Bunkers, Barracks, Garrison Factories & Airbases spawn free defenders up to a weight budget set by your Garrison Stockpiles. Each live garrisoner drains a little IC/s upkeep."><div class="l has-tip">GARRISON</div><div class="n" id="hGarr">0/0</div><div class="r" id="garrR">-0.0/s</div></div>
+    <div class="cell fear" id="fearChip" data-tip="Fleet Fear (0 to 4) — how much your industry, army and strikes worry the autofleet. Each band it crosses makes the fleet commit one answer to your strongest force. It never adds hostiles. Click to open the Alarm Panel."><div class="l has-tip">FEAR</div><div class="n" id="hFear">0.0</div><div class="r" id="fearR">CALM</div></div>
     <div class="cell res" data-tip="Tech Era — research is bought with influence in the Research tree. Advancing to Fusion or Space Age unlocks higher tiers."><div class="l has-tip">TECH ERA</div><div class="n" id="hRes">I</div><div class="r" id="resR">INFO AGE</div></div>
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
   </div>
@@ -3392,6 +3393,39 @@ const ART = {
     x.fillStyle = GLOW; x.beginPath(); x.arc(0, -s * .1, s * .26, 0, 6.28); x.fill();   // reactor core
     x.strokeStyle = 'rgba(120,180,255,.5)'; x.lineWidth = Math.max(1, s * .1); x.beginPath(); x.arc(0, -s * .3, s * 1.6, 0, 6.28); x.stroke();   // energy field
   },
+  eflakpod(x, s) {   // FLAK BELT — a spiked proximity-airburst pod: dark shell, ring of fuse prongs, amber core
+    x.fillStyle = '#141414'; x.beginPath(); x.arc(0, 0, s * .8, 0, 6.28); x.fill();
+    x.fillStyle = '#2a2a2e'; x.beginPath(); x.arc(-s * .15, -s * .2, s * .5, 0, 6.28); x.fill();
+    x.strokeStyle = '#0d0d0d'; x.lineWidth = Math.max(1, s * .16); for (let i = 0; i < 8; i++) { const a = i * .7854; x.beginPath(); x.moveTo(Math.cos(a) * s * .7, Math.sin(a) * s * .7); x.lineTo(Math.cos(a) * s * 1.25, Math.sin(a) * s * 1.25); x.stroke(); }
+    x.fillStyle = '#ffb454'; for (let i = 0; i < 8; i += 2) { const a = i * .7854; x.beginPath(); x.arc(Math.cos(a) * s * 1.25, Math.sin(a) * s * 1.25, s * .12, 0, 6.28); x.fill(); }
+    x.fillStyle = GLOW; x.beginPath(); x.arc(0, 0, s * .22, 0, 6.28); x.fill();
+  },
+  ecataphract(x, s) {   // CATAPHRACT — armoured anti-ship frigate: heavy ram prow, three rocket packs, red hull band
+    x.fillStyle = '#161616'; x.beginPath(); x.moveTo(-s * 2.1, -s * .05); x.lineTo(-s * 1.7, -s * .42); x.lineTo(s * 1.5, -s * .42); x.lineTo(s * 2.7, s * .05); x.lineTo(s * 1.5, s * .5); x.lineTo(-s * 1.7, s * .5); x.closePath(); x.fill();
+    x.fillStyle = '#2c3036'; x.fillRect(-s * 1.7, -s * .42, s * 3.2, s * .1);
+    x.fillStyle = '#7a1c1c'; x.fillRect(-s * 1.5, s * .12, s * 2.9, s * .12);
+    x.fillStyle = '#23262b'; for (let i = -1; i <= 1; i++) rr(x, i * s * .85 - s * .32, -s * .78, s * .64, s * .38, s * .06), x.fill();
+    x.fillStyle = '#ff8a5a'; for (let i = -1; i <= 1; i++) { x.fillRect(i * s * .85 - s * .22, -s * .7, s * .12, s * .1); x.fillRect(i * s * .85 + s * .1, -s * .7, s * .12, s * .1); }
+    x.fillStyle = GLASS; x.fillRect(s * .9, -s * .3, s * .5, s * .12);
+  },
+  eifrigate(x, s) {   // INTERCEPTOR FRIGATE — point-defence hull: a tracking dish, ranks of CIWS barrels, cyan lens
+    x.fillStyle = '#161616'; x.beginPath(); x.moveTo(-s * 2, s * .1); x.lineTo(-s * 1.6, -s * .3); x.lineTo(s * 1.6, -s * .3); x.lineTo(s * 2.2, s * .1); x.lineTo(s * 1.6, s * .42); x.lineTo(-s * 1.6, s * .42); x.closePath(); x.fill();
+    x.fillStyle = '#2c3036'; x.fillRect(-s * 1.6, -s * .3, s * 3.2, s * .08);
+    x.fillStyle = '#222'; x.beginPath(); x.arc(0, -s * .3, s * .7, Math.PI, 0); x.fill();
+    x.strokeStyle = '#6fd8ff'; x.lineWidth = Math.max(1, s * .08); x.beginPath(); x.arc(0, -s * .3, s * .5, Math.PI * 1.1, Math.PI * 1.9); x.stroke();
+    x.fillStyle = '#0d0d0d'; for (let i = -2; i <= 2; i++) x.fillRect(i * s * .55 - s * .05, -s * .62, s * .1, s * .3);
+    x.fillStyle = '#6fd8ff'; x.beginPath(); x.arc(0, -s * .55, s * .13, 0, 6.28); x.fill();
+  },
+  esiegestation(x, s) {   // ORBITAL SIEGE STATION — ring truss, solar vanes, a downward emitter dish with a red lens
+    x.strokeStyle = '#2a2d33'; x.lineWidth = Math.max(1.5, s * .12); x.beginPath(); x.ellipse(0, 0, s * 1.5, s * .55, 0, 0, 6.28); x.stroke();
+    x.fillStyle = '#161616'; rr(x, -s * .6, -s * .7, s * 1.2, s * 1.1, s * .2); x.fill();
+    x.fillStyle = '#262a30'; rr(x, -s * .38, -s * .95, s * .76, s * .38, s * .1); x.fill();
+    x.fillStyle = '#1b2a44'; x.fillRect(-s * 2.5, -s * .18, s * 1.05, s * .36); x.fillRect(s * 1.45, -s * .18, s * 1.05, s * .36);
+    x.strokeStyle = '#3b5f94'; x.lineWidth = 1; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(-s * 2.5 + i * s * .26, -s * .18); x.lineTo(-s * 2.5 + i * s * .26, s * .18); x.moveTo(s * 1.45 + i * s * .26, -s * .18); x.lineTo(s * 1.45 + i * s * .26, s * .18); x.stroke(); }
+    x.fillStyle = '#0d0d0d'; x.beginPath(); x.moveTo(-s * .35, s * .4); x.lineTo(s * .35, s * .4); x.lineTo(s * .18, s * .95); x.lineTo(-s * .18, s * .95); x.closePath(); x.fill();
+    x.fillStyle = '#ff4d4d'; x.shadowColor = '#ff4d4d'; x.shadowBlur = s * .8; x.beginPath(); x.arc(0, s * .98, s * .14, 0, 6.28); x.fill(); x.shadowBlur = 0;
+    x.fillStyle = GLOW; x.beginPath(); x.arc(0, -s * .1, s * .2, 0, 6.28); x.fill();
+  },
   epelter(x, s) {   // ground plasma artillery turret — squat tracked base + an elevated plasma barrel
     x.fillStyle = INK; rr(x, -s, -s * .25, s * 2, s * .5, s * .12); x.fill();   // hull / tracks (tints with the hostile palette)
     x.fillStyle = '#222'; x.beginPath(); x.arc(0, -s * .25, s * .5, Math.PI, 0); x.fill();   // turret dome
@@ -4116,7 +4150,7 @@ function newGame(diff) {
     invPhase: 0, invPhaseT: 0, enemyIntel: null, blackout: [], dmgTaken: new Float32Array(60), decoyHitX: [], moraleBombing: false, flankEscalBannered: false, moraleCd: 0,
     speed: 1, paused: true, over: null, icR: 0, mpR: 0, resR: 0, sel: null, place: null, turnMode: loadTurnMode(),   // START PAUSED — the prep clock is precious; read & plan first, press SPACE to begin
     kills: 0, unitsLost: 0, diffName: (diff === 'custom' ? 'CUSTOM' : String(diff || 'officer').toUpperCase()),   // battle tally for the after-action summary
-    hist: { t: [], ic: [], mp: [], inf: [], stab: [], army: [], enemies: [], fleet: [], fleetMax: 0 }, histT: 0,   // per-match TIME-SERIES for the after-action graphs — sampled ~every 2 game-seconds, bounded, reset each newGame
+    hist: { t: [], ic: [], mp: [], inf: [], stab: [], army: [], enemies: [], fleet: [], fear: [], fleetMax: 0 }, histT: 0,   // per-match TIME-SERIES for the after-action graphs — sampled ~every 2 game-seconds, bounded, reset each newGame
     // AFTER-ACTION "every stat ever" TRACKING — additive, bounded (heat grid fixed-size; the others are naturally bounded by content), read only by the end screen
     stats: { built: {}, recruited: {}, researched: [], strikes: {}, killsByType: {}, lostByType: {}, spentIC: 0, spentMP: 0, spentInf: 0, earnedIC: 0, earnedMP: 0, earnedInf: 0, peakIC: 0, peakMP: 0, peakInf: 0, upkeepPaid: 0, peakUpkeep: 0, antimatterMade: 0, componentsMade: { alloy: 0, rocketpart: 0 }, bossKills: 0, peakArmy: 0, heat: new Array(HEAT_COLS * HEAT_ROWS).fill(0), snap: {},
       // v3.79 EXPANDED DOSSIER — the rest of the ~48-field target set. Same rules: additive, read-only by the end screen, never fed back into gameplay.
@@ -4371,7 +4405,7 @@ const CRISIS_COUNT_FORGIVE = 60; // seconds to forgive ONE crisis off the runnin
 // invTime units are GAME-seconds (see G.invTime += dt inside the invasion branch of updateGame), matching how the
 // rest of the invasion pacing (waves, bosses) is already timed — NOT wall-clock seconds.
 const WITHDRAW_BREAK_FRAC = .15;   // the autofleet withdraws once its fleet is fully landed and the force left on the field is at most this fraction of the fleet (min 10 hostiles)
-const WITHDRAW_NONFORCE = { bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
+const WITHDRAW_NONFORCE = { flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
 const STALEMATE_WINDOW  = 240;   // game-seconds with ZERO progress from either side before we call it a draw
 const STALEMATE_ABS_CAP = 900;   // absolute safety cap: an unresolved invasion this long ends in a stalemate no matter what
 function ugAllowed(d) { return !!d.rail || !!d.ugFire || (!d.needWater && !d.onNode && !d.weapon); }   // industry/population/silos can be buried; turrets & docks can't — EXCEPT the ugFire-flagged AA batteries (SAM/Microrocket/Aegis), which can dig in and still shoot upward (see updBuildings)
@@ -6385,7 +6419,7 @@ const INTENT = {
   // (tm_bestEndure) so even a loss that outlasts your last run reads as progress, not "you failed at 9%".
   glass:    { label: 'ORBITAL ANNIHILATION',tip: 'Deemed not worth capturing. No landing — they will simply GLASS the planet from orbit. Hold the line until the bombardment runs dry.', fleetMul: .5, bombard: 55, orbital: 55, buster: 60, skyfall: 0, flank: 0, glass: true, capital: false, ground: 0, supers: [{ t: 3, kind: 'annihilator' }, { t: 18, kind: 'bombarder' }, { t: 30, kind: 'annihilator' }] },
   // ═══ EXTINCTION — DO NOT ATTEMPT ═══ a tier ABOVE Apocalypse, roughly 30x a FULL INVASION's fielded fleet
-  // (fleetMax = round(90*diff*fleetMul); general = round(90*1.4*1.3) = 164, this = round(90*4*13.5) = 4860,
+  // (fleetMax = round(270*diff*fleetMul); general = round(270*1.4*1.3) = 491, this = round(270*4*13.5) = 14580,
   // ~29.6x). Deliberately SPLITS the 30x between quality (diff: 4, double Apocalypse's per-enemy stat scaling —
   // see spawnEnemy's `t = G.diff*(1+invTime/70)`) and count (fleetMul: 13.5) rather than compounding it all onto
   // diff alone, which would make every single enemy absurdly tanky ON TOP of the huge headcount. Every category
@@ -6907,6 +6941,11 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'railsat') Object.assign(e, { hp: 20 * t, s: 3, armor: 2, spd: 0, hold: MESO_TOP() + 40 + Math.random() * 80, weapon: 'rail', dmg: 43, rate: 5.28, dives: false, air: true, anchored: true, range: RAILSAT_RANGE, art: 'rods' });   // orbital railgun satellite — cheap, numerous, hits hard at range (range CLAMPED so it can't snipe the whole map). v4.4 — grid descends to just above the mesosphere ceiling (was parked in the exosphere with the hull, out of reach of most ground AA); keeps ground fire
   else if (kind === 'lasersat') Object.assign(e, { hp: 15 * t, s: 3, armor: 1, spd: 0, hold: MESO_TOP() + 40 + Math.random() * 80, weapon: 'beam', dmg: 10, rate: 1.1, dives: false, air: true, anchored: true, airOnly: true, range: LASERSAT_RANGE, art: 'satlaser' });   // orbital laser-defense satellite — a LOCAL picket of constant-fire lasers (range CLAMPED — no more whole-map sniping). v4.4 — grid descends with railsat/mender; airOnly:true (never snipes ground)
   else if (kind === 'mender') Object.assign(e, { hp: 110 * t, s: 5, armor: 6, spd: 0, hold: MESO_TOP() + 40 + Math.random() * 80, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, mender: true, healR: 320, healRate: 12, art: 'eshield' });   // SUPPORT SHIP — no guns of its own; projects a repair field that mends every hostile it can reach. v4.4 — healRate 22→12, grid descends with railsat/lasersat
+  // ===== v4.15 F — FEAR INVESTMENTS (see FLEET_INVEST): hulls the fleet commits once your strength crosses a Fear band; none of them draw from G.fleet =====
+  else if (kind === 'flakpod') Object.assign(e, { hp: 40 * t, s: 3.5, armor: 4, spd: 0, hold: STRATO_Y() + 40, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, art: 'eflakpod' });   /* proximity airburst pod: bursts for 34+6t on every aircraft within 230 px, see fearEnemyTick */
+  else if (kind === 'cataphract') Object.assign(e, { hp: 120 * t, s: 5.5, armor: 10, spd: 22, hold: STRATO_Y() - 10, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ecataphract' });   /* anti-ship frigate: 4 salvos of 3 x 90 at your ships, then a reload (fearEnemyTick) */
+  else if (kind === 'ifrigate') Object.assign(e, { hp: 90 * t, s: 5, armor: 6, spd: 14, hold: MESO_Y() - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'eifrigate' });   /* point-defence frigate: ~2 player missiles per second within 500 px (fearEnemyTick -> pdSweep) */
+  else if (kind === 'siegestation') Object.assign(e, { hp: 1500 * t, s: 14, armor: 14, spd: 0, hold: SPACE_Y() * .6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'ORBITAL SIEGE STATION', art: 'esiegestation' });   /* band-4 investment: anchored in the exosphere, only space-reach weapons touch it; while it lives income x0.85 and the stability cap -8 (fearIcMul / fearCapPen) */
   else Object.assign(e, { hp: 200 * t, s: 7, armor: 10, spd: 0, hold: landY(wxw) - 7, weapon: 'rocket', dmg: 25, rate: 3.52, dives: false, anchored: true, producer: true, prodCd: 7, harvester: true, reinforceEligible: true, art: 'eharvester' });   // harvester — lands, anchors, keeps dropping reinforcements, and (like the other anchored superweapons) calls in one support group if it survives long enough
   if (e.ground && !G._gSpawnLog) G._gSpawnLog = [];   // v4.1 F I1 — THE FLEET REACTS: timestamp log of every ground-kind spawn, pruned to the trailing 60s in scanEnemyIntel
   if (e.ground) G._gSpawnLog.push(G.invTime || 0);
@@ -7041,6 +7080,7 @@ function scanEnemyIntel() {
   if (ranked.length && norm[ranked[0]] >= .8 && (ranked.length < 2 || norm[ranked[0]] >= norm[ranked[1]] * 1.4)) dominant = ranked[0];
   const prevDominant = (G.enemyIntel && G.enemyIntel.dominant) || null;
   G.enemyIntel = { aa, lasers, infantry, robotic, navy, spaceReach, norm, dominant, prevDominant };
+  try { G.enemyIntel.fx = fearAxes(); } catch (er) {}   /* v4.15 F — Fear's extra axes (air, sky navy, strike volume, aura clusters, dominant damage family); the old axes and counterBias above are untouched */
   if (dominant !== prevDominant) {
     G.counterBias = counterBias(dominant);   // recompute once per change, cached — every consumer (waveAirKind, doWave, phase3AllOut, pickLeastDamagedZones, detonateEmpBurst, the supers scheduler) just reads G.counterBias
     if (dominant && dominant === 'spaceReach' && G.supersPlan) {   // push back any not-yet-spawned space-tier boss so it doesn't walk straight into a wall of anti-orbital guns (see the supers consumer in updateGame)
@@ -7285,6 +7325,176 @@ function tickFleetStance(it, dt) {
     }
   }
 }
+/* ===== FEAR — THE FLEET INVESTS (v4.15 F) =====================================================================
+   Fear F (0-4) = the 60-second average of three log terms, each clamped >= 0: INDUSTRY (gross IC income vs a difficulty
+   baseline), ARMY (live army + emplacement value vs a baseline) and STRIKES (launches in the last 60s). It tracks the
+   current input — no ratchet — and NEVER changes G.fleetMax or a wave's size: Fear buys the fleet SMARTER, not bigger.
+   Each band crossed (1 / 2 / 3 / 3.5) owes the fleet one INVESTMENT (a hull group, a doctrine or a station), granted at
+   most once per FEAR.GAP seconds while F holds; it answers the most dominant player axis that has no live answer yet,
+   capped per kind per band. FLEET_INVEST is the registry: registerInvestment(key, def) adds a new answer (a Wall, a
+   doctrine) with no other wiring — def = { label, short, axis, minBand, cap, need, score(ax, band), alive(), grant(band, ax) }. */
+const FEAR = { CAP_I: 1.5, CAP_A: 1.5, CAP_S: 1.0, BASE_I: 24, BASE_A: 1500, K_I: .33, K_A: .30, K_S: .25, WIN: 60, BANDS: [1, 2, 3, 3.5], GAP: 90, MIN_INV_T: 20, SIEGE_IC: .85, SIEGE_CAP: 8 };
+const FLEET_INVEST = {};
+function registerInvestment(key, def) { def.key = key; FLEET_INVEST[key] = def; return def; }
+function fearNew() { return { samples: [], F: 0, raw: 0, tI: 0, tA: 0, tS: 0, gross: 0, army: 0, strikes: 0, band: 0, owed: [], lastGrant: -1e9, inv: [], cnt: {}, auraT: 0, siege: 0, acc: 0, pulseT: -1e9, hist10: [], trend: 0, say: '' }; }
+function fearClamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function fearArmyValue() { let v = 0; for (const u of G.units) { if (u.d.builder || u.onRail || u.carried || u.hp <= 0) continue; v += u.d.ic || 0; } for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0 || !b.d.weapon) continue; v += b.d.ic || 0; } return v; }
+function fearStrikes60() { const L = G._strikeLog; if (!L) return 0; while (L.length && G.time - L[0] > 60) L.shift(); return L.length; }
+function fearSample(f) {
+  const diff = G.diff || 1;
+  f.gross = Math.max(0, G._icGross || 0); f.army = fearArmyValue(); f.strikes = fearStrikes60();
+  f.tI = fearClamp(FEAR.K_I * Math.log2(Math.max(1e-6, f.gross / (FEAR.BASE_I * diff))), 0, FEAR.CAP_I);
+  f.tA = fearClamp(FEAR.K_A * Math.log2(Math.max(1e-6, f.army / (FEAR.BASE_A * diff))), 0, FEAR.CAP_A);
+  f.tS = fearClamp(FEAR.K_S * Math.log2(1 + f.strikes), 0, FEAR.CAP_S);
+  f.raw = Math.min(4, f.tI + f.tA + f.tS);
+  f.samples.push(f.raw); if (f.samples.length > FEAR.WIN) f.samples.shift();
+  let s = 0; for (const v of f.samples) s += v; f.F = s / f.samples.length;
+  f.hist10.push(f.F); if (f.hist10.length > 11) f.hist10.shift(); f.trend = f.F - f.hist10[0];
+}
+function fearBandOf(F) { let b = 0; for (const t of FEAR.BANDS) if (F >= t) b++; return b; }
+function fearBands(f) {
+  const band = fearBandOf(f.F);
+  if (band > f.band) { for (let b = f.band + 1; b <= band; b++) if (f.owed.indexOf(b) < 0) f.owed.push(b); if (G.time > 30) fearCurtainCall(f, band); }
+  f.band = band;
+}
+function fearCurtainCall(f, band) {
+  f.pulseT = performance.now();
+  try { SFX.research(); } catch (er) {}
+  if (G.phase === 'invasion') toast('FEAR BAND ' + band + ' — the fleet is committing a new answer');
+}
+/* what the player is strongest at, each normalised so 1.0 = "a lot of this" (the old scan axes are untouched) */
+function fearAxes() {
+  let air = 0, sky = 0; for (const u of G.units) { if (u.d.builder || u.onRail || u.carried || u.hp <= 0 || u.d.domain !== 'air') continue; if (u.d.capital) sky++; else air += u.swarm ? Math.min(6, swarmBodies(u) / 8) : 1; }
+  const st = fearStrikes60();
+  let aura = 0; if (G.auraBB) for (const arr of G.auraBB.values()) for (const b of arr) { let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a2 = G.auraBB.get(k); if (!a2) continue; for (const o of a2) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; } if (n > aura) aura = n; }
+  const bf = (G.stats && G.stats.dmgByFam) || {}; let tot = 0, topF = null, topV = 0; for (const k in bf) { tot += bf[k]; if (bf[k] > topV) { topV = bf[k]; topF = k; } }
+  const share = tot > 400 && topF ? topV / tot : 0;
+  const norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8 }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4;
+  return { air, sky, strikes: st, aura, fam: topF, famShare: share, norm };
+}
+function fearLive(kind) { let n = 0; for (const e of G.enemies) if (e.kind === kind && e.hp > 0) n++; return n; }
+function fearSpawn(kind, x, mods) { const before = G.enemies.length; spawnEnemy(kind, x, true); const e = G.enemies[G.enemies.length - 1]; if (e && G.enemies.length > before) { e.fearInv = true; e.fkind = kind; e.tt = G.diff * (1 + (G.invTime || 0) / 70); if (mods) Object.assign(e, mods); } return e; }
+function fearColumnX(pred) { let sx = 0, n = 0; for (const u of G.units) { if (u.hp <= 0 || u.carried || !pred(u)) continue; sx += u.x; n++; } return n ? sx / n : null; }
+function fearRandX() { return 200 + Math.random() * (WORLD_W - 400); }
+function fearSchedule(f) {
+  if (!f.owed.length || G.time - f.lastGrant < FEAR.GAP || (G.invTime || 0) < FEAR.MIN_INV_T) return;
+  let bi = -1, bv = 0; for (let i = 0; i < f.owed.length; i++) { const b = f.owed[i]; if (b <= f.band && b > bv) { bv = b; bi = i; } }
+  if (bi < 0) return;
+  const ax = fearAxes(), cands = [];
+  for (const k in FLEET_INVEST) { const d = FLEET_INVEST[k]; if (bv < (d.minBand || 1)) continue; const sc = d.score ? d.score(ax, bv) : (ax.norm[d.axis] || 0); if (!(sc >= (d.need != null ? d.need : .6))) continue; if ((f.cnt[k + ':' + bv] || 0) >= (d.cap || 1)) continue; if (d.alive && d.alive() > 0) continue; cands.push({ k, d, sc }); }
+  if (!cands.length) return;
+  cands.sort((a, b) => b.sc - a.sc); const c = cands[0];
+  f.owed.splice(bi, 1); f.cnt[c.k + ':' + bv] = (f.cnt[c.k + ':' + bv] || 0) + 1; f.lastGrant = G.time;
+  f.inv.push({ key: c.k, label: c.d.label, band: bv, t: G.time, inv: Math.round(G.invTime || 0), F: +f.F.toFixed(2), axis: c.d.axis });
+  try { c.d.grant(bv, ax); } catch (er) {}
+  banner('THE FLEET COMMITS: ' + c.d.label.toUpperCase(), c.d.short, 5);
+}
+function fearSiegeCount() { let n = 0; for (const e of G.enemies) if (e.fkind === 'siegestation' && e.hp > 0) n++; return n; }
+function tickFear(dt) {
+  if (!G) return; const f = G.fear || (G.fear = fearNew());
+  f.acc += dt; if (f.acc < 1) return; f.acc = 0;
+  fearSample(f); fearBands(f);
+  f.siege = fearSiegeCount();
+  if (G.phase === 'invasion' && !G.withdraw && !G.over) fearSchedule(f);
+}
+function fearIcMul() { return (G.fear && G.fear.siege > 0) ? FEAR.SIEGE_IC : 1; }
+function fearCapPen() { return (G.fear && G.fear.siege > 0) ? FEAR.SIEGE_CAP : 0; }
+function fearAuraBonus(b) {
+  const f = G.fear; if (!f || f.auraT <= G.time || !b.d.aura || !G.auraBB) return 0;
+  let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a = G.auraBB.get(k); if (!a) continue; for (const o of a) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; }
+  return Math.min(52, 6 * n);
+}
+function fearOnKill(e) {
+  const f = G.fear; if (!f) return;
+  if (e.fkind === 'siegestation') { f.siege = Math.max(0, f.siege - 1); const pay = Math.round(300 + (e.maxHp || 0) * .5); G.ic += pay; floatText(e.x, e.y - e.s * 2, '+' + pay + ' IC SALVAGE', '#7cffb0'); toast('The siege station is down: +' + pay + ' IC salvage, income and stability restored.'); }
+}
+/* per-hull behaviour; returns an optional target override {x,y} for the shared movement code */
+const _fbuf = [];
+function fearEnemyTick(e, dt) {
+  const k = e.fkind;
+  if (k === 'flakpod') {
+    if (e.tx == null) e.tx = e.x; e.x += fearClamp(e.tx - e.x, -1, 1) * 16 * dt; e.y += (e.hold + Math.sin(G.time * .8 + (e._id || 0)) * 8 - e.y) * Math.min(1, 1.5 * dt);
+    e.bcd = (e.bcd == null ? .6 + (e._id % 5) * .15 : e.bcd) - dt;
+    if (e.bcd <= 0) { _fbuf.length = 0; const R = 230; GRID_A.forNear(e.x, e.y, R, u => { if (u.hp <= 0 || !u.d || u.d.domain !== 'air') return; if ((u.x - e.x) ** 2 + (u.y - e.y) ** 2 <= R * R) _fbuf.push(u); });
+      if (_fbuf.length) { e.bcd = 1.3; const dmg = 34 + 6 * (e.tt || 1); for (const u of _fbuf) { if (u.squad) hitSquadMember(u, dmg, e.x, e.y); else u.hp -= dmg; spark(u.x, u.y, 2); } G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: R, life: .45 }); G.parts.push({ k: 'flash', x: e.x, y: e.y, r: 14, life: .12 }); SFX.boom(e.x, e.y, 8); } else e.bcd = .35; }
+    return null;
+  }
+  if (k === 'ifrigate') { e.pcd = (e.pcd == null ? .5 : e.pcd) - dt; if (e.pcd <= 0) { e.pcd = .5; pdSweep(e, 500, 1); } return null; }
+  if (k === 'cataphract') {
+    e.sc = (e.sc == null ? 0 : e.sc) - dt;
+    if (e._ct == null || e._ct.hp <= 0 || e.sc <= -1.5) { e.sc = 0; let best = null, bd = 1e18; for (const u of G.units) { if (u.hp <= 0 || u.carried || !u.d || !(u.d.domain === 'naval' || (u.d.domain === 'air' && u.d.capital))) continue; const d = (u.x - e.x) ** 2 + (u.y - e.y) ** 2; if (d < bd) { bd = d; best = u; } } e._ct = best; }
+    const t = e._ct; if (!t || t.hp <= 0) return null;
+    if (e.salv == null) { e.salv = 4; e.rld = 0; }
+    e.rld -= dt; if (e.rld <= 0 && e.salv <= 0) e.salv = 4;
+    if (e.salv > 0 && e.sc <= 0 && (t.x - e.x) ** 2 + (t.y - e.y) ** 2 < 1500 * 1500) { e.sc = 1.5; e.salv--; if (e.salv <= 0) e.rld = 12; const ly = leadTime('rocket', e.x, e.y, t); for (let i = -1; i <= 1; i++) fire(e.x, e.y, 'rocket', t.x + (t.vx || 0) * ly + i * 18, t.y + i * 6, false, 90, undefined, undefined, undefined, 'small'); }
+    return { x: t.x, y: e.hold };
+  }
+  if (k === 'siegestation') { e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * .5) * 5 * dt)); e.y = e.hold; e.rc = (e.rc == null ? 2 : e.rc) - dt; if (e.rc <= 0) { e.rc = 3; G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: 70, life: .8 }); } return null; }
+  return null;
+}
+registerInvestment('flakbelt', { label: 'Flak Belt', short: 'Six airburst pods take station over your air force.', axis: 'air', minBand: 1, cap: 1, need: .6,
+  alive: () => fearLive('flakpod'),
+  grant(band) { const col = fearColumnX(u => u.d.domain === 'air' && !u.d.capital); let top = Infinity; for (const u of G.units) if (u.d.domain === 'air' && !u.d.capital && u.y < top) top = u.y; const cx = col != null ? col : fearRandX(); const hy = fearClamp((isFinite(top) ? top : STRATO_Y()) + 40, MESO_Y() + 10, TROPO_Y() - 60);
+    for (let i = 0; i < 6; i++) { const e = fearSpawn('flakpod', cx + (i - 2.5) * 70); if (e) { e.tx = cx + (i - 2.5) * 70; e.hold = hy + (i % 3) * 36; } } } });
+registerInvestment('cataphract', { label: 'Cataphract', short: 'A pack of anti-ship frigates closes on your fleet.', axis: 'skyNavy', minBand: 1, cap: 1, need: .5,
+  alive: () => fearLive('cataphract'),
+  grant(band) { const n = Math.min(4, 1 + band), cx = fearColumnX(u => u.d.domain === 'naval' || (u.d.domain === 'air' && u.d.capital)); const x0 = cx != null ? cx : fearRandX(); for (let i = 0; i < n; i++) fearSpawn('cataphract', x0 + (i - (n - 1) / 2) * 90); } });
+registerInvestment('ifrigate', { label: 'Interceptor Frigate', short: 'Point-defence frigates shoot down about 2 of your missiles per second within 500 px.', axis: 'strikes', minBand: 1, cap: 1, need: .5,
+  alive: () => fearLive('ifrigate'),
+  grant(band) { const n = band >= 3 ? 3 : 2; let sx = null; for (const b of G.buildings) if (b.d.strat && b.done !== false && !b.captured) { sx = b.x; break; } const x0 = sx != null ? sx : fearRandX(); for (let i = 0; i < n; i++) fearSpawn('ifrigate', x0 + (i - (n - 1) / 2) * 120); } });
+registerInvestment('aurabomb', { label: 'Aura Bombing', short: 'Penetrators prefer Radar and Ammunition Depot clusters for the next 4 minutes.', axis: 'aura', minBand: 1, cap: 1, need: .5,
+  alive: () => (G.fear && G.fear.auraT > G.time) ? 1 : 0,
+  grant() { G.fear.auraT = G.time + 240; } });
+registerInvestment('siegestation', { label: 'Orbital Siege Station', short: 'It anchors in orbit. While it lives your IC income is x0.85 and your stability cap is 8 lower. Only space-reach weapons can hit it.', axis: 'siege', minBand: 4, cap: 1, need: 1,
+  score: (ax, b) => b >= 4 ? 2 : 0, alive: () => fearSiegeCount(),
+  grant() { const cx = (G.cities && G.cities.length) ? G.cities[Math.floor(Math.random() * G.cities.length)].x : fearRandX(); fearSpawn('siegestation', cx); } });
+/* ---- ALARM PANEL (right slot, invasion) + FEAR chip (subbar) ---- */
+const FEAR_COL = ['#7cffb0', '#e8d68a', '#ffb454', '#ff7a4a', '#ff4d4d'];
+function fearSay(f) {
+  if (G.phase !== 'invasion' && f.F < .3) return 'The fleet is not in orbit yet. Your build-up is already being measured.';
+  if (f.F < .25) return 'The fleet sees little to fear. It has committed nothing.';
+  const parts = [['industry', f.tI / FEAR.CAP_I], ['army', f.tA / FEAR.CAP_A], ['strikes', f.tS / FEAR.CAP_S]].sort((a, b) => b[1] - a[1]);
+  const lead = parts[0][0], fmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n);
+  let s = lead === 'industry' ? 'Your income of ' + Math.round(f.gross) + ' IC per second worries the fleet most.' : lead === 'army' ? 'Your forces, worth ' + fmt(f.army) + ' IC, worry the fleet most.' : 'Your ' + f.strikes + ' strike' + (f.strikes === 1 ? '' : 's') + ' in the last minute worry the fleet most.';
+  s += f.trend > .05 ? ' Fear is rising.' : f.trend < -.05 ? ' Fear is falling.' : '';
+  if (f.inv.length) s += ' It has committed: ' + f.inv.map(r => r.label).filter((v, i, a) => a.indexOf(v) === i).join(', ') + '.';
+  else if (f.owed.length) s += ' Its first answer is being prepared.'; else s += ' It has committed nothing yet.';
+  return s;
+}
+let _apEl = null, _apOpen = null;
+function alarmNode() {
+  if (_apEl) return _apEl;
+  _apEl = document.createElement('div'); _apEl.id = 'alarmPanel';
+  _apEl.innerHTML = '<div class="ap-hdr"><span>ALARM <small>FLEET FEAR</small></span><button class="ap-x" type="button" title="Hide">&times;</button></div><div class="ap-top"><b class="ap-f">0.0</b><span class="ap-of">/ 4</span><span class="ap-band"></span><span class="ap-tr"></span></div><div class="ap-gauge"><i class="ap-seg"></i><i class="ap-seg"></i><i class="ap-seg"></i><i class="ap-seg"></i><i class="ap-needle"></i></div><div class="ap-bars"></div><div class="ap-say"></div><div class="ap-h">INVESTMENTS</div><div class="ap-list"></div><div class="ap-foot">Fear never adds hostiles. A stronger you makes the fleet prepare, not grow.</div><i class="ap-glow"></i>';
+  _apEl.querySelector('.ap-x').addEventListener('click', () => alarmToggle(false));
+  (document.getElementById('gameHud') || document.body).appendChild(_apEl);
+  return _apEl;
+}
+function alarmToggle(v) { _apOpen = v == null ? !_apOpen : v; try { localStorage.setItem('tm_alarmPanel', _apOpen ? 'open' : 'hidden'); } catch (er) {} fearHud(true); }
+function fearHud(force) {
+  if (!G || !G.fear) return; const f = G.fear;
+  if (_apOpen == null) { _apOpen = true; try { if (localStorage.getItem('tm_alarmPanel') === 'hidden') _apOpen = false; } catch (er) {} }
+  const col = FEAR_COL[Math.min(4, Math.floor(f.F + .0001))];
+  const chip = document.getElementById('fearChip'); if (chip) { const hf = document.getElementById('hFear'); setText(hf, f.F.toFixed(1)); setText(document.getElementById('fearR'), f.band ? 'BAND ' + f.band : 'CALM'); hf.style.color = col; if (!chip._c) { chip._c = 1; chip.addEventListener('click', () => alarmToggle()); chip.style.cursor = 'pointer'; } }
+  const show = G.phase === 'invasion' && _apOpen && mode === 'game';
+  if (!show) { if (_apEl) _apEl.classList.remove('show'); return; }
+  const el = alarmNode(); if (!el.classList.contains('show')) { el.classList.add('show'); _lhcDirty = true; }
+  const sig = Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
+  if (force || el._sig !== sig) { el._sig = sig;
+    const fe = el.querySelector('.ap-f'); setText(fe, f.F.toFixed(1)); fe.style.color = col; setText(el.querySelector('.ap-band'), f.band ? 'BAND ' + f.band : 'CALM'); setText(el.querySelector('.ap-tr'), f.trend > .05 ? '▲ rising' : f.trend < -.05 ? '▼ falling' : '▬ steady');
+    el.querySelector('.ap-needle').style.left = (fearClamp(f.F / 4, 0, 1) * 100).toFixed(1) + '%';
+    const fmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n);
+    const bar = (nm, v, cap, txt, tip) => '<div class="ap-row" title="' + tip + '"><span class="ap-l">' + nm + '</span><span class="ap-b"><i style="width:' + (fearClamp(v / cap, 0, 1) * 100).toFixed(0) + '%"></i></span><span class="ap-v">' + txt + '</span></div>';
+    setHTML(el.querySelector('.ap-bars'), bar('INDUSTRY', f.tI, FEAR.CAP_I, Math.round(f.gross) + ' IC/s', 'Gross IC income against a baseline of ' + Math.round(FEAR.BASE_I * (G.diff || 1)) + ' IC/s.') + bar('ARMY', f.tA, FEAR.CAP_A, fmt(f.army) + ' IC', 'Value of your fielded units and armed emplacements.') + bar('STRIKES', f.tS, FEAR.CAP_S, f.strikes + ' / 60s', 'Strategic launches in the last minute.'));
+    f.say = fearSay(f); setText(el.querySelector('.ap-say'), f.say);
+    let rows = ''; for (const r of f.inv) { const d = FLEET_INVEST[r.key], n = d && d.alive ? d.alive() : 0; rows += '<div class="ap-inv"><i style="background:' + (n > 0 ? '#ff7a4a' : '#5a6b7c') + '"></i><span>' + r.label + '</span><em>band ' + r.band + ' · ' + (n > 0 ? (r.key === 'aurabomb' ? 'active' : n + ' alive') : 'spent') + '</em></div>'; }
+    if (f.owed.length && f.F >= 1) { const w = Math.max(0, Math.ceil(FEAR.GAP - (G.time - f.lastGrant))); rows += '<div class="ap-inv ap-next"><i></i><span>Next answer</span><em>' + (w > 0 ? 'in ' + w + ' s' : 'awaiting a target') + '</em></div>'; }
+    if (!rows) rows = '<div class="ap-none">None yet. The first answer arrives at band 1.</div>';
+    setHTML(el.querySelector('.ap-list'), rows);
+  }
+  const age = performance.now() - f.pulseT, pulsing = f.pulseT > 0 && age < 3200, calm = (typeof photoMode !== 'undefined' && photoMode) || (typeof reducedMotion !== 'undefined' && reducedMotion);
+  el.classList.toggle('ap-pulse', pulsing && !calm); el.classList.toggle('ap-hold', pulsing && calm);
+}
 // advances G.invPhase on the intent's own clock (RECON skips straight from 1 to a phase-4-style
 // trickle — no blackout, no all-out) and runs each phase's ongoing tick.
 function updateInvPhases(it, dt) {
@@ -7402,6 +7612,7 @@ function sampleHist() {
   h.army.push(G.units ? G.units.length : 0);
   h.enemies.push(G.enemies ? G.enemies.length : 0);
   h.fleet.push(Math.max(0, G.fleet || 0));
+  if (h.fear) h.fear.push(G.fear ? +G.fear.F.toFixed(2) : 0);
   if ((G.fleetMax || 0) > h.fleetMax) h.fleetMax = G.fleetMax;
   if (G.stats) {
     G.stats.peakArmy = Math.max(G.stats.peakArmy, G.units ? G.units.length : 0);   // AFTER-ACTION — highest simultaneous friendly unit count seen
@@ -7571,6 +7782,7 @@ function updateGameInner(dt) {
   decayStrikeClaims(dt);   // v4.2 — age down the SPREAD FIRE claim ledger every frame so it tracks real time regardless of tick rate
   tickLaunchers(dt);   /* munitions production + magazine reloads + AUTO fire, every frame (never a once-a-second tick that can skip a ready silo) */   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
   G.advT = (G.advT || 0) + dt; if (G.advT >= 1) { const adt = G.advT; G.advT = 0; if (window.tutAdvTick) window.tutAdvTick(adt); }   // PHASED ONBOARDING — adaptive Advisor + milestone unlock checks ~1/s (no-op unless a tutorial session is active)
+  tickFear(dt);   /* v4.15 F — Fear sampler + investment scheduler, 1 Hz inside */
   G.histT = (G.histT || 0) + dt; if (G.histT >= 2) { G.histT = 0; sampleHist(); }   // AFTER-ACTION GRAPHS — snapshot key stats every ~2 game-seconds into bounded G.hist arrays
   // economy from buildings
   recalcBuildings();   // refresh special-building modifiers
@@ -7581,7 +7793,7 @@ function updateGameInner(dt) {
   G.bDefTier = bDef;   // 0 rifles · 1 rotary/CIWS · 2 plasma — the Rotary/Plasma works upgrade CITY self-defense only (ordinary buildings keep rifles)
   if (bmod().amR) { const amAmt = bmod().amR * dt; G.antimatter = Math.min(300, (G.antimatter || 0) + amAmt); if (G.stats) G.stats.antimatterMade += amAmt; }   // Antimatter Extractors slowly accrue antimatter
   const em = 1 + G.mult.econ;
-  icR *= em; mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);
+  icR *= em; G._icGross = icR; icR *= fearIcMul(); mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);   /* v4.15 F — _icGross is Fear's industry input (before the siege station's x0.85) */
   let upkeep = 0, garrUpkeep = 0; const auraU = [];   // auraU: this tick's cache of friendly UNITS carrying a d.aura (e.g. the Command Helicopter) — piggybacks on the loop below (already O(units), runs once/tick) so auraAt() never has to scan G.units itself on every call
   for (const u of G.units) { if (u.d.upkeep && !u.garr) upkeep += u.d.upkeep; if (u.garrison) garrUpkeep += GARRISON_UPKEEP_PER_WEIGHT * (u.garrWeight || 1); if (u.d.aura && u.hp > 0 && !u.docked) auraU.push(u); } upkeep += garrUpkeep; for (const b of G.buildings) if (b.done !== false && !b.captured && b.d.upkeep) upkeep += b.d.upkeep;   // fielded units AND power-hungry buildings (shield generators etc.) with a standing UPKEEP drain IC/s flat — this is what caps how many you can keep running at once; the GARRISON ECONOMY folds its own small per-weight upkeep into this same total
   G.auraUnits = auraU;   // MOBILE AURAS — refreshed once/tick here, BEFORE updUnits/updBuildings run this same frame, so every auraAt() call this tick sees a current list; a docked/rearming aura unit is excluded (it's parked at base, not over the front)
@@ -7601,7 +7813,7 @@ function updateGameInner(dt) {
   G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(900, G.mp + mpR * dt); G.res += resR * dt;
   if (G.stats) { if (icR > 0) G.stats.earnedIC += icR * dt; if (mpR > 0) G.stats.earnedMP += mpR * dt; G.stats.peakIC = Math.max(G.stats.peakIC, G.ic); G.stats.peakMP = Math.max(G.stats.peakMP, G.mp); }   // AFTER-ACTION — cumulative gross income + peak banked totals (read only, no gameplay effect)
   G.superN = 0; for (const u of G.units) if (u.key === 'superhuman') G.superN++;   // Superhuman Cadres carry a standing upkeep — near-immortal flying laser demigods have lasting societal & political implications
-  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
+  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen()));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
   let stabRegen = G.stab < G.stabCap ? Math.min(0.5, (G.stabCap - G.stab) * 0.05) : Math.max(-1, (G.stabCap - G.stab) * 0.1);   // stability GAIN is slow & LIMITED — it only trends toward the cap; anything above the cap (e.g. a boss-kill bonus, or the reserve below) drifts back down; a cap DROP pulls stability toward the new, lower ceiling at this same gentle pace — never an instant hit
   G.stab = Math.max(0, Math.min(100, G.stab + stabRegen * dt));
   // STABILITY RESERVE — Comms Towers / Propaganda Bureaus / Radar quietly bank a small reserve (capped hard at 100 total,
@@ -8263,7 +8475,7 @@ function destroyUnit(u) {
   if (big) { shake(11); groundBurst(u.x, 20, fam); shrapnel(u.x, u.y, Math.round(d.s * 1.4), Math.max(4, d.s), 'friendly'); G.parts.push({ k: 'flash', x: u.x, y: u.y, r: d.s * 4, life: .18 }); pushCrater({ x: u.x, r: 24 + d.s * 3, depth: .017 + d.s * .002 }); capCraters(); SFX.boom(u.x, u.y, d.s * 3); }
 }
 function destroyEnemy(e) {
-  G.kills = (G.kills || 0) + 1;
+  G.kills = (G.kills || 0) + 1; if (e.fearInv) fearOnKill(e);
   if (G.stats) {   // AFTER-ACTION — kills by enemy type + the spatial COMBAT HEATMAP (world-x × altitude-band grid)
     G.stats.killsByType[e.kind || 'drone'] = (G.stats.killsByType[e.kind || 'drone'] || 0) + 1;
     G.stats.totalKills++; G._tickKills = (G._tickKills || 0) + 1;   // AFTER-ACTION — running total + this-tick counter for the biggest-kill-burst peak (see updateGame)
@@ -8460,6 +8672,7 @@ function launchStrike(silo, type, tx, ty, air) {
   if (w.mun) siteMag(silo)[w.mun] -= 1;
   const desperate = w.taboo && G.stab < sc + 3;   // launching while too unstable to "afford" the full hit — allowed (see STRIKE_STAB_FLOOR), but it bottoms out your stability. Only TABOO strikes spend stability, so only they can be "desperate".
   G.ic -= cost; G.stab = Math.max(STRIKE_STAB_FLOOR, G.stab - sc); silo.silocd = w.cd;
+  (G._strikeLog || (G._strikeLog = [])).push(G.time);   /* v4.15 F — rolling 60s strike count for Fear */
   if (G.stats) { G.stats.strikes[type] = (G.stats.strikes[type] || 0) + 1; G.stats.spentIC += cost; }   // AFTER-ACTION — strategic strikes launched, by type
   if (w.amCost) G.antimatter = Math.max(0, (G.antimatter || 0) - w.amCost);
   // ACHIEVEMENT TRACKING — strike-type counters (nuke spam, peacetime nuke, ballistic spam), reset each new game via G.ach
@@ -8957,7 +9170,8 @@ function plasmaLanceFire(e) {
   floatText(e.x, e.y - e.s - 10, '⚡ LANCE CHARGING', '#d9b3ff');
 }
 // BUNKER-BUSTER TARGET PRIORITY — the autofleet ranks your structures by how much killing them hurts you: air power first, then your economy of war, then anything fragile-and-catastrophic, then the defences shielding a landing, then general infrastructure.
-function busterScore(b) { const d = b.d, k = b.key; if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
+function busterScore(b) { return busterScoreBase(b) + fearAuraBonus(b); }   /* v4.15 F — AURA BOMBING: once the fleet has invested, Radar / Ammunition Depot (any aura) clusters score higher the denser they are */
+function busterScoreBase(b) { const d = b.d, k = b.key; if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
 function busterClaims(b) { let n = 0; for (const p of G.proj) if (p.k === 'buster' && p.life > 0 && Math.abs(p.tx - b.x) < 44) n++; return n; }   // how many penetrators are already inbound on this target (so a salvo spreads rather than over-killing one thing)
 // DECAPITATION ADAPTIVE BUSTER BUDGET — a flat 26×diff salvo used to wipe out players who hadn't built any anti-air yet.
 // Instead, measure the player's actual anti-air interception capacity — AA-capable units (Hailstorm, SAM "Aegis-AA", any
@@ -10314,6 +10528,7 @@ function updEnemies(dt) {
       e.airSupportCd -= dt;
       if (e.airSupportCd <= 0 && G.enemies.length < 210) { e.airSupportCd = 15 + Math.random() * 7; e.airSupportLeft--; spawnEnemy('interceptor', e.x + (Math.random() - .5) * 300); G.parts.push({ k: 'flash', x: e.x, y: e.y - e.s, r: 6, life: .12 }); floatText(e.x, e.y - e.s - 8, '✈ AIR SUPPORT CALLED', '#9cc4ff'); }
     }
+    if (e.fkind) { const _ft = fearEnemyTick(e, dt); if (_ft) tgt = _ft; }   /* v4.15 F — Fear investment hulls (flakpod / cataphract / ifrigate / siegestation) */
     if (e.quake) {   // EARTHBREAKER PRESS — periodic seismic shock: screen shake, stability hit, damages nearby ground forces & buildings
       e.qCd = (e.qCd == null ? 3 : e.qCd) - dt; if (e.qCd <= 0) { e.qCd = 4 + Math.random() * 3; shake(13); G.stab = Math.max(0, G.stab - 3); SFX.boom(e.x, e.y, 40); floatText(e.x, e.y - e.s - 4, '⚡ EARTHQUAKE', '#9cc4ff');
         for (const u of G.units) { if (u.d.builder || u.onRail || u.carried || u.d.domain !== 'ground') continue; if (Math.abs(u.x - e.x) < 280) { if (u.squad) hitSquadMember(u, 20, e.x, u.y); else u.hp -= 20; } }   // v3.67: squad-aware — see hitSquadMember
@@ -12009,8 +12224,8 @@ function frame(now) {
       }
       if (paused) { c.fillStyle = 'rgba(4,8,18,.45)'; c.fillRect(0, 0, W, H); c.fillStyle = '#cfe0ff'; c.font = 'bold 30px Consolas'; c.textAlign = 'center'; c.fillText('❚❚  PAUSED', W / 2, H / 2); c.font = '15px Consolas'; c.fillStyle = '#9fb6d4'; c.fillText('press SPACE to resume', W / 2, H / 2 + 30); c.textAlign = 'left'; }
       // PERF: syncHUD rebuilds/writes a couple dozen DOM nodes (textContent/innerHTML) every call, incl. refreshSel's
-      // panel — was running full-rate at 60Hz. Throttled to ~30Hz (imperceptible on text readouts/progress bars) —
-      // still every other frame, so nothing reads as stale; only the DOM-write rate drops. dt here is REAL time
+      // panel — was running full-rate at 60Hz. Throttled to 10 Hz (hudAcc >= 1/10; imperceptible on text readouts/progress bars) —
+      // so nothing reads as stale; only the DOM-write rate drops. dt here is REAL time
       // (frame()'s own dt, not the scaled sim dt), so the throttle rate is independent of game speed.
       hudAcc += dt; if (hudAcc >= 1 / 10) { hudAcc = 0; syncHUD(); }
     }
@@ -12239,13 +12454,22 @@ function renderAARCharts() {
   } else {
     html += '<div class="aar-chart"><h4>AUTOFLEET REMAINING</h4><div class="aar-empty" style="padding:24px 8px">// the invasion never made landfall</div></div>';
   }
+  // 5) FLEET FEAR (v4.15 F) — the 0-4 meter over time, then what the fleet committed in answer, the adaptations and the damage mix
+  if (h.fear && h.fear.length > 1) {
+    html += aarChart('FLEET FEAR (0 - 4)', [{ name: 'fear', color: '#ffb454', data: h.fear, scale: 4, peak: mx(h.fear), fill: true }], t, {});
+    const fe = G.fear, rows = (fe && fe.inv.length) ? fe.inv.map(r => '<div class="aar-row"><span class="aar-name">' + r.label + '</span><span class="aar-count">band ' + r.band + ' \u00B7 ' + r.inv + 's in</span></div>').join('') : '<div class="aar-empty" style="padding:10px">// the fleet committed no investments</div>';
+    html += '<div class="aar-chart"><h4>FLEET INVESTMENTS</h4><div class="aar-list">' + rows + '<div class="aar-row"><span class="aar-name">Adaptations</span><span class="aar-count">' + ((G.stats && G.stats.adaptations) || 0) + '</span></div>';
+    const bf = (G.stats && G.stats.dmgByFam) || {}, bk = Object.keys(bf).sort((a, b) => bf[b] - bf[a]); let bt = 0; for (const k of bk) bt += bf[k];
+    if (bt > 0) for (const k of bk.slice(0, 5)) html += '<div class="aar-row"><span class="aar-name">Damage: ' + k + '</span><span class="aar-count">' + Math.round(bf[k] / bt * 100) + '%</span></div>';
+    html += '</div></div>';
+  }
   host.innerHTML = html;
 }
 // ── AFTER-ACTION EXTRA — "every stat ever": expanded totals + FORCES FIELDED / CONSTRUCTION / RESEARCH TIMELINE /
 // COMBAT HEATMAP, all fed by G.stats (tracked live during play — see the hook sites: spawnUnit, finishSite,
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
-const EKIND_LABEL = { drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+const EKIND_LABEL = { drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }
@@ -12905,6 +13129,7 @@ function syncHUD() {
   { const icEl = document.getElementById('icR'); if (G.icFloored) setHTML(icEl, '+' + Math.round(G.icR) + '/s <span style="color:#ff8a6a" title="Upkeep exceeds gross production — true net is ' + Math.round(G.icRRaw) + '/s. A small floor keeps you from stalling out completely; Power Plants ARE helping, it just won’t show here until you climb back to net-positive.">⚠' + Math.round(G.icRRaw) + '/s</span>'); else setText(icEl, '+' + Math.round(G.icR) + '/s'); }   // IC FLOOR LEGIBILITY — when the floor is masking a real deficit, show the TRUE net rate too so a Power Plant's contribution is never an invisible-then-120-IC-jump illusion
   setText(document.getElementById('hMp'), Math.floor(G.mp)); setText(document.getElementById('mpR'), '+' + Math.round(G.mpR) + '/s');
   { const hg = document.getElementById('hGarr'), gr = document.getElementById('garrR'); if (hg) setText(hg, Math.round(G.garrUsed || 0) + '/' + Math.round(G.garrCap || 0)); if (gr) setText(gr, '-' + (G.garrUpkeepIC || 0).toFixed(1) + '/s'); }   // GARRISON ECONOMY — separate free auto-defense track: live weight / global Stockpile-set budget, and its IC/s upkeep drain
+  try { fearHud(); } catch (er) {}   /* v4.15 F — FEAR chip + Alarm Panel */
   { const ha = document.getElementById('hArmy'), ar = document.getElementById('armyR'); if (ha) setText(ha, Math.round(combatWeight()) + '/' + armyCap()); if (ar) setText(ar, '+' + Math.max(0, (G.mpR || 0) / 25).toFixed(2) + '/s'); }   // ARMY — now shows WEIGHT used / weight budget (nothing off-cap any more); rate shown is how fast MANPOWER income is currently growing the budget
   setText(document.getElementById('hInf'), Math.floor(G.inf) + ' (' + Math.round(combatWeight()) + '/' + armyCap() + ')' + (INF_CAP() < 600 ? ' · cap ' + INF_CAP() : ''));
   { const ir = document.getElementById('infR'); const mom = G.infMomentum || 1; if (ir) { setText(ir, '+' + (G.infR || 0).toFixed(1) + '/s ×' + mom.toFixed(1)); const t = Math.max(0, Math.min(1, (mom - 1) / 2)); const lerp = (a, b) => Math.round(a + (b - a) * t); ir.style.color = 'rgb(' + lerp(0x6d, 0xff) + ',' + lerp(0xff, 0xd2) + ',' + lerp(0xb0, 0x7a) + ')'; ir.style.opacity = (0.6 + 0.4 * t).toFixed(2); }   // MOMENTUM READOUT — the live ×N multiplier + a gold lerp as it climbs 1→3 (see MOM_CAP/MOM_TAU)
@@ -12946,15 +13171,14 @@ function syncHUD() {
 // buttons appearing/disappearing), not just the viewport size.
 let _lhcDirty = true, _lhcRO = null;   /* the chrome only re-measures when the topbar, subbar or ready panel actually resized; every other tick costs nothing (no forced layout, no style write) */
 function layoutHudChrome() {
-  if (!_lhcRO && typeof ResizeObserver === 'function') { try { _lhcRO = new ResizeObserver(() => { _lhcDirty = true; }); for (const q of ['.topbar', '#subbar', '#tutReady']) { const el = document.querySelector(q); if (el) _lhcRO.observe(el); } addEventListener('resize', () => { _lhcDirty = true; }); } catch (er) { _lhcRO = null; } }
-  if (_lhcRO) { const r0 = document.getElementById('tutReady'); if (r0 && !r0._ro) { r0._ro = 1; _lhcRO.observe(r0); } if (!_lhcDirty) return; } _lhcDirty = false;
+  if (!_lhcRO && typeof ResizeObserver === 'function') { try { _lhcRO = new ResizeObserver(() => { _lhcDirty = true; }); for (const q of ['.topbar', '#subbar', '#tutReady', '#alarmPanel']) { const el = document.querySelector(q); if (el) _lhcRO.observe(el); } addEventListener('resize', () => { _lhcDirty = true; }); } catch (er) { _lhcRO = null; } }
+  if (_lhcRO) { for (const pid of ['tutReady', 'alarmPanel']) { const r0 = document.getElementById(pid); if (r0 && !r0._ro) { r0._ro = 1; _lhcRO.observe(r0); } } if (!_lhcDirty) return; } _lhcDirty = false;
   const tb = document.querySelector('.topbar'); if (!tb) return;
   const tRect = tb.getBoundingClientRect();
   let bottom = tRect.bottom;
   const sb = document.getElementById('subbar');
   if (sb) { const v = Math.round(tRect.bottom + 2) + 'px'; if (sb._top !== v) { sb._top = v; sb.style.top = v; } const sRect = sb.getBoundingClientRect(); if (sRect.bottom > bottom) bottom = sRect.bottom; }
-  const rp = document.getElementById('tutReady');
-  if (rp) { const v = Math.round(bottom + 8) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } }
+  for (const pid of ['tutReady', 'alarmPanel']) { const rp = document.getElementById(pid); if (rp) { const v = Math.round(bottom + 8) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } } }   /* v4.15 F — the Alarm Panel shares the readiness card's right slot (readiness is prep-only, the alarm is invasion-only) */
 }
 
 // tooltips
@@ -13318,6 +13542,41 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
   /* ★ READINESS — boots COLLAPSED as a one-line pill (.tr-pill) docked under the topbar on the right; tapping it
      sets .tr-expanded to show the full .tr-hdr/.tr-body panel instead. JS (layoutHudChrome) keeps the CSS top
      offset pinned under the live topbar/objwrap bottom edge so the expanded panel can never cover .objwrap. */
+  /* v4.15 F — ALARM PANEL (Fleet Fear) */
+  #alarmPanel{position:fixed;right:12px;top:104px;z-index:9;width:272px;max-width:82vw;max-height:76vh;overflow-y:auto;box-sizing:border-box;padding:9px 12px 10px;pointer-events:auto;background:linear-gradient(268deg,rgba(10,16,28,.97),rgba(10,16,28,.9));border:1px solid rgba(120,160,220,.4);border-right:3px solid #ffb454;border-radius:6px;color:#dbe6f2;font-family:Consolas,"SF Mono",Menlo,monospace;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;transition:top .15s}
+  #alarmPanel.show{display:block}
+  #alarmPanel .ap-hdr{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:2.5px;color:#ffb454}
+  #alarmPanel .ap-hdr small{font-size:8px;letter-spacing:1.5px;color:#8fb0d4;margin-left:6px}
+  #alarmPanel .ap-x{background:none;border:none;color:#7f93ad;font-size:15px;line-height:1;cursor:pointer;font-family:inherit}
+  #alarmPanel .ap-x:hover{color:#fff}
+  #alarmPanel .ap-top{display:flex;align-items:baseline;gap:6px;margin:6px 0 5px}
+  #alarmPanel .ap-f{font-size:26px;line-height:1;font-weight:700;color:#7cffb0}
+  #alarmPanel .ap-of{font-size:10px;color:#6a7a8a}
+  #alarmPanel .ap-band{font-size:10px;letter-spacing:1.5px;color:#e8d68a;margin-left:4px}
+  #alarmPanel .ap-tr{margin-left:auto;font-size:9px;color:#8fb0d4}
+  #alarmPanel .ap-gauge{position:relative;display:flex;gap:2px;height:9px;margin:0 0 9px}
+  #alarmPanel .ap-seg{flex:1;border-radius:2px;opacity:.85}
+  #alarmPanel .ap-seg:nth-child(1){background:#4fae7a}#alarmPanel .ap-seg:nth-child(2){background:#c9b45a}#alarmPanel .ap-seg:nth-child(3){background:#e08a3a}#alarmPanel .ap-seg:nth-child(4){background:#d44a3a}
+  #alarmPanel .ap-needle{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff;border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.6);transition:left .6s}
+  #alarmPanel .ap-row{display:grid;grid-template-columns:62px 1fr 64px;gap:6px;align-items:center;margin:3px 0;font-size:9px;letter-spacing:1px;color:#8fb0d4}
+  #alarmPanel .ap-b{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+  #alarmPanel .ap-b i{display:block;height:100%;background:#ffb454;border-radius:3px;transition:width .6s}
+  #alarmPanel .ap-v{text-align:right;color:#dbe6f2;letter-spacing:0;font-size:9.5px}
+  #alarmPanel .ap-say{font-size:11px;line-height:1.45;color:#c8d6e6;margin:9px 0 7px}
+  #alarmPanel .ap-h{font-size:9px;letter-spacing:2px;color:#8fb0d4;margin:6px 0 3px}
+  #alarmPanel .ap-inv{display:flex;align-items:center;gap:6px;font-size:10.5px;line-height:1.7;color:#dbe6f2}
+  #alarmPanel .ap-inv i{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+  #alarmPanel .ap-inv span{flex:1}
+  #alarmPanel .ap-inv em{font-style:normal;font-size:9px;color:#8fa0b4}
+  #alarmPanel .ap-next i{background:#ffb454;opacity:.6}
+  #alarmPanel .ap-none{font-size:10px;color:#6a7a8a}
+  #alarmPanel .ap-foot{font-size:9px;line-height:1.4;color:#6a7a8a;margin-top:8px}
+  #alarmPanel .ap-glow{position:absolute;inset:-1px;border:2px solid #ffd27a;border-radius:6px;pointer-events:none;opacity:0}
+  #alarmPanel.ap-pulse .ap-glow{animation:apPulse 1.6s ease-in-out 2}
+  #alarmPanel.ap-hold .ap-glow{opacity:.8}
+  @keyframes apPulse{0%{opacity:0}35%{opacity:.95}100%{opacity:0}}
+  .subbar .cell.fear{cursor:pointer}
+  @media (max-width:700px){#alarmPanel{width:230px}}
   #tutReady{position:fixed;right:12px;top:104px;z-index:9;pointer-events:auto;background:linear-gradient(268deg,rgba(10,16,28,.97),rgba(10,16,28,.9));border:1px solid rgba(120,160,220,.4);border-right:3px solid var(--res,#c89bff);border-radius:6px;color:#dbe6f2;font-family:Consolas,"SF Mono",Menlo,monospace;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;transition:top .15s}
   #tutReady.show{display:block}
   #tutReady .tr-pill{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;letter-spacing:1px;white-space:nowrap;padding:6px 11px}

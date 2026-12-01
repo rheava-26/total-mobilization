@@ -14,7 +14,7 @@ Line numbers in the Keeper's paper drift by a lot in the top half of the file, n
 |---|---|
 | `FEEDBACK_URL = ''` at 1000, `openFeedback` at 1001 | **OFF.** Real lines 992 and 993. Behaviour is right: empty URL, toast "Feedback form coming soon!". |
 | `updatePhotoLine` at 960, `setPhoto` at 961, `PHOTO_LOCKED` at 957 | **OFF.** Real: 962, 963, 958. |
-| `fxTick` 981–993; the line "if (!fullFx \|\| !fxAuto) { FX_Q = 1 …}" at 982 | **OFF by one on the start (980); line 982 is right and the claim is TRUE.** Full Effects OFF does pin the scaler to full. |
+| `fxTick` 981–993; the line "if (!fullFx \|\| !fxAuto) { FX_Q = 1 …}" at 982 | **OFF by one on the start (real 980); the claim itself is TRUE (line 982).** Full Effects OFF does pin the scaler to full. |
 | `ACHIEVEMENTS` 1008–1051, header comment at 1003 | TRUE. |
 | `lose_stab` at 1015 can never unlock | **TRUE.** The only loss strings are `ALL CITIES LOST OR OCCUPIED` (8397) and `COUP — …` (8438). The test `/STAB/` cannot match either. (A third `end(...)` at 9719 is a win.) |
 | Manual cost table prints influence `round(ic*.07)+4` and MP `round(mp*1.3)`; game charges `infCostOf = round(ic*.035)+2` | **TRUE.** `fillManualBuildings` is at 13163 (Keeper: 13162); the bad line is 13171; `infCostOf` at 4509; surface `mpc = d.mp` at 4523. Good catch by the Keeper. |
@@ -53,7 +53,7 @@ The President's words (ROADMAP line 719): *"I really do not want someone who's p
 
 **C. Cut Classic Tracers (Keeper §3 #18) — DEFEND the lever, not the label.**
 - `CLASSIC_PROJ` ON turns off the whole impact flipbook and spark layer: `imxCan` returns false (5634), `hitFx` and `groundHitFx` return early (5643, 5768), and the imp/spark particles are never made (5679, 5763, 5779). Those are exactly the bright, frequent, short flashes that `PPA`/`flashRed` dim but do not remove.
-- So today a photosensitive player has a real way to remove thousands of small flashes per minute in a big fight, and the Options text never says so. Cutting the toggle removes that lever with no replacement. The ROADMAP's own photo-mode gates also run with Classic on (lines 659, 673: "photo ON, Classic and Synth").
+- So today a photosensitive player has a real way to remove thousands of small flashes per minute in a big fight, and the Options text never says so. Cutting the toggle removes that lever with no replacement. The ROADMAP's own photo-mode gates also run with Classic on (line 673: "photo ON, Classic and Synth").
 - **Verdict: do not delete the flag.** Either (a) keep Classic Tracers but move it under ACCESSIBILITY with the honest label "Fewer impact flashes", or (b) make Photosensitivity Mode set it internally. Option (b) changes how the mode looks; I prefer (a). If the President wants it gone, the cut must be paired with a measured flashmeter result with photo ON and no `CLASSIC_PROJ`.
 - Classic Explosions is *not* a flash lever (the v4.11 build-up flash is "classic-size", so classic is no gentler). That cut stands, **but see the `boomClassic` warning in §1.**
 
@@ -117,7 +117,7 @@ The Keeper's paper was written without the lane. These are not small. **The lane
 | Function | Today | Suggestion |
 |---|---|---|
 | **Photosensitivity toggle** | none | **`F4`**. Global: works on the title, in the intro, in any modal, in a fight. It must bypass `kbCtx` (which returns null while a modal is open, 13749) and the intro's catch-all key handler (`onKey` swallows every key, 14782). Toast "Photosensitivity Mode: On/Off". F4 is free in the lane (F1–F3, F5–F8). |
-| Hide HUD | `H` | `F9`? Taken today (sprite cache, dev only). Use `F10`. |
+| Hide HUD | `H` | `F10` (F9 stays the dev sprite key). |
 | Coverage zones | `V` | `V` is a slot. Use `Z`+`Shift`, or `F11`/`Shift+M`. Ask the lane. |
 | Music toggle / next track | `M` | `Shift+M`, or in the drawer only. |
 | Record clip | `R` | `F12` or `Shift+R`. The Keeper's `F10` is fine if hide-HUD moves. |

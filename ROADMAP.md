@@ -501,6 +501,28 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**✅ SHIPPED v4.18.0 DESPERATION (2026-12-01, main `b208c2db`; `v418int` `011d5fc4`).** DE + DP + GA + GB on v4.17.1.
+- **Gates:**
+  - 0 pageerrors on 5 intents × default/photo with all 6 measures enacted;
+  - render mutation ✓;
+  - DP determinism identical (1,008,198 RNG calls) with the panel open or never opened;
+  - Drowning 27–28% of land; rise frame time 1.31 ms;
+  - Goo halted by a nuke at 229 px, not at 300 px;
+  - Total War at 30/15/0: cost 34/187/340, build ×1/0.7/0.4, MP 24/15/7;
+  - Armour ×0.88/0.76;
+  - strikes and own nukes cost 0 stability;
+  - flashmeter ON 1–2/s;
+  - perf 0.95× calm, 1.09× median at low stability;
+  - memory flat.
+- **Neutral-voice pass:** Dread chip states read Critical/Severe/High/Raised/Low; "Dread: N"; "Measures enacted"; "Compliance Field in force"; durations in real seconds.
+- **Claude:** committed the integrator's last two fixes under plan approval; boot check PASS; the photo warning shows.
+- **Weak (tune from the President's reports):**
+  - Dread reaches about 100 in heavy-churn invasions (held 30:74, 120:100), above GA's held target;
+  - desertion at stability 0 is unverified (0 in 12 game-s);
+  - Overload plus a Deadman chain with photo OFF reaches 4 flashes/s (the ≤3 gate applies to ON).
+
+**🔨 v4.19.0 COMMAND integrating:** `v419int` = v4.18 + `v419pre`. KEYMAP absorbs DP's key 5 and Esc; Shift+Q/W/E reach GA's building orders; MG reads `mpCap()`.
+
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
 **🔨 IN FLIGHT (the President's approved plan):**

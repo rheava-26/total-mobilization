@@ -1,0 +1,76 @@
+# Projects Congress: the register
+
+This Congress filed twenty megaprojects. Each one is commissioned once, built by sections, and finishes with a society tag, a stability-cap change and a Fear term. The Inspector cut seven, merged six pairs or groups and fixed eight. Thirteen survive as the checklist below, with the Inspector's fixes applied. The three strongest ideas are the Decoy Nation (the nation lies to the fleet, and its Fear investments go to a false city), the Deep Shelter Network (a second city under the first), and the Tempest Spires (a storm the player builds, which changes the sky and slows the player's own air).
+
+Held check: three entries touch a held item and are marked. The Reclamation Yard and The Weight touch the army cap. The Voice of the Nation names the Market as a later hook. The brief also holds "other megaprojects beyond the ones the President asked for". The papers do not say which megaprojects were asked for, so no entry is marked against that item. The President should say which ones count.
+
+## The register
+
+- [ ] **The Decoy Nation**: The player funds six decoy districts on the flanks, lit and hot to radar. The fleet's skyfall lands on them, and the real cities are spared.
+  - Key numbers: 6 sections at 140 IC. Each is a 400 px district with 900 HP. Each adds 1 to the aura and air Fear axes. Stability cap +4 per two standing, up to +12. Enemy answer: the Assessor, a new `decoys` Fear investment (minimum band 2, cap 1 per band), which marks anything inside its 900 px ring as a priority target. Gate: Information Age and Directed Energy. Size M, TM1.
+  - Inspector: KEEP, ranked first. Fix: move the decoy weight into the zone picker (`dfPickZone` and `dfForecast`, about line 7006), not `avoidCityCenter`. Rename the in-game "decoy", since the fleet's own bunker-buster decoys already use the name (line 4489).
+
+- [ ] **The Deep Shelter Network**: The player digs a shelter ring under each city and along the rail. When sirens sound, the people walk down into it, and a lost section rebuilds from depots.
+  - Key numbers: 400 IC to commission. Each section costs 220 IC and 40 MP and takes 45 s. One section per city, plus one per 1,000 px of rail. Stability cap +4 per section, up to +20. Sheltered districts take 50% less bombardment while sirens run. Upkeep is 1 IC/s per section, paid from income. Enemy answer: Fear +1 per two sections, capped at +2; the fleet invests in Burrowers, Trench Landers and a new Deep Hunter that bores into a shelter ring. Gate: Siren Net and Rail Hub, both built. Size M, TM1.
+  - Inspector: KEEP, ranked second. Fix: gate on the Siren Net and Rail Hub, with no new research node ("Civil Defence" is not in the tree). Cap the Fear term at +2, since +1 per two sections would max Fear by eight sections. The Dread clause waits until Dread exists.
+
+- [ ] **The Tempest Spires**: The player places spires. Two spires within 900 px raise a storm between them, and lightning strikes enemy craft in the sky. The same storm slows the player's own air.
+  - Key numbers: Spire costs 110 IC and 70 MP, 6 s. Each storm strike does 40 damage, fires 3 times a second per cell, and chains to 3 more targets. Re-entering craft through a cell are 25% slower. Your own air is 15% slower. Stability cap +4. Fear +0.8. Enemy answer: the Cloudburner, one per 6 spans, a heat-lance hull that clears a cell and opens a window for lasers and AA. Gate: Point Defense, Nanotech and Directed Energy. Size M, TM1.
+  - Inspector: KEEP with FIX, ranked third. Fix: the storm becomes a new damage family, "storm", which ignores shields on purpose, because plasma is stopped by shields in the Matrix and the paper says otherwise. Cap the chain targets per frame to protect speed. Delete the Smog Veil line, since that Desperation offer is not built.
+
+- [ ] **The Re-entry Gauntlet**: The player builds corridor stations that seed mines in the mesosphere. The fleet's slow drop must fall through lanes that glow where the mines are.
+  - Key numbers: 5 stages, each 200 IC and 1 Rocket Part. Each station seeds 40 mines in a 700 px lane. Each mine does 90 explosive damage with 15% armour piercing. A station reseeds 1 mine every 3 s. The Debris Crown (F5) is folded in as the exosphere stage. Enemy answer: the Sweeper Barge, a new `corridor` investment (minimum band 2, cap 2), which clears mines ahead of the drop. Gate: Point Defense and Rocket Parts. Size M, TM2.
+  - Inspector: FIX, merged with F5, ranked fourth. "TM1" is false, since there is no mine system, so it is TM2. Fix: scale mines per lane with stations, reuse the `tS` Fear term instead of a new `tD`, and rename the Sweeper Barge, which the papers use for two different hulls. Clerk's note: the Crown's 6 damage a second is a rounding error against a 1,500 HP station, so resize it when it becomes the exosphere stage.
+
+- [ ] **The Hoover Spillway**: The player builds a dam across a valley, and a lake fills behind it. Turbines then give the nation a large, steady income. If two sections next to each other fall, the lake releases a flood wave.
+  - Key numbers: 10 sections, 70 px each, each costing 520 IC and 60 MP, 24 s, 1,400 HP. Each adds 6 IC/s, so the dam gives 60 IC/s. Stability cap +8. Enemy answer: the Dam Buster, a drop-pod hull that aims at the lowest section. The Fear term reads a single high-value target and invests in bunker-busters. Gate: Power Plant and Directed Energy. Size M, TM2 (Clerk's change, see the notes below).
+  - Inspector: KEEP, ranked fifth. Fix: state that SINK makes the valley lake automatically, so the player never aims a lake by hand. "Fallout" is an explosion flag on Uranium and Warhead buildings (lines 4069, 4077), not a flood template, so the flood wave needs its own object.
+
+- [ ] **The Weight**: The player builds well anchors that pull flyers down. Inside each field, enemy air sinks one altitude band, and the field draws its power from income. (touches held: army cap)
+  - Key numbers: Well Anchor costs 200 IC and 1 Heavy Alloy, 10 s. Radius 500 px. Power is 2 IC/s each, paid from income. The field pushes flyers down one band whatever the count. Stability cap -3, +12 army cap, +10% IC. Fear +1.2. Enemy answer: Null Lances, a stratospheric hull with a 300 px bubble that switches the field off. They start at four anchors, one per three. Gate: Telekinesis and Antimatter. Size L, TM2.
+  - Inspector: FIX, bold, held for last (honourable mention). The charge is that the field flattens the altitude puzzle, which is the game's real depth, and that the answer arrives only above 12 anchors. Fix: start Null Lances at four anchors, one per three, and let the field push only one band. Still TM2, because it needs a per-frame altitude clamp. The +12 army cap touches the held army cap, so the President decides whether it stays.
+
+- [ ] **The Meridian Rail**: The player lays track across the whole strip. An armoured train runs it every minute, restocking depots and repairing buildings beside the line.
+  - Key numbers: 30 track sections, 200 px each, each costing 150 IC and 20 MP, 10 s. Buried track takes 40% less damage. Each train run carries 120 IC of goods and repairs buildings within 120 px of its path. Stability cap +4. Enemy answer: the Rail Cutter, a drone that cuts one section at a time and stops the train. Gate: Rail Hub. Size M, TM1.
+  - Inspector: KEEP. Mild charge: the Fear term is not named in `fearSchedule`. Fix: score the Rail Cutter on a new `rail` axis (or on `buried` and `strikes`), and name it there.
+
+- [ ] **The Reclamation Yard**: The player builds docks that drag enemy wrecks home. Each wreck returns a minute later as a friendly unit at reduced strength. (touches held: army cap)
+  - Key numbers: 4 sections at 220 IC each, now the Salvage Yard's upgrade path. Each dock claims wrecks within 900 px, one per 4 s. Reclaimed units have 40% HP and 60% damage. Stability cap +3 per dock, up to +8. Enemy answer: the Scuttling Doctrine, a `salvage` Fear investment (minimum band 2, cap 1), so fleet hulls explode for 80 damage in 250 px when they die. Gate: Robotics and Nanotechnology. Size L, TM2.
+  - Inspector: FIX, merged into the Salvage Yard (line 4002), which already recovers wrecks within 700 px for 50% more IC. The claim that reclaimed units skip the army cap is false: the cap is weight-based (line 4433), and `isMechanical` is not used for it (line 5173). Fix: make it the Salvage Yard's upgrade path, count reclaimed units against `armyCap`, and let this entry own the Scuttling Doctrine that the Rosetta Spire also uses.
+
+- [ ] **The Rosetta Spire**: The player builds receiving rings on a spire. Kills feed it, and at 5, 15 and 30 rings it unlocks captured enemy tech for the whole army.
+  - Key numbers: 180 IC and 20 influence per ring, paid once. Unlocks: Xeno-Lance (x1.5 against shields), Xeno-Plate (+25% armour), Xeno-Drive (+20% speed). Each kill gives 2 signal, and each 500 signal deepens the unlocks by 1%. Stability cap -5. IC +20%. Fear +1.0. Enemy answer: Jammers, and the Scuttling Doctrine from the Reclamation Yard. Gate: Psionic Studies, Automation and Data Center. Size L, TM2.
+  - Inspector: FIX. The "Regime events engine" does not exist. The unlocks are permanent once reached, so cutting the Spire does not remove them, which is power creep with a weak answer. Fix: make the unlocks need the rings standing, so cutting the Spire removes them. Drop the Regime event. The death-flash answer is the Reclamation Yard's Scuttling Doctrine, so only one entry owns it.
+
+- [ ] **The Lattice Lens**: The player lifts mirror petals into orbit. Together they focus a steady laser beam on the densest enemy cluster in the lower sky.
+  - Key numbers: Each petal costs 140 IC and 1 Rocket Part, 8 s, and uses 1 orbital lift. Each petal adds 18 damage per second of dwell (laser family). The beam retargets every 6 s. At 20 petals the lasers heat hulls, so kinetic hits in the beam take the hot-hull bonus. Fear +0.5 at 10 petals, +1.0 at 30. Enemy answer: the Occluder, a laser-cloud hull that cuts beam output by 70% for 20 s. Gate: Directed Energy and Space Age. Size M, TM1.
+  - Inspector: FIX. The day curve and Night Battery are deleted. There is no day cycle (only a cosmetic `nightMode` toggle, line 12448), and a night curve denies the player's toy. Give the Occluder its own Fear axis, since it shares `fam:laser` with the Prism Frigate (line 7743). The overlap with the Halo (line 3830) and the Orbital Gun stays, so the entry must say what a petal adds.
+
+- [ ] **The Monument of the Unbroken**: The player raises a monument over the capital in four tiers. While a tier stands, each building lost gives back a little stability. The fleet's Iconoclasts come for the monument.
+  - Key numbers: 300 IC to commission. Tiers cost 300, 450, 700 and 1,000 IC. Each tier adds +5 stability cap, up to +20. Each lost building gives +0.4 stability while a tier stands. Total losses add +1% damage per 100 buildings lost, up to +25%. Cap -5 if the capital falls. Enemy answer: Iconoclasts, slow shielded siege walkers aimed at the monument, and Fear +2 at the crown. Gate: Civic Doctrine, a new cheap Age node. Size M, TM1.
+  - Inspector: FIX. "Cannot be farmed" is false. A Curtain Wall costs 25 IC and has 600 HP (line 4037), so cheap walls farm the +0.4. Fix: count only buildings above 100 IC, or only districts and cities. The +25% damage is a buff with a named answer (the Iconoclasts), so it stays.
+
+- [ ] **The Voice of the Nation**: The player builds relay towers across the strip. Full coverage raises the cap and the influence income, and enemy jammers try to break the coverage. (touches held: Market, as a later hook only)
+  - Key numbers: 250 IC to commission. Each relay costs 120 IC and 20 MP, one per 600 px (ten relays). Stability cap +1.5 per relay at full coverage, up to +15. +10% influence income at full coverage. Fear +1 at 50% coverage, +2 at 100%. Enemy answer: Jammer Hulks, which flatten coverage in a 1,200 px circle in the stratosphere. Gate: Mass Communications, a new Information Age node. Size M, TM1.
+  - Inspector: FIX, merged into the Comms Tower. The relays duplicate the Comms Tower and the Propaganda Bureau (line 3999), which already raise the cap. "Replace the Propaganda Bureau" takes the player's toy away, and the "psionic terror" clause is false because no terror system exists. Fix: make the relays a cap and influence chain on the Comms Tower, keep the Bureau, and keep the Jammer Hulk answer.
+
+- [ ] **The Oracle Array**: The player builds telescopes and a central hall. The Alarm Panel then shows the fleet's next answer and roughly when it lands.
+  - Key numbers: 3 telescopes at 180 IC each, a Compute Hall at 300 IC, a Lens at 400 IC. Forecast accuracy is 60% with one telescope, 85% with two and 100% with three. Stability cap +5. Enemy answer: the Blinder, a satellite-killer that fires at the telescopes. Telescopes need fighters and AA. Gate: Space Age and Data Center. Size S, TM1.
+  - Inspector: FIX, merged into the Alarm Panel. The panel already prints "Next answer in N s" (line 7803), and the drop forecast (line 7006) already names the landing. The 25% counter bonus is power creep with no tracked enemy and needs per-unit timers, and the feint makes the player's counters worthless. Fix: add the hull's name to the existing row, gated on telescopes. Drop the bonus and the feint. It is now a small UI project.
+
+## Cut (not on the register)
+
+- E1 The Grand Canal: held (the Blue Belt in all but name), and the SINK terrain mode (line 4542) already cuts water for free.
+- E2 The Mantle Arcology: duplicate of the held One City; merged with U4 into one held arcology slot.
+- E5 The Great Sea Wall: false premise, since no sea-launched weapon exists to reduce. The Curtain Wall (line 4037) already does the job at 25 IC.
+- F5 The Debris Crown: folded into the Re-entry Gauntlet as its exosphere stage.
+- U4 The Halo Arcology: held (One City, Orbital Ring). Its "biggest cap in the Ledger" claim is false, since Shelter gives +20.
+- H4 The Citizen Corps: held (Arm the Population), and it relies on Total War's Levy, which is not built.
+- H5 The Victory Bonds Bureau: held-adjacent (Market, Command, Corporate Charter). It pays out rather than costs. Name it as a hook for Market and Command.
+
+## Clerk's notes
+
+- **Stability cap budget.** The cap starts at 65 and clamps at 100 (line 8128), so there are 35 points of headroom. If all thirteen entries were built, their cap changes would net to about +100. The President should pick a cap budget before ticking.
+- **Fear budget.** Fear is per match, not per project. Raw Fear caps at 4, and the Orbital Siege Station arrives at band 4. Budget the Fear terms across projects, not one at a time.
+- **Clerk's tier changes.** The Hoover Spillway's flood wave is listed TM2, because it needs a new area-damage object, the same standard the Inspector applied to the Gauntlet's mines. The Lattice Lens is listed TM1 once its day curve is removed.
+- **Verdict count.** KEEP 4 (Decoy Nation, Deep Shelter, Meridian Rail, Hoover Spillway), KEEP with FIX 1 (Tempest Spires), FIX 8 (Gauntlet, Reclamation Yard, Oracle Array, Lattice Lens, Weight, Rosetta Spire, Monument, Voice), CUT 7.

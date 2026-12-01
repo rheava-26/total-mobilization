@@ -502,6 +502,19 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
 **🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
+- **HK is built but NOT committed** (commit denied):
+  - one `KEYMAP` table and one dispatcher;
+  - an Options › Controls rebinding screen (`tm_keys`);
+  - the manual's Keys section generated from the table;
+  - key letters on cards and the HUD;
+  - Esc never dismisses the photo warning, extinction confirm, event modal or tutorial dialog; F4 is reserved.
+  - Gates: 79/79 key checks pass, determinism is identical (hash `d25b7351` vs `v417ship`), typing fires nothing.
+  - Moved bindings: WASD → arrows; Allies → Shift+A; fire → Enter; turn mode → I; hide HUD → Shift+H; zones → L; music → P; record → O; Tab paging → , and .
+  - **Integration fold-ins:**
+    - restore Esc backing out one level inside Strike and Produce;
+    - make sure Space cannot activate the focused button on the photosensitivity warning;
+    - bind 5 to the Measures panel once DP lands.
+  - Backup: `scratchpad/patches/laneHK19.uncommitted.diff`.
 - **OG2 is built but NOT committed** (commit denied):
   - funded build: 100 IC/s takes 270 s; 250 and 500 IC/s hit the 180 s floor; 60 IC/s of income stretches it to 397 s and the bank never goes negative; demolish refunds 50%;
   - 600 IC per shot; the gun holds fire when short;

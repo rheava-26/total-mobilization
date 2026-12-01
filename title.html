@@ -730,6 +730,8 @@
   <div class="row"><label>Focus Beats <span style="opacity:.55;font-size:10px">— Big gun shots briefly blur and darken the edges of the screen and tune down other sound. The camera never moves.</span></label><div class="toggle on" id="tFocusBeats"><div class="knob"></div></div></div>
   <div class="row"><label>Recording mode <span style="opacity:.55;font-size:10px">— off: game only, no HUD, no prompt · on: whole tab with HUD, one browser picker</span></label><div class="toggle" id="tRecTab"><div class="knob"></div></div></div>
   <div style="font-size:10px;color:#7c90ac;margin-top:8px;line-height:1.5">Settings are saved on this device. UI SCALE also enlarges all HUD text. On touch devices, edge scroll is off by default — drag to scroll, pinch to zoom.</div>
+  <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>CONTROLS</b></div>
+  <div class="row"><label>Keyboard <span style="opacity:.55;font-size:10px">— every key can be rebound. A key already in use swaps with the other action</span></label><button class="pill" id="btnControls" onclick="hkOpenControls()">&#9000; REBIND KEYS</button></div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>TUTORIAL &amp; GUIDANCE</b></div>
   <div class="row"><label>Guidance Mode <span style="opacity:.55;font-size:10px">— how much hand-holding, help panels &amp; tips you get, in ANY match</span></label><button class="pill" onclick="closeModal('optsModal');openTutPrompt()">🎓 CHOOSE MODE</button></div>
   <div class="row"><label>★ Readiness Panel <span style="opacity:.55;font-size:10px">— enemy scale, gaps &amp; a checklist during PREP</span></label><div class="toggle" id="tTutReady"><div class="knob"></div></div></div>
@@ -792,13 +794,9 @@
     <b>4.</b> <span class="k">DEF</span> tab: line your cities with turrets and plant a <b>Missile Silo</b> — fire it later via <span class="k">☢ STRIKE</span>.<br>
     <b>5.</b> Watch the <b>T-timer</b> (top right). When the fleet hits, hold every city. Lose them all — or hit 0 stability — and it's over.</p></div>
   <details class="helpsec"><summary>🕹 CONTROLS — DESKTOP &amp; TOUCH</summary><p>
-    <b>Desktop:</b> <span class="k">← → / A D</span> scroll the front · <span class="k">W S / ↑ ↓</span> or <span class="k">Shift+wheel</span> pan the tall sky · <span class="k">wheel</span> zooms toward the cursor (or the <span class="k">+ − ⌂</span> buttons) · <span class="k">click</span> selects · <span class="k">right-click / Esc</span> cancels anything · <span class="k">SPACE</span> pauses · <span class="k">M</span> toggles music · click or drag the <b>minimap</b> to jump the camera.<br>
+    <b>Desktop:</b> <span class="k">wheel</span> zooms toward the cursor (or the <span class="k">+ − ⌂</span> buttons) · <span class="k">click</span> selects · <span class="k">right-click</span> cancels anything · <span class="k">Shift+wheel</span> pans the tall sky · click or drag the <b>minimap</b> to jump the camera.<br>
     <b>Touch:</b> <b>drag</b> to scroll · <b>pinch</b> to zoom · <b>tap</b> to select / place · <b>long-press</b> to cancel · strategic strikes take a first tap to AIM, then a <span class="k">☢ CONFIRM</span> tap to fire — no fat-finger nukes.
-    <b>Keys:</b> <span class="k">1</span> Produce · <span class="k">2</span> Research · <span class="k">3</span> Strike · <span class="k">4</span> Allies · <span class="k">B</span> build mode. Inside a menu the number keys pick a category, then an item (<span class="k">1</span>–<span class="k">9</span>, <span class="k">0</span> is the tenth, <span class="k">Tab</span> pages longer lists). <span class="k">Enter</span> builds, starts research or fires the highlighted choice. Hold <span class="k">Enter</span> or an item key to keep producing. <span class="k">Esc</span> backs out one level.<br>
-    <b>Strike keys:</b> <span class="k">3</span> opens the strike list and a number arms a strike. <span class="k">Enter</span> or <span class="k">F</span> launches it at the cursor, and holding the key fires as fast as the silos reload. <span class="k">F</span> alone repeats your last strike. <span class="k">Shift</span>+number arms every ready silo.<br>
-    <b>More keys:</b> <span class="k">[</span> <span class="k">]</span> game speed · <span class="k">T</span> turn mode · <span class="k">H</span> hides the HUD · <span class="k">V</span> coverage zones · <span class="k">Ctrl+Shift+`</span> dev console.<br>
-    <span class="k">R</span> records a clip to a .webm file (⏺ RECORD in the drawer). The clip saves itself a few seconds after the match ends.<br>
-    <span class="k">F9</span> switches cached unit art on or off.<br>
+    <b>Keys:</b><span id="hkManKeys"></span><br>
     <b>Report:</b> The after-action report includes a performance timeline and worst-moment snapshots. Download it to share.<br>
     <b>Options:</b> Adaptive Effects lowers effects quality when frames run long and restores it when they recover. Turn it off to pin effects at full.<br>
     <span class="tip2">Zoomed in? The camera can reach the whole world — pan speed matches what your eye sees at any zoom.</span></p></details>
@@ -876,9 +874,9 @@
     <div class="cell inf" data-tip="Influence — caps your army size and buys research. Generated by stability: the higher your stability, the faster it flows. Not spending it ramps income up to 3x over ~75s; any spend snaps it back to 1x."><div class="l has-tip">INFLUENCE</div><div class="n" id="hInf">0</div><div class="r" id="infR">+0/s</div></div>
     <div class="cell stab" data-tip="Stability / Cap — the source of all influence. Climbs slowly toward your cap, raised by Comms Towers, Propaganda Bureaus and Radar. Falls when cities are hit or strikes are overused. Hitting 0 triggers a recoverable crisis, not instant defeat."><div class="l has-tip">STABILITY</div><div class="n" id="hStab">65 / 65</div></div>
     <div class="cell army" data-tip="Army — your manually produced field army, capped by Manpower. Garrison units are free and do not count against this."><div class="l has-tip">ARMY</div><div class="n" id="hArmy">0/0</div><div class="r" id="armyR">+0/s</div></div>
-    <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers. Key: 1.">PRODUCE</div>
-    <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech. Key: 2.">RESEARCH<i id="resProgBar"></i></div>
-    <div class="hbtn has-tip" id="btnStrike" data-k="3" data-tip="Strategic strike — opens the launch overview, marks your silos, and lets you call a nuclear/orbital strike. Strikes cost stability. Key: 3.">☢ STRIKE</div>
+    <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers.">PRODUCE</div>
+    <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech.">RESEARCH<i id="resProgBar"></i></div>
+    <div class="hbtn has-tip" id="btnStrike" data-k="3" data-tip="Strategic strike — opens the launch overview, marks your silos, and lets you call a nuclear/orbital strike. Strikes cost stability.">☢ STRIKE</div>
     <div class="hbtn has-tip" id="btnPause" data-tip="Pause / resume. Key: Space." onclick="togglePause()">❚❚</div>
     <span id="speedBtns" style="display:contents"><div class="hbtn has-tip" id="btnSpeed" data-spd="1" data-tip="Game speed — click to cycle. Keys: [ and ].">1x</div></span>
     <span id="stepBtns" style="display:none"><div class="hbtn step" data-step="1">+1s</div><div class="hbtn step" data-step="3">+3s</div><div class="hbtn step" data-step="5">+5s</div><div class="hbtn step" data-step="10">+10s</div></span>
@@ -894,20 +892,20 @@
     <div class="cell res" data-tip="Tech Era — research is bought with influence in the Research tree. Advancing to Fusion or Space Age unlocks higher tiers."><div class="l has-tip">TECH ERA</div><div class="n" id="hRes">I</div><div class="r" id="resR">INFO AGE</div></div>
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
   </div>
-  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with arrows / screen edges; pan the TALL sky with W/S, ↑/↓ or Shift+wheel; ZOOM with the mouse wheel or the +/− buttons. SPACE = pause.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
+  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with the arrow keys or the screen edges; pan the TALL sky with ↑/↓ or Shift+wheel; ZOOM with the mouse wheel, the +/− buttons or the = and - keys. Pick a building with its letter key. F1 lists every key.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
   <div id="zoomctl"><button onclick="zoomBtn(1.25)" title="Zoom in">+</button><button onclick="zoomBtn(0.8)" title="Zoom out">−</button><button onclick="zoomReset()" title="Reset zoom" style="font-size:9px">⌂</button></div>
   <!-- DRAWER — every "open when you want it" control lives here now, behind ONE right-edge tab. -->
   <div id="fxChip" class="has-tip" data-tip="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." title="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." style="display:none;position:fixed;right:8px;bottom:6px;z-index:40;font:10px/1 monospace;letter-spacing:1px;color:#9fb6d4;background:rgba(8,14,26,.6);border:1px solid var(--line);border-radius:4px;padding:3px 6px;opacity:.8;cursor:help"></div>
   <div id="drawerTab" title="Menu">▤</div>
-  <div id="hudEye" title="Show HUD (or press H)" onclick="toggleHudHidden()">👁</div>
+  <div id="hudEye" title="Show HUD" onclick="toggleHudHidden()">👁</div>
   <div id="hudDrawer">
     <div class="dwsec">
       <div class="dwh">VIEW &amp; AUDIO</div>
-      <div class="hbtn on has-tip" id="btnMus" data-tip="Toggle the soundtrack (or press M).">♫ MUSIC</div>
+      <div class="hbtn on has-tip" id="btnMus" data-tip="Toggle the soundtrack.">♫ MUSIC</div>
       <div class="hbtn has-tip" id="btnPlaylist" data-tip="Playlist — paste YouTube links into your peacetime / combat soundtrack.">≣ PLAYLIST</div>
-      <div class="hbtn has-tip" id="btnZones" data-tip="Show coverage zones — radar range, fire-rate & repair auras (key: V)." onclick="toggleZones()">◎ COVERAGE ZONES</div>
-      <div class="hbtn has-tip" id="btnHideHud" data-tip="Hide the whole HUD for a clean screenshot (or press H)." onclick="toggleHudHidden()">🖥 HIDE HUD</div>
-      <div class="hbtn has-tip" id="btnRecord" data-tip="Record a clip to a .webm file. R starts and stops. The clip saves itself a few seconds after the match ends. Game-only mode skips the HUD and never prompts; whole-tab mode shows one browser picker and the red dot is visible in the clip (R stops without touching it)." onclick="recToggle()">⏺ RECORD</div>
+      <div class="hbtn has-tip" id="btnZones" data-tip="Show coverage zones — radar range, fire-rate & repair auras." onclick="toggleZones()">◎ COVERAGE ZONES</div>
+      <div class="hbtn has-tip" id="btnHideHud" data-tip="Hide the whole HUD for a clean screenshot." onclick="toggleHudHidden()">🖥 HIDE HUD</div>
+      <div class="hbtn has-tip" id="btnRecord" data-tip="Record a clip to a .webm file. The clip saves itself a few seconds after the match ends. Game-only mode skips the HUD and never prompts; whole-tab mode shows one browser picker and the red dot is visible in the clip." onclick="recToggle()">⏺ RECORD</div>
     </div>
     <div class="dwsec">
       <div class="dwh">HELP</div>
@@ -8768,17 +8766,17 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
 }
 function updateCamera(dt) {   // runs every frame (even while paused) so scrolling always works
   const cz = cam.z || 1;   // pan in SCREEN-space speed — while zoomed in, world-space panning slows down to match what the eye sees
-  let pan = 0; if (keys['arrowleft'] || keys['a']) pan -= 1; if (keys['arrowright'] || keys['d']) pan += 1;
+  let pan = 0; if (HK.pan('L')) pan -= 1; if (HK.pan('R')) pan += 1;
   if (edgeScroll && mouse.active) { if (mouse.x < 24) pan -= 1; if (mouse.x > W - 24) pan += 1; }
   if (pan) cam.x = clampCam(cam.x + pan * 900 * dt / cz);
   // VERTICAL scroll — the sky is taller than the screen. Manual control (W/S, ↑/↓, top/bottom edges) takes over for a few
   // seconds, then the camera eases back to auto-framing the action's altitude.
-  let vpan = 0; if (keys['arrowup'] || keys['w']) vpan -= 1; if (keys['arrowdown'] || keys['s']) vpan += 1;
+  let vpan = 0; if (HK.pan('U')) vpan -= 1; if (HK.pan('D')) vpan += 1;
   if (edgeScroll && mouse.active) { if (mouse.y < 24) vpan -= 1; if (mouse.y > H - 24) vpan += 1; }
   if (cam.manualT > 0) cam.manualT -= dt;
   if (vpan) { cam.y = clampCamY(cam.y + vpan * 850 * dt / cz); cam.manualT = 3.5; }
   // AUTO-FOLLOW DISABLED — the designer wants the view to stay put and never move on its own; only manual
-  // pan (arrows/WASD/edge-scroll/drag) and zoom move the camera now. autoCamY() is kept below (still callable)
+  // pan (arrows/edge-scroll/drag) and zoom move the camera now. autoCamY() is kept below (still callable)
   // but is no longer invoked here, so nothing pulls cam.y toward the action.
 }
 // where the vertical camera wants to sit: framing the ground by default, rising to show high-altitude threats only when the
@@ -11127,7 +11125,7 @@ function demolishSelected() {   // DEMOLITION — undo an overbuild without wait
 }
 function toggleZones() { if (!G) return; G.showZones = !G.showZones; toast(G.showZones ? '◎ COVERAGE ZONES ON — radar / buff / repair radii' : 'coverage zones off'); }
 function togglePause() { if (!G || mode !== 'game' || G.over) return; if (G.turnMode) return; G.paused = !G.paused; }   // the SPACE-bar pause, but a tappable button so phones can pause/resume too (TURN MODE forces & holds the pause — see toggleTurnMode)
-function toggleHudHidden() { if (!G) return; G.hideHUD = !G.hideHUD; document.body.classList.toggle('hud-hidden', G.hideHUD); if (G.hideHUD && typeof setDrawerOpen === 'function') setDrawerOpen(false); if (!G.hideHUD && (cam.z || 1) < 0.83) { cam.z = 0.83; cam.x = clampCam(cam.x); cam.y = clampCamY(cam.y); }   /* HUD-LESS FULL-MAP VIEW (v4.0 D2) — coming back from a full-map zoom snaps straight back to the normal 0.83 floor (zoomMin() now forbids it) rather than leaving the camera stuck past-limit or animating a tween; re-clamp x/y too since a wider zoom-out could have parked them past the normal-zoom bounds */ if (typeof toast === 'function') toast(G.hideHUD ? '🖥 HUD hidden — tap 👁 or press H to show' : '🖥 HUD shown'); }   // screenshot/cinematic mode — shared by the H key and the drawer's 🖥 HIDE HUD button
+function toggleHudHidden() { if (!G) return; G.hideHUD = !G.hideHUD; document.body.classList.toggle('hud-hidden', G.hideHUD); if (G.hideHUD && typeof setDrawerOpen === 'function') setDrawerOpen(false); if (!G.hideHUD && (cam.z || 1) < 0.83) { cam.z = 0.83; cam.x = clampCam(cam.x); cam.y = clampCamY(cam.y); }   /* HUD-LESS FULL-MAP VIEW (v4.0 D2) — coming back from a full-map zoom snaps straight back to the normal 0.83 floor (zoomMin() now forbids it) rather than leaving the camera stuck past-limit or animating a tween; re-clamp x/y too since a wider zoom-out could have parked them past the normal-zoom bounds */ if (typeof toast === 'function') toast(G.hideHUD ? '🖥 HUD hidden — tap 👁 or press ' + HK.lab('hudHide') + ' to show' : '🖥 HUD shown'); }   // screenshot/cinematic mode — shared by the H key and the drawer's 🖥 HIDE HUD button
 // DRAWER — one right-edge tab opens/closes #hudDrawer; persisted so re-opening the game keeps it as you left it.
 function setDrawerOpen(open) {
   const d = document.getElementById('hudDrawer'), t = document.getElementById('drawerTab');
@@ -14235,7 +14233,7 @@ let mmDrag = false;
 function gameTap(px, py, button) {   // shared by mouse (mousedown) and touch (tap) — px/py are raw screen pixels
   if (mode !== 'game' || !G) return;
   // minimap click / drag (works even while paused)
-  if (px >= MM.x && px <= MM.x + MM.w && py >= MM.y && py <= MM.y + MM.h) { mmDrag = true; cam.x = clampCam((px - MM.x) / MM.w * WORLD_W - W / 2); return; }
+  if (!HK.miniOff && px >= MM.x && px <= MM.x + MM.w && py >= MM.y && py <= MM.y + MM.h) { mmDrag = true; cam.x = clampCam((px - MM.x) / MM.w * WORLD_W - W / 2); return; }
   const wx = scrToWX(px), wyc = scrToWY(py);
   if (G.targeting) { if (button === 2) { G.targeting = null; G.pendingStrike = null; closeStrike(); toast('strike cancelled'); return; }
     const ap = strikeAimPoint();
@@ -14359,7 +14357,7 @@ function syncHUD() {
   { const gh = document.getElementById('ghint'); if (gh) gh.style.opacity = (G.time < 60 || (G.tut && G.tut.tips)) ? 1 : 0; }   // shown in the build-bar header for the first 60s of a match, or the whole time if G.tut.tips (advisor tips) is on
   if (!G.hintProd && G.time > 25) { G.hintProd = true; toast('🏭 Your factories are idle — press the pulsing PRODUCE button (top bar) to raise an army'); }   // playtest onboarding: point at PRODUCE if it's gone unused
   document.getElementById('backBtn').style.display = G.paused ? 'block' : 'none';
-  { const pb = document.getElementById('btnPause'); if (pb) { setText(pb, G.paused ? '▶' : '❚❚'); pb.classList.toggle('on', G.paused); { const pt = G.paused ? 'Resume (or press SPACE).' : 'Pause (or press SPACE).'; if (pb._c !== pt) { pb._c = pt; pb.title = pt; } } } }
+  { const pb = document.getElementById('btnPause'); if (pb) { setText(pb, G.paused ? '▶' : '❚❚'); pb.classList.toggle('on', G.paused); { const pt = G.paused ? 'Resume.' : 'Pause.'; if (pb._c !== pt) { pb._c = pt; pb.title = pt; } } } }
   tickResearchUI();
   if (G.sel) { const _si = G._selIdx; let _in = _si != null && (G.units[_si] === G.sel || G.buildings[_si] === G.sel || G.cities[_si] === G.sel); if (!_in) { let k = G.units.indexOf(G.sel); if (k < 0) k = G.buildings.indexOf(G.sel); if (k < 0) k = G.cities.indexOf(G.sel); G._selIdx = k < 0 ? null : k; _in = k >= 0; }   /* v4.5 P — the selection's list index is cached (re-found only when the lists compact) instead of 3 indexOf scans every HUD tick */
     if ((G.sel.hp !== undefined && G.sel.hp <= 0) || !_in) { G.sel = null; G._selIdx = null; refreshSel(); } else refreshSel(); }
@@ -14476,11 +14474,10 @@ function fxWarmDraw() {   /* the first drawImage of a large sheet uploads it: to
 setTimeout(fxPrebake, 2500);
 loadOpts();
 /* ============================================================================
-   HOTKEYS — two-level number keys.
-   No menu open: 1 PRODUCE · 2 RESEARCH · 3 STRIKE · 4 ALLIES · B build mode.
-   Inside a menu: digits pick a category, then an item (1-9, 0 = tenth; Tab pages through longer lists).
-   Enter builds / starts / fires the highlighted item and repeats while held. Esc backs out one level.
-   F fires the last strike at the cursor (hold to keep firing). [ ] change speed. T turn mode.
+   HOTKEYS — grid keys. Every binding lives in the KEYMAP table further down; one dispatcher reads it.
+   1-5 open Produce / Research / Strike / Projects / Measures. Q W E R T Y open a build category (or a Produce tab, or a
+   Research branch). A S D F G Z X C V B pick or place the 1st to 10th item of the open list. Enter commits and
+   repeats while held. Esc closes the top window, cancels placement or aim, else opens the pause menu.
    Held keys use their own timer (first repeat after 300 ms, then every 90 ms), so mass production does not
    depend on the OS key-repeat rate.
    ============================================================================ */
@@ -14493,19 +14490,19 @@ function kbResNodes(cat) { const out = []; for (const k in RESEARCH) if (RESEARC
 const kbProdOpen = () => { const p = document.getElementById('produce'); return !!(p && p.classList.contains('show')); };
 const kbResOpenNow = () => { const m = document.getElementById('resModal'); return !!(m && m.classList.contains('show')); };
 function kbProdKeys() { const out = []; if (!G) return out; for (const key in UNIT_DEFS) if (unitGroupId(key) === G.prodTab) out.push(key); return out; }
-function kbSetBadge(el, i, page) { if (!el) return; const n = i - page * KB_PAGE; if (n >= 0 && n < KB_PAGE) el.dataset.k = String((n + 1) % 10); else delete el.dataset.k; }
+function kbSetBadge(el, i, page) { if (!el) return; const n = i - page * KB_PAGE; if (n >= 0 && n < KB_PAGE && !IS_TOUCH) el.dataset.k = HK.lab('s' + (n + 1)); else delete el.dataset.k; }
 /* ---- badges: produce ---- */
 function kbDecProd() {
-  if (!G) return; const tabs = document.querySelectorAll('#ptabs .ptab'); tabs.forEach((t, i) => { if (i < 9) t.dataset.k = String(i + 1); });
+  if (!G) return; const tabs = document.querySelectorAll('#ptabs .ptab'); tabs.forEach((t, i) => { if (i < 7 && !IS_TOUCH) t.dataset.k = HK.lab('bc' + (i + 1)); else delete t.dataset.k; });
   const keys = kbProdKeys(), maxPage = Math.max(0, Math.ceil(keys.length / KB_PAGE) - 1); if (KB.pPage > maxPage) KB.pPage = maxPage;
   document.querySelectorAll('#pgrid .ucard').forEach(c => { const i = keys.indexOf(c.dataset.key); kbSetBadge(c, i, KB.pPage); c.style.display = ''; });
   const pt = document.getElementById('pt'); if (pt && keys.length > KB_PAGE && !pt.querySelector('.kbpg')) { const sp = document.createElement('span'); sp.className = 'kbpg'; sp.style.cssText = 'margin-left:10px;color:#9fb6d4;font-size:9px'; sp.textContent = 'Tab: units ' + (KB.pPage * KB_PAGE + 1) + '–' + Math.min(keys.length, (KB.pPage + 1) * KB_PAGE) + ' of ' + keys.length; pt.appendChild(sp); }
 }
 /* ---- badges: build bar ---- */
-function kbBuildCats() { return [...document.querySelectorAll('#bbtabs .bbtab')].filter(t => ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent) >= 0); }
+function kbBuildCats() { return [...document.querySelectorAll('#bbtabs .bbtab')].filter(t => ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent) >= 0); }   /* HK_BCATS is declared below with the key table */
 function kbDecBuild() {
-  const bb = document.getElementById('buildbar'); if (bb) bb.classList.toggle('kbmode', !!KB.build);
-  kbBuildCats().forEach((t, i) => { t.dataset.k = String(i + 1); });
+  const bb = document.getElementById('buildbar'); if (bb) bb.classList.toggle('kbmode', !IS_TOUCH);
+  kbBuildCats().forEach(t => { const i = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent); if (IS_TOUCH) delete t.dataset.k; else t.dataset.k = HK.lab('bc' + (i + 1)); });
   const cards = [...document.querySelectorAll('#bbgrid .bcard')]; const maxPage = Math.max(0, Math.ceil(cards.length / KB_PAGE) - 1); if (KB.bPage > maxPage) KB.bPage = maxPage;
   cards.forEach((c, i) => kbSetBadge(c, i, KB.bPage));
 }
@@ -14518,9 +14515,9 @@ function kbResPan(el) {
 function kbDecRes() {
   const bar = document.getElementById('resCats'); if (!bar || !G) return; const bs = kbBranches();
   if (bar.children.length !== bs.length) { bar.innerHTML = ''; bs.forEach((b, i) => { const c = document.createElement('button'); c.className = 'rcat'; c.dataset.cat = b; c.textContent = KB_RES_NAMES[b] || b.toUpperCase(); c.onclick = () => kbResCat(i); bar.appendChild(c); }); }
-  [...bar.children].forEach((c, i) => { c.dataset.k = String(i + 1); c.classList.toggle('on', c.dataset.cat === KB.rCat); });
+  [...bar.children].forEach((c, i) => { if (IS_TOUCH) delete c.dataset.k; else c.dataset.k = HK.lab('bc' + (i + 1)); c.classList.toggle('on', c.dataset.cat === KB.rCat); });
   const nodes = KB.rCat ? kbResNodes(KB.rCat) : [];
-  document.querySelectorAll('#resCanvas .rnode2').forEach(n => { const i = nodes.indexOf(n.dataset.key); if (i >= 0 && i < 10) n.dataset.k = String((i + 1) % 10); else delete n.dataset.k; n.classList.toggle('kbsel', n.dataset.key === KB.rKey); });
+  document.querySelectorAll('#resCanvas .rnode2').forEach(n => { const i = nodes.indexOf(n.dataset.key); if (i >= 0 && i < 10 && !IS_TOUCH) n.dataset.k = HK.lab('s' + (i + 1)); else delete n.dataset.k; n.classList.toggle('kbsel', n.dataset.key === KB.rKey); });
 }
 function kbResCat(i) {
   const bs = kbBranches(); if (i < 0 || i >= bs.length) return; KB.rCat = bs[i]; KB.rLvl = 'item'; KB.rKey = null; kbDecRes();
@@ -14532,19 +14529,19 @@ function kbResItem(i) {
   const el = document.querySelector('#resCanvas .rnode2[data-key="' + k + '"]'); if (el) { kbResPan(el); try { showResDetail(k); } catch (e) {} }
 }
 function kbResEnter() {
-  if (!KB.rKey) return toast('PICK A RESEARCH FIRST — NUMBER KEYS'); const el = document.querySelector('#resCanvas .rnode2[data-key="' + KB.rKey + '"]');
+  if (!KB.rKey) return toast('PICK A RESEARCH FIRST — SLOT KEYS'); const el = document.querySelector('#resCanvas .rnode2[data-key="' + KB.rKey + '"]');
   if (el && el.onclick) el.onclick(); else toast(RESEARCH[KB.rKey].root ? 'ALREADY YOUR STARTING ERA' : 'ALREADY RESEARCHED');
 }
 /* ---- produce ---- */
-function kbOpenProd() { if (!kbProdOpen()) document.getElementById('btnProd').click(); KB.pLvl = 'cat'; KB.pPage = 0; kbDecProd(); }
+function kbOpenProd() { if (!kbProdOpen()) document.getElementById('btnProd').click(); KB.pLvl = 'item'; KB.pPage = 0; kbDecProd(); }
 function kbCloseProd() { if (kbProdOpen()) document.getElementById('btnProd').click(); }
 function kbProdBuild(rep) {
   if (!G || !G.prodSel) return; const b = document.querySelector('#pdetail .pbuild'); if (!b) return;
   if (b.classList.contains('cant')) { if (!rep) produceGlobal(G.prodSel); return false; }
   b.click(); return true;
 }
+function kbProdTab(i) { if (i >= PROD_GROUPS.length) return; G.prodTab = PROD_GROUPS[i].id; KB.pPage = 0; KB.pLvl = 'item'; buildProdMenu(); }
 function kbProdDigit(idx, rep) {
-  if (KB.pLvl === 'cat') { if (idx >= PROD_GROUPS.length || rep) return; G.prodTab = PROD_GROUPS[idx].id; KB.pPage = 0; KB.pLvl = 'item'; buildProdMenu(); return; }
   const key = kbProdKeys()[KB.pPage * KB_PAGE + idx]; if (!key) return;
   if (G.prodSel === key) return kbProdBuild(rep);
   const c = document.querySelector('#pgrid .ucard[data-key="' + key + '"]'); if (c) c.click();
@@ -14556,7 +14553,7 @@ function kbReadySilo() { return G.buildings.some(b => b.d && b.d.strat && b.done
 function kbFire(rep) {
   if (!G || G.over || mode !== 'game') return false; let t = G.targeting;
   if (!t) {
-    const L = KB.lastStrike; if (!L) { if (!rep) toast('PICK A STRIKE FIRST — PRESS 3'); return false; }
+    const L = KB.lastStrike; if (!L) { if (!rep) toast('PICK A STRIKE FIRST — OPEN THE STRIKE LIST'); return false; }
     const w = STRAT[L.type]; if (!w || stratAvail(w) || !kbReadySilo() || G.ic < stratCost(w)) { if (!rep) toast(!kbReadySilo() ? 'NO SILO READY — they are reloading' : (G.ic < stratCost(w) ? 'NOT ENOUGH IC' : 'STRIKE NOT AVAILABLE')); return false; }
     if (L.all) armSiloAll(L.type); else armStrike(L.type); t = G.targeting; if (!t) return false;
   }
@@ -14570,103 +14567,284 @@ function kbStrikeDigit(idx, all) {
   const t = kbStrikeTypes()[idx]; if (!t) return; if (G.targeting) { G.targeting = null; G.pendingStrike = null; }
   if (!G.strikeMode) openStrike(); if (!G.strikeMode) return; if (all) armSiloAll(t); else armStrike(t); kbTrackStrike();
 }
-/* ---- build mode ---- */
-function kbBuildOn() { const bb = document.getElementById('buildbar'); if (bb && bb.classList.contains('min')) toggleBuildBar(); KB.build = { lvl: 'cat' }; KB.bPage = 0; kbDecBuild(); toast('BUILD MODE — number keys pick, Enter places at the cursor, Esc backs out'); }
-function kbBuildOff() { KB.build = null; if (G) { G.place = null; } buildBuildBar(); }
-function kbBuildDigit(idx) {
-  if (KB.build.lvl === 'cat') { const t = kbBuildCats()[idx]; if (!t) return; KB.bPage = 0; KB.build.lvl = 'item'; t.click(); return; }
-  const c = [...document.querySelectorAll('#bbgrid .bcard')][KB.bPage * KB_PAGE + idx]; if (!c) return;
+/* ---- build bar: key-driven ---- */
+function kbBuildBar() { const bb = document.getElementById('buildbar'); if (bb && bb.classList.contains('min')) toggleBuildBar(); }
+function kbBuildCat(i) {
+  kbBuildBar(); const t = kbBuildCats().find(x => x.textContent === HK_BCATS[i]);
+  if (!t) { toast(HK_BCATS[i] + ' IS NOT AVAILABLE YET'); return; }
+  KB.bPage = 0; KB.build = { lvl: 'item' }; HK.owner = 'build'; t.click();
+}
+function kbBuildSlot(idx) {
+  kbBuildBar(); const c = [...document.querySelectorAll('#bbgrid .bcard')][KB.bPage * KB_PAGE + idx]; if (!c) return;
   if (G.place === c.dataset.bkey) return; c.click();
 }
-function kbBuildPlace() { if (!G.place) return toast('PICK A BUILDING FIRST — NUMBER KEYS'); placeBuilding(G.place, mwx()); }
-/* ---- dispatcher ---- */
-function kbCtx() {
-  if (!G || mode !== 'game' || G.over) return null;
-  const tut = document.getElementById('tutOverlay'); if (tut && !tut.classList.contains('tut-action')) return null;
-  for (const m of document.querySelectorAll('.modal-bg.show')) if (m.id !== 'resModal') return null;
-  if (kbResOpenNow()) return 'res';
-  if (G.targeting) return 'aim';
-  if (kbProdOpen()) return 'prod';
-  if (G.strikeMode && document.getElementById('strikePanel').classList.contains('show')) return 'strike';
-  if (KB.build) return 'build';
-  return 'none';
+function kbBuildPlace() { if (!G.place) return toast('PICK A BUILDING FIRST — PRESS ITS SLOT KEY'); placeBuilding(G.place, mwx()); }
+function kbPage(ctx, dir) {
+  if (ctx === 'prod') { const n = Math.max(1, Math.ceil(kbProdKeys().length / KB_PAGE)); KB.pPage = (KB.pPage + dir + n) % n; const pt = document.getElementById('pt'); const o = pt && pt.querySelector('.kbpg'); if (o) o.remove(); kbDecProd(); }
+  else if (ctx === 'build') { const n = Math.max(1, Math.ceil(document.querySelectorAll('#bbgrid .bcard').length / KB_PAGE)); KB.bPage = (KB.bPage + dir + n) % n; kbDecBuild(); }
 }
+/* ---- hold-to-repeat (own timer, so mass production never depends on the OS key-repeat rate) ---- */
 function kbStopHold() { KB.hold = null; KB.holdCode = null; }
 function kbStartHold(code, fn) { KB.hold = fn; KB.holdCode = code; KB.holdNext = performance.now() + KB_FIRST_MS; }
 setInterval(() => { if (!KB.hold) return; const now = performance.now(); if (now < KB.holdNext) return; KB.holdNext = now + KB_REPEAT_MS; try { KB.hold(); } catch (e) {} }, 30);
-addEventListener('blur', kbStopHold);
-addEventListener('keyup', e => { if (KB.hold && (e.code === KB.holdCode || e.key === 'Enter')) kbStopHold(); }, true);
+addEventListener('blur', () => { kbStopHold(); HK.down.clear(); });
+addEventListener('keyup', e => { HK.down.delete(e.code); if (KB.hold && (e.code === KB.holdCode)) kbStopHold(); }, true);
 addEventListener('mousedown', kbTrackStrike, true);
 function kbEat(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
-addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tg = e.target, tn = (tg && tg.tagName) || ''; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tn) || (tg && tg.isContentEditable)) return;
-  const ctx = kbCtx(); if (!ctx) return;
-  const dm = /^(?:Digit|Numpad)(\d)$/.exec(e.code || ''), d = dm ? +dm[1] : -1, idx = d < 0 ? -1 : (d === 0 ? 9 : d - 1);
-  const code = e.code || e.key;
-  if (e.repeat) { if (KB.holdCode === code || (e.key === 'Enter' && KB.hold) || ((d >= 0) && KB.hold)) kbEat(e); return; }   /* the hold timer owns repeats */
-  /* Escape — back out one level */
-  if (e.key === 'Escape') {
-    if (ctx === 'res') { if (resTab === 'projects') { switchResTab('research'); return kbEat(e); } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
-    if (ctx === 'aim') { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return kbEat(e); }
-    if (ctx === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return kbEat(e); }
-    if (ctx === 'strike') { closeStrike(); return kbEat(e); }
-    if (ctx === 'build') { if (KB.build.lvl === 'item') { KB.build.lvl = 'cat'; G.place = null; buildBuildBar(); } else kbBuildOff(); return kbEat(e); }
-    const ap = document.getElementById('alliesPanel'); if (ap && ap.classList.contains('show')) { closeAllies(); return kbEat(e); }
-    return;
+
+/* ============================================================================
+   KEYMAP — the one table behind every hotkey. Each row: id, label, default combo, group.
+   A combo is  [Ctrl+][Alt+][Shift+]<KeyboardEvent.code>  so bindings follow the physical key on any layout.
+   The player's overrides live in localStorage 'tm_keys' as { id: combo }. One dispatcher below reads the table.
+   ============================================================================ */
+const HK_BCATS = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'];
+const KEYMAP = (() => {
+  const L = [], add = (g, rows) => rows.forEach(r => L.push({ id: r[0], label: r[1], def: r[2], grp: g }));
+  add('Panels', [['prod', 'Produce', 'Digit1'], ['res', 'Research', 'Digit2'], ['strike', 'Strike', 'Digit3'], ['proj', 'Projects', 'Digit4'], ['meas', 'Measures', 'Digit5'], ['allies', 'Allies', 'Shift+KeyA']]);
+  add('Categories (build bar, Produce tabs, Research branches)', [['bc1', 'Category 1 — ECON', 'KeyQ'], ['bc2', 'Category 2 — PROD', 'KeyW'], ['bc3', 'Category 3 — DEF', 'KeyE'], ['bc4', 'Category 4 — TECH', 'KeyR'], ['bc5', 'Category 5 — INFRA', 'KeyT'], ['bc6', 'Category 6 — SPEC', 'KeyY'], ['bc7', 'Category 7 (Research only)', 'KeyU']]);
+  add('Slots (1st to 10th item of the open list)', [['s1', 'Slot 1', 'KeyA'], ['s2', 'Slot 2', 'KeyS'], ['s3', 'Slot 3', 'KeyD'], ['s4', 'Slot 4', 'KeyF'], ['s5', 'Slot 5', 'KeyG'], ['s6', 'Slot 6', 'KeyZ'], ['s7', 'Slot 7', 'KeyX'], ['s8', 'Slot 8', 'KeyC'], ['s9', 'Slot 9', 'KeyV'], ['s10', 'Slot 10', 'KeyB']]);
+  add('Orders', [['confirm', 'Produce, place or fire the highlighted item', 'Enter'], ['pageP', 'Previous page of items', 'Comma'], ['pageN', 'Next page of items', 'Period'], ['sel1', 'Selected building: action 1', 'Shift+KeyQ'], ['sel2', 'Selected building: action 2', 'Shift+KeyW'], ['sel3', 'Selected building: action 3', 'Shift+KeyE'], ['demolish', 'Demolish selected building (press twice)', 'Delete']]);
+  add('Time', [['pause', 'Pause', 'Space'], ['spdDn', 'Game speed down', 'BracketLeft'], ['spdUp', 'Game speed up', 'BracketRight'], ['spdCyc', 'Cycle game speed', 'Backquote'], ['turn', 'Turn mode', 'KeyI']]);
+  add('Camera', [['panL', 'Pan left', 'ArrowLeft'], ['panR', 'Pan right', 'ArrowRight'], ['panU', 'Pan up', 'ArrowUp'], ['panD', 'Pan down', 'ArrowDown'], ['zoomIn', 'Zoom in', 'Equal'], ['zoomOut', 'Zoom out', 'Minus'], ['zoomRst', 'Reset zoom', 'Digit0'], ['alertNext', 'Latest alert, then older (in Research: switch tab)', 'Tab'], ['alertPrev', 'Newer alert', 'Shift+Tab'], ['capital', 'Camera to the capital', 'KeyH'], ['push', 'Camera to the thickest enemy push', 'KeyJ'], ['boss', 'Camera to the biggest boss', 'KeyK'], ['bm1', 'Go to bookmark 1', 'F5'], ['bm2', 'Go to bookmark 2', 'F6'], ['bm3', 'Go to bookmark 3', 'F7'], ['bm4', 'Go to bookmark 4', 'F8'], ['bs1', 'Save bookmark 1', 'Shift+F5'], ['bs2', 'Save bookmark 2', 'Shift+F6'], ['bs3', 'Save bookmark 3', 'Shift+F7'], ['bs4', 'Save bookmark 4', 'Shift+F8']]);
+  add('Windows and HUD', [['manual', 'Field manual', 'F1'], ['options', 'Options', 'F2'], ['report', 'Status report', 'F3'], ['minimap', 'Show or hide the minimap', 'KeyM'], ['alarm', 'Show or hide the Alarm Panel', 'KeyN'], ['hudHide', 'Hide the HUD', 'Shift+KeyH'], ['zones', 'Coverage zones', 'KeyL'], ['music', 'Music on or off', 'KeyP'], ['record', 'Record a clip', 'KeyO']]);
+  return L;
+})();
+const HK_RESERVED = { 'Escape': 'Esc is always the close and cancel key', 'F4': 'F4 is kept free for the photosensitivity toggle', 'F9': 'F9 flips cached unit art', 'Ctrl+Shift+Backquote': 'that opens the dev console', 'Shift+Alt+KeyD': 'that opens the debug console' };
+const HK_PROT = { photoWarn: 1, extinctConfirm: 1, eventModal: 1, tutDiagModal: 1 };   /* Esc and every hotkey leave these alone — they need an answer */
+const HK = { cur: {}, map: {}, down: new Set(), owner: null, rebind: null, note: '', alerts: [], aIdx: 0, aAt: 0, g: null, miniOff: false, panCode: {}, bm: [null, null, null, null] };
+window.HK = HK; window.KEYMAP = KEYMAP;
+const hkDef = () => { const o = {}; KEYMAP.forEach(k => { o[k.id] = k.def; }); return o; };
+const hkRow = id => KEYMAP.find(k => k.id === id);
+function hkPretty(combo) {
+  if (!combo) return '—';
+  const nm = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', BracketLeft: '[', BracketRight: ']', Backquote: '`', Minus: '-', Equal: '=', Comma: ',', Period: '.', Backslash: '\\', Semicolon: ';', Quote: "'", Slash: '/', Space: 'Space', Escape: 'Esc' };
+  return combo.split('+').map(p => nm[p] || p.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ')).join('+');
+}
+HK.lab = id => hkPretty(HK.cur[id]);
+function hkRebuild() {
+  HK.map = {}; for (const k of KEYMAP) { const c = HK.cur[k.id]; if (c) HK.map[c] = k.id; }
+  ['L', 'R', 'U', 'D'].forEach(d => { const c = HK.cur['pan' + d] || ''; HK.panCode[d] = c.split('+').pop(); });
+}
+HK.pan = d => !!HK.panCode[d] && HK.down.has(HK.panCode[d]);
+function hkLoad() {
+  HK.cur = hkDef(); let o = null; try { o = JSON.parse(localStorage.getItem('tm_keys') || 'null'); } catch (e) {}
+  if (o && typeof o === 'object') {
+    const t = Object.assign({}, HK.cur); for (const id in o) if (t[id] !== undefined && typeof o[id] === 'string' && o[id] && !HK_RESERVED[o[id]]) t[id] = o[id];
+    const seen = {}; let ok = true; for (const id in t) { if (seen[t[id]]) ok = false; seen[t[id]] = 1; } if (ok) HK.cur = t;
   }
-  if (ctx === 'res') {
-    if (e.key === 'Tab') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return kbEat(e); }
-    if (resTab === 'projects') { if (idx >= 0 && !e.shiftKey) { kbProjCommit(idx); return kbEat(e); } if (e.key === 'Enter') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); return kbEat(e); } return; }
-    if (idx >= 0 && !e.shiftKey) { if (KB.rLvl === 'cat') kbResCat(idx); else kbResItem(idx); return kbEat(e); }
-    if (e.key === 'Enter') { kbResEnter(); return kbEat(e); }
-    return;
+  hkRebuild();
+}
+function hkSave() { try { const d = hkDef(), o = {}; for (const id in HK.cur) if (HK.cur[id] !== d[id]) o[id] = HK.cur[id]; if (Object.keys(o).length) localStorage.setItem('tm_keys', JSON.stringify(o)); else localStorage.removeItem('tm_keys'); } catch (e) {} }
+function hkSet(id, combo) {
+  if (HK_RESERVED[combo]) return hkNote('That key cannot be bound: ' + HK_RESERVED[combo] + '.');
+  const other = HK.map[combo]; if (other === id) return hkNote(hkPretty(combo) + ' is already ' + hkRow(id).label + '.');
+  const old = HK.cur[id]; HK.cur[id] = combo;
+  if (other) { HK.cur[other] = old; hkNote(hkPretty(combo) + ' was "' + hkRow(other).label + '". They swapped: "' + hkRow(other).label + '" now uses ' + hkPretty(old) + '.'); }
+  else hkNote(hkRow(id).label + ' is now ' + hkPretty(combo) + '.');
+  hkRebuild(); hkSave(); hkRefreshAll();
+}
+function hkReset() { HK.cur = hkDef(); hkRebuild(); hkSave(); hkNote('All keys are back to their defaults.'); hkRefreshAll(); }
+function hkNote(t) { HK.note = t; const n = document.getElementById('hkNote'); if (n) n.textContent = t; }
+function hkCombo(e) {
+  let c = e.code || ''; if (!c || /^(Shift|Control|Alt|Meta)(Left|Right)?$/.test(c)) return null;
+  const m = /^Numpad(\d)$/.exec(c); if (m) c = 'Digit' + m[1]; else if (c === 'NumpadAdd') c = 'Equal'; else if (c === 'NumpadSubtract') c = 'Minus';
+  return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + c;
+}
+const hkTyping = e => { const t = e.target, tn = (t && t.tagName) || ''; return /^(INPUT|TEXTAREA|SELECT)$/.test(tn) || !!(t && t.isContentEditable); };
+const hkModals = () => [...document.querySelectorAll('.modal-bg.show')];
+/* ---- controls screen ---- */
+function hkOpenControls() {
+  let m = document.getElementById('keysModal');
+  if (!m) {
+    const st = document.createElement('style'); st.textContent = '#keysModal .modal{width:820px;max-width:96vw;max-height:92vh;overflow-y:auto}#keysModal .hkg{margin:12px 0 4px;color:var(--term);letter-spacing:2px;font-size:10px}#keysModal .hkgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px}#keysModal .hkrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:2px 0;border-bottom:1px solid rgba(120,160,210,.12)}#keysModal .hkkey{min-width:74px;padding:3px 8px;border:1px solid #4a6a96;border-radius:4px;background:rgba(8,14,26,.85);color:#bfe9ff;font:700 11px Consolas,monospace;cursor:pointer}#keysModal .hkkey:hover{border-color:#bfe9ff}#keysModal .hkkey.wait{border-color:#ffb454;color:#ffb454}#keysModal .hkkey.fixed{opacity:.55;cursor:default}#hkNote{min-height:16px;margin:6px 0;color:#ffd27a;font-size:11px}@media (max-width:700px){#keysModal .hkgrid{grid-template-columns:1fr}}'; document.head.appendChild(st);
+    m = document.createElement('div'); m.className = 'modal-bg'; m.id = 'keysModal';
+    m.innerHTML = '<div class="modal"><h2>CONTROLS</h2><div class="hd">// CLICK A KEY, THEN PRESS THE KEY YOU WANT · A KEY IN USE SWAPS · ESC CANCELS</div><div id="hkNote"></div><div id="hkBody"></div><div class="actions"><button class="pill" id="hkReset">RESET TO DEFAULTS</button><button class="pill primary" onclick="closeModal(\'keysModal\')">CLOSE</button></div></div>';
+    document.body.appendChild(m); m.addEventListener('click', ev => { if (ev.target === m) { HK.rebind = null; closeModal('keysModal'); } });
+    document.getElementById('hkReset').onclick = hkReset;
+    document.getElementById('hkBody').addEventListener('click', ev => { const b = ev.target.closest('.hkkey[data-id]'); if (!b) return; HK.rebind = b.dataset.id; hkNote('Press the new key for "' + hkRow(b.dataset.id).label + '"  (Esc cancels).'); hkBuildControls(); });
   }
-  /* Enter / digits inside the open menus */
-  if (e.key === 'Enter' && (ctx === 'prod' || ctx === 'aim' || ctx === 'strike' || ctx === 'build')) {
+  HK.rebind = null; hkNote(''); hkBuildControls(); openModal('keysModal');
+}
+function hkBuildControls() {
+  const body = document.getElementById('hkBody'); if (!body) return; let h = '', g = null;
+  for (const k of KEYMAP) {
+    if (k.grp !== g) { if (g !== null) h += '</div>'; g = k.grp; h += '<div class="hkg">' + g.toUpperCase() + '</div><div class="hkgrid">'; }
+    h += '<div class="hkrow"><span>' + k.label + '</span><button class="hkkey' + (HK.rebind === k.id ? ' wait' : '') + '" data-id="' + k.id + '">' + (HK.rebind === k.id ? 'press a key' : hkPretty(HK.cur[k.id])) + '</button></div>';
+  }
+  h += '</div><div class="hkg">FIXED KEYS</div><div class="hkgrid"><div class="hkrow"><span>Close the top window, cancel placement or aim, else open the pause menu</span><button class="hkkey fixed">Esc</button></div><div class="hkrow"><span>Cached unit art on or off</span><button class="hkkey fixed">F9</button></div><div class="hkrow"><span>Dev console</span><button class="hkkey fixed">Ctrl+Shift+`</button></div><div class="hkrow"><span>Reserved for the photosensitivity toggle</span><button class="hkkey fixed">F4</button></div></div>';
+  body.innerHTML = h;
+}
+/* ---- key badges + the manual's Keys section, both generated from the table ---- */
+function hkDecorateTop() {
+  [['btnProd', 'prod'], ['btnRes', 'res'], ['btnStrike', 'strike'], ['btnAllies', 'allies'], ['btnMus', 'music'], ['btnZones', 'zones'], ['btnHideHud', 'hudHide'], ['btnRecord', 'record']].forEach(p => { const el = document.getElementById(p[0]); if (!el) return; if (IS_TOUCH) delete el.dataset.k; else el.dataset.k = HK.lab(p[1]); });
+}
+function hkFillManual() {
+  const el = document.getElementById('hkManKeys'); if (!el) return; const kk = id => '<span class="k">' + hkPretty(HK.cur[id]) + '</span>'; let h = '', g = null;
+  for (const k of KEYMAP) { if (k.grp !== g) { g = k.grp; h += '<br><b>' + g.split(' (')[0] + ':</b> '; } else h += ' · '; h += kk(k.id) + ' ' + k.label.replace(/^(Category|Slot) (\d+)( — | \()?/, '$1 $2 ').replace(/\)$/, ''); }
+  h += '<br><b>Fixed:</b> <span class="k">Esc</span> closes the top window, cancels placement or aim, and otherwise opens the pause menu · <span class="k">F9</span> cached unit art · <span class="k">Ctrl+Shift+`</span> dev console.<br><b>How the lists work:</b> a category key opens a build-bar tab, a Produce tab or a Research branch, and the slot keys then pick or place the 1st to 10th item. Hold a slot key in Produce, or Enter, to keep building. With a strike armed, Enter fires at the cursor and Shift plus a slot arms every ready silo. Rebind any key in Options, Controls.';
+  el.innerHTML = h;
+}
+function hkRefreshAll() {
+  hkDecorateTop(); hkFillManual(); if (document.getElementById('hkBody')) hkBuildControls();
+  try { if (typeof G !== 'undefined' && G && mode === 'game') { kbDecBuild(); kbDecProd(); kbDecRes(); } } catch (e) {}
+}
+/* ---- camera helpers, alerts, bookmarks ---- */
+function hkLook(wx, wy) { cam.x = clampCam(wx - W / 2); if (wy != null) cam.y = clampCamY(wy - H / 2); cam.manualT = 3.5; }
+function hkSpeed(dir) {
+  if (G.turnMode) return; const i = SPEED_CYCLE.indexOf(G.speed), j = dir === 0 ? ((i < 0 ? 1 : i) + 1) % SPEED_CYCLE.length : Math.max(0, Math.min(SPEED_CYCLE.length - 1, (i < 0 ? 1 : i) + dir));
+  G.speed = SPEED_CYCLE[j]; if (G.ach) G.ach.speedChg = (G.ach.speedChg || 0) + 1; setSpeedUI(); toast('SPEED ' + (G.speed === 0.5 ? '½' : G.speed) + 'x');
+}
+function hkPoll() {
+  if (mode !== 'game' || !G) return;
+  if (HK.g !== G) { HK.g = G; HK.alerts = []; HK.seen = new WeakSet(); HK.cHp = new WeakMap(); HK.cAt = new WeakMap(); HK.lz = null; HK.aIdx = 0; HK.bm = [null, null, null, null]; }
+  const now = performance.now(), push = (x, y, label) => { HK.alerts.unshift({ x, y, label, t: now }); if (HK.alerts.length > 30) HK.alerts.pop(); };
+  for (const ct of G.cities || []) { const p = HK.cHp.get(ct); if (p != null && ct.hp < p - 0.5 && now - (HK.cAt.get(ct) || 0) > 5000) { HK.cAt.set(ct, now); push(ct.x, null, ct.hp <= 0 ? 'CITY LOST' : (ct.capital ? 'THE CAPITAL IS UNDER ATTACK' : 'CITY UNDER ATTACK')); } HK.cHp.set(ct, ct.hp); }
+  for (const e of G.enemies || []) if (e.boss && e.hp > 0 && !HK.seen.has(e)) { HK.seen.add(e); push(e.x, e.y, 'BOSS ' + String(e.kind || e.name || '').toUpperCase()); }
+  if (G.forecastLZ && G.forecastLZ !== HK.lz) { HK.lz = G.forecastLZ; push(G.forecastLZ.x, null, 'LANDING ZONE'); }
+}
+setInterval(hkPoll, 500);
+function hkAlert(dir) {
+  hkPoll(); if (!HK.alerts.length) return toast('NO ALERTS YET');
+  const now = performance.now(), fresh = now - HK.aAt > 5000 || HK.alerts[0].t > HK.aAt;
+  HK.aIdx = fresh ? 0 : Math.max(0, Math.min(HK.alerts.length - 1, HK.aIdx + (dir > 0 ? 1 : -1)));
+  HK.aAt = now; const a = HK.alerts[HK.aIdx]; hkLook(a.x, a.y != null ? a.y : null); toast('ALERT ' + (HK.aIdx + 1) + ' OF ' + HK.alerts.length + ' — ' + a.label);
+}
+function hkGoCapital() { const c = (G.cities || []).find(x => x.capital) || (G.cities || [])[0]; if (!c) return; let y = null; try { y = groundY(c.x) - H * .15; } catch (e) {} hkLook(c.x, y); }
+function hkGoPush() {
+  const B = new Map(); for (const e of G.enemies) { if (!(e.hp > 0)) continue; const k = Math.round(e.x / 300), w = e.boss ? 25 : 1; let b = B.get(k); if (!b) B.set(k, b = { w: 0, sx: 0 }); b.w += w; b.sx += e.x * w; }
+  let best = null; for (const b of B.values()) if (!best || b.w > best.w) best = b; if (!best) return toast('NO ENEMY ON THE FIELD');
+  hkLook(best.sx / best.w, null); toast('THICKEST PUSH — about ' + Math.round(best.w) + ' contacts');
+}
+function hkGoBoss() { let b = null; for (const e of G.enemies) if (e.boss && e.hp > 0 && (!b || e.hp > b.hp)) b = e; if (!b) return toast('NO BOSS ALIVE'); hkLook(b.x, b.y); toast('BOSS — ' + String(b.kind || b.name || '').toUpperCase()); }
+function hkBookmark(i, save) {
+  hkPoll(); if (save) { HK.bm[i] = { x: cam.x, y: cam.y, z: cam.z }; return toast('BOOKMARK ' + (i + 1) + ' SAVED'); }
+  const b = HK.bm[i]; if (!b) return toast('BOOKMARK ' + (i + 1) + ' IS EMPTY — ' + HK.lab('bs' + (i + 1)) + ' SAVES IT');
+  cam.z = b.z; cam.x = clampCam(b.x); cam.y = clampCamY(b.y); cam.manualT = 3.5;
+}
+function hkSelButton(n) {
+  const bs = [...document.querySelectorAll('#info button')].filter(b => b.dataset.act !== 'demolish'); if (!G.sel || !bs[n]) return toast('NO ACTION ' + (n + 1) + ' ON THE SELECTION');
+  bs[n].click();
+}
+function hkDemolish() {
+  const s = G.sel; if (!s || G.buildings.indexOf(s) < 0) return toast('SELECT A BUILDING TO DEMOLISH');
+  const now = performance.now(); if (HK.demoSel === s && now - HK.demoAt < 3000) { HK.demoSel = null; demolishSelected(); return; }
+  HK.demoSel = s; HK.demoAt = now; toast('PRESS ' + HK.lab('demolish').toUpperCase() + ' AGAIN WITHIN 3 SECONDS TO DEMOLISH ' + s.d.name.toUpperCase());
+}
+/* ---- the minimap toggle: wrap the draw call, no edit to the render loop ---- */
+{ const _dm = drawMinimap; drawMinimap = function () { if (HK.miniOff) return; return _dm.apply(this, arguments); }; }
+/* ---- dispatcher ---- */
+function hkCtx() {
+  if (kbResOpenNow()) return 'res'; if (G.targeting) return 'aim';
+  const sp = document.getElementById('strikePanel'); if (G.strikeMode && sp && sp.classList.contains('show')) return 'strike';
+  if (kbProdOpen() && HK.owner !== 'build') return 'prod'; return 'build';
+}
+function hkToggleModal(id, opener) { const m = document.getElementById(id); if (m && m.classList.contains('show')) closeModal(id); else if (opener) opener(); else openModal(id); }
+function hkEscape(e) {
+  const tut = document.getElementById('tutOverlay'); if (tut && !tut.classList.contains('tut-action')) return;
+  if (hkModals().some(m => HK_PROT[m.id])) return;   /* the photosensitivity warning and the confirm dialogs are never dismissed by Esc */
+  const shown = hkModals();
+  if (shown.length) {
+    let top = shown[0], tz = -1; for (const m of shown) { const z = parseInt(getComputedStyle(m).zIndex, 10) || 0; if (z >= tz) { tz = z; top = m; } }
     kbEat(e);
-    if (ctx === 'prod') { kbProdBuild(false); kbStartHold(code, () => kbProdBuild(true)); }
-    else if (ctx === 'build') kbBuildPlace();
-    else { kbFire(false); kbStartHold(code, () => kbFire(true)); }
-    return;
+    if (top.id === 'resModal' && G) { if (resTab === 'projects') { switchResTab('research'); return; } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); return; } }
+    closeModal(top.id); return;
   }
-  if (idx >= 0) {
-    if (ctx === 'prod') { if (e.shiftKey) return; kbEat(e); const wasItem = KB.pLvl === 'item'; kbProdDigit(idx, false); if (wasItem) kbStartHold(code, () => kbProdDigit(idx, true)); return; }
-    if (ctx === 'aim' || ctx === 'strike') { kbEat(e); kbStrikeDigit(idx, e.shiftKey); return; }
-    if (ctx === 'build') { kbEat(e); kbBuildDigit(idx); return; }
-    if (e.shiftKey) return;
-    if (d === 1) { kbEat(e); kbOpenProd(); return; }
-    if (d === 2) { kbEat(e); document.getElementById('btnRes').click(); return; }
-    if (d === 3) { kbEat(e); document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return; }
-    if (d === 4) { kbEat(e); const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
-    return;
-  }
-  if (e.key === 'Tab' && (ctx === 'prod' || ctx === 'build')) {
-    kbEat(e); const dir = e.shiftKey ? -1 : 1;
-    if (ctx === 'prod') { const n = Math.max(1, Math.ceil(kbProdKeys().length / KB_PAGE)); KB.pPage = (KB.pPage + dir + n) % n; const pt = document.getElementById('pt'); const o = pt && pt.querySelector('.kbpg'); if (o) o.remove(); kbDecProd(); }
-    else { const n = Math.max(1, Math.ceil(document.querySelectorAll('#bbgrid .bcard').length / KB_PAGE)); KB.bPage = (KB.bPage + dir + n) % n; kbDecBuild(); }
-    return;
-  }
-  const k = (e.key || '').toLowerCase();
-  if (k === 'f' && !e.shiftKey) { kbEat(e); kbFire(false); kbStartHold(code, () => kbFire(true)); return; }
-  if (ctx === 'none' || ctx === 'build') {
-    if (k === 'b') { kbEat(e); if (KB.build) kbBuildOff(); else kbBuildOn(); return; }
-  }
-  if (k === ']' || k === '[') {
-    kbEat(e); if (G.turnMode) return; const i = SPEED_CYCLE.indexOf(G.speed), j = Math.max(0, Math.min(SPEED_CYCLE.length - 1, (i < 0 ? 1 : i) + (k === ']' ? 1 : -1))); G.speed = SPEED_CYCLE[j]; if (G.ach) G.ach.speedChg = (G.ach.speedChg || 0) + 1; setSpeedUI(); toast('SPEED ' + (G.speed === 0.5 ? '½' : G.speed) + 'x'); return;
-  }
-  if (k === 't' && !e.shiftKey) { kbEat(e); toggleTurnMode(); return; }
-}, true);
+  if (mode !== 'game' || !G || G.over) return;
+  kbEat(e);
+  if (G.targeting || G.pendingStrike) { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return; }
+  if (G.place) { G.place = null; buildBuildBar(); return; }
+  if (G.terrainMode) { G.terrainMode = 0; buildBuildBar(); return; }
+  const sp = document.getElementById('strikePanel'); if (G.strikeMode || (sp && sp.classList.contains('show'))) { closeStrike(); return; }
+  if (kbProdOpen()) { kbCloseProd(); return; }
+  const ap = document.getElementById('alliesPanel'); if (ap && ap.classList.contains('show')) { closeAllies(); return; }
+  const dw = document.getElementById('hudDrawer'); if (dw && dw.classList.contains('open')) { setDrawerOpen(false); return; }
+  if (KB.build) { KB.build = null; kbDecBuild(); }
+  if (G.sel) { G.sel = null; refreshSel(); return; }
+  openModal('pauseMenuModal');
+}
+function hkCapture(e) {
+  kbEat(e); if (e.type !== 'keydown' || e.repeat) return;
+  if (e.key === 'Escape') { HK.rebind = null; hkNote('Cancelled.'); hkBuildControls(); return; }
+  const combo = hkCombo(e); if (!combo) return;
+  const id = HK.rebind; HK.rebind = null; hkSet(id, combo); hkBuildControls();
+}
+addEventListener('keydown', e => { if (!HK.rebind && !hkTyping(e) && !e.repeat) HK.down.add(e.code); }, true);
 addEventListener('keydown', e => {
-  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.toLowerCase() === 'r' && !/^(input|textarea|select)$/i.test((e.target && e.target.tagName) || '') && !(e.target && e.target.isContentEditable)) recToggle();
-  // HIDE-HUD toggle (H). While hidden, any non-navigation keypress flashes a reminder of how to bring it back.
-  if (mode === 'game' && G && !e.repeat && !/^(input|textarea)$/i.test((e.target && e.target.tagName) || '')) {
-    const kk = (e.key || '').toLowerCase();
-    if (kk === 'h') { toggleHudHidden(); }
-    else if (kk === 'v') { toggleZones(); }
-    else if (G.hideHUD) { const nav = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', '+', '=', '-', '_', ' ', 'm', 'escape', 'shift', 'control', 'alt', 'meta', 'r']; if (!nav.includes(kk)) toast('press H to show HUD'); }
+  if (document.getElementById('introOverlay') || document.getElementById('photoWarn').classList.contains('show')) return;
+  if (HK.rebind) return hkCapture(e);
+  if (e.metaKey || e.isComposing) return;
+  const typing = hkTyping(e);
+  if (e.key === 'Escape') { if (typing) { try { e.target.blur(); } catch (er) {} return; } return hkEscape(e); }
+  if (typing) return;
+  const combo = hkCombo(e); if (!combo) return;
+  let id = HK.map[combo], shiftSlot = false;
+  if (!id && e.shiftKey) { const b = HK.map[combo.replace('Shift+', '')]; if (b && /^s\d+$/.test(b)) { id = b; shiftSlot = true; } }
+  if (!id) return;
+  const ig = mode === 'game' && G && !G.over, windowKey = id === 'manual' || id === 'options' || id === 'report';
+  if (!windowKey && !ig) return;
+  if (id === 'report' && !ig) return;
+  const tut = document.getElementById('tutOverlay'), blocked = (tut && !tut.classList.contains('tut-action')) || hkModals().some(m => m.id !== 'resModal');
+  if (blocked && !windowKey) return;
+  if (blocked && hkModals().some(m => HK_PROT[m.id])) return;
+  kbEat(e); if (e.repeat) return;
+  try { hkRun(id, e, shiftSlot); } catch (er) { console.error('hotkey ' + id, er); }
+}, true);
+function hkRun(id, e, shiftSlot) {
+  const code = e.code;
+  if (id === 'manual') return hkToggleModal('helpModal', () => { try { fillManualBuildings(); } catch (er) {} openModal('helpModal'); });
+  if (id === 'options') return hkToggleModal('optsModal');
+  if (id === 'report') return hkToggleModal('statsModal', openStats);
+  if (G.hideHUD && /^(prod|res|strike|proj|allies|bc\d|s\d+)$/.test(id)) toast('press ' + HK.lab('hudHide') + ' to show the HUD');
+  const ctx = hkCtx();
+  let m;
+  if ((m = /^bc(\d)$/.exec(id))) {
+    const i = +m[1] - 1;
+    if (ctx === 'res') { kbResCat(i); return; }
+    if (ctx === 'prod') { kbProdTab(i); return; }
+    if (i > 5) return;
+    if (ctx === 'aim' || ctx === 'strike') { G.targeting = null; G.pendingStrike = null; closeStrike(); }
+    kbBuildCat(i); return;
   }
-  if (e.code === 'Space' && mode === 'game' && G && !G.over) { e.preventDefault(); if (!G.turnMode) G.paused = !G.paused; } if (!e.repeat && e.key && e.key.toLowerCase() === 'm' && mode === 'game') musToggle(); if (e.key === 'Escape') { closeModal('optsModal'); closeModal('scenModal'); closeModal('resModal'); const dw = document.getElementById('hudDrawer'); if (dw && dw.classList.contains('open')) setDrawerOpen(false); if (G) { G.place = null; G.targeting = null; G.sel = null; closeStrike(); buildBuildBar && buildBuildBar(); refreshSel(); } } });
+  if ((m = /^s(\d+)$/.exec(id))) {
+    const idx = +m[1] - 1;
+    if (ctx === 'res') { if (resTab === 'projects') kbProjCommit(idx); else if (KB.rCat) kbResItem(idx); else toast('PICK A BRANCH FIRST — ' + HK.lab('bc1') + ' TO ' + HK.lab('bc7')); return; }
+    if (ctx === 'prod') { kbProdDigit(idx, false); kbStartHold(code, () => kbProdDigit(idx, true)); return; }
+    if (ctx === 'aim' || ctx === 'strike') { kbStrikeDigit(idx, shiftSlot || e.shiftKey); return; }
+    kbBuildSlot(idx); return;
+  }
+  if ((m = /^bm(\d)$/.exec(id))) return hkBookmark(+m[1] - 1, false);
+  if ((m = /^bs(\d)$/.exec(id))) return hkBookmark(+m[1] - 1, true);
+  switch (id) {
+    case 'prod': HK.owner = 'prod'; if (kbResOpenNow()) closeModal('resModal'); if (kbProdOpen()) kbCloseProd(); else kbOpenProd(); return;
+    case 'res': if (kbResOpenNow()) closeModal('resModal'); else document.getElementById('btnRes').click(); return;
+    case 'proj': if (!kbResOpenNow()) document.getElementById('btnRes').click(); switchResTab('projects'); return;
+    case 'strike': document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return;
+    case 'meas': if (typeof openMeasures === 'function') openMeasures(); return;
+    case 'allies': { const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
+    case 'confirm':
+      if (ctx === 'res') { if (resTab === 'projects') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); } else kbResEnter(); return; }
+      if (ctx === 'prod') { kbProdBuild(false); kbStartHold(code, () => kbProdBuild(true)); return; }
+      if (ctx === 'aim' || ctx === 'strike') { kbFire(false); kbStartHold(code, () => kbFire(true)); return; }
+      kbBuildPlace(); return;
+    case 'pageN': kbPage(ctx, 1); return;
+    case 'pageP': kbPage(ctx, -1); return;
+    case 'sel1': hkSelButton(0); return; case 'sel2': hkSelButton(1); return; case 'sel3': hkSelButton(2); return;
+    case 'demolish': hkDemolish(); return;
+    case 'pause': togglePause(); return;
+    case 'spdDn': hkSpeed(-1); return; case 'spdUp': hkSpeed(1); return; case 'spdCyc': hkSpeed(0); return;
+    case 'turn': toggleTurnMode(); return;
+    case 'zoomIn': zoomBtn(1.25); return; case 'zoomOut': zoomBtn(0.8); return; case 'zoomRst': zoomReset(); return;
+    case 'alertNext': case 'alertPrev': if (ctx === 'res') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return; } hkAlert(id === 'alertNext' ? 1 : -1); return;
+    case 'capital': hkGoCapital(); return; case 'push': hkGoPush(); return; case 'boss': hkGoBoss(); return;
+    case 'minimap': HK.miniOff = !HK.miniOff; toast('minimap ' + (HK.miniOff ? 'hidden' : 'shown')); return;
+    case 'alarm': try { alarmToggle(); } catch (er) {} return;
+    case 'hudHide': toggleHudHidden(); return;
+    case 'zones': toggleZones(); return;
+    case 'music': musToggle(); return;
+    case 'record': recToggle(); return;
+  }
+}
+hkLoad(); hkDecorateTop(); hkFillManual();
 // DRAWER wiring — tab toggles it; a click outside the open drawer (and off its tab) closes it; state persists across sessions.
 {
   const dTab = document.getElementById('drawerTab');

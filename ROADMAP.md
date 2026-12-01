@@ -483,7 +483,22 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
-**🔨 IN FLIGHT: THE SIGNED DOCKET IN WAVES (2026-12-01).** The President: "You mind starting on your stuff? You have a whole weekly usage, so you can go crazy." Plan: `/root/.claude/plans/lazy-hugging-neumann.md`. The waves are **v4.15 THE MATRIX → v4.16 DEEP & SEA → v4.17 PROJECTS → v4.18 DESPERATION**; held items stay held.
+**🔨 IN FLIGHT: THE SIGNED DOCKET IN WAVES (2026-12-01).**
+**v4.15 stage 1 DONE → `v415s1` (local, `5427f230`).** Clean merges; Claude's boot PASS and flashmeter ON max 1/s.
+- **M `28ce3f80`:** `dealDamage` with direct and area modes routes every weapon path. **Matrix and heat off = bit-identical to v4.14** (2 seeds).
+  - The time-to-kill table matches the signed multipliers. Perf is within 10%.
+  - Heat was too timid (20 lasers barely heat a big hull), so WL retunes it: deposit laser 2.5 / plasma 1.8 / fire 3.0, cooling air 4 / vacuum 1.5 / water 12.
+  - `setMatrix(on,heat)` console toggle; `dmgByFam` in the report.
+- **F `fec26f36`:** Fear F is the 60 s mean of three clamped log terms. Industry is `.33·log2(IC/s ÷ 24·diff)`, army `.30·log2(value ÷ 1500·diff)`, strikes `.25·log2(1+launches/60 s)`. Bands 1/2/3/3.5.
+  - **fleetMax identical** to v4.14 in all intents.
+  - New kinds: Flak Belt (34+6t within 230 px), Cataphract (12 s reload), Interceptor Frigate (~2 missiles/s), aura bombing (radar buster score 52→100), and the Orbital Siege Station (space-only; ×0.85 income and −8 stability cap; ~1,050 IC salvage plus +10 stability).
+  - The **Alarm Panel** reads "Fear never adds hostiles. A stronger you makes the fleet prepare, not grow."
+  - The shared flashmeter is rebuilt at `scratchpad/coord/flashmeter.mjs`.
+  - Watch: the Flak Belt killed a 20-fighter block.
+- **DF `bf5c7232`:** the forecast landing exactly matches the forecast x (mean gap 8 px). Dashed ellipse plus countdown plus minimap marker. The Hammer: dispatch, speed buff to contact, damage ≤45 s. AA +15% range vs re-entry.
+- **Stage 2 launched:** WL (Walls plus the heat retune), HE (ballistics, splash, Registered Targets), UC (Undercut).
+
+ The President: "You mind starting on your stuff? You have a whole weekly usage, so you can go crazy." Plan: `/root/.claude/plans/lazy-hugging-neumann.md`. The waves are **v4.15 THE MATRIX → v4.16 DEEP & SEA → v4.17 PROJECTS → v4.18 DESPERATION**; held items stay held.
 
 **The audits changed the plan:**
 1. **No single damage entry.** Only direct hits use `hurt` (k 2.47/3.51× minus 0.55·armour). Area, splash, DoT and flak write HP directly, bypassing armour and shields. So the matrix needs `dealDamage(t,dmg,fam,mode)` with 'direct' and 'area' modes that preserve today's math, gated by **matrix-off bit-identity**.

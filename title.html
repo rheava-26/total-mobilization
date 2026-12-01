@@ -3476,6 +3476,14 @@ const ART = {
     x.fillStyle = '#242a30'; x.fillRect(-s * .3, -s * 1.0, s * .6, s * .45);   // sensor mast
     x.fillStyle = GLOW; x.beginPath(); x.arc(0, -s * .95, s * .1, 0, 6.28); x.fill();
   },
+  elurehulk(x, s) {   // LURE HULK — a hollow, inflatable-looking decoy: a pale ribbed envelope with an empty gondola
+    x.fillStyle = 'rgba(214,176,160,.34)'; x.beginPath(); x.ellipse(0, -s * .1, s * 2.1, s * .78, 0, 0, 6.2832); x.fill();
+    x.strokeStyle = '#d9b4a0'; x.lineWidth = Math.max(1, s * .1); x.beginPath(); x.ellipse(0, -s * .1, s * 2.1, s * .78, 0, 0, 6.2832); x.stroke();
+    x.strokeStyle = 'rgba(190,140,120,.7)'; x.lineWidth = Math.max(.8, s * .06); for (let i = -3; i <= 3; i++) { x.beginPath(); x.ellipse(i * s * .5, -s * .1, s * Math.max(.12, .5 - Math.abs(i) * .06), s * .78 * Math.sqrt(Math.max(.05, 1 - (i * .5 / 2.1) ** 2)), 0, 0, 6.2832); x.stroke(); }
+    x.fillStyle = '#ff9a6a'; x.fillRect(-s * 2.3, -s * .18, s * .3, s * .16); x.fillRect(s * 2, -s * .18, s * .3, s * .16);   // tip beacons
+    x.strokeStyle = '#8a6a58'; x.lineWidth = Math.max(.8, s * .05); x.beginPath(); x.moveTo(-s * .6, s * .62); x.lineTo(-s * .3, s * 1.0); x.moveTo(s * .6, s * .62); x.lineTo(s * .3, s * 1.0); x.stroke();
+    x.fillStyle = '#4a3a34'; x.fillRect(-s * .4, s * .98, s * .8, s * .34);   // empty gondola
+  },
   ethornback(x, s) {   // THORNBACK — spiked flak carpet: a long dark back lined with thorns
     x.fillStyle = '#1b1612'; x.beginPath(); x.moveTo(-s * 2.2, s * .1); x.lineTo(-s * 1.4, -s * .4); x.lineTo(s * 1.4, -s * .4); x.lineTo(s * 2.3, s * .1); x.lineTo(s * 1.2, s * .5); x.lineTo(-s * 1.3, s * .5); x.closePath(); x.fill();
     x.fillStyle = '#0c0a08'; for (let i = 0; i < 9; i++) { const tx = -s * 1.7 + i * s * .43; x.beginPath(); x.moveTo(tx - s * .13, -s * .4); x.lineTo(tx, -s * (1.0 + (i % 3) * .22)); x.lineTo(tx + s * .13, -s * .4); x.closePath(); x.fill(); }   // thorns
@@ -3750,7 +3758,7 @@ const BART = {
   autofactory(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .65, w, h * .65); x.beginPath(); for (let i = 0; i < 4; i++) { const rx = -w * .5 + i * w * .25; x.moveTo(rx, -h * .65); x.lineTo(rx + w * .12, -h * .92); x.lineTo(rx + w * .25, -h * .65); } x.fill(); x.fillStyle = '#caa030'; x.fillRect(w * .26, -h * 1.05, w * .1, h * .42); x.fillStyle = '#6dffb0'; x.beginPath(); x.arc(-w * .3, -h * .4, w * .07, 0, 6.28); x.arc(w * .0, -h * .4, w * .07, 0, 6.28); x.fill(); },
   silo(x, w, h) { x.fillStyle = '#202a33'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .42, -h * .9); x.lineTo(w * .42, -h * .9); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#0c1116'; x.fillRect(-w * .28, -h, w * .56, h * .2); x.fillStyle = '#3a4a58'; x.fillRect(-w * .22, -h * .95, w * .44, h * .14); x.fillStyle = '#ffd23f'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .03, -h * .5, w * .06, h * .12); x.strokeStyle = '#ff5a3a'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(0, -h); x.lineTo(0, -h * 1.3); x.stroke(); },
   railhub(x, w, h) { x.fillStyle = '#241c14'; rr(x, -w * .5, -h, w, h, 4); x.fill(); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .34, w, h * .18); x.fillStyle = '#12181e'; x.fillRect(-w * .4, -h * .92, w * .8, h * .5); x.fillStyle = '#caa030'; for (let i = -1; i <= 1; i++) x.fillRect(i * w * .22 - w * .02, -h * .9, w * .04, h * .46); x.fillStyle = '#6dffb0'; x.beginPath(); x.arc(0, -h * .58, w * .08, 0, 6.28); x.fill(); },
-  siegegun(x, w, h) { x.fillStyle = '#26323e'; x.fillRect(-w * .5, -h * .42, w, h * .42); x.beginPath(); x.arc(0, -h * .42, w * .42, Math.PI, 0); x.fill(); x.fillStyle = '#1a232c'; x.fillRect(-w * .5, -h * .42, w, h * .1); x.save(); x.translate(0, -h * .55); x.rotate(-1.02); x.fillStyle = '#15181c'; x.fillRect(0, -w * .11, h * 1.7, w * .22); x.fillStyle = '#0a0c0f'; x.fillRect(h * 1.5, -w * .14, w * .22, w * .28); x.fillStyle = '#3a5068'; for (let i = 1; i < 4; i++) x.fillRect(i * h * .4, -w * .12, w * .04, w * .24); x.restore(); x.fillStyle = '#2c3e50'; x.fillRect(-w * .28, -h * .62, w * .56, w * .14); },
+  siegegun(x, w, h) { ogDraw(x, _ogB); },   /* the baked monument: see ORBITAL GUN */
   // ---- SPECIAL-RESOURCE BUILDINGS ----
   psionicrelay(x, w, h) { x.fillStyle = '#1b2a38'; x.fillRect(-w * .22, -h * .5, w * .44, h * .5); x.fillStyle = '#2a2038'; x.beginPath(); x.moveTo(-w * .3, -h * .5); x.lineTo(0, -h * 1.25); x.lineTo(w * .3, -h * .5); x.closePath(); x.fill(); x.strokeStyle = '#c184ff'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(0, -h * 1.1, w * .26, w * .12, 0, 0, 6.28); x.stroke(); x.fillStyle = '#d8b6ff'; x.shadowColor = '#c184ff'; x.shadowBlur = 8; x.beginPath(); x.arc(0, -h * 1.28, w * .12, 0, 6.28); x.fill(); x.shadowBlur = 0; },
   cloningfac(x, w, h) { x.fillStyle = '#16283a'; rr(x, -w * .5, -h * .7, w, h * .7, w * .08); x.fill(); x.fillStyle = '#0c3a44'; for (let i = -1; i <= 1; i++) { x.beginPath(); x.ellipse(i * w * .28, -h * .4, w * .12, h * .28, 0, 0, 6.28); x.fill(); } x.fillStyle = '#5fffd0'; for (let i = -1; i <= 1; i++) { x.globalAlpha = .6; x.beginPath(); x.arc(i * w * .28, -h * .42, w * .05, 0, 6.28); x.fill(); } x.globalAlpha = 1; },
@@ -4048,7 +4056,7 @@ const BUILD_DEFS = {
   interceptor:{ name: 'Anti-Missile Interceptor', cat: 'DEF', ic: 500, mp: 60, build: 14, hp: 300, armor: 8, w: 18, h: 18, weapon: 'missile', range: 1250, dmg: 143, rate: 2.2, ceil: 0, noGround: true, ami: true, ammo: 4, ds: 'Anti-bombardment battery. Launches a hit-to-kill interceptor at ordnance at any altitude. Magazine of 4, reloads one every ~10s. Prioritizes rods and busters.' },
   shieldgen:{ name: 'Shield Generator', cat: 'DEF', ic: 320, mp: 90, build: 14, hp: 300, armor: 10, w: 18, h: 18, shieldR: 130, shieldHp: 900, upkeep: 2, req: 'shieldtech', ds: 'Projects a shield dome over whatever is beside it — rods, missiles & bombs splash against it until battered down, then it recharges. (req Deflector Shields)' },
   particlecannon:{ name: 'Particle Cannon', cat: 'DEF', ic: 440, mp: 80, build: 16, hp: 380, armor: 12, w: 22, h: 16, weapon: 'particle', range: 1600, dmg: 130, rate: 4.5, ceil: 0, manual: true, heavy: true, req: 'particlebeam', ds: 'Single-shot hypervelocity particle bolt, near-instant, punches through anything at any altitude. (req Particle Beams)' },
-  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 460, mp: 90, build: 18, hp: 440, armor: 14, w: 24, h: 16, weapon: 'rail', range: 1500, dmg: 72, rate: 5.5, heavy: true, ceil: 0, manual: true, req: 'orbitalcmd', ds: 'Giant surface cannon hurling hypervelocity rounds into the upper atmosphere and space. Slow, long-ranged, devastating. (req Orbital Command)' },
+  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 2400, mp: 300, build: 60, hp: 6000, armor: 20, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'Colossal surface railgun. It turns slowly to track the largest ship in reach and fires one hypervelocity slug every 20 seconds. Kills most heavy hulls in a single shot. Reaches every altitude to 2,800 pixels.' },
   // INFRASTRUCTURE (underground)
   railhub:  { name: 'Rail Hub', cat: 'INFRA', ic: 220, mp: 60, build: 12, hp: 280, w: 20, h: 12, rail: true, ds: 'Underground rail node, auto-buried. Build two or more — idle troops dive into the tunnels and redeploy at rail speed to the hub nearest the fighting. Infantry within 250 px shelter inside during orbital barrages and come out 4 seconds after the all-clear.' },
   curtain:  { name: 'Curtain Wall', cat: 'INFRA', ic: 25, mp: 2, build: 2, hp: 600, armor: 8, w: 10, h: 12, curtain: true, upkeep: .5 / 60, ds: 'A cheap wall segment with 600 HP. Enemy ground units cannot pass until it is broken. Costs 0.5 IC per minute each. Eight or more walls draw out Rampart Breakers, which hit walls four times as hard.' },
@@ -4144,7 +4152,7 @@ const RESEARCH = {
   fusion:   { name: 'FUSION AGE', tier: 1, branch: 'age', x: 500, y: 300, pre: ['info'], cost: 110, time: 16, inf: 5, eff: '★ +45% Industrial Capacity, +5 influence/sec. Upgrades Combat Drones into heavy Hornet missile drones. Aircraft gain a higher ceiling.', apply: g => g.mult.econ += .45 },
   spaceage: { name: 'SPACE AGE', tier: 2, branch: 'age', x: 880, y: 300, pre: ['fusion'], cost: 280, time: 30, eff: '★ +70% Industrial Capacity, +10 army cap. Railgun launch slings satellites to orbit. Unlocks the Space Station & Deep-Ore Excavator.', blds: ['spacestation', 'deepore'], apply: g => { g.mult.econ += .7; g.mult.capb += 10; society('machine'); } },
   // ===== SPACE (branches off the SPACE AGE — orbital dominance) =====
-  orbitalcmd:  { name: 'Orbital Command', tier: 2, branch: 'space', x: 660, y: 410, pre: ['fusion'], cost: 240, time: 24, eff: '★ Seize orbit. Space Centers and Space Stations lift three times as much. +12 army cap, +12% range. Unlocks the Orbital Gun.', blds: ['siegegun'], apply: g => { g.mult.capb += 12; g.mult.range += .12; g.mult.orbLift = (g.mult.orbLift || 1) * 3; } },
+  orbitalcmd:  { name: 'Orbital Command', tier: 2, branch: 'space', x: 660, y: 410, pre: ['fusion'], cost: 240, time: 24, eff: '★ Seize orbit. Space Centers and Space Stations lift three times as much. +12 army cap, +12% range. Unlocks the Orbital Gun, a colossal railgun that one-shots heavy hulls.', blds: ['siegegun'], apply: g => { g.mult.capb += 12; g.mult.range += .12; g.mult.orbLift = (g.mult.orbLift || 1) * 3; } },
   // CUT: massdrivers (pure +35% dmg) and voidengine (pure +80% IC/+20% dmg) removed — invisible stat-stick leaves that never touched the world. Neither was a prerequisite for anything, so the clean cut orphans nothing (rods stay available via the pre-unlocked 'kinetics').
   // ===== ENERGY (top-spine, conventional→exotic) =====
   directedenergy:{ name: 'Directed Energy', tier: 1, branch: 'energy', x: 300, y: 210, pre: ['info'], cost: 55, time: 11, eff: '+10% weapon damage. Unlocks the Laser Tower, the Laser Interceptor "Warden", the Laser Plane "Solaris", and the Superconductor Facility.', units: ['pdjet', 'laserplane'], blds: ['lasertower', 'superconductor'], apply: g => g.mult.dmg += .1 },
@@ -4614,7 +4622,7 @@ const CRISIS_COUNT_FORGIVE = 60; // seconds to forgive ONE crisis off the runnin
 // invTime units are GAME-seconds (see G.invTime += dt inside the invasion branch of updateGame), matching how the
 // rest of the invasion pacing (waves, bosses) is already timed — NOT wall-clock seconds.
 const WITHDRAW_BREAK_FRAC = .15;   // the autofleet withdraws once its fleet is fully landed and the force left on the field is at most this fraction of the fleet (min 10 hostiles)
-const WITHDRAW_NONFORCE = { tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
+const WITHDRAW_NONFORCE = { tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, lurehulk: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
 const STALEMATE_WINDOW  = 240;   // game-seconds with ZERO progress from either side before we call it a draw
 const STALEMATE_ABS_CAP = 900;   // absolute safety cap: an unresolved invasion this long ends in a stalemate no matter what
 const UG_AA_FILT = e => e.k ? true : (e.burrower || e.y < groundY(e.x) - 10); UG_AA_FILT.ugAA = 1;   /* a buried gun with no ground restriction can lock a submerged Burrower */
@@ -7254,6 +7262,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'prism') Object.assign(e, { hp: 1800 * t, s: 14, armor: 6, spd: 9, hold: STRATO_Y() - 14, weapon: 'rocket', dmg: 40, rate: 4.2, dives: false, air: true, mirror: true, art: 'eprism' });   /* mirror frigate: lasers x0.35, plasma x1.8 */
   else if (kind === 'bastion') Object.assign(e, { hp: 2000 * t, s: 16, armor: 8, spd: 8, hold: MESO_Y() + 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ebastion' });   /* point-defence hulk: 6 rounds per 4 s within 400 px (fearEnemyTick) */
   else if (kind === 'thornback') Object.assign(e, { hp: 1500 * t, s: 15, armor: 6, spd: 20, hold: TROPO_Y() - 40, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ethornback' });   /* flak carpet: player aircraft within 500 px take x3 flak (fearEnemyTick) */
+  else if (kind === 'lurehulk') Object.assign(e, { hp: 60 * t, s: 9, armor: 0, spd: 0, hold: STRATO_Y() - 10, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, lure: true, art: 'elurehulk' });   /* decoy hull: huge size signature, little hull; drifts at stratosphere height (fearEnemyTick) and draws Orbital Gun shots */
   else if (kind === 'rampbreaker') Object.assign(e, { hp: 1100 * t, s: 9, armor: 14, spd: 12, hold: landY(wxw) - 9, weapon: 'shell', dmg: 55, rate: 4.2, dives: false, ground: true, wallMul: 4, art: 'mammoth' });   /* siege ram: hunts Curtain Walls and hits them x4 (see fearEnemyTick) */
   else if (kind === 'aurora') Object.assign(e, { hp: 1800 * t, s: 14, armor: 6, spd: 10, hold: STRATO_Y() - 20, weapon: 'rail', dmg: 36, rate: 4.5, dives: false, air: true, shield: Math.round(900 * t), noOverload: true, noTrickle: true, art: 'eaurora' });   /* magnetic-shield ship: shield class while the personal shield stands, regen +5/s after 5 s quiet */
   else Object.assign(e, { hp: 200 * t, s: 7, armor: 10, spd: 0, hold: landY(wxw) - 7, weapon: 'rocket', dmg: 25, rate: 3.52, dives: false, anchored: true, producer: true, prodCd: 7, harvester: true, reinforceEligible: true, art: 'eharvester' });   // harvester — lands, anchors, keeps dropping reinforcements, and (like the other anchored superweapons) calls in one support group if it survives long enough
@@ -7793,6 +7802,7 @@ function fearEnemyTick(e, dt) {
     return { x: t.x, y: e.hold };
   }
   if (k === 'bastion') { e.pdBudget = e.pdBudget == null ? BASTION_PD : Math.min(BASTION_PD, e.pdBudget + BASTION_PD / BASTION_PER * dt); e.pcd = (e.pcd == null ? .5 : e.pcd) - dt; if (e.pcd <= 0) { e.pcd = .5; e.pdExpl = 1; pdSweep(e, BASTION_R, 3); } return null; }
+  if (k === 'lurehulk') { if (e._dr == null) e._dr = (e._id % 2) ? 1 : -1; e.x += e._dr * 9 * dt; if (e.x < 200) e._dr = 1; else if (e.x > WORLD_W - 200) e._dr = -1; e.y += (e.hold + Math.sin(G.time * .3 + (e._id || 0)) * 6 - e.y) * Math.min(1, 1.2 * dt); return null; }
   if (k === 'thornback') {
     e.fcd = (e.fcd == null ? .8 : e.fcd) - dt;
     if (e.fcd <= 0) { _fbuf.length = 0; GRID_A.forNear(e.x, e.y, THORN_R, u => { if (u.hp <= 0 || u.carried || !u.d || u.d.domain !== 'air') return; if ((u.x - e.x) ** 2 + (u.y - e.y) ** 2 <= THORN_R * THORN_R) _fbuf.push(u); });
@@ -10640,6 +10650,138 @@ function updCivil(dt) {
     if (G.stats) { G.stats.revived = (G.stats.revived || 0) + 1; G.stats.spentIC += 60; } const dx = tc.x + td.dx; floatText(dx, groundY(dx) - 30, 'DISTRICT RESTORED', '#7cffb0'); for (let i = 0; i < 6; i++) G.parts.push({ k: 'spark', x: dx + (i - 3) * 4, y: groundY(dx) - 4, vx: (i - 3) * 8, vy: -40, life: .5 });
   }
 }
+/* ===== v4.17 OG - THE ORBITAL GUN, a monument =====================================================================
+   A 96x130 surface railgun. The barrel slews toward the LARGEST ship in reach (size s first, then hull), must hold the aim for
+   CHARGE seconds, then fires one hypervelocity slug (a hitscan with a zooming streak) and cools down for CD seconds. Damage 1400t.
+   Aura bonuses: a Mass-Driver Railway segment within AUX_R gives x1.5 damage and slew; a Power Plant or Superconductor Facility within
+   AUX_R cuts the cooldown by 20%. The fleet's answer is the Lure Hulk (see the registration at the end of this block). Sprites are baked
+   once (base, barrel, coil glow, hub, muzzle glow) and stamped; no live shadowBlur, no per-frame gradients. */
+let _ogB = null;
+const OG = { RANGE: 2800, SLEW: 14 * Math.PI / 180, CHARGE: 1.5, CD: 20, DMG: 1400, L: 164, PIV: 54, TOL: .03, V: 24000, GRID_CUT: .8, MD_MUL: 1.5, AUX_R: 600, STREAK: .9, REST: -1.3, _k: null };
+function ogGuns() { const a = []; for (const b of G.buildings) if (b.key === 'siegegun' && b.done !== false && !b.captured && b.hp > 0) a.push(b); return a; }
+function ogCount() { let n = 0; for (const b of G.buildings) if (b.key === 'siegegun' && b.done !== false && !b.captured && b.hp > 0) n++; return n; }
+function ogAux(b) { if ((b._ogAuxT || 0) > G.time) return; b._ogAuxT = G.time + 1; let md = false, gr = false; const oth = []; for (const o of G.buildings) { if (o === b || o.done === false || o.captured || o.hp <= 0) continue; if (o.key === 'siegegun') oth.push(o); if (Math.abs(o.x - b.x) > OG.AUX_R) continue; if (o.key === 'massrail') md = true; else if (o.key === 'powerplant' || o.key === 'superconductor') gr = true; } b._ogMd = md; b._ogGr = gr; b._ogOthers = oth; }
+function ogPick(b, py, rng) {   /* the largest ship in reach: size first (big = s >= 5 always beats small), then hull, then the nearer one */
+  const oth = []; if (b._ogOthers) for (const o of b._ogOthers) if (o._ogT && o._ogT.hp > 0) oth.push(o._ogT);   /* a target another gun has locked is left to it */
+  let best = null, bb = -1, bs = -1, bh = -1, bd = 1e18; const r2 = rng * rng;
+  for (const e of G.enemies) {
+    if (e.hp <= 0 || e.reentry || e.pod || e.sub || e.carried) continue;
+    const dx = e.x - b.x, dy = e.y - py, d2 = dx * dx + dy * dy; if (d2 > r2) continue; if (oth.length && oth.indexOf(e) >= 0) continue;
+    const s = e.s || 0, big = s >= 5 ? 1 : 0;
+    if (big > bb || (big === bb && (s > bs || (s === bs && (e.hp > bh || (e.hp === bh && d2 < bd)))))) { best = e; bb = big; bs = s; bh = e.hp; bd = d2; }
+  }
+  return best;
+}
+function ogGlow(b) { if (!b || b.ogAng == null || !b._ogT) return 0; return Math.max(0, Math.min(1, b.ogOn / OG.CHARGE, 1 - b.ogCd / OG.CHARGE)); }
+function ogTick(b, dt) {
+  const gy = bldBaseY(b), py = gy - OG.PIV;
+  if (b.ogAng == null) { b.ogAng = OG.REST; b.ogOn = 0; b.ogCd = 0; b._ogPickT = 0; b._ogRT = 0; }
+  ogAux(b); if ((b._ogRT -= dt) <= 0) { b._ogRT = .25; b._ogRb = radarBoost(b.x); b._ogRf = empMul(b.x, 'bld') * auraAt(b.x, 'rof'); }   /* range and fire-rate auras are re-read four times a second */
+  if (b._ogHit) { const h = b._ogHit; h.w -= dt; if (h.w <= 0) { b._ogHit = null; ogImpact(b, h); } }
+  const emp = b._empUntil > G.time; b.ogCd = Math.max(0, b.ogCd - dt * b._ogRf);
+  const rng = OG.RANGE * b._ogRb * (emp ? .5 : 1); let t = b._ogT;
+  if (t && (t.hp <= 0 || t.reentry || (t.x - b.x) ** 2 + (t.y - py) ** 2 > rng * rng)) { t = null; b.ogOn = 0; }
+  b._ogPickT -= dt;
+  if (!t || (b._ogPickT <= 0 && b.ogOn < .3)) { b._ogPickT = .3; const n = ogPick(b, py, rng); if (n !== t) { t = n; b.ogOn = 0; } }
+  b._ogT = t; if (!t) { b.ogOn = 0; return; }
+  const dx = t.x - b.x, dy = t.y - py; let a = Math.atan2(dy, dx);
+  if (a > 0) a = dx >= 0 ? Math.min(a, .12) : Math.max(a - 6.2832, -Math.PI - .12);   /* the barrel only works the sky side of the horizon */
+  const sp = OG.SLEW * (b._ogMd ? OG.MD_MUL : 1) * (emp ? .5 : 1) * dt, d = a - b.ogAng;
+  if (Math.abs(d) <= sp) b.ogAng = a; else b.ogAng += (d > 0 ? sp : -sp);
+  b.ogOn = Math.abs(a - b.ogAng) < OG.TOL ? b.ogOn + dt : 0;
+  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) ogFire(b, t, gy, py);
+}
+function ogFire(b, t, gy, py) {
+  const ang = b.ogAng, mx = b.x + Math.cos(ang) * OG.L, my = py + Math.sin(ang) * OG.L, tNow = G.diff * (1 + (G.invTime || 0) / 70);
+  const dmg = OG.DMG * tNow * (1 + G.mult.dmg) * (b._ogMd ? OG.MD_MUL : 1), dist = Math.hypot(t.x - mx, t.y - my);
+  b.ogCd = OG.CD * (b._ogGr ? OG.GRID_CUT : 1); b.ogOn = 0; b.ogKick = G.time; b.ogShots = (b.ogShots || 0) + 1;
+  fsFire('siegegun', mx, my);
+  b._ogHit = { t, dmg, mx, my, x: t.x, y: t.y, w: Math.min(.14, dist / OG.V) };
+  G.proj.push({ k: 'particlebeam', og: 1, x1: mx, y1: my, x2: t.x, y2: t.y, life: OG.STREAK, max: OG.STREAK, friendly: true, dmg: 0 });
+  /* muzzle blast: a huge boom, a ground dust ring, a shockwave, a heavy report */
+  boom(mx, my, 24);
+  G.parts.push({ k: 'ring', x: mx, y: my, r: 10, max: 300, life: .5 });
+  for (let i = -6; i <= 6; i++) { const gx = b.x + i * 15; G.parts.push({ k: 'smoke', x: gx, y: groundY(gx) - 3, vx: i * 34, vy: -8 - (i & 1) * 5, r: 8 + (6 - Math.abs(i)) * 1.1, life: 1.8, col: '#8a7a66' }); }
+  for (let i = 0; i < 5; i++) G.parts.push({ k: 'smoke', x: mx + Math.cos(ang) * i * 16, y: my + Math.sin(ang) * i * 16, vx: Math.cos(ang) * 40, vy: -10, r: 5 + i, life: 1.2, col: '#9aa4ae' });
+  try { SFX.play('heavy', b.x, my, 1); SFX.play('nuke', b.x, my, .55); } catch (e) {}
+  shake(11);
+}
+function ogImpact(b, h) {
+  const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
+  t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
+  if (t.hp > 0) { boom(t.x, t.y, 20); spark(t.x, t.y, 8); }
+  G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
+}
+function ogBake() {
+  if (OG._k) return OG._k;
+  const mk = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
+  const vg = (x, y0, y1, a, b) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  const hg = (x, x0, x1, a, m, b) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, a); g.addColorStop(.45, m); g.addColorStop(1, b); return g; };
+  /* BASE: buried skirt, plinth with hazard band, armoured body, capacitor towers, turret drum and saddle. Origin = ground centre. */
+  const B = mk(150, 118), x = B.getContext('2d'); x.translate(75, 92);
+  x.fillStyle = vg(x, 0, 24, '#2b343e', '#0f1419'); x.fillRect(-56, 0, 112, 24); x.fillStyle = '#566374'; x.fillRect(-58, -2, 116, 4);
+  x.fillStyle = vg(x, -18, 0, '#506074', '#28313d'); x.beginPath(); x.moveTo(-53, 0); x.lineTo(53, 0); x.lineTo(46, -18); x.lineTo(-46, -18); x.closePath(); x.fill();
+  x.save(); x.beginPath(); x.rect(-51, -9, 102, 6); x.clip(); x.fillStyle = '#c9a227'; x.fillRect(-51, -9, 102, 6); x.fillStyle = '#15181c'; for (let i = -66; i < 60; i += 12) { x.beginPath(); x.moveTo(i, -3); x.lineTo(i + 6, -3); x.lineTo(i + 12, -9); x.lineTo(i + 6, -9); x.closePath(); x.fill(); } x.restore();
+  x.fillStyle = vg(x, -46, -18, '#5d6f85', '#2e3946'); x.beginPath(); x.moveTo(-46, -18); x.lineTo(46, -18); x.lineTo(38, -46); x.lineTo(-38, -46); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(8,14,22,.55)'; x.lineWidth = 1; for (let i = -3; i <= 3; i++) { x.beginPath(); x.moveTo(i * 12, -18); x.lineTo(i * 9.4, -46); x.stroke(); } x.beginPath(); x.moveTo(-42, -32); x.lineTo(42, -32); x.stroke();
+  x.fillStyle = 'rgba(200,214,228,.45)'; for (let i = -3; i <= 3; i++) for (let j = 0; j < 2; j++) x.fillRect(i * 11.5 - 5.5, -22 - j * 13, 1.6, 1.6);
+  x.fillStyle = '#0c1016'; x.fillRect(-4, -17, 9, 15); x.fillStyle = '#f0b060'; x.fillRect(-1, -14, 3, 1.4);   /* a person-sized service door */
+  x.fillStyle = '#e8c070'; for (let i = 0; i < 6; i++) x.fillRect(-35 + i * 4, -38, 2, 2);   /* lit windows along the upper deck */
+  x.fillStyle = '#e8c070'; for (let i = 0; i < 6; i++) x.fillRect(13 + i * 4, -38, 2, 2);
+  for (const sg of [-1, 1]) {   /* capacitor towers */
+    const cx = sg * 44; x.fillStyle = hg(x, cx - 7, cx + 7, '#6a7c92', '#46576c', '#1f2935'); x.fillRect(cx - 7, -58, 14, 42);
+    x.fillStyle = '#2f7da0'; for (let k = 0; k < 5; k++) x.fillRect(cx - 7, -54 + k * 8, 14, 2); x.fillStyle = '#7a8da3'; x.fillRect(cx - 8, -60, 16, 4);
+    x.fillStyle = '#ff5a48'; x.fillRect(cx - 1, -64, 2, 4);
+  }
+  x.strokeStyle = '#2b3744'; x.lineWidth = 3; for (const sg of [-1, 1]) { x.beginPath(); x.moveTo(sg * 38, -50); x.lineTo(sg * 26, -52); x.stroke(); }
+  x.fillStyle = vg(x, -52, -44, '#71849c', '#33404f'); x.fillRect(-34, -52, 68, 8); x.strokeStyle = 'rgba(8,14,22,.6)'; for (let i = -30; i <= 30; i += 10) { x.beginPath(); x.moveTo(i, -52); x.lineTo(i, -44); x.stroke(); }
+  x.fillStyle = vg(x, -68, -50, '#7d90a8', '#2c3745'); x.beginPath(); x.moveTo(-30, -50); x.lineTo(30, -50); x.lineTo(22, -68); x.lineTo(-22, -68); x.closePath(); x.fill();
+  x.fillStyle = '#a8b8cc'; x.fillRect(-22, -69, 44, 2);
+  /* BARREL: points +x from the pivot; breech, recoil tubes, tapered tube, joint bands, four coil sleeves, slotted muzzle brake */
+  const R = mk(236, 80), r = R.getContext('2d'); r.translate(56, 40);
+  r.fillStyle = vg(r, -26, -20, '#a9bacd', '#4a5868'); r.fillRect(0, -26, 118, 6); r.fillStyle = vg(r, 20, 26, '#a9bacd', '#4a5868'); r.fillRect(0, 20, 118, 6);
+  r.fillStyle = vg(r, -22, 22, '#74869b', '#202a36'); r.fillRect(-50, -22, 64, 44); r.fillStyle = '#141b23'; r.fillRect(-50, -22, 6, 44); r.fillStyle = 'rgba(8,14,22,.5)'; for (let i = -38; i < 12; i += 8) r.fillRect(i, -22, 1.4, 44);
+  r.fillStyle = vg(r, -15, 15, '#8396ac', '#1b242e'); r.beginPath(); r.moveTo(12, -15); r.lineTo(152, -11); r.lineTo(152, 11); r.lineTo(12, 15); r.closePath(); r.fill();
+  for (let i = 0; i < 5; i++) { const xx = 12 + i * 31, hh = 18 - i * 1.2; r.fillStyle = vg(r, -hh, hh, '#98aabf', '#2a3441'); r.fillRect(xx, -hh, 5, hh * 2); }
+  for (let k = 0; k < 4; k++) { const x0 = 28 + k * 31, hf = 21 - k * 1.6; r.fillStyle = vg(r, -hf, hf, '#3a5a78', '#121c27'); r.fillRect(x0, -hf, 20, hf * 2); r.fillStyle = '#6a94bb'; for (let xx = x0 + 2; xx < x0 + 19; xx += 4) r.fillRect(xx, -hf, 1.5, hf * 2); r.fillStyle = '#0c141c'; r.fillRect(x0, -hf, 20, 2); r.fillRect(x0, hf - 2, 20, 2); }
+  r.fillStyle = vg(r, -17, 17, '#8ea0b4', '#232d38'); r.fillRect(150, -17, 20, 34); r.fillStyle = '#080c10'; for (let i = 0; i < 3; i++) r.fillRect(154 + i * 5, -11, 2.4, 22);
+  r.fillStyle = '#b8c8da'; r.fillRect(168, -17, 3, 34);
+  /* COIL GLOW: the same silhouette lit, additive; baked once with a soft halo */
+  const Gk = mk(236, 80), g = Gk.getContext('2d'); g.translate(56, 40); g.shadowColor = 'rgba(120,225,255,1)'; g.shadowBlur = 7;
+  g.fillStyle = 'rgba(140,235,255,.95)'; for (let k = 0; k < 4; k++) { const x0 = 28 + k * 31, hf = 21 - k * 1.6; for (let xx = x0 + 2; xx < x0 + 19; xx += 4) g.fillRect(xx, -hf, 1.5, hf * 2); }
+  for (let i = 0; i < 3; i++) g.fillRect(154 + i * 5, -11, 2.4, 22);
+  g.fillStyle = 'rgba(120,220,255,.55)'; g.fillRect(12, -13, 140, 2); g.fillRect(12, 11, 140, 2); g.fillRect(-46, -3, 58, 6);
+  /* HUB: the trunnion cap that sits over the pivot */
+  const Hk = mk(52, 52), h = Hk.getContext('2d'); h.translate(26, 26); const hr = h.createRadialGradient(-5, -6, 2, 0, 0, 22); hr.addColorStop(0, '#9fb2c8'); hr.addColorStop(.6, '#4a5a6e'); hr.addColorStop(1, '#1b232d');
+  h.fillStyle = hr; h.beginPath(); h.arc(0, 0, 22, 0, 6.2832); h.fill(); h.strokeStyle = '#0d131a'; h.lineWidth = 2; h.stroke(); h.fillStyle = '#c4d2e2'; for (let i = 0; i < 8; i++) { const aa = i * .7854; h.fillRect(Math.cos(aa) * 15 - 1.2, Math.sin(aa) * 15 - 1.2, 2.4, 2.4); }
+  h.fillStyle = '#10171f'; h.beginPath(); h.arc(0, 0, 7, 0, 6.2832); h.fill();
+  const Mk = mk(64, 64), m = Mk.getContext('2d'), mg = m.createRadialGradient(32, 32, 0, 32, 32, 32); mg.addColorStop(0, 'rgba(255,255,255,1)'); mg.addColorStop(.25, 'rgba(180,240,255,.8)'); mg.addColorStop(.6, 'rgba(90,190,255,.28)'); mg.addColorStop(1, 'rgba(60,150,255,0)'); m.fillStyle = mg; m.fillRect(0, 0, 64, 64);
+  return (OG._k = { base: B, barrel: R, glow: Gk, hub: Hk, mg: Mk });
+}
+function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the live gun, the build ghost and the construction site */
+  const K = ogBake(), ang = b && b.ogAng != null ? b.ogAng : OG.REST, lvl = b ? ogGlow(b) : 0;
+  c.drawImage(K.base, -75, -92);
+  let kick = 0; if (b && b.ogKick != null) { const u = (G.time - b.ogKick) / .9; if (u >= 0 && u < 1) kick = 18 * (1 - u) * (1 - u); }
+  c.save(); c.translate(0, -OG.PIV); c.rotate(ang); if (Math.cos(ang) < 0) c.scale(1, -1);
+  c.drawImage(K.barrel, -56 - kick, -40);
+  if (lvl > .01) { c.globalCompositeOperation = GCO_ADD; c.globalAlpha = Math.min(1, lvl * PHA); c.drawImage(K.glow, -56 - kick, -40); const ms = 40 + 70 * lvl; c.globalAlpha = Math.min(1, lvl * .9 * PHA); c.drawImage(K.mg, OG.L + 4 - kick - ms / 2, -ms / 2, ms, ms); }
+  c.restore();
+  c.drawImage(K.hub, -26, -OG.PIV - 26);
+  if (b && lvl > .05 && b._ogT && b._ogT.hp > 0) { const t = b._ogT; c.save(); c.globalAlpha = .3 * lvl * PHA; c.strokeStyle = '#ff7a5a'; c.lineWidth = 1; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(Math.cos(ang) * OG.L, -OG.PIV + Math.sin(ang) * OG.L); c.lineTo(t.x - b.x, t.y - bldBaseY(b)); c.stroke(); c.setLineDash([]); c.restore(); }
+}
+function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to target in about a tenth of a second, the line and a thin afterimage fade out */
+  const k = (typeof photoMode !== 'undefined' && photoMode) ? .35 : 1, a0 = Math.max(0, p.life / p.max), a = a0 * a0 * k, x1 = sx(p.x1), x2 = sx(p.x2), age = p.max - p.life, hp = Math.min(1, age / .1), hx = x1 + (x2 - x1) * hp, hy = p.y1 + (p.y2 - p.y1) * hp;
+  c.save(); c.globalCompositeOperation = GCO_ADD; c.lineCap = 'round';
+  c.globalAlpha = a0 * .3 * k; c.strokeStyle = '#8fdcff'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(x2, p.y2); c.stroke();
+  c.globalAlpha = a * .3; c.lineWidth = 18; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a * .55; c.strokeStyle = '#c4ecff'; c.lineWidth = 7; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.restore();
+  glow(x1, p.y1, 60, 'rgba(190,236,255,1)', a0 * k * .8); glow(hx, hy, 34, 'rgba(225,246,255,1)', a0 * k); if (hp >= 1) glow(x2, p.y2, 90, 'rgba(255,236,200,1)', a * .8);
+}
+registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys that waste your Orbital Guns\' shots. A pair of cheap hollow hulls drifts at stratosphere height and looks huge to the guns.', axis: 'og', minBand: 1, cap: 3, need: .5,
+  score: () => ogCount() >= 2 ? 1 : 0, alive: () => fearLive('lurehulk'),
+  grant() { const gs = ogGuns(); let sx0 = 0; for (const g of gs) sx0 += g.x; const cx = gs.length ? sx0 / gs.length : fearRandX(); for (let i = 0; i < 2; i++) { const e = fearSpawn('lurehulk', fearClamp(cx + (i ? 1 : -1) * (420 + 160 * i), 200, WORLD_W - 200)); if (e) e._dr = i ? 1 : -1; } } });
 function updBuildings(dt) {
   updCivil(dt);
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
@@ -10665,6 +10807,7 @@ function updBuildings(dt) {
       if (!active) b.charge = Math.min(b.d.charge, b.charge + 12 * dt);   // idle recharge — no lock, no deflection needed right now
       continue;
     }
+    if (b.key === 'siegegun') { ogTick(b, dt); continue; }   /* v4.17 OG - the Orbital Gun has its own slow-slew fire branch */
     if (b.d.ami) {   // ANTI-MISSILE INTERCEPTOR — finite magazine of HOMING interceptors vs incoming orbital ordnance; ceil 0 reaches clear into space
       if (b.ammo == null) b.ammo = b.d.ammo;   // init the magazine on first tick
       if (b.ammo < b.d.ammo) { b.rearm = (b.rearm || 0) + dt; if (b.rearm >= AMI_REARM) { b.rearm -= AMI_REARM; b.ammo = Math.min(b.d.ammo, b.ammo + 1); } }   // slow auto-rearm: one interceptor back every AMI_REARM in-game seconds
@@ -11624,7 +11767,7 @@ function renderGame() {
     if (_blipLOD) { c.fillStyle = 'rgba(170,178,190,.85)'; c.fillRect(px - _blipS, gy - _blipS * 1.5, _blipS * 2, _blipS * 1.5); continue; }   // HUD-LESS FULL-MAP VIEW — a tiny grey tick instead of the full sprite + foundation/neon/badge draw below
     if (b.ug) { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
     if (!b.ug && !b.d.needWater && !b.d.seabed) drawFoundation(b.x, px, gy, b.d.w * .55);   // sit level on uneven ground (naval platforms float, no foundation)
-    c.save(); c.translate(px, gy); (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); c.restore(); if (b.d.seabed) seabedWash(c, px, gy, b.d.w, b.d.h, seaLevelY(b.x));
+    c.save(); c.translate(px, gy); _ogB = b; (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); _ogB = null; c.restore(); if (b.d.seabed) seabedWash(c, px, gy, b.d.w, b.d.h, seaLevelY(b.x));
     if (!b.ug && ((G.blackout && G.blackout.length) || b._empUntil > G.time) && bldEmp(b)) { c.save(); c.globalAlpha = .34; c.fillStyle = '#05060f'; c.fillRect(px - b.d.w / 2, gy - b.d.h, b.d.w, b.d.h); c.globalAlpha = .8; c.fillStyle = '#ffe45a'; c.font = '10px monospace'; c.fillText('⚡', px - 4, gy - b.d.h - 10); if (!photoMode && b.d.weapon) { const _ph = animClock / 700 + b.x * .37; if (_ph % 1 < .16) { const _sa = ((Math.floor(_ph) * 7919) % 100) / 100; c.globalAlpha = .9; c.fillStyle = '#bfe8ff'; c.fillRect(px - b.d.w * .4 + _sa * b.d.w * .8, gy - b.d.h * (.3 + .55 * ((_sa * 13) % 1)), 2, 2); } } c.restore(); }   // v4.13 B — an offline building: dark windows, a steady glyph, and an occasional slow spark on turrets (under 1.5 Hz, none in Photosensitivity Mode)
     if (b.captured) { glow(px, gy - b.d.h * .55, b.d.w * .9, 'rgba(255,70,60,1)', .16 + .08 * Math.sin(animClock * .01));   // SEIZED industry — hostile red haze + a drone flag
       c.strokeStyle = '#ff5a5a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px, gy - b.d.h - 4); c.lineTo(px, gy - b.d.h - 18); c.stroke(); c.fillStyle = '#ff5a5a'; c.fillRect(px, gy - b.d.h - 18, 7, 5);
@@ -12011,6 +12154,7 @@ function renderProj(p, px) {
     c.restore(); }
   else if (p.k === 'rail') { c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); const col = p.big ? '#fff' : '#bfe9ff'; c.strokeStyle = col; c.lineWidth = p.big ? 3 : 2; c.shadowColor = col; c.shadowBlur = _dt2 ? 0 : (12); c.beginPath(); c.moveTo(-(p.big ? 28 : 18), 0); c.lineTo(4, 0); c.stroke(); c.shadowBlur = 0; c.restore(); }
   else if (p.k === 'amslug') { c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); c.strokeStyle = 'rgba(200,150,255,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-14, 0); c.lineTo(2, 0); c.stroke(); c.fillStyle = '#ecd9ff'; c.shadowColor = '#c8a0ff'; c.shadowBlur = _dt2 ? 0 : (10); c.beginPath(); c.arc(2, 0, 2.2, 0, 6.28); c.fill(); c.shadowBlur = 0; c.restore(); }   // antimatter slug — a short violet streak tipped with a glowing pellet
+  else if (p.k === 'particlebeam' && p.og) { ogStreak(p); }   /* v4.17 OG - the Orbital Gun's slug streak */
   else if (p.k === 'particlebeam') {   // PARTICLE CANNON — instant hitscan bolt: a razor-thin, ultra-bright beam that snaps on then vanishes fast (crisper & shorter-lived than the plasma lance — this reads as ONE hit, not a sustained lance)
     const a = Math.max(0, p.life / .14) * PHA, x1 = sx(p.x1), x2 = sx(p.x2), col = p.friendly ? '#a8ecff' : '#ff9ad0';
     c.save(); c.globalCompositeOperation = GCO_ADD; c.lineCap = 'round';
@@ -12982,7 +13126,7 @@ function renderAARCharts() {
 // COMBAT HEATMAP, all fed by G.stats (tracked live during play — see the hook sites: spawnUnit, finishSite,
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
-const EKIND_LABEL = { tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+const EKIND_LABEL = { lurehulk: 'Lure Hulk', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }

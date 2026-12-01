@@ -483,6 +483,18 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**🏛 CONGRESSES FILED (2026-12-01): Projects, Space and Research.** 60 proposals; Inspectors cut 14; registers in `reviews/parliament/congress/<c>/register.md`. All three checklists are in the Decisions doc (https://claude.ai/artifact/RJiQrLod7Fobcub29teQ9J) with my call on each, waiting for the President's ticks. Nothing gets built until ticked.
+- **Cross-cutting calls in the doc:** +3 stability cap per finished project (35 points of headroom); Fear +0.3–0.5 per project; four cross-Congress duplicates (Spires over Cloud Seeding, Decoy Nation over Datalink Exploit, SIGINT over Oracle, Penning before the Gauntlet); and "steal their ships" (Reclamation Yard, Prize Crews, Swarm Dominion) designed once, with the held army cap.
+- **My yes-first picks:**
+  - Projects: Decoy Nation, Deep Shelter, Tempest Spires, Hoover Spillway, Rosetta Spire.
+  - Space: Space Posture, Orbital Carrier, Constellation Net plus Shepherd Ring, L-Point Anchorage, ASAT silos.
+  - Research: Spoofed Scans, Docket junctions (the combos-change-the-world gap), Rust Culture, Penning Minefield, SIGINT Net, Verdicts after v4.18.
+- **Code facts the Inspectors found:**
+  - `passable` tests water only (ridges don't block);
+  - there is no mine system, no day/night cycle and no team-flip;
+  - `spaceFleet` and the orbit Fear axes don't exist;
+  - the stability cap clamps at 100 from a base of 65.
+
 **🔨 IN FLIGHT: v4.17 PROJECTS + v4.18 DESPERATION (2026-12-01).**
 - **PL `e3467948` (the Ledger) DONE:** a PROJECTS tab with fog, commit, stages and the `'sections'` req (high-water mark); a signed `G.projCap`; `G.socTags`; the Fear `tP` bar; the API `registerProject`/`projUnlocked`/`registerSectionCounter`/`projReq`.
   - `commitFirst:true` avoids a deadlock (sections locked behind the commit).

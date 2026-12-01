@@ -216,6 +216,9 @@
   /* film-grain scanline texture only — the vignette (edge darkening) lives SOLELY in the canvas drawVignette(), so the two layers can't stack into a lopsided double-dark zone on wide screens */
   .grain { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0, rgba(255,255,255,.016) 1px, transparent 1px, transparent 3px); }
   #endScreen { position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; background: rgba(2,4,12,.82); color: #fff; } #endScreen h1 { font-size: 44px; letter-spacing: 4px; }
+  #endVerdict { display: none; text-align: center; margin: -2px 0 4px; max-width: min(900px, 94vw); }
+  #endVerdict .vs1 { font: 600 15px Consolas, monospace; color: #d8ecff; letter-spacing: .5px; }
+  #endVerdict .vs2 { font: 11px Consolas, monospace; color: #7fa8d8; letter-spacing: 1.4px; margin-top: 3px; }
   #endRank { font: 600 15px Consolas, monospace; letter-spacing: 2px; margin-top: -4px; }
   #endStats { display: grid; grid-template-columns: auto auto; gap: 6px 26px; background: rgba(8,16,34,.72); border: 1px solid #244468; border-radius: 8px; padding: 16px 24px; font: 13px Consolas, monospace; min-width: 320px; }
   #endStats .lbl { color: #7fa8d8; letter-spacing: 1px; }
@@ -929,7 +932,7 @@
 </div>
 
 <div id="recDot" title="Stop recording" onclick="recStop()">⏺</div>
-<div id="endScreen"><h1 id="endTitle"></h1><div id="endRank"></div>
+<div id="endScreen"><h1 id="endTitle"></h1><div id="endVerdict"></div><div id="endRank"></div>
   <div class="aar-topactions"><button class="pill" id="endDownload">⬇ DOWNLOAD REPORT</button><button class="pill" id="endShare">⤴ SHARE</button><button class="pill" id="endRec" style="display:none" onclick="recStop()">⏺ SAVE RECORDING</button></div>
   <div class="aar-tabs" id="aarTabs">
     <div class="aar-tab sel" data-pg="overview">OVERVIEW</div>
@@ -938,6 +941,7 @@
     <div class="aar-tab" data-pg="combat">COMBAT</div>
     <div class="aar-tab" data-pg="research">RESEARCH &amp; CONSTRUCTION</div>
     <div class="aar-tab" data-pg="world">WORLD</div>
+    <div class="aar-tab" data-pg="became">WHAT YOU BECAME</div>
     <div class="aar-tab" data-pg="perf">PERFORMANCE</div>
   </div>
   <div id="endScroll">
@@ -947,6 +951,7 @@
     <div class="aar-page" data-pg="combat" id="pgCombat"></div>
     <div class="aar-page" data-pg="research" id="pgResearch"></div>
     <div class="aar-page" data-pg="world" id="pgWorld"></div>
+    <div class="aar-page" data-pg="became" id="pgBecame"></div>
     <div class="aar-page" data-pg="perf" id="pgPerf"></div>
   </div>
 <button class="pill primary" id="endReturn">RETURN TO COMMAND</button></div>
@@ -1288,6 +1293,204 @@ registerOffer({ id: 'conscription', tier: 1, title: 'Universal conscription',
   us: 'Manpower cap doubles and the army cap rises by half.',
   cost: 'IC income falls 25% for the rest of the match.',
   accept: g => { g.mpCapMul = 2; g.armyCapMul = 1.5; g.icMul = .75; } });
+/* =====================================================================
+   GB: THE PLANET-SCALE OFFERS (The Drowning, Grey Goo), THE VERDICT SCREENS AND WHAT YOU BECAME.
+   State lives on G.gb: { flags, drown, goo, can }. G.verdict (a string, a list or an object of flags) is read by gbVerdict().
+   The Drowning: SEA_E is a let; gbTick steps it about once a second and rebuilds the terrain cache then (never per frame).
+   Grey Goo: a canister (G.proj k 'goocan', strat + hp so enemy point defence can lance it) seeds zones {x0,x1,hl,hr}.
+   Cosmetic randomness uses gbRnd, never Math.random, so the sim stream is untouched.
+   ===================================================================== */
+const GB = { RISE_T: 120, STEP: 1, LOST_FRAC: .27, RISE_MIN: .025, RISE_MAX: .30, WH: 6, MARGIN: .03, GRACE: 1.2, DEEP: .04, DPS: .5, D_DROWN: 8, D_GOO: 10,
+  GOO_SPEED: 6, GOO_DPS: 60, NUKE_R: 230, LOWER_EVERY: 4, LOWER: .012, FLOOR: .03, CAN_HP: 90, CAN_V: 130, CAN_MIN_T: 12, CAN_MAX_T: 40,
+  EXEMPT: { tlander: 1, thunter: 1, burrower: 1, leviathan: 1, basalt: 1 },
+  HEAD: { CAPITAL_DETONATED: 'Capital destroyed by detonation.', DROWNED: 'More than half of the cities lost to rising sea.', GOO_WON: 'Nanite goo still active at end of match.',
+    QUIET: 'Compliance measures in force at end of match.', PAID: 'Victory with heavy losses.', DRAWER: 'Defeat after multiple emergency measures.' } };
+let _gbR = 20260;
+function gbRnd() { _gbR = (_gbR * 1664525 + 1013904223) >>> 0; return _gbR / 4294967296; }
+function gbS() { return G.gb || (G.gb = { flags: {} }); }
+function gbHave(key) { return G.buildings.some(b => b.key === key && b.done !== false && b.hp > 0 && !b.captured); }
+function gbFlag(f) { const s = gbS(); s.flags[f] = true; if (!G.verdict) G.verdict = f; }
+function gbDrownPlan() {   /* the sea level the Drowning climbs to: the lowest share of the dry land goes under */
+  const el = []; for (let x = 20; x < WORLD_W - 20; x += 20) { const e = elevAt(x); if (e >= SEA_E) el.push(e); }
+  if (el.length < 10) return { to: SEA_E + GB.RISE_MIN, pct: 0 };
+  el.sort((a, b) => a - b); const q = el[Math.min(el.length - 1, Math.floor(el.length * GB.LOST_FRAC))];
+  const to = Math.max(SEA_E + GB.RISE_MIN, Math.min(SEA_E + GB.RISE_MAX, q + .002)); let n = 0; for (const e of el) if (e < to) n++;
+  return { to, pct: Math.round(100 * n / el.length) };
+}
+function gbLandSample() { const a = []; for (let x = 12; x < WORLD_W - 12; x += 12) if (elevAt(x) >= SEA_E) a.push(x); return a; }
+function gbLandLostPct() { const d = G.gb && G.gb.drown; if (!d || !d.land.length) return 0; let n = 0; for (const x of d.land) if (elevAt(x) < SEA_E) n++; return Math.round(1000 * n / d.land.length) / 10; }
+function gbDensest() {   /* the densest enemy landing: ground and low enemies in 100 px bins, smoothed over the neighbours */
+  const N = Math.ceil(WORLD_W / 100), b = new Float32Array(N); let any = 0;
+  for (const e of G.enemies) { if (!(e.hp > 0)) continue; const low = e.ground || e.y > groundY(e.x) - 420; b[Math.max(0, Math.min(N - 1, Math.floor(e.x / 100)))] += e.ground ? 3 : low ? 1 : .15; any++; }
+  if (!any) return null; let bi = 0, bs = -1;
+  for (let i = 0; i < N; i++) { const s = b[i] * 2 + (b[i - 1] || 0) + (b[i + 1] || 0); if (s > bs) { bs = s; bi = i; } }
+  let sw = 0, sx2 = 0; for (const e of G.enemies) { if (!(e.hp > 0) || Math.abs(e.x - (bi * 100 + 50)) > 200) continue; const w = e.ground ? 3 : 1; sw += w; sx2 += e.x * w; }
+  return Math.max(120, Math.min(WORLD_W - 120, sw ? sx2 / sw : bi * 100 + 50));
+}
+function gbPlaceTxt(x) { const cap = G.cities.find(c => c.capital && c.hp > 0) || G.cities.find(c => c.hp > 0); if (!cap) return 'Densest enemy landing.'; const d = Math.round(Math.abs(x - cap.x) / 10) * 10; return 'Densest enemy landing, ' + d + ' px ' + (x < cap.x ? 'west' : 'east') + ' of your capital.'; }
+registerOffer({ id: 'drowning', tier: 3, title: 'The Drowning',
+  gate: g => !!g.buildings && gbHave('uranenrich') && gbHave('warheadplant') && munS().nuke >= GB.WH,
+  them: 'Sea level rises for 120 seconds. Enemy ground units in deep water are destroyed.',
+  us: 'Buildings and city districts below the new sea level are lost. The new sea level lasts for the rest of the match.',
+  place: () => { const p = gbDrownPlan(); return p.pct + '% of land floods.'; },
+  cost: 'Spends ' + GB.WH + ' warheads.',
+  accept: g => { const s = gbS(), p = gbDrownPlan(); munS().nuke = Math.max(0, munS().nuke - GB.WH);
+    s.drown = { t: 0, k: 0, from: SEA_E, to: p.to, plan: p.pct, land: gbLandSample(), done: false, bFlooded: 0, dLost: 0, enDrowned: 0, uDrowned: 0, citiesLost: 0, stepMs: [] };
+    dreadAdd(GB.D_DROWN, false); banner('Sea level rising', 'Rise lasts 120 seconds.', 6); } });
+registerOffer({ id: 'greygoo', tier: 3, title: 'Grey Goo',
+  gate: g => !!g.buildings && gbHave('nanitefoundry') && !!g.unlocked.nanotech && g.enemies.length > 0 && !(g.gb && g.gb.can),
+  them: 'A nanite canister lands on the densest enemy landing. The goo spreads ' + GB.GOO_SPEED + ' px per second each way and deals ' + GB.GOO_DPS + ' damage per second to everything in it.',
+  us: 'The goo damages your units, buildings and districts as well, and slowly lowers the ground. Enemy point defence can shoot the canister down.',
+  place: () => { const x = gbDensest(); return x == null ? null : gbPlaceTxt(x); },
+  cost: 'A nuclear detonation within ' + GB.NUKE_R + ' px of an edge halts that edge. Society becomes machine.',
+  accept: g => { const s = gbS(), tx = gbDensest(); const tgt = tx == null ? WORLD_W / 2 : tx;
+    let src = null, bd = 1e9; for (const b of g.buildings) if (b.key === 'nanitefoundry' && b.done !== false && b.hp > 0 && !b.captured) { const d = Math.abs(b.x - tgt); if (d < bd) { bd = d; src = b; } }
+    const x0 = src ? src.x : tgt, y0 = src ? bldSurfaceY(src) - src.d.h - 4 : groundY(tgt) - 20, T = Math.max(GB.CAN_MIN_T, Math.min(GB.CAN_MAX_T, 8 + Math.abs(tgt - x0) / GB.CAN_V));
+    s.goo = s.goo || { zones: [], shot: 0, nukeHalts: 0, lowerT: 0, lowerN: 0, dmgE: 0, dmgY: 0 }; s.can = { x0, y0, tx: tgt, T };
+    g.proj.push({ k: 'goocan', friendly: true, strat: true, hp: GB.CAN_HP, s: 4, x: x0, y: y0, vx: 0, vy: 0, life: T + 30, tr: [], gx0: x0, gy0: y0, gtx: tgt, gT: T, gt: 0, apex: Math.max(80, (groundY(x0) - 60) * .55) });
+    society('machine'); dreadAdd(GB.D_GOO, false); banner('Canister launched', 'Impact in about ' + Math.round(T) + ' seconds.', 6); } });
+function gbTick(dt) {
+  const s = G.gb; if (!s) return;
+  if (s.drown) gbDrownTick(s.drown, s, dt);
+  if (s.goo && s.goo.zones.length) gbGooTick(s.goo, s, dt);
+}
+function gbDrownTick(d, s, dt) {
+  if (!d.done) {
+    d.t += dt; const kMax = GB.RISE_T / GB.STEP, k = Math.min(kMax, Math.floor(d.t / GB.STEP));
+    if (k > d.k) { d.k = k; const u = k / kMax, sm = u * u * (3 - 2 * u); SEA_E = d.from + (d.to - d.from) * sm;
+      const t0 = performance.now(); buildTerrainCache(); d.stepMs.push(performance.now() - t0); gbDrownSweep(d, s);
+      if (k >= kMax) { d.done = true; toast('Sea level stable. ' + gbLandLostPct() + '% of land flooded.'); } else if (k === (kMax >> 1)) toast('Sea level rise at 50%.'); }
+  }
+  for (const e of G.enemies) {   /* ground enemies in deep water go under; amphibious hulls and sea-bed crawlers are exempt */
+    if (!e.ground || e.sub || e.deep || GB.EXEMPT[e.kind] || !(e.hp > 0)) continue;
+    if (elevAt(e.x) < SEA_E - GB.DEEP) { e._drT = (e._drT || 0) + dt; if (e._drT > GB.GRACE) { const mh = e.maxHp || e._drHp0 || (e._drHp0 = e.hp); e.hp -= mh * GB.DPS * dt; e.drowned = true; } } else e._drT = 0;
+  }
+}
+function gbDrownSweep(d, s) {
+  for (const b of G.buildings) if (b.hp > 0 && !b.ug && !b.d.needWater && !b.d.seabed && !b._gbF && elevAt(b.x) < SEA_E - .04) { b._gbF = 1; d.bFlooded++; }
+  for (const ct of G.cities) {
+    if (ct.hp <= 0) continue; let n = 0;
+    for (const ds of ct.districts) {
+      if (ds.dead || !(elevAt(ct.x + ds.dx) < SEA_E - GB.MARGIN)) continue;
+      ds.hp = 0; ds.dead = true; ds._drown = 1; n++; G.lostStructures = (G.lostStructures || 0) + 1; dreadAdd(DE.D_DISTRICT);
+      const dx = ct.x + ds.dx, gy = seaLevelY(dx); floatText(dx, gy - 18, 'Flooded', '#5fd0ff');
+      for (let i = 0; i < 4; i++) G.parts.push({ k: 'smoke', x: dx + (gbRnd() - .5) * 16, y: gy - gbRnd() * 3, vx: (gbRnd() - .5) * 8, vy: -5 - gbRnd() * 8, r: 1.6 + gbRnd() * 2, life: .6 + gbRnd() * .5 });
+    }
+    if (n) { ct._gbDr = (ct._gbDr || 0) + n; d.dLost += n; recomputeCityHp(ct); }
+  }
+  const lost = G.cities.filter(ct => ct.hp <= 0 && (ct._gbDr || 0) >= Math.ceil(ct.districts.length / 2)).length;
+  d.citiesLost = lost; if (G.cities.length && lost * 2 > G.cities.length) gbFlag('DROWNED');
+}
+function gbEnemyDrowned(e) {
+  const s = G.gb; if (s && s.drown) s.drown.enDrowned++; const gy = seaLevelY(e.x), w = (e.s || 4) * 2.4;
+  for (let i = 0; i < 6; i++) G.parts.push({ k: 'smoke', x: e.x + (gbRnd() - .5) * w, y: gy - gbRnd() * 3, vx: (gbRnd() - .5) * 8, vy: -5 - gbRnd() * 9, r: 1.6 + gbRnd() * 2, life: .6 + gbRnd() * .5 });
+  for (let i = 0; i < 4; i++) G.parts.push({ k: 'spark', x: e.x + (gbRnd() - .5) * w, y: gy, vx: (gbRnd() - .5) * 22, vy: -6 - gbRnd() * 12, r: .8, life: .22 + gbRnd() * .15 });
+}
+function gbCanTick(p, dt) {   /* the seed canister: a slow lofted arc from the Nanite Foundry; a shot-down canister seeds nothing and the offer can return */
+  const s = G.gb;
+  if (p.hp <= 0) { boom(p.x, p.y, 8, 'plasma'); spark(p.x, p.y, 4); p.life = 0; if (s) { if (s.goo) s.goo.shot++; s.can = null; } if (G.offers) { G.offers.accepted.greygoo = false; G.offers.cd.greygoo = G.time + DE.COOL; } toast('Canister destroyed.'); return; }
+  p.gt += dt; const u = Math.min(1, p.gt / p.gT), ty = groundY(p.gtx);
+  p.tr.push({ x: p.x, y: p.y }); if (p.tr.length > TRC(16)) p.tr.shift();
+  p.x = p.gx0 + (p.gtx - p.gx0) * u; p.y = p.gy0 + (ty - p.gy0) * u - 4 * p.apex * u * (1 - u);
+  if (u >= 1) { p.life = 0; gbGooSeed(p.gtx); }
+}
+function gbGooSeed(x) {
+  const s = gbS(); s.goo = s.goo || { zones: [], shot: 0, nukeHalts: 0, lowerT: 0, lowerN: 0, dmgE: 0, dmgY: 0 }; s.can = null;
+  s.goo.zones.push({ x0: x - 18, x1: x + 18, hl: false, hr: false, t0: G.time }); const gy = groundY(x);
+  boom(x, gy - 4, 12, 'plasma'); groundBurst(x, 14, 'plasma'); smoke(x, gy - 8, 4); toast('Goo zone active.');
+}
+function gbGooNuke(x) { const s = G.gb; if (!s || !s.goo) return; for (const z of s.goo.zones) { if (!z.hl && Math.abs(x - z.x0) <= GB.NUKE_R) { z.hl = true; s.goo.nukeHalts++; } if (!z.hr && Math.abs(x - z.x1) <= GB.NUKE_R) { z.hr = true; s.goo.nukeHalts++; } } }
+function gbGooTick(g, s, dt) {
+  const was = G._own; G._own = true;
+  try {
+    for (const z of g.zones) {
+      if (!z.hl && z.x0 > 0) z.x0 = Math.max(0, z.x0 - GB.GOO_SPEED * dt); if (!z.hr && z.x1 < WORLD_W) z.x1 = Math.min(WORLD_W, z.x1 + GB.GOO_SPEED * dt);
+      const dmg = GB.GOO_DPS * dt;
+      for (const e of G.enemies) { if (!(e.hp > 0) || e.x < z.x0 || e.x > z.x1 || e.y < groundY(e.x) - 40) continue; e.killBy = 'smart'; dealDamage(e, dmg, 'plasma', 'area'); g.dmgE += dmg; }
+      for (const u of G.units) { if (!(u.hp > 0) || u.d.builder || u.onRail || u.carried || u.x < z.x0 || u.x > z.x1 || u.y < groundY(u.x) - 50) continue; dealDamage(u, dmg, 'plasma', 'area', u.x, u.y); g.dmgY += dmg; }
+      for (const b of G.buildings) { if (!(b.hp > 0) || b.ug || b.d.seabed || b.x + b.d.w * .5 < z.x0 || b.x - b.d.w * .5 > z.x1) continue; dealDamage(b, dmg, 'plasma', 'bldg'); g.dmgY += dmg; }
+      for (const ct of G.cities) { if (!(ct.hp > 0)) continue; for (const ds of ct.districts) { if (ds.dead) continue; const dx = ct.x + ds.dx; if (dx < z.x0 || dx > z.x1) continue; dealDamage(ct, dmg, 'plasma', 'dist', ds); g.dmgY += dmg; } if (ct.capital && ct.hp > 0 && ct.x + ct.w * .5 >= z.x0 && ct.x - ct.w * .5 <= z.x1) gbFlag('GOO_WON'); }
+    }
+    g.lowerT += dt;
+    if (g.lowerT >= GB.LOWER_EVERY) {   /* the ground is slowly eaten: a feathered dip at a position that sweeps along each zone */
+      g.lowerT = 0; g.lowerN++;
+      for (const z of g.zones) { const w = Math.max(40, z.x1 - z.x0), x = z.x0 + ((g.lowerN * 97) % w), cur = elevAt(x), to = Math.max(SEA_E + GB.FLOOR, cur - GB.LOWER); if (cur > to + .002) { pushLevel({ x, r: 70, e: to }); capLevels(); } }
+    }
+  } finally { G._own = was; }
+}
+function gbGooOpen() { const g = G.gb && G.gb.goo; if (!g) return false; for (const z of g.zones) if ((!z.hl && z.x0 > 0) || (!z.hr && z.x1 < WORLD_W)) return true; return false; }
+function gbGooWidth() { const g = G.gb && G.gb.goo; let w = 0; if (g) for (const z of g.zones) w += z.x1 - z.x0; return w; }
+function gbDraw(PX) {   /* the goo: one slow-breathing strip along the ground, no gradients and no blur; still in Photosensitivity Mode */
+  const s = G.gb; if (!s || !s.goo || !s.goo.zones.length) return; const t = animClock * .001, ph = (typeof photoMode !== 'undefined' && photoMode);
+  const v0 = wxAt(-PX), v1 = wxAt(W + PX), stp = Math.max(6, (v1 - v0) / 200);
+  c.save();
+  for (const z of s.goo.zones) {
+    const a = Math.max(z.x0, v0), b = Math.min(z.x1, v1); if (b <= a) continue;
+    const br = ph ? 1 : .88 + .12 * Math.sin(t * 1.4);
+    c.beginPath(); c.moveTo(sx(a), groundY(a) + 5);
+    for (let x = a; x <= b; x += stp) c.lineTo(sx(x), groundY(x) - 11 - 6 * h01(Math.floor(x / 24) * 1.7) * (ph ? 1 : .7 + .3 * Math.sin(t * 1.1 + x * .02)));
+    c.lineTo(sx(b), groundY(b) - 11); c.lineTo(sx(b), groundY(b) + 5); c.closePath(); c.globalAlpha = .55 * br; c.fillStyle = '#1f6a52'; c.fill();
+    c.beginPath(); for (let x = a; x <= b; x += stp) { const yy = groundY(x) + 2; x === a ? c.moveTo(sx(x), yy) : c.lineTo(sx(x), yy); } c.globalAlpha = .7; c.strokeStyle = '#7cffcf'; c.lineWidth = 2; c.stroke();
+    for (const [ex, halted] of [[z.x0, z.hl || z.x0 <= 0], [z.x1, z.hr || z.x1 >= WORLD_W]]) { if (ex < v0 - 20 || ex > v1 + 20) continue; c.globalAlpha = .85; c.strokeStyle = halted ? '#8aa0b8' : '#b6ffe6'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx(ex), groundY(ex) + 4); c.lineTo(sx(ex), groundY(ex) - 30); c.stroke(); }
+  }
+  c.restore(); c.globalAlpha = 1;
+}
+/* ---- VERDICTS ---- */
+function gbFlagsNow() {
+  const out = {}, v = G && G.verdict; if (v) { if (typeof v === 'string') out[v] = 1; else if (v instanceof Set || Array.isArray(v)) for (const k of v) out[k] = 1; else if (typeof v === 'object') for (const k in v) if (v[k]) out[k] = 1; }
+  if (G && G.gb) for (const k in G.gb.flags) if (G.gb.flags[k]) out[k] = 1;
+  if (G && G.gb && G.gb.goo && gbGooOpen()) out.GOO_WON = 1;
+  return out;
+}
+function gbAccepted() { return ((G.stats && G.stats.offers) || []).filter(o => o.accepted); }
+function gbVerdict(win) {   /* the headline and a one-line subtitle, or null when the war was an ordinary one */
+  if (!G) return null; const f = gbFlagsNow(), nC = G.cities ? G.cities.length : 0;
+  const lostC = (G.stats && G.stats.citiesLost) || 0, dis = G.lostStructures || 0, acc = gbAccepted().length;
+  if (f.CAPITAL_DETONATED) return { head: GB.HEAD.CAPITAL_DETONATED, sub: 'The capital was lost to a detonation. Cities lost: ' + lostC + ' of ' + nC + '.' };
+  if (f.DROWNED) { const d = G.gb && G.gb.drown; return { head: GB.HEAD.DROWNED, sub: 'Sea level +' + (d ? (d.to - d.from).toFixed(2) : '0.00') + '. ' + gbLandLostPct() + '% of land flooded. ' + ((d && d.citiesLost) || 0) + ' of ' + nC + ' cities lost.' }; }
+  if (f.GOO_WON) return { head: GB.HEAD.GOO_WON, sub: 'Goo ' + (gbGooOpen() ? 'still spreading' : 'halted') + '. ' + Math.round(gbGooWidth()) + ' px covered.' };
+  if (gbSocietyName() === 'The Quiet Republic') return { head: GB.HEAD.QUIET, sub: 'Compliance accepted. Districts lost: ' + dis + '. Cities lost: ' + lostC + ' of ' + nC + '.' };
+  if (!win && acc >= 3) return { head: GB.HEAD.DRAWER, sub: acc + ' emergency measures accepted. Districts lost: ' + dis + '. Cities lost: ' + lostC + ' of ' + nC + '.' };
+  if (win && (dis >= 8 || (nC && lostC * 2 >= nC))) return { head: GB.HEAD.PAID, sub: 'Districts lost: ' + dis + '. Cities lost: ' + lostC + ' of ' + nC + '.' };
+  return null;
+}
+function gbSocietyName() {
+  const a = (G.offers && G.offers.accepted) || {}, t = G.socTags || new Set();
+  if (a.greygoo && G.gb && G.gb.goo) return 'Machine Inheritance';
+  if (a.drowning && G.gb && G.gb.drown) return 'Drowned Republic';
+  if (a.compliance || t.has('Quiet Republic')) return 'The Quiet Republic';
+  if (a.conscription) return 'Nation in Arms';
+  if (t.has('Fortress')) return 'Fortress Nation';
+  if (t.has('Gun State')) return 'Gun State';
+  if (a.charter || t.has('Shareholders')) return "Shareholders' Republic";
+  return 'The Republic';
+}
+function gbBecameData() {
+  const st = G.stats || {}, s = G.gb || {}, d = s.drown, g = s.goo, nC = G.cities ? G.cities.length : 0;
+  const log = (st.offers || []).map(o => { const df = OFFERS.find(x => x.id === o.id); return { t: o.t, title: df ? df.title : o.id, yes: !!o.accepted, auto: !!o.auto }; });
+  const sky = G.society || st.society || null, tags = G.socTags ? [...G.socTags] : [];
+  const lost = [['Districts lost', G.lostStructures || 0], ['Cities lost', st.citiesLost || 0], ['Buildings lost', st.buildingsLost || 0], ['Forces lost', G.unitsLost || 0]];
+  if (d) lost.push(['Ground flooded', gbLandLostPct() + '%'], ['Buildings flooded', d.bFlooded], ['Enemy ground drowned', d.enDrowned]);
+  if (g) lost.push(['Ground eaten by goo', Math.round(gbGooWidth()) + ' px']);
+  return { name: gbSocietyName(), sky: sky ? sky.charAt(0).toUpperCase() + sky.slice(1) : 'Baseline', tags, log, lost, nC };
+}
+function renderAARBecame() {
+  const host = document.getElementById('pgBecame'); if (!host) return; if (!G || !G.stats) { host.innerHTML = '<div class="aar-empty">// no telemetry</div>'; return; }
+  const D = gbBecameData(), sp = 0.45 * (G.speed || 1);
+  let h = '<div class="aar-stats aar-panel-wide">' + aarStatRow('You became', D.name) + aarStatRow('The sky', D.sky) + (D.tags.length ? aarStatRow('Projects', D.tags.join(', ')) : '') + '</div>';
+  h += '<div class="aar-chart"><h4>EMERGENCY MEASURES</h4><div class="aar-list">';
+  if (!D.log.length) h += '<div class="aar-empty" style="padding:10px">// no emergency measures offered</div>';
+  else for (const o of D.log) h += '<div class="aar-row"><span class="aar-time">' + mmss(o.t / sp) + '</span><span class="aar-name">' + o.title + '</span><span class="aar-count" style="color:' + (o.yes ? '#ffb86b' : '#7fa8d8') + '">' + (o.yes ? 'accepted' : o.auto ? 'lapsed' : 'refused') + '</span></div>';
+  h += '</div></div><div class="aar-chart"><h4>LOSSES</h4><div class="aar-list">';
+  for (const r of D.lost) h += '<div class="aar-row"><span class="aar-name">' + r[0] + '</span><span class="aar-count">' + r[1] + '</span></div>';
+  h += '</div></div>'; host.innerHTML = h;
+}
+function gbBecameReport(esc) {
+  const D = gbBecameData(), sp = 0.45 * (G.speed || 1);
+  return '<table>' + [['You became', D.name], ['The sky', D.sky], ['Projects', D.tags.join(', ') || '—']].map(r => '<tr><td>' + esc(r[0]) + '</td><td class="v">' + esc(r[1]) + '</td></tr>').join('') + '</table>' +
+    '<div class="grid2"><div><h3>Emergency Measures</h3><table>' + (D.log.length ? D.log.map(o => '<tr><td>' + esc(mmss(o.t / sp) + '  ' + o.title) + '</td><td class="v">' + (o.yes ? 'accepted' : o.auto ? 'lapsed' : 'refused') + '</td></tr>').join('') : '<tr><td>No emergency measures offered.</td><td class="v"></td></tr>') + '</table></div>' +
+    '<div><h3>Losses</h3><table>' + D.lost.map(r => '<tr><td>' + esc(r[0]) + '</td><td class="v">' + esc(String(r[1])) + '</td></tr>').join('') + '</table></div></div>';
+}
 function checkEvents() {
   if (!G || G._eventOpen || !EVENTS_LIVE) return;
   for (const e of EVENTS) { if (!e.live) continue; const last = G.firedEvents[e.id]; if (last && (e.once || G.time - last < (e.cool || 90))) continue; let hit = false; try { hit = !!e.trigger(G); } catch (err) {} if (hit) { fireEvent(e); return; } }
@@ -1783,7 +1986,7 @@ function eblobs(list, rot, R, cx, cy, cols, aMul) { for (const b of list) { cons
 /* =====================================================================
    WORLD — wide scrolling terrain (world coords; camera pans)
    ===================================================================== */
-const WORLD_W = 6000, CURVE_AMT = 92, SEA_E = 0.45;   // wider front (v1.9.8 — bigger map)
+const WORLD_W = 6000, CURVE_AMT = 92, SEA_BASE = 0.45; let SEA_E = SEA_BASE;   // wider front (v1.9.8 — bigger map)
 const HEAT_COLS = 80, HEAT_ROWS = 6;   // AFTER-ACTION COMBAT HEATMAP — fixed-size world-position × altitude-band grid; see G.stats.heat
 const MIN_LAND_FRAC = 0.35;   // guarantee at least this fraction of the strip is dry, buildable land — clamps pathological "waterworld" rolls (only a few tiny dry spots → one forced gigacity) WITHOUT flattening coastline variety; only ever RAISES a too-wet map, never lowers a good one
 const MIN_CITY_SPACING = 360;   // minimum gap between seeded city centres — cities that OVERLAP still fuse into a megacity (a feature), but they shouldn't ALL fuse just because they snapped onto the same scrap of land; > the ~290px merge threshold so spread seeds stay distinct
@@ -1804,7 +2007,7 @@ function seedTerrain() {
   // MIN-LAND CLAMP — measure the raw heightfield and, if this roll is nearly all ocean, lift the whole
   // coastline uniformly until at least MIN_LAND_FRAC of the strip clears sea level. Deterministic single
   // pass, shape-preserving (varies exactly as before, just higher); never lowers an already-landy map.
-  TBIAS = 0;
+  TBIAS = 0; SEA_E = SEA_BASE;   /* a new map starts at the base sea level (the Drowning raises SEA_E) */
   { const N = 400, s = []; for (let i = 0; i < N; i++) s.push(noiseAt(TSEED, WORLD_W * (i + .5) / N)); s.sort((a, b) => a - b); const q = s[Math.floor((1 - MIN_LAND_FRAC) * N)]; if (q < SEA_E) TBIAS = SEA_E - q; }
   CLOUDLIST = []; for (let k = 0; k < 26; k++) CLOUDLIST.push({ wx: Math.random() * WORLD_W, ny: .50 + Math.random() * .28, w: 22 + Math.random() * 42, spd: .4 + Math.random() * .7, op: .32 + Math.random() * .4 });
   buildTerrainCache();   // full rebuild — new seed, and craters/fills/levels were just reset above
@@ -7248,7 +7451,7 @@ function waveAirKind() {   // the air contingent of a landing — variety widens
 }
 /* DF — DROP FORECAST + THE HAMMER. The landing zone is picked DF.LEAD game-seconds before the drop, shown on the ground and on the minimap, and handed to doWave unchanged. Idle heavy armour within DF.HAM_R of it is dispatched at +60% speed and +25% damage until contact (the first enemy in range) or DF.HAM_MAX seconds. */
 const DF = { LEAD: 10, AA_RE: 1.15, HAM_R: 2400, HAM_SPD: 1.6, HAM_DMG: 1.25, HAM_MAX: 45, ZR: 150, HAM_KEYS: { tank: 1, heavytank: 1, mammoth: 1, colossus: 1, landdread: 1, warcolossus: 1, mobilefortress: 1 } };
-function dfPickZone(it, cap, live) { cap = cap || G.cities.find(c => c.capital); live = live || G.cities.filter(c => c.hp > 0 && !c.held); const lz = pickLandingZone(it, cap, live); return avoidCityCenter(Math.max(160, Math.min(WORLD_W - 160, lz))); }
+function dfPickZone(it, cap, live) { cap = cap || G.cities.find(c => c.capital); live = live || G.cities.filter(c => c.hp > 0 && !c.held); const lz = pickLandingZone(it, cap, live); { const z = avoidCityCenter(Math.max(160, Math.min(WORLD_W - 160, lz))); return G.gb && G.gb.drown && isWater(z) ? landNear(z) : z; } }
 function dfLead() { const T = G.time | 0; if (G._hydAt !== T) { G._hydAt = T; let n = 0; for (const b of G.buildings) if (b.key === 'hydrophone' && b.done !== false && b.hp > 0 && !b.captured) n++; G._hydN = n; } return Math.min(SB.LEAD_MAX, DF.LEAD + SB.LEAD_PER * G._hydN); }   /* v4.16 SF - each Hydrophone Array adds 6 s of landing warning, up to 40 */
 function dfForecast(it) { const x = dfPickZone(it); G.forecastLZ = { x, r: DF.ZR, t0: G.time, n: dfDispatch(x), lead: G.waveT, hyd: G._hydN | 0 }; G._dfSeen = (G._dfSeen || 0) + 1; const hy = G._hydN ? ' ' + G._hydN + ' hydrophone ' + (G._hydN === 1 ? 'array adds' : 'arrays add') + ' ' + G._hydN * SB.LEAD_PER + ' seconds of warning.' : ''; toast((G._dfSeen === 1 ? 'Landing forecast: the fleet will land here in ' + Math.ceil(G.waveT / (.45 * G.speed)) + ' seconds.' : 'Landing forecast: the next drop is marked.') + hy); }
 function dfDispatch(x) { let n = 0; for (const u of G.units) { if (u.hp <= 0 || !DF.HAM_KEYS[u.key] || u.d.domain !== 'ground' || !(u.d.speed > 0) || u.carried || u.onRail) continue; if (Math.abs(u.x - x) > DF.HAM_R || (u.fort || 0) > 0) continue; const t = u._lodTgt; if (t && t.hp > 0) continue; u.hamT = DF.HAM_MAX; u.hamGo = true; u.hamX = x; n++; } return n; }
@@ -8337,6 +8540,7 @@ function updateGameInner(dt) {
   gridsDirty();   /* v4.5 P — lists were culled/changed since the last tick: spatial grids rebuild lazily on first query */
   CLAIM.clear(); ENG.clear();   // reset this frame's fire-allocation ledger + per-target engagement counts
   G.achT = (G.achT || 0) + dt; if (G.achT >= 1) { G.achT = 0; checkAchievements(); }   // evaluate achievement triggers ~1/s (no-op until any are defined)
+  if (G.gb) gbTick(dt);   /* GB: the rising sea and the spreading goo */
   G.evtT = (G.evtT || 0) + dt; if (G.evtT >= 1) { G.evtT = 0; checkEvents(); }   // evaluate SUPER EVENT triggers ~1/s (mirrors checkAchievements above)
   if (G.strikeQueue && G.strikeQueue.length) { for (let qi = G.strikeQueue.length - 1; qi >= 0; qi--) { const q = G.strikeQueue[qi]; q.delay -= dt; if (q.delay <= 0) { if ((q.silo.d.strat ? (G.buildings.indexOf(q.silo) >= 0 && q.silo.done !== false) : q.silo.hp > 0)) launchStrike(q.silo, q.type, q.tx, q.ty, q.air); G.strikeQueue.splice(qi, 1); } } }   // B2 — MASS STRIKE counterbattery: each queued silo fires ~0.15s after the last, full cost/stability charged per launch
   decayStrikeClaims(dt);   // v4.2 — age down the SPREAD FIRE claim ledger every frame so it tracks real time regardless of tick rate
@@ -8985,6 +9189,7 @@ function shrapnel(x, y, n, dmg, side) { /* v4.4 — side: 'friendly' = thrown by
 // a hiss of steam/bubbles off the sea surface, no blast, no shrapnel, no crater, no screen shake. Mirrors the
 // flooded-BUILDING path (see the death-cleanup loop in updateGame) — going under water is a sink, not an explosion.
 function drownUnitQuiet(u) {
+  if (G.gb && G.gb.drown) G.gb.drown.uDrowned++;
   ferryEmergencyDrop(u);   // ROBUSTNESS — a heli can never actually reach this path (drowning only ever fires in the ground-domain branch of updUnits) but this guard is a free no-op for every non-carrying unit, so it costs nothing to be safe here too
   if (!u.builder && !(u.d && u.d.builder)) G.unitsLost = (G.unitsLost || 0) + 1;
   const gy = seaLevelY(u.x), w = (u.d && u.d.w) || (u.d ? u.d.s * 2.4 : 8);
@@ -9027,6 +9232,7 @@ function destroyEnemy(e) {
     const col = Math.max(0, Math.min(HEAT_COLS - 1, Math.floor(e.x / WORLD_W * HEAT_COLS))), row = Math.max(0, Math.min(HEAT_ROWS - 1, Math.floor(e.y / worldH() * HEAT_ROWS)));
     G.stats.heat[row * HEAT_COLS + col]++;
   }
+  if (e.drowned) { gbEnemyDrowned(e); return; }   /* GB: a ground hull that went under sinks quietly */
   { const refund = salvageRefund(e); if (refund > 0) { G.ic += refund; if (G.stats) G.stats.salvageIC = (G.stats.salvageIC || 0) + refund; if (refund >= 12) floatText(e.x, e.y, '+' + refund + ' IC', '#7cffb0'); } }   /* salvage: every kill refunds IC; the Nanotech upgrade and the Salvage Yard raise it */   // nanobots reclaim materiel from the wreck
   const s = e.s, big = e.kind === 'bomber' || e.anchored || s >= 5, dom = e.ground ? 'ground' : 'air';
   const _n0 = G.parts.length, _plan = deathPlan(e);   /* v4.13 — weapon-shaped death for big hulls, layered on the unchanged classic death */
@@ -9837,6 +10043,7 @@ function plasmaBurst(x, y, r, dmg, friendly) {   // contained slug dumps its hea
   if (big && Math.random() < .5) SFX.boom(x, y, 12); else if (Math.random() < .6) SFX.play('plasma', x, y, .5);
 }
 function detonateNuke(x, y) {
+  gbGooNuke(x);   /* GB: a blast within 230 px of a goo edge halts that edge for good */
   const R = 230, high = y < groundY(x) - 110;   // an airburst high in thin air can't form a mushroom — it's a swelling plasma ball
   G.parts.push({ k: 'flash', x, y: y - 20, r: R * .9, life: .4 });
   for (let i = 0; i < 4; i++) boom(x + (Math.random() - .5) * 120, y - Math.random() * 50, 18, 'nuke');
@@ -11285,6 +11492,7 @@ function updProj(dt) {
       { const dy = p.air ? p.ty : groundY(p.x); if (p.life > 0 && p.y >= dy) { G._own = !!p.friendly; try { (p.orb ? detonateOrbital : detonateKinetic)(p.x, dy); } finally { G._own = false; } p.life = 0; } }   // bursts at the chosen altitude (air) or the ground
       continue;
     }
+    if (p.k === 'goocan') { gbCanTick(p, dt); continue; }   /* GB: the grey goo seed canister */
     if (p.k === 'plasmasnipe') {   // ORBITAL PLASMA SNIPE — a physical falling bolt now (was hitscan); straight vertical drop onto the ground unit it locked, capped fall speed, shot-downable in flight like any other orbital ordnance
       if (p.interceptable && p.hp <= 0) { boom(p.x, p.y, 8, resolveStyleAt('plasma', p.x, p.y)); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 12, life: .15 }); spark(p.x, p.y, 4); p.life = 0; continue; }
       p.tr.push({ x: p.x, y: p.y }); if (p.tr.length > TRC(14)) p.tr.shift(); p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
@@ -11770,6 +11978,7 @@ function renderGame() {
   drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
+  gbDraw(PX);
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
   // Mind-Forge plasma columns
   for (const bm of G.beams) { const px = sx(bm.x); if (px < -bm.r - PX || px > W + bm.r + PX) continue; const gy = groundY(bm.x); const a = Math.min(1, bm.life / .35) * (.85 + .15 * Math.sin(animClock * .008)) * (photoMode ? PHA * (bm.total ? Math.min(1, Math.max(.05, bm.total - bm.life) / .4) : 1) : 1);   /* photo mode: half brightness, eased in over .4 s */ const ho = bm.hostile; const grad = c.createLinearGradient(px, 0, px, gy); if (ho) { grad.addColorStop(0, 'rgba(255,90,60,0)'); grad.addColorStop(.45, `rgba(255,110,80,${a * .5})`); grad.addColorStop(1, `rgba(255,200,120,${a * .75})`); } else { grad.addColorStop(0, 'rgba(180,120,255,0)'); grad.addColorStop(.45, `rgba(196,132,255,${a * .45})`); grad.addColorStop(1, `rgba(130,230,255,${a * .7})`); } c.fillStyle = grad; c.fillRect(px - bm.r, 0, bm.r * 2, gy); c.globalAlpha = a; c.fillStyle = ho ? '#fff0e0' : '#eef6ff'; const coreHW = ho ? 5 : 8; c.fillRect(px - coreHW, 0, coreHW * 2, gy); c.shadowColor = ho ? '#ff5a3a' : '#b478ff'; c.shadowBlur = _dt2 ? 0 : (ho ? 22 : 30); c.fillStyle = ho ? '#ffd0b0' : '#dff0ff'; const hotHW = ho ? 2 : 3.5; c.fillRect(px - hotHW, 0, hotHW * 2, gy); c.shadowBlur = 0; c.globalAlpha = a * .5; c.fillStyle = ho ? '#ff8a5a' : '#c896ff'; c.beginPath(); c.ellipse(px, gy, bm.r, 15, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }   /* the friendly Mind-Forge column reads visibly WIDER/BRIGHTER than a hostile glassing beam — it's the strongest weapon in the game */
@@ -12135,6 +12344,7 @@ function renderProj(p, px) {
     c.restore();
   }
   else if (p.k === 'krod') { for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .6; c.strokeStyle = '#cfeaff'; c.lineWidth = 1 + a2 * 3; c.beginPath(); c.moveTo(sx(p.tr[i].x), p.tr[i].y); c.lineTo(sx(p.tr[i].x), p.tr[i].y + 10); c.stroke(); } c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.fillStyle = '#fff'; c.shadowColor = '#bfe9ff'; c.shadowBlur = _dt2 ? 0 : (14); c.fillRect(-2, -16, 4, 22); c.shadowBlur = 0; c.restore(); }
+  else if (p.k === 'goocan') { for (let i = 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .5; c.fillStyle = '#7cffcf'; c.fillRect(sx(p.tr[i].x) - 1, p.tr[i].y - 1, 2, 2); } c.globalAlpha = 1; c.fillStyle = '#b6ffe6'; c.beginPath(); c.arc(px, p.y, p.s * .8, 0, 6.2832); c.fill(); c.strokeStyle = '#1f8a6a'; c.lineWidth = 1.5; c.stroke(); }
   else if (p.k === 'plasmasnipe') { for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .55; c.strokeStyle = '#ff5ad0'; c.lineWidth = 1 + a2 * 3; c.beginPath(); c.moveTo(sx(p.tr[i].x), p.tr[i].y); c.lineTo(sx(p.tr[i].x), p.tr[i].y + 9); c.stroke(); } c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.fillStyle = '#ffc4f2'; c.shadowColor = '#ff5ad0'; c.shadowBlur = _dt2 ? 0 : (15); c.beginPath(); c.arc(0, 0, p.s * .9, 0, 6.28); c.fill(); c.shadowBlur = 0; c.restore(); }   // a real bolt of orbital plasma falling — bright magenta core + trail so it reads distinctly from a kinetic rod, and is obviously a physical thing PD can hit
   else if (p.k === 'buster') { if (!CLASSIC_PROJ) mslTrail(p, 'e', 2.2, 9, .95, 18); else for (let i = _dt2 ? Math.max(1, p.tr.length - 6) : 1; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .5; c.strokeStyle = '#ffd9a0'; c.lineWidth = 1 + a2 * 3.5; c.beginPath(); c.moveTo(sx(p.tr[i].x), p.tr[i].y); c.lineTo(sx(p.tr[i - 1].x), p.tr[i - 1].y); c.stroke(); } c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); const L = p.s * 5.4, Wd = p.s * .5; c.fillStyle = '#20242a'; c.beginPath(); c.moveTo(L, 0); c.lineTo(L * .5, -Wd); c.lineTo(-L * .6, -Wd); c.lineTo(-L * .72, 0); c.lineTo(-L * .6, Wd); c.lineTo(L * .5, Wd); c.closePath(); c.fill(); c.strokeStyle = '#ff2626'; c.lineWidth = 1.2; c.shadowColor = '#ff2626'; c.shadowBlur = CLASSIC_PROJ && !_dt2 ? 4 : 0; c.stroke(); c.shadowBlur = 0; c.fillStyle = '#15181c'; c.beginPath(); c.moveTo(-L * .55, -Wd); c.lineTo(-L * .84, -Wd * 2.1); c.lineTo(-L * .48, -Wd * .3); c.closePath(); c.moveTo(-L * .55, Wd); c.lineTo(-L * .84, Wd * 2.1); c.lineTo(-L * .48, Wd * .3); c.closePath(); c.fill(); c.fillStyle = '#3a4048'; c.fillRect(-L * .05, -Wd, L * .16, Wd * 2); c.fillStyle = '#ffcaa0'; c.shadowColor = '#ff7a30'; c.shadowBlur = CLASSIC_PROJ && !_dt2 ? 13 : 0; c.beginPath(); c.arc(L * .8, 0, Wd * .82, 0, 6.28); c.fill(); c.shadowBlur = 0; if (!CLASSIC_PROJ) mslNoseGlow(L * .8, 0, Wd * 3.4, '255,122,48'); c.restore(); }   // heat-shielded bunker-buster: finned heavy body, glowing re-entry nose, amber contrail
   else if (p.k === 'decoy') { c.save(); c.translate(px, p.y); c.rotate(Math.atan2(p.vy, p.vx)); c.globalAlpha = .85; c.strokeStyle = '#ffcaa0'; c.lineWidth = 1.5; c.shadowColor = '#ff7a30'; c.shadowBlur = CLASSIC_PROJ && !_dt2 ? 6 : 0; c.beginPath(); c.moveTo(-p.s * 1.7, 0); c.lineTo(p.s * 1.2, 0); c.stroke(); c.fillStyle = '#ffe0b0'; c.beginPath(); c.arc(p.s * 1.1, 0, p.s * .34, 0, 6.28); c.fill(); c.shadowBlur = 0; if (!CLASSIC_PROJ) mslNoseGlow(p.s * 1.1, 0, p.s * 1.5, '255,122,48'); c.globalAlpha = 1; c.restore(); }   // decoy — a thin, fainter flare-missile than the real penetrator
@@ -12345,6 +12555,7 @@ function drawMinimapBody() {
     else if (p.k === 'decoy') { col = 'rgba(255,140,70,.6)'; sz = 1.5; }
     else if (p.k === 'krod') { col = '#ffffff'; sz = 2.2; }
     else if (p.k === 'plasmasnipe') { col = '#ff5ad0'; sz = 2.2; }
+    else if (p.k === 'goocan') { col = '#7cffcf'; sz = 2.4; }
     else if (p.k === 'nuke' || p.k === 'fbomb' || p.k === 'mirv' || p.k === 'stratmis' || p.k === 'micromis') { col = '#ff8a3a'; sz = 2.2; }
     if (!col) continue;
     c.fillStyle = col; c.fillRect(mx(p.x) - sz * .5, altY(p.y) - sz * .5, sz, sz);
@@ -12943,6 +13154,9 @@ function end(win, msg) {
   const t = document.getElementById('endTitle');
   if (isDraw) { t.textContent = 'STALEMATE — A WAR WITHOUT END'; t.style.color = '#9fb0c8'; }
   else { t.textContent = (win ? 'VICTORY — ' : 'DEFEAT — ') + msg; t.style.color = win ? 'var(--mp)' : 'var(--inf)'; }
+  { const vEl = document.getElementById('endVerdict'), vd = isDraw ? null : gbVerdict(win === true);   /* GB: a verdict, not a punishment: the headline names what the war made of you, the line below keeps the outcome */
+    if (vEl) { vEl.innerHTML = ''; vEl.style.display = 'none'; }
+    if (vd) { const outcome = t.textContent; t.textContent = vd.head; t.style.color = win ? '#ffd86b' : '#ffb0a0'; if (vEl) { vEl.style.display = 'block'; const a = document.createElement('div'), b = document.createElement('div'); a.className = 'vs1'; a.textContent = vd.sub; b.className = 'vs2'; b.textContent = outcome; vEl.appendChild(a); vEl.appendChild(b); } } }
   // ── AFTER-ACTION SUMMARY ───────────────────────────────────────────────
   const citiesAlive = G.cities ? G.cities.filter(c => c.hp > 0 && !c.held).length : 0, citiesTot = G.cities ? G.cities.length : 0;
   const secs = Math.max(0, Math.round(G.invTime || 0)), dur = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
@@ -12986,6 +13200,7 @@ function end(win, msg) {
   try { renderAARCombat(); } catch (er) { logErr && logErr(er); }
   try { renderAARResearch(); } catch (er) { logErr && logErr(er); }
   try { renderAARWorld(); } catch (er) { logErr && logErr(er); }
+  try { renderAARBecame(); } catch (er) { logErr && logErr(er); }
   try { renderAARPerf(); } catch (er) { logErr && logErr(er); }
   aarShowTab('overview');
 }
@@ -13316,6 +13531,7 @@ function aarReportHTML() {
     '<div><h3>Kills by Enemy Type</h3><table>' + rows(kbt.map(([k, c]) => [EKIND_LABEL[k] || k, '×' + c])) + '</table></div>' +
     '<h2>RESEARCH &amp; CONSTRUCTION</h2><table>' + rows([['Doctrines Researched', st.researched.length], ['Dangerous Doctrines', st.dangerousResearched || st.researched.filter(r => RESEARCH[r.key] && RESEARCH[r.key].dang).length], ['Era Reached', ['Information', 'Fusion', 'Space'][st.eraReached != null ? st.eraReached : curEra()]], ['Society', st.society || G.society || 'Baseline'], ['Buildings Lost', st.buildingsLost || 0]]) + '</table>' +
     '<div class="grid2"><div><h3>Research Timeline</h3><table>' + rows(st.researched.map(rr => [RESEARCH[rr.key] ? RESEARCH[rr.key].name : rr.key, mmss(rr.t / (0.45 * (G.speed || 1)))])) + '</table></div><div><h3>Construction</h3><table>' + rows(blt.map(([k, c]) => [BUILD_DEFS[k] ? BUILD_DEFS[k].name : k, '×' + c])) + '</table></div></div>' +
+    '<h2>WHAT YOU BECAME</h2>' + gbBecameReport(esc) +
     '<h2>WORLD</h2><div>' + (snapsHTML || '<p>No map snapshots captured this campaign.</p>') + '</div>' +
     '<div class="heat"><h3>Where The War Was Fought</h3>' + (heatImg ? '<img src="' + heatImg + '">' : '<p>No heatmap data.</p>') + '</div>' +
     '<h2>PERFORMANCE</h2>' + (perfHTML || '<p>No performance data.</p>') +

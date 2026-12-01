@@ -526,6 +526,17 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - Options would go from 27 controls to about 13;
   - the "Deorganized" medal can't unlock;
   - the manual cost table is wrong.
+- **Lane DP (Measures panel) is built and verified but NOT committed** (the commit was denied as "Destructive or Unwanted Actions"). Results:
+  - a MEASURES button with a count in the HUD;
+  - a draggable side panel with cards (Enemy / Nation / Cost) and ENACT plus confirm;
+  - greyed cards show "Opens at Dread 30";
+  - the button shows at 50% and 20% of the cap, not at 70% or while winning;
+  - Space, map clicks, Esc and key 5 all work;
+  - the drag position persists;
+  - a bottom sheet on phones;
+  - determinism is identical whether the panel is open or never opened;
+  - flashmeter ON 1/s.
+  `offerRoll`, `offerTick` and `offerClose` are removed; `offerChance()` returns 1 or 0. Backup: `scratchpad/patches/laneDP18.uncommitted.diff`.
 - **Lane GA is built and verified but NOT committed** (the commit was denied the same way). Results:
   - Overload works: firestorm r680 for 30 s, fallout r420 for 120 s at 20.9 dps, landings kept out.
   - Scorch: enemy speed ×0.60, harvesters ×0.5, your econ ×0.5.

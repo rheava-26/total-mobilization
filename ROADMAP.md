@@ -501,6 +501,15 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
+- **MG is built but NOT committed** (commit denied):
+  - an AUTO MANPOWER row (toggle, threshold 100–900, a mix of up to 3 via chips);
+  - `mgTick` round-robins through `queueUnit`, never into debt, at most 1 per factory per second;
+  - holds 755–800 at 18 MP/s;
+  - persistence and the AAR line.
+  - Weak: full queues (2 per factory) and the army cap can still let MP reach 900. Determinism is unverified because the base build hashes differently each run.
+  - Backup: `scratchpad/patches/laneMG19.uncommitted.diff`.
+
 **✅ SHIPPED v4.17.0 PROJECTS (2026-12-01, main `3cf78863`; integrator `e9cae7b8`).**
 - **Contents:** the Ledger (a PROJECTS tab), Aegis of Earth (pylon domes), the Long Gun and the monumental Orbital Gun. The fleet's answers: the Dome Breaker, the Interdictor and Lure Hulks.
 - **Gates:**

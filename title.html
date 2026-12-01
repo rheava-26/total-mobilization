@@ -102,6 +102,8 @@
   .subbar .cell { background: rgba(10,16,28,.55); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; min-width: 0; display: flex; align-items: baseline; gap: 5px; pointer-events: auto; }
   .subbar .cell .l { font-size: 7.5px; } .subbar .cell .n { font-size: 10.5px; } .subbar .cell .r { font-size: 7.5px; }
   .subbar .srbar { padding: 2px 8px; }
+  .subbar .soc { flex: 0 0 100%; min-width: 0; display: none; pointer-events: none; } .subbar .soc.on { display: block; }
+  .subbar .soc span { display: inline-block; max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; pointer-events: auto; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: #cfe6ff; background: rgba(10,16,28,.55); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
 
   .buildbar { position: absolute; left: 8px; bottom: 8px; pointer-events: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px; max-width: 340px; max-height: calc(100vh - 20px); display: flex; flex-direction: column; }
   .bbhdr { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 6px; font-size: 9px; letter-spacing: 1px; color: #9fb6d4; }
@@ -892,6 +894,7 @@
     <div class="cell fear" id="fearChip" data-tip="Fleet Fear (0 to 4) — how much your industry, army and strikes worry the autofleet. Each band it crosses makes the fleet commit one answer to your strongest force. It never adds hostiles. Click to open the Alarm Panel."><div class="l has-tip">FEAR</div><div class="n" id="hFear">0.0</div><div class="r" id="fearR">CALM</div></div>
     <div class="cell res" data-tip="Tech Era — research is bought with influence in the Research tree. Advancing to Fusion or Space Age unlocks higher tiers."><div class="l has-tip">TECH ERA</div><div class="n" id="hRes">I</div><div class="r" id="resR">INFO AGE</div></div>
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
+    <div class="soc" id="socWrap"><span id="socLine"></span></div>
   </div>
   <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with arrows / screen edges; pan the TALL sky with W/S, ↑/↓ or Shift+wheel; ZOOM with the mouse wheel or the +/− buttons. SPACE = pause.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
   <div id="zoomctl"><button onclick="zoomBtn(1.25)" title="Zoom in">+</button><button onclick="zoomBtn(0.8)" title="Zoom out">−</button><button onclick="zoomReset()" title="Reset zoom" style="font-size:9px">⌂</button></div>
@@ -6826,7 +6829,8 @@ function curIntent() {
 // nudge a landing zone OUT of a city's inner footprint to its outskirts — the autodrones assault from the edges, they don't drop dead-centre on a city
 function avoidCityCenter(x, pad) { pad = pad == null ? 70 : pad; for (const ct of G.cities) { if (ct.hp <= 0) continue; const edge = ct.w * .5 + pad, d = x - ct.x; if (Math.abs(d) < edge) { x = ct.x + (d >= 0 ? 1 : -1) * edge; break; } } return Math.max(120, Math.min(WORLD_W - 120, x)); }
 /* v4.13 B — DROP CORRIDORS: the mass skyfall no longer scatters across the whole strip; it falls down 3-5 narrow corridors (more at higher difficulty) picked when phase 3 opens and marked on the ground 8s before the drop (see drawBlackoutZones). A capital-hunting intent lines its corridors up on the capital. */
-function pickSkyCorridors(it) {
+function pickSkyCorridors(it) { return dnSkewCorridors(pickSkyCorridorsBase(it), it); }   /* v4.20 DN: phantoms draw corridors */
+function pickSkyCorridorsBase(it) {
   const cap = G.cities.find(c => c.capital), nc = G.diff >= 1.9 ? 5 : G.diff >= 1.3 ? 4 : 3, out = [];
   if (it.capital && cap) { for (let i = 0; i < nc; i++) out.push(avoidCityCenter(cap.x + (i - (nc - 1) / 2) * 340 + (Math.random() - .5) * 80)); return out; }
   const lo = 300, seg = (WORLD_W - 600) / nc;
@@ -7167,7 +7171,7 @@ function waveAirKind() {   // the air contingent of a landing — variety widens
 }
 /* DF — DROP FORECAST + THE HAMMER. The landing zone is picked DF.LEAD game-seconds before the drop, shown on the ground and on the minimap, and handed to doWave unchanged. Idle heavy armour within DF.HAM_R of it is dispatched at +60% speed and +25% damage until contact (the first enemy in range) or DF.HAM_MAX seconds. */
 const DF = { LEAD: 10, AA_RE: 1.15, HAM_R: 2400, HAM_SPD: 1.6, HAM_DMG: 1.25, HAM_MAX: 45, ZR: 150, HAM_KEYS: { tank: 1, heavytank: 1, mammoth: 1, colossus: 1, landdread: 1, warcolossus: 1, mobilefortress: 1 } };
-function dfPickZone(it, cap, live) { cap = cap || G.cities.find(c => c.capital); live = live || G.cities.filter(c => c.hp > 0 && !c.held); const lz = pickLandingZone(it, cap, live); return avoidCityCenter(Math.max(160, Math.min(WORLD_W - 160, lz))); }
+function dfPickZone(it, cap, live) { cap = cap || G.cities.find(c => c.capital); live = live || G.cities.filter(c => c.hp > 0 && !c.held); const dnz = dnLandingPick(it, cap, live); if (dnz != null) return Math.max(120, Math.min(WORLD_W - 120, dnz)); /* v4.20 DN: a Phantom District is a capital-grade target */ const lz = pickLandingZone(it, cap, live); return avoidCityCenter(Math.max(160, Math.min(WORLD_W - 160, lz))); }
 function dfLead() { const T = G.time | 0; if (G._hydAt !== T) { G._hydAt = T; let n = 0; for (const b of G.buildings) if (b.key === 'hydrophone' && b.done !== false && b.hp > 0 && !b.captured) n++; G._hydN = n; } return Math.min(SB.LEAD_MAX, DF.LEAD + SB.LEAD_PER * G._hydN); }   /* v4.16 SF - each Hydrophone Array adds 6 s of landing warning, up to 40 */
 function dfForecast(it) { const x = dfPickZone(it); G.forecastLZ = { x, r: DF.ZR, t0: G.time, n: dfDispatch(x), lead: G.waveT, hyd: G._hydN | 0 }; G._dfSeen = (G._dfSeen || 0) + 1; const hy = G._hydN ? ' ' + G._hydN + ' hydrophone ' + (G._hydN === 1 ? 'array adds' : 'arrays add') + ' ' + G._hydN * SB.LEAD_PER + ' seconds of warning.' : ''; toast((G._dfSeen === 1 ? 'Landing forecast: the fleet will land here in ' + Math.ceil(G.waveT / (.45 * G.speed)) + ' seconds.' : 'Landing forecast: the next drop is marked.') + hy); }
 function dfDispatch(x) { let n = 0; for (const u of G.units) { if (u.hp <= 0 || !DF.HAM_KEYS[u.key] || u.d.domain !== 'ground' || !(u.d.speed > 0) || u.carried || u.onRail || u.mutiny) continue; if (Math.abs(u.x - x) > DF.HAM_R || (u.fort || 0) > 0) continue; const t = u._lodTgt; if (t && t.hp > 0) continue; u.hamT = DF.HAM_MAX; u.hamGo = true; u.hamX = x; n++; } return n; }
@@ -7283,6 +7287,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'ifrigate') Object.assign(e, { hp: 90 * t, s: 5, armor: 6, spd: 14, hold: MESO_Y() - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'eifrigate' });   /* point-defence frigate: ~2 player missiles per second within 500 px (fearEnemyTick -> pdSweep) */
   else if (kind === 'siegestation') Object.assign(e, { hp: 1500 * t, s: 14, armor: 14, spd: 0, hold: SPACE_Y() * .6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'ORBITAL SIEGE STATION', art: 'esiegestation' });   /* band-4 investment: anchored in the exosphere, only space-reach weapons touch it; while it lives income x0.85 and the stability cap -8 (fearIcMul / fearCapPen) */
   else if (kind === 'interdictor') Object.assign(e, { hp: 800 * t * (1 + lgLongestN() / 20), s: 15, armor: 16, spd: 0, hold: STRATO_Y() - 30, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'THE INTERDICTOR', art: 'einterdictor' });   /* v4.17 LG: hangs in the stratosphere over the longest Long Gun chain and shells it (lgInterdictorTick) */
+  else if (kind === 'assessor') Object.assign(e, { hp: 1200 * t, s: 10, armor: 8, spd: 0, hold: STRATO_Y() - 20, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, art: 'eassessor' });   /* v4.20 DN: survey frigate; its 900 px ring strips Phantom Districts of their signature (dnAssessorTick) */
   /* v4.16 SF — TRENCH LANDERS: sea-surface pods that seed seabed Hunters */
   else if (kind === 'tlander') Object.assign(e, { hp: 700 * t, s: 8, armor: 10, spd: 0, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, art: 'etlander' });   /* floats where it lands and seeds a Hunter every 14 s, up to 4 */
   else if (kind === 'thunter') Object.assign(e, { hp: 150 * t, s: 4, armor: 8, spd: 0, hold: groundY(wxw) - 3, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, deep: true, sbHunter: true, art: 'ethunter' });   /* seabed crawler, driven by sbHunterTick */
@@ -7716,11 +7721,12 @@ function fearCurtainCall(f, band) {
 /* what the player is strongest at, each normalised so 1.0 = "a lot of this" (the old scan axes are untouched) */
 function fearAxes() {
   let air = 0, sky = 0; for (const u of G.units) { if (u.d.builder || u.onRail || u.carried || u.hp <= 0 || u.d.domain !== 'air') continue; if (u.d.capital) sky++; else air += u.swarm ? Math.min(6, swarmBodies(u) / 8) : 1; }
-  const st = fearStrikes60();
+  const st = fearStrikes60(), dnN = dnPhantoms().length; if (dnN) air += dnN;   /* v4.20 DN: each Phantom District reads as one air and one aura signature */
   let aura = 0; if (G.auraBB) for (const arr of G.auraBB.values()) for (const b of arr) { let n = 0; for (let k = Math.round((b.x - 500) / AURA_BS); k <= Math.round((b.x + 500) / AURA_BS); k++) { const a2 = G.auraBB.get(k); if (!a2) continue; for (const o of a2) if (o.key === b.key && Math.abs(o.x - b.x) <= 500) n++; } if (n > aura) aura = n; }
+  aura += dnN;
   const bf = (G.stats && G.stats.dmgByFam) || {}; let tot = 0, topF = null, topV = 0; for (const k in bf) { tot += bf[k]; if (bf[k] > topV) { topV = bf[k]; topF = k; } }
   const share = tot > 400 && topF ? topV / tot : 0;
-  const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3 }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4; norm['proj:aegis'] = aegisTotalMax() / AEGIS.NORM;
+  const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3, decoys: dnN / DN.N }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4; norm['proj:aegis'] = aegisTotalMax() / AEGIS.NORM;
   return { air, sky, strikes: st, aura, buried, fam: topF, famShare: share, norm };
 }
 function fearLive(kind) { let n = 0; for (const e of G.enemies) if (e.kind === kind && e.hp > 0) n++; return n; }
@@ -7844,6 +7850,7 @@ function fearEnemyTick(e, dt) {
   if (k === 'tlander') { sbLanderTick(e, dt); return null; }
   if (k === 'aurora') { e.lastHitT = (e.lastHitT == null ? 999 : e.lastHitT) + dt; if (e.shield < e.maxShield && e.lastHitT >= 5) e.shield = Math.min(e.maxShield, e.shield + 5 * dt); return null; }
   if (k === 'interdictor') { if (e.reentry) return null; lgInterdictorTick(e, dt); return null; }
+  if (k === 'assessor') { dnAssessorTick(e, dt); return null; }   /* v4.20 DN */
   if (k === 'siegestation') { e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * .5) * 5 * dt)); e.y = e.hold; e.rc = (e.rc == null ? 2 : e.rc) - dt; if (e.rc <= 0) { e.rc = 3; G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: 70, life: .8 }); } return null; }
   return null;
 }
@@ -8676,6 +8683,7 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
   filterInPlace(G.enemies, e => e.hp > 0 && !e._gone);   // PERF: in-place compaction, see filterInPlace() — _gone = a withdrawing craft that cleared the top of the sky (escaped, no kill credit)
   for (const b of G.buildings) if (b.hp > 0 && !b.ug && !b.d.needWater && !b.d.seabed && elevAt(b.x) < SEA_E - .04) { b.hp = 0; b.flooded = true; floatText(b.x, groundY(b.x) - 18, 'FLOODED', '#5fd0ff'); }   // a building whose ground genuinely sinks below sea level (margin, so a shallow crater at the waterline doesn't drown it) is drowned — handled as a QUIET sink below, never a blast
   for (const b of G.buildings) if (b.hp <= 0) {
+    if (b.key === 'phantom' && !b.captured) dnPhantomLost(b);   /* v4.20 DN: 40% refund, no stability cost */
     if (G.stats) G.stats.buildingsLost++;   // AFTER-ACTION — every structure that hit 0 HP this campaign (housing/flooded/emplacement/blast paths all funnel through here)
     if (b.key === 'housing' && !b.captured) { const housingLossHit = 5 * (G.evt && G.evt.reassured ? EVT1.reassureAmplify : 1); if (!G.withdraw) G.stab = Math.max(0, G.stab - housingLossHit); floatText(b.x, groundY(b.x) - 20, '🏚 DISTRICT LOST', '#ff8a6a'); }   // losing housing displaces the populace — a real hit to morale/STABILITY. EVENT #1: if you reassured people the bunkers were safe, losing a block for real hits MUCH harder (EVT1.reassureAmplify)
     if (b.flooded) { const gy = groundY(b.x); for (let i = 0; i < 10; i++) G.parts.push({ k: 'smoke', x: b.x + (Math.random() - .5) * b.d.w, y: gy - Math.random() * 6, vx: (Math.random() - .5) * 8, vy: -5 - Math.random() * 10, r: 2.5 + Math.random() * 2.5, life: .7 + Math.random() * .6 }); for (let i = 0; i < 8; i++) G.parts.push({ k: 'spark', x: b.x + (Math.random() - .5) * b.d.w, y: gy, vx: (Math.random() - .5) * 40, vy: -18 - Math.random() * 34, r: 1, life: .3 }); SFX.play('boomS', b.x, gy, .6); }   // DROWNED building: it floods, shorts out & sinks with a hiss of steam — NOT a bomb blast, and it leaves NO crater, so a coastal sink can never chain-detonate the rest of the base
@@ -9805,8 +9813,8 @@ function plasmaLanceFire(e) {
   floatText(e.x, e.y - e.s - 10, '⚡ LANCE CHARGING', '#d9b3ff');
 }
 // BUNKER-BUSTER TARGET PRIORITY — the autofleet ranks your structures by how much killing them hurts you: air power first, then your economy of war, then anything fragile-and-catastrophic, then the defences shielding a landing, then general infrastructure.
-function busterScore(b) { return busterScoreBase(b) + fearAuraBonus(b); }   /* v4.15 F — AURA BOMBING: once the fleet has invested, Radar / Ammunition Depot (any aura) clusters score higher the denser they are */
-function busterScoreBase(b) { const d = b.d, k = b.key; if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
+function busterScore(b) { return busterScoreBase(b) + fearAuraBonus(b) + (b._dnMark > G.time ? 40 : 0); }   /* v4.15 F — AURA BOMBING: once the fleet has invested, Radar / Ammunition Depot (any aura) clusters score higher the denser they are */
+function busterScoreBase(b) { const d = b.d, k = b.key; if (k === 'phantom') return dnRevealed(b) ? 12 : 92; /* v4.20 DN */ if (k === 'airbase' || k === 'aeroworks' || k === 'ugairwing') return 100; if (d.fallout || k === 'amextractor') return 92; if (k === 'extractor' || k === 'deepore') return 84; if (d.strat || k === 'uranenrich' || k === 'droidfoundry' || k === 'genefac' || k === 'cloningfac' || k === 'spacestation' || k === 'spacecenter' || k === 'massrail') return 72; if (d.cat === 'DEF') return 52; if (k === 'radar' || k === 'powerplant' || k === 'ammodepot' || k === 'munitionfac' || k === 'warheadplant' || k === 'factory' || k === 'shipyard' || k === 'housing') return 26; return 12; }
 function busterClaims(b) { let n = 0; for (const p of G.proj) if (p.k === 'buster' && p.life > 0 && Math.abs(p.tx - b.x) < 44) n++; return n; }   // how many penetrators are already inbound on this target (so a salvo spreads rather than over-killing one thing)
 // DECAPITATION ADAPTIVE BUSTER BUDGET — a flat 26×diff salvo used to wipe out players who hadn't built any anti-air yet.
 // Instead, measure the player's actual anti-air interception capacity — AA-capable units (Hailstorm, SAM "Aegis-AA", any
@@ -12046,6 +12054,7 @@ function renderGame() {
   drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }
   fxFlareFlush();   /* v4.18 FX — the launch flares queued by the projectile pass, drawn in one batch */
+  drawDecoyFx(c, sx);   /* v4.20 DN */
   drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
@@ -13452,6 +13461,69 @@ function renderAARCharts() {
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
 const EKIND_LABEL = { lurehulk: 'Lure Hulk', domebreaker: 'Dome Breaker', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', interdictor: 'The Interdictor', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+/* =====================================================================
+   v4.20 DN — THE DECOY NATION. Phantom Districts: hollow lit city shells that the fleet's landings and penetrators weigh as capital-grade targets from the moment the project is committed. The fleet's answer is the Assessor, a stratospheric survey frigate whose 900 px ring strips the signature off every phantom inside it and marks everything inside for penetrators for 90 s. Also the HUD society-tag line (G.socTags). Photo-safe: nothing here flashes or animates; the ring is a steady dashed line.
+   ===================================================================== */
+const DN = { N: 6, RING: 900, MARK_T: 90, REFUND: .4 };
+BUILD_DEFS.phantom = { name: 'Phantom District', cat: 'SPEC', ic: 140, mp: 0, build: 8, hp: 900, armor: 4, w: 120, h: 64, projReq: 'decoynation', ds: 'A hollow lit city shell that shows the fleet a radar, air and strike signature out to 400 px. Drops are drawn to it as if it were a capital. Losing one returns 40% of its IC and costs no stability.' };
+let _dnPF = -1, _dnPG = null, _dnPL = [], _dnAF = -1, _dnAG = null, _dnAL = [];
+function dnPhantoms() { if (!G || !G.buildings) return []; if (_dnPG === G && _dnPF === G.frameCount) return _dnPL; _dnPG = G; _dnPF = G.frameCount; const a = []; for (const b of G.buildings) if (b.key === 'phantom' && b.done !== false && !b.captured && b.hp > 0) a.push(b); return (_dnPL = a); }
+function dnAssessors() { if (!G || !G.enemies) return []; if (_dnAG === G && _dnAF === G.frameCount) return _dnAL; _dnAG = G; _dnAF = G.frameCount; const a = []; for (const e of G.enemies) if (e.fkind === 'assessor' && e.hp > 0 && !e.reentry && !e._gone) a.push(e); return (_dnAL = a); }
+function dnInRing(b) { const A = dnAssessors(); for (const a of A) { const dx = b.x - a.x, dy = groundY(b.x) - 12 - a.y; if (dx * dx + dy * dy <= DN.RING * DN.RING) return true; } return false; }
+function dnRevealed(b) { return dnAssessors().length > 0 && dnInRing(b); }
+/* landing weight: each unrevealed phantom counts as a capital-grade target. Consumes Math.random only when phantoms stand. */
+function dnPool() { const a = []; for (const b of dnPhantoms()) if (!dnRevealed(b)) a.push(b); return a; }
+function dnLandingPick(it, cap, live) { const ph = dnPool(); if (!ph.length) return null; const n = ph.length, capOn = it.capital && cap && cap.hp > 0, p = capOn ? n / (n + 1) : n / (n + live.length + 1); if (Math.random() >= p) return null; const b = ph[Math.floor(Math.random() * n)]; return b.x + (Math.random() - .5) * 90; }
+function dnSkewCorridors(out, it) { const ph = dnPool(); if (!ph.length) return out; const n = ph.length, cap = G.cities.find(c => c.capital), live = G.cities.filter(c => c.hp > 0 && !c.held), capOn = it.capital && cap && cap.hp > 0, p = capOn ? n / (n + 1) : n / (n + live.length + 1); for (let i = 0; i < out.length; i++) { if (Math.random() >= p) continue; const b = ph[Math.floor(Math.random() * n)]; out[i] = Math.max(120, Math.min(WORLD_W - 120, b.x + (Math.random() - .5) * 60)); } return out; }
+function dnPhantomLost(b) { const r = Math.round((b.d.ic || 0) * DN.REFUND); G.ic = Math.min(1e9, G.ic + r); G.dnLost = (G.dnLost || 0) + 1; floatText(b.x, groundY(b.x) - 40, '+' + r + ' IC', '#7cffb0'); if (G.dnLost === 1) toast('The fleet struck a Phantom District. 40% of its IC returns and no stability is lost.'); }
+function dnAssessorTick(e, dt) {
+  if (e.reentry) return; e.y = e.hold;
+  const ph = dnPhantoms(); if (ph.length) { let sx = 0; for (const b of ph) sx += b.x; const dx = sx / ph.length - e.x; e.x = Math.max(160, Math.min(WORLD_W - 160, e.x + Math.sign(dx) * Math.min(Math.abs(dx), 55 * dt))); }
+  if (!e._dnSeen) { e._dnSeen = 1; firstSight('dn:assessor', e.x, e.y); }
+  e.dnT = (e.dnT == null ? 0 : e.dnT) - dt; if (e.dnT > 0) return; e.dnT = .5;
+  for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0) continue; const dx = b.x - e.x, dy = groundY(b.x) - 12 - e.y; if (dx * dx + dy * dy > DN.RING * DN.RING) { if (b._dnExp) b._dnExp = 0; continue; } b._dnMark = G.time + DN.MARK_T; if (b.key === 'phantom' && !b._dnExp) { b._dnExp = 1; floatText(b.x, groundY(b.x) - 80, 'EXPOSED', '#ffb36b'); } }
+}
+registerProject({ id: 'decoynation', kind: 'doctrine', name: 'The Decoy Nation', branch: 'defense', research: ['directedenergy'], commitFirst: true, commitInf: 50,
+  teaser: 'A second, false civilisation, lit and humming on every flank.',
+  desc: 'Raise six Phantom Districts, hollow lit cities that show the fleet a radar, air and strike signature. The fleet drops on them as if they were capitals. Once the stage is complete the stability ceiling rises by 3 and the fleet takes notice.',
+  stages: [ { name: 'Light the Stage', note: 'Six Phantom Districts must stand before the show can open.', reqs: [ { type: 'sections', key: 'phantom', n: 6, label: 'Phantom Districts' } ], build: { secs: 30 } } ],
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Theatre State'), PFX.fear(.3)) });
+registerInvestment('assessor', { label: 'Assessor', short: 'A survey frigate takes station in the stratosphere. Its 900 px ring strips Phantom Districts of their signature and marks everything inside for penetrators for 90 seconds. Destroy it to restore the bluff.', axis: 'decoys', minBand: 2, cap: 1, need: .5,
+  alive: () => fearLive('assessor'), grant() { const ph = dnPhantoms(); let cx = null; if (ph.length) { let sx = 0; for (const b of ph) sx += b.x; cx = sx / ph.length; } fearSpawn('assessor', fearClamp(cx != null ? cx : fearRandX(), 160, WORLD_W - 160)); } });
+PROJ_ANSWER_LINE.assessor = 'Assessor: its 900 px ring strips Phantom Districts of their signature and marks everything inside for penetrators.';
+EKIND_LABEL.assessor = 'Assessor'; WALL_NAME.assessor = 'Assessor'; FIRST_SIGHT['dn:assessor'] = { n: 'ASSESSOR' };
+ART.eassessor = function (x, s) {   // ASSESSOR — long survey hull, a big sensor dish and a ring of emitter vanes
+  x.fillStyle = '#14181f'; x.beginPath(); x.moveTo(-s * 2.1, 0); x.lineTo(-s * 1.2, -s * .5); x.lineTo(s * 1.6, -s * .4); x.lineTo(s * 2.3, 0); x.lineTo(s * 1.6, s * .4); x.lineTo(-s * 1.2, s * .5); x.closePath(); x.fill();
+  x.fillStyle = '#262d38'; x.fillRect(-s * 1.2, -s * .5, s * 2.8, s * .18);
+  x.strokeStyle = '#3b4656'; x.lineWidth = Math.max(1.2, s * .09); x.beginPath(); x.moveTo(-s * .2, -s * .5); x.lineTo(-s * .2, -s * 1.3); x.stroke();
+  x.fillStyle = '#2f3846'; x.beginPath(); x.ellipse(-s * .2, -s * 1.3, s * .9, s * .3, 0, 0, 6.2832); x.fill();
+  x.strokeStyle = '#ffb36b'; x.lineWidth = Math.max(1, s * .07); x.beginPath(); x.ellipse(-s * .2, -s * 1.3, s * 1.25, s * .5, 0, 0, 6.2832); x.stroke();
+  x.fillStyle = '#ffb36b'; x.beginPath(); x.arc(s * 1.9, 0, s * .12, 0, 6.2832); x.fill();
+};
+/* Phantom District art: two sprites baked once (lit, exposed) and stamped */
+const _dnSpr = {};
+function dnSprite(dim) {
+  const k = dim ? 1 : 0; if (_dnSpr[k]) return _dnSpr[k]; const W0 = 128, H0 = 78, cv = document.createElement('canvas'); cv.width = W0; cv.height = H0; const x = cv.getContext('2d'), ox = 64, oy = 74;
+  const T = [[2, 22, 40], [26, 18, 58], [46, 28, 64], [76, 20, 50], [98, 20, 36]];
+  x.fillStyle = dim ? '#1a1f28' : '#2a3140'; x.fillRect(ox - 62, -4 + oy, 124, 4);
+  for (let i = 0; i < T.length; i++) { const t = T[i], tx = ox - 60 + t[0], ty = oy - 4 - t[2];
+    x.fillStyle = dim ? '#161b24' : '#1c2433'; x.fillRect(tx, ty, t[1], t[2]); x.strokeStyle = dim ? '#2d3645' : '#3a4a66'; x.lineWidth = 1; x.strokeRect(tx + .5, ty + .5, t[1] - 1, t[2] - 1);
+    if (dim) { x.strokeStyle = '#3b4658'; x.beginPath(); x.moveTo(tx, ty); x.lineTo(tx + t[1], ty + t[2]); x.moveTo(tx + t[1], ty); x.lineTo(tx, ty + t[2]); x.stroke(); }
+    else for (let wy = ty + 4; wy < ty + t[2] - 5; wy += 7) for (let wx = tx + 3; wx < tx + t[1] - 3; wx += 5) { if (((wx * 7 + wy * 13 + i * 5) % 5) === 0) continue; x.fillStyle = ((wx + wy) % 3 === 0) ? '#ffe9b0' : '#ffc45e'; x.fillRect(wx, wy, 2.4, 3.4); }
+    x.fillStyle = dim ? '#3b4658' : '#7a8aa6'; x.fillRect(tx + t[1] / 2 - .5, ty - 7, 1, 7); }
+  return (_dnSpr[k] = { cv, ox, oy });
+}
+BART.phantom = function (x, w, h) { const s = dnSprite(!!(_ogB && dnRevealed(_ogB))); x.drawImage(s.cv, -s.ox, -s.oy); };
+function drawDecoyFx(c, sx) {
+  const A = dnAssessors(); if (!A.length) return; const pm = typeof photoMode !== 'undefined' && photoMode, zk = 1 / Math.max(.05, cam.z || 1), al = pm ? .3 : .55;
+  c.save(); c.setLineDash([16 * zk, 12 * zk]); c.lineWidth = Math.max(2, 2 * zk);
+  for (const a of A) { const px = sx(a.x); c.strokeStyle = 'rgba(255,179,107,' + al + ')'; c.beginPath(); c.arc(px, a.y, DN.RING, 0, 6.2832); c.stroke(); c.fillStyle = 'rgba(255,179,107,.04)'; c.fill(); }
+  c.setLineDash([]); c.restore();
+}
+function socLineHud() {
+  const el = document.getElementById('socLine'); if (!el || !G) return; const s = G.socTags && G.socTags.size ? Array.from(G.socTags).join(' · ') : ''; if (el._s === s) return; el._s = s;
+  const w = document.getElementById('socWrap'); if (w) w.classList.toggle('on', !!s); el.textContent = s; el.setAttribute('data-tip', s ? 'Society: ' + s : ''); el.title = s ? 'Society: ' + s : ''; _lhcDirty = true;
+}
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }
@@ -14189,6 +14261,7 @@ function syncHUD() {
   setText(document.getElementById('hMp'), Math.floor(G.mp)); setText(document.getElementById('mpR'), '+' + Math.round(G.mpR) + '/s');
   { const hg = document.getElementById('hGarr'), gr = document.getElementById('garrR'); if (hg) setText(hg, Math.round(G.garrUsed || 0) + '/' + Math.round(G.garrCap || 0)); if (gr) setText(gr, '-' + (G.garrUpkeepIC || 0).toFixed(1) + '/s'); }   // GARRISON ECONOMY — separate free auto-defense track: live weight / global Stockpile-set budget, and its IC/s upkeep drain
   try { fearHud(); } catch (er) {}   /* v4.15 F — FEAR chip + Alarm Panel */
+  try { socLineHud(); } catch (er) {}   /* v4.20 DN — society-tag line */
   { const ha = document.getElementById('hArmy'), ar = document.getElementById('armyR'); if (ha) setText(ha, Math.round(combatWeight()) + '/' + armyCap()); if (ar) setText(ar, '+' + Math.max(0, (G.mpR || 0) / 25).toFixed(2) + '/s'); }   // ARMY — now shows WEIGHT used / weight budget (nothing off-cap any more); rate shown is how fast MANPOWER income is currently growing the budget
   setText(document.getElementById('hInf'), Math.floor(G.inf) + ' (' + Math.round(combatWeight()) + '/' + armyCap() + ')' + (INF_CAP() < 600 ? ' · cap ' + INF_CAP() : ''));
   { const ir = document.getElementById('infR'); const mom = G.infMomentum || 1; if (ir) { setText(ir, '+' + (G.infR || 0).toFixed(1) + '/s ×' + mom.toFixed(1)); const t = Math.max(0, Math.min(1, (mom - 1) / 2)); const lerp = (a, b) => Math.round(a + (b - a) * t); ir.style.color = 'rgb(' + lerp(0x6d, 0xff) + ',' + lerp(0xff, 0xd2) + ',' + lerp(0xb0, 0x7a) + ')'; ir.style.opacity = (0.6 + 0.4 * t).toFixed(2); }   // MOMENTUM READOUT — the live ×N multiplier + a gold lerp as it climbs 1→3 (see MOM_CAP/MOM_TAU)

@@ -501,7 +501,13 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - Entries: aegis (shieldtech, 80 inf, 3 pylons → Fortress, +2 cap, +0.4 fear) and longgun (60 inf, 10 sections → Gun State, +2, +0.5).
 - **LG `02f23cc7` (the Long Gun) DONE:** chain math N=40 → range 6,300, damage 11,300; 60% pierce; 40 IC/shot; Interdiction at 20; Interdictor HP 800t×(1+N/20); First Sight. Weak: Interdictor untuned; barrel thin at zoom-out (art pass later).
 - **AE `251e16fd` (Aegis of Earth) DONE:** stretches split at >600 px gaps; dome HP 1,500×n; regen 4%/s after 5 s; reboot at 25%; Dome Breaker ×3 via the `proj:aegis` axis; ripples capped ~3/s. Perf borderline (+3–19% update) — the integrator must watch it.
-- **Still building:** OG (the monumental Orbital Gun: 96×130 px, 2,400 IC, 1,400·t, slew 14°/s, 1.5 s lock, 20 s cooldown, range 2,800, big-target priority; Lure Hulks answer from 2 guns) and **DE** (the Desperation ladder) on `v417pl`.
+- **OG `7dd51dad` (the monumental Orbital Gun) DONE:**
+  - One-shots frigate, bulwark, earthbreaker, annihilator, hive, leviathan, bombarder, thornback, bastion and prism. The carrier, Basalt and Aurora survive.
+  - 90° slew takes 6.3 s (4.22 s with a Mass-Driver Railway within 600 px, since the Mass Drivers research is cut). Cadence 20 s (16 s near a Power Plant).
+  - Lure Hulks draw both guns. `ogTick` costs about 1.5% of update. Flashmeter peaks at 2/s.
+  - Weak: an unprotected gun died within about 20 s of the invasion (the integrator logs the killer); the art is a baked tower, not highly detailed.
+- **v4.17 integrator launched** (`v417int` from `v417pl`; brief `scratchpad/lanes/INTEGRATE17.md`).
+- *(was)* Still building: OG (the monumental Orbital Gun: 96×130 px, 2,400 IC, 1,400·t, slew 14°/s, 1.5 s lock, 20 s cooldown, range 2,800, big-target priority; Lure Hulks answer from 2 guns) and **DE** (the Desperation ladder) on `v417pl`.
   - DE covers: the offers engine on the revived event modal (fixing re-fire, no timeout, and Space unpausing a popup); Dread; Total War replacing the crisis (all three levers below 30% plus an influence floor, since influence income is 0 at stability 0; 1% desertion; no coup); Stability Armour; strikes off stability (**Firestorm 10 was missed by the sheet**; MIRV already 0); the **own-nuke stability leak fixed** (`areaDamage` hit your own housing and fallout buildings).
 - **DE `dbc71019` (the Desperation ladder) DONE:**
   - the offers engine: `registerOffer` and its own pause; auto-NO at 20 s real; a NO cools the offer 120 s;

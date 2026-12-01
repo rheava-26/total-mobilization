@@ -209,6 +209,7 @@
   #strikeConfirm .pill { margin: 0 4px; min-height: 42px; }
   #strikeConfirm .pill.primary { background: var(--inf); border-color: var(--inf); color: #fff; }
   /* film-grain scanline texture only — the vignette (edge darkening) lives SOLELY in the canvas drawVignette(), so the two layers can't stack into a lopsided double-dark zone on wide screens */
+  #fxBeat { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; opacity: 0; -webkit-backdrop-filter: blur(7px) brightness(.62); backdrop-filter: blur(7px) brightness(.62); -webkit-mask-image: radial-gradient(ellipse var(--rx, 300px) var(--ry, 200px) at var(--cx, 50%) var(--cy, 50%), transparent 0, transparent 50%, #000 100%); mask-image: radial-gradient(ellipse var(--rx, 300px) var(--ry, 200px) at var(--cx, 50%) var(--cy, 50%), transparent 0, transparent 50%, #000 100%); }   /* the focus beat: a GPU-composited blur and dim outside the focus ellipse, between the canvas and the HUD */
   .grain { position: fixed; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0, rgba(255,255,255,.016) 1px, transparent 1px, transparent 3px); }
   #endScreen { position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 16px; background: rgba(2,4,12,.82); color: #fff; } #endScreen h1 { font-size: 44px; letter-spacing: 4px; }
   #endRank { font: 600 15px Consolas, monospace; letter-spacing: 2px; margin-top: -4px; }
@@ -445,6 +446,7 @@
 </head>
 <body>
 <canvas id="bg"></canvas>
+<div id="fxBeat"></div>
 <div class="grain"></div>
 
 <div id="ui">
@@ -462,7 +464,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.17.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.17.1 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -494,6 +496,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.17.1 — FOCUS</b><br><b>Big guns draw focus.</b> As an Orbital Gun or Long Gun fires, other sound fades, the edges blur and the view zooms in slightly. The camera never moves. Beats are spaced at least 20 seconds apart, and the Options switch Focus beats turns them off. <b>Launch flares.</b> Every missile launch flashes a flickering four-point star that shrinks into the motor glow. <b>Quicker flashes.</b> Muzzle flashes are quick pops. Explosions flash fast and leave rolling smoke. Ship deaths and big-gun hits explode bigger. Big-gun shots stay readable at full zoom-out.</p>
     <p><b>v4.17.0 — PROJECTS</b><br><b>National megaprojects.</b> The Projects tab in the research menu lists undertakings you commission once and feed with sections. Committing costs influence. Each finished project writes a society tag, shifts your stability cap and raises the fleet's Fear.<br><b>Aegis of Earth.</b> Shield Pylons within 600 px of each other form a stretch, and every stretch of two or more raises one planetary dome over its length. The dome holds 1,500 HP per pylon, recharges 4% a second after 5 seconds without a hit, and reboots at 25% once broken. Friendly shots pass through.<br><b>The Long Gun.</b> A railgun buried in contiguous sections. Range is 1,500 pixels plus 120 per section and damage is 900 plus 260 per section. It locks a target for 1.5 seconds, fires every 20 seconds for 40 IC, and its slug pierces a second hull at 60% damage.<br><b>The Orbital Gun.</b> A monumental emplacement, 96 by 130 pixels. It turns 14 degrees a second toward the largest ship in reach of 2,800 pixels, locks for 1.5 seconds and fires one slug every 20 seconds. A Mass Driver Railway within 600 pixels raises its damage and turn rate by half, and a Power Plant within 600 pixels shortens its cooldown to 16 seconds.<br><b>The fleet answers.</b> Dome Breakers fire rounds that pass through domes and strike their HP three times as hard. Penetrators fall on a Long Gun from 20 sections, and at 40 sections the Interdictor anchors above it and shells the barrel. Two Orbital Guns draw Lure Hulks: decoys that look huge to the guns and waste their shots.</p>
     <p><b>v4.16.0 — DEEP & SEA</b><br><b>The sea floor.</b> OTEC Plants, Current Turbines and Hydrophone Arrays sit on the seabed in deep water. They never flood, take 60% less damage and are skipped by rods, busters and beams. Each Hydrophone adds 6 seconds to the landing forecast, up to 40 seconds. Five seabed buildings or three ships call Trench Landers, which seed Hunters that crawl the sea bed. Ships and subs can hit them.<br><b>The Abyssal layer.</b> A fourth dig depth, 150 px down, costs 2.7 times as much. Abyssal buildings shrug off busters, rods and tunnel assaults. Only the Earthbreaker quake reaches them. The Mantle Tap gives 12 IC. Buried silos reload 25% faster and buried airwings rearm 25% faster. Burrowers tunnel under the soil and dig out buried industry once it passes 30% of your income.<br><b>Districts can be rebuilt.</b> The Reconstruction Depot revives a ruined district every 20 seconds at 60% health for 60 IC.<br><b>Sirens that evacuate.</b> A Siren Net clears a city when a rod, buster, bomb pod or annihilator beam targets it. Stability loss from that city drops to 30%.<br><b>Salvage.</b> Every kill refunds 3 IC plus 6% of its maximum health, capped at 400. A Salvage Yard adds 50% within 700 px. The after-action report lists salvage IC.<br><b>The Line.</b> Curtain Walls halt enemy ground columns until broken. Eight walls call a Rampart Breaker that hits walls four times as hard. Infantry hits pin ground enemies for 3 seconds, slowing them and adding 25% damage from artillery, rails and bombs. Infantry near a rail hub shelter in cellars during a barrage. Mammoth shells deal triple damage to anchored enemies, shields and walls.</p>
     <p><b>v4.15.0 — THE MATRIX</b><br><b>Weapon families.</b> Every weapon belongs to a family: kinetic, laser, plasma or explosive. Shields stop plasma and make missiles burst early. Lasers and rail rounds pass through shields. Heavy armour shrugs off cold rounds, and plasma melts it.<br><b>Heat.</b> Heat builds under lasers, plasma and fire. Kinetic hits count up to three times on hot hulls, and very hot hulls spray shrapnel.<br><b>Fear.</b> The fleet's Fear runs from 0 to 4 and shows in the Alarm Panel. It rises with what you build and use, and the fleet answers with counters to your strongest damage type. It never sends more ships.<br><b>Investments.</b> The fleet commits to investments such as the Interceptor Frigate and the Flak Belt. There are five Walls: Basalt Crawler, Prism Frigate, Bastion Hulk, Thornback and Aurora Ship. Each one stops one family of weapon. At the top of the ramp the Orbital Siege Station anchors in orbit and cuts your income and stability cap.<br><b>Landing forecast.</b> The landing zone is marked on the ground and the minimap ten seconds before the drop. Idle heavy armour within 2400 pixels rushes the zone at 60 percent more speed and 25 percent more damage until it meets the enemy.<br><b>Artillery.</b> Artillery shells land on target at every range. High-explosive rounds splash for 60 percent of their damage. Idle batteries drop one registered volley on the marked landing zone as the drop touches down.<br><b>Shapeshifters.</b> Shapeshifters dive onto armour and latch on. Latched Shapeshifters cannot be hit by direct fire, and the hull they hold takes 15 percent more damage.</p>
@@ -723,6 +726,7 @@
   <div class="row"><label>Film Grain &amp; Vignette</label><div class="toggle on" id="tGrain"><div class="knob"></div></div></div>
   <div class="row"><label>Classic Tracers <span style="opacity:.55;font-size:10px">— Draws gun rounds as long thin tracers. Off draws them as bright heads with short tails.</span></label><div class="toggle" id="tClassicProj"><div class="knob"></div></div></div>
   <div class="row"><label>Classic Explosions <span style="opacity:.55;font-size:10px">— Draws explosions in the original style. Off draws staged cinematic explosions.</span></label><div class="toggle" id="tClassicBoom"><div class="knob"></div></div></div>
+  <div class="row"><label>Focus Beats <span style="opacity:.55;font-size:10px">— Big gun shots briefly blur and darken the edges of the screen and tune down other sound. The camera never moves.</span></label><div class="toggle on" id="tFocusBeats"><div class="knob"></div></div></div>
   <div class="row"><label>Recording mode <span style="opacity:.55;font-size:10px">— off: game only, no HUD, no prompt · on: whole tab with HUD, one browser picker</span></label><div class="toggle" id="tRecTab"><div class="knob"></div></div></div>
   <div style="font-size:10px;color:#7c90ac;margin-top:8px;line-height:1.5">Settings are saved on this device. UI SCALE also enlarges all HUD text. On touch devices, edge scroll is off by default — drag to scroll, pinch to zoom.</div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>TUTORIAL &amp; GUIDANCE</b></div>
@@ -1253,6 +1257,7 @@ _def('charge', 1.5, 3, 2, .9, 1.5, 1, h => { h.tone('sawtooth', 140, 520, 0, 1.2
 _def('whum', .35, 1, 2, .6, 1, 1, h => { h.tone('sine', 90, 55, 0, .2, .5, .05); });
 _def('splash', 1.1, 2, 3, .85, 1.2, 3, h => { h.nz(0, .02, .7, .0005, 'highpass', 2500, 2500, .7); h.nz(0, .5, .8, .004, 'bandpass', h.j(2600, .3), 700, .8); h.nz(.06, .7, .3, .06, 'highpass', 1800, 900, .7); });
 _def('whoom', .32, 1, 2, .7, 1, 1, h => { h.tone('sine', 150, 430, 0, .2, .55, .04); h.nz(0, .15, .1, .03, 'bandpass', 800, 2000, 1.2); });
+_def('crack', .55, 5, 2, 1, 3, 3, h => { const v = h.verb(.4); h.nz(0, .01, 1, .0002, 'highpass', 5200, 5200, .7); h.tone('sine', h.j(3600), 700, 0, .09, .7, .0005); h.tone('square', h.j(1900), 320, 0, .05, .3, .0005); h.nz(0, .22, .55, .0008, 'bandpass', h.j(2800), 900, .9); h.nz(.01, .4, .22, .004, 'highpass', 3000, 1600, .7, v); });   /* v4.18 FX — the sharp impact crack layered on a heavy gun's boom */
 /* battle-intensity bed loops: low rumble + sparse crackle (looped, volume follows recent shot density) */
 function _bedFill(kind, b, r) { const a = b.getChannelData(0), n = a.length; if (kind === 'rumble') { let lp = 0, lp2 = 0; for (let i = 0; i < n; i++) { lp += (r() * 2 - 1 - lp) * .02; lp2 += (lp - lp2) * .05; a[i] = lp2 * 14 * (.75 + .25 * Math.sin(i / b.sampleRate * 2 * Math.PI * .7)); } } else { for (let i = 0; i < n; i++) a[i] = (r() * 2 - 1) * .015; for (let k = 0; k < n / b.sampleRate * 90; k++) { const p = (r() * (n - 40)) | 0, amp = (.3 + r() * .7) * (r() < .12 ? 1.4 : .6); for (let j = 0; j < 12; j++) a[p + j] += (r() * 2 - 1) * amp * (1 - j / 12); } } let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(a[i])); const k = .9 / (pk || 1); for (let i = 0; i < n; i++) a[i] *= k; const f = 600; for (let i = 0; i < f; i++) { const w = i / f; a[i] *= w; a[n - 1 - i] *= w; } }
 function _rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -1308,7 +1313,7 @@ function sfxPlay(name, x, y, vol, dly) {   /* dly: optional start delay in secon
   const g = actx.createGain(); g.gain.value = w; s.connect(g); let node = g;
   if (sp.lp) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = sp.lp; f.Q.value = .5; node.connect(f); node = f; }
   if (sp.pan && actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = sp.pan; node.connect(p); node = p; }
-  node.connect(sfxIn);
+  node.connect(FXBT.fb && FXBT_FOCUS[name] && performance.now() < FXBT.wnd && FXBT.ka > 0 ? FXBT.fb : sfxIn);   /* v4.18 FX — a heavy gun's own report skips the focus-beat duck */
   const dur = bank[vi].duration / s.playbackRate.value, v = { s, g, name, pri: d.pri, t0: ct, end: ct + (dly > 0 ? dly : 0) + dur, ui, pan: sp.pan };
   s.onended = () => { try { s.disconnect(); g.disconnect(); node.disconnect(); } catch (e) {} v.dead = true; };
   if (dly > 0) s.start(ct + dly); else s.start(); VOICES.push(v); LAST[name] = { t: now, v, n: 1, base: w, pan: sp.pan };
@@ -1538,7 +1543,7 @@ function musTick(dt) {
     else MUS.curVol += Math.sign(diff) * mv;
   }
   if (!MUS.on || !MUS.started) return;
-  if (MUS.mode === 'local') { if (MUS.audio) try { MUS.audio.volume = Math.max(0, Math.min(100, MUS.curVol)) / 100; } catch (e) {} return; }
+  if (MUS.mode === 'local') { if (MUS.audio) try { MUS.audio.volume = Math.max(0, Math.min(100, MUS.curVol)) / 100 * FXBT.mm; } catch (e) {} return; }
   if (!MUS.yt) return;
   /* AD-MUTING: YouTube injects ads mid-playback with no event we can hook. Detect one by polling getVideoData()
      (a cross-iframe call, so throttled to ~0.45s not every frame) and comparing its video_id to the id we actually
@@ -1553,7 +1558,7 @@ function musTick(dt) {
     MUS.adOn = !!(vd && vd.video_id && MUS.track && MUS.track.id && vd.video_id !== MUS.track.id);
     if (MUS.adOn !== wasAd) musAdBanner(MUS.adOn);
   }
-  try { MUS.yt.setVolume(Math.max(0, Math.min(100, MUS.adOn ? 0 : MUS.curVol))); } catch (e) {}
+  try { MUS.yt.setVolume(Math.max(0, Math.min(100, MUS.adOn ? 0 : MUS.curVol * FXBT.mm))); } catch (e) {}
 }
 /* ----- in-game playlist editor (the ≣ button) ----- */
 function buildMusicModal() {
@@ -1755,8 +1760,8 @@ const sx = wx => wx - cam.x;          // world -> UNSCALED screen X (the zoom tr
 const wxAt = px => px + cam.x;         // UNSCALED screen -> world X (use for DRAW coords, not raw mouse pixels)
 const wyAt = py => py + cam.y;         // UNSCALED screen -> world Y (the world is taller than the screen; the render is translated by -cam.y)
 // RAW mouse/screen pixels -> world, accounting for the zoom (scale is centred on the viewport)
-const scrToWX = px => (px - W / 2) / (cam.z || 1) + W / 2 + cam.x;
-const scrToWY = py => (py - H / 2) / (cam.z || 1) + H / 2 + cam.y;
+const scrToWX = px => (px - W / 2) / ((cam.z || 1) * FXBT.zk) + W / 2 + cam.x;
+const scrToWY = py => (py - H / 2) / ((cam.z || 1) * FXBT.zk) + H / 2 + cam.y;
 const mwx = () => scrToWX(mouse.x), mwy = () => scrToWY(mouse.y);   // world point under the cursor
 // camera clamps are ZOOM-AWARE: the render scales around the viewport centre, so at z>1 only the central W/z × H/z of the
 // unscaled strip is visible — the clamps widen by the cropped margin so the world's edges (and the ground!) stay reachable
@@ -6315,7 +6320,7 @@ function xwSplash(x, y, R, tier, seed) {   /* live droplets for a water hit: a r
 function xSheet(pal, med, tier, vi, lite, kind) {   /* lazy bake + LRU: sheets are keyed, stamped with a use counter, and the oldest dropped past a pixel budget */
   const key = pal + med + tier + vi + (lite ? 'l' : '') + kind; let sh = XM.sheets.get(key);
   if (sh !== undefined) { if (sh) sh.t = ++XM.ck; return sh; }
-  sh = xBake(pal, med, tier, vi, lite, kind); XM.sheets.set(key, sh);
+  sh = xBake(pal, med, tier, vi, lite, kind); if (sh && kind === 'b') sh.tr = tier; if (sh && kind === 'b') sh.P = sh.T * (pal === 'nuke' || pal === 'antimatter' ? 1 : [.4, .4, .5625, .3375][tier]); XM.sheets.set(key, sh);
   if (sh) { sh.t = ++XM.ck; sh.key = key; XM.px += sh.cv.width * sh.cv.height; if (XM.px > XM.cap) { let old = null; for (const o of XM.sheets.values()) if (o && o !== sh && (!old || o.t < old.t)) old = o; while (old && XM.px > XM.cap) { XM.sheets.delete(old.key); XM.px -= old.cv.width * old.cv.height; old = null; for (const o of XM.sheets.values()) if (o && o !== sh && (!old || o.t < old.t)) old = o; } } }
   return sh;
 }
@@ -6352,7 +6357,7 @@ function xspawn(x, y, R, tier, pal, med, vi, delay, fl, noSmoke) {   /* push one
 }
 /* ===== v4.12 FLUID BAKE — every explosion in the ground/air/water layers is baked from a small Stam "stable fluids" simulation (velocity, smoke density, temperature; semi-Lagrangian advection, Gauss-Seidel pressure projection, buoyancy, vorticity confinement), then CEL-SHADED: temperature posterised into white/yellow/orange/red/deep-red bands, density into soot/charcoal/grey bands with a thin dark rim and top light. The result is a flipbook atlas with the same shape as a v4.11 sheet, so xRenderPart stamps it unchanged. Bakes run in idle time (a ~6ms slice per tick) and until a variant is ready the v4.11 sheets are used, so nothing ever waits. Seeds are deterministic (xrng) — no Math.random. ===== */
 var XF = { sheets: new Map(), px: 0, cap: 90e6, ck: 0, q: [], cur: null, tm: 0, on: true, warm: 0, st: { n: 0, ms: 0, byKey: {}, t0: 0, tEnd: 0 } };
-var XF_TF = [1.2, 2.4, 4.2, 6.5], XF_N = [12, 14, 16, 16], XF_STEPS = [30, 40, 52, 64], XF_W = [40, 56, 64, 80], XF_FS = [4, 4, 4, 4];
+var XF_BAND = [.18, .36, .9, .81] /* v4.18 FX — playback game-seconds of a fluid blast sheet by tier: .4 / .8 / 2.0 / 1.8 real seconds at 1x speed (small .25-.4 · medium .6-.9 · large 1.5-2.5); nukes and antimatter play their full sim time */, XF_TF = [1.2, 2.4, 4.2, 6.5], XF_N = [12, 14, 16, 16], XF_STEPS = [30, 40, 52, 64], XF_W = [40, 56, 64, 80], XF_FS = [4, 4, 4, 4];
 function xfCls(pal) { return pal === 'nuke' || pal === 'antimatter' ? 'n' : pal === 'plasma' || pal === 'emp' ? 'e' : 'h'; }
 function xfGeom(cls, med, tier) {   /* domain size in world px (nominal R), grid size, frame scale. Ground domains end exactly on the floor row; air domains are centred on the blast */
   const R = XT[tier].R, n = cls === 'n', e = cls === 'e', ground = med === 'g' || med === 'w'; let rx, up, dn = 0;
@@ -6507,7 +6512,7 @@ function xfRun(job, ms) {   /* advance one bake for up to `ms` of wall time; ret
   const nr = Math.min(cand.length, [0, 3, 5, 8][job.tier]); for (let q = 0; q < nr; q++) { const c = cand[(r2() * cand.length) | 0], i = c & 4095, j = c >> 12; rem.push({ x: ((i - .5) / W - .5) * geo.Wd, y: (j - .5) / H * geo.Hd - geo.up, r: (.6 + .5 * r2()) });
   }
   let rs = null; if (job.tier >= 1 && job.cfg.D0 > 0 && rem.length) { try { const fi = n - 2, b1 = job.bb[fi], rc = document.createElement('canvas'); rc.width = Math.max(8, b1[2]); rc.height = Math.max(8, b1[3]); const rx = rc.getContext('2d'); rx.filter = 'blur(2px)'; rx.drawImage(job.cv, (fi % job.cols) * geo.Fw + b1[0], ((fi / job.cols) | 0) * geo.Fh + b1[1], b1[2], b1[3], 0, 0, rc.width, rc.height); rx.filter = 'none'; rx.globalCompositeOperation = 'source-atop'; rx.fillStyle = 'rgba(196,200,208,.55)'; rx.fillRect(0, 0, rc.width, rc.height); rs = rc; } catch (e) {} }
-  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
+  job.ms += performance.now() - t0; const sh = { rs, cv: job.cv, fw: geo.Fw, fh: geo.Fh, cols: job.cols, K: geo.K, ox: geo.rx, oy: geo.up, n, T: Tf, P: (job.pal === 'nuke' || job.pal === 'antimatter') ? Tf : XF_BAND[job.tier], tr: job.tier, kind: 'f', bb: job.bb, rem, fluid: 1, key: job.key, t: ++XF.ck };
   XF.st.n++; XF.st.ms += job.ms; XF.st.byKey[job.key] = Math.round(job.ms * 10) / 10; XF.sheets.set(job.key, sh); XF.px += job.cv.width * job.cv.height; xfEvict(sh); return sh;
 }
 function xfEvict(keep) { if (XF.px <= XF.cap) return; const arr = [...XF.sheets.values()].filter(o => o && o !== keep).sort((a, b) => a.t - b.t); for (const o of arr) { if (XF.px <= XF.cap) break; XF.sheets.delete(o.key); XF.px -= o.cv.width * o.cv.height; } }
@@ -6570,7 +6575,11 @@ function xrSprite(tone) {
   x.fillStyle = 'rgb(' + P[0] + ')'; for (const q of pts) { x.beginPath(); x.arc(q[0] - 2, q[1] - q[2] * .45, q[2] * .42, 0, 6.2832); x.fill(); }
   x.filter = 'none'; return XS[key] = cv;
 }
-function xremn(x, y, r, tone, delay, dur, vx, vy, spr, fl) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', spr, fl: fl || 1, x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur }); }
+const XB_FIRE = [.2, .225, .185, .242], XB_SMOKE = .85;
+function xbAge(sh, age) {   /* v4.18 FX: the flash and fire phases of a blast sheet play compressed (k = P/T); once the fire is out the smoke and remnant tail plays at 85% of its old length. Render-side only: the particle's sim life is the sheet's full T. */
+  const k = sh.P ? sh.P / sh.T : 1; if (k >= 1) return age; const sf = XB_FIRE[sh.tr || 0] * sh.T, pf = sf * k; return age < pf || !sh.tr ? age / k : sf + (age - pf) / XB_SMOKE;   /* small blasts (tier 0) stay short */
+}
+function xremn(x, y, r, tone, delay, dur, vx, vy, spr, fl, dk) { if (G.parts.length > _fxPartCap * .8) return; xpush({ k: 'xr', spr, fl: fl || 1, x, y, r, tone, d0: delay, t: 0, vx, vy, life: delay + dur, ml: delay + dur, dur, dk: dk || 1 }); }   /* dk (v4.18 FX): the smoke puff shows up when the faster-playing blast it grows from has burned out, not at the sheet's old end */
 function xwisp(x, gy) { if (G.parts.length > _fxPartCap * .55) return; const h = xh((x * 3.7 + XM.seq++) | 0); xremn(x + (h - .5) * 14, gy - 3, 5 + h * 4, h < .5 ? 0 : 1, 0, 4 + h * 4, (h - .5) * 8 + 6, -9 - h * 6); }
 /* ===== v4.12 FIRESTORM ON THE GROUND (visual only): a burning band that hugs groundY, spreads outward over ~2.5 s, flickers raggedly, throws heavy black smoke and leaves permanent char. Flame tongues are baked once (4 cel-shaded variants) and stamped. ===== */
 function xFlameSpr(v) {
@@ -6622,7 +6631,7 @@ const XAMF = new WeakMap(); XAMF.t = -99;
 function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kinds */
   const k = pt.k;
   if (k === 'xb' || k === 'xs') {
-    const sh = pt.sh, age = pt.ml - pt.life; if (age < 0) return; const u = age / sh.T; if (u >= 1) return;
+    const sh = pt.sh, age = pt.ml - pt.life; if (age < 0) return; const u = xbAge(sh, age) / sh.T; if (u >= 1) return;
     if (k === 'xs' && (_dt3 || XM.rn > 70)) return;
     const f = Math.pow(u, .69) * sh.n; let fi = Math.min(sh.n - 1, f | 0), fr = f - fi; if (photoMode && k === 'xb' && fi < 3 && sh.n > 3) { fi = 3; fr = 0; }   /* photo mode: the bright opening frames are never shown */ const fw = sh.fw, fh = sh.fh, sc = pt.sc, dw = fw / sh.K * sc, dh = fh / sh.K * sc, dx = -sh.ox * sc, dy = -sh.oy * sc;
     const nb = XM.rn++, blend = !_dt2 && nb < 16 && fi + 1 < sh.n && fr > .06 && (k === 'xs' || u > .1);   /* crossfade only while few blasts are on screen */
@@ -6649,7 +6658,7 @@ function xRenderPart(pt, px) {   /* renderPart hook for the staged-explosion kin
     for (let sd = -1; sd <= 1; sd += 2) for (let i = 0; i < N; i++) { const ag = Math.max(0, age - i * .04), dist = R * 3.4 * (1 - Math.exp(-ag * 4.2)) * (1 - i * .03), wx = pt.x + sd * dist, sxp = sx(wx), al = ea * (.62 - i * .035); if (al < .04 || sxp < -60 || sxp > W + 60) continue; const sr = R * (.17 + i * .012) * (.5 + 1.1 * xease(age / .7)), yy = groundY(wx) - sr * .45; c.globalAlpha = al; c.drawImage(spr, sxp - sr, yy - sr, sr * 2, sr * 2); }
     c.globalAlpha = 1; return;
   }
-  if (k === 'xr') { const age = pt.ml - pt.life - pt.d0; if (age < 0 || _dt3) return; const u = age / pt.dur, a = (pt.spr ? .4 : .36) * Math.pow(Math.sin(Math.min(1, u) * 3.1416), .8), r = pt.r * (.7 + .9 * Math.min(1, u)); if (a < .02) return; c.globalAlpha = a; if (pt.spr) { const sp = pt.spr, hh = r * 2 * sp.height / sp.width; c.save(); c.translate(px, pt.y); if (pt.fl < 0) c.scale(-1, 1); c.drawImage(sp, -r, -hh * .5, r * 2, hh); c.restore(); } else c.drawImage(xrSprite(pt.tone), px - r, pt.y - r, r * 2, r * 2); c.globalAlpha = 1; return; }
+  if (k === 'xr') { const dk = pt.dk || 1, d0v = pt.d0 * dk, age = pt.ml - pt.life - d0v; if (age < 0 || _dt3) return; const u = age / (pt.dur + pt.d0 - d0v), a = (pt.spr ? .4 : .36) * Math.pow(Math.sin(Math.min(1, u) * 3.1416), .8), r = pt.r * (.7 + .9 * Math.min(1, u)); if (a < .02) return; c.globalAlpha = a; if (pt.spr) { const sp = pt.spr, hh = r * 2 * sp.height / sp.width; c.save(); c.translate(px, pt.y); if (pt.fl < 0) c.scale(-1, 1); c.drawImage(sp, -r, -hh * .5, r * 2, hh); c.restore(); } else c.drawImage(xrSprite(pt.tone), px - r, pt.y - r, r * 2, r * 2); c.globalAlpha = 1; return; }
   if (k === 'xscorch') { const a = Math.min(1, pt.life / (pt.ml * .45)) * .6, w = pt.w; c.save(); c.translate(px, pt.y + 1); c.rotate(pt.sl); c.globalAlpha = a; c.drawImage(xSpr('scorch'), -w, -w * .17, w * 2, w * .34); c.restore(); }
 }
 function boom(x, y, p, style) {   /* THE universal explosion. CLASSIC_BOOM (and the melt/collapse families) keep the original path; everything else is staged, baked, layer-aware */
@@ -7970,6 +7979,7 @@ function lgFire(ch, t) {
   const t2 = lgSecond(mx, my, t, ch.range), d1 = Math.hypot(t.x - mx, t.y - my), d2 = t2 ? Math.hypot(t2.x - t.x, t2.y - t.y) : 0, tot = d1 + d2, spd = tot / (LG.FLY + tot / LG.SPD), a1 = d1 / spd, a2 = t2 ? (d1 + d2) / spd : a1;
   L.fx.push({ x0: mx, y0: my, t1: t, t2, p1: { x: t.x, y: t.y }, p2: t2 ? { x: t2.x, y: t2.y } : null, t: 0, a1, a2, end: a2 + .8, dmg: ch.dmg, heat: Math.min(100, LG.HEAT * ch.n), n: ch.n, h1: false, h2: false, d1, d2, tot });
   L.shots++; L.last = { n: ch.n, dmg: ch.dmg, range: ch.range, t2: !!t2, at: G.time };
+  fxBeatFire(mx, my, t.x, t.y);   /* v4.18 FX */
   const pm = typeof photoMode !== 'undefined' && photoMode;
   smoke(mx, groundY(mx), 10); spark(mx, groundY(mx) - 4, 6); G.parts.push({ k: 'ring', x: mx, y: groundY(mx) - 4, r: 6, max: 60, life: .5 }); if (!pm) G.parts.push({ k: 'flash', x: mx, y: my - 6, r: 46, life: .16 });
   floatText(mx, groundY(mx) - 34, 'LONG GUN · ' + ch.n + ' SECTIONS', '#9fd8ff'); try { sfxPlay('heavy', mx, my, 1); sfxPlay('rumble', mx, groundY(mx), .8); } catch (er) {}
@@ -7977,8 +7987,9 @@ function lgFire(ch, t) {
   firstSight('sw:longgun', lgOnScreen(t.x, t.y) ? t.x : mx, lgOnScreen(t.x, t.y) ? t.y : my);
 }
 function lgHit(f, t, mul) {
+  if (mul >= 1) fxBeatImpact(t.x, t.y, 1);   /* v4.18 FX */
   if (!(t.hp > 0)) return; const d = f.dmg * mul; t.killBy = 'rail'; kfStamp(t, 'kinetic'); dealDamage(t, d, 'kinetic', 'direct', t.x, t.y); t.heat = Math.min(100, (t.heat || 0) + f.heat * mul);
-  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? 15 : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
+  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? ((t.s || 0) >= 5 ? 24 : 15) : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
 }
 function longGunTick(dt) {
   if (!G || !G.buildings) return; const L = G.lg;
@@ -8030,7 +8041,7 @@ function drawLongGun(c, sx, PX) {
 }
 function lgPt(f, i) { return i === 0 ? { x: f.x0, y: f.y0 } : i === 1 ? f.p1 : f.p2; }
 function drawLongGunFx(c, sx, PX) {
-  const L = G.lg; if (!L) return; const pm = typeof photoMode !== 'undefined' && photoMode, cap = pm ? .35 : 1;
+  const L = G.lg; if (!L) return; const pm = typeof photoMode !== 'undefined' && photoMode, cap = pm ? .35 : 1, zk = 1 / Math.max(.05, cam.z || 1);
   for (const ch of longGunChains()) { const m = ch.mid, t = m.lgTgt; if (!t || !(m.lgT > 0) || !(t.hp > 0)) continue; const f = Math.min(1, m.lgT / LG.SLEW), mx = sx(m.x), my = groundY(m.x) - 6, tx = sx(t.x);
     c.strokeStyle = 'rgba(170,225,255,' + ((.1 + .5 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1 + f; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(mx, my); c.lineTo(tx, t.y); c.stroke(); c.setLineDash([]);
     const r = (t.s || 5) * 2 + 8 + (1 - f) * 22; c.strokeStyle = 'rgba(200,238,255,' + ((.3 + .6 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.arc(tx, t.y, r, 0, 6.2832); c.stroke(); }
@@ -8039,10 +8050,12 @@ function drawLongGunFx(c, sx, PX) {
     c.lineCap = 'round'; let acc = 0;
     for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], sl = Math.hypot(B.x - A.x, B.y - A.y) || 1, s0 = Math.max(0, Math.min(1, (head - acc) / sl)), tl = Math.max(0, Math.min(1, (head - acc - 420) / sl)); acc += sl; if (s0 <= 0) continue;
       const ax = sx(A.x), bx = ax + (sx(B.x) - ax) * s0, by = A.y + (B.y - A.y) * s0, ox = ax + (sx(B.x) - ax) * tl, oy = A.y + (B.y - A.y) * tl, a = (i === 1 ? .6 : 1) * cap;
-      c.strokeStyle = 'rgba(90,170,255,' + (.28 * fade * a).toFixed(3) + ')'; c.lineWidth = 7; c.beginPath(); c.moveTo(ax, A.y); c.lineTo(bx, by); c.stroke();
-      c.strokeStyle = 'rgba(200,236,255,' + (.9 * fade * a).toFixed(3) + ')'; c.lineWidth = 3; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,' + (fade * a).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke(); }
-    c.lineCap = 'butt'; }
+      c.strokeStyle = 'rgba(90,170,255,' + (.28 * fade * a).toFixed(3) + ')'; c.lineWidth = Math.max(7, 6 * zk); c.beginPath(); c.moveTo(ax, A.y); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(200,236,255,' + (.9 * fade * a).toFixed(3) + ')'; c.lineWidth = Math.max(3, 3.2 * zk); c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,' + (fade * a).toFixed(3) + ')'; c.lineWidth = Math.max(1.4, 1.6 * zk); c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
+      if (s0 < 1 || f.t < (f.t2 ? f.a2 : f.a1) + .3) glow(bx, by, Math.max(26, 8 * zk), 'rgba(235,248,255,1)', fade * a); }
+    c.lineCap = 'butt';
+    if (f.h1 && f.t < f.a1 + .6) { const ia = Math.max(0, 1 - (f.t - f.a1) / .6) * cap; glow(sx(f.p1.x), f.p1.y, Math.max(70, 15 * zk), 'rgba(255,238,205,1)', ia * .85); } }   /* the Long Gun's head glows and its impact blooms past 12 screen px at every zoom */
 }
 /* ---- the fleet's answer: Interdiction busters at 20 sections, the Interdictor at 40 ---- */
 function lgInterdictorTick(e, dt) {
@@ -8951,10 +8964,11 @@ function deathFx(e, plan, n0) {
       piece({ cl: [px0, py0, cw, ch], lx: mx, ly: my, rel: (flak ? .08 + rnd() * .55 : .15 + d * .85 * (boss ? 1 : .8)) + pre, fall: true, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp - 30 - rnd() * 30, vr: (rnd() - .5) * (flak ? 9 : 5), heat: .9, rad: Math.min(cw, ch) * .5 });
     }
     const T = boss ? pre : flak ? .6 : .9;
-    for (let i = 0; i < nb; i++) evt(i / nb * T, (rnd() - .5) * HX * 1.7, (rnd() - .5) * HY * 1.5, flak ? 2.2 + rnd() * 2 : Math.min(boss ? 12 : 8, s * (.3 + rnd() * .3)), DFX_ST[plan], 'boom');
+    for (let i = 0; i < nb; i++) evt(i / nb * T, (rnd() - .5) * HX * 1.7, (rnd() - .5) * HY * 1.5, flak ? 2.2 + rnd() * 2 : Math.min(boss ? 18 : 14, s * (.7 + rnd() * .6)), DFX_ST[plan], 'boom');
     D.dur = 99;
   }
-  if (boss && pre) evt(pre, 0, 0, Math.min(18, s * 1.2), DFX_ST[plan], 'boom');   /* the breakup, after the secondary chain */
+  if (boss && pre) evt(pre, 0, 0, Math.min(28, s * 1.8), DFX_ST[plan], 'boom');   /* the breakup, after the secondary chain */
+  if (e.killBy === 'rail' && s >= 5) evt(.04, 0, 0, Math.min(30, s * 2.4), 'kinetic', 'boom');   /* v4.18 FX — a railgun kill on a capital hull is a very huge blast */
   D.evs.sort((u, v) => u.t - v.t); G.parts.push(D);
 }
 function dfxStep(pt, dt) {
@@ -10858,6 +10872,7 @@ function ogFire(b, t, gy, py) {
   const dmg = OG.DMG * tNow * (1 + G.mult.dmg) * (b._ogMd ? OG.MD_MUL : 1), dist = Math.hypot(t.x - mx, t.y - my);
   b.ogCd = OG.CD * (b._ogGr ? OG.GRID_CUT : 1); b.ogOn = 0; b.ogKick = G.time; b.ogShots = (b.ogShots || 0) + 1;
   fsFire('siegegun', mx, my);
+  fxBeatFire(mx, my, t.x, t.y);   /* v4.18 FX */
   b._ogHit = { t, dmg, mx, my, x: t.x, y: t.y, w: Math.min(.14, dist / OG.V) };
   G.proj.push({ k: 'particlebeam', og: 1, x1: mx, y1: my, x2: t.x, y2: t.y, life: OG.STREAK, max: OG.STREAK, friendly: true, dmg: 0 });
   /* muzzle blast: a huge boom, a ground dust ring, a shockwave, a heavy report */
@@ -10869,9 +10884,10 @@ function ogFire(b, t, gy, py) {
   shake(11);
 }
 function ogImpact(b, h) {
+  fxBeatImpact(h.x, h.y, 1);   /* v4.18 FX */
   const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
   t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
-  if (t.hp > 0) { boom(t.x, t.y, 20); spark(t.x, t.y, 8); }
+  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); }
   G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
 }
 function ogBake() {
@@ -10932,14 +10948,14 @@ function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the l
   if (b && lvl > .05 && b._ogT && b._ogT.hp > 0) { const t = b._ogT; c.save(); c.globalAlpha = .3 * lvl * PHA; c.strokeStyle = '#ff7a5a'; c.lineWidth = 1; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(Math.cos(ang) * OG.L, -OG.PIV + Math.sin(ang) * OG.L); c.lineTo(t.x - b.x, t.y - bldBaseY(b)); c.stroke(); c.setLineDash([]); c.restore(); }
 }
 function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to target in about a tenth of a second, the line and a thin afterimage fade out */
-  const k = (typeof photoMode !== 'undefined' && photoMode) ? .35 : 1, a0 = Math.max(0, p.life / p.max), a = a0 * a0 * k, x1 = sx(p.x1), x2 = sx(p.x2), age = p.max - p.life, hp = Math.min(1, age / .1), hx = x1 + (x2 - x1) * hp, hy = p.y1 + (p.y2 - p.y1) * hp;
+  const k = (typeof photoMode !== 'undefined' && photoMode) ? .35 : 1, a0 = Math.max(0, p.life / p.max), a = a0 * a0 * k, x1 = sx(p.x1), x2 = sx(p.x2), age = p.max - p.life, zk = 1 / Math.max(.05, cam.z || 1), hp = Math.min(1, age / .1), hx = x1 + (x2 - x1) * hp, hy = p.y1 + (p.y2 - p.y1) * hp;
   c.save(); c.globalCompositeOperation = GCO_ADD; c.lineCap = 'round';
   c.globalAlpha = a0 * .3 * k; c.strokeStyle = '#8fdcff'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(x2, p.y2); c.stroke();
-  c.globalAlpha = a * .3; c.lineWidth = 18; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
-  c.globalAlpha = a * .55; c.strokeStyle = '#c4ecff'; c.lineWidth = 7; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
-  c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a * .3; c.lineWidth = Math.max(18, 10 * zk); c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a * .55; c.strokeStyle = '#c4ecff'; c.lineWidth = Math.max(7, 5 * zk); c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
+  c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(2.6, 3 * zk);   /* never under 3 screen px at any zoom */ c.beginPath(); c.moveTo(x1, p.y1); c.lineTo(hx, hy); c.stroke();
   c.restore();
-  glow(x1, p.y1, 60, 'rgba(190,236,255,1)', a0 * k * .8); glow(hx, hy, 34, 'rgba(225,246,255,1)', a0 * k); if (hp >= 1) glow(x2, p.y2, 90, 'rgba(255,236,200,1)', a * .8);
+  glow(x1, p.y1, Math.max(60, 14 * zk), 'rgba(190,236,255,1)', a0 * k * .8); glow(hx, hy, Math.max(34, 9 * zk), 'rgba(225,246,255,1)', a0 * k); if (hp >= 1) glow(x2, p.y2, Math.max(90, 16 * zk), 'rgba(255,236,200,1)', a * .8);   /* bright head and a 12+ px impact bloom at every zoom */
 }
 registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys that waste your Orbital Guns\' shots. A pair of cheap hollow hulls drifts at stratosphere height and looks huge to the guns.', axis: 'og', minBand: 1, cap: 3, need: .5,
   score: () => ogCount() >= 2 ? 1 : 0, alive: () => fearLive('lurehulk'),
@@ -12029,6 +12045,7 @@ function renderGame() {
   // projectiles
   drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }
+  fxFlareFlush();   /* v4.18 FX — the launch flares queued by the projectile pass, drawn in one batch */
   drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
@@ -12305,6 +12322,7 @@ function renderProj(p, px) {
   else if (p.k === 'missile' && p.aegis) {   // AEGIS GUIDED INTERCEPTOR — a sleek cyan dart trailing a clean glowing streak (NO grey smoke cloud); reads instantly as a smart tracking round vs the CIWS's orange flak fleck-spray
     const ang = Math.atan2(p.vy, p.vx);
     if (!CLASSIC_PROJ) { mslTrail(p, 'i', 2.4, 6.5, 1.5, 14); if (p.lit !== false) mslBloom(p, 'b', px, p.y, ang, 4, .3); }
+    if (p.t != null) fxFlare(p, px, p.y, ang, 4, 0, p.t - 1);   /* v4.18 FX — launch flare */
     c.save(); c.globalCompositeOperation = GCO_ADD;   // bright cyan ion trail that fades behind the round
     if (CLASSIC_PROJ) for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .55; c.fillStyle = '#7fe9ff'; c.beginPath(); c.arc(sx(p.tr[i].x), p.tr[i].y, .5 + a2 * 1.7, 0, 6.28); c.fill(); }
     c.restore(); c.globalAlpha = 1;
@@ -12318,6 +12336,7 @@ function renderProj(p, px) {
   else if (p.k === 'missile' && p.ami) {   // ANTI-MISSILE INTERCEPTOR round — a BIG hypervelocity dart trailing a hot white-gold motor plume; reads instantly as the heavy fast interceptor, ~2× a normal tactical missile
     const ang = Math.atan2(p.vy, p.vx);
     if (!CLASSIC_PROJ) { mslTrail(p, 'i', 2.4, 11, 1, 20); if (p.lit !== false) mslBloom(p, 'b', px, p.y, ang, 8, .55); } else for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .5; c.fillStyle = '#ffd9a0'; c.beginPath(); c.arc(sx(p.tr[i].x), p.tr[i].y, 1.4 + a2 * 3.4, 0, 6.28); c.fill(); }   // hot exhaust contrail
+    if (p.t != null) fxFlare(p, px, p.y, ang, 8, 1, p.t - 1);   /* v4.18 FX — launch flare */
     c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.rotate(ang);
     if (CLASSIC_PROJ && p.lit !== false) { const fl = 8 + PRND() * 8; c.globalCompositeOperation = GCO_ADD; c.fillStyle = 'rgba(255,224,150,.98)'; c.beginPath(); c.moveTo(-8, 0); c.lineTo(-8 - fl, -2.4); c.lineTo(-8 - fl * 1.8, 0); c.lineTo(-8 - fl, 2.4); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.moveTo(-8, 0); c.lineTo(-8 - fl * .7, -1.1); c.lineTo(-8 - fl * 1.1, 0); c.lineTo(-8 - fl * .7, 1.1); c.closePath(); c.fill(); c.globalCompositeOperation = 'source-over'; }   // big white-hot motor plume — only while the motor's still lit
     c.fillStyle = '#6b7480'; c.beginPath(); c.moveTo(-5, -2.3); c.lineTo(-9.5, -5); c.lineTo(-5.8, -2.3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-5, 2.3); c.lineTo(-9.5, 5); c.lineTo(-5.8, 2.3); c.closePath(); c.fill();   // big swept fins
@@ -12332,6 +12351,7 @@ function renderProj(p, px) {
     const trFade = p.lit === false ? .4 : 1;   /* motor's cold — fade the streak so a coasting missile visibly reads as "engine off", not a permanent smear (cosmetic only, see updProj for the matching trail-length shrink) */
     const thinTailA = p.thin ? .55 : .38;   // v4.1 D rule 3 — thin artillery ripple rounds get a BRIGHTER tail so a fast 4-round burst still reads clearly instead of washing out
     if (!CLASSIC_PROJ) { const kb = msc / .5; mslTrail(p, !p.friendly ? 'h' : p.big ? 'd' : p.thin ? 'w' : 'w', (p.thin ? 3.4 : 3) * kb, (p.thin ? 8 : 10) * kb, p.thin ? 1.7 : 1, 20); if (p.lit !== false) mslBloom(p, p.friendly ? 'o' : 'r', px, p.y, ang, 5 * msc, msc * .62); } else for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * thinTailA * trFade; c.fillStyle = '#cfd6de'; c.beginPath(); c.arc(sx(p.tr[i].x), p.tr[i].y, (1 + a2 * 2.6) * (msc / .5) * trFade, 0, 6.28); c.fill(); }   // smoke trail, scaled to the body
+    if (p.t != null) fxFlare(p, px, p.y, ang, 5 * msc, (p.thin || p.msz === 'small') ? 0 : p.big ? 2 : 1, p.t);   /* v4.18 FX — launch flare */
     c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.rotate(ang); c.scale(msc, msc);   // small tactical / interceptor missile — much smaller than a strategic ICBM
     if (CLASSIC_PROJ && p.lit !== false) { const fl = 3 + PRND() * 4; c.globalCompositeOperation = GCO_ADD; c.fillStyle = 'rgba(255,180,60,.95)'; c.beginPath(); c.moveTo(-5, 0); c.lineTo(-5 - fl, -1.4); c.lineTo(-5 - fl * 1.7, 0); c.lineTo(-5 - fl, 1.4); c.closePath(); c.fill(); c.globalCompositeOperation = 'source-over'; }   // exhaust only while the motor's lit — cuts out cold once fuel runs out (see updProj)
     // v4.1 D rule 3 — THIN ARTILLERY ROCKET SILHOUETTE: mlrs/hydra burst rounds draw narrower (x0.6 width) and longer (x1.4 length) than a normal tactical missile, so a burst reads as a ripple of thin fast rockets, not the usual stub-nosed dart
@@ -12383,6 +12403,7 @@ function renderProj(p, px) {
     const sang = Math.atan2(p.vy, p.vx), sburn = p.k !== 'stratmis' || (p.t != null && p.t < p.climb + (p.burnT != null ? p.burnT : 6));
     if (!CLASSIC_PROJ) { const st = p.k === 'stratmis', mini = p.k === 'micromis'; mslTrail(p, p.k === 'fbomb' ? 'e' : p.k === 'nuke' ? 'g' : 'w', st ? 3.6 : mini ? 2 : 2.8, st ? 19 : mini ? 9 : 13, st ? 1.1 : .9, st ? 26 : 22); if (sburn) mslBloom(p, p.friendly === false ? 'r' : 'o', px, p.y, sang, 13, st ? 1 : p.k === 'mirv' ? .8 : p.k === 'micromis' ? .55 : .6); }
     else for (let i = _dt2 ? Math.max(0, p.tr.length - 6) : 0; i < p.tr.length; i++) { const a2 = i / p.tr.length; c.globalAlpha = a2 * .5; c.fillStyle = '#e8eef6'; c.beginPath(); c.arc(sx(p.tr[i].x), p.tr[i].y, 1 + a2 * 4.5, 0, 6.28); c.fill(); }   // contrail
+    if (p.k === 'stratmis' && p.t != null) fxFlare(p, px, p.y, sang, 13, 2, p.t);   /* v4.18 FX — launch flare */
     c.globalAlpha = 1; c.save(); c.translate(px, p.y); c.rotate(sang);
     const fl = 11 + PRND() * 9;   // long flickering exhaust plume (additive)
     c.globalCompositeOperation = GCO_ADD;
@@ -12437,7 +12458,7 @@ function glow(px, y, r, col, a) { if (a <= .01 || r <= 0) return;
   if (!g) { g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(.32, col); g.addColorStop(.6, col.replace(/[\d.]+\)$/, '.45)')); g.addColorStop(1, 'rgba(0,0,0,0)'); _glowCache.set(col, g); }
   c.save(); c.globalCompositeOperation = GCO_ADD; c.globalAlpha = Math.min(.85, a * PPA); c.translate(px, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 6.28); c.fill(); c.restore(); }   // HARD per-draw alpha ceiling .85 (was 1) — even a single glow can no longer paint fully-opaque white
 /* MUZZLE FLIPBOOKS (v4.10) — one cached 3-frame sheet per caliber family, baked lazily with hard-edged (cartoony) shapes: bright core, coloured edge. 10 px per sprite unit, +x = barrel direction. Stamped with drawImage only; nothing live. */
-const MZ = { U: 10, CW: 160, CH: 112, OX: 56, cv: [], n: 0, acc: 0, life: [.06, .05, .11, .1, .1, .1], sheet(f) { return this.cv[f] || (this.cv[f] = mzBake(f)); } };
+const MZ = { U: 10, CW: 160, CH: 112, OX: 56, cv: [], n: 0, acc: 0, life: [.06, .05, .11, .1, .1, .1], ms: [50, 60, 90, 100, 80, 80], sheet(f) { return this.cv[f] || (this.cv[f] = mzBake(f)); } };
 function mzBake(fam) {
   const U = MZ.U, cv = document.createElement('canvas'); cv.width = MZ.CW * 3; cv.height = MZ.CH; const x = cv.getContext('2d');
   const poly = (a, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(a[0] * U, a[1] * U); for (let i = 2; i < a.length; i += 2) x.lineTo(a[i] * U, a[i + 1] * U); x.closePath(); x.fill(); };
@@ -12481,9 +12502,9 @@ function renderPart(pt, px) {
   else if (pt.k === 'plume') { const la = Math.max(0, Math.min(1, pt.life)); c.globalAlpha = la * .35; c.fillStyle = '#7a7f88'; c.beginPath(); c.ellipse(px, pt.y, pt.r * .8, pt.r * 1.3, 0, 0, 6.28); c.fill(); c.globalAlpha = la * .2; c.fillStyle = '#c7ccd4'; c.beginPath(); c.ellipse(px - pt.r * .2, pt.y - pt.r * .3, pt.r * .5, pt.r * .8, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }   // a taller, narrower puff than 'smoke' — reads as a rising column when several are stacked (see emitPlume)
   else if (pt.k === 'spray') { const la = Math.max(0, Math.min(1, pt.life * 2)); glow(px, pt.y, pt.r * 2.2, 'rgba(223,242,255,1)', la * .4); c.globalAlpha = la * .85; c.fillStyle = '#dff2ff'; c.beginPath(); c.arc(px, pt.y, pt.r, 0, 6.28); c.fill(); c.globalAlpha = 1; }   // WATER impact droplet
   else if (pt.k === 'wavefront') { const t = 1 - Math.max(0, pt.life) / pt.maxLife, off = t * pt.spread, wa = Math.max(0, 1 - t) * .8; if (wa > .01) { c.save(); c.globalAlpha = wa; c.strokeStyle = pt.col || '#d8c090'; c.lineWidth = 2.4; for (const dir of [-1, 1]) { const ex = pt.x + dir * off, epx = sx(ex), egy = groundY(ex); c.beginPath(); c.moveTo(epx - 9, egy); c.lineTo(epx + 9, egy); c.stroke(); } c.restore(); c.globalAlpha = 1; } }   // SEISMIC — two bright dashes riding the real terrain profile, racing outward from ground zero
-  else if (pt.k === 'muzzle') { const fm = pt.fam; if (!photoMode && !(_dt3 && fm < 2)) { let fi = Math.min(2, ((1 - Math.max(0, pt.life) / pt.ml) * 3) | 0); if (fm === 1) fi = (fi + pt.v) % 3; if (!(_dt2 && fm < 2 && fi > 0)) { const sh = MZ.sheet(fm), sc = pt.r, U = MZ.U; c.save(); c.translate(px, pt.y); c.rotate(pt.ang); if (pt.v & 1) c.scale(1, -1); if (flashRed) c.globalAlpha = .45; c.drawImage(sh, fi * MZ.CW, 0, MZ.CW, MZ.CH, -MZ.OX / U * sc, -MZ.CH / 2 / U * sc, MZ.CW / U * sc, MZ.CH / U * sc); c.restore(); } } }   /* baked muzzle flipbook — see mzBake */
+  else if (pt.k === 'muzzle') { const fm = pt.fam, mvis = Math.min(pt.ml, MZ.ms[fm] * .00045 * (G.speed || 1)), mage = pt.ml - Math.max(0, pt.life); if (!photoMode && !(_dt3 && fm < 2) && mage < mvis) { let fi = Math.min(2, ((mage / mvis) * 3) | 0);   /* v4.18 FX — a pop: the flash is drawn for MZ.ms real milliseconds (never longer than its sim life) */ if (fm === 1) fi = (fi + pt.v) % 3; if (!(_dt2 && fm < 2 && fi > 0)) { const sh = MZ.sheet(fm), sc = pt.r, U = MZ.U; c.save(); c.translate(px, pt.y); c.rotate(pt.ang); if (pt.v & 1) c.scale(1, -1); if (flashRed) c.globalAlpha = .45; c.drawImage(sh, fi * MZ.CW, 0, MZ.CW, MZ.CH, -MZ.OX / U * sc, -MZ.CH / 2 / U * sc, MZ.CW / U * sc, MZ.CH / U * sc); c.restore(); } } }   /* baked muzzle flipbook — see mzBake */
   else if (pt.k === 'plasmapop') { const fi = Math.max(0, Math.min(4, ((1 - pt.life / .25) * 5) | 0)), fb = _popBook(pt.hostile), fs = fb.fs, rr2 = pt.r * (pt.snipe ? 1.25 : 1); c.save(); c.translate(px, pt.y); c.rotate(pt.ang || 0); c.globalCompositeOperation = GCO_ADD; c.globalAlpha = PPA; c.drawImage(fb.cv, fi * fs, 0, fs, fs, -rr2, -rr2, rr2 * 2, rr2 * 2); c.restore(); }   /* PLASMA FIELD COLLAPSE — 5 cached frames: snapping ring, white-hot core, three fading heat-bloom frames */
-  else if (pt.k === 'imp') { if (!(_dt3 && !pt.hv)) { const fi = Math.max(0, Math.min(3, ((1 - Math.max(0, pt.life) / pt.life0) * 4) | 0)), s = pt.r / 32, v = pt.v; c.save(); c.translate(px, pt.y); if (pt.ang) c.rotate(pt.ang); if (photoMode) c.globalAlpha = PPA; else if (flashRed) c.globalAlpha = .5; c.drawImage(imxSheet(), fi * 64, v * 64, 64, 64, -32 * s, -((v === 5 || v === 6) ? 58 : 32) * s, 64 * s, 64 * s); c.restore(); } }   /* v4.11 baked material-impact flipbook — see imxSheet */
+  else if (pt.k === 'imp') { const ivis = Math.min(pt.life0, pt.v >= 3 && pt.v <= 6 ? .38 : .16), iage = pt.life0 - Math.max(0, pt.life); if (!(_dt3 && !pt.hv) && iage < ivis) { const fi = Math.max(0, Math.min(3, ((iage / ivis) * 4) | 0)), s = pt.r / 32, v = pt.v; c.save(); c.translate(px, pt.y); if (pt.ang) c.rotate(pt.ang); if (photoMode) c.globalAlpha = PPA; else if (flashRed) c.globalAlpha = .5; c.drawImage(imxSheet(), fi * 64, v * 64, 64, 64, -32 * s, -((v === 5 || v === 6) ? 58 : 32) * s, 64 * s, 64 * s); c.restore(); } }   /* v4.11 baked material-impact flipbook — see imxSheet */
   else if (pt.k === 'spk') { if (!((_dt3 && !pt.hv) || (_dt2 && !pt.hv && pt.len < 8))) { const a = Math.max(0, Math.min(1, pt.life / pt.life0 * 1.8)), L = pt.len * (.45 + .55 * Math.min(1, pt.life / pt.life0 * 2)); c.save(); c.translate(px, pt.y); c.rotate(Math.atan2(pt.vy, pt.vx)); c.globalAlpha = photoMode ? a * PPA : flashRed ? a * .5 : a; c.drawImage(imxStreak(), 0, pt.c * 8, 64, 8, -L, -Math.max(1.1, L * .13), L, Math.max(2.2, L * .26)); c.restore(); } }   /* spark / ricochet streak sprite, head at the particle */
   else if (pt.k === 'plasma') { glow(px, pt.y, pt.r * 4.4, 'rgba(190,140,255,1)', Math.min(1, pt.life * 2.5) * .85); c.globalAlpha = Math.min(1, pt.life * 2.5) * .85 * PPA; c.fillStyle = pt.life > .3 ? '#dff0ff' : '#c184ff'; c.beginPath(); c.arc(px, pt.y, pt.r, 0, 6.28); c.fill(); c.globalAlpha = 1; }
   else if (pt.k === 'wreck') { c.save(); c.translate(px, pt.y); c.rotate(pt.rot); c.scale(pt.facing, 1); c.globalAlpha = Math.min(1, pt.life / 2.5) * .92; if (ART[pt.art]) ART[pt.art](c, pt.s, -.5); c.globalAlpha = .35; c.fillStyle = '#000'; c.fillRect(-pt.s * 2, -pt.s * .2, pt.s * 4, pt.s * .5); c.globalAlpha = 1; c.restore(); }
@@ -13040,6 +13061,96 @@ function fsDraw() {
     c.save(); c.globalAlpha = fade * .9; c.translate(px, py); c.rotate(ang); c.fillStyle = '#ffd27a'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, 0); c.lineTo(-9, -10); c.lineTo(-4, 0); c.lineTo(-9, 10); c.closePath(); c.stroke(); c.fill(); c.rotate(-ang); c.font = 'bold 11px Consolas'; c.textAlign = Math.cos(ang) > 0 ? 'right' : 'left'; c.fillStyle = '#ffe9b8'; c.fillText(p.n, Math.cos(ang) > 0 ? -22 : 22, 4); c.restore();
   }
 }
+/* ===== v4.18 FX — focus beats and launch flares. Render and audio only: nothing here is read by the sim and nothing here draws a random number (jitter is a hash of time and id). ===== */
+var FXBT = { zk: 1, css: undefined, el: null, shown: 0, on: true, st: 0, t0: 0, relAt: 0, rel: 0, last: -1e9, k: 0, ka: 0, mm: 1, ax: 0, ay: 0, bx: 0, by: 0, gun: null, tgt: null, kind: 0, ptr: false, scanT: 0, wnd: 0, dn: null, fb: null, q: null, qc: null, s: null, sc: null, b: null, bc: null, mk: null, n: 0, lastDrawMs: 0 };
+const FXBT_IN = 800, FXBT_OUT = 1000, FXBT_AUDIO_OUT = 1200, FXBT_HOLD = 600, FXBT_GAP = 20000, FXBT_ZOOM = .06, FXBT_SFX = .251, FXBT_MUS = .5;
+const FXBT_FOCUS = { heavy: 1, nuke: 1, rumble: 1, boomB: 1, boomM: 1, rail: 1, crack: 1 };
+const fxSm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+function fxScr(x, y) { const z = (cam.z || 1) * FXBT.zk; return [W / 2 + (x - cam.x - W / 2) * z, H / 2 + (y - cam.y - H / 2) * z]; }
+function fxBeatFire(ax, ay, bx, by) {   /* a heavy gun has just fired: the line the beat frames, and the window in which its own report stays at full level */
+  const now = performance.now(); FXBT.wnd = now + 200; if (!FXBT.st) return; FXBT.ax = ax; FXBT.ay = ay; FXBT.bx = bx; FXBT.by = by; if (!FXBT.rel) FXBT.relAt = Math.max(FXBT.relAt, now + 2500);
+}
+function fxBeatImpact(x, y, big) {   /* the shot has landed: layer a sharp crack on the boom, and hold 0.6 s before the beat eases out */
+  const now = performance.now(); FXBT.wnd = now + 200; if (!FXBT.st) return; if (!FXBT.rel) FXBT.relAt = now + FXBT_HOLD; FXBT.bx = x; FXBT.by = y;
+  try { sfxPlay('crack', x, y, big ? 1 : .75); } catch (e) {}
+}
+function fxBeatCanStart(now) {
+  if (!FXBT.on || FXBT.st || mode !== 'game' || !G || G.over || G.paused || G.phase === 'prep' || FS.ph || now - FXBT.last < FXBT_GAP) return false;
+  return !(G.place || G.terrainMode || G.targeting || G.strikeMode || FXBT.ptr);
+}
+function fxBeatScan(now) {   /* about 8 Hz: has a heavy gun begun its final lock? */
+  let gx = 0, gy = 0, tg = null, gun = null, kind = 0; const lead = .45 * (G.speed || 1);   /* the last real second of the lock, in game seconds */
+  for (const b of G.buildings) { if (b.key !== 'siegegun' || b.done === false || b.captured || b.hp <= 0 || b.ogAng == null) continue; const t = b._ogT; if (t && t.hp > 0 && b.ogOn >= .02 && Math.max(b.ogCd / (b._ogRf || 1), OG.CHARGE - b.ogOn) <= lead) { gun = b; tg = t; gx = b.x; gy = bldBaseY(b) - OG.PIV; kind = 1; break; } }
+  if (!gun) for (const ch of longGunChains()) { const m = ch.mid, t = m.lgTgt; if (t && t.hp > 0 && (m.lgT || 0) >= .02 && ch.cd <= 0 && LG.SLEW - m.lgT <= lead) { gun = m; tg = t; gx = m.x; gy = groundY(m.x) - 6; kind = 2; break; } }
+  if (!gun) return;
+  const whole = (cam.z || 1) <= zoomMin() * 1.06 + .001; if (!(whole || lgOnScreen(gx, gy) || lgOnScreen(tg.x, tg.y))) return;
+  FXBT.st = 1; FXBT.t0 = now; FXBT.last = now; FXBT.rel = 0; FXBT.relAt = now + 4500; FXBT.gun = gun; FXBT.tgt = tg; FXBT.kind = kind; FXBT.ax = gx; FXBT.ay = gy; FXBT.bx = tg.x; FXBT.by = tg.y; FXBT.n++;
+}
+function fxBeatTick(now) {   /* every frame, in real time: it never pauses and never scales with game speed */
+  if (!FXBT.on && FXBT.st) { FXBT.st = 0; FXBT.k = FXBT.ka = 0; }
+  if (FXBT.st) {
+    if (mode !== 'game' || !G || G.over) { FXBT.st = 0; FXBT.k = FXBT.ka = 0; }
+    else {
+      const g = FXBT.gun, t = FXBT.tgt; if (t && t.hp > 0) { FXBT.bx = t.x; FXBT.by = t.y; } if (g && FXBT.kind === 1) { FXBT.ax = g.x; FXBT.ay = bldBaseY(g) - OG.PIV; }
+      if (!FXBT.rel && (now >= FXBT.relAt || now - FXBT.t0 > 12000 || FS.ph)) FXBT.rel = now;   /* a First Sight cinematic owns the screen: the beat steps aside */
+      const kin = fxSm((now - FXBT.t0) / FXBT_IN);
+      if (FXBT.rel) { const ko = 1 - fxSm((now - FXBT.rel) / FXBT_OUT), ao = 1 - fxSm((now - FXBT.rel) / FXBT_AUDIO_OUT); FXBT.k = Math.min(kin, ko); FXBT.ka = Math.min(kin, ao); if (now - FXBT.rel >= FXBT_AUDIO_OUT) { FXBT.st = 0; FXBT.k = FXBT.ka = 0; FXBT.gun = FXBT.tgt = null; } }
+      else { FXBT.k = kin; FXBT.ka = kin; }
+    }
+  } else { if (FXBT.k > 0 || FXBT.ka > 0) FXBT.k = FXBT.ka = 0; if (now >= FXBT.scanT) { FXBT.scanT = now + 120; if (fxBeatCanStart(now)) { try { fxBeatScan(now); } catch (e) {} } } }
+  FXBT.zk = (photoMode || !reducedMotion) && FXBT.k > 0 ? 1 + FXBT_ZOOM * FXBT.k : 1;   /* about +6% about the screen centre, applied to the world draw only: cam.x, cam.y and cam.z are never written */
+  fxBeatAudio();
+}
+function fxBeatAudio() {   /* other effects down about 12 dB and the music about 6 dB while a beat is up; the gun's own sounds ride a bus that skips the duck */
+  const ka = FXBT.ka; FXBT.mm = 1 - ka * (1 - FXBT_MUS);
+  if (!actx || !sfxIn || !sfxComp) return;
+  if (!FXBT.dn) { if (ka <= 0) return; try { const dn = actx.createGain(), fb = actx.createGain(); sfxIn.disconnect(sfxComp); sfxIn.connect(dn); dn.connect(sfxComp); fb.connect(sfxComp); FXBT.dn = dn; FXBT.fb = fb; } catch (e) { FXBT.dn = null; return; } }
+  try { FXBT.dn.gain.setTargetAtTime(1 - ka * (1 - FXBT_SFX), actx.currentTime, .06); } catch (e) {}
+}
+function fxBeatMask() {
+  if (FXBT.mk) return FXBT.mk; const m = document.createElement('canvas'); m.width = m.height = 128; const x = m.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.5, 'rgba(0,0,0,1)'); g.addColorStop(.78, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return FXBT.mk = m;
+}
+function fxBeatCss(k) {   /* the cheap path: the compositor blurs and dims the canvas behind #fxBeat, masked to everything outside the focus ellipse; the main thread only writes a few style values */
+  const el = FXBT.el; if (k < .004 || mode !== 'game') { if (FXBT.shown) { el.style.display = 'none'; FXBT.shown = 0; } FXBT.lastDrawMs = 0; return; }
+  const t0 = performance.now(), A = fxScr(FXBT.ax, FXBT.ay), B = fxScr(FXBT.bx, FXBT.by), cx = Math.max(0, Math.min(W, (A[0] + B[0]) / 2)), cy = Math.max(0, Math.min(H, (A[1] + B[1]) / 2)), rx = Math.min(W * .75, Math.max(260, Math.abs(A[0] - B[0]) / 2 + 190)), ry = Math.min(H * .75, Math.max(190, Math.abs(A[1] - B[1]) / 2 + 150)), st = el.style;
+  if (!FXBT.shown) { st.display = 'block'; FXBT.shown = 1; } st.opacity = Math.min(1, k * 1.05).toFixed(3); st.setProperty('--cx', cx.toFixed(0) + 'px'); st.setProperty('--cy', cy.toFixed(0) + 'px'); st.setProperty('--rx', rx.toFixed(0) + 'px'); st.setProperty('--ry', ry.toFixed(0) + 'px'); FXBT.lastDrawMs = performance.now() - t0;
+}
+function fxBeatDraw() {   /* post-process on the finished world frame: a blurred, darkened copy composited outside a focus ellipse (the +6% zoom is FXBT.zk, applied in the world draw). The camera is never touched. */
+  const k = FXBT.k; if (FXBT.css === undefined) { FXBT.el = document.getElementById('fxBeat'); FXBT.css = !!(FXBT.el && window.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)'))); }
+  if (FXBT.css) { fxBeatCss(k); return; }   /* no backdrop-filter in this browser: fall back to the canvas composite below */
+  if (k < .004 || mode !== 'game') return;
+  const t0 = performance.now(), cw = Math.max(8, (W / 4) | 0), ch = Math.max(8, (H / 4) | 0), mkc = (w, h) => { const e = document.createElement('canvas'); e.width = w; e.height = h; const x = e.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; return [e, x]; };
+  if (!FXBT.qc || FXBT.qc.width !== cw || FXBT.qc.height !== ch) { [FXBT.qc, FXBT.q] = mkc(cw, ch); [FXBT.sc, FXBT.s] = mkc(cw >> 1, ch >> 1); [FXBT.bc, FXBT.b] = mkc(cw, ch); }
+  const q = FXBT.q, s = FXBT.s, b = FXBT.b; q.globalCompositeOperation = 'copy'; q.drawImage(cv, 0, 0, W, H, 0, 0, cw, ch); s.globalCompositeOperation = 'copy'; s.drawImage(FXBT.qc, 0, 0, cw, ch, 0, 0, cw >> 1, ch >> 1);
+  b.globalCompositeOperation = 'copy'; b.drawImage(FXBT.sc, 0, 0, cw >> 1, ch >> 1, 0, 0, cw, ch); b.globalCompositeOperation = 'source-atop'; b.fillStyle = 'rgba(3,6,14,.4)'; b.fillRect(0, 0, cw, ch);
+  const A = fxScr(FXBT.ax, FXBT.ay), B = fxScr(FXBT.bx, FXBT.by); const cx = Math.max(0, Math.min(W, (A[0] + B[0]) / 2)), cy = Math.max(0, Math.min(H, (A[1] + B[1]) / 2));
+  const rx = Math.min(W * .75, Math.max(260, Math.abs(A[0] - B[0]) / 2 + 190)), ry = Math.min(H * .75, Math.max(190, Math.abs(A[1] - B[1]) / 2 + 150));
+  b.globalCompositeOperation = 'destination-out'; b.drawImage(fxBeatMask(), (cx - rx) / 4, (cy - ry) / 4, rx / 2, ry / 2); b.globalCompositeOperation = 'source-over';
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(1, k * 1.05); c.drawImage(FXBT.bc, 0, 0, cw, ch, 0, 0, W, H); c.restore(); FXBT.lastDrawMs = performance.now() - t0;
+}
+addEventListener('pointerdown', e => { if (e.target === cv) FXBT.ptr = true; }, true); addEventListener('pointerup', () => { FXBT.ptr = false; }, true); addEventListener('pointercancel', () => { FXBT.ptr = false; }, true);   /* a drag or click in progress blocks a NEW beat; it never ends one */
+/* ---- launch flare: a four-point star at the nozzle of every missile, flickering, then shrinking into the motor glow ---- */
+const FXL = new WeakMap(), FXL_ST = {}; let _fxlN = 0;
+function fxFlareStamp(hot) {
+  const key = hot ? 'h' : 'w'; if (FXL_ST[key]) return FXL_ST[key]; const S = 128, e = document.createElement('canvas'); e.width = e.height = S; const x = e.getContext('2d'), m = S / 2, rgb = hot ? '255,150,90' : '255,236,170';
+  const g = x.createRadialGradient(m, m, 0, m, m, m * .42); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(' + rgb + ',.75)'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.beginPath(); x.arc(m, m, m * .42, 0, 6.2832); x.fill();
+  for (let i = 0; i < 4; i++) { x.save(); x.translate(m, m); x.rotate(i * 1.5708); const l = m * .98, w = m * .075, lg = x.createLinearGradient(0, 0, l, 0); lg.addColorStop(0, 'rgba(255,255,255,.95)'); lg.addColorStop(.3, 'rgba(' + rgb + ',.55)'); lg.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = lg; x.beginPath(); x.moveTo(0, -w); x.lineTo(l, 0); x.lineTo(0, w); x.closePath(); x.fill(); x.restore(); }
+  return FXL_ST[key] = e;
+}
+const FXL_Q = [], FXL_MAX = 40; let _fxlFr = -1;
+function fxFlare(p, px, py, ang, off, cls, age0) {   /* queue one flare: cls 0 small (Hydra, fighter rounds) · 1 medium (SAM, interceptors) · 2 large (silo strikes); age0 = game seconds since launch. At most FXL_MAX stars per frame, so a 200-missile salvo costs no more than a 40-missile one. */
+  if (age0 < 0) age0 = 0; const sp = .45 * (G.speed || 1), life = [.5, .65, .8][cls] * sp; if (age0 >= life || FXL_Q.length >= FXL_MAX * 6) return;
+  let st = FXL.get(p); if (!st) FXL.set(p, st = { id: ++_fxlN }); const u = age0 / life, real = age0 / sp, pm = photoMode;
+  const fl = pm ? 1 : .8 + .4 * xh(((real * 16) | 0) * 7919 + st.id * 104729), r = [13, 21, 38][cls] * fl * (1 - .62 * u * u) * (pm ? .6 : 1), a = (1 - .55 * u) * (pm ? .3 : 1) * (flashRed ? .45 : 1);
+  FXL_Q.push(px - Math.cos(ang) * off, py - Math.sin(ang) * off, r, a, cls * 2 + (p.friendly ? 0 : 1), pm ? 0 : (xh(((real * 9) | 0) * 31 + st.id) - .5) * .3 + ang);
+}
+function fxFlareFlush() {
+  const n = FXL_Q.length; if (!n) return; c.save(); c.globalCompositeOperation = GCO_ADD;
+  for (let i = 0; i < n; i += 6) { const x = FXL_Q[i], y = FXL_Q[i + 1], r = FXL_Q[i + 2], k = FXL_Q[i + 4], stp = fxFlareStamp(k & 1); c.globalAlpha = FXL_Q[i + 3];
+    if (k >> 1 >= 2) { c.save(); c.translate(x, y); c.rotate(FXL_Q[i + 5]); c.drawImage(stp, -r, -r, r * 2, r * 2); c.restore(); } else c.drawImage(stp, x - r, y - r, r * 2, r * 2); }
+  c.restore(); FXL_Q.length = 0;
+}
 const DK = 60 / 0.45;   /* per-call damping k became Math.pow(k, dt * DK): identical to the old once-per-frame k at 60 Hz, speed 1 (game dt = real * 0.45) */
 const SIM_HZ = 30, SIM_STEP = 1 / SIM_HZ; let simAcc = 0, simAlpha = 0;   /* real-seconds fixed step; simAlpha (0..1) is read by the renderer */
 function frame(now) {
@@ -13047,7 +13158,7 @@ function frame(now) {
   const paused = mode === 'game' && G && G.paused; if (!paused) animClock += dt * 1000 * FS.ts;   /* animClock is read by a few sim sites (squad wobble, enemy hold sway), so it advances in SIM time: First Sight's slow-down scales it with the step rate and the sim stays identical */
   if (paused && G.ach && !G.over) G.ach.pausedT += dt;   // ACHIEVEMENT: "You done yet?" — accumulate real seconds spent paused
   try {
-    c.clearRect(0, 0, W, H);
+    c.clearRect(0, 0, W, H); if (mode !== 'game' && FXBT.shown) { FXBT.el.style.display = 'none'; FXBT.shown = 0; }
     if (mode !== 'game') { if (!window._bgg || window._bggW !== W || window._bggH !== H) { const bgg = c.createRadialGradient(W * .5, H * .42, 0, W * .5, H * .42, Math.max(W, H) * .75); bgg.addColorStop(0, '#0a1430'); bgg.addColorStop(.5, '#060a1c'); bgg.addColorStop(1, '#02030a'); window._bgg = bgg; window._bggW = W; window._bggH = H; } c.fillStyle = window._bgg; c.fillRect(0, 0, W, H); }
     /* in-game only: flat deep-space fill matching the sky's own top color, painted UNDER the zoom-scaled world. At cz===1 drawWorld fully covers this so it's invisible; at cz<1 (zoomed out) the margins outside the scaled world now read as seamless space instead of the radial bg's corner-darkening blob. Title screen (mode!=='game') keeps the untouched radial behind the Earth. */
     if (mode === 'game') { c.fillStyle = (soc.sky ? soc.sky[0] : '#01030c'); c.fillRect(0, 0, W, H); }
@@ -13066,6 +13177,7 @@ function frame(now) {
         if (_fb) { cam.x = _fsv[0]; cam.y = _fsv[1]; cam.z = _fsv[2]; }
       } else simAcc = 0;
       try { perfCapStep(); } catch (e) {}   /* PERFORMANCE TIMELINE — one queued whole-map snapshot per frame, drawn BEFORE the real render so it is never shown */
+      try { fxBeatTick(performance.now()); } catch (e) {}   /* v4.18 FX — focus beat clock (real time) */
       const _rT0 = performance.now();
       let ox = 0, oy = 0; if (shakeAmt > .2 && !photoMode) { ox = (Math.random() - .5) * shakeAmt; oy = (Math.random() - .5) * shakeAmt; shakeAmt = Math.max(0, shakeAmt - dt * 22); } else shakeAmt = 0;
       // POSTCARD CAMERA — if this frame is about to satisfy a pending AAR snapshot, swap in snapFrameCam()'s wide
@@ -13073,7 +13185,8 @@ function frame(now) {
       // hook below runs. Saves/restores z BEFORE x/y since clampCam/clampCamY both read the live cam.z.
       let _snapSaved = null;
       if (G && G.stats && (G.stats.snap._wantStart || G.stats.snap._wantPrep || G.stats.snap._wantEnd)) { _snapSaved = { x: cam.x, y: cam.y, z: cam.z, manualT: cam.manualT }; snapFrameCam(); }
-      c.save(); const cz = cam.z || 1; if (cz !== 1) { c.translate(W / 2, H / 2); c.scale(cz, cz); c.translate(-W / 2, -H / 2); } c.translate(ox, oy - cam.y); drawWorld(1); if (G) { const _ip = !!G.units; if (_ip) interpEnter(); try { renderGame(); } catch (e) { logErr(e); } finally { if (_ip) interpExit(); } } c.restore();   // zoom (scaled around the viewport centre) + vertical camera shift
+      c.save(); const cz = (cam.z || 1) * FXBT.zk; if (cz !== 1) { c.translate(W / 2, H / 2); c.scale(cz, cz); c.translate(-W / 2, -H / 2); } c.translate(ox, oy - cam.y); drawWorld(1); if (G) { const _ip = !!G.units; if (_ip) interpEnter(); try { renderGame(); } catch (e) { logErr(e); } finally { if (_ip) interpExit(); } } c.restore();   // zoom (scaled around the viewport centre) + vertical camera shift
+      try { fxBeatDraw(); } catch (e) {}   /* v4.18 FX — focus beat: zoom + outside blur, post-process only */
       // AFTER-ACTION SNAPSHOTS — capture 'start'/'prep' HERE, right after a complete fresh renderGame() pass has actually
       // drawn to `cv`, instead of mid-updateGame (which reads whatever the PREVIOUS frame left in the buffer — on some
       // mobile GPUs that previous-frame buffer can still be stale/partial, a suspected cause of blank AAR map snapshots).
@@ -14148,7 +14261,7 @@ const starDen = document.getElementById('starDen'), starDenV = document.getEleme
 /* ===== OPTIONS PERSISTENCE — every setting (incl. accessibility) is remembered on this device ===== */
 const IS_TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function applyGrain() { const g = document.querySelector('.grain'); if (g) g.style.display = grainOn ? '' : 'none'; }
-function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: photoMode ? PHOTO_PRE.motion : reducedMotion, shake: photoMode ? PHOTO_PRE.shake : shakeOn, flash: photoMode ? PHOTO_PRE.flash : flashRed, cb: cbMode, grain: photoMode ? PHOTO_PRE.grain : grainOn, photo: photoMode, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol, snd: sndMode, cine: cineMode })); } catch (e) {} }
+function saveOpts() { try { localStorage.setItem('tm_opts', JSON.stringify({ ui: +uiScale.value, star: +starDen.value, edge: edgeScroll, motion: photoMode ? PHOTO_PRE.motion : reducedMotion, shake: photoMode ? PHOTO_PRE.shake : shakeOn, flash: photoMode ? PHOTO_PRE.flash : flashRed, cb: cbMode, grain: photoMode ? PHOTO_PRE.grain : grainOn, photo: photoMode, fx: fullFx, fxAuto: fxAuto, recTab: REC.mode === 'tab', spr: SPRITES_ON, cproj: CLASSIC_PROJ, cboom: CLASSIC_BOOM, sfx: sfxVol, mus: MUS.vol, snd: sndMode, cine: cineMode, fxb: FXBT.on })); } catch (e) {} }
 function loadOpts() {
   let o = null; try { o = JSON.parse(localStorage.getItem('tm_opts') || 'null'); } catch (e) {}
   if (!o) {   // first run — respect the system's reduced-motion preference; touch devices get edge-scroll off (it fights drag-panning)
@@ -14158,12 +14271,12 @@ function loadOpts() {
     if (o.ui) { uiScale.value = o.ui; root.style.setProperty('--ui-scale', o.ui / 100); uiScaleV.textContent = o.ui + '%'; }
     if (o.star) { starDen.value = o.star; starTarget = o.star; }
     edgeScroll = o.edge !== false; reducedMotion = !!o.motion; shakeOn = o.shake !== false; flashRed = !!o.flash; cbMode = !!o.cb; grainOn = o.grain !== false; fullFx = o.fx !== false; fxAuto = o.fxAuto !== false; REC.mode = o.recTab ? 'tab' : 'game'; SPRITES_ON = o.spr !== false; CLASSIC_PROJ = !!o.cproj; CLASSIC_BOOM = !!o.cboom; if (o.photo) setPhoto(true);
-    cineMode = (o.cine === 'short' || o.cine === 'off') ? o.cine : 'full';
+    cineMode = (o.cine === 'short' || o.cine === 'off') ? o.cine : 'full'; FXBT.on = o.fxb !== false;
     if (o.sfx != null) { sfxVol = Math.max(0, Math.min(100, +o.sfx)); sfxMaster(); } if (o.mus != null) MUS.vol = Math.max(0, Math.min(100, +o.mus));
   }
   const _sv = document.getElementById('sfxVol'), _mv = document.getElementById('musVol'); if (_sv) { _sv.value = sfxVol; document.getElementById('sfxVolV').textContent = sfxVol + '%'; } if (_mv) { _mv.value = MUS.vol; document.getElementById('musVolV').textContent = MUS.vol + '%'; }
   const st = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('on', on); };
-  st('tEdge', edgeScroll); st('tMotion', reducedMotion); st('tShake', shakeOn); st('tFlash', flashRed); st('tCb', cbMode); st('tGrain', grainOn); st('tFullFx', fullFx); st('tFxAuto', fxAuto); st('tRecTab', REC.mode === 'tab'); st('tSpr', SPRITES_ON); st('tClassicProj', CLASSIC_PROJ); st('tClassicBoom', CLASSIC_BOOM);
+  st('tEdge', edgeScroll); st('tMotion', reducedMotion); st('tShake', shakeOn); st('tFlash', flashRed); st('tCb', cbMode); st('tGrain', grainOn); st('tFullFx', fullFx); st('tFxAuto', fxAuto); st('tRecTab', REC.mode === 'tab'); st('tSpr', SPRITES_ON); st('tClassicProj', CLASSIC_PROJ); st('tClassicBoom', CLASSIC_BOOM); st('tFocusBeats', FXBT.on);
   applyGrain(); syncCine();
 }
 function syncCine() { const b = document.getElementById('bCine'); if (b) b.textContent = cineMode.toUpperCase(); }
@@ -14198,8 +14311,27 @@ addEventListener('keydown', e => { if (e.key === 'F9' && !e.repeat) { e.preventD
 bindToggle('tFxAuto', v => { fxAuto = v; if (!v) { FX_Q = 1; fxDerive(); } });
 bindToggle('tRecTab', v => { REC.mode = v ? 'tab' : 'game'; });
 bindToggle('tClassicProj', v => { CLASSIC_PROJ = v; });
+bindToggle('tFocusBeats', v => { FXBT.on = v; });
 bindToggle('tClassicBoom', v => { CLASSIC_BOOM = v; });
 setTimeout(xWarm, 3500);
+/* v4.18 FX — pre-bake the biggest blast sheets and the small stamps during load and PREP, one job per idle tick, so the first Orbital Gun and Long Gun shots never hitch. Fluid sheets (ground, air, thin air: tiers 2-3, all three seeds) go through the existing time-sliced queue; the vacuum and water body sheets, the muzzle and impact flipbooks and the flare stamps are baked one per tick. */
+const FXP = { q: null, n: 0, ms: 0, done: false };
+function fxPrebake() {
+  if (CLASSIC_BOOM) { setTimeout(fxPrebake, 2000); return; }
+  if (!FXP.q) { FXP.q = [['he', 'v', 2, 0, 'b'], ['he', 'v', 2, 1, 'b'], ['he', 'v', 1, 1, 'b'], ['he', 'w', 2, 1, 'b'], ['he', 'w', 2, 1, 's'], ['he', 'v', 3, 0, 'b'], ['he', 'w', 3, 0, 'b'], ['he', 'w', 3, 0, 's'], ['stamps']];
+    for (let sd = 0; sd < 3; sd++) for (const tier of [3, 2, 1]) for (const med of ['g', 'a', 'h']) xfQueue('he', med, tier, sd, false); }
+  const busy = G && G.phase === 'invasion' && (G.units.length + G.enemies.length) > 350 && FXP.n > 0;
+  if (busy) { setTimeout(fxPrebake, 600); return; }
+  fxWarmDraw(); const it = FXP.q.shift(); if (!it) { if (FXP.n < 400) { FXP.n++; setTimeout(fxPrebake, 250); } else FXP.done = true; return; }
+  const t0 = performance.now();
+  try { if (it[0] === 'stamps') { for (let f = 0; f < 6; f++) MZ.sheet(f); try { imxSheet(); } catch (e) {} fxFlareStamp(0); fxFlareStamp(1); fxBeatMask(); } else xSheet(it[0], it[1], it[2], it[3], FX_Q < .6, it[4]); } catch (e) {}
+  FXP.n++; FXP.ms += performance.now() - t0; setTimeout(fxPrebake, 140);
+}
+function fxWarmDraw() {   /* the first drawImage of a large sheet uploads it: touch each ready blast sheet once, a few per tick, so that upload never lands in a battle frame */
+  const wd = FXP.wd || (FXP.wd = document.createElement('canvas')); wd.width = wd.height = 1; const wx = wd.getContext('2d'); let k = 0;
+  for (const m of [XF.sheets, XM.sheets]) for (const sh of m.values()) { if (sh && !sh.wd && sh.cv) { sh.wd = 1; try { wx.drawImage(sh.cv, 0, 0, 1, 1, 0, 0, 1, 1); } catch (e) {} if (++k >= 3) return; } }
+}
+setTimeout(fxPrebake, 2500);
 loadOpts();
 /* ============================================================================
    HOTKEYS — two-level number keys.

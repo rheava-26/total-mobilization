@@ -506,6 +506,16 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 **🔨 IN FLIGHT (the President's approved plan):**
 - **v4.18 integrator:** `v418int` from `v4171ship`; brief `scratchpad/lanes/INTEGRATE18.md`. Fold-ins: a neutral-voice pass, real seconds in durations, key 5, the panel kept clear of focus-beat blur.
 - **v4.20 PROJECTS II:** lanes DN (Decoy Nation, plus the society-tag HUD line), DS (Deep Shelter), TS (Tempest Spires) and HS (Hoover Spillway), all from `v4171ship`. Brief `scratchpad/lanes/PROJ2.md`. The Congress rules apply: +3 cap, Fear 0.3–0.5, and a named enemy answer each (the Assessor, Deep Hunter, Cloudburner, Dam Buster).
+- **v4.20 lanes done:**
+  - **DS `0eff717f`:** Shelter Ring, ×0.5 district damage while sheltered, Deep Hunter. Rail-hub placement and the flashmeter were not re-tested.
+  - **HS `f6f6fb34`:** +60 IC/s at 10 sections; a breach only on two adjacent losses; the flood hits both sides; the Dam Buster aims at the weakest section. Weak: the lake is a sliver on slopes, and the flood was never seen in a screenshot.
+  - **DN `852b064d`:** with phantoms, 92% of capital drops hit a phantom (0% without); refund 40%; the Assessor's ring strips phantoms; the HUD tag line. Weak: the Assessor parks at the centroid.
+- **v4.20 integration fold-ins:**
+  - the Assessor patrols phantom clusters (moves to the biggest unrevealed cluster every 30 s);
+  - the HS lake fills to the dam crest on sloped ground, and the flood is verified visually;
+  - DS rail-hub placement;
+  - flashmeter on all four;
+  - Aegis and the Long Gun cap +2 → +3 to match the rule.
 - **Then:** the v4.19 integrator (OG2, MG, HK on v4.18), then the v4.20 integrator.
 
 **🎓 TRAINING CONGRESS FILED (2026-12-01, overnight; read-only design, nothing built).** Papers: `reviews/parliament/training/` (drill-hall, gene-vaults, drone-wing, quartermaster, inspector).

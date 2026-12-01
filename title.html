@@ -1209,7 +1209,7 @@ const EVENTS_LIVE = true;   /* the scan is live for the desperate-measure offers
 const DE = { TIER_AT: [0, 0, 30, 60, 85], BASE: .02, QUIET: .55, SPACING: 40, COOL: 120, TIMEOUT: 20, NO_RUN: 3, NO_RELIEF: 10,
   TW_AT: 30, TW_BUILD: .6, TW_COST: 9, TW_MP: .7, TW_INF: 1.5, TW_INF_FLOOR: 30, TW_PAY: .4, DESERT_PER: .01, DESERT_EVERY: 10,
   ARMOUR_FROM: 60, ARMOUR_PER: .006,
-  D_BLDG: 1, D_HOUSING: 3, D_UNIT: .05, D_DISTRICT: 2, D_CITY: 12, D_LANDING: 1.5, D_DECAY: .1, D_QUIET: 3, WIN_FLEET: .25, WIN_QUIET: 30 };
+  D_BLDG: 1, D_HOUSING: 3, D_UNIT: .01, D_DISTRICT: 4, D_CITY: 60, D_LANDING: 1.5, D_DECAY: .1, D_BLEED: .0035, D_QUIET: 3, WIN_FLEET: .25, WIN_QUIET: 30 };
 const EVT_HD = '// COMMAND DECISION — the game is paused until you choose';
 const OFFERS = [];
 let _offerTimer = 0;
@@ -1220,14 +1220,14 @@ function evtSetHd(t) { const hd = document.querySelector('#eventModal .hd'); if 
 function twT() { return G && G._tw > 0 ? G._tw : 0; }
 function stabArmour() { return G && G._armour > 0 ? G._armour : 1; }
 function mpCap() { return Math.round(900 * ((G && G.mpCapMul) || 1)); }
-function dreadAdd(n, isLoss) { if (!G || !(n > 0)) return; G.dread = Math.min(100, (G.dread || 0) + n); if (isLoss !== false) G._lossT = G.time; }
+function dreadAdd(n, isLoss) { if (!G || !(n > 0) || G._compOn) return;   /* Compliance Field holds Dread at zero */ G.dread = Math.min(100, (G.dread || 0) + n); if (isLoss !== false) G._lossT = G.time; }
 function offerPool() {
   const a = [], dr = G.dread || 0;
   for (const o of OFFERS) { if ((DE.TIER_AT[o.tier] || 0) > dr) continue; if (!o.repeat && G.offers.accepted[o.id]) continue; if ((G.offers.cd[o.id] || 0) > G.time) continue; let ok = true; try { ok = !o.gate || !!o.gate(G); } catch (e) { ok = false; } if (ok) a.push(o); }
   return a;
 }
 function offerChance() {
-  if (!G || G.over || G.withdraw || G.phase !== 'invasion') return 0;
+  if (!G || G.over || G.withdraw || G.phase !== 'invasion' || G._compOn) return 0;   /* the Compliance Field stops every offer */
   const cap = G.stabCap || 65, es = effStab();
   if (es >= DE.QUIET * cap) return 0;   /* comfortable: never */
   if (G.fleetMax > 0 && G.fleet / G.fleetMax < DE.WIN_FLEET && G.time - (G._lossT == null ? -1e9 : G._lossT) > DE.WIN_QUIET) return 0;   /* winning: never */
@@ -1288,6 +1288,126 @@ registerOffer({ id: 'conscription', tier: 1, title: 'Universal conscription',
   us: 'Manpower cap doubles and the army cap rises by half.',
   cost: 'IC income falls 25% for the rest of the match.',
   accept: g => { g.mpCapMul = 2; g.armyCapMul = 1.5; g.icMul = .75; } });
+/* =====================================================================
+   GA: BUILDING ORDERS AND TIER 1-2 OFFERS (Reactor Overload, Scorched Earth, Deadman Charge, Smog Veil, Compliance Field).
+   Durations are game-seconds (the G.time clock, same as DE); gaSec(n) converts one to the seconds the player watches at the current speed.
+   Orders are buttons on the selected building (data-act ovl / scorch, second click confirms). Offers use registerOffer.
+   State: G.falloutZones [{x,r,t}], G.scorchZones [{x,r}], G.smog {t}, G.smogK (0..1 sky ease), G.deadman, G._compOn, G.verdict.
+   Nothing here draws on the sim's Math.random stream: aim error, forecast blur and the pulse are hash or clock driven.
+   ===================================================================== */
+const GA = { OVL_WARN: 20, OVL_R: 2, OVL_LIFE: 30, OVL_DREAD: 5, FZ_R: 420, FZ_T: 120, FZ_DPS: 20, FZ_PAD: 160,
+  SC_W: 600, SC_T: 30, SC_SLOW: .6, SC_PROD: .5, SC_ECON: .5, SC_CHAR: .55, ARM_MS: 4000,
+  SMOG_T: 180, SMOG_IC: .8, SMOG_CAP: 10, SMOG_BLUR: 400, SMOG_AIM: 1.5, AIM_BASE: .03,
+  CF_STAB: 50, CF_INF: 1.4, CF_ROF: .9, CF_STAB_HIT: 40, CF_DREAD_HIT: 40 };
+function gaSec(n) { return Math.max(1, Math.round(n / (.45 * ((G && G.speed) || 1)))); }
+function gaHash(a, b) { let h = Math.imul(a | 0, 374761393) + Math.imul(Math.round(b) | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function gaHas(key) { if (!G || !G.buildings) return false; for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured && b.hp > 0) return true; return false; }
+function gaLog(id, extra) { if (G && G.stats) (G.stats.ga || (G.stats.ga = [])).push(Object.assign({ id, t: Math.round(G.time) }, extra || {})); }
+function smogOn() { return !!(G && G.smog && G.smog.t > 0); }
+function gaInZone(zs, x) { if (zs) for (const z of zs) if (Math.abs(x - z.x) < z.r) return true; return false; }
+function scorchAt(x) { return gaInZone(G && G.scorchZones, x); }
+function gaInfMul() { return G && G._compOn ? GA.CF_INF : 1; }
+function gaIcMul() { return smogOn() ? GA.SMOG_IC : 1; }
+function gaCapPen() { return smogOn() ? GA.SMOG_CAP : 0; }
+function gaPinStab() { if (!G || !G._compOn) return; G.dread = 0; const floor = Math.min(100, GA.CF_STAB + (G.stabOffset || 0) + cityStabPenalty()); if (G.stab < floor) G.stab = floor; }
+function gaAvoidFallout(x) { const zs = G && G.falloutZones; if (!zs || !zs.length) return x; for (const z of zs) { if (z.t <= 0) continue; const edge = z.r + GA.FZ_PAD, d = x - z.x; if (Math.abs(d) < edge) { let nx = z.x + (d >= 0 ? 1 : -1) * edge; if (nx < 120 || nx > WORLD_W - 120) nx = z.x - (d >= 0 ? 1 : -1) * edge; x = nx; } } return x; }
+function gaFcX(f) { if (!smogOn()) return f.x; if (f._bl == null) f._bl = (gaHash(Math.round(f.t0 * 100), f.x) - .5) * 2 * GA.SMOG_BLUR; return f.x + f._bl; }
+function gaAimPerturb(sxx, syy, tx, ty) { const dx = tx - sxx, dy = ty - syy, d = Math.hypot(dx, dy) || 1, off = (gaHash(G.frameCount || 0, sxx + syy) - .5) * 2 * d * GA.AIM_BASE * GA.SMOG_AIM; return [tx - dy / d * off, ty + dx / d * off]; }
+/* ---- building orders ---- */
+function gaOrderOk(b, kind) { if (!b || b.done === false || b.hp <= 0 || b.captured) return false; if (kind === 'ovl') return b.key === 'powerplant' && !b.ovl; return (b.key === 'extractor' || b.key === 'factory') && !b.scorch; }
+function gaArmed(b, kind) { const t = b['_arm_' + kind]; return !!t && performance.now() - t < GA.ARM_MS; }
+function gaOrdersHtml(s) {
+  const k = s.key === 'powerplant' ? 'ovl' : (s.key === 'extractor' || s.key === 'factory') ? 'scorch' : null; if (!k || s.done === false) return '';
+  const sty = 'margin-top:6px;width:100%;font-size:10px;background:#3a2410;border-color:#c07030;color:#ffd0a0';
+  if (k === 'ovl') {
+    if (s.ovl) return `<div class="st"><span>Overload</span><b style="color:#ff6a4a">${Math.ceil(s.ovl.t / (.45 * G.speed))}s</b></div>`;
+    const arm = gaArmed(s, 'ovl'), tip = 'Destroys the Power Plant after ' + gaSec(GA.OVL_WARN) + ' s. Leaves a ' + gaSec(GA.OVL_LIFE) + ' s firestorm and, with Uranium Enrichment, a ' + gaSec(GA.FZ_T) + ' s fallout zone.';
+    return `<button class="pill" title="${tip}" style="${sty}" data-act="ovl">${arm ? 'Confirm overload' : 'Overload'}</button>`;
+  }
+  if (s.scorch) return `<div class="st"><span>Scorched earth</span><b style="color:#ff9a5a">${s.scorch.t < GA.SC_T ? Math.ceil((GA.SC_T - s.scorch.t) / (.45 * G.speed)) + 's' : 'done'}</b></div>`;
+  const arm = gaArmed(s, 'scorch'), tip = 'Burns a ' + GA.SC_W + ' px strip for ' + gaSec(GA.SC_T) + ' s and destroys this building. Enemy ground units in the strip move 40% slower and harvesters produce 50%. Your buildings there earn 50% IC.';
+  return `<button class="pill" title="${tip}" style="${sty}" data-act="scorch">${arm ? 'Confirm scorch' : 'Scorch'}</button>`;
+}
+function gaOrder(kind) {
+  const b = G && G.sel; if (!b || !G.buildings || G.buildings.indexOf(b) < 0 || !gaOrderOk(b, kind)) return;
+  if (!gaArmed(b, kind)) { b['_arm_' + kind] = performance.now(); refreshSel(); return; }
+  b['_arm_' + kind] = 0;
+  if (kind === 'ovl') { b.ovl = { t: GA.OVL_WARN, al: 0 }; toast('Overload started: ' + gaSec(GA.OVL_WARN) + ' s.'); gaLog('overload', { x: Math.round(b.x), fallout: gaHas('uranenrich') }); }
+  else { b.scorch = { t: 0, c: 0 }; (G.scorchZones || (G.scorchZones = [])).push({ x: b.x, r: GA.SC_W / 2 }); toast('Scorch started: ' + gaSec(GA.SC_T) + ' s.'); gaLog('scorch', { x: Math.round(b.x) }); }
+  refreshSel();
+}
+function gaOverloadBlow(b) {
+  const x = b.x, fz = gaHas('uranenrich'); b.ovl = null; b._own = true;
+  const was = G._own; G._own = true; try { igniteFirestorm(x); } finally { G._own = was; }
+  const f = G.fires[G.fires.length - 1]; if (f && f.x === x) { f.rMax = FIRESTORM_R * GA.OVL_R; f.life = GA.OVL_LIFE; f.spread = 6; f.own = true; }
+  charAdd(x, 1, 120); b.hp = 0;
+  if (fz) { (G.falloutZones || (G.falloutZones = [])).push({ x, r: GA.FZ_R, t: GA.FZ_T }); toast('Overload complete. Fallout zone active.'); } else toast('Overload complete. Firestorm active.');
+  dreadAdd(GA.OVL_DREAD, false); gaLog('overloadBlow', { x: Math.round(x), fallout: fz });
+}
+function gaDeadman(ct) {
+  const x = ct.x, gy = groundY(x), half = ct.w * .5 + 100; ct.capture = 0; ct.deadmanned = true;
+  const was = G._own; G._own = true;
+  try {
+    detonateNuke(x, gy - 6);
+    for (const dst of ct.districts) if (!dst.dead) damageDistrict(ct, dst, dst.hp + 1e5);
+    for (const e of G.enemies) if (e.ground && !e.reentry && e.hp > 0 && Math.abs(e.x - x) < half) { e.killBy = 'bomb'; e._own = true; e.hp = -1; }
+  } finally { G._own = was; }
+  recomputeCityHp(ct); if (ct.capital) G.verdict = 'CAPITAL_DETONATED';
+  G.deadmanFired = (G.deadmanFired || 0) + 1; toast('Deadman Charge detonated: ' + (ct._cityName || 'city') + '.'); gaLog('deadman', { capital: !!ct.capital });
+}
+function gaComplianceBreak() {
+  G._compOn = false; G.complianceBroken = true; G.stab = Math.max(0, G.stab - GA.CF_STAB_HIT); dreadAdd(GA.CF_DREAD_HIT);
+  toast('Psionic Relay destroyed. Compliance Field ended: stability -40, Dread +40.'); gaLog('complianceBroken');
+}
+function gaTick(dt) {
+  if (!G || G.over) return; const bs = G.buildings;
+  for (const b of bs) {
+    if (b.ovl) { if (b.hp <= 0) { b.ovl = null; } else { b.ovl.t -= dt; b.ovl.al -= dt; if (b.ovl.al <= 0) { b.ovl.al = .45 * G.speed; try { blip(520, .16, 'square', .05); } catch (e) {} } if (b.ovl.t <= 0) gaOverloadBlow(b); } }
+    if (b.scorch) {
+      const sc = b.scorch; sc.t += dt; sc.c -= dt;
+      if (sc.c <= 0) { sc.c = .5; const half = Math.min(1, sc.t / GA.SC_T) * GA.SC_W / 2; for (let dx = -half; dx <= half; dx += 40) charAdd(b.x + dx, GA.SC_CHAR); }
+      if (sc.t >= GA.SC_T && b.hp > 0) { b._own = true; b.hp = 0; toast('Scorch complete.'); }
+    }
+  }
+  const fz = G.falloutZones;
+  if (fz && fz.length) for (let i = fz.length - 1; i >= 0; i--) { const z = fz[i]; z.t -= dt; if (z.t <= 0) { fz.splice(i, 1); continue; } const dmg = GA.FZ_DPS * dt; for (const e of G.enemies) if (e.ground && !e.reentry && e.hp > 0 && Math.abs(e.x - z.x) < z.r) { e.killBy = 'bomb'; e.hp -= dmg; } }
+  if (G.smog) { G.smog.t -= dt; if (G.smog.t <= 0 && !G.smog.done) { G.smog.done = true; toast('Smog Veil ended.'); } }
+  { const tg = smogOn() ? 1 : 0; G.smogK = (G.smogK || 0) + (tg - (G.smogK || 0)) * Math.min(1, dt * .25); if (G.smogK < .002 && !tg) G.smogK = 0; }
+  if (G._compOn && !gaHas('psionicrelay')) gaComplianceBreak();
+}
+/* ---- offers ---- */
+registerOffer({ id: 'deadman', tier: 2, title: 'The Deadman Charge', gate: () => gaHas('uranenrich'),
+  them: 'A city detonates when the enemy captures it. Destroys the city and the enemy units in it.',
+  us: 'Armed on every city, the capital included.',
+  cost: 'Each detonation costs the city and 12% stability.',
+  accept: g => { g.deadman = true; gaLog('deadmanArmed'); } });
+registerOffer({ id: 'smogveil', tier: 2, title: 'The Smog Veil', gate: () => !!(G.unlocked && G.unlocked.fusion) && G.buildings.some(b => b.key === 'extractor' && b.srtype === 'oil' && b.done !== false && !b.captured && b.hp > 0),
+  them: g => 'For ' + gaSec(GA.SMOG_T) + ' s enemy adaptation and Fear stop updating, the landing forecast shifts up to 400 px and enemy aim spread is x1.5.',
+  us: 'The sky darkens.',
+  cost: g => 'For ' + gaSec(GA.SMOG_T) + ' s IC income is x0.8 and the stability cap is -10.',
+  accept: g => { g.smog = { t: GA.SMOG_T }; gaLog('smogveil'); } });
+registerOffer({ id: 'compliance', tier: 2, title: 'The Compliance Field', gate: () => gaHas('psionicrelay'),
+  them: 'Dread is held at 0 and stability at 50 or higher. No further offers appear.',
+  us: 'Influence income +40%. Fire rate -10%.',
+  cost: 'If the Psionic Relay is destroyed: stability -40 and Dread +40.',
+  accept: g => { g._compOn = true; g.quietRepublic = true; g.dread = 0; gaLog('compliance'); } });
+/* ---- drawing: all steady, baked once, nothing here pulses faster than 1 Hz ---- */
+const _gaSpr = {};
+function gaSprite(kind, r) {
+  const key = kind + r; if (_gaSpr[key]) return _gaSpr[key]; const w = Math.ceil(r * 2), h = kind === 'fz' ? 110 : Math.ceil(r * 2), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+  if (kind === 'fz') { const gr = g.createRadialGradient(w / 2, h, 4, w / 2, h, r); gr.addColorStop(0, 'rgba(150,230,60,.34)'); gr.addColorStop(.7, 'rgba(110,190,40,.2)'); gr.addColorStop(1, 'rgba(80,150,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  else { const gr = g.createRadialGradient(r, r, 2, r, r, r); gr.addColorStop(0, 'rgba(255,200,120,.9)'); gr.addColorStop(.4, 'rgba(255,100,40,.45)'); gr.addColorStop(1, 'rgba(255,60,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  return _gaSpr[key] = { cv, w, h };
+}
+function drawGaFx(PX) {
+  if (!G || G.withdraw) return; const calm = typeof photoMode !== 'undefined' && photoMode;
+  const fz = G.falloutZones; if (fz) for (const z of fz) { const px = sx(z.x); if (px < -z.r - PX || px > W + z.r + PX) continue; const sp = gaSprite('fz', z.r), gy = groundY(z.x); c.save(); c.globalAlpha = Math.min(1, z.t / 8) * (calm ? .7 : 1); c.drawImage(sp.cv, px - sp.w / 2, gy - sp.h + 14); c.restore(); }
+  const sz = G.scorchZones; if (sz) for (const z of sz) { const px = sx(z.x); if (px < -z.r - PX || px > W + z.r + PX) continue; c.save(); c.strokeStyle = 'rgba(30,18,8,.6)'; c.lineWidth = 5; c.beginPath(); for (let dx = -z.r; dx <= z.r; dx += 40) { const wx = z.x + dx; c.lineTo(sx(wx), groundY(wx) + 2); } c.stroke(); c.restore(); }
+  for (const b of G.buildings) {
+    if (b.ovl) { const px = sx(b.x); if (px < -90 - PX || px > W + 90 + PX) continue; const gy = groundY(b.x), pulse = calm ? .7 : .72 + .28 * Math.sin(performance.now() / 1000 * 6.28 * .8), k = 1 - b.ovl.t / GA.OVL_WARN, sp = gaSprite('gl', 60); c.save(); c.globalAlpha = Math.min(1, pulse * (.35 + .65 * k)); c.drawImage(sp.cv, px - 60, gy - b.d.h * .5 - 60); c.globalAlpha = .95; c.fillStyle = '#ffb090'; c.font = 'bold 16px sans-serif'; c.textAlign = 'center'; c.fillText('Overload ' + Math.max(0, Math.ceil(b.ovl.t / (.45 * G.speed))) + 's', px, gy - b.d.h - 22); c.restore(); }
+  }
+  if (G.deadman) for (const ct of G.cities) { if (ct.hp <= 0) continue; const px = sx(ct.x); if (px < -60 - PX || px > W + 60 + PX) continue; c.save(); c.globalAlpha = .8; c.fillStyle = '#ff7a5a'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.fillText('Armed', px, groundY(ct.x) - 78); c.restore(); }
+}
 function checkEvents() {
   if (!G || G._eventOpen || !EVENTS_LIVE) return;
   for (const e of EVENTS) { if (!e.live) continue; const last = G.firedEvents[e.id]; if (last && (e.once || G.time - last < (e.cool || 90))) continue; let hit = false; try { hit = !!e.trigger(G); } catch (err) {} if (hit) { fireEvent(e); return; } }
@@ -1970,6 +2090,7 @@ function drawWorld(alpha) {
   const top0 = soc.sky || ['#01030c', '#060f2c', '#0e2f63', '#1f5aa0', '#3f8acb', '#79bce4'];
   let top = top0;
   if (warTint > .01) { for (let i = 0; i < 6; i++) _topScratch[i] = lerpHex(top0[i], '#3a332c', warTint); top = _topScratch; }   // DESTRUCTION LAYER — desaturate the sky bands toward a dead grey-brown as the war goes badly
+  const smogK = (G && G.smogK) || 0; if (smogK > .01) { for (let i = 0; i < 6; i++) _topScratch[i] = lerpHex(top[i], '#2a190c', smogK * .7); top = _topScratch; }   /* GA Smog Veil: the sky eases to brown */
   // deep-space black fills the top HALF (the vast exosphere), then the atmosphere colours compress below .50
   g.addColorStop(0, top[0]); g.addColorStop(.40, top[0]); g.addColorStop(.50, top[1]); g.addColorStop(.62, top[2]); g.addColorStop(.72, top[3]); g.addColorStop(.80, top[4]); g.addColorStop(.87, top[5]);
   c.fillStyle = g; c.fillRect(-PX, -PY, W + 2 * PX, VH + PY);
@@ -1987,6 +2108,7 @@ function drawWorld(alpha) {
   // === TERRAIN body (visible slice) — v4.5 P: baked into an offscreen layer (see bakeTerrain) and blitted every frame ===
   terrainBlit(alpha, VH, x0, cz, PX, clampWX);
   if (soc.tint) { c.fillStyle = soc.tint; c.fillRect(-PX, -PY, W + 2 * PX, VH + PY); }
+  if (smogK > .01) { c.fillStyle = 'rgba(60,36,14,' + (.24 * smogK).toFixed(3) + ')'; c.fillRect(-PX, -PY, W + 2 * PX, VH + PY); }
   // GROUND LEVEL line + water in valleys
   c.strokeStyle = 'rgba(220,235,255,.22)'; c.setLineDash([7, 7]); c.beginPath(); for (let px = -PX; px <= W + PX; px += 6) c.lineTo(px, seaLevelY(clampWX(wxAt(px)))); c.stroke(); c.setLineDash([]);
   let inW = false, sxs = 0;
@@ -4468,7 +4590,7 @@ function newGame(diff) {
     mult: { econ: 0, armor: 0, airspd: 0, navalrng: 0, conspd: 0, rof: 0, dmg: 0, mp: 0, capb: 0, orbLift: 1, stab: 0, res: 0, range: 0, cost: 0 }, regen: false, synOn: {},
     research: null,   // { key, total, cost, payRate, paid } — the active research; paid drains gradually from G.inf and gates completion (see updateGame)
     resQueue: [],     // queued research keys — auto-start in order as influence accrues
-    time: 0, phase: 'prep', prepTimer: intent === 'custom' ? SCEN.prep : ({ recon: 200, decap: 135, invasion: 450, glass: 500, extinction: 500 }[intent] || 135), invTime: 0, fleet: 0, fleetMax: 0, spawnT: 0, bombard: 0, warned: false, reinforced: false, stabOffset: 0, lostStructures: 0, dread: 0, dreadT: 0, offers: { cd: {}, accepted: {}, noRun: 0, lastT: -999, open: null }, icMul: 1, mpCapMul: 1, armyCapMul: 1, _tw: 0, _armour: 1, desT: 0, desAcc: 0,
+    falloutZones: [], scorchZones: [], time: 0, phase: 'prep', prepTimer: intent === 'custom' ? SCEN.prep : ({ recon: 200, decap: 135, invasion: 450, glass: 500, extinction: 500 }[intent] || 135), invTime: 0, fleet: 0, fleetMax: 0, spawnT: 0, bombard: 0, warned: false, reinforced: false, stabOffset: 0, lostStructures: 0, dread: 0, dreadT: 0, offers: { cd: {}, accepted: {}, noRun: 0, lastT: -999, open: null }, icMul: 1, mpCapMul: 1, armyCapMul: 1, _tw: 0, _armour: 1, desT: 0, desAcc: 0,
     // THE AUTOFLEET'S PLAN (v4.0 E) — a planned, multi-phase, ANNOUNCED invasion layered on top of the existing spawn systems.
     // invPhase: 0 (prep) -> 1 SCREENING -> 2 BLACKOUT -> 3 ALL-OUT (one-shot) -> 4 REINFORCE/MORALE (ongoing). See enterInvPhase*.
     invPhase: 0, invPhaseT: 0, enemyIntel: null, blackout: [], dmgTaken: new Float32Array(60), decoyHitX: [], moraleBombing: false, flankEscalBannered: false, moraleCd: 0,
@@ -4658,7 +4780,7 @@ function auraAt(x, field) { let m = 1;
     for (let k = k0; k <= k1; k++) { const a = G.auraBB.get(k); if (!a) continue; for (const b of a) if (b.done !== false && b.d.aura[field] && Math.abs(b.x - x) < (b.d.aura.r || 300)) m += (b.d.aura[field] - 1); } }
   else if (G && G.buildings) for (const b of G.buildings) if (b.done !== false && b.d.aura && b.d.aura[field] && Math.abs(b.x - x) < (b.d.aura.r || 300)) m += (b.d.aura[field] - 1);
   if (G && G.auraUnits && G.auraUnits.length) for (const u of G.auraUnits) if (u.d.aura[field] && Math.abs(u.x - x) < (u.d.aura.r || 300)) m += (u.d.aura[field] - 1);   // MOBILE auras (Command Helicopter, Mobile Command Fortress) — G.auraUnits is a per-tick cache built once in updateGame(), so the common case (no aura units fielded) costs one array-length check, never a scan of G.units
-  return m; }   // local building + mobile-unit auras (range / fire-rate)
+  return field === 'rof' && G && G._compOn ? m * GA.CF_ROF : m; }   // local building + mobile-unit auras (range / fire-rate); the Compliance Field slows every gun 10%
 function auraHeal(x) { let h = 0;
   if (G && G.auraBB) { const k0 = Math.round((x - AURA_MAX_R) / AURA_BS), k1 = Math.round((x + AURA_MAX_R) / AURA_BS);
     for (let k = k0; k <= k1; k++) { const a = G.auraBB.get(k); if (!a) continue; for (const b of a) if (b.done !== false && b.d.aura.heal && Math.abs(b.x - x) < (b.d.aura.r || 240)) h = Math.max(h, b.d.aura.heal); } }
@@ -5749,6 +5871,7 @@ const KICK_T = .11, KICK_W = { shell: 1, rail: 1, rod: 1, plasarc: 1 };
 function kickK(o, s) { const t = G.time - o.kickT; if (!(t >= 0 && t < KICK_T)) return 0; const f = 1 - t / KICK_T; return Math.min(3, 1 + s * .3) * f * f; }
 function fire(sxx, syy, weapon, tx, ty, friendly, dmg, homeTgt, prox, ami, msz, pierce, big, thin) {   // thin (v4.1 D): trailing, backward-compatible flag — set ONLY by the mlrs/hydra burst-fire ripple (see updUnits) to mark a round as a THIN, FAST artillery rocket (see the p.thin speed bump below and the p.thin missile-art tweak in the render pass); every existing call site omits it (undefined -> falsy) and is completely unaffected
   if (weapon === 'none') return;
+  if (!friendly && smogOn()) { const _ap = gaAimPerturb(sxx, syy, tx, ty); tx = _ap[0]; ty = _ap[1]; }   /* Smog Veil: enemy aim spreads wider */
   const _fireProjStart = G.proj.length;   // CEILING STAMP (v4.3) — rather than thread `ceilY:` into every one of this function's dozen+ proj-push branches (including the rotary/tracer loops that push several rounds each), stamp it once over every round THIS call actually pushed — see _stampFireCeil below
   SFX.weapon(weapon, sxx, syy);   /* baked weapon-family report, positioned at the muzzle */
   const ang = Math.atan2(ty - syy, tx - sxx);
@@ -6905,7 +7028,7 @@ function curIntent() {
   return out;
 }
 // nudge a landing zone OUT of a city's inner footprint to its outskirts — the autodrones assault from the edges, they don't drop dead-centre on a city
-function avoidCityCenter(x, pad) { pad = pad == null ? 70 : pad; for (const ct of G.cities) { if (ct.hp <= 0) continue; const edge = ct.w * .5 + pad, d = x - ct.x; if (Math.abs(d) < edge) { x = ct.x + (d >= 0 ? 1 : -1) * edge; break; } } return Math.max(120, Math.min(WORLD_W - 120, x)); }
+function avoidCityCenter(x, pad) { pad = pad == null ? 70 : pad; for (const ct of G.cities) { if (ct.hp <= 0) continue; const edge = ct.w * .5 + pad, d = x - ct.x; if (Math.abs(d) < edge) { x = ct.x + (d >= 0 ? 1 : -1) * edge; break; } } return Math.max(120, Math.min(WORLD_W - 120, gaAvoidFallout(x))); }
 /* v4.13 B — DROP CORRIDORS: the mass skyfall no longer scatters across the whole strip; it falls down 3-5 narrow corridors (more at higher difficulty) picked when phase 3 opens and marked on the ground 8s before the drop (see drawBlackoutZones). A capital-hunting intent lines its corridors up on the capital. */
 function pickSkyCorridors(it) {
   const cap = G.cities.find(c => c.capital), nc = G.diff >= 1.9 ? 5 : G.diff >= 1.3 ? 4 : 3, out = [];
@@ -7472,6 +7595,7 @@ function phase1Screening(it) {
 // every ~45s after (see G._intelNextT in updateInvPhases), so busterTarget/decapBusterBudget and —
 // v4.0.1 — THE FLEET ADAPTS can read what they're actually up against and re-task accordingly.
 function scanEnemyIntel() {
+  if (smogOn()) return;   /* the Smog Veil: the fleet cannot read what you build */
   let aa = 0, lasers = 0, infantry = 0, robotic = 0, navy = 0, spaceReach = 0;
   for (const u of G.units) {
     if (u.d.builder || u.onRail || u.carried) continue; const d = u.d, w = u.swarm ? swarmBodies(u) : 1;
@@ -7822,6 +7946,7 @@ function fearSiegeCount() { let n = 0; for (const e of G.enemies) if (e.fkind ==
 function tickFear(dt) {
   if (!G) return; const f = G.fear || (G.fear = fearNew());
   f.acc += dt; if (f.acc < 1) return; f.acc = 0;
+  if (smogOn()) { f.siege = fearSiegeCount(); return; }   /* the Smog Veil freezes Fear: no new samples, no new investments */
   fearSample(f); fearBands(f);
   f.siege = fearSiegeCount();
   if (G.phase === 'invasion' && !G.withdraw && !G.over) fearSchedule(f);
@@ -8343,18 +8468,18 @@ function updateGameInner(dt) {
   tickLaunchers(dt);   /* munitions production + magazine reloads + AUTO fire, every frame (never a once-a-second tick that can skip a ready silo) */   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
   G.advT = (G.advT || 0) + dt; if (G.advT >= 1) { const adt = G.advT; G.advT = 0; if (window.tutAdvTick) window.tutAdvTick(adt); }   // PHASED ONBOARDING — adaptive Advisor + milestone unlock checks ~1/s (no-op unless a tutorial session is active)
   updateProjects(dt);   /* megaproject ledger */
-  tickFear(dt);   /* v4.15 F — Fear sampler + investment scheduler, 1 Hz inside */
+  gaTick(dt); tickFear(dt);   /* v4.15 F — Fear sampler + investment scheduler, 1 Hz inside */
   G.histT = (G.histT || 0) + dt; if (G.histT >= 2) { G.histT = 0; sampleHist(); }   // AFTER-ACTION GRAPHS — snapshot key stats every ~2 game-seconds into bounded G.hist arrays
   // economy from buildings
   recalcBuildings();   // refresh special-building modifiers
   const ppB = 1 + (bmod().ppBonus || 0);   // Uranium Enrichment boosts Power Plant output
   let icR = 6, mpR = 4, resR = 1, buriedR = 0, capPenalty = 0, capBonus = 0, bDef = 0, resMax = 0;
   for (const b of G.buildings) { if (b.done === false || b.captured) continue; if (b.d.bDef) bDef = Math.max(bDef, b.d.bDef); if (b.d.makes) for (const k in b.d.makes) { const madeAmt = b.d.makes[k] * dt; G.comp[k] = Math.min(60, (G.comp[k] || 0) + madeAmt); if (G.stats && G.stats.componentsMade[k] != null) G.stats.componentsMade[k] += madeAmt; }   // AFTER-ACTION — cumulative component production (uncapped total, distinct from the capped-at-60 stockpile)
-    if (b.d.stabRes) resMax += b.d.stabRes; const e = b.d.econ; if (!e) continue; { const gi = (e.ic || 0) * (b.key === 'powerplant' ? ppB : 1) + ((b.d.abyssIc && (b.ugLvl || 0) >= 3) ? b.d.abyssIc : 0); icR += gi; if (b.ug) buriedR += gi; } mpR += e.mp || 0; resR += e.res || 0; const es = e.stab || 0; if (es > 0) capBonus += es * 14; else if (es < 0) capPenalty += -es * 14; }   // stability output RAISES/LOWERS your STABILITY CAP (the ceiling) — it is NEVER an ongoing drain on banked stability. Instability makes a society FRAGILE (a lower max to rebuild toward with Comms/Propaganda/Radar), never a runaway bleed with no counterplay. Buildings NO LONGER grant influence directly — influence comes only from stability.
+    if (b.d.stabRes) resMax += b.d.stabRes; const e = b.d.econ; if (!e) continue; { let gi = (e.ic || 0) * (b.key === 'powerplant' ? ppB : 1) + ((b.d.abyssIc && (b.ugLvl || 0) >= 3) ? b.d.abyssIc : 0); if (G.scorchZones.length && scorchAt(b.x)) gi *= GA.SC_ECON; icR += gi; if (b.ug) buriedR += gi; } mpR += e.mp || 0; resR += e.res || 0; const es = e.stab || 0; if (es > 0) capBonus += es * 14; else if (es < 0) capPenalty += -es * 14; }   // stability output RAISES/LOWERS your STABILITY CAP (the ceiling) — it is NEVER an ongoing drain on banked stability. Instability makes a society FRAGILE (a lower max to rebuild toward with Comms/Propaganda/Radar), never a runaway bleed with no counterplay. Buildings NO LONGER grant influence directly — influence comes only from stability.
   G.bDefTier = bDef;   // 0 rifles · 1 rotary/CIWS · 2 plasma — the Rotary/Plasma works upgrade CITY self-defense only (ordinary buildings keep rifles)
   if (bmod().amR) { const amAmt = bmod().amR * dt; G.antimatter = Math.min(300, (G.antimatter || 0) + amAmt); if (G.stats) G.stats.antimatterMade += amAmt; }   // Antimatter Extractors slowly accrue antimatter
   const em = 1 + G.mult.econ;
-  G._buriedShare = icR > 0 ? buriedR / icR : 0; icR *= em; G._icGross = icR; icR *= fearIcMul() * (G.icMul || 1); mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);   /* v4.15 F — _icGross is Fear's industry input (before the siege station's x0.85) */
+  G._buriedShare = icR > 0 ? buriedR / icR : 0; icR *= em; G._icGross = icR; icR *= fearIcMul() * (G.icMul || 1) * gaIcMul(); mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);   /* v4.15 F — _icGross is Fear's industry input (before the siege station's x0.85) */
   let upkeep = 0, garrUpkeep = 0; const auraU = [];   // auraU: this tick's cache of friendly UNITS carrying a d.aura (e.g. the Command Helicopter) — piggybacks on the loop below (already O(units), runs once/tick) so auraAt() never has to scan G.units itself on every call
   for (const u of G.units) { if (u.d.upkeep && !u.garr) upkeep += u.d.upkeep; if (u.garrison) garrUpkeep += GARRISON_UPKEEP_PER_WEIGHT * (u.garrWeight || 1); if (u.d.aura && u.hp > 0 && !u.docked) auraU.push(u); } upkeep += garrUpkeep; for (const b of G.buildings) if (b.done !== false && !b.captured && b.d.upkeep) upkeep += b.d.upkeep;   // fielded units AND power-hungry buildings (shield generators etc.) with a standing UPKEEP drain IC/s flat — this is what caps how many you can keep running at once; the GARRISON ECONOMY folds its own small per-weight upkeep into this same total
   G.auraUnits = auraU;   // MOBILE AURAS — refreshed once/tick here, BEFORE updUnits/updBuildings run this same frame, so every auraAt() call this tick sees a current list; a docked/rearming aura unit is excluded (it's parked at base, not over the front)
@@ -8374,7 +8499,7 @@ function updateGameInner(dt) {
   G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(mpCap(), G.mp + mpR * dt); G.res += resR * dt;
   if (G.stats) { if (icR > 0) G.stats.earnedIC += icR * dt; if (mpR > 0) G.stats.earnedMP += mpR * dt; G.stats.peakIC = Math.max(G.stats.peakIC, G.ic); G.stats.peakMP = Math.max(G.stats.peakMP, G.mp); }   // AFTER-ACTION — cumulative gross income + peak banked totals (read only, no gameplay effect)
   G.superN = 0; for (const u of G.units) if (u.key === 'superhuman') G.superN++;   // Superhuman Cadres carry a standing upkeep — near-immortal flying laser demigods have lasting societal & political implications
-  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen() + (G.projCap || 0)));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
+  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen() + (G.projCap || 0) - gaCapPen()));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
   let stabRegen = G.stab < G.stabCap ? Math.min(0.5, (G.stabCap - G.stab) * 0.05) : Math.max(-1, (G.stabCap - G.stab) * 0.1);   // stability GAIN is slow & LIMITED — it only trends toward the cap; anything above the cap (e.g. a boss-kill bonus, or the reserve below) drifts back down; a cap DROP pulls stability toward the new, lower ceiling at this same gentle pace — never an instant hit
   G.stab = Math.max(0, Math.min(100, G.stab + stabRegen * dt));
   // STABILITY RESERVE — Comms Towers / Propaganda Bureaus / Radar quietly bank a small reserve (capped hard at 100 total,
@@ -8389,6 +8514,7 @@ function updateGameInner(dt) {
     if (!G.stabReserveLatch && G.stab < 100 && G.stabReserve > 0) { const xfer = Math.min(G.stabReserve, 100 - G.stab); G.stab = Math.min(100, G.stab + xfer); G.stabReserve -= xfer; }   /* ABSORBING SHIELD — restores stab all the way back to 100 THIS TICK (not throttled), draining the reserve by the amount absorbed; while reserve > 0, stability holds at 100 and losses eat the reserve first, only falling once it's exhausted */
     else if (G.stabReserve < resMax) G.stabReserve = Math.min(resMax, G.stabReserve + 0.15 * dt);
   }
+  gaPinStab();
   { const _es = effStab(); G._tw = Math.max(0, Math.min(1, (DE.TW_AT - _es) / DE.TW_AT)); G._armour = _es > DE.ARMOUR_FROM ? 1 - DE.ARMOUR_PER * (Math.min(100, _es) - DE.ARMOUR_FROM) : 1; }   /* Total War strength t and Stability Armour, refreshed once a tick */
   if (G.ach) G.ach.minStab = Math.min(G.ach.minStab, effStab());   // ACHIEVEMENT: lowest effective stability reached this round (Barely Holding On)
   // RESEARCH DRAW-DOWN — an active research no longer needs its full cost paid upfront; it siphons influence out of the
@@ -8404,7 +8530,7 @@ function updateGameInner(dt) {
   // building placement) snaps it straight back down to baseline. Rewards saving up, discourages influence-spam.
   const MOM_CAP = 3.0, MOM_TAU = 25;   // exponential approach: ~95% of the way to the cap after ~75s (3×tau) of uninterrupted saving
   G.infMomentum = infSpentThisFrame ? 1.0 : Math.min(MOM_CAP, (G.infMomentum || 1) + (MOM_CAP - (G.infMomentum || 1)) * dt / MOM_TAU);
-  G.infR = Math.max(0, (2.0 + (G.infBonus || 0)) * (Math.max(DE.TW_INF_FLOOR, effStab()) / 100) * G.infMomentum * (1 + DE.TW_INF * twT())); G.inf = Math.max(0, Math.min(INF_CAP(), G.inf + G.infR * dt));   /* INFLUENCE accrues from effective stability, amplified by momentum; Superhuman Cadres no longer drain influence directly — their upkeep is paid entirely via the stability CEILING (see G.stabCap below), never a hard lockout of the research economy */
+  G.infR = Math.max(0, (2.0 + (G.infBonus || 0)) * (Math.max(DE.TW_INF_FLOOR, effStab()) / 100) * G.infMomentum * (1 + DE.TW_INF * twT()) * gaInfMul()); G.inf = Math.max(0, Math.min(INF_CAP(), G.inf + G.infR * dt));   /* INFLUENCE accrues from effective stability, amplified by momentum; Superhuman Cadres no longer drain influence directly — their upkeep is paid entirely via the stability CEILING (see G.stabCap below), never a hard lockout of the research economy */
   if (G.stats) { if (G.infR > 0) G.stats.earnedInf += G.infR * dt; G.stats.peakInf = Math.max(G.stats.peakInf, G.inf); }   // AFTER-ACTION — cumulative earned + peak banked influence
   if (G.stabOffset > 0) G.stabOffset = Math.max(0, G.stabOffset - (0.5 + Math.max(0, G.mult.stab) * .1) * dt);   // dangerous-research unrest now RECOVERS on its own over time (no longer requires spamming stability buildings)
   if (G.allyCd > 0) G.allyCd = Math.max(0, G.allyCd - dt);   // ⚑ HIRE ALLIES reinforcement cooldown — a single shared timer so allied packages are a paced safety valve, not a spammable win button (see ALLIES / hireAllies)
@@ -8633,7 +8759,7 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
     for (const u of G.units) if (u.d.domain === 'ground' && !u.d.builder && !u.onRail && !u.carried && Math.abs(u.x - ct.x) < half) fg++;
     if (eg > 0 && fg === 0) ct.capture = Math.min(100, ct.capture + (8 + eg * 3) * dt);
     else if (fg > 0 && eg === 0) ct.capture = Math.max(0, ct.capture - 16 * dt);
-    if (!ct.held && ct.capture >= 100) { ct.held = true; if (G.stats) G.stats.citiesCaptured++; SFX.boom(ct.x, groundY(ct.x) - 10, 14); setCityCaptured(ct, true); toast('⚠ ' + (ct._cityName || 'CITY') + ' OCCUPIED — stability bleeds while they hold it, and they\'ve SEIZED your factories. Retake it with ground troops'); }
+    if (G.deadman && !ct.held && ct.capture >= 100) gaDeadman(ct); else if (!ct.held && ct.capture >= 100) { ct.held = true; if (G.stats) G.stats.citiesCaptured++; SFX.boom(ct.x, groundY(ct.x) - 10, 14); setCityCaptured(ct, true); toast('⚠ ' + (ct._cityName || 'CITY') + ' OCCUPIED — stability bleeds while they hold it, and they\'ve SEIZED your factories. Retake it with ground troops'); }
     else if (ct.held && ct.capture <= 0) { ct.held = false; if (G.stats) G.stats.citiesRetaken++; setCityCaptured(ct, false); toast('✅ ' + (ct._cityName || 'CITY') + ' RETAKEN — stability penalty lifted, industry back online'); }
   }
   // OCCUPIED cities get FORTIFIED — once they hold a city the autodrones stop shelling it and instead emplace massive immobile SIEGE GUNS inside it that hammer you (retaking means clearing them out)
@@ -8671,6 +8797,7 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
     }
   } else G.desT = 0;
   if (G.time - (G._lossT == null ? -1e9 : G._lossT) >= DE.D_QUIET) G.dread = Math.max(0, (G.dread || 0) - DE.D_DECAY * dt);
+  if (G.dread > 0) G.dread = Math.max(0, G.dread - DE.D_BLEED * G.dread * dt);   /* a steady fight settles: Dread bleeds off in proportion to itself */
   G.dreadT = (G.dreadT || 0) + dt;
   if (G.dreadT >= 1) { G.dreadT = 0; if (G.phase === 'invasion' && !G.withdraw) { const lz = G._lz || (G._lz = {}); for (const e of G.enemies) if (e.ground && !e.reentry && e.hp > 0) { const z = Math.floor(e.x / 500); if (!lz[z]) { lz[z] = 1; dreadAdd(DE.D_LANDING); } } } }
 }
@@ -11039,7 +11166,7 @@ function updEnemies(dt) {
         if (e.escPdCd <= 0) { e.escPdCd = .35; pdSweep(e, 220, 2); }   // v4.4 — dropped the parent's second centre and tightened 300→220: an escort screen alone was ALSO lancing anything near its parent, doubling the wall's effective coverage
       }
     }
-    if (e.producer) { e.prodCd -= dt; if (e.prodCd <= 0 && G.enemies.length < 210) { e.prodCd = (e.fastProd ? 3 : 8) + Math.random() * (e.fastProd ? 2 : 5); const pn = e.prodGroup || 1, pk = e.prodKinds; for (let i = 0; i < pn && G.enemies.length < 222; i++) spawnEnemy(pk ? pk[Math.floor(Math.random() * pk.length)] : 'drone', e.x + (Math.random() - .5) * 100 + i * 34); G.parts.push({ k: 'flash', x: e.x, y: e.y - e.s, r: 6, life: .12 }); floatText(e.x, e.y - e.s - 6, '⚙ CARRIER FABRICATED', '#c9a6ff'); } }   // harvester / hive / bombarder / leviathan act as CARRIERS — periodically birth a small GROUP of normal units, not a lone drone (prodGroup/prodKinds); the HIVE's cadence is boosted (fastProd)
+    if (e.producer) { e.prodCd -= dt * (e.harvester && G.scorchZones.length && scorchAt(e.x) ? GA.SC_PROD : 1); if (e.prodCd <= 0 && G.enemies.length < 210) { e.prodCd = (e.fastProd ? 3 : 8) + Math.random() * (e.fastProd ? 2 : 5); const pn = e.prodGroup || 1, pk = e.prodKinds; for (let i = 0; i < pn && G.enemies.length < 222; i++) spawnEnemy(pk ? pk[Math.floor(Math.random() * pk.length)] : 'drone', e.x + (Math.random() - .5) * 100 + i * 34); G.parts.push({ k: 'flash', x: e.x, y: e.y - e.s, r: 6, life: .12 }); floatText(e.x, e.y - e.s - 6, '⚙ CARRIER FABRICATED', '#c9a6ff'); } }   // harvester / hive / bombarder / leviathan act as CARRIERS — periodically birth a small GROUP of normal units, not a lone drone (prodGroup/prodKinds); the HIVE's cadence is boosted (fastProd)
     if (e.mender) {   // SUPPORT SHIP — mends every damaged hostile within its radius, every tick (mirrors the player's Nanite Foundry repair aura, but for the fleet)
       for (const o of G.enemies) { if (o === e || o.reentry || o.hp <= 0 || o.hp >= o.maxHp) continue; const dd = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (dd < (e.healR || 320) * (e.healR || 320)) { o.hp = Math.min(o.maxHp, o.hp + (e.healRate || 12) * dt); if (Math.random() < .1) spark(o.x, o.y, 1); } }
       if (Math.random() < .05) G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 6, max: e.healR || 320, life: .8 });
@@ -11184,7 +11311,7 @@ function updEnemies(dt) {
           const wy = e.hold + Math.sin(e.wob * .8) * 24 + (evD ? Math.sin(e.wob * 3.4) * 60 : 0);   // a hard, fast extra vertical jink layered on top of the normal gentle bob while evading
           e.vy = (e.vy || 0) * Math.pow(.9, dt * DK) + (wy - e.y) * 2.4 * dt; e.y += e.vy * dt;
           e.x = Math.max(20, Math.min(WORLD_W - 20, e.x));
-        } else { const ax = e.air ? 46 : e.ground ? 30 : 16, _ox = e.x; e.vx += Math.sign(tgt.x - e.x) * ax * dt; e.vx *= Math.pow(e.air ? .94 : .97, dt * DK); e.x += e.vx * dt * (e._pinT > G.time ? LN.PIN_SLOW : 1); e.x = Math.max(20, Math.min(WORLD_W - 20, e.x)); if (e.ground) curtainClamp(e, _ox); }
+        } else { const ax = e.air ? 46 : e.ground ? 30 : 16, _ox = e.x; e.vx += Math.sign(tgt.x - e.x) * ax * dt; e.vx *= Math.pow(e.air ? .94 : .97, dt * DK); e.x += e.vx * dt * (e._pinT > G.time ? LN.PIN_SLOW : 1) * (e.ground && G.scorchZones.length && scorchAt(e.x) ? GA.SC_SLOW : 1); e.x = Math.max(20, Math.min(WORLD_W - 20, e.x)); if (e.ground) curtainClamp(e, _ox); }
       }
       if (e.ground && !e.sub) e.y = landY(e.x) - e.s;   // landed enemy armor rides the terrain (or the sea surface, amphibious)
       const ly = leadTime(e.weapon, e.x, e.y, tgt); e.aim = Math.atan2(tgt.y - e.y, tgt.x - e.x); e.cd -= dt * (e.empUntil > G.time ? .35 : 1) * (e._pinT > G.time ? LN.PIN_SLOW : 1); const inFireRange = e.range == null || (tgt.x - e.x) ** 2 + (tgt.y - e.y) ** 2 <= e.range * e.range; if (e.cd <= 0 && inFireRange) { e.cd = jitterCd(e.rate || 1.6); fire(e.x, e.y, e.weapon, tgt.x + (tgt.vx || 0) * ly, tgt.y, false, e.dmg, undefined, undefined, undefined, (e.ground || e.anchored) ? 'large' : 'small'); if (e.ground && KICK_W[e.weapon]) e.kickT = G.time; if (e.ammo != null) e.ammo--; }   // most enemies acquire the nearest friendly anywhere (they close range first); range-CLAMPED units (the bombarder's orbital sats) HOLD FIRE unless the target is within their local reach — no more whole-map sniping. whistlers burn through their antimatter-round pool, then dive (see the whistler block above)
@@ -11610,7 +11737,7 @@ function bldEmp(b) { if (b.ug) return false; if (b._empUntil > G.time) return tr
 /* DF — the forecast landing ellipse: baked once to an offscreen sprite and stamped, steady (no animation), with an integer-seconds countdown. */
 let _dfSpr = null;
 function dfSprite(r) { if (_dfSpr && _dfSpr.r === r) return _dfSpr; const w = Math.ceil(r * 2 + 12), h = 64, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.translate(w / 2, h / 2); g.fillStyle = 'rgba(255,90,48,.16)'; g.beginPath(); g.ellipse(0, 0, r, 22, 0, 0, 6.2832); g.fill(); g.strokeStyle = 'rgba(255,138,96,.9)'; g.lineWidth = 3; g.setLineDash([16, 10]); g.stroke(); g.setLineDash([]); g.lineWidth = 1.5; g.beginPath(); g.ellipse(0, 0, r * .55, 12, 0, 0, 6.2832); g.stroke(); return _dfSpr = { r, cv, w, h }; }
-function drawForecastLZ(PX) { const f = G.forecastLZ; if (!f || G.withdraw) return; const px = sx(f.x); if (px < -f.r - 40 - PX || px > W + f.r + 40 + PX) return; const sp = dfSprite(f.r), gy = groundY(f.x); c.save(); c.drawImage(sp.cv, px - sp.w / 2, gy - sp.h / 2 - 2); c.globalAlpha = .95; c.fillStyle = '#ffb090'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText(Math.max(0, Math.ceil(G.waveT / (.45 * G.speed))) + 's', px, gy - 34); c.restore(); }
+function drawForecastLZ(PX) { const f = G.forecastLZ; if (!f || G.withdraw) return; const fxw = gaFcX(f), px = sx(fxw); if (px < -f.r - 40 - PX || px > W + f.r + 40 + PX) return; const sp = dfSprite(f.r), gy = groundY(fxw); c.save(); c.drawImage(sp.cv, px - sp.w / 2, gy - sp.h / 2 - 2); c.globalAlpha = .95; c.fillStyle = '#ffb090'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText(Math.max(0, Math.ceil(G.waveT / (.45 * G.speed))) + 's', px, gy - 34); c.restore(); }
 function drawBlackoutZones(VY0, VY1, PX) {
   if (!G) return;
   if (G.blackout && G.blackout.length) for (const z of G.blackout) {
@@ -11624,7 +11751,7 @@ function drawBlackoutZones(VY0, VY1, PX) {
     c.save(); c.globalAlpha = pre ? .07 : .12; c.fillStyle = '#ff5a30'; c.fillRect(px - 130, top, 260, gy - top); c.globalAlpha = .45; c.strokeStyle = '#ff7a50'; c.lineWidth = 2; c.setLineDash([16, 14]); c.beginPath(); c.moveTo(px - 130, top); c.lineTo(px - 130, gy); c.moveTo(px + 130, top); c.lineTo(px + 130, gy); c.stroke(); c.setLineDash([]);
     c.globalAlpha = .75; c.fillStyle = '#ff8a60'; c.beginPath(); for (let k = 0; k < 3; k++) { const yy = Math.max(top, gy - 600) + k * 34; c.moveTo(px - 14, yy); c.lineTo(px + 14, yy); c.lineTo(px, yy + 20); c.closePath(); } c.fill(); c.restore();
   }
-  drawForecastLZ(PX);
+  drawForecastLZ(PX); drawGaFx(PX);
   if (G._lz3 && G._lz3.length && !G.withdraw && G.invTime - (G._phase3T || 0) < 40) for (const lx of G._lz3) { const px = sx(lx); if (px < -80 - PX || px > W + 80 + PX) continue; const gy = groundY(lx); c.save(); c.globalAlpha = .6; c.strokeStyle = '#ff5a5a'; c.lineWidth = 2; c.beginPath(); c.arc(px, gy - 4, 34, Math.PI, 0); c.stroke(); c.fillStyle = '#ff7a6a'; c.beginPath(); c.moveTo(px - 8, gy - 52); c.lineTo(px + 8, gy - 52); c.lineTo(px, gy - 38); c.closePath(); c.fill(); c.restore(); }
 }
 function tickBarrageBed(dt) { if (typeof BED === 'undefined' || !G || G.withdraw || G._corrDrop != null) return; const ramp = Math.max(0, Math.min(1, (G.invTime || 0) / 40)); BED.lvl += (3 + 9 * ramp) * dt; }
@@ -12314,7 +12441,7 @@ function drawMinimapBody() {
     if (ct.capture > 1 && !dead && !held) { c.fillStyle = '#ff9a3a'; c.fillRect(px - ww * .5, gy - 8, ww * ct.capture / 100, 1.6); }
   }
   /* DF — forecast markers: the next landing zone (ring + tick) and the skyfall corridors (ticks); static, no pulse */
-  if (G.forecastLZ) { const fx = mx(G.forecastLZ.x); c.strokeStyle = '#ff8a60'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(fx, gy - 1, Math.max(4, G.forecastLZ.r * sc), 3, 0, 0, 6.2832); c.stroke(); c.fillStyle = '#ff8a60'; c.fillRect(fx - .6, skyTop + 2, 1.2, gy - skyTop - 6); }
+  if (G.forecastLZ) { const fx = mx(gaFcX(G.forecastLZ)); c.strokeStyle = '#ff8a60'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(fx, gy - 1, Math.max(4, G.forecastLZ.r * sc), 3, 0, 0, 6.2832); c.stroke(); c.fillStyle = '#ff8a60'; c.fillRect(fx - .6, skyTop + 2, 1.2, gy - skyTop - 6); }
   if (G._corr && G._corr.length && !G.withdraw && (G._corrDrop == null || G.time - G._corrDrop < 14)) { c.fillStyle = 'rgba(255,122,80,.8)'; for (const cx of G._corr) c.fillRect(mx(cx) - 1.5, skyTop + 2, 3, 3); }
   // YOUR UNITS by domain — bigger marks in cool hues, distinct from the hot enemy red. Ground on the baseline (light
   // jitter so a stacked army spreads into a band), naval just below the shoreline, air/space plotted by true altitude.
@@ -12617,6 +12744,7 @@ function refreshSel() {
     if (d.garrAura) { const ga = d.garrAura, gan = ga.units.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' + '), tgt = ga.target === 'air' ? 'Airbase' : 'Factory'; html += `<div class="st"><span>Arms nearby</span><b style="color:#ffd86b">every ${tgt} within ${ga.r || 300}px: +${gan}</b></div>`; }
     if (d.prodList) { const pn = d.prodList.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' · '); html += `<div class="st"><span>Produces</span><b style="color:#bfe9ff">${pn}</b></div>`; }
     if (d.strat) html += sitePanelHtml(s);   /* silo — shared launcher panel (magazine, AUTO + target mode, strike list) */
+    html += gaOrdersHtml(s);
     html += `<button class="pill" title="Tear it down — reclaims ${Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${Math.round((d.ic || 0) * .4)} IC</button>`; }
   else {
     /* stat row additions — fire rate & speed alongside the existing HP/Armor + Range/Dmg, mirroring the same d.rate/d.speed fields renderProdDetail's PRODUCE card already shows; skipped when the def has none */
@@ -13727,7 +13855,7 @@ function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pe
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
 // buttons keep working even though the panel's innerHTML is rebuilt as the selection's stats change
-document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); });
+document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); else if (act === 'ovl' || act === 'scorch') gaOrder(act); });
 // DELEGATED clicks for the PRODUCTION side panel — quantity stepper + BUILD. One listener on the persistent #pdetail
 // element so the buttons survive its innerHTML being rebuilt on every selection / cap change.
 document.getElementById('pdetail').addEventListener('click', e => {

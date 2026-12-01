@@ -502,6 +502,10 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
 **🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
+- **v4.17.1 FOCUS (FX alone) is ready but not shipped.** The merge is committed (`206d07be` on `v4171int`), but the changelog and footer commit was denied. It is left staged for the President, not committed on its behalf.
+  - Gates: 0 pageerrors in default and photo; beats ≥20 s apart; render mutation ✓; flashmeter on 1/s, off 2/s; the photo warning shows; options persist.
+  - Backup: `scratchpad/patches/v4171int.changelog.uncommitted.diff`.
+- **FX follow-up `d6a7608c`:** smoke tails restored to 85% (large 6.8 s, Orbital Gun muzzle 9.7 s); flash and fire stay short; bigger hull, capital and boss death blasts; air bursts get their smoke back.
 - **FX is committed (`33808343` on `laneFX19`):**
   - the focus beat: a CSS backdrop-filter blur plus a 6% zoom; gaps ≥20 s; the camera is never written; an Options switch;
   - launch flares: four-point stars, at most 40 per frame;

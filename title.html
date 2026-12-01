@@ -7924,12 +7924,13 @@ registerInvestment('aurora', { label: 'Aurora Ship', short: 'An Aurora ship proj
   alive: () => fearLive('aurora'), grant() { fearSpawn('aurora', wallSpawnX(u => u.d.domain === 'ground' || u.d.domain === 'air')); } });
 registerInvestment('domebreaker', { label: 'Dome Breaker', short: 'A Dome Breaker takes station over your Aegis. Its rounds pass through the domes and hit their HP three times as hard.', axis: 'proj:aegis', minBand: 2, cap: 1, need: .6,
   alive: () => fearLive('domebreaker'), grant() { const x = aegisBestX(); fearSpawn('domebreaker', fearClamp(x != null ? x + (Math.random() < .5 ? -1 : 1) * 700 : fearRandX(), 160, WORLD_W - 160)); } });
-let _agTex = null;
+let _agTex = null; const _ogDR = [];
+function ogDomeRecs() { _ogDR.length = 0; if (!G || !G.buildings) return _ogDR; for (const b of G.buildings) { if (b.key !== 'siegegun' || !b.ogShield || b.done === false || b.hp <= 0) continue; const R = OG2.SHIELD_R, gy = groundY(b.x), r = b._ogDome || (b._ogDome = { x: b.x, x0: b.x - R, x1: b.x + R, a: R, H: R, gy: gy, max: b.shieldMax, shieldHp: 0, down: false, shieldHits: [] }); r.gy = gy; r.max = b.shieldMax; r.shieldHp = b.shieldHp; r.down = !!b.shDown; r.shieldHits = b.shieldHits || []; _ogDR.push(r); } return _ogDR; }
 function drawAegisDomes(PX) {   /* v4.17 AE: the sky itself armoured. A baked band stamped over each stretch, clipped to the dome, slow wavering lines and a rim. No gradients per frame, no shadowBlur. */
-  const A = G._aegis; if (!A || !A.str.length) return;
+  const A = G._aegis, OGR = ogDomeRecs(); if ((!A || !A.str.length) && !OGR.length) return;
   if (!_agTex) { _agTex = document.createElement('canvas'); _agTex.width = 4; _agTex.height = 128; const g = _agTex.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(120,255,210,.10)'); gr.addColorStop(.5, 'rgba(110,230,255,.16)'); gr.addColorStop(.85, 'rgba(120,255,200,.30)'); gr.addColorStop(1, 'rgba(150,255,220,.48)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); }
   const calm = reducedMotion || (typeof photoMode !== 'undefined' && photoMode), ph = calm ? 0 : animClock * .0003;
-  for (const r of A.str) {
+  for (let pass = 0; pass < 2; pass++) for (const r of (pass ? OGR : (A ? A.str : []))) {   /* pass 1 = shielded Orbital Guns, drawn with the same dome look */
     const px = sx(r.x), pa = r.a; if (px + pa < -PX || px - pa > W + PX) continue;
     c.save();
     if (r.down) { c.globalAlpha = .12; c.strokeStyle = '#8affd8'; c.lineWidth = 1.2; c.setLineDash([10, 18]); c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); continue; }
@@ -10970,11 +10971,7 @@ function ogDrawRising(c, b) {   /* the monument rising: scaffold, then the base 
 }
 function ogDrawExtras(c, b) {   /* the dome over a shielded gun, and the small tag when the bank cannot cover a shot */
   const photo = typeof photoMode !== 'undefined' && photoMode;
-  if (b.ogShield && !b.shDown && b.shieldHp > 0) {
-    const r = OG2.SHIELD_R, a = Math.max(.15, b.shieldHp / b.shieldMax); c.save(); c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.globalAlpha = .07 * a; c.fillStyle = '#5affb0'; c.fill(); c.globalAlpha = .25 + .4 * a; c.strokeStyle = '#9cffd0'; c.lineWidth = 2; c.stroke();
-    if (b.shieldHits && !photo) for (const q of b.shieldHits) { const f = 1 - q.t / .5; if (f <= 0) continue; c.globalAlpha = f * .7; c.strokeStyle = '#e8fff6'; c.lineWidth = 3 * f + .8; c.beginPath(); c.arc(0, 0, r, q.ang - .12 - (1 - f) * .6, q.ang + .12 + (1 - f) * .6); c.stroke(); }
-    c.restore();
-  } else if (b.ogShield && b.shDown) { c.save(); c.globalAlpha = .3; c.strokeStyle = '#ff8a8a'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); c.arc(0, 0, OG2.SHIELD_R, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); }
+  if (b.ogShield && b.shDown) { c.save(); c.globalAlpha = .3; c.strokeStyle = '#ff8a8a'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); c.arc(0, 0, OG2.SHIELD_R, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); }
   if (b._ogNeed && G.sel === b) { c.save(); c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillStyle = '#ff9a6a'; c.fillText('NEEDS ' + OG2.SHOT + ' IC', 0, -154); c.restore(); }
 }
 function ogBake() {
@@ -12797,6 +12794,7 @@ function wpnLabel(w) { return w ? (WPN_LABEL[w] || w) : '—'; }
 function totalQueuedLen() { let n = 0; if (G && G.buildings) for (const b of G.buildings) if (b.queue) n += b.queue.length; return n; }
 // queue N batches of a unit, reusing produceGlobal()'s full gate/cost logic; stop early the instant one is blocked
 /* ---- AUTO MANPOWER governor: while manpower is above the threshold, queue the next unit of the chosen ground mix through the normal production path (once a game-second). ---- */
+// TODO v4.18: read the v4.18 manpower-cap helper here instead of the mpCap() / 900 fallback
 function mgCap() { return typeof mpCap === 'function' ? mpCap() : 900; }
 function mgLoad() { const g = { on: false, thr: 800, mix: ['inf'], rr: 0, acc: 0, built: 0 }; try { const v = JSON.parse(localStorage.getItem('tm_mpGov') || 'null'); if (v) { if (typeof v.thr === 'number') g.thr = Math.max(100, Math.min(mgCap(), Math.round(v.thr / 50) * 50)); if (Array.isArray(v.mix)) { const m = v.mix.filter(k => UNIT_DEFS[k] && UNIT_DEFS[k].domain === 'ground').slice(0, 3); if (m.length) g.mix = m; } } } catch (e) {} return g; }
 function mgSave() { try { localStorage.setItem('tm_mpGov', JSON.stringify({ thr: G.mg.thr, mix: G.mg.mix })); } catch (e) {} }
@@ -14752,6 +14750,7 @@ function hkEscape(e) {
   if (mode !== 'game' || !G || G.over) return;
   kbEat(e);
   if (G.targeting || G.pendingStrike) { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return; }
+  { const c = hkCtx(); if (c === 'strike') { closeStrike(); return; } if (c === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return; } }   /* back out one level: Strike closes, Produce steps item to category then closes */
   if (G.place) { G.place = null; buildBuildBar(); return; }
   if (G.terrainMode) { G.terrainMode = 0; buildBuildBar(); return; }
   const sp = document.getElementById('strikePanel'); if (G.strikeMode || (sp && sp.classList.contains('show'))) { closeStrike(); return; }
@@ -14819,6 +14818,7 @@ function hkRun(id, e, shiftSlot) {
     case 'res': if (kbResOpenNow()) closeModal('resModal'); else document.getElementById('btnRes').click(); return;
     case 'proj': if (!kbResOpenNow()) document.getElementById('btnRes').click(); switchResTab('projects'); return;
     case 'strike': document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return;
+    // TODO v4.18: key 5 opens the real Measures panel once v4.18 lands
     case 'meas': if (typeof openMeasures === 'function') openMeasures(); return;
     case 'allies': { const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
     case 'confirm':
@@ -15813,6 +15813,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     if (!m || !on || !go) { window.startIntro(); return; }
     const done = (turnOn) => { if (turnOn) { setPhoto(true); saveOpts(); } if (chk && chk.checked) { try { localStorage.setItem('tm_noPhotoWarn', '1'); } catch (e) {} } m.classList.remove('show'); window.startIntro(); };
     on.onclick = () => done(true); go.onclick = () => done(false);
+    m.addEventListener('keydown', ev => { if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); } }, true); m.addEventListener('keyup', ev => { if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); } }, true);   /* Space and Enter never press these buttons; a click or tap is required */
     m.classList.add('show'); try { on.focus(); } catch (e) {}
   })();
 })();

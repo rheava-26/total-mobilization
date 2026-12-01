@@ -501,6 +501,13 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
+
+**🔨 IN FLIGHT (the President's approved plan):**
+- **v4.18 integrator:** `v418int` from `v4171ship`; brief `scratchpad/lanes/INTEGRATE18.md`. Fold-ins: a neutral-voice pass, real seconds in durations, key 5, the panel kept clear of focus-beat blur.
+- **v4.20 PROJECTS II:** lanes DN (Decoy Nation, plus the society-tag HUD line), DS (Deep Shelter), TS (Tempest Spires) and HS (Hoover Spillway), all from `v4171ship`. Brief `scratchpad/lanes/PROJ2.md`. The Congress rules apply: +3 cap, Fear 0.3–0.5, and a named enemy answer each (the Assessor, Deep Hunter, Cloudburner, Dam Buster).
+- **Then:** the v4.19 integrator (OG2, MG, HK on v4.18), then the v4.20 integrator.
+
 **🎓 TRAINING CONGRESS FILED (2026-12-01, overnight; read-only design, nothing built).** Papers: `reviews/parliament/training/` (drill-hall, gene-vaults, drone-wing, quartermaster, inspector).
 - **Key finding:** the weighted army cap exists because uncapped drones hit about 9,000 units at about 3 fps. Performance comes first.
 - **Inspector's synthesis** (rename it "Crews and Upkeep", since Levy and Ledger are taken):

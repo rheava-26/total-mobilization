@@ -538,46 +538,32 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🔨 IN FLIGHT (the President's approved plan):**
-- **v4.18 integrator:** `v418int` from `v4171ship`; brief `scratchpad/lanes/INTEGRATE18.md`. Fold-ins: a neutral-voice pass, real seconds in durations, key 5, the panel kept clear of focus-beat blur.
-- **v4.20 PROJECTS II:** lanes DN (Decoy Nation, plus the society-tag HUD line), DS (Deep Shelter), TS (Tempest Spires) and HS (Hoover Spillway), all from `v4171ship`. Brief `scratchpad/lanes/PROJ2.md`. The Congress rules apply: +3 cap, Fear 0.3–0.5, and a named enemy answer each (the Assessor, Deep Hunter, Cloudburner, Dam Buster).
-- **v4.20 lanes done:**
-  - **DS `0eff717f`:** Shelter Ring, ×0.5 district damage while sheltered, Deep Hunter. Rail-hub placement and the flashmeter were not re-tested.
-  - **HS `f6f6fb34`:** +60 IC/s at 10 sections; a breach only on two adjacent losses; the flood hits both sides; the Dam Buster aims at the weakest section. Weak: the lake is a sliver on slopes, and the flood was never seen in a screenshot.
-  - **DN `852b064d`:** with phantoms, 92% of capital drops hit a phantom (0% without); refund 40%; the Assessor's ring strips phantoms; the HUD tag line. Weak: the Assessor parks at the centroid.
-  - **TS `65d93929`:** 107 DPS per cell; ≤24 hits per frame (1.7 ms vs 0.9 ms with 10 cells and 300 enemies); re-entry ×0.75, own air ×0.85; the Cloudburner boils a cell for 30 s; flashmeter ON 1/s. Weak: a murky cloud band and no sky tint.
-- **Pre-integration in parallel with v4.18:**
-  - `v419pre` (OG2 + MG + HK on v4.17.1; brief `PRE19.md`) with the Esc back-out, the Space-proof photo warning and the Aegis-look shield;
-  - `v420pre` (DN + DS + TS + HS on v4.17.1; brief `PRE20.md`) with the Assessor patrol, the slope lake, thunderheads, the DS rail test and Aegis/Long Gun at +3.
-  - The final releases are then single merges onto each shipped predecessor.
-- **`v419pre` READY (`b8925507`):**
-  - OG2, MG and HK merged on v4.17.1. The only conflict was OG2 vs FX in `ogImpact`; both kept.
-  - The fold-ins (Esc back-out, Space/Enter-proof photo warning, Aegis-look shield) were committed by Claude under the President's plan approval after the subagent's commit was denied.
-  - Gates:
-    - 0 pageerrors in default, photo and 3 intents;
-    - render mutation ✓;
-    - HK 78/79 (Esc on Produce is two presses by design);
-    - OG2 funding 270/180/180 s; shield ×3; pierce 50%;
-    - MG peak 844 at threshold 800 with 46.5/s income;
-    - determinism identical to v4.17.1;
-    - flashmeter ON 1/s.
-- **`v420pre` READY (`9e6a72b1`):** DN + DS + TS + HS on v4.17.1, with the Assessor patrol, the slope lake to the crest line, baked thunderheads, the DS rail placement, and Aegis/Long Gun at +3.
-  - Gates:
-    - 0 pageerrors in 6 modes;
-    - 0 render mutations;
-    - determinism identical;
-    - DN phantom landings 273/137/144 of 300 over 3 seeds;
-    - DS 0.50; TS 117 DPS per cell, ≤24 hits per frame; HS +60.1 IC/s;
-    - flashmeter ON 3/s (at the limit).
-  - **Perf 1.155** at the worst-case view, just over 15%.
-  - Final integrator `v420int` (= v4.19 + `v420pre`): Dread interaction, Drowning vs lake, photo-mode lightning dimmed for margin, perf re-measured and the storm draw trimmed if needed.
-- **v4.20 integration fold-ins:**
-  - the Assessor patrols phantom clusters (moves to the biggest unrevealed cluster every 30 s);
-  - the HS lake fills to the dam crest on sloped ground, and the flood is verified visually;
-  - DS rail-hub placement;
-  - flashmeter on all four;
-  - Aegis and the Long Gun cap +2 → +3 to match the rule.
-- **Then:** the v4.19 integrator (OG2, MG, HK on v4.18), then the v4.20 integrator.
+**🔨 v4.20.0 PROJECTS II: merged, held for speed (2026-12-01).** `v420int` `ae176f05` = shipped v4.19 + `v420pre` (DN + DS + TS + HS). Lane briefs: `scratchpad/lanes/PROJ2.md`, `PRE20.md`.
+- **The integrator's merge:**
+  - a destroyed Phantom District costs no Dread;
+  - a Dam Section taken by the Drowning raises no flood and drains the lake;
+  - photo-mode bolts are dim and steady;
+  - the storm band is baked once per cell;
+  - changelog v4.20.0 and footer.
+- **Gates passed:**
+  - 0 pageerrors in 6 modes plus low stability, with all four projects built;
+  - memory flat (33 MB);
+  - render mutation: only the known `_ph`;
+  - DN 272/300 landings on phantoms; the patrol reaches 5/6 outlying phantoms;
+  - DS 0.5; TS ×0.75 re-entry, ×0.83 player air, 24 hits per frame;
+  - HS +60.1 IC/s, floods only on adjacent losses;
+  - flashmeter ON 1/s, OFF 2–3/s;
+  - photo warning ✓, options ✓.
+  - Claude committed the merge (permission-denied for the integrator) under plan approval; Claude's boot check PASS (299 enemies, 0 errors); the photo warning shows.
+- **Gate failed: speed.**
+  - With about 9 storm cells and about 340 bolts on screen, render is about 35 ms against 28.6 ms for v4.19 with the same number of plain buildings, a ratio of 1.24.
+  - The profile puts the growth in `renderGame`'s own inline drawing: its self time went 1.66 → 3.01, and `ctx.save` 0.42 → 0.89.
+  - The integrator's headline 1.5–1.6 compares unequal maps (base with fewer buildings), so it overstates the regression.
+- **Speed pass in flight:** `v420perf`, brief `scratchpad/lanes/PERF20.md`.
+  - First it measures the no-projects regression against v4.19 (must be ≤1.05).
+  - Then it cuts the feature cost to ≤1.15 with render-only changes: batched bolts, cached sprites, a baked lake, culling.
+  - Hashes must stay identical.
+  - Ship v4.20 after it passes.
 
 **🎓 TRAINING CONGRESS FILED (2026-12-01, overnight; read-only design, nothing built).** Papers: `reviews/parliament/training/` (drill-hall, gene-vaults, drone-wing, quartermaster, inspector).
 - **Key finding:** the weighted army cap exists because uncapped drones hit about 9,000 units at about 3 fps. Performance comes first.

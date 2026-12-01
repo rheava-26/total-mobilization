@@ -177,6 +177,7 @@
   .pdetail .wpn { font-size: 9px; color: #cfe0f5; padding: 2px 0; line-height: 1.35; } .pdetail .wpn b { color: #ffd86b; }
   .pdetail .pdlock { font-size: 9.5px; color: #ff9a6a; line-height: 1.4; margin: 7px 0 0; }
   /* QUANTITY STEPPER + BUILD BUTTON */
+  .mgrow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 7px; font-size: 10px; } .mgrow button, .mgrow select { background: #16243c; border: 1px solid var(--line); border-radius: 4px; color: var(--paper); font-family: inherit; font-size: 10px; padding: 3px 7px; cursor: pointer; } .mgrow .mgon { background: var(--mp); color: #05111f; font-weight: 700; border-color: var(--mp); } .mgrow .mgchip { background: #0e1726; border: 1px solid var(--mp); } .mgrow .mgtip { flex-basis: 100%; opacity: .65; font-size: 9px; } .mgbadge { display: none; margin-left: 4px; color: #05111f; background: var(--mp); border-radius: 3px; padding: 0 3px; font-size: 7px; letter-spacing: .5px; } .mgbadge.on { display: inline-block; }
   .qrow { display: flex; align-items: center; gap: 6px; margin: 9px 0 6px; }
   .qbtn { width: 28px; height: 28px; background: #16243c; border: 1px solid var(--line); border-radius: 4px; color: var(--paper); font-size: 16px; cursor: pointer; font-family: inherit; line-height: 1; padding: 0; } .qbtn:hover { border-color: var(--ic); }
   .qval { flex: 1; text-align: center; font-size: 14px; font-weight: 700; color: #eaf2ff; }
@@ -494,7 +495,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.18.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.19.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -526,6 +527,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.19.0 — COMMAND</b><br><b>The Orbital Gun is a monument.</b> It costs 30,000 IC: 3,000 down, and the rest is drawn from your stockpile at 100, 250 or 500 IC per second while it builds. It never finishes in under 180 seconds and has 40,000 HP. A shield add-on costs 12,000 IC and is funded the same way. Each shot costs 600 IC, and the gun holds fire until you can pay. A shot that kills its target carries on into the next hull in line.<br><b>Auto Manpower.</b> On the Produce panel, set a number and pick up to three ground units. It keeps manpower below that number by building the mix in turn, using your normal factories and paying normal costs. It stops the moment manpower is under the number.<br><b>The whole keyboard.</b> One key per build slot and per category, keys for the camera, the alerts, the capital, the thickest push and the biggest boss, four camera bookmarks, and keys for speed, pause and the windows. Arrow keys pan the camera. Shift with Q, W or E presses the selected building's actions, including Overload and Scorch. Key 5 opens and closes Measures. Esc backs out one level at a time. Options has a Controls screen to rebind every key, and each card shows its key letter.</p>
     <p><b>v4.18.0 — DESPERATION</b><br><b>Dread.</b> The people's fear, 0 to 100. It rises as the fleet destroys your buildings, units and cities and as it lands in new places, and fades while nothing is lost. Your own weapons never raise it. Higher Dread opens higher tiers of measures.<br><b>Measures.</b> When stability falls below 55% of the cap and the fleet is not being beaten, the Measures button appears in the top bar, or press 5. It opens a side panel you can drag. The panel never pauses or blocks the game. Each measure lists its effect on the enemy, on your nation, where it applies and what it costs. Enacting takes two clicks.<br><b>Total War.</b> Below 30% stability, production builds up to 60% faster, units need 70% less manpower, influence income rises up to 2.5 times and influence can pay up to 40% of a unit's IC price. Units cost up to 10 times more IC. At zero stability 1% of the army deserts every 22 seconds. Stability can no longer end the match. <b>Stability Armour</b> shields stability from losses while it is high. <b>Strikes cost no stability,</b> and neither do your own nuclear strikes.<br><b>Building orders.</b> Overload destroys a Power Plant after 44 seconds and leaves a 67 second firestorm, with a 267 second fallout zone if you hold Uranium Enrichment. Scorch burns a 600 pixel strip around an Extractor or Factory for 67 seconds and destroys the building. Enemy ground units there move 40% slower, harvesters produce 50% and your buildings there earn 50% IC.<br><b>The measures.</b> Universal Conscription doubles the manpower cap and costs IC income. The Deadman Charge detonates a city when the enemy captures it. The Smog Veil lasts 400 seconds: enemy adaptation stops, the landing forecast blurs and enemy aim worsens, at a cost of 20% IC income and 10 stability cap. The Compliance Field holds Dread at 0 and slows fire rate. The Drowning raises the sea over 267 seconds and floods low ground; it spends 6 warheads. Grey Goo spreads from a canister until a nuclear detonation halts an edge.<br><b>Verdicts.</b> The end screen names what the war made of you, and the report lists every measure enacted, what you became and what you lost.</p>
     <p><b>v4.17.1 — FOCUS</b><br><b>Big guns draw focus.</b> As an Orbital Gun or Long Gun fires, other sound fades, the edges blur and the view zooms in slightly. The camera never moves. Beats are spaced at least 20 seconds apart, and the Options switch Focus beats turns them off. <b>Launch flares.</b> Every missile launch flashes a flickering four-point star that shrinks into the motor glow. <b>Quicker flashes.</b> Muzzle flashes are quick pops. Explosions flash fast and leave rolling smoke. Ship deaths and big-gun hits explode bigger. Big-gun shots stay readable at full zoom-out.</p>
     <p><b>v4.17.0 — PROJECTS</b><br><b>National megaprojects.</b> The Projects tab in the research menu lists undertakings you commission once and feed with sections. Committing costs influence. Each finished project writes a society tag, shifts your stability cap and raises the fleet's Fear.<br><b>Aegis of Earth.</b> Shield Pylons within 600 px of each other form a stretch, and every stretch of two or more raises one planetary dome over its length. The dome holds 1,500 HP per pylon, recharges 4% a second after 5 seconds without a hit, and reboots at 25% once broken. Friendly shots pass through.<br><b>The Long Gun.</b> A railgun buried in contiguous sections. Range is 1,500 pixels plus 120 per section and damage is 900 plus 260 per section. It locks a target for 1.5 seconds, fires every 20 seconds for 40 IC, and its slug pierces a second hull at 60% damage.<br><b>The Orbital Gun.</b> A monumental emplacement, 96 by 130 pixels. It turns 14 degrees a second toward the largest ship in reach of 2,800 pixels, locks for 1.5 seconds and fires one slug every 20 seconds. A Mass Driver Railway within 600 pixels raises its damage and turn rate by half, and a Power Plant within 600 pixels shortens its cooldown to 16 seconds.<br><b>The fleet answers.</b> Dome Breakers fire rounds that pass through domes and strike their HP three times as hard. Penetrators fall on a Long Gun from 20 sections, and at 40 sections the Interdictor anchors above it and shells the barrel. Two Orbital Guns draw Lure Hulks: decoys that look huge to the guns and waste their shots.</p>
@@ -760,6 +762,8 @@
   <div class="row"><label>Focus Beats <span style="opacity:.55;font-size:10px">— Big gun shots briefly blur and darken the edges of the screen and tune down other sound. The camera never moves.</span></label><div class="toggle on" id="tFocusBeats"><div class="knob"></div></div></div>
   <div class="row"><label>Recording mode <span style="opacity:.55;font-size:10px">— off: game only, no HUD, no prompt · on: whole tab with HUD, one browser picker</span></label><div class="toggle" id="tRecTab"><div class="knob"></div></div></div>
   <div style="font-size:10px;color:#7c90ac;margin-top:8px;line-height:1.5">Settings are saved on this device. UI SCALE also enlarges all HUD text. On touch devices, edge scroll is off by default — drag to scroll, pinch to zoom.</div>
+  <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>CONTROLS</b></div>
+  <div class="row"><label>Keyboard <span style="opacity:.55;font-size:10px">— every key can be rebound. A key already in use swaps with the other action</span></label><button class="pill" id="btnControls" onclick="hkOpenControls()">&#9000; REBIND KEYS</button></div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>TUTORIAL &amp; GUIDANCE</b></div>
   <div class="row"><label>Guidance Mode <span style="opacity:.55;font-size:10px">— how much hand-holding, help panels &amp; tips you get, in ANY match</span></label><button class="pill" onclick="closeModal('optsModal');openTutPrompt()">🎓 CHOOSE MODE</button></div>
   <div class="row"><label>★ Readiness Panel <span style="opacity:.55;font-size:10px">— enemy scale, gaps &amp; a checklist during PREP</span></label><div class="toggle" id="tTutReady"><div class="knob"></div></div></div>
@@ -822,13 +826,9 @@
     <b>4.</b> <span class="k">DEF</span> tab: line your cities with turrets and plant a <b>Missile Silo</b> — fire it later via <span class="k">☢ STRIKE</span>.<br>
     <b>5.</b> Watch the <b>T-timer</b> (top right). When the fleet hits, hold every city. Lose them all — or hit 0 stability — and it's over.</p></div>
   <details class="helpsec"><summary>🕹 CONTROLS — DESKTOP &amp; TOUCH</summary><p>
-    <b>Desktop:</b> <span class="k">← → / A D</span> scroll the front · <span class="k">W S / ↑ ↓</span> or <span class="k">Shift+wheel</span> pan the tall sky · <span class="k">wheel</span> zooms toward the cursor (or the <span class="k">+ − ⌂</span> buttons) · <span class="k">click</span> selects · <span class="k">right-click / Esc</span> cancels anything · <span class="k">SPACE</span> pauses · <span class="k">M</span> toggles music · click or drag the <b>minimap</b> to jump the camera.<br>
+    <b>Desktop:</b> <span class="k">wheel</span> zooms toward the cursor (or the <span class="k">+ − ⌂</span> buttons) · <span class="k">click</span> selects · <span class="k">right-click</span> cancels anything · <span class="k">Shift+wheel</span> pans the tall sky · click or drag the <b>minimap</b> to jump the camera.<br>
     <b>Touch:</b> <b>drag</b> to scroll · <b>pinch</b> to zoom · <b>tap</b> to select / place · <b>long-press</b> to cancel · strategic strikes take a first tap to AIM, then a <span class="k">☢ CONFIRM</span> tap to fire — no fat-finger nukes.
-    <b>Keys:</b> <span class="k">1</span> Produce · <span class="k">2</span> Research · <span class="k">3</span> Strike · <span class="k">4</span> Allies · <span class="k">B</span> build mode. Inside a menu the number keys pick a category, then an item (<span class="k">1</span>–<span class="k">9</span>, <span class="k">0</span> is the tenth, <span class="k">Tab</span> pages longer lists). <span class="k">Enter</span> builds, starts research or fires the highlighted choice. Hold <span class="k">Enter</span> or an item key to keep producing. <span class="k">Esc</span> backs out one level.<br>
-    <b>Strike keys:</b> <span class="k">3</span> opens the strike list and a number arms a strike. <span class="k">Enter</span> or <span class="k">F</span> launches it at the cursor, and holding the key fires as fast as the silos reload. <span class="k">F</span> alone repeats your last strike. <span class="k">Shift</span>+number arms every ready silo.<br>
-    <b>More keys:</b> <span class="k">[</span> <span class="k">]</span> game speed · <span class="k">T</span> turn mode · <span class="k">H</span> hides the HUD · <span class="k">V</span> coverage zones · <span class="k">Ctrl+Shift+`</span> dev console.<br>
-    <span class="k">R</span> records a clip to a .webm file (⏺ RECORD in the drawer). The clip saves itself a few seconds after the match ends.<br>
-    <span class="k">F9</span> switches cached unit art on or off.<br>
+    <b>Keys:</b><span id="hkManKeys"></span><br>
     <b>Report:</b> The after-action report includes a performance timeline and worst-moment snapshots. Download it to share.<br>
     <b>Options:</b> Adaptive Effects lowers effects quality when frames run long and restores it when they recover. Turn it off to pin effects at full.<br>
     <span class="tip2">Zoomed in? The camera can reach the whole world — pan speed matches what your eye sees at any zoom.</span></p></details>
@@ -902,14 +902,14 @@
        readiness pill / ghint-in-buildbar). See the HUD-decluttering pass in the changelog for the full map. -->
   <div class="topbar">
     <div class="cell ic" data-tip="Industrial Capacity — production base. Build buildings & units. Power Plants raise the rate."><div class="l has-tip">IND. CAP</div><div class="n" id="hIc">0</div><div class="r" id="icR">+0/s</div></div>
-    <div class="cell mp" data-tip="Manpower — population to crew units & establish new zones. Housing raises it."><div class="l has-tip">MANPOWER</div><div class="n" id="hMp">0</div><div class="r" id="mpR">+0/s</div></div>
+    <div class="cell mp" data-tip="Manpower — population to crew units & establish new zones. Housing raises it."><div class="l has-tip">MANPOWER<span class="mgbadge" id="mgBadge">AUTO</span></div><div class="n" id="hMp">0</div><div class="r" id="mpR">+0/s</div></div>
     <div class="cell inf" data-tip="Influence — caps your army size and buys research. Generated by stability: the higher your stability, the faster it flows. Not spending it ramps income up to 3x over ~75s; any spend snaps it back to 1x."><div class="l has-tip">INFLUENCE</div><div class="n" id="hInf">0</div><div class="r" id="infR">+0/s</div></div>
     <div class="cell stab" data-tip="Stability / Cap — the source of all influence. Climbs slowly toward your cap, raised by Comms Towers, Propaganda Bureaus and Radar. Falls when the fleet destroys what you built. Below 30 the nation goes to Total War: units build faster, cost more and need fewer people. At 0 soldiers begin to desert. Stability never ends the game."><div class="l has-tip">STABILITY</div><div class="n" id="hStab">65 / 65</div></div>
     <div class="cell army" data-tip="Army — your manually produced field army, capped by Manpower. Garrison units are free and do not count against this."><div class="l has-tip">ARMY</div><div class="n" id="hArmy">0/0</div><div class="r" id="armyR">+0/s</div></div>
-    <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers. Key: 1.">PRODUCE</div>
-    <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech. Key: 2.">RESEARCH<i id="resProgBar"></i></div>
-    <div class="hbtn has-tip" id="btnStrike" data-k="3" data-tip="Strategic strike — opens the launch overview, marks your silos, and lets you call a nuclear/orbital strike. Strikes cost stability. Key: 3.">☢ STRIKE</div>
-    <div class="hbtn has-tip" id="btnMeasures" data-k="5" style="display:none" data-tip="Measures — the actions open to you while stability is low. Opens a side panel and the game keeps running. Key: 5.">MEASURES <span id="mCount">0</span></div>
+    <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers.">PRODUCE</div>
+    <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech.">RESEARCH<i id="resProgBar"></i></div>
+    <div class="hbtn has-tip" id="btnStrike" data-k="3" data-tip="Strategic strike — opens the launch overview, marks your silos, and lets you call a nuclear/orbital strike. Strikes cost stability.">☢ STRIKE</div>
+    <div class="hbtn has-tip" id="btnMeasures" data-k="5" style="display:none" data-tip="Measures — the actions open to you while stability is low. Opens a side panel and the game keeps running.">MEASURES <span id="mCount">0</span></div>
     <div class="hbtn has-tip" id="btnPause" data-tip="Pause / resume. Key: Space." onclick="togglePause()">❚❚</div>
     <span id="speedBtns" style="display:contents"><div class="hbtn has-tip" id="btnSpeed" data-spd="1" data-tip="Game speed — click to cycle. Keys: [ and ].">1x</div></span>
     <span id="stepBtns" style="display:none"><div class="hbtn step" data-step="1">+1s</div><div class="hbtn step" data-step="3">+3s</div><div class="hbtn step" data-step="5">+5s</div><div class="hbtn step" data-step="10">+10s</div></span>
@@ -926,20 +926,20 @@
     <div class="cell res" data-tip="Tech Era — research is bought with influence in the Research tree. Advancing to Fusion or Space Age unlocks higher tiers."><div class="l has-tip">TECH ERA</div><div class="n" id="hRes">I</div><div class="r" id="resR">INFO AGE</div></div>
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
   </div>
-  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with arrows / screen edges; pan the TALL sky with W/S, ↑/↓ or Shift+wheel; ZOOM with the mouse wheel or the +/− buttons. SPACE = pause.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
+  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with the arrow keys or the screen edges; pan the TALL sky with ↑/↓ or Shift+wheel; ZOOM with the mouse wheel, the +/− buttons or the = and - keys. Pick a building with its letter key. F1 lists every key.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
   <div id="zoomctl"><button onclick="zoomBtn(1.25)" title="Zoom in">+</button><button onclick="zoomBtn(0.8)" title="Zoom out">−</button><button onclick="zoomReset()" title="Reset zoom" style="font-size:9px">⌂</button></div>
   <!-- DRAWER — every "open when you want it" control lives here now, behind ONE right-edge tab. -->
   <div id="fxChip" class="has-tip" data-tip="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." title="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." style="display:none;position:fixed;right:8px;bottom:6px;z-index:40;font:10px/1 monospace;letter-spacing:1px;color:#9fb6d4;background:rgba(8,14,26,.6);border:1px solid var(--line);border-radius:4px;padding:3px 6px;opacity:.8;cursor:help"></div>
   <div id="drawerTab" title="Menu">▤</div>
-  <div id="hudEye" title="Show HUD (or press H)" onclick="toggleHudHidden()">👁</div>
+  <div id="hudEye" title="Show HUD" onclick="toggleHudHidden()">👁</div>
   <div id="hudDrawer">
     <div class="dwsec">
       <div class="dwh">VIEW &amp; AUDIO</div>
-      <div class="hbtn on has-tip" id="btnMus" data-tip="Toggle the soundtrack (or press M).">♫ MUSIC</div>
+      <div class="hbtn on has-tip" id="btnMus" data-tip="Toggle the soundtrack.">♫ MUSIC</div>
       <div class="hbtn has-tip" id="btnPlaylist" data-tip="Playlist — paste YouTube links into your peacetime / combat soundtrack.">≣ PLAYLIST</div>
-      <div class="hbtn has-tip" id="btnZones" data-tip="Show coverage zones — radar range, fire-rate & repair auras (key: V)." onclick="toggleZones()">◎ COVERAGE ZONES</div>
-      <div class="hbtn has-tip" id="btnHideHud" data-tip="Hide the whole HUD for a clean screenshot (or press H)." onclick="toggleHudHidden()">🖥 HIDE HUD</div>
-      <div class="hbtn has-tip" id="btnRecord" data-tip="Record a clip to a .webm file. R starts and stops. The clip saves itself a few seconds after the match ends. Game-only mode skips the HUD and never prompts; whole-tab mode shows one browser picker and the red dot is visible in the clip (R stops without touching it)." onclick="recToggle()">⏺ RECORD</div>
+      <div class="hbtn has-tip" id="btnZones" data-tip="Show coverage zones — radar range, fire-rate & repair auras." onclick="toggleZones()">◎ COVERAGE ZONES</div>
+      <div class="hbtn has-tip" id="btnHideHud" data-tip="Hide the whole HUD for a clean screenshot." onclick="toggleHudHidden()">🖥 HIDE HUD</div>
+      <div class="hbtn has-tip" id="btnRecord" data-tip="Record a clip to a .webm file. The clip saves itself a few seconds after the match ends. Game-only mode skips the HUD and never prompts; whole-tab mode shows one browser picker and the red dot is visible in the clip." onclick="recToggle()">⏺ RECORD</div>
     </div>
     <div class="dwsec">
       <div class="dwh">HELP</div>
@@ -955,7 +955,7 @@
       <div class="hbtn has-tip" id="btnAllies" data-tip="Hire allies — spend influence (+ IC & manpower) once to call in a Carrier Strike Group, Armored Battalion or Air Wing, off your own army cap at 70% quality. Full roster lands at every held city, then a shared clump arrives every ~45s. Permanently lowers your influence cap by what you paid.">⚑ ALLIES</div>
     </div>
   </div>
-  <div class="produce" id="produce"><div class="pt" id="pt">PRODUCTION</div><div class="ptabs" id="ptabs"></div><div class="pbody"><div class="pgrid" id="pgrid"></div><div class="pdetail" id="pdetail"></div></div></div>
+  <div class="produce" id="produce"><div class="pt" id="pt">PRODUCTION</div><div class="ptabs" id="ptabs"></div><div class="mgrow" id="mgrow"></div><div class="pbody"><div class="pgrid" id="pgrid"></div><div class="pdetail" id="pdetail"></div></div></div>
   <div class="info" id="info"></div>
   <button class="back" id="backBtn">❚❚ MENU</button>
 </div>
@@ -4571,6 +4571,8 @@ const UNIT_FAM = {
   shock: ['bio'], clone: ['bio', 'clone'], superhuman: ['bio'], psitrooper: ['bio'], cyborg: ['mech', 'bio'], shifter: ['bio', 'mech'],
 };
 for (const k in UNIT_FAM) if (UNIT_DEFS[k]) for (const f of UNIT_FAM[k]) UNIT_DEFS[k][f] = true;
+/* v4.19 OG2 - the Orbital Gun as a monument you fund. Every number lives here. */
+const OG2 = { TOTAL: 30000, DOWN: 3000, RATES: [100, 250, 500], RATE0: 250, MIN_BUILD: 180, HP: 40000, ARMOR: 30, SHOT: 600, SHIELD_IC: 12000, SHIELD_MIN: 60, SHIELD_HP: 20000, SHIELD_R: 240, SH_REGEN: .02, SH_QUIET: 5, SH_REBOOT: .25, SH_DOWN: 10, PIERCE: .5, PIERCE_R: 60, PIERCE_LEN: 1200 };
 const BUILD_DEFS = {
   // ECON
   powerplant:{ name: 'Power Plant', cat: 'ECON', ic: 120, mp: 55, build: 8, hp: 240, w: 19, h: 15, econ: { ic: 7 }, ds: '+7 Industrial Capacity / sec. Needs a workforce.' },
@@ -4612,7 +4614,7 @@ const BUILD_DEFS = {
   shieldgen:{ name: 'Shield Generator', cat: 'DEF', ic: 320, mp: 90, build: 14, hp: 300, armor: 10, w: 18, h: 18, shieldR: 130, shieldHp: 900, upkeep: 2, req: 'shieldtech', ds: 'Projects a shield dome over whatever is beside it — rods, missiles & bombs splash against it until battered down, then it recharges. (req Deflector Shields)' },
   aegispylon:{ name: 'Aegis Pylon', cat: 'DEF', ic: 260, mp: 40, build: 10, hp: 400, armor: 10, w: 12, h: 34, upkeep: 5, projReq: 'aegis', ds: 'A tall shield pylon. Pylons no more than 600 px apart form a stretch, and every stretch of 2 or more raises one dome over its full length, reaching up through the stratosphere. The dome holds 1,500 HP per pylon in the stretch and recharges 4% a second after 5 seconds without a hit. If it breaks it returns at 25%.' },
   particlecannon:{ name: 'Particle Cannon', cat: 'DEF', ic: 440, mp: 80, build: 16, hp: 380, armor: 12, w: 22, h: 16, weapon: 'particle', range: 1600, dmg: 130, rate: 4.5, ceil: 0, manual: true, heavy: true, req: 'particlebeam', ds: 'Single-shot hypervelocity particle bolt, near-instant, punches through anything at any altitude. (req Particle Beams)' },
-  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 2400, mp: 300, build: 60, hp: 6000, armor: 20, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'Colossal surface railgun. It turns slowly to track the largest ship in reach and fires one hypervelocity slug every 20 seconds. Kills most heavy hulls in a single shot. Reaches every altitude to 2,800 pixels.' },
+  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: OG2.DOWN, fund: OG2.TOTAL, mp: 300, build: 60, hp: OG2.HP, armor: OG2.ARMOR, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'A monumental railgun that one-shots capital ships. Costs 30,000 IC: 3,000 down, the rest drawn while it builds. Each shot costs 600 IC. Turns slowly and prefers the biggest target in reach.' },
   // INFRASTRUCTURE (underground)
   railhub:  { name: 'Rail Hub', cat: 'INFRA', ic: 220, mp: 60, build: 12, hp: 280, w: 20, h: 12, rail: true, ds: 'Underground rail node, auto-buried. Build two or more — idle troops dive into the tunnels and redeploy at rail speed to the hub nearest the fighting. Infantry within 250 px shelter inside during orbital barrages and come out 4 seconds after the all-clear.' },
   curtain:  { name: 'Curtain Wall', cat: 'INFRA', ic: 25, mp: 2, build: 2, hp: 600, armor: 8, w: 10, h: 12, curtain: true, upkeep: .5 / 60, ds: 'A cheap wall segment with 600 HP. Enemy ground units cannot pass until it is broken. Costs 0.5 IC per minute each. Eight or more walls draw out Rampart Breakers, which hit walls four times as hard.' },
@@ -5224,6 +5226,7 @@ function placeBuilding(key, wx) {
   markEver('bld', key);
   let px = wx; if (!ug) { if (d.needWater) { const w = findWater(wx); px = w; } if (d.onNode) { const n = nodeNear(wx); px = n.x; } }
   const ct = nearCity(px);
+  if (d.fund) { ogPlaceFunded(key, px, ug, ugLvl); return; }   /* v4.19 OG2 - a funded monument rises as a real building, paid for while it builds */
   G.sites.push({ key, d, x: px, total: d.build, prog: 0, from: ct ? ct.x : px, ug, ugLvl });   // IC-funded; a work crew animates in
 }
 const TERRAIN_MODES = ['', 'RAISE', 'LEVEL', 'SINK'];   // 0 off · 1 raise land · 2 flatten to a buildable plateau · 3 sink toward water
@@ -8452,12 +8455,13 @@ registerInvestment('aurora', { label: 'Aurora Ship', short: 'An Aurora ship proj
   alive: () => fearLive('aurora'), grant() { fearSpawn('aurora', wallSpawnX(u => u.d.domain === 'ground' || u.d.domain === 'air')); } });
 registerInvestment('domebreaker', { label: 'Dome Breaker', short: 'A Dome Breaker takes station over your Aegis. Its rounds pass through the domes and hit their HP three times as hard.', axis: 'proj:aegis', minBand: 2, cap: 1, need: .6,
   alive: () => fearLive('domebreaker'), grant() { const x = aegisBestX(); fearSpawn('domebreaker', fearClamp(x != null ? x + (Math.random() < .5 ? -1 : 1) * 700 : fearRandX(), 160, WORLD_W - 160)); } });
-let _agTex = null;
+let _agTex = null; const _ogDR = [];
+function ogDomeRecs() { _ogDR.length = 0; if (!G || !G.buildings) return _ogDR; for (const b of G.buildings) { if (b.key !== 'siegegun' || !b.ogShield || b.done === false || b.hp <= 0) continue; const R = OG2.SHIELD_R, gy = groundY(b.x), r = b._ogDome || (b._ogDome = { x: b.x, x0: b.x - R, x1: b.x + R, a: R, H: R, gy: gy, max: b.shieldMax, shieldHp: 0, down: false, shieldHits: [] }); r.gy = gy; r.max = b.shieldMax; r.shieldHp = b.shieldHp; r.down = !!b.shDown; r.shieldHits = b.shieldHits || []; _ogDR.push(r); } return _ogDR; }
 function drawAegisDomes(PX) {   /* v4.17 AE: the sky itself armoured. A baked band stamped over each stretch, clipped to the dome, slow wavering lines and a rim. No gradients per frame, no shadowBlur. */
-  const A = G._aegis; if (!A || !A.str.length) return;
+  const A = G._aegis, OGR = ogDomeRecs(); if ((!A || !A.str.length) && !OGR.length) return;
   if (!_agTex) { _agTex = document.createElement('canvas'); _agTex.width = 4; _agTex.height = 128; const g = _agTex.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(120,255,210,.10)'); gr.addColorStop(.5, 'rgba(110,230,255,.16)'); gr.addColorStop(.85, 'rgba(120,255,200,.30)'); gr.addColorStop(1, 'rgba(150,255,220,.48)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); }
   const calm = reducedMotion || (typeof photoMode !== 'undefined' && photoMode), ph = calm ? 0 : animClock * .0003;
-  for (const r of A.str) {
+  for (let pass = 0; pass < 2; pass++) for (const r of (pass ? OGR : (A ? A.str : []))) {   /* pass 1 = shielded Orbital Guns, drawn with the same dome look */
     const px = sx(r.x), pa = r.a; if (px + pa < -PX || px - pa > W + PX) continue;
     c.save();
     if (r.down) { c.globalAlpha = .12; c.strokeStyle = '#8affd8'; c.lineWidth = 1.2; c.setLineDash([10, 18]); c.beginPath(); c.ellipse(px, r.gy, pa, r.H, 0, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); continue; }
@@ -8969,7 +8973,7 @@ function updateGameInner(dt) {
   if (G.dystopia) capPenalty += 20;   // a dystopian society is FRAGILE, not a bottomless pit — it lowers the ceiling stability can climb to rather than bleeding banked stability toward zero with no counterplay
   if (G.evt && G.evt.capPenalty) capPenalty += G.evt.capPenalty;   // running total of SUPER EVENT choices that cost stability CAP (see EVENTS' effect fns) — same "lower ceiling, not a bleed" treatment as everything else here
   G.icR = icR; G.mpR = mpR; G.resR = resR;
-  G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(mpCap(), G.mp + mpR * dt); G.res += resR * dt;
+  G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(mpCap(), G.mp + mpR * dt); G.res += resR * dt; if (G.mg && G.mg.on) mgTick(dt);   /* AUTO MANPOWER governor */
   if (G.stats) { if (icR > 0) G.stats.earnedIC += icR * dt; if (mpR > 0) G.stats.earnedMP += mpR * dt; G.stats.peakIC = Math.max(G.stats.peakIC, G.ic); G.stats.peakMP = Math.max(G.stats.peakMP, G.mp); }   // AFTER-ACTION — cumulative gross income + peak banked totals (read only, no gameplay effect)
   G.superN = 0; for (const u of G.units) if (u.key === 'superhuman') G.superN++;   // Superhuman Cadres carry a standing upkeep — near-immortal flying laser demigods have lasting societal & political implications
   G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen() + (G.projCap || 0) - gaCapPen()));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
@@ -9131,7 +9135,7 @@ function updateGameInner(dt) {
   // CITY AUTO-RECRUIT — surviving, un-besieged cities muster a modest manpower trickle (and the odd free
   // militia). Folded into income here, AFTER the garrison ledger is known, so the militia respects the budget.
   const cityMpR = cityRecruit(dt);
-  G.cityMpR = cityMpR; G.mpR += cityMpR; G.mp = Math.min(900, G.mp + cityMpR * dt);
+  G.cityMpR = cityMpR; G.mpR += cityMpR; G.mp = Math.min(mpCap(), G.mp + cityMpR * dt);
   // production buildings — Total War speeds the queue (see twT)
   { const twK = 1 / (1 - DE.TW_BUILD * twT()); for (const b of G.buildings) { if (b.done === false || b.captured || !b.queue.length) continue; const q = b.queue[0]; q.t -= dt * twK; if (q.t <= 0) { spawnUnit(q.key, b.x + (Math.random() - .5) * 20); b.queue.shift(); } } }   // SWARMS (v3.103): passing no explicit n here is deliberate — queueUnit already inflates the QUEUE-ENTRY COUNT for droneBatch (unchanged, so IC/MP cost per body is untouched), and each completed entry's default n=cfg.n=3 bodies MERGES into a nearby swarm (spawnSquad's cfg.swarm branch) instead of spawning a fresh unit — an Assembly Line's droneBatch ends up growing ONE big swarm faster, exactly as its own flavor text always claimed, with zero economy change
   // construction sites — IC-funded, auto-build (no constructors); a work crew kicks up dust.
@@ -9276,17 +9280,17 @@ G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = i
 }
 function updateCamera(dt) {   // runs every frame (even while paused) so scrolling always works
   const cz = cam.z || 1;   // pan in SCREEN-space speed — while zoomed in, world-space panning slows down to match what the eye sees
-  let pan = 0; if (keys['arrowleft'] || keys['a']) pan -= 1; if (keys['arrowright'] || keys['d']) pan += 1;
+  let pan = 0; if (HK.pan('L')) pan -= 1; if (HK.pan('R')) pan += 1;
   if (edgeScroll && mouse.active) { if (mouse.x < 24) pan -= 1; if (mouse.x > W - 24) pan += 1; }
   if (pan) cam.x = clampCam(cam.x + pan * 900 * dt / cz);
   // VERTICAL scroll — the sky is taller than the screen. Manual control (W/S, ↑/↓, top/bottom edges) takes over for a few
   // seconds, then the camera eases back to auto-framing the action's altitude.
-  let vpan = 0; if (keys['arrowup'] || keys['w']) vpan -= 1; if (keys['arrowdown'] || keys['s']) vpan += 1;
+  let vpan = 0; if (HK.pan('U')) vpan -= 1; if (HK.pan('D')) vpan += 1;
   if (edgeScroll && mouse.active) { if (mouse.y < 24) vpan -= 1; if (mouse.y > H - 24) vpan += 1; }
   if (cam.manualT > 0) cam.manualT -= dt;
   if (vpan) { cam.y = clampCamY(cam.y + vpan * 850 * dt / cz); cam.manualT = 3.5; }
   // AUTO-FOLLOW DISABLED — the designer wants the view to stay put and never move on its own; only manual
-  // pan (arrows/WASD/edge-scroll/drag) and zoom move the camera now. autoCamY() is kept below (still callable)
+  // pan (arrows/edge-scroll/drag) and zoom move the camera now. autoCamY() is kept below (still callable)
   // but is no longer invoked here, so nothing pulls cam.y toward the action.
 }
 // where the vertical camera wants to sit: framing the ground by default, rising to show high-altitude threats only when the
@@ -11362,7 +11366,7 @@ function ogPick(b, py, rng) {   /* the largest ship in reach: size first (big = 
 }
 function ogGlow(b) { if (!b || b.ogAng == null || !b._ogT) return 0; return Math.max(0, Math.min(1, b.ogOn / OG.CHARGE, 1 - b.ogCd / OG.CHARGE)); }
 function ogTick(b, dt) {
-  const gy = bldBaseY(b), py = gy - OG.PIV;
+  const gy = bldBaseY(b), py = gy - OG.PIV; ogShieldTick(b, dt);
   if (b.ogAng == null) { b.ogAng = OG.REST; b.ogOn = 0; b.ogCd = 0; b._ogPickT = 0; b._ogRT = 0; }
   ogAux(b); if ((b._ogRT -= dt) <= 0) { b._ogRT = .25; b._ogRb = radarBoost(b.x); b._ogRf = empMul(b.x, 'bld') * auraAt(b.x, 'rof'); }   /* range and fire-rate auras are re-read four times a second */
   if (b._ogHit) { const h = b._ogHit; h.w -= dt; if (h.w <= 0) { b._ogHit = null; ogImpact(b, h); } }
@@ -11377,11 +11381,13 @@ function ogTick(b, dt) {
   const sp = OG.SLEW * (b._ogMd ? OG.MD_MUL : 1) * (emp ? .5 : 1) * dt, d = a - b.ogAng;
   if (Math.abs(d) <= sp) b.ogAng = a; else b.ogAng += (d > 0 ? sp : -sp);
   b.ogOn = Math.abs(a - b.ogAng) < OG.TOL ? b.ogOn + dt : 0;
-  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) ogFire(b, t, gy, py);
+  b._ogNeed = false;
+  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) { if (G.ic >= OG2.SHOT) ogFire(b, t, gy, py); else b._ogNeed = true; }   /* v4.19 OG2 - no IC, no shot: the gun keeps tracking and waits */
 }
 function ogFire(b, t, gy, py) {
   const ang = b.ogAng, mx = b.x + Math.cos(ang) * OG.L, my = py + Math.sin(ang) * OG.L, tNow = G.diff * (1 + (G.invTime || 0) / 70);
   const dmg = OG.DMG * tNow * (1 + G.mult.dmg) * (b._ogMd ? OG.MD_MUL : 1), dist = Math.hypot(t.x - mx, t.y - my);
+  G.ic -= OG2.SHOT; if (G.stats) { G.stats.spentIC += OG2.SHOT; G.stats.ogIC = (G.stats.ogIC || 0) + OG2.SHOT; }   /* v4.19 OG2 - paid at the moment of firing */
   b.ogCd = OG.CD * (b._ogGr ? OG.GRID_CUT : 1); b.ogOn = 0; b.ogKick = G.time; b.ogShots = (b.ogShots || 0) + 1;
   fsFire('siegegun', mx, my);
   fxBeatFire(mx, my, t.x, t.y);   /* v4.18 FX */
@@ -11399,8 +11405,87 @@ function ogImpact(b, h) {
   fxBeatImpact(h.x, h.y, 1);   /* v4.18 FX */
   const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
   t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
-  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); }
+  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); } else ogPierce(b, h, t);
   G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
+}
+/* ----- v4.19 OG2 funded construction, shield add-on, over-penetration ----- */
+function ogRate() { return G.ogRate || OG2.RATE0; }
+function ogPaidTotal(b) { return (b.fund ? b.fund.paid : 0) + (b.shFund ? b.shFund.paid : 0); }
+function ogRefund(b) { return Math.round(b.done === false ? (b.fund ? b.fund.paid : 0) * .5 : ogPaidTotal(b) * .4); }
+function ogPlaceFunded(key, px, ug, ugLvl) {
+  const b = mkBuilding(key, px); b.done = false; b.ug = ug; b.ugLvl = ugLvl || (ug ? 1 : 0); if (b.ug) b.y = groundY(b.x) + UG_DEPTH * b.ugLvl;
+  b.fund = { paid: b.d.ic, total: b.d.fund, t: 0, rate: ogRate(), base: b.d.ic }; G.buildings.push(b); recalcBuildings();
+  if (mode === 'game') { try { buildProdMenu(); buildBuildBar(); } catch (e) {} }
+  toast('ORBITAL GUN FOUNDATION LAID');
+}
+function ogFundStep(f, total, minT, dt, rate) {   /* the research draw-down pattern: up to rate IC/s, never more than the bank holds, never faster than the floor allows */
+  f.t += dt; const pace = f.t >= minT ? total : f.base + (total - f.base) * (f.t / minT), room = Math.min(total - f.paid, pace - f.paid, rate * dt, Math.max(0, G.ic));
+  if (room > 0) { f.paid += room; G.ic -= room; if (G.stats) G.stats.spentIC += room; }
+  return f.paid >= total - 1e-6;
+}
+function ogFundTick(dt) {
+  if (G.crisis) return;
+  for (const b of G.buildings) {
+    if (b.key !== 'siegegun' || b.captured || b.hp <= 0 || !b.fund) continue;
+    if (b.done === false) {
+      if (ogFundStep(b.fund, b.fund.total, OG2.MIN_BUILD, dt, b.fund.rate)) { b.done = true; b.fund.paid = b.fund.total; if (G.stats) G.stats.built.siegegun = (G.stats.built.siegegun || 0) + 1; recalcBuildings(); toast('ORBITAL GUN COMPLETE'); SFX.build(); if (mode === 'game') { try { buildProdMenu(); buildBuildBar(); } catch (e) {} } }
+    } else if (b.shFund && !b.ogShield) {
+      if (ogFundStep(b.shFund, OG2.SHIELD_IC, OG2.SHIELD_MIN, dt, b.fund.rate)) { b.ogShield = true; b.shieldHp = b.shieldMax = OG2.SHIELD_HP; b.shDown = false; b.shLast = -1e9; b.shPrev = b.shieldHp; b.shieldHits = []; b.shFund.paid = OG2.SHIELD_IC; toast('ORBITAL GUN SHIELD ONLINE'); }
+    }
+  }
+}
+function ogShieldTick(b, dt) {
+  if (!b.ogShield) return; const now = G.time;
+  if (b.shieldHp < b.shPrev - .01) b.shLast = now;
+  if (b.shieldHp <= 0 && !b.shDown) { b.shieldHp = 0; b.shDown = true; b.shDownT = now; }
+  if (b.shDown) { if (now - b.shDownT >= OG2.SH_DOWN) { b.shDown = false; b.shieldHp = OG2.SH_REBOOT * b.shieldMax; b.shLast = now; } }
+  else if (now - b.shLast >= OG2.SH_QUIET && b.shieldHp < b.shieldMax) b.shieldHp = Math.min(b.shieldMax, b.shieldHp + OG2.SH_REGEN * b.shieldMax * dt);
+  b.shPrev = b.shieldHp;
+  if (b.shDown) b.shieldHp = 0;
+  const h = b.shieldHits; if (h && h.length) { for (const q of h) q.t += dt; if (h.some(q => q.t >= .5)) b.shieldHits = h.filter(q => q.t < .5); if (b.shieldHits.length > 4) b.shieldHits.length = 4; }
+}
+function ogAct(act, arg) {
+  const b = G.sel; if (!b || b.key !== 'siegegun') return;
+  if (act === 'ogRate') { const r = +arg; if (OG2.RATES.indexOf(r) < 0) return; G.ogRate = r; if (b.fund) b.fund.rate = r; toast('ORBITAL GUN FUNDING: ' + r + ' IC/s'); }
+  else if (act === 'ogShield') { if (b.done === false || b.ogShield || b.shFund || !G.unlocked.shieldtech) return; b.shFund = { paid: 0, total: OG2.SHIELD_IC, t: 0, base: 0 }; toast('SHIELD CONSTRUCTION STARTED'); }
+  refreshSel();
+}
+function ogPanelHtml(b) {
+  let h = ''; const f = b.fund; if (!f) return h;
+  const btn = (r) => `<button class="pill" data-act="ogRate" data-arg="${r}" style="flex:1;font-size:10px;${f.rate === r ? 'background:#143a24;border-color:#5dff8d;color:#bfffd8' : ''}">${r}</button>`;
+  h += `<div class="st"><span>Funding rate (IC/s)</span></div><div style="display:flex;gap:3px;margin:3px 0">${OG2.RATES.map(btn).join('')}</div>`;
+  if (b.done === false) h += `<div class="st"><span>Construction</span><b style="color:#caa030">${Math.floor(f.paid / f.total * 100)}% · ${Math.round(f.paid / 1000)}k / ${f.total / 1000}k</b></div>`;
+  else if (b.ogShield) h += `<div class="st"><span>Shield</span><b style="color:${b.shDown ? '#ff8a8a' : '#5affb0'}">${b.shDown ? 'REBOOTING' : Math.round(b.shieldHp / b.shieldMax * 100) + '%'}</b></div>`;
+  else if (b.shFund) h += `<div class="st"><span>Shield</span><b style="color:#caa030">${Math.floor(b.shFund.paid / OG2.SHIELD_IC * 100)}% · ${Math.round(b.shFund.paid / 1000)}k / ${OG2.SHIELD_IC / 1000}k</b></div>`;
+  else if (G.unlocked.shieldtech) h += `<button class="pill" data-act="ogShield" title="A dome of ${OG2.SHIELD_HP} HP over the gun. Funded over at least ${OG2.SHIELD_MIN} seconds." style="margin-top:4px;width:100%;font-size:10px">BUILD SHIELD: ${OG2.SHIELD_IC} IC</button>`;
+  if (b.done !== false) h += `<div class="st"><span>Shot cost</span><b>${OG2.SHOT} IC</b></div>`;
+  return h;
+}
+function ogPierce(b, h, t) {   /* a kill sends the slug on: the next hull within PIERCE_R of the line, up to PIERCE_LEN past the target, takes half */
+  const dx = t.x - h.mx, dy = t.y - h.my, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; let best = null, bd = 1e18;
+  for (const e of G.enemies) {
+    if (e === t || e.hp <= 0 || e.reentry || e.pod || e.sub || e.carried) continue;
+    const rx = e.x - t.x, ry = e.y - t.y, al = rx * ux + ry * uy; if (al <= 0 || al > OG2.PIERCE_LEN) continue;
+    if (Math.abs(rx * uy - ry * ux) > OG2.PIERCE_R) continue; if (al < bd) { bd = al; best = e; }
+  }
+  if (!best) return; const dm = h.dmg * OG2.PIERCE, hp0 = best.hp;
+  best.killBy = 'rail'; best.killX = h.mx; best.killY = h.my; kfStamp(best, 'rail', h.mx, h.my); dealDamage(best, dm, 'kinetic', 'direct');
+  b._ogPierce = { e: best, dmg: dm, dealt: hp0 - best.hp }; boom(best.x, best.y, 14); spark(best.x, best.y, 6); G.parts.push({ k: 'ring', x: best.x, y: best.y, r: 6, max: 70 + (best.s || 6) * 5, life: .35 });
+}
+function ogDrawRising(c, b) {   /* the monument rising: scaffold, then the base climbing its frame, then the barrel */
+  const K = ogBake(), f = Math.max(0, Math.min(1, b.fund.paid / b.fund.total)), bu = Math.min(1, f / .5), ba = Math.max(0, Math.min(1, (f - .5) / .4));
+  const H = 130, W = 96, hh = Math.max(24, H * Math.min(1, .35 + f * 1.4));
+  c.save(); c.globalAlpha = .75; c.strokeStyle = '#caa030'; c.lineWidth = 1.2; c.strokeRect(-W / 2, -hh, W, hh); c.beginPath();
+  for (let i = 0; i <= 4; i++) { const y = -hh * i / 4; c.moveTo(-W / 2, y); c.lineTo(W / 2, y); if (i < 4) { c.moveTo(-W / 2, y); c.lineTo(W / 2, y - hh / 4); c.moveTo(W / 2, y); c.lineTo(-W / 2, y - hh / 4); } } c.stroke(); c.restore();
+  if (bu > 0) { c.save(); c.beginPath(); c.rect(-80, -92 * bu, 160, 92 * bu + 2); c.clip(); c.drawImage(K.base, -75, -92); c.restore(); }
+  if (ba > 0) { c.save(); c.globalAlpha = ba; c.translate(0, -OG.PIV); c.rotate(OG.REST); c.drawImage(K.barrel, -56, -40); c.restore(); c.save(); c.globalAlpha = ba; c.drawImage(K.hub, -26, -OG.PIV - 26); c.restore(); }
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(-W / 2, -H - 16, W, 5); c.fillStyle = '#caa030'; c.fillRect(-W / 2, -H - 16, W * f, 5);
+  c.fillStyle = '#ffe9a8'; c.font = 'bold 9px Consolas'; c.textAlign = 'center'; c.fillText(Math.floor(f * 100) + '% FUNDED · ' + b.fund.rate + ' IC/s', 0, -H - 20); c.textAlign = 'left';
+}
+function ogDrawExtras(c, b) {   /* the dome over a shielded gun, and the small tag when the bank cannot cover a shot */
+  const photo = typeof photoMode !== 'undefined' && photoMode;
+  if (b.ogShield && b.shDown) { c.save(); c.globalAlpha = .3; c.strokeStyle = '#ff8a8a'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); c.arc(0, 0, OG2.SHIELD_R, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); }
+  if (b._ogNeed && G.sel === b) { c.save(); c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillStyle = '#ff9a6a'; c.fillText('NEEDS ' + OG2.SHOT + ' IC', 0, -154); c.restore(); }
 }
 function ogBake() {
   if (OG._k) return OG._k;
@@ -11449,6 +11534,7 @@ function ogBake() {
   return (OG._k = { base: B, barrel: R, glow: Gk, hub: Hk, mg: Mk });
 }
 function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the live gun, the build ghost and the construction site */
+  if (b && b.done === false && b.fund) { ogDrawRising(c, b); return; }
   const K = ogBake(), ang = b && b.ogAng != null ? b.ogAng : OG.REST, lvl = b ? ogGlow(b) : 0;
   c.drawImage(K.base, -75, -92);
   let kick = 0; if (b && b.ogKick != null) { const u = (G.time - b.ogKick) / .9; if (u >= 0 && u < 1) kick = 18 * (1 - u) * (1 - u); }
@@ -11457,6 +11543,7 @@ function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the l
   if (lvl > .01) { c.globalCompositeOperation = GCO_ADD; c.globalAlpha = Math.min(1, lvl * PHA); c.drawImage(K.glow, -56 - kick, -40); const ms = 40 + 70 * lvl; c.globalAlpha = Math.min(1, lvl * .9 * PHA); c.drawImage(K.mg, OG.L + 4 - kick - ms / 2, -ms / 2, ms, ms); }
   c.restore();
   c.drawImage(K.hub, -26, -OG.PIV - 26);
+  if (b) ogDrawExtras(c, b);
   if (b && lvl > .05 && b._ogT && b._ogT.hp > 0) { const t = b._ogT; c.save(); c.globalAlpha = .3 * lvl * PHA; c.strokeStyle = '#ff7a5a'; c.lineWidth = 1; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(Math.cos(ang) * OG.L, -OG.PIV + Math.sin(ang) * OG.L); c.lineTo(t.x - b.x, t.y - bldBaseY(b)); c.stroke(); c.setLineDash([]); c.restore(); }
 }
 function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to target in about a tenth of a second, the line and a thin afterimage fade out */
@@ -11475,6 +11562,7 @@ registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys
 function updBuildings(dt) {
   updCivil(dt);
   longGunTick(dt);
+  ogFundTick(dt);   /* v4.19 OG2 - funded construction and the shield add-on */
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -11537,7 +11625,7 @@ const DEMOLISH_STAB_COST = 10;   // tunable — demolition must sting (a real de
 function demolishSelected() {   // DEMOLITION — undo an overbuild without waiting for the enemy to do it for you. Reclaims a slice of the IC spent, but costs STABILITY — tearing down what you built rattles the public.
   if (!G || !G.sel || !G.buildings) return;
   const b = G.sel; const idx = G.buildings.indexOf(b); if (idx < 0) return;   // only a real, placed building (not a city/unit) can be selected here
-  const refund = Math.round((b.d.ic || 0) * .4);
+  const refund = b.fund ? ogRefund(b) : Math.round((b.d.ic || 0) * .4);
   G.ic = Math.min(1e9, G.ic + refund);
   G.stab = Math.max(0, G.stab - DEMOLISH_STAB_COST);
   G.buildings.splice(idx, 1); b._gone = true;   /* v4.5 P — membership flag, replaces per-tick G.buildings.indexOf scans */
@@ -11547,7 +11635,7 @@ function demolishSelected() {   // DEMOLITION — undo an overbuild without wait
 }
 function toggleZones() { if (!G) return; G.showZones = !G.showZones; toast(G.showZones ? '◎ COVERAGE ZONES ON — radar / buff / repair radii' : 'coverage zones off'); }
 function togglePause() { if (!G || mode !== 'game' || G.over) return; if (G.turnMode || G._eventOpen) return; G.paused = !G.paused; }   // the SPACE-bar pause, but a tappable button so phones can pause/resume too (TURN MODE forces & holds the pause — see toggleTurnMode)
-function toggleHudHidden() { if (!G) return; G.hideHUD = !G.hideHUD; document.body.classList.toggle('hud-hidden', G.hideHUD); if (G.hideHUD && typeof setDrawerOpen === 'function') setDrawerOpen(false); if (!G.hideHUD && (cam.z || 1) < 0.83) { cam.z = 0.83; cam.x = clampCam(cam.x); cam.y = clampCamY(cam.y); }   /* HUD-LESS FULL-MAP VIEW (v4.0 D2) — coming back from a full-map zoom snaps straight back to the normal 0.83 floor (zoomMin() now forbids it) rather than leaving the camera stuck past-limit or animating a tween; re-clamp x/y too since a wider zoom-out could have parked them past the normal-zoom bounds */ if (typeof toast === 'function') toast(G.hideHUD ? '🖥 HUD hidden — tap 👁 or press H to show' : '🖥 HUD shown'); }   // screenshot/cinematic mode — shared by the H key and the drawer's 🖥 HIDE HUD button
+function toggleHudHidden() { if (!G) return; G.hideHUD = !G.hideHUD; document.body.classList.toggle('hud-hidden', G.hideHUD); if (G.hideHUD && typeof setDrawerOpen === 'function') setDrawerOpen(false); if (!G.hideHUD && (cam.z || 1) < 0.83) { cam.z = 0.83; cam.x = clampCam(cam.x); cam.y = clampCamY(cam.y); }   /* HUD-LESS FULL-MAP VIEW (v4.0 D2) — coming back from a full-map zoom snaps straight back to the normal 0.83 floor (zoomMin() now forbids it) rather than leaving the camera stuck past-limit or animating a tween; re-clamp x/y too since a wider zoom-out could have parked them past the normal-zoom bounds */ if (typeof toast === 'function') toast(G.hideHUD ? '🖥 HUD hidden — tap 👁 or press ' + HK.lab('hudHide') + ' to show' : '🖥 HUD shown'); }   // screenshot/cinematic mode — shared by the H key and the drawer's 🖥 HIDE HUD button
 // DRAWER — one right-edge tab opens/closes #hudDrawer; persisted so re-opening the game keeps it as you left it.
 function setDrawerOpen(open) {
   const d = document.getElementById('hudDrawer'), t = document.getElementById('drawerTab');
@@ -12022,8 +12110,8 @@ function aegisTick(dt) {
 registerSectionCounter('aegispylon', () => aegisStretchMax());
 const SG_LIST = [], BR_LIST = []; let _sgKey = null, _brKey = null;
 function shieldBlocks(x, y, dbk) {   // is this point inside a friendly DEFLECTOR DOME? — now a FULL bubble around a live Shield Generator, so it also reaches BELOW the surface and covers ships / the water, not just the air above
-  if (_sgKey !== G.buildings || SG_LIST.f !== G.frameCount || SG_LIST.n !== G.buildings.length) { SG_LIST.length = 0; for (const b of G.buildings) if (b.key === 'shieldgen') SG_LIST.push(b); _sgKey = G.buildings; SG_LIST.f = G.frameCount; SG_LIST.n = G.buildings.length; }   /* v4.5 P — candidate list rebuilt once per tick instead of scanning every building per projectile */
-  for (const b of SG_LIST) { if (b.done === false || b.captured || (b.shieldHp || 0) <= 0) continue; const base = groundY(b.x), r = b.d.shieldR; if ((x - b.x) ** 2 + (y - base) ** 2 < r * r) return b; }
+  if (_sgKey !== G.buildings || SG_LIST.f !== G.frameCount || SG_LIST.n !== G.buildings.length) { SG_LIST.length = 0; for (const b of G.buildings) if (b.key === 'shieldgen' || (b.key === 'siegegun' && b.ogShield)) SG_LIST.push(b); _sgKey = G.buildings; SG_LIST.f = G.frameCount; SG_LIST.n = G.buildings.length; }   /* v4.5 P — candidate list rebuilt once per tick instead of scanning every building per projectile */
+  for (const b of SG_LIST) { if (b.done === false || b.captured || (b.shieldHp || 0) <= 0) continue; const base = groundY(b.x), r = b.d.shieldR || OG2.SHIELD_R; if ((x - b.x) ** 2 + (y - base) ** 2 < r * r) return b; }
   aegisFresh(); aegisSync(); if (!dbk) { const ar = aegisAt(x, y); if (ar) return ar; }   /* Aegis stretch domes; Dome Breaker rounds pass (see aegisDbkHit) */
   return null;
 }
@@ -12058,7 +12146,7 @@ function updProj(dt) {
       p.fade = over > 0 ? 1 - over / CEIL_FADE_PX : 1;
       if (over > 0) { p.puffT = (p.puffT || 0) - dt; if (p.puffT <= 0) { p.puffT = .2; smoke(p.x, p.y, 1); } }
     }
-    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { if (p.dbk && !p.dbkHit) aegisDbkHit(p); const sh = shieldBlocks(p.x, p.y, p.dbk); if (sh) { sh.shieldHp -= (p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
+    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { if (p.dbk && !p.dbkHit) aegisDbkHit(p); const sh = shieldBlocks(p.x, p.y, p.dbk); if (sh) { sh.shieldHp -= ((p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30)) * (p.dbk && sh.key === 'siegegun' ? AEGIS.DBK_MUL : 1); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const fld = enemyField(p.x, p.y); if (fld) { fld.fieldHp -= ((p.dmg || 10) + (p.big ? 30 : 12)) * (p.br ? LN.BREACH_MUL : 1); spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 7, life: .12 }); (fld.fieldHits || (fld.fieldHits = [])).push({ ang: Math.atan2(p.y - fld.y, p.x - fld.x), t: 0 }); p.life = 0; continue; } }   // ENEMY DEFLECTOR FIELD scrubs YOUR incoming rounds (incl. the AoE that bypasses armour) until it's battered down; beams & strategic strikes punch straight through it
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const dm = enemyDome({ x: p.x, y: p.y }); if (dm) { const bm = p.br ? LN.BREACH_MUL : 1, room = Math.max(0, (dm.frameCap != null ? dm.frameCap : 1e9) - (dm.frameAbs || 0)) * bm, applied = Math.min(((p.dmg || 10) + (p.big ? 30 : 12)) * bm, room); dm.hp -= applied; dm.frameAbs = (dm.frameAbs || 0) + applied / bm; spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 8, life: .13 }); (dm.shieldHits || (dm.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(dm.x), p.x - dm.x), t: 0 }); p.life = 0; continue; } }   // BEACHHEAD SHIELD DOME — mirrors the field check above: catches YOUR incoming round IN FLIGHT (missiles, plasma, MIRV submunitions — everything that would've silently splashed via areaDamage/splashDamage, completely bypassing the dome) before it can detonate. Same per-frame DPS cap as the hurt()-side soak below; beams & strategic strikes punch straight through it, matching the field
     if ((p.k === 'tracer' || p.k === 'rotary' || p.k === 'shell') && p.y < STRATO_Y()) p.vy += 140 * dt;   /* B1 BULLET DROP — autocannon/flak/shell rounds that stray above the stratosphere line get pulled back down by gravity, so a fighter's gun can't plink targets sailing into orbit; keyed strictly on kind so missiles/beams/rods (guided, unaffected by gunfire ballistics here) never see this */
@@ -13222,6 +13310,51 @@ const WPN_LABEL = { tracer: 'Autocannon (tracer)', shell: 'Cannon shells', rotar
 function wpnLabel(w) { return w ? (WPN_LABEL[w] || w) : '—'; }
 function totalQueuedLen() { let n = 0; if (G && G.buildings) for (const b of G.buildings) if (b.queue) n += b.queue.length; return n; }
 // queue N batches of a unit, reusing produceGlobal()'s full gate/cost logic; stop early the instant one is blocked
+/* ---- AUTO MANPOWER governor: while manpower is above the threshold, queue the next unit of the chosen ground mix through the normal production path (once a game-second). ---- */
+function mgCap() { return mpCap(); }   /* the manpower cap, including Universal Conscription's doubling */
+function mgLoad() { const g = { on: false, thr: 800, mix: ['inf'], rr: 0, acc: 0, built: 0 }; try { const v = JSON.parse(localStorage.getItem('tm_mpGov') || 'null'); if (v) { if (typeof v.thr === 'number') g.thr = Math.max(100, Math.min(mgCap(), Math.round(v.thr / 50) * 50)); if (Array.isArray(v.mix)) { const m = v.mix.filter(k => UNIT_DEFS[k] && UNIT_DEFS[k].domain === 'ground').slice(0, 3); if (m.length) g.mix = m; } } } catch (e) {} return g; }
+function mgSave() { try { localStorage.setItem('tm_mpGov', JSON.stringify({ thr: G.mg.thr, mix: G.mg.mix })); } catch (e) {} }
+function mgReady(key) { const d = effDef(key); if (d.req && !G.unlocked[d.req] && !unitProdUnlocked(key)) return false; if (unitBReq(d)) return false; return facsForUnit(d).length > 0; }
+function mgTick(dt) {
+  const g = G.mg; g.acc += dt; if (g.acc < 1) return; g.acc -= 1; if (g.acc > 1) g.acc = 0;
+  if (G.crisis || G.mp <= g.thr || !g.mix.length) return;
+  const used = new Set(); let guard = 12;
+  while (G.mp > g.thr && guard-- > 0) {
+    let made = false;
+    for (let i = 0; i < g.mix.length && !made; i++) {
+      const key = g.mix[(g.rr + i) % g.mix.length]; if (!UNIT_DEFS[key] || !mgReady(key)) continue;
+      const d = effDef(key), bm = bmod(); let grp = d.grp || 1; if (d.drone && bm.droneBatch) grp += bm.droneBatch;
+      let mpEach = Math.round(d.mp * 1.7 * Math.max(.1, 1 - (bm.mpAll || 0))); if (d.drone && bm.droneNoMp) mpEach = 0;
+      if (G.ic < unitCost(d) * grp || G.mp < mpEach * grp) continue;
+      if (combatWeight() + queuedWeight() + grp * defWeight(d) > armyCap() || unitReqUnmet(d, grp)) continue;
+      const facs = facsForUnit(d).filter(b => !used.has(b) && b.queue.length < 2).sort((a, b) => a.queue.length - b.queue.length); if (!facs.length) continue;
+      const before = totalQueuedLen(); queueUnit(facs[0], key);
+      if (totalQueuedLen() > before) { used.add(facs[0]); g.built += totalQueuedLen() - before; g.rr = (g.rr + i + 1) % g.mix.length; made = true; }
+    }
+    if (!made) break;
+  }
+}
+function mgRender() {
+  const el = document.getElementById('mgrow'); if (!el || !G) return;
+  if (!G.mg) G.mg = mgLoad(); const g = G.mg;
+  const keys = []; for (const k in UNIT_DEFS) if (UNIT_DEFS[k].domain === 'ground' && !UNIT_DEFS[k].builder && mgReady(k) && g.mix.indexOf(k) < 0) keys.push(k);
+  let h = '<button class="' + (g.on ? 'mgon' : '') + '" data-mg="tog" title="Keeps manpower below the number you set. Spends the surplus on the ground units you pick, in turn.">AUTO MANPOWER ' + (g.on ? 'ON' : 'OFF') + '</button>';
+  if (g.on) {
+    h += '<span>Keep below</span><button data-mg="-" aria-label="lower">−</button><b>' + g.thr + '</b><button data-mg="+" aria-label="raise">+</button><span>Mix</span>';
+    for (const k of g.mix) h += '<button class="mgchip" data-mg="rm" data-uk="' + k + '" title="Remove">' + effDef(k).name + ' ✕</button>';
+    if (g.mix.length < 3 && keys.length) h += '<select data-mg="add"><option value="">+ add</option>' + keys.map(k => '<option value="' + k + '">' + effDef(k).name + '</option>').join('') + '</select>';
+    h += '<div class="mgtip">Keeps manpower below the number you set. Spends the surplus on the ground units you pick, in turn.</div>';
+  }
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  const bd = document.getElementById('mgBadge'); if (bd) bd.classList.toggle('on', !!g.on);
+}
+function mgClick(t) {
+  const b = t.closest ? t.closest('[data-mg]') : null; if (!b || !G) return false; if (!G.mg) G.mg = mgLoad(); const g = G.mg, a = b.dataset.mg;
+  if (a === 'tog') g.on = !g.on; else if (a === '-') g.thr = Math.max(100, g.thr - 50); else if (a === '+') g.thr = Math.min(mgCap(), g.thr + 50);
+  else if (a === 'rm') { if (g.mix.length > 1) g.mix = g.mix.filter(k => k !== b.dataset.uk); } else if (a === 'add') return true;
+  mgSave(); mgRender(); return true;
+}
+function mgChange(t) { if (!G || !t.dataset || t.dataset.mg !== 'add' || !t.value) return; const g = G.mg; if (UNIT_DEFS[t.value] && g.mix.length < 3 && g.mix.indexOf(t.value) < 0) g.mix.push(t.value); mgSave(); mgRender(); }
 function produceGlobalN(key, n) {
   n = Math.max(1, n | 0); let made = 0;
   for (let i = 0; i < n; i++) { const before = totalQueuedLen(); produceGlobal(key); if (totalQueuedLen() === before) break; made++; }
@@ -13232,6 +13365,7 @@ function buildProdMenu() {
   if (!G) return;
   if (!G.prodTab) G.prodTab = 'ground';
   if (!G.prodQty || G.prodQty < 1) G.prodQty = 1;
+  mgRender();
   document.getElementById('pt').innerHTML = 'PRODUCTION &nbsp;·&nbsp; ✈ ' + airUsed() + '/' + airCap() + ' air &nbsp;·&nbsp; 🚁 ' + rotorUsed() + '/' + rotorCap() + ' rotor &nbsp;·&nbsp; ⬆ ' + orbCapUsed() + '/' + orbCap() + ' lift &nbsp;·&nbsp; ⛓ ' + Math.floor(G.comp.alloy || 0) + ' alloy · ' + Math.floor(G.comp.rocketpart || 0) + ' parts';
   // -- category tabs --
   const counts = {}; for (const g of PROD_GROUPS) counts[g.id] = 0; for (const key in UNIT_DEFS) counts[unitGroupId(key)]++;
@@ -13417,7 +13551,8 @@ function refreshSel() {
     if (d.prodList) { const pn = d.prodList.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' · '); html += `<div class="st"><span>Produces</span><b style="color:#bfe9ff">${pn}</b></div>`; }
     if (d.strat) html += sitePanelHtml(s);   /* silo — shared launcher panel (magazine, AUTO + target mode, strike list) */
     html += gaOrdersHtml(s);
-    html += `<button class="pill" title="Tear it down — reclaims ${Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${Math.round((d.ic || 0) * .4)} IC</button>`; }
+    if (s.key === 'siegegun') html += ogPanelHtml(s);   /* v4.19 OG2 - funding rate, shield add-on, status */
+    html += `<button class="pill" title="Tear it down — reclaims ${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC</button>`; }
   else {
     /* stat row additions — fire rate & speed alongside the existing HP/Armor + Range/Dmg, mirroring the same d.rate/d.speed fields renderProdDetail's PRODUCE card already shows; skipped when the def has none */
     const rateTxt = d.rate ? `<div class="st"><span>Rate</span><b>${(1 / d.rate).toFixed(1)}/s</b></div>` : '';
@@ -14007,9 +14142,10 @@ function renderAAREconomy() {
   const n = v => Math.round(v || 0).toLocaleString();
   let html = '';
   html += '<div class="aar-group"><h3>EARNED</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.earnedIC)) + aarStatRow('Manpower', n(st.earnedMP)) + aarStatRow('Influence', n(st.earnedInf)) + '</div></div>';
-  html += '<div class="aar-group"><h3>SPENT</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.spentIC)) + aarStatRow('Manpower', n(st.spentMP)) + aarStatRow('Influence', n(st.spentInf)) + '</div></div>';
+  html += '<div class="aar-group"><h3>SPENT</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.spentIC)) + aarStatRow('Manpower', n(st.spentMP)) + aarStatRow('Influence', n(st.spentInf)) + (st.ogIC ? aarStatRow('Orbital Gun IC', n(st.ogIC)) : '') + '</div></div>';
   html += '<div class="aar-group"><h3>PEAKS</h3><div class="aar-stats">' + aarStatRow('Peak IC Banked', n(st.peakIC)) + aarStatRow('Peak Manpower Banked', n(st.peakMP)) + aarStatRow('Peak Influence Banked', n(st.peakInf)) + aarStatRow('Peak Army Size', n(st.peakArmy)) + aarStatRow('Peak IC Income', (st.peakIncomeIC || 0).toFixed(1) + ' IC/s') + '</div></div>';
   html += '<div class="aar-group"><h3>PRODUCTION</h3><div class="aar-stats">' + aarStatRow('Antimatter Refined', n(st.antimatterMade)) + aarStatRow('Heavy Alloy Forged', n(st.componentsMade.alloy)) + aarStatRow('Rocket Parts Built', n(st.componentsMade.rocketpart)) + '</div></div>';
+  if (G.mg && G.mg.built) html += '<div class="aar-group"><h3>AUTO MANPOWER</h3><div class="aar-stats">' + aarStatRow('Units built by AUTO MANPOWER', n(G.mg.built)) + '</div></div>';
   html += '<div class="aar-group"><h3>UPKEEP</h3><div class="aar-stats">' + aarStatRow('Total Upkeep Paid', n(st.upkeepPaid) + ' IC') + aarStatRow('Peak Standing Upkeep', (st.peakUpkeep || 0).toFixed(1) + ' IC/s') + '</div></div>';
   const resRows = ['steel', 'oil', 'rare', 'uranium'].map(k => SR[k] ? [SR[k].name, (st.resourcesCaptured && st.resourcesCaptured[k]) || 0] : null).filter(Boolean);
   html += '<div class="aar-group"><h3>RESOURCES CAPTURED</h3><div class="aar-stats">' + (resRows.some(r => r[1] > 0) ? resRows.map(r => aarStatRow(r[0], r[1])).join('') : '<div class="aar-empty" style="grid-column:1/-1">// no special-resource deposits claimed</div>') + '</div></div>';
@@ -14284,7 +14420,7 @@ function fillManualBuildings() {
     html += `<div style="font-size:10px;letter-spacing:1.5px;color:var(--term);margin:9px 0 2px">${cats[cat]}</div>`;
     for (const k of keys) {
       const d = BUILD_DEFS[k], infc = Math.round(d.ic * .07) + 4, mpc = Math.round(d.mp * 1.3);
-      html += `<div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:2px 0;border-bottom:1px dashed rgba(150,190,240,.12)"><span style="color:#eaf2ff">${d.name}${d.req ? ' <span style="color:var(--res);font-size:9px">⚙ needs research</span>' : ''}</span><span style="white-space:nowrap;color:#9fb6d4">${d.ic} IC · ${mpc} MP · <b style="color:var(--inf)">${infc} INF</b></span></div>`;
+      html += `<div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:2px 0;border-bottom:1px dashed rgba(150,190,240,.12)"><span style="color:#eaf2ff">${d.name}${d.req ? ' <span style="color:var(--res);font-size:9px">⚙ needs research</span>' : ''}</span><span style="white-space:nowrap;color:#9fb6d4">${d.fund ? d.ic + ' down / ' + d.fund + ' total' : d.ic} IC · ${mpc} MP · <b style="color:var(--inf)">${infc} INF</b></span></div>`;
     }
   }
   el.innerHTML = html;
@@ -14405,7 +14541,7 @@ function buildBuildBar() {
     const upkLine = d.upkeep ? `<div class="bc" style="color:#ff8a6a">⛽ ${d.upkeep} IC/s upkeep</div>` : '';   // TUNABLE — display only, mirrors the same d.upkeep the sim already drains in updateGame()
     // Full building description lives in the native hover tooltip (and on the card when selected/placed) — kept off the card face so every tab's cards stay compact and the panel never overflows.
     if (d.ds) card.title = d.ds;
-    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
+    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic}${d.fund ? ' down / ' + d.fund + ' total' : ''} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
     if (st) { card.onmouseenter = () => { stabPreview = { txt: (st > 0 ? '+' : '') + capN + ' stab cap', col: st > 0 ? '#7cffb0' : '#ff8a6a' }; }; card.onmouseleave = () => { stabPreview = null; }; } }
   if (typeof kbDecBuild === 'function') kbDecBuild();
 }
@@ -14609,7 +14745,7 @@ let mmDrag = false;
 function gameTap(px, py, button) {   // shared by mouse (mousedown) and touch (tap) — px/py are raw screen pixels
   if (mode !== 'game' || !G) return;
   // minimap click / drag (works even while paused)
-  if (px >= MM.x && px <= MM.x + MM.w && py >= MM.y && py <= MM.y + MM.h) { mmDrag = true; cam.x = clampCam((px - MM.x) / MM.w * WORLD_W - W / 2); return; }
+  if (!HK.miniOff && px >= MM.x && px <= MM.x + MM.w && py >= MM.y && py <= MM.y + MM.h) { mmDrag = true; cam.x = clampCam((px - MM.x) / MM.w * WORLD_W - W / 2); return; }
   const wx = scrToWX(px), wyc = scrToWY(py);
   if (G.targeting) { if (button === 2) { G.targeting = null; G.pendingStrike = null; closeStrike(); toast('strike cancelled'); return; }
     const ap = strikeAimPoint();
@@ -14624,9 +14760,11 @@ function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pe
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
 // buttons keep working even though the panel's innerHTML is rebuilt as the selection's stats change
-document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); else if (act === 'ovl' || act === 'scorch') gaOrder(act); });
+document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); else if (act === 'ovl' || act === 'scorch') gaOrder(act);  else if (act === 'ogRate' || act === 'ogShield') ogAct(act, el.dataset.arg); });
 // DELEGATED clicks for the PRODUCTION side panel — quantity stepper + BUILD. One listener on the persistent #pdetail
 // element so the buttons survive its innerHTML being rebuilt on every selection / cap change.
+document.getElementById('mgrow').addEventListener('click', e => { mgClick(e.target); });
+document.getElementById('mgrow').addEventListener('change', e => { mgChange(e.target); });
 document.getElementById('pdetail').addEventListener('click', e => {
   if (!G) return;
   const q = e.target.closest('[data-q]'); if (q) { G.prodQty = Math.max(1, Math.min(50, (G.prodQty || 1) + (+q.dataset.q))); renderProdDetail(); return; }
@@ -14732,7 +14870,7 @@ function syncHUD() {
   { const gh = document.getElementById('ghint'); if (gh) gh.style.opacity = (G.time < 60 || (G.tut && G.tut.tips)) ? 1 : 0; }   // shown in the build-bar header for the first 60s of a match, or the whole time if G.tut.tips (advisor tips) is on
   if (!G.hintProd && G.time > 25) { G.hintProd = true; toast('🏭 Your factories are idle — press the pulsing PRODUCE button (top bar) to raise an army'); }   // playtest onboarding: point at PRODUCE if it's gone unused
   document.getElementById('backBtn').style.display = G.paused ? 'block' : 'none';
-  { const pb = document.getElementById('btnPause'); if (pb) { setText(pb, G.paused ? '▶' : '❚❚'); pb.classList.toggle('on', G.paused); { const pt = G.paused ? 'Resume (or press SPACE).' : 'Pause (or press SPACE).'; if (pb._c !== pt) { pb._c = pt; pb.title = pt; } } } }
+  { const pb = document.getElementById('btnPause'); if (pb) { setText(pb, G.paused ? '▶' : '❚❚'); pb.classList.toggle('on', G.paused); { const pt = G.paused ? 'Resume.' : 'Pause.'; if (pb._c !== pt) { pb._c = pt; pb.title = pt; } } } }
   tickResearchUI();
   if (G.sel) { const _si = G._selIdx; let _in = _si != null && (G.units[_si] === G.sel || G.buildings[_si] === G.sel || G.cities[_si] === G.sel); if (!_in) { let k = G.units.indexOf(G.sel); if (k < 0) k = G.buildings.indexOf(G.sel); if (k < 0) k = G.cities.indexOf(G.sel); G._selIdx = k < 0 ? null : k; _in = k >= 0; }   /* v4.5 P — the selection's list index is cached (re-found only when the lists compact) instead of 3 indexOf scans every HUD tick */
     if ((G.sel.hp !== undefined && G.sel.hp <= 0) || !_in) { G.sel = null; G._selIdx = null; refreshSel(); } else refreshSel(); }
@@ -14762,7 +14900,7 @@ addEventListener('mousemove', e => {
   if (!el) { tipEl.style.display = 'none'; return; }
   let html;
   if (el.dataset.key && UNIT_DEFS[el.dataset.key]) { const d = effDef(el.dataset.key); html = `<span class="tt">${d.name}</span><span class="tr2">${(d.domain || '').toUpperCase()} · ${d.ds}</span>HP ${d.hp} · ARMOR ${d.armor} · DMG ${d.dmg}<br>RANGE ${d.range} · ROF ${(1 / d.rate).toFixed(1)}/s · SPD ${d.speed}`; }
-  else if (el.dataset.bkey) { const d = BUILD_DEFS[el.dataset.bkey]; html = `<span class="tt">${d.name}</span><span class="tr2">${d.cat} · ${d.ds}</span>${d.ic} IC · ${d.mp} MP · ${d.build}s build`; }
+  else if (el.dataset.bkey) { const d = BUILD_DEFS[el.dataset.bkey]; html = `<span class="tt">${d.name}</span><span class="tr2">${d.cat} · ${d.ds}</span>${d.fund ? d.ic + ' IC down, ' + d.fund + ' IC total · ' + d.mp + ' MP · funded over at least ' + OG2.MIN_BUILD + 's' : d.ic + ' IC · ' + d.mp + ' MP · ' + d.build + 's build'}`; }
   else if (el.dataset.tip) html = el.dataset.tip; else { tipEl.style.display = 'none'; return; }
   tipEl.innerHTML = html; tipEl.style.display = 'block';
   let tx = e.clientX + 14, ty = e.clientY + 16; const w = tipEl.offsetWidth || 220, h = tipEl.offsetHeight || 80;
@@ -14849,11 +14987,10 @@ function fxWarmDraw() {   /* the first drawImage of a large sheet uploads it: to
 setTimeout(fxPrebake, 2500);
 loadOpts();
 /* ============================================================================
-   HOTKEYS — two-level number keys.
-   No menu open: 1 PRODUCE · 2 RESEARCH · 3 STRIKE · 4 ALLIES · B build mode.
-   Inside a menu: digits pick a category, then an item (1-9, 0 = tenth; Tab pages through longer lists).
-   Enter builds / starts / fires the highlighted item and repeats while held. Esc backs out one level.
-   F fires the last strike at the cursor (hold to keep firing). [ ] change speed. T turn mode.
+   HOTKEYS — grid keys. Every binding lives in the KEYMAP table further down; one dispatcher reads it.
+   1-5 open Produce / Research / Strike / Projects / Measures. Q W E R T Y open a build category (or a Produce tab, or a
+   Research branch). A S D F G Z X C V B pick or place the 1st to 10th item of the open list. Enter commits and
+   repeats while held. Esc closes the top window, cancels placement or aim, else opens the pause menu.
    Held keys use their own timer (first repeat after 300 ms, then every 90 ms), so mass production does not
    depend on the OS key-repeat rate.
    ============================================================================ */
@@ -14866,19 +15003,19 @@ function kbResNodes(cat) { const out = []; for (const k in RESEARCH) if (RESEARC
 const kbProdOpen = () => { const p = document.getElementById('produce'); return !!(p && p.classList.contains('show')); };
 const kbResOpenNow = () => { const m = document.getElementById('resModal'); return !!(m && m.classList.contains('show')); };
 function kbProdKeys() { const out = []; if (!G) return out; for (const key in UNIT_DEFS) if (unitGroupId(key) === G.prodTab) out.push(key); return out; }
-function kbSetBadge(el, i, page) { if (!el) return; const n = i - page * KB_PAGE; if (n >= 0 && n < KB_PAGE) el.dataset.k = String((n + 1) % 10); else delete el.dataset.k; }
+function kbSetBadge(el, i, page) { if (!el) return; const n = i - page * KB_PAGE; if (n >= 0 && n < KB_PAGE && !IS_TOUCH) el.dataset.k = HK.lab('s' + (n + 1)); else delete el.dataset.k; }
 /* ---- badges: produce ---- */
 function kbDecProd() {
-  if (!G) return; const tabs = document.querySelectorAll('#ptabs .ptab'); tabs.forEach((t, i) => { if (i < 9) t.dataset.k = String(i + 1); });
+  if (!G) return; const tabs = document.querySelectorAll('#ptabs .ptab'); tabs.forEach((t, i) => { if (i < 7 && !IS_TOUCH) t.dataset.k = HK.lab('bc' + (i + 1)); else delete t.dataset.k; });
   const keys = kbProdKeys(), maxPage = Math.max(0, Math.ceil(keys.length / KB_PAGE) - 1); if (KB.pPage > maxPage) KB.pPage = maxPage;
   document.querySelectorAll('#pgrid .ucard').forEach(c => { const i = keys.indexOf(c.dataset.key); kbSetBadge(c, i, KB.pPage); c.style.display = ''; });
   const pt = document.getElementById('pt'); if (pt && keys.length > KB_PAGE && !pt.querySelector('.kbpg')) { const sp = document.createElement('span'); sp.className = 'kbpg'; sp.style.cssText = 'margin-left:10px;color:#9fb6d4;font-size:9px'; sp.textContent = 'Tab: units ' + (KB.pPage * KB_PAGE + 1) + '–' + Math.min(keys.length, (KB.pPage + 1) * KB_PAGE) + ' of ' + keys.length; pt.appendChild(sp); }
 }
 /* ---- badges: build bar ---- */
-function kbBuildCats() { return [...document.querySelectorAll('#bbtabs .bbtab')].filter(t => ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent) >= 0); }
+function kbBuildCats() { return [...document.querySelectorAll('#bbtabs .bbtab')].filter(t => ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent) >= 0); }   /* HK_BCATS is declared below with the key table */
 function kbDecBuild() {
-  const bb = document.getElementById('buildbar'); if (bb) bb.classList.toggle('kbmode', !!KB.build);
-  kbBuildCats().forEach((t, i) => { t.dataset.k = String(i + 1); });
+  const bb = document.getElementById('buildbar'); if (bb) bb.classList.toggle('kbmode', !IS_TOUCH);
+  kbBuildCats().forEach(t => { const i = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'].indexOf(t.textContent); if (IS_TOUCH) delete t.dataset.k; else t.dataset.k = HK.lab('bc' + (i + 1)); });
   const cards = [...document.querySelectorAll('#bbgrid .bcard')]; const maxPage = Math.max(0, Math.ceil(cards.length / KB_PAGE) - 1); if (KB.bPage > maxPage) KB.bPage = maxPage;
   cards.forEach((c, i) => kbSetBadge(c, i, KB.bPage));
 }
@@ -14891,9 +15028,9 @@ function kbResPan(el) {
 function kbDecRes() {
   const bar = document.getElementById('resCats'); if (!bar || !G) return; const bs = kbBranches();
   if (bar.children.length !== bs.length) { bar.innerHTML = ''; bs.forEach((b, i) => { const c = document.createElement('button'); c.className = 'rcat'; c.dataset.cat = b; c.textContent = KB_RES_NAMES[b] || b.toUpperCase(); c.onclick = () => kbResCat(i); bar.appendChild(c); }); }
-  [...bar.children].forEach((c, i) => { c.dataset.k = String(i + 1); c.classList.toggle('on', c.dataset.cat === KB.rCat); });
+  [...bar.children].forEach((c, i) => { if (IS_TOUCH) delete c.dataset.k; else c.dataset.k = HK.lab('bc' + (i + 1)); c.classList.toggle('on', c.dataset.cat === KB.rCat); });
   const nodes = KB.rCat ? kbResNodes(KB.rCat) : [];
-  document.querySelectorAll('#resCanvas .rnode2').forEach(n => { const i = nodes.indexOf(n.dataset.key); if (i >= 0 && i < 10) n.dataset.k = String((i + 1) % 10); else delete n.dataset.k; n.classList.toggle('kbsel', n.dataset.key === KB.rKey); });
+  document.querySelectorAll('#resCanvas .rnode2').forEach(n => { const i = nodes.indexOf(n.dataset.key); if (i >= 0 && i < 10 && !IS_TOUCH) n.dataset.k = HK.lab('s' + (i + 1)); else delete n.dataset.k; n.classList.toggle('kbsel', n.dataset.key === KB.rKey); });
 }
 function kbResCat(i) {
   const bs = kbBranches(); if (i < 0 || i >= bs.length) return; KB.rCat = bs[i]; KB.rLvl = 'item'; KB.rKey = null; kbDecRes();
@@ -14905,19 +15042,19 @@ function kbResItem(i) {
   const el = document.querySelector('#resCanvas .rnode2[data-key="' + k + '"]'); if (el) { kbResPan(el); try { showResDetail(k); } catch (e) {} }
 }
 function kbResEnter() {
-  if (!KB.rKey) return toast('PICK A RESEARCH FIRST — NUMBER KEYS'); const el = document.querySelector('#resCanvas .rnode2[data-key="' + KB.rKey + '"]');
+  if (!KB.rKey) return toast('PICK A RESEARCH FIRST — SLOT KEYS'); const el = document.querySelector('#resCanvas .rnode2[data-key="' + KB.rKey + '"]');
   if (el && el.onclick) el.onclick(); else toast(RESEARCH[KB.rKey].root ? 'ALREADY YOUR STARTING ERA' : 'ALREADY RESEARCHED');
 }
 /* ---- produce ---- */
-function kbOpenProd() { if (!kbProdOpen()) document.getElementById('btnProd').click(); KB.pLvl = 'cat'; KB.pPage = 0; kbDecProd(); }
+function kbOpenProd() { if (!kbProdOpen()) document.getElementById('btnProd').click(); KB.pLvl = 'item'; KB.pPage = 0; kbDecProd(); }
 function kbCloseProd() { if (kbProdOpen()) document.getElementById('btnProd').click(); }
 function kbProdBuild(rep) {
   if (!G || !G.prodSel) return; const b = document.querySelector('#pdetail .pbuild'); if (!b) return;
   if (b.classList.contains('cant')) { if (!rep) produceGlobal(G.prodSel); return false; }
   b.click(); return true;
 }
+function kbProdTab(i) { if (i >= PROD_GROUPS.length) return; G.prodTab = PROD_GROUPS[i].id; KB.pPage = 0; KB.pLvl = 'item'; buildProdMenu(); }
 function kbProdDigit(idx, rep) {
-  if (KB.pLvl === 'cat') { if (idx >= PROD_GROUPS.length || rep) return; G.prodTab = PROD_GROUPS[idx].id; KB.pPage = 0; KB.pLvl = 'item'; buildProdMenu(); return; }
   const key = kbProdKeys()[KB.pPage * KB_PAGE + idx]; if (!key) return;
   if (G.prodSel === key) return kbProdBuild(rep);
   const c = document.querySelector('#pgrid .ucard[data-key="' + key + '"]'); if (c) c.click();
@@ -14929,7 +15066,7 @@ function kbReadySilo() { return G.buildings.some(b => b.d && b.d.strat && b.done
 function kbFire(rep) {
   if (!G || G.over || mode !== 'game') return false; let t = G.targeting;
   if (!t) {
-    const L = KB.lastStrike; if (!L) { if (!rep) toast('PICK A STRIKE FIRST — PRESS 3'); return false; }
+    const L = KB.lastStrike; if (!L) { if (!rep) toast('PICK A STRIKE FIRST — OPEN THE STRIKE LIST'); return false; }
     const w = STRAT[L.type]; if (!w || stratAvail(w) || !kbReadySilo() || G.ic < stratCost(w)) { if (!rep) toast(!kbReadySilo() ? 'NO SILO READY — they are reloading' : (G.ic < stratCost(w) ? 'NOT ENOUGH IC' : 'STRIKE NOT AVAILABLE')); return false; }
     if (L.all) armSiloAll(L.type); else armStrike(L.type); t = G.targeting; if (!t) return false;
   }
@@ -14943,105 +15080,290 @@ function kbStrikeDigit(idx, all) {
   const t = kbStrikeTypes()[idx]; if (!t) return; if (G.targeting) { G.targeting = null; G.pendingStrike = null; }
   if (!G.strikeMode) openStrike(); if (!G.strikeMode) return; if (all) armSiloAll(t); else armStrike(t); kbTrackStrike();
 }
-/* ---- build mode ---- */
-function kbBuildOn() { const bb = document.getElementById('buildbar'); if (bb && bb.classList.contains('min')) toggleBuildBar(); KB.build = { lvl: 'cat' }; KB.bPage = 0; kbDecBuild(); toast('BUILD MODE — number keys pick, Enter places at the cursor, Esc backs out'); }
-function kbBuildOff() { KB.build = null; if (G) { G.place = null; } buildBuildBar(); }
-function kbBuildDigit(idx) {
-  if (KB.build.lvl === 'cat') { const t = kbBuildCats()[idx]; if (!t) return; KB.bPage = 0; KB.build.lvl = 'item'; t.click(); return; }
-  const c = [...document.querySelectorAll('#bbgrid .bcard')][KB.bPage * KB_PAGE + idx]; if (!c) return;
+/* ---- build bar: key-driven ---- */
+function kbBuildBar() { const bb = document.getElementById('buildbar'); if (bb && bb.classList.contains('min')) toggleBuildBar(); }
+function kbBuildCat(i) {
+  kbBuildBar(); const t = kbBuildCats().find(x => x.textContent === HK_BCATS[i]);
+  if (!t) { toast(HK_BCATS[i] + ' IS NOT AVAILABLE YET'); return; }
+  KB.bPage = 0; KB.build = { lvl: 'item' }; HK.owner = 'build'; t.click();
+}
+function kbBuildSlot(idx) {
+  kbBuildBar(); const c = [...document.querySelectorAll('#bbgrid .bcard')][KB.bPage * KB_PAGE + idx]; if (!c) return;
   if (G.place === c.dataset.bkey) return; c.click();
 }
-function kbBuildPlace() { if (!G.place) return toast('PICK A BUILDING FIRST — NUMBER KEYS'); placeBuilding(G.place, mwx()); }
-/* ---- dispatcher ---- */
-function kbCtx() {
-  if (!G || mode !== 'game' || G.over) return null;
-  const tut = document.getElementById('tutOverlay'); if (tut && !tut.classList.contains('tut-action')) return null;
-  for (const m of document.querySelectorAll('.modal-bg.show')) if (m.id !== 'resModal') return null;
-  if (kbResOpenNow()) return 'res';
-  if (G.targeting) return 'aim';
-  if (kbProdOpen()) return 'prod';
-  if (G.strikeMode && document.getElementById('strikePanel').classList.contains('show')) return 'strike';
-  if (KB.build) return 'build';
-  return 'none';
+function kbBuildPlace() { if (!G.place) return toast('PICK A BUILDING FIRST — PRESS ITS SLOT KEY'); placeBuilding(G.place, mwx()); }
+function kbPage(ctx, dir) {
+  if (ctx === 'prod') { const n = Math.max(1, Math.ceil(kbProdKeys().length / KB_PAGE)); KB.pPage = (KB.pPage + dir + n) % n; const pt = document.getElementById('pt'); const o = pt && pt.querySelector('.kbpg'); if (o) o.remove(); kbDecProd(); }
+  else if (ctx === 'build') { const n = Math.max(1, Math.ceil(document.querySelectorAll('#bbgrid .bcard').length / KB_PAGE)); KB.bPage = (KB.bPage + dir + n) % n; kbDecBuild(); }
 }
+/* ---- hold-to-repeat (own timer, so mass production never depends on the OS key-repeat rate) ---- */
 function kbStopHold() { KB.hold = null; KB.holdCode = null; }
 function kbStartHold(code, fn) { KB.hold = fn; KB.holdCode = code; KB.holdNext = performance.now() + KB_FIRST_MS; }
 setInterval(() => { if (!KB.hold) return; const now = performance.now(); if (now < KB.holdNext) return; KB.holdNext = now + KB_REPEAT_MS; try { KB.hold(); } catch (e) {} }, 30);
-addEventListener('blur', kbStopHold);
-addEventListener('keyup', e => { if (KB.hold && (e.code === KB.holdCode || e.key === 'Enter')) kbStopHold(); }, true);
+addEventListener('blur', () => { kbStopHold(); HK.down.clear(); });
+addEventListener('keyup', e => { HK.down.delete(e.code); if (KB.hold && (e.code === KB.holdCode)) kbStopHold(); }, true);
 addEventListener('mousedown', kbTrackStrike, true);
 function kbEat(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
-addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tg = e.target, tn = (tg && tg.tagName) || ''; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tn) || (tg && tg.isContentEditable)) return;
-  const ctx = kbCtx(); if (!ctx) return;
-  const dm = /^(?:Digit|Numpad)(\d)$/.exec(e.code || ''), d = dm ? +dm[1] : -1, idx = d < 0 ? -1 : (d === 0 ? 9 : d - 1);
-  const code = e.code || e.key;
-  if (e.repeat) { if (KB.holdCode === code || (e.key === 'Enter' && KB.hold) || ((d >= 0) && KB.hold)) kbEat(e); return; }   /* the hold timer owns repeats */
-  /* Escape — back out one level */
-  if (e.key === 'Escape') {
-    if (ctx === 'res') { if (resTab === 'projects') { switchResTab('research'); return kbEat(e); } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
-    if (ctx === 'aim') { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return kbEat(e); }
-    if (ctx === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return kbEat(e); }
-    if (ctx === 'strike') { closeStrike(); return kbEat(e); }
-    if (ctx === 'build') { if (KB.build.lvl === 'item') { KB.build.lvl = 'cat'; G.place = null; buildBuildBar(); } else kbBuildOff(); return kbEat(e); }
-    if (_mOpenP) { measuresClose(); return kbEat(e); }
-    const ap = document.getElementById('alliesPanel'); if (ap && ap.classList.contains('show')) { closeAllies(); return kbEat(e); }
-    return;
+
+/* ============================================================================
+   KEYMAP — the one table behind every hotkey. Each row: id, label, default combo, group.
+   A combo is  [Ctrl+][Alt+][Shift+]<KeyboardEvent.code>  so bindings follow the physical key on any layout.
+   The player's overrides live in localStorage 'tm_keys' as { id: combo }. One dispatcher below reads the table.
+   ============================================================================ */
+const HK_BCATS = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'];
+const KEYMAP = (() => {
+  const L = [], add = (g, rows) => rows.forEach(r => L.push({ id: r[0], label: r[1], def: r[2], grp: g }));
+  add('Panels', [['prod', 'Produce', 'Digit1'], ['res', 'Research', 'Digit2'], ['strike', 'Strike', 'Digit3'], ['proj', 'Projects', 'Digit4'], ['meas', 'Measures', 'Digit5'], ['allies', 'Allies', 'Shift+KeyA']]);
+  add('Categories (build bar, Produce tabs, Research branches)', [['bc1', 'Category 1 — ECON', 'KeyQ'], ['bc2', 'Category 2 — PROD', 'KeyW'], ['bc3', 'Category 3 — DEF', 'KeyE'], ['bc4', 'Category 4 — TECH', 'KeyR'], ['bc5', 'Category 5 — INFRA', 'KeyT'], ['bc6', 'Category 6 — SPEC', 'KeyY'], ['bc7', 'Category 7 (Research only)', 'KeyU']]);
+  add('Slots (1st to 10th item of the open list)', [['s1', 'Slot 1', 'KeyA'], ['s2', 'Slot 2', 'KeyS'], ['s3', 'Slot 3', 'KeyD'], ['s4', 'Slot 4', 'KeyF'], ['s5', 'Slot 5', 'KeyG'], ['s6', 'Slot 6', 'KeyZ'], ['s7', 'Slot 7', 'KeyX'], ['s8', 'Slot 8', 'KeyC'], ['s9', 'Slot 9', 'KeyV'], ['s10', 'Slot 10', 'KeyB']]);
+  add('Orders', [['confirm', 'Produce, place or fire the highlighted item', 'Enter'], ['pageP', 'Previous page of items', 'Comma'], ['pageN', 'Next page of items', 'Period'], ['sel1', 'Selected building: action 1', 'Shift+KeyQ'], ['sel2', 'Selected building: action 2', 'Shift+KeyW'], ['sel3', 'Selected building: action 3', 'Shift+KeyE'], ['demolish', 'Demolish selected building (press twice)', 'Delete']]);
+  add('Time', [['pause', 'Pause', 'Space'], ['spdDn', 'Game speed down', 'BracketLeft'], ['spdUp', 'Game speed up', 'BracketRight'], ['spdCyc', 'Cycle game speed', 'Backquote'], ['turn', 'Turn mode', 'KeyI']]);
+  add('Camera', [['panL', 'Pan left', 'ArrowLeft'], ['panR', 'Pan right', 'ArrowRight'], ['panU', 'Pan up', 'ArrowUp'], ['panD', 'Pan down', 'ArrowDown'], ['zoomIn', 'Zoom in', 'Equal'], ['zoomOut', 'Zoom out', 'Minus'], ['zoomRst', 'Reset zoom', 'Digit0'], ['alertNext', 'Latest alert, then older (in Research: switch tab)', 'Tab'], ['alertPrev', 'Newer alert', 'Shift+Tab'], ['capital', 'Camera to the capital', 'KeyH'], ['push', 'Camera to the thickest enemy push', 'KeyJ'], ['boss', 'Camera to the biggest boss', 'KeyK'], ['bm1', 'Go to bookmark 1', 'F5'], ['bm2', 'Go to bookmark 2', 'F6'], ['bm3', 'Go to bookmark 3', 'F7'], ['bm4', 'Go to bookmark 4', 'F8'], ['bs1', 'Save bookmark 1', 'Shift+F5'], ['bs2', 'Save bookmark 2', 'Shift+F6'], ['bs3', 'Save bookmark 3', 'Shift+F7'], ['bs4', 'Save bookmark 4', 'Shift+F8']]);
+  add('Windows and HUD', [['manual', 'Field manual', 'F1'], ['options', 'Options', 'F2'], ['report', 'Status report', 'F3'], ['minimap', 'Show or hide the minimap', 'KeyM'], ['alarm', 'Show or hide the Alarm Panel', 'KeyN'], ['hudHide', 'Hide the HUD', 'Shift+KeyH'], ['zones', 'Coverage zones', 'KeyL'], ['music', 'Music on or off', 'KeyP'], ['record', 'Record a clip', 'KeyO']]);
+  return L;
+})();
+const HK_RESERVED = { 'Escape': 'Esc is always the close and cancel key', 'F4': 'F4 is kept free for the photosensitivity toggle', 'F9': 'F9 flips cached unit art', 'Ctrl+Shift+Backquote': 'that opens the dev console', 'Shift+Alt+KeyD': 'that opens the debug console' };
+const HK_PROT = { photoWarn: 1, extinctConfirm: 1, eventModal: 1, tutDiagModal: 1 };   /* Esc and every hotkey leave these alone — they need an answer */
+const HK = { cur: {}, map: {}, down: new Set(), owner: null, rebind: null, note: '', alerts: [], aIdx: 0, aAt: 0, g: null, miniOff: false, panCode: {}, bm: [null, null, null, null] };
+window.HK = HK; window.KEYMAP = KEYMAP;
+const hkDef = () => { const o = {}; KEYMAP.forEach(k => { o[k.id] = k.def; }); return o; };
+const hkRow = id => KEYMAP.find(k => k.id === id);
+function hkPretty(combo) {
+  if (!combo) return '—';
+  const nm = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', BracketLeft: '[', BracketRight: ']', Backquote: '`', Minus: '-', Equal: '=', Comma: ',', Period: '.', Backslash: '\\', Semicolon: ';', Quote: "'", Slash: '/', Space: 'Space', Escape: 'Esc' };
+  return combo.split('+').map(p => nm[p] || p.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ')).join('+');
+}
+HK.lab = id => hkPretty(HK.cur[id]);
+function hkRebuild() {
+  HK.map = {}; for (const k of KEYMAP) { const c = HK.cur[k.id]; if (c) HK.map[c] = k.id; }
+  ['L', 'R', 'U', 'D'].forEach(d => { const c = HK.cur['pan' + d] || ''; HK.panCode[d] = c.split('+').pop(); });
+}
+HK.pan = d => !!HK.panCode[d] && HK.down.has(HK.panCode[d]);
+function hkLoad() {
+  HK.cur = hkDef(); let o = null; try { o = JSON.parse(localStorage.getItem('tm_keys') || 'null'); } catch (e) {}
+  if (o && typeof o === 'object') {
+    const t = Object.assign({}, HK.cur); for (const id in o) if (t[id] !== undefined && typeof o[id] === 'string' && o[id] && !HK_RESERVED[o[id]]) t[id] = o[id];
+    const seen = {}; let ok = true; for (const id in t) { if (seen[t[id]]) ok = false; seen[t[id]] = 1; } if (ok) HK.cur = t;
   }
-  if (ctx === 'res') {
-    if (e.key === 'Tab') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return kbEat(e); }
-    if (resTab === 'projects') { if (idx >= 0 && !e.shiftKey) { kbProjCommit(idx); return kbEat(e); } if (e.key === 'Enter') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); return kbEat(e); } return; }
-    if (idx >= 0 && !e.shiftKey) { if (KB.rLvl === 'cat') kbResCat(idx); else kbResItem(idx); return kbEat(e); }
-    if (e.key === 'Enter') { kbResEnter(); return kbEat(e); }
-    return;
+  hkRebuild();
+}
+function hkSave() { try { const d = hkDef(), o = {}; for (const id in HK.cur) if (HK.cur[id] !== d[id]) o[id] = HK.cur[id]; if (Object.keys(o).length) localStorage.setItem('tm_keys', JSON.stringify(o)); else localStorage.removeItem('tm_keys'); } catch (e) {} }
+function hkSet(id, combo) {
+  if (HK_RESERVED[combo]) return hkNote('That key cannot be bound: ' + HK_RESERVED[combo] + '.');
+  const other = HK.map[combo]; if (other === id) return hkNote(hkPretty(combo) + ' is already ' + hkRow(id).label + '.');
+  const old = HK.cur[id]; HK.cur[id] = combo;
+  if (other) { HK.cur[other] = old; hkNote(hkPretty(combo) + ' was "' + hkRow(other).label + '". They swapped: "' + hkRow(other).label + '" now uses ' + hkPretty(old) + '.'); }
+  else hkNote(hkRow(id).label + ' is now ' + hkPretty(combo) + '.');
+  hkRebuild(); hkSave(); hkRefreshAll();
+}
+function hkReset() { HK.cur = hkDef(); hkRebuild(); hkSave(); hkNote('All keys are back to their defaults.'); hkRefreshAll(); }
+function hkNote(t) { HK.note = t; const n = document.getElementById('hkNote'); if (n) n.textContent = t; }
+function hkCombo(e) {
+  let c = e.code || ''; if (!c || /^(Shift|Control|Alt|Meta)(Left|Right)?$/.test(c)) return null;
+  const m = /^Numpad(\d)$/.exec(c); if (m) c = 'Digit' + m[1]; else if (c === 'NumpadAdd') c = 'Equal'; else if (c === 'NumpadSubtract') c = 'Minus';
+  return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + c;
+}
+const hkTyping = e => { const t = e.target, tn = (t && t.tagName) || ''; return /^(INPUT|TEXTAREA|SELECT)$/.test(tn) || !!(t && t.isContentEditable); };
+const hkModals = () => [...document.querySelectorAll('.modal-bg.show')];
+/* ---- controls screen ---- */
+function hkOpenControls() {
+  let m = document.getElementById('keysModal');
+  if (!m) {
+    const st = document.createElement('style'); st.textContent = '#keysModal .modal{width:820px;max-width:96vw;max-height:92vh;overflow-y:auto}#keysModal .hkg{margin:12px 0 4px;color:var(--term);letter-spacing:2px;font-size:10px}#keysModal .hkgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 22px}#keysModal .hkrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:2px 0;border-bottom:1px solid rgba(120,160,210,.12)}#keysModal .hkkey{min-width:74px;padding:3px 8px;border:1px solid #4a6a96;border-radius:4px;background:rgba(8,14,26,.85);color:#bfe9ff;font:700 11px Consolas,monospace;cursor:pointer}#keysModal .hkkey:hover{border-color:#bfe9ff}#keysModal .hkkey.wait{border-color:#ffb454;color:#ffb454}#keysModal .hkkey.fixed{opacity:.55;cursor:default}#hkNote{min-height:16px;margin:6px 0;color:#ffd27a;font-size:11px}@media (max-width:700px){#keysModal .hkgrid{grid-template-columns:1fr}}'; document.head.appendChild(st);
+    m = document.createElement('div'); m.className = 'modal-bg'; m.id = 'keysModal';
+    m.innerHTML = '<div class="modal"><h2>CONTROLS</h2><div class="hd">// CLICK A KEY, THEN PRESS THE KEY YOU WANT · A KEY IN USE SWAPS · ESC CANCELS</div><div id="hkNote"></div><div id="hkBody"></div><div class="actions"><button class="pill" id="hkReset">RESET TO DEFAULTS</button><button class="pill primary" onclick="closeModal(\'keysModal\')">CLOSE</button></div></div>';
+    document.body.appendChild(m); m.addEventListener('click', ev => { if (ev.target === m) { HK.rebind = null; closeModal('keysModal'); } });
+    document.getElementById('hkReset').onclick = hkReset;
+    document.getElementById('hkBody').addEventListener('click', ev => { const b = ev.target.closest('.hkkey[data-id]'); if (!b) return; HK.rebind = b.dataset.id; hkNote('Press the new key for "' + hkRow(b.dataset.id).label + '"  (Esc cancels).'); hkBuildControls(); });
   }
-  /* Enter / digits inside the open menus */
-  if (e.key === 'Enter' && (ctx === 'prod' || ctx === 'aim' || ctx === 'strike' || ctx === 'build')) {
+  HK.rebind = null; hkNote(''); hkBuildControls(); openModal('keysModal');
+}
+function hkBuildControls() {
+  const body = document.getElementById('hkBody'); if (!body) return; let h = '', g = null;
+  for (const k of KEYMAP) {
+    if (k.grp !== g) { if (g !== null) h += '</div>'; g = k.grp; h += '<div class="hkg">' + g.toUpperCase() + '</div><div class="hkgrid">'; }
+    h += '<div class="hkrow"><span>' + k.label + '</span><button class="hkkey' + (HK.rebind === k.id ? ' wait' : '') + '" data-id="' + k.id + '">' + (HK.rebind === k.id ? 'press a key' : hkPretty(HK.cur[k.id])) + '</button></div>';
+  }
+  h += '</div><div class="hkg">FIXED KEYS</div><div class="hkgrid"><div class="hkrow"><span>Close the top window, cancel placement or aim, else open the pause menu</span><button class="hkkey fixed">Esc</button></div><div class="hkrow"><span>Cached unit art on or off</span><button class="hkkey fixed">F9</button></div><div class="hkrow"><span>Dev console</span><button class="hkkey fixed">Ctrl+Shift+`</button></div><div class="hkrow"><span>Reserved for the photosensitivity toggle</span><button class="hkkey fixed">F4</button></div></div>';
+  body.innerHTML = h;
+}
+/* ---- key badges + the manual's Keys section, both generated from the table ---- */
+function hkDecorateTop() {
+  [['btnProd', 'prod'], ['btnRes', 'res'], ['btnStrike', 'strike'], ['btnAllies', 'allies'], ['btnMus', 'music'], ['btnZones', 'zones'], ['btnHideHud', 'hudHide'], ['btnRecord', 'record']].forEach(p => { const el = document.getElementById(p[0]); if (!el) return; if (IS_TOUCH) delete el.dataset.k; else el.dataset.k = HK.lab(p[1]); });
+}
+function hkFillManual() {
+  const el = document.getElementById('hkManKeys'); if (!el) return; const kk = id => '<span class="k">' + hkPretty(HK.cur[id]) + '</span>'; let h = '', g = null;
+  for (const k of KEYMAP) { if (k.grp !== g) { g = k.grp; h += '<br><b>' + g.split(' (')[0] + ':</b> '; } else h += ' · '; h += kk(k.id) + ' ' + k.label.replace(/^(Category|Slot) (\d+)( — | \()?/, '$1 $2 ').replace(/\)$/, ''); }
+  h += '<br><b>Fixed:</b> <span class="k">Esc</span> closes the top window, cancels placement or aim, and otherwise opens the pause menu · <span class="k">F9</span> cached unit art · <span class="k">Ctrl+Shift+`</span> dev console.<br><b>How the lists work:</b> a category key opens a build-bar tab, a Produce tab or a Research branch, and the slot keys then pick or place the 1st to 10th item. Hold a slot key in Produce, or Enter, to keep building. With a strike armed, Enter fires at the cursor and Shift plus a slot arms every ready silo. Rebind any key in Options, Controls.';
+  el.innerHTML = h;
+}
+function hkRefreshAll() {
+  hkDecorateTop(); hkFillManual(); if (document.getElementById('hkBody')) hkBuildControls();
+  try { if (typeof G !== 'undefined' && G && mode === 'game') { kbDecBuild(); kbDecProd(); kbDecRes(); } } catch (e) {}
+}
+/* ---- camera helpers, alerts, bookmarks ---- */
+function hkLook(wx, wy) { cam.x = clampCam(wx - W / 2); if (wy != null) cam.y = clampCamY(wy - H / 2); cam.manualT = 3.5; }
+function hkSpeed(dir) {
+  if (G.turnMode) return; const i = SPEED_CYCLE.indexOf(G.speed), j = dir === 0 ? ((i < 0 ? 1 : i) + 1) % SPEED_CYCLE.length : Math.max(0, Math.min(SPEED_CYCLE.length - 1, (i < 0 ? 1 : i) + dir));
+  G.speed = SPEED_CYCLE[j]; if (G.ach) G.ach.speedChg = (G.ach.speedChg || 0) + 1; setSpeedUI(); toast('SPEED ' + (G.speed === 0.5 ? '½' : G.speed) + 'x');
+}
+function hkPoll() {
+  if (mode !== 'game' || !G) return;
+  if (HK.g !== G) { HK.g = G; HK.alerts = []; HK.seen = new WeakSet(); HK.cHp = new WeakMap(); HK.cAt = new WeakMap(); HK.lz = null; HK.aIdx = 0; HK.bm = [null, null, null, null]; }
+  const now = performance.now(), push = (x, y, label) => { HK.alerts.unshift({ x, y, label, t: now }); if (HK.alerts.length > 30) HK.alerts.pop(); };
+  for (const ct of G.cities || []) { const p = HK.cHp.get(ct); if (p != null && ct.hp < p - 0.5 && now - (HK.cAt.get(ct) || 0) > 5000) { HK.cAt.set(ct, now); push(ct.x, null, ct.hp <= 0 ? 'CITY LOST' : (ct.capital ? 'THE CAPITAL IS UNDER ATTACK' : 'CITY UNDER ATTACK')); } HK.cHp.set(ct, ct.hp); }
+  for (const e of G.enemies || []) if (e.boss && e.hp > 0 && !HK.seen.has(e)) { HK.seen.add(e); push(e.x, e.y, 'BOSS ' + String(e.kind || e.name || '').toUpperCase()); }
+  if (G.forecastLZ && G.forecastLZ !== HK.lz) { HK.lz = G.forecastLZ; push(G.forecastLZ.x, null, 'LANDING ZONE'); }
+}
+setInterval(hkPoll, 500);
+function hkAlert(dir) {
+  hkPoll(); if (!HK.alerts.length) return toast('NO ALERTS YET');
+  const now = performance.now(), fresh = now - HK.aAt > 5000 || HK.alerts[0].t > HK.aAt;
+  HK.aIdx = fresh ? 0 : Math.max(0, Math.min(HK.alerts.length - 1, HK.aIdx + (dir > 0 ? 1 : -1)));
+  HK.aAt = now; const a = HK.alerts[HK.aIdx]; hkLook(a.x, a.y != null ? a.y : null); toast('ALERT ' + (HK.aIdx + 1) + ' OF ' + HK.alerts.length + ' — ' + a.label);
+}
+function hkGoCapital() { const c = (G.cities || []).find(x => x.capital) || (G.cities || [])[0]; if (!c) return; let y = null; try { y = groundY(c.x) - H * .15; } catch (e) {} hkLook(c.x, y); }
+function hkGoPush() {
+  const B = new Map(); for (const e of G.enemies) { if (!(e.hp > 0)) continue; const k = Math.round(e.x / 300), w = e.boss ? 25 : 1; let b = B.get(k); if (!b) B.set(k, b = { w: 0, sx: 0 }); b.w += w; b.sx += e.x * w; }
+  let best = null; for (const b of B.values()) if (!best || b.w > best.w) best = b; if (!best) return toast('NO ENEMY ON THE FIELD');
+  hkLook(best.sx / best.w, null); toast('THICKEST PUSH — about ' + Math.round(best.w) + ' contacts');
+}
+function hkGoBoss() { let b = null; for (const e of G.enemies) if (e.boss && e.hp > 0 && (!b || e.hp > b.hp)) b = e; if (!b) return toast('NO BOSS ALIVE'); hkLook(b.x, b.y); toast('BOSS — ' + String(b.kind || b.name || '').toUpperCase()); }
+function hkBookmark(i, save) {
+  hkPoll(); if (save) { HK.bm[i] = { x: cam.x, y: cam.y, z: cam.z }; return toast('BOOKMARK ' + (i + 1) + ' SAVED'); }
+  const b = HK.bm[i]; if (!b) return toast('BOOKMARK ' + (i + 1) + ' IS EMPTY — ' + HK.lab('bs' + (i + 1)) + ' SAVES IT');
+  cam.z = b.z; cam.x = clampCam(b.x); cam.y = clampCamY(b.y); cam.manualT = 3.5;
+}
+function hkSelButton(n) {
+  const bs = [...document.querySelectorAll('#info button')].filter(b => b.dataset.act !== 'demolish'); if (!G.sel || !bs[n]) return toast('NO ACTION ' + (n + 1) + ' ON THE SELECTION');
+  bs[n].click();
+}
+function hkDemolish() {
+  const s = G.sel; if (!s || G.buildings.indexOf(s) < 0) return toast('SELECT A BUILDING TO DEMOLISH');
+  const now = performance.now(); if (HK.demoSel === s && now - HK.demoAt < 3000) { HK.demoSel = null; demolishSelected(); return; }
+  HK.demoSel = s; HK.demoAt = now; toast('PRESS ' + HK.lab('demolish').toUpperCase() + ' AGAIN WITHIN 3 SECONDS TO DEMOLISH ' + s.d.name.toUpperCase());
+}
+/* ---- the minimap toggle: wrap the draw call, no edit to the render loop ---- */
+{ const _dm = drawMinimap; drawMinimap = function () { if (HK.miniOff) return; return _dm.apply(this, arguments); }; }
+/* ---- dispatcher ---- */
+function hkCtx() {
+  if (kbResOpenNow()) return 'res'; if (G.targeting) return 'aim';
+  const sp = document.getElementById('strikePanel'); if (G.strikeMode && sp && sp.classList.contains('show')) return 'strike';
+  if (kbProdOpen() && HK.owner !== 'build') return 'prod'; return 'build';
+}
+function hkToggleModal(id, opener) { const m = document.getElementById(id); if (m && m.classList.contains('show')) closeModal(id); else if (opener) opener(); else openModal(id); }
+function hkEscape(e) {
+  const tut = document.getElementById('tutOverlay'); if (tut && !tut.classList.contains('tut-action')) return;
+  if (hkModals().some(m => HK_PROT[m.id])) return;   /* the photosensitivity warning and the confirm dialogs are never dismissed by Esc */
+  const shown = hkModals(), live = mode === 'game' && G && !G.over;
+  if (live && !shown.length) {
     kbEat(e);
-    if (ctx === 'prod') { kbProdBuild(false); kbStartHold(code, () => kbProdBuild(true)); }
-    else if (ctx === 'build') kbBuildPlace();
-    else { kbFire(false); kbStartHold(code, () => kbFire(true)); }
-    return;
+    if (G.targeting || G.pendingStrike) { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return; }
+    if (G.place) { G.place = null; buildBuildBar(); return; }
+    if (G.terrainMode) { G.terrainMode = 0; buildBuildBar(); return; }
+    { const c = hkCtx(); if (c === 'strike') { closeStrike(); return; } if (c === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return; } }   /* back out one level: Strike closes, Produce steps item to category then closes */
+    if (_mOpenP) { measuresClose(); return; }
   }
-  if (idx >= 0) {
-    if (ctx === 'prod') { if (e.shiftKey) return; kbEat(e); const wasItem = KB.pLvl === 'item'; kbProdDigit(idx, false); if (wasItem) kbStartHold(code, () => kbProdDigit(idx, true)); return; }
-    if (ctx === 'aim' || ctx === 'strike') { kbEat(e); kbStrikeDigit(idx, e.shiftKey); return; }
-    if (ctx === 'build') { kbEat(e); kbBuildDigit(idx); return; }
-    if (e.shiftKey) return;
-    if (d === 1) { kbEat(e); kbOpenProd(); return; }
-    if (d === 2) { kbEat(e); document.getElementById('btnRes').click(); return; }
-    if (d === 3) { kbEat(e); document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return; }
-    if (d === 4) { kbEat(e); const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
-    if (d === 5) { kbEat(e); measuresToggle(); return; }
-    return;
+  if (shown.length) {
+    let top = shown[0], tz = -1; for (const m of shown) { const z = parseInt(getComputedStyle(m).zIndex, 10) || 0; if (z >= tz) { tz = z; top = m; } }
+    kbEat(e);
+    if (top.id === 'resModal' && G) { if (resTab === 'projects') { switchResTab('research'); return; } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); return; } }
+    closeModal(top.id); return;
   }
-  if (e.key === 'Tab' && (ctx === 'prod' || ctx === 'build')) {
-    kbEat(e); const dir = e.shiftKey ? -1 : 1;
-    if (ctx === 'prod') { const n = Math.max(1, Math.ceil(kbProdKeys().length / KB_PAGE)); KB.pPage = (KB.pPage + dir + n) % n; const pt = document.getElementById('pt'); const o = pt && pt.querySelector('.kbpg'); if (o) o.remove(); kbDecProd(); }
-    else { const n = Math.max(1, Math.ceil(document.querySelectorAll('#bbgrid .bcard').length / KB_PAGE)); KB.bPage = (KB.bPage + dir + n) % n; kbDecBuild(); }
-    return;
-  }
-  const k = (e.key || '').toLowerCase();
-  if (k === 'f' && !e.shiftKey) { kbEat(e); kbFire(false); kbStartHold(code, () => kbFire(true)); return; }
-  if (ctx === 'none' || ctx === 'build') {
-    if (k === 'b') { kbEat(e); if (KB.build) kbBuildOff(); else kbBuildOn(); return; }
-  }
-  if (k === ']' || k === '[') {
-    kbEat(e); if (G.turnMode) return; const i = SPEED_CYCLE.indexOf(G.speed), j = Math.max(0, Math.min(SPEED_CYCLE.length - 1, (i < 0 ? 1 : i) + (k === ']' ? 1 : -1))); G.speed = SPEED_CYCLE[j]; if (G.ach) G.ach.speedChg = (G.ach.speedChg || 0) + 1; setSpeedUI(); toast('SPEED ' + (G.speed === 0.5 ? '½' : G.speed) + 'x'); return;
-  }
-  if (k === 't' && !e.shiftKey) { kbEat(e); toggleTurnMode(); return; }
-}, true);
+  if (!live) return;
+  if (G.place) { G.place = null; buildBuildBar(); return; }
+  if (G.terrainMode) { G.terrainMode = 0; buildBuildBar(); return; }
+  const sp = document.getElementById('strikePanel'); if (G.strikeMode || (sp && sp.classList.contains('show'))) { closeStrike(); return; }
+  if (kbProdOpen()) { kbCloseProd(); return; }
+  const ap = document.getElementById('alliesPanel'); if (ap && ap.classList.contains('show')) { closeAllies(); return; }
+  const dw = document.getElementById('hudDrawer'); if (dw && dw.classList.contains('open')) { setDrawerOpen(false); return; }
+  if (KB.build) { KB.build = null; kbDecBuild(); }
+  if (G.sel) { G.sel = null; refreshSel(); return; }
+  openModal('pauseMenuModal');
+}
+function hkCapture(e) {
+  kbEat(e); if (e.type !== 'keydown' || e.repeat) return;
+  if (e.key === 'Escape') { HK.rebind = null; hkNote('Cancelled.'); hkBuildControls(); return; }
+  const combo = hkCombo(e); if (!combo) return;
+  const id = HK.rebind; HK.rebind = null; hkSet(id, combo); hkBuildControls();
+}
+addEventListener('keydown', e => { if (!HK.rebind && !hkTyping(e) && !e.repeat) HK.down.add(e.code); }, true);
 addEventListener('keydown', e => {
-  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key && e.key.toLowerCase() === 'r' && !/^(input|textarea|select)$/i.test((e.target && e.target.tagName) || '') && !(e.target && e.target.isContentEditable)) recToggle();
-  // HIDE-HUD toggle (H). While hidden, any non-navigation keypress flashes a reminder of how to bring it back.
-  if (mode === 'game' && G && !e.repeat && !/^(input|textarea)$/i.test((e.target && e.target.tagName) || '')) {
-    const kk = (e.key || '').toLowerCase();
-    if (kk === 'h') { toggleHudHidden(); }
-    else if (kk === 'v') { toggleZones(); }
-    else if (G.hideHUD) { const nav = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', '+', '=', '-', '_', ' ', 'm', 'escape', 'shift', 'control', 'alt', 'meta', 'r']; if (!nav.includes(kk)) toast('press H to show HUD'); }
+  if (document.getElementById('introOverlay') || document.getElementById('photoWarn').classList.contains('show')) return;
+  if (HK.rebind) return hkCapture(e);
+  if (e.metaKey || e.isComposing) return;
+  const typing = hkTyping(e);
+  if (e.key === 'Escape') { if (typing) { try { e.target.blur(); } catch (er) {} return; } return hkEscape(e); }
+  if (typing) return;
+  const combo = hkCombo(e); if (!combo) return;
+  let id = HK.map[combo], shiftSlot = false;
+  if (!id && e.shiftKey) { const b = HK.map[combo.replace('Shift+', '')]; if (b && /^s\d+$/.test(b)) { id = b; shiftSlot = true; } }
+  if (!id) return;
+  const ig = mode === 'game' && G && !G.over, windowKey = id === 'manual' || id === 'options' || id === 'report';
+  if (!windowKey && !ig) return;
+  if (id === 'report' && !ig) return;
+  const tut = document.getElementById('tutOverlay'), blocked = (tut && !tut.classList.contains('tut-action')) || hkModals().some(m => m.id !== 'resModal');
+  if (blocked && !windowKey) return;
+  if (blocked && hkModals().some(m => HK_PROT[m.id])) return;
+  kbEat(e); if (e.repeat) return;
+  try { hkRun(id, e, shiftSlot); } catch (er) { console.error('hotkey ' + id, er); }
+}, true);
+function hkRun(id, e, shiftSlot) {
+  const code = e.code;
+  if (id === 'manual') return hkToggleModal('helpModal', () => { try { fillManualBuildings(); } catch (er) {} openModal('helpModal'); });
+  if (id === 'options') return hkToggleModal('optsModal');
+  if (id === 'report') return hkToggleModal('statsModal', openStats);
+  if (G.hideHUD && /^(prod|res|strike|proj|allies|bc\d|s\d+)$/.test(id)) toast('press ' + HK.lab('hudHide') + ' to show the HUD');
+  const ctx = hkCtx();
+  let m;
+  if ((m = /^bc(\d)$/.exec(id))) {
+    const i = +m[1] - 1;
+    if (ctx === 'res') { kbResCat(i); return; }
+    if (ctx === 'prod') { kbProdTab(i); return; }
+    if (i > 5) return;
+    if (ctx === 'aim' || ctx === 'strike') { G.targeting = null; G.pendingStrike = null; closeStrike(); }
+    kbBuildCat(i); return;
   }
-  if (e.code === 'Space' && mode === 'game' && G && !G.over) { e.preventDefault(); if (!G.turnMode && !G._eventOpen) G.paused = !G.paused; } if (!e.repeat && e.key && e.key.toLowerCase() === 'm' && mode === 'game') musToggle(); if (e.key === 'Escape') { closeModal('optsModal'); closeModal('scenModal'); closeModal('resModal'); const dw = document.getElementById('hudDrawer'); if (dw && dw.classList.contains('open')) setDrawerOpen(false); if (G) { G.place = null; G.targeting = null; G.sel = null; closeStrike(); buildBuildBar && buildBuildBar(); refreshSel(); } } });
+  if ((m = /^s(\d+)$/.exec(id))) {
+    const idx = +m[1] - 1;
+    if (ctx === 'res') { if (resTab === 'projects') kbProjCommit(idx); else if (KB.rCat) kbResItem(idx); else toast('PICK A BRANCH FIRST — ' + HK.lab('bc1') + ' TO ' + HK.lab('bc7')); return; }
+    if (ctx === 'prod') { kbProdDigit(idx, false); kbStartHold(code, () => kbProdDigit(idx, true)); return; }
+    if (ctx === 'aim' || ctx === 'strike') { kbStrikeDigit(idx, shiftSlot || e.shiftKey); return; }
+    kbBuildSlot(idx); return;
+  }
+  if ((m = /^bm(\d)$/.exec(id))) return hkBookmark(+m[1] - 1, false);
+  if ((m = /^bs(\d)$/.exec(id))) return hkBookmark(+m[1] - 1, true);
+  switch (id) {
+    case 'prod': HK.owner = 'prod'; if (kbResOpenNow()) closeModal('resModal'); if (kbProdOpen()) kbCloseProd(); else kbOpenProd(); return;
+    case 'res': if (kbResOpenNow()) closeModal('resModal'); else document.getElementById('btnRes').click(); return;
+    case 'proj': if (!kbResOpenNow()) document.getElementById('btnRes').click(); switchResTab('projects'); return;
+    case 'strike': document.getElementById('btnStrike').classList.remove('attn'); if (G.strikeMode) buildStrikePanel(); else openStrike(); return;
+    case 'meas': measuresToggle(); return;
+    case 'allies': { const ba = document.getElementById('btnAllies'); if (ba) ba.click(); return; }
+    case 'confirm':
+      if (ctx === 'res') { if (resTab === 'projects') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); } else kbResEnter(); return; }
+      if (ctx === 'prod') { kbProdBuild(false); kbStartHold(code, () => kbProdBuild(true)); return; }
+      if (ctx === 'aim' || ctx === 'strike') { kbFire(false); kbStartHold(code, () => kbFire(true)); return; }
+      kbBuildPlace(); return;
+    case 'pageN': kbPage(ctx, 1); return;
+    case 'pageP': kbPage(ctx, -1); return;
+    case 'sel1': hkSelButton(0); return; case 'sel2': hkSelButton(1); return; case 'sel3': hkSelButton(2); return;
+    case 'demolish': hkDemolish(); return;
+    case 'pause': togglePause(); return;
+    case 'spdDn': hkSpeed(-1); return; case 'spdUp': hkSpeed(1); return; case 'spdCyc': hkSpeed(0); return;
+    case 'turn': toggleTurnMode(); return;
+    case 'zoomIn': zoomBtn(1.25); return; case 'zoomOut': zoomBtn(0.8); return; case 'zoomRst': zoomReset(); return;
+    case 'alertNext': case 'alertPrev': if (ctx === 'res') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return; } hkAlert(id === 'alertNext' ? 1 : -1); return;
+    case 'capital': hkGoCapital(); return; case 'push': hkGoPush(); return; case 'boss': hkGoBoss(); return;
+    case 'minimap': HK.miniOff = !HK.miniOff; toast('minimap ' + (HK.miniOff ? 'hidden' : 'shown')); return;
+    case 'alarm': try { alarmToggle(); } catch (er) {} return;
+    case 'hudHide': toggleHudHidden(); return;
+    case 'zones': toggleZones(); return;
+    case 'music': musToggle(); return;
+    case 'record': recToggle(); return;
+  }
+}
+hkLoad(); hkDecorateTop(); hkFillManual();
 // DRAWER wiring — tab toggles it; a click outside the open drawer (and off its tab) closes it; state persists across sessions.
 {
   const dTab = document.getElementById('drawerTab');
@@ -16010,6 +16332,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     if (!m || !on || !go) { window.startIntro(); return; }
     const done = (turnOn) => { if (turnOn) { setPhoto(true); saveOpts(); } if (chk && chk.checked) { try { localStorage.setItem('tm_noPhotoWarn', '1'); } catch (e) {} } m.classList.remove('show'); window.startIntro(); };
     on.onclick = () => done(true); go.onclick = () => done(false);
+    m.addEventListener('keydown', ev => { if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); } }, true); m.addEventListener('keyup', ev => { if (ev.code === 'Space' || ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); } }, true);   /* Space and Enter never press these buttons; a click or tap is required */
     m.classList.add('show'); try { on.focus(); } catch (e) {}
   })();
 })();

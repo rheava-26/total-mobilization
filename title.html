@@ -4280,12 +4280,12 @@ registerProject({ id: 'aegis', kind: 'edifice', name: 'Aegis of Earth', branch: 
   teaser: 'A ring of pylons that wraps the nation in one shield.',
   desc: 'Raise three Aegis pylons in one unbroken stretch. Once the ring closes the stability ceiling rises by 2 and the fleet takes notice.',
   stages: [ { name: 'Close the Ring', note: 'Pylons must stand in a single stretch before the lattice can be charged.', reqs: [ { type: 'sections', key: 'aegispylon', n: 3, label: 'Aegis Pylon sections' } ], build: { secs: 30 } } ],
-  effect: PFX.all(PFX.projCap(2), PFX.tag('Fortress'), PFX.fear(.4)) });
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Fortress'), PFX.fear(.4)) });
 registerProject({ id: 'longgun', kind: 'forge', name: 'The Long Gun', branch: 'military', research: [], commitFirst: true, commitInf: 60,
   teaser: 'A barrel measured in kilometres.',
   desc: 'Lay ten sections of barrel end to end. Once it is chambered the stability ceiling rises by 2 and the fleet takes notice.',
   stages: [ { name: 'Lay the Barrel', note: 'Every section must stand before the breech can be sealed.', reqs: [ { type: 'sections', key: 'longgunsec', n: 10, label: 'Long Gun sections' } ], build: { secs: 40 } } ],
-  effect: PFX.all(PFX.projCap(2), PFX.tag('Gun State'), PFX.fear(.5)) });
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Gun State'), PFX.fear(.5)) });
 function projState(id) { if (!G.projects) G.projects = {}; return G.projects[id] || (G.projects[id] = { committed: false, progress: 0, icPaid: 0, built: false, stage: 0 }); }
 function projUnlocked(id) { const s = G && G.projects && G.projects[id]; return !!(s && (s.committed || s.built)); }
 function countBuildings(key) { let n = 0; if (G.buildings) for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured) n++; return n; }
@@ -8173,9 +8173,11 @@ BART.tempestspire = function (x, w, h) {
   x.fillStyle = '#cfeeff'; x.beginPath(); x.arc(0, -h * .94, w * .16, 0, 6.2832); x.fill(); x.fillStyle = '#3a4c5e'; x.fillRect(-1, -h * .92, 2, h * .1);
 };
 function tsPuffBake() {
-  TS_PUFF = []; const cols = ['58,76,80', '40,56,62', '84,104,106'], lobes = [[.28, .58, .24], [.5, .44, .3], [.72, .58, .25], [.4, .64, .2], [.62, .66, .2]];
-  for (let v = 0; v < 3; v++) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 96; const g = cv.getContext('2d');
-    for (const lb of lobes) { const r = lb[2] * 192 * (.92 + .08 * v), cx = lb[0] * 192, cy = lb[1] * 96, gr = g.createRadialGradient(cx, cy, 1, cx, cy, r); gr.addColorStop(0, 'rgba(' + cols[v] + ',.8)'); gr.addColorStop(.6, 'rgba(' + cols[v] + ',.42)'); gr.addColorStop(1, 'rgba(' + cols[v] + ',0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); }
+  /* thunderhead stamps baked once: layer 0 a dark flat-bottomed base, layer 1 a grey body, layer 2 a billowing top with sunlit lobes; two shapes of each */
+  TS_PUFF = []; const lay = [{ c: '30,40,48', hi: '58,72,82', lobes: [[.2, .66, .2], [.42, .6, .24], [.64, .62, .24], [.84, .68, .18]], flat: 1 }, { c: '66,82,92', hi: '96,114,124', lobes: [[.26, .6, .22], [.5, .5, .28], [.74, .6, .22], [.4, .66, .2], [.62, .68, .2]] }, { c: '150,168,180', hi: '232,240,246', lobes: [[.3, .62, .2], [.5, .4, .26], [.7, .58, .22], [.4, .48, .2], [.6, .5, .2]] }];
+  for (let li = 0; li < 3; li++) for (let v = 0; v < 2; v++) { const Ly = lay[li], cv = document.createElement('canvas'); cv.width = 192; cv.height = 96; const g = cv.getContext('2d');
+    for (let q = 0; q < Ly.lobes.length; q++) { const lb = Ly.lobes[q], r = lb[2] * 192 * (.9 + .12 * v), cx = (lb[0] + (v ? .03 : -.02)) * 192, cy = lb[1] * 96, gr = g.createRadialGradient(cx, cy - r * .25, 1, cx, cy, r), col = li === 2 && q % 2 === 0 ? Ly.hi : Ly.c; gr.addColorStop(0, 'rgba(' + col + ',.85)'); gr.addColorStop(.6, 'rgba(' + Ly.c + ',.45)'); gr.addColorStop(1, 'rgba(' + Ly.c + ',0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); }
+    if (Ly.flat) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fillRect(0, 74, 192, 22); g.globalCompositeOperation = 'source-over'; }
     TS_PUFF.push(cv); }
 }
 function drawTempest(c, sx, PX) {
@@ -8189,8 +8191,8 @@ function drawTempest(c, sx, PX) {
     if (!off) { c.strokeStyle = 'rgba(160,196,214,.2)'; c.lineWidth = Math.max(1, zk); c.setLineDash([12, 28]); c.lineDashOffset = -((clk * .04) % 40);
       c.beginPath(); for (let x = Math.ceil(lo / 52) * 52; x <= hi; x += 52) { const gy = groundY(x); c.moveTo(sx(x), top + 70); c.lineTo(sx(x) - 14, gy); } c.stroke(); c.setLineDash([]); }
     c.globalAlpha = A; const n = Math.ceil((cl.x1 - cl.x0) / 60) + 1;
-    for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) { const wx = cl.x0 + i * 60 + row * 30 + (calm ? 0 : Math.sin(clk * .0002 + i * 1.7 + row) * 10); if (wx < lo - 100 || wx > hi + 100) continue;
-      const sc = 1.05 + ((i * 7 + row * 3) % 4) * .14, py = top + 8 + row * 34 + ((i * 5) % 3) * 12; c.drawImage(TS_PUFF[(i + row * 2) % 3], sx(wx) - 96 * sc, py - 48 * sc, 192 * sc, 96 * sc); }
+    for (let row = 0; row < 3; row++) for (let i = 0; i < n; i++) { const wx = cl.x0 + i * 60 + (row & 1) * 30 + (calm ? 0 : Math.sin(clk * .0002 + i * 1.7 + row) * 10); if (wx < lo - 100 || wx > hi + 100) continue;
+      const sc = 1.05 + ((i * 7 + row * 3) % 4) * .14, py = top + 4 + (2 - row) * 26 + ((i * 5) % 3) * 8; c.drawImage(TS_PUFF[row * 2 + ((i + row) & 1)], sx(wx) - 96 * sc, py - 48 * sc, 192 * sc, 96 * sc); }
     c.restore();
   }
 }
@@ -11172,11 +11174,12 @@ function hsFloodStep(f, dt) {
 /* ---- drawing: the lake behind the chain (flat fills, baked points) and the moving water front ---- */
 function drawSpillway(c, sx, PX) {
   const S = G.hs; if (!S || S.fill <= 0) return; const pm = typeof photoMode !== 'undefined' && photoMode, f = S.fill, chs = hsChains();
-  for (const ch of chs) { if (ch.n < 2) continue; const L = hsLake(ch), len = L.len * f, yT = L.yL + (1 - f) * HS.H * .9; if (len < 8) continue; const px0 = sx(L.edge), px1 = sx(L.edge + L.side * len); if (Math.max(px0, px1) < -PX || Math.min(px0, px1) > W + PX) continue;
-    c.fillStyle = 'rgba(40,110,160,.58)'; c.beginPath(); c.moveTo(px0, yT); let lastK = 0;
-    for (let k = 0; k * HS.STEP <= len + .01 && k * 2 + 1 < L.pts.length; k++) { c.lineTo(sx(L.pts[k * 2]), Math.max(yT + 3, L.pts[k * 2 + 1])); lastK = k; }
-    c.lineTo(sx(L.pts[lastK * 2]), yT); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(190,230,255,.55)'; c.lineWidth = 1.2; c.beginPath(); const ph = pm ? 0 : animClock / 1500; for (let k = 0; k <= lastK; k++) { const xx = sx(L.pts[k * 2]), yy = yT + (pm ? 0 : Math.sin(ph + k * .7) * 1.1); k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); }
+  for (const ch of chs) { if (ch.n < 2) continue; const L = hsLake(ch), len = L.len, yT = L.yL + (1 - f) * HS.H * .9; if (f < .02) continue; const px0 = sx(L.edge), px1 = sx(L.edge + L.side * len); if (Math.max(px0, px1) < -PX || Math.min(px0, px1) > W + PX) continue;
+    /* the reservoir is water up to one level line (rising to the crest height), clipped by the ground: a column only holds water where the ground sits below the line, so on a slope it reads as a lake that ends where the hillside meets the level */
+    const nP = Math.floor(L.pts.length / 2); c.fillStyle = 'rgba(40,110,160,.58)'; c.beginPath(); c.moveTo(px0, yT);
+    for (let k = 0; k < nP; k++) c.lineTo(sx(L.pts[k * 2]), Math.max(yT, L.pts[k * 2 + 1]));
+    c.lineTo(sx(L.pts[(nP - 1) * 2]), yT); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(190,230,255,.55)'; c.lineWidth = 1.2; c.beginPath(); const ph = pm ? 0 : animClock / 1500; let pen = false; for (let k = 0; k < nP; k++) { if (L.pts[k * 2 + 1] <= yT + 1) { pen = false; continue; } const xx = sx(L.pts[k * 2]), yy = yT + (pm ? 0 : Math.sin(ph + k * .7) * 1.1); pen ? c.lineTo(xx, yy) : c.moveTo(xx, yy); pen = true; } c.stroke(); }
 }
 function drawSpillwayFlood(c, sx, PX) {
   const S = G.hs; if (!S || !S.floods.length) return;
@@ -13720,7 +13723,7 @@ function dnSkewCorridors(out, it) { const ph = dnPool(); if (!ph.length) return 
 function dnPhantomLost(b) { const r = Math.round((b.d.ic || 0) * DN.REFUND); G.ic = Math.min(1e9, G.ic + r); G.dnLost = (G.dnLost || 0) + 1; floatText(b.x, groundY(b.x) - 40, '+' + r + ' IC', '#7cffb0'); if (G.dnLost === 1) toast('The fleet struck a Phantom District. 40% of its IC returns and no stability is lost.'); }
 function dnAssessorTick(e, dt) {
   if (e.reentry) return; e.y = e.hold;
-  const ph = dnPhantoms(); if (ph.length) { let sx = 0; for (const b of ph) sx += b.x; const dx = sx / ph.length - e.x; e.x = Math.max(160, Math.min(WORLD_W - 160, e.x + Math.sign(dx) * Math.min(Math.abs(dx), 55 * dt))); }
+  /* patrol: every 30 s head for the largest cluster of phantoms the ring is not covering */ e._dnPT = (e._dnPT == null ? 0 : e._dnPT) - dt; if (e._dnPT <= 0) { e._dnPT = 30; const ph = dnPhantoms().filter(b => !dnInRing(b)); let best = 0, bx = null; for (const a of ph) { let n = 0, sx = 0; for (const b of ph) if (Math.abs(b.x - a.x) < DN.RING) { n++; sx += b.x; } if (n > best) { best = n; bx = sx / n; } } if (bx != null) e._dnTgt = bx; } if (e._dnTgt != null) { const dx = e._dnTgt - e.x; e.x = Math.max(160, Math.min(WORLD_W - 160, e.x + Math.sign(dx) * Math.min(Math.abs(dx), 55 * dt))); }
   if (!e._dnSeen) { e._dnSeen = 1; firstSight('dn:assessor', e.x, e.y); }
   e.dnT = (e.dnT == null ? 0 : e.dnT) - dt; if (e.dnT > 0) return; e.dnT = .5;
   for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0) continue; const dx = b.x - e.x, dy = groundY(b.x) - 12 - e.y; if (dx * dx + dy * dy > DN.RING * DN.RING) { if (b._dnExp) b._dnExp = 0; continue; } b._dnMark = G.time + DN.MARK_T; if (b.key === 'phantom' && !b._dnExp) { b._dnExp = 1; floatText(b.x, groundY(b.x) - 80, 'EXPOSED', '#ffb36b'); } }
@@ -13779,7 +13782,7 @@ registerProject({ id: 'deepshelter', kind: 'edifice', name: 'The Deep Shelter Ne
   desc: 'Dig four Shelter Rings under your cities or beside the Rail Hubs, with a Siren Net and a Rail Hub standing. Once the network is sealed the stability ceiling rises by 3 and the fleet takes notice.',
   stages: [ { name: 'Seal the Network', note: 'The sirens must sound over the rings, and the rail must reach them.', reqs: [ { type: 'build', key: 'siren', n: 1 }, { type: 'build', key: 'railhub', n: 1 }, { type: 'sections', key: 'shelterring', n: 4, label: 'Shelter Rings' } ], build: { secs: 30 } } ],
   effect: PFX.all(PFX.projCap(3), PFX.tag('Bunker Nation'), PFX.fear(.4)) });
-WITHDRAW_NONFORCE.deephunter = 1; WALL_NAME.deephunter = 'Deep Hunter'; PROJ_ANSWER_LINE.deephunter = 'Deep Hunter: it bores to a Shelter Ring and blows it up.';
+WITHDRAW_NONFORCE.deephunter = 1; WITHDRAW_NONFORCE.assessor = 1; WITHDRAW_NONFORCE.cloudburner = 1; WALL_NAME.deephunter = 'Deep Hunter'; PROJ_ANSWER_LINE.deephunter = 'Deep Hunter: it bores to a Shelter Ring and blows it up.';
 Object.assign(EKIND_LABEL, { deephunter: 'Deep Hunter' }); FIRST_SIGHT['wall:deephunter'] = { n: 'DEEP HUNTER' };
 function dsHunterTick(e, dt) {
   if (e.reentry) return null;

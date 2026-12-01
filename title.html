@@ -446,7 +446,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.14.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.15.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -478,6 +478,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.15.0 — THE MATRIX</b><br><b>Weapon families.</b> Every weapon belongs to a family: kinetic, laser, plasma or explosive. Shields stop plasma and make missiles burst early. Lasers and rail rounds pass through shields. Heavy armour shrugs off cold rounds, and plasma melts it.<br><b>Heat.</b> Heat builds under lasers, plasma and fire. Kinetic hits count up to three times on hot hulls, and very hot hulls spray shrapnel.<br><b>Fear.</b> The fleet's Fear runs from 0 to 4 and shows in the Alarm Panel. It rises with what you build and use, and the fleet answers with counters to your strongest damage type. It never sends more ships.<br><b>Investments.</b> The fleet commits to investments such as the Interceptor Frigate and the Flak Belt. There are five Walls: Basalt Crawler, Prism Frigate, Bastion Hulk, Thornback and Aurora Ship. Each one stops one family of weapon. At the top of the ramp the Orbital Siege Station anchors in orbit and cuts your income and stability cap.<br><b>Landing forecast.</b> The landing zone is marked on the ground and the minimap ten seconds before the drop. Idle heavy armour within 2400 pixels rushes the zone at 60 percent more speed and 25 percent more damage until it meets the enemy.<br><b>Artillery.</b> Artillery shells land on target at every range. High-explosive rounds splash for 60 percent of their damage. Idle batteries drop one registered volley on the marked landing zone as the drop touches down.<br><b>Shapeshifters.</b> Shapeshifters dive onto armour and latch on. Latched Shapeshifters cannot be hit by direct fire, and the hull they hold takes 15 percent more damage.</p>
     <p><b>v4.14.0 — FIRST SIGHT</b><br><b>First sight.</b> The first time each boss falls or each superweapon fires, the camera eases in, time slows and the bang arrives late, then play resumes. Options has a Cinematics setting: Full, Short or Off. Photosensitivity Mode and reduced motion keep only the late bang.<br><b>Opening barrage.</b> The fleet's opening barrage fills the sky with burning re-entries, with glows and rumbles from beyond the screen edge.<br><b>Mass drop.</b> The mass drop lands sooner and in corridors, sized to the fleet.<br><b>EMP blackouts.</b> An enemy EMP blackout stays visible on the ground until it ends.<br><b>EMP Burst.</b> A new strike spends one nuclear warhead to knock out drones and slow enemy fire for ten seconds. It also blacks out your own unprotected surface buildings in range.</p>
     <p><b>v4.13.0 — REAL SOUND</b><br><b>Recorded sound.</b> Weapons and explosions use recordings of real guns, missiles and blasts. Options has a Recorded or Synth switch and a Sound test panel that plays every sound family. Credits are in audio/CREDITS.md.<br><b>Explosions.</b> Blasts are outlined on the shadow side only. Fire burns out before the smoke does. Water hits throw a crown splash, droplets and foam.<br><b>Ship deaths.</b> Enemy ships die in a way that matches the weapon that killed them. Antimatter erases hulls in violet.<br><b>Warhead Plant.</b> Nuclear warheads are assembled at a staffed Warhead Plant from enriched uranium or reactor plutonium. Each warhead costs 12 manpower.<br><b>Sprites.</b> Units are drawn with whichever method is faster on your machine.<br><b>Photosensitivity Mode.</b> Rotors and engine exhaust stay steady.</p>
     <p><b>v4.12.1 — PHOTOSENSITIVITY MODE</b><br><b>Photosensitivity Mode.</b> One switch in Options removes full-screen flashes, bright blasts and beam glare. It turns off screen shake, film grain and pulsing interface lights. The title screen shows whether it is on. It starts on if your system asks for reduced motion.<br><b>Warning.</b> A short notice appears at launch until the mode is on or you tick Don't show this again.<br><b>Every mode.</b> Full-screen flashes are limited to two a second. The Mind-Forge column, EMP markers, saturated point-defence rings and lock rings no longer strobe.<br><b>Still being improved.</b> Tell us if anything still flashes.</p>
@@ -8657,7 +8658,7 @@ function destroyEnemy(e) {
     const stabGain = e.kind === 'carrier' ? 15 : 10;   // G4 — the flagship's fall is worth more than any other boss (+15, not the usual +10)
     G.stab = Math.min(100, G.stab + stabGain); floatText(e.x, e.y - s * 2, (e.bossName || 'SUPERWEAPON') + ' DOWN', '#7cffb0'); toast('✅ ' + (e.bossName || 'SUPERWEAPON') + ' DESTROYED — +' + stabGain + '% STABILITY');
     if (G.stats) G.stats.bossKills++;   // AFTER-ACTION — superweapon kill count
-    if (e.kind) markEver('boss', e.kind); if (e.kind) firstSight('boss:' + e.kind, e.x, e.y);   // ACHIEVEMENT: Kaiju Hunter — destroy all four superweapon types across rounds
+    if (e.kind) markEver('boss', e.kind); if (e.kind) firstSightAt('boss:' + e.kind, e.x, e.y, _plan && _plan !== 'nuke' ? 1.5 : 0);   /* the beat waits for a staged death's main blast (its 1.5 s breakup) */   // ACHIEVEMENT: Kaiju Hunter — destroy all four superweapon types across rounds
   }
   if (e.kind === 'carrier') {   // G4 — FLAGSHIP DESTROYED: a quarter of the whole invasion fleet goes down with it, every escort still holding position loses its parent, and a spread of harmless falling debris sells the scale of the wreck
     G.fleet = Math.max(0, G.fleet - Math.round((G.fleetMax || 0) * .25));
@@ -12295,7 +12296,8 @@ const FS_SRC = { massrail: 'sw:massrail', siegegun: 'sw:siegegun', particlecanno
 let cineMode = 'full';   /* 'full' | 'short' (slowdown + sound, no zoom) | 'off' */
 const FS = { g: null, t: 0, cd: -1e9, ph: null, ts: 1, a: 0, input: false, pip: null }, FS_CD = 45, FS_ZOOM = 1.12, FS_DRIFT = .25;
 function fsEff() { if (cineMode === 'off') return 'off'; if (reducedMotion || (typeof photoMode !== 'undefined' && photoMode)) return 'sound'; return cineMode; }
-function fsReset() { FS.g = G; FS.t = 0; FS.cd = -1e9; FS.ph = null; FS.ts = 1; FS.a = 0; FS.pip = null; FS.input = false; }
+function firstSightAt(id, x, y, wait) { if (!(wait > 0)) return firstSight(id, x, y); try { if (FS.g !== G) fsReset(); (FS.q || (FS.q = [])).push({ id, x, y, w: wait }); } catch (e) {} }
+function fsReset() { FS.q = null; FS.g = G; FS.t = 0; FS.cd = -1e9; FS.ph = null; FS.ts = 1; FS.a = 0; FS.pip = null; FS.input = false; }
 function fsBang(x, y, d) { if (typeof actx === 'undefined' || !actx) return; try { if (!sfxPlay('nuke', x, y, .8, d)) sfxPlay('nuke', null, null, .3, d); } catch (e) {} }
 function fsFire(key, x, y) { const id = FS_SRC[key]; if (id) firstSight(id, x, y); }
 function firstSight(id, x, y) {
@@ -12316,6 +12318,7 @@ function fsOverlay(a) { const b = FS.ph; if (!b) return a; return Math.min(a, .1
 function fsTick(dt) {
   if (!G || mode !== 'game') { FS.ts = 1; FS.a = 0; FS.ph = null; return; }
   if (FS.g !== G) fsReset(); FS.t += dt;
+  if (FS.q && FS.q.length) { for (let i = FS.q.length - 1; i >= 0; i--) { const q = FS.q[i]; q.w -= dt; if (q.w <= 0) { FS.q.splice(i, 1); firstSight(q.id, q.x, q.y); } } }
   if (FS.pip) { FS.pip.t += dt; if (FS.pip.t > FS.pip.life) FS.pip = null; }
   if (FS.ph && !FS.ph.back && (fsEff() === 'sound' || fsEff() === 'off')) { FS.ph.back = true; FS.ph.bt = 0; FS.ph.ub = FS.ph.u; }   /* Photosensitivity Mode / reduced motion switched on mid-beat: time and view return at once */
   const b = FS.ph; if (!b) { FS.ts = 1; FS.a = 0; FS.input = false; return; }
@@ -13343,13 +13346,13 @@ function syncHUD() {
   document.getElementById('backBtn').style.display = G.paused ? 'block' : 'none';
   { const pb = document.getElementById('btnPause'); if (pb) { setText(pb, G.paused ? '▶' : '❚❚'); pb.classList.toggle('on', G.paused); { const pt = G.paused ? 'Resume (or press SPACE).' : 'Pause (or press SPACE).'; if (pb._c !== pt) { pb._c = pt; pb.title = pt; } } } }
   tickResearchUI();
-  if (G.sel) { const _si = G._selIdx; let _in = _si != null && (G.units[_si] === G.sel || G.buildings[_si] === G.sel || G.cities[_si] === G.sel); if (!_in) { let k = G.units.indexOf(G.sel); if (k < 0) k = G.buildings.indexOf(G.sel); if (k < 0) k = G.cities.indexOf(G.sel); G._selIdx = k < 0 ? null : k; _in = k >= 0; }   /* v4.5 P — the selection's list index is cached (re-found only when the lists compact) instead of 3 indexOf scans at 30Hz */
+  if (G.sel) { const _si = G._selIdx; let _in = _si != null && (G.units[_si] === G.sel || G.buildings[_si] === G.sel || G.cities[_si] === G.sel); if (!_in) { let k = G.units.indexOf(G.sel); if (k < 0) k = G.buildings.indexOf(G.sel); if (k < 0) k = G.cities.indexOf(G.sel); G._selIdx = k < 0 ? null : k; _in = k >= 0; }   /* v4.5 P — the selection's list index is cached (re-found only when the lists compact) instead of 3 indexOf scans every HUD tick */
     if ((G.sel.hp !== undefined && G.sel.hp <= 0) || !_in) { G.sel = null; G._selIdx = null; refreshSel(); } else refreshSel(); }
   layoutHudChrome();
 }
 // LAYOUT — keeps .subbar and the ★ READINESS dock pinned to the live bottom edge of .topbar (which itself can
 // wrap to a 2nd row on a narrow phone), so neither one can ever drift up and cover .objwrap. Cheap (2-3
-// getBoundingClientRect reads at ~30fps, same cadence as the rest of syncHUD) — recomputed every tick rather
+// getBoundingClientRect reads at 10 Hz, same cadence as the rest of syncHUD) — recomputed every tick rather
 // than only on resize because the topbar's OWN height changes as its content changes (e.g. TURN MODE's step
 // buttons appearing/disappearing), not just the viewport size.
 let _lhcDirty = true, _lhcRO = null;   /* the chrome only re-measures when the topbar, subbar or ready panel actually resized; every other tick costs nothing (no forced layout, no style write) */

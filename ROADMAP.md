@@ -501,6 +501,34 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**📜 RETROGRADE PARLIAMENT + DEEP READ (2026-12-01, overnight).**
+- **Congress deep read:** I read all 12 seat papers myself. It is the "Deep read" tab of the Decisions doc: every seat's diagnosis, proposals, hot take and my take, plus "What the checklists lost" (9 boxes):
+  - lift as a flow, not a cap;
+  - Refit Convoys (the President's own idea, cut by the Inspector);
+  - "you write the fleet's war plan" (Decoy + Oracle + Doctrine Poisoning);
+  - the Ledger as a second tech tree;
+  - society tags on the HUD;
+  - the sky as the scoreboard (Planet Scar);
+  - anti-one-thing;
+  - the Flagship as the war's head;
+  - "the fleet arrives overwhelming and ends the war as ours".
+- **Retrograde:** 14 Keepers → Adversaries → Clerks (`reviews/parliament/retrograde/`). Big findings so far:
+  - the air discount `facsFor` counts unfinished and captured buildings (a Falcon at about 59 IC);
+  - the garrison budget is 0 without a Stockpile;
+  - the armour cliff at armour 3–4 (×3.5);
+  - the Particle Cannon blank-fires at re-entry targets;
+  - `busterScoreBase` uses the wrong key `amextractor`;
+  - a buried Curtain Wall stops nothing;
+  - Fusion's card claims an aircraft ceiling it doesn't give;
+  - game-seconds are shown as seconds (×2.2 off);
+  - Glass still lands troops;
+  - custom scenarios get no walls or flagship (the intent-string test);
+  - Options would go from 27 controls to about 13;
+  - the "Deorganized" medal can't unlock;
+  - the manual cost table is wrong.
+- **Lane GB is built and verified but NOT committed:** the permission system denied the lane's `git commit`. It is left for the President, not committed on its behalf. A diff backup is at `scratchpad/patches/laneGB18.uncommitted.diff`, and the work sits in the worktree `agent-afac1e35d36d8a5de`.
+- **v4.19 briefs written:** `scratchpad/lanes/FX.md`, `OG2.md`, `MG.md`, `HK.md`. They launch from shipped v4.17.
+
 **🏛 CONGRESSES FILED (2026-12-01): Projects, Space and Research.** 60 proposals; Inspectors cut 14; registers in `reviews/parliament/congress/<c>/register.md`. All three checklists are in the Decisions doc (https://claude.ai/artifact/RJiQrLod7Fobcub29teQ9J) with my call on each, waiting for the President's ticks. Nothing gets built until ticked.
 - **Cross-cutting calls in the doc:** +3 stability cap per finished project (35 points of headroom); Fear +0.3–0.5 per project; four cross-Congress duplicates (Spires over Cloud Seeding, Decoy Nation over Datalink Exploit, SIGINT over Oracle, Penning before the Gauntlet); and "steal their ships" (Reclamation Yard, Prize Crews, Swarm Dominion) designed once, with the held army cap.
 - **My yes-first picks:**

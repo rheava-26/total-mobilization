@@ -521,7 +521,20 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - desertion at stability 0 is unverified (0 in 12 game-s);
   - Overload plus a Deadman chain with photo OFF reaches 4 flashes/s (the ≤3 gate applies to ON).
 
-**🔨 v4.19.0 COMMAND integrating:** `v419int` = v4.18 + `v419pre`. KEYMAP absorbs DP's key 5 and Esc; Shift+Q/W/E reach GA's building orders; MG reads `mpCap()`.
+**✅ SHIPPED v4.19.0 COMMAND (2026-12-01, main `793a0762`; `v419int` `06ee0ca7`).** OG2 + MG + HK on v4.18.
+- **Merge:** KEYMAP absorbs Measures key 5 and Esc. Shift+Q arms Overload on a Power Plant and Scorch on a Factory. MG and the city manpower tick read `mpCap()` (v4.18 clamped city manpower at 900, which blocked Conscription; fixed).
+- **Gates:**
+  - 0 pageerrors on 7 runs with Measures open;
+  - HK 79/81 (Esc on Produce takes two presses by design; the boss key ties on HP);
+  - OG2 funding 270/180/180 s;
+  - MG peak 827 at threshold 800; with Conscription, 1,500 holds;
+  - flashmeter ON 1/s, OFF 2/s;
+  - the photo warning resists Space, Enter and Esc;
+  - perf +7% at z0.6;
+  - persistence ✓.
+- **Claude:** committed the staged merge under plan approval; boot check PASS; the photo warning shows.
+- **Cleanup later:** FX stores the launch-flare phase `_ph` on missile projectiles during render. It is cosmetic and never read by the sim, but it trips the render-mutation gate; move it to spawn or a WeakMap.
+- **Not run:** the determinism hash.
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 

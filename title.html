@@ -4039,6 +4039,8 @@ const UNIT_FAM = {
   shock: ['bio'], clone: ['bio', 'clone'], superhuman: ['bio'], psitrooper: ['bio'], cyborg: ['mech', 'bio'], shifter: ['bio', 'mech'],
 };
 for (const k in UNIT_FAM) if (UNIT_DEFS[k]) for (const f of UNIT_FAM[k]) UNIT_DEFS[k][f] = true;
+/* v4.19 OG2 - the Orbital Gun as a monument you fund. Every number lives here. */
+const OG2 = { TOTAL: 30000, DOWN: 3000, RATES: [100, 250, 500], RATE0: 250, MIN_BUILD: 180, HP: 40000, ARMOR: 30, SHOT: 600, SHIELD_IC: 12000, SHIELD_MIN: 60, SHIELD_HP: 20000, SHIELD_R: 240, SH_REGEN: .02, SH_QUIET: 5, SH_REBOOT: .25, SH_DOWN: 10, PIERCE: .5, PIERCE_R: 60, PIERCE_LEN: 1200 };
 const BUILD_DEFS = {
   // ECON
   powerplant:{ name: 'Power Plant', cat: 'ECON', ic: 120, mp: 55, build: 8, hp: 240, w: 19, h: 15, econ: { ic: 7 }, ds: '+7 Industrial Capacity / sec. Needs a workforce.' },
@@ -4080,7 +4082,7 @@ const BUILD_DEFS = {
   shieldgen:{ name: 'Shield Generator', cat: 'DEF', ic: 320, mp: 90, build: 14, hp: 300, armor: 10, w: 18, h: 18, shieldR: 130, shieldHp: 900, upkeep: 2, req: 'shieldtech', ds: 'Projects a shield dome over whatever is beside it — rods, missiles & bombs splash against it until battered down, then it recharges. (req Deflector Shields)' },
   aegispylon:{ name: 'Aegis Pylon', cat: 'DEF', ic: 260, mp: 40, build: 10, hp: 400, armor: 10, w: 12, h: 34, upkeep: 5, projReq: 'aegis', ds: 'A tall shield pylon. Pylons no more than 600 px apart form a stretch, and every stretch of 2 or more raises one dome over its full length, reaching up through the stratosphere. The dome holds 1,500 HP per pylon in the stretch and recharges 4% a second after 5 seconds without a hit. If it breaks it returns at 25%.' },
   particlecannon:{ name: 'Particle Cannon', cat: 'DEF', ic: 440, mp: 80, build: 16, hp: 380, armor: 12, w: 22, h: 16, weapon: 'particle', range: 1600, dmg: 130, rate: 4.5, ceil: 0, manual: true, heavy: true, req: 'particlebeam', ds: 'Single-shot hypervelocity particle bolt, near-instant, punches through anything at any altitude. (req Particle Beams)' },
-  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: 2400, mp: 300, build: 60, hp: 6000, armor: 20, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'Colossal surface railgun. It turns slowly to track the largest ship in reach and fires one hypervelocity slug every 20 seconds. Kills most heavy hulls in a single shot. Reaches every altitude to 2,800 pixels.' },
+  siegegun: { name: 'Orbital Gun', cat: 'DEF', ic: OG2.DOWN, fund: OG2.TOTAL, mp: 300, build: 60, hp: OG2.HP, armor: OG2.ARMOR, w: 96, h: 130, weapon: 'rail', range: 2800, dmg: 1400, rate: 20, heavy: true, ceil: 0, req: 'orbitalcmd', ds: 'A monumental railgun that one-shots capital ships. Costs 30,000 IC: 3,000 down, the rest drawn while it builds. Each shot costs 600 IC. Turns slowly and prefers the biggest target in reach.' },
   // INFRASTRUCTURE (underground)
   railhub:  { name: 'Rail Hub', cat: 'INFRA', ic: 220, mp: 60, build: 12, hp: 280, w: 20, h: 12, rail: true, ds: 'Underground rail node, auto-buried. Build two or more — idle troops dive into the tunnels and redeploy at rail speed to the hub nearest the fighting. Infantry within 250 px shelter inside during orbital barrages and come out 4 seconds after the all-clear.' },
   curtain:  { name: 'Curtain Wall', cat: 'INFRA', ic: 25, mp: 2, build: 2, hp: 600, armor: 8, w: 10, h: 12, curtain: true, upkeep: .5 / 60, ds: 'A cheap wall segment with 600 HP. Enemy ground units cannot pass until it is broken. Costs 0.5 IC per minute each. Eight or more walls draw out Rampart Breakers, which hit walls four times as hard.' },
@@ -4699,6 +4701,7 @@ function placeBuilding(key, wx) {
   markEver('bld', key);
   let px = wx; if (!ug) { if (d.needWater) { const w = findWater(wx); px = w; } if (d.onNode) { const n = nodeNear(wx); px = n.x; } }
   const ct = nearCity(px);
+  if (d.fund) { ogPlaceFunded(key, px, ug, ugLvl); return; }   /* v4.19 OG2 - a funded monument rises as a real building, paid for while it builds */
   G.sites.push({ key, d, x: px, total: d.build, prog: 0, from: ct ? ct.x : px, ug, ugLvl });   // IC-funded; a work crew animates in
 }
 const TERRAIN_MODES = ['', 'RAISE', 'LEVEL', 'SINK'];   // 0 off · 1 raise land · 2 flatten to a buildable plateau · 3 sink toward water
@@ -10850,7 +10853,7 @@ function ogPick(b, py, rng) {   /* the largest ship in reach: size first (big = 
 }
 function ogGlow(b) { if (!b || b.ogAng == null || !b._ogT) return 0; return Math.max(0, Math.min(1, b.ogOn / OG.CHARGE, 1 - b.ogCd / OG.CHARGE)); }
 function ogTick(b, dt) {
-  const gy = bldBaseY(b), py = gy - OG.PIV;
+  const gy = bldBaseY(b), py = gy - OG.PIV; ogShieldTick(b, dt);
   if (b.ogAng == null) { b.ogAng = OG.REST; b.ogOn = 0; b.ogCd = 0; b._ogPickT = 0; b._ogRT = 0; }
   ogAux(b); if ((b._ogRT -= dt) <= 0) { b._ogRT = .25; b._ogRb = radarBoost(b.x); b._ogRf = empMul(b.x, 'bld') * auraAt(b.x, 'rof'); }   /* range and fire-rate auras are re-read four times a second */
   if (b._ogHit) { const h = b._ogHit; h.w -= dt; if (h.w <= 0) { b._ogHit = null; ogImpact(b, h); } }
@@ -10865,11 +10868,13 @@ function ogTick(b, dt) {
   const sp = OG.SLEW * (b._ogMd ? OG.MD_MUL : 1) * (emp ? .5 : 1) * dt, d = a - b.ogAng;
   if (Math.abs(d) <= sp) b.ogAng = a; else b.ogAng += (d > 0 ? sp : -sp);
   b.ogOn = Math.abs(a - b.ogAng) < OG.TOL ? b.ogOn + dt : 0;
-  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) ogFire(b, t, gy, py);
+  b._ogNeed = false;
+  if (b.ogCd <= 0 && b.ogOn >= OG.CHARGE) { if (G.ic >= OG2.SHOT) ogFire(b, t, gy, py); else b._ogNeed = true; }   /* v4.19 OG2 - no IC, no shot: the gun keeps tracking and waits */
 }
 function ogFire(b, t, gy, py) {
   const ang = b.ogAng, mx = b.x + Math.cos(ang) * OG.L, my = py + Math.sin(ang) * OG.L, tNow = G.diff * (1 + (G.invTime || 0) / 70);
   const dmg = OG.DMG * tNow * (1 + G.mult.dmg) * (b._ogMd ? OG.MD_MUL : 1), dist = Math.hypot(t.x - mx, t.y - my);
+  G.ic -= OG2.SHOT; if (G.stats) { G.stats.spentIC += OG2.SHOT; G.stats.ogIC = (G.stats.ogIC || 0) + OG2.SHOT; }   /* v4.19 OG2 - paid at the moment of firing */
   b.ogCd = OG.CD * (b._ogGr ? OG.GRID_CUT : 1); b.ogOn = 0; b.ogKick = G.time; b.ogShots = (b.ogShots || 0) + 1;
   fsFire('siegegun', mx, my);
   fxBeatFire(mx, my, t.x, t.y);   /* v4.18 FX */
@@ -10887,8 +10892,91 @@ function ogImpact(b, h) {
   fxBeatImpact(h.x, h.y, 1);   /* v4.18 FX */
   const t = h.t; if (!t || t.hp <= 0) { boom(h.x, h.y, 16); return; }
   t.killBy = 'rail'; t.killX = h.mx; t.killY = h.my; kfStamp(t, 'rail', h.mx, h.my); dealDamage(t, h.dmg, 'kinetic', 'direct');
-  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); }
+  if (t.hp > 0) { boom(t.x, t.y, (t.s || 0) >= 5 ? 26 : 20); spark(t.x, t.y, 8); } else ogPierce(b, h, t);
   G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 6, max: 90 + (t.s || 6) * 6, life: .4 }); shake(5);
+}
+/* ----- v4.19 OG2 funded construction, shield add-on, over-penetration ----- */
+function ogRate() { return G.ogRate || OG2.RATE0; }
+function ogPaidTotal(b) { return (b.fund ? b.fund.paid : 0) + (b.shFund ? b.shFund.paid : 0); }
+function ogRefund(b) { return Math.round(b.done === false ? (b.fund ? b.fund.paid : 0) * .5 : ogPaidTotal(b) * .4); }
+function ogPlaceFunded(key, px, ug, ugLvl) {
+  const b = mkBuilding(key, px); b.done = false; b.ug = ug; b.ugLvl = ugLvl || (ug ? 1 : 0); if (b.ug) b.y = groundY(b.x) + UG_DEPTH * b.ugLvl;
+  b.fund = { paid: b.d.ic, total: b.d.fund, t: 0, rate: ogRate(), base: b.d.ic }; G.buildings.push(b); recalcBuildings();
+  if (mode === 'game') { try { buildProdMenu(); buildBuildBar(); } catch (e) {} }
+  toast('ORBITAL GUN FOUNDATION LAID');
+}
+function ogFundStep(f, total, minT, dt, rate) {   /* the research draw-down pattern: up to rate IC/s, never more than the bank holds, never faster than the floor allows */
+  f.t += dt; const pace = f.t >= minT ? total : f.base + (total - f.base) * (f.t / minT), room = Math.min(total - f.paid, pace - f.paid, rate * dt, Math.max(0, G.ic));
+  if (room > 0) { f.paid += room; G.ic -= room; if (G.stats) G.stats.spentIC += room; }
+  return f.paid >= total - 1e-6;
+}
+function ogFundTick(dt) {
+  if (G.crisis) return;
+  for (const b of G.buildings) {
+    if (b.key !== 'siegegun' || b.captured || b.hp <= 0 || !b.fund) continue;
+    if (b.done === false) {
+      if (ogFundStep(b.fund, b.fund.total, OG2.MIN_BUILD, dt, b.fund.rate)) { b.done = true; b.fund.paid = b.fund.total; if (G.stats) G.stats.built.siegegun = (G.stats.built.siegegun || 0) + 1; recalcBuildings(); toast('ORBITAL GUN COMPLETE'); SFX.build(); if (mode === 'game') { try { buildProdMenu(); buildBuildBar(); } catch (e) {} } }
+    } else if (b.shFund && !b.ogShield) {
+      if (ogFundStep(b.shFund, OG2.SHIELD_IC, OG2.SHIELD_MIN, dt, b.fund.rate)) { b.ogShield = true; b.shieldHp = b.shieldMax = OG2.SHIELD_HP; b.shDown = false; b.shLast = -1e9; b.shPrev = b.shieldHp; b.shieldHits = []; b.shFund.paid = OG2.SHIELD_IC; toast('ORBITAL GUN SHIELD ONLINE'); }
+    }
+  }
+}
+function ogShieldTick(b, dt) {
+  if (!b.ogShield) return; const now = G.time;
+  if (b.shieldHp < b.shPrev - .01) b.shLast = now;
+  if (b.shieldHp <= 0 && !b.shDown) { b.shieldHp = 0; b.shDown = true; b.shDownT = now; }
+  if (b.shDown) { if (now - b.shDownT >= OG2.SH_DOWN) { b.shDown = false; b.shieldHp = OG2.SH_REBOOT * b.shieldMax; b.shLast = now; } }
+  else if (now - b.shLast >= OG2.SH_QUIET && b.shieldHp < b.shieldMax) b.shieldHp = Math.min(b.shieldMax, b.shieldHp + OG2.SH_REGEN * b.shieldMax * dt);
+  b.shPrev = b.shieldHp;
+  if (b.shDown) b.shieldHp = 0;
+  const h = b.shieldHits; if (h && h.length) { for (const q of h) q.t += dt; if (h.some(q => q.t >= .5)) b.shieldHits = h.filter(q => q.t < .5); if (b.shieldHits.length > 4) b.shieldHits.length = 4; }
+}
+function ogAct(act, arg) {
+  const b = G.sel; if (!b || b.key !== 'siegegun') return;
+  if (act === 'ogRate') { const r = +arg; if (OG2.RATES.indexOf(r) < 0) return; G.ogRate = r; if (b.fund) b.fund.rate = r; toast('ORBITAL GUN FUNDING: ' + r + ' IC/s'); }
+  else if (act === 'ogShield') { if (b.done === false || b.ogShield || b.shFund || !G.unlocked.shieldtech) return; b.shFund = { paid: 0, total: OG2.SHIELD_IC, t: 0, base: 0 }; toast('SHIELD CONSTRUCTION STARTED'); }
+  refreshSel();
+}
+function ogPanelHtml(b) {
+  let h = ''; const f = b.fund; if (!f) return h;
+  const btn = (r) => `<button class="pill" data-act="ogRate" data-arg="${r}" style="flex:1;font-size:10px;${f.rate === r ? 'background:#143a24;border-color:#5dff8d;color:#bfffd8' : ''}">${r}</button>`;
+  h += `<div class="st"><span>Funding rate (IC/s)</span></div><div style="display:flex;gap:3px;margin:3px 0">${OG2.RATES.map(btn).join('')}</div>`;
+  if (b.done === false) h += `<div class="st"><span>Construction</span><b style="color:#caa030">${Math.floor(f.paid / f.total * 100)}% · ${Math.round(f.paid / 1000)}k / ${f.total / 1000}k</b></div>`;
+  else if (b.ogShield) h += `<div class="st"><span>Shield</span><b style="color:${b.shDown ? '#ff8a8a' : '#5affb0'}">${b.shDown ? 'REBOOTING' : Math.round(b.shieldHp / b.shieldMax * 100) + '%'}</b></div>`;
+  else if (b.shFund) h += `<div class="st"><span>Shield</span><b style="color:#caa030">${Math.floor(b.shFund.paid / OG2.SHIELD_IC * 100)}% · ${Math.round(b.shFund.paid / 1000)}k / ${OG2.SHIELD_IC / 1000}k</b></div>`;
+  else if (G.unlocked.shieldtech) h += `<button class="pill" data-act="ogShield" title="A dome of ${OG2.SHIELD_HP} HP over the gun. Funded over at least ${OG2.SHIELD_MIN} seconds." style="margin-top:4px;width:100%;font-size:10px">BUILD SHIELD: ${OG2.SHIELD_IC} IC</button>`;
+  if (b.done !== false) h += `<div class="st"><span>Shot cost</span><b>${OG2.SHOT} IC</b></div>`;
+  return h;
+}
+function ogPierce(b, h, t) {   /* a kill sends the slug on: the next hull within PIERCE_R of the line, up to PIERCE_LEN past the target, takes half */
+  const dx = t.x - h.mx, dy = t.y - h.my, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; let best = null, bd = 1e18;
+  for (const e of G.enemies) {
+    if (e === t || e.hp <= 0 || e.reentry || e.pod || e.sub || e.carried) continue;
+    const rx = e.x - t.x, ry = e.y - t.y, al = rx * ux + ry * uy; if (al <= 0 || al > OG2.PIERCE_LEN) continue;
+    if (Math.abs(rx * uy - ry * ux) > OG2.PIERCE_R) continue; if (al < bd) { bd = al; best = e; }
+  }
+  if (!best) return; const dm = h.dmg * OG2.PIERCE, hp0 = best.hp;
+  best.killBy = 'rail'; best.killX = h.mx; best.killY = h.my; kfStamp(best, 'rail', h.mx, h.my); dealDamage(best, dm, 'kinetic', 'direct');
+  b._ogPierce = { e: best, dmg: dm, dealt: hp0 - best.hp }; boom(best.x, best.y, 14); spark(best.x, best.y, 6); G.parts.push({ k: 'ring', x: best.x, y: best.y, r: 6, max: 70 + (best.s || 6) * 5, life: .35 });
+}
+function ogDrawRising(c, b) {   /* the monument rising: scaffold, then the base climbing its frame, then the barrel */
+  const K = ogBake(), f = Math.max(0, Math.min(1, b.fund.paid / b.fund.total)), bu = Math.min(1, f / .5), ba = Math.max(0, Math.min(1, (f - .5) / .4));
+  const H = 130, W = 96, hh = Math.max(24, H * Math.min(1, .35 + f * 1.4));
+  c.save(); c.globalAlpha = .75; c.strokeStyle = '#caa030'; c.lineWidth = 1.2; c.strokeRect(-W / 2, -hh, W, hh); c.beginPath();
+  for (let i = 0; i <= 4; i++) { const y = -hh * i / 4; c.moveTo(-W / 2, y); c.lineTo(W / 2, y); if (i < 4) { c.moveTo(-W / 2, y); c.lineTo(W / 2, y - hh / 4); c.moveTo(W / 2, y); c.lineTo(-W / 2, y - hh / 4); } } c.stroke(); c.restore();
+  if (bu > 0) { c.save(); c.beginPath(); c.rect(-80, -92 * bu, 160, 92 * bu + 2); c.clip(); c.drawImage(K.base, -75, -92); c.restore(); }
+  if (ba > 0) { c.save(); c.globalAlpha = ba; c.translate(0, -OG.PIV); c.rotate(OG.REST); c.drawImage(K.barrel, -56, -40); c.restore(); c.save(); c.globalAlpha = ba; c.drawImage(K.hub, -26, -OG.PIV - 26); c.restore(); }
+  c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(-W / 2, -H - 16, W, 5); c.fillStyle = '#caa030'; c.fillRect(-W / 2, -H - 16, W * f, 5);
+  c.fillStyle = '#ffe9a8'; c.font = 'bold 9px Consolas'; c.textAlign = 'center'; c.fillText(Math.floor(f * 100) + '% FUNDED · ' + b.fund.rate + ' IC/s', 0, -H - 20); c.textAlign = 'left';
+}
+function ogDrawExtras(c, b) {   /* the dome over a shielded gun, and the small tag when the bank cannot cover a shot */
+  const photo = typeof photoMode !== 'undefined' && photoMode;
+  if (b.ogShield && !b.shDown && b.shieldHp > 0) {
+    const r = OG2.SHIELD_R, a = Math.max(.15, b.shieldHp / b.shieldMax); c.save(); c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.globalAlpha = .07 * a; c.fillStyle = '#5affb0'; c.fill(); c.globalAlpha = .25 + .4 * a; c.strokeStyle = '#9cffd0'; c.lineWidth = 2; c.stroke();
+    if (b.shieldHits && !photo) for (const q of b.shieldHits) { const f = 1 - q.t / .5; if (f <= 0) continue; c.globalAlpha = f * .7; c.strokeStyle = '#e8fff6'; c.lineWidth = 3 * f + .8; c.beginPath(); c.arc(0, 0, r, q.ang - .12 - (1 - f) * .6, q.ang + .12 + (1 - f) * .6); c.stroke(); }
+    c.restore();
+  } else if (b.ogShield && b.shDown) { c.save(); c.globalAlpha = .3; c.strokeStyle = '#ff8a8a'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); c.arc(0, 0, OG2.SHIELD_R, Math.PI, 0); c.stroke(); c.setLineDash([]); c.restore(); }
+  if (b._ogNeed && G.sel === b) { c.save(); c.font = 'bold 10px Consolas'; c.textAlign = 'center'; c.fillStyle = '#ff9a6a'; c.fillText('NEEDS ' + OG2.SHOT + ' IC', 0, -154); c.restore(); }
 }
 function ogBake() {
   if (OG._k) return OG._k;
@@ -10937,6 +11025,7 @@ function ogBake() {
   return (OG._k = { base: B, barrel: R, glow: Gk, hub: Hk, mg: Mk });
 }
 function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the live gun, the build ghost and the construction site */
+  if (b && b.done === false && b.fund) { ogDrawRising(c, b); return; }
   const K = ogBake(), ang = b && b.ogAng != null ? b.ogAng : OG.REST, lvl = b ? ogGlow(b) : 0;
   c.drawImage(K.base, -75, -92);
   let kick = 0; if (b && b.ogKick != null) { const u = (G.time - b.ogKick) / .9; if (u >= 0 && u < 1) kick = 18 * (1 - u) * (1 - u); }
@@ -10945,6 +11034,7 @@ function ogDraw(c, b) {   /* origin = ground centre of the gun; called for the l
   if (lvl > .01) { c.globalCompositeOperation = GCO_ADD; c.globalAlpha = Math.min(1, lvl * PHA); c.drawImage(K.glow, -56 - kick, -40); const ms = 40 + 70 * lvl; c.globalAlpha = Math.min(1, lvl * .9 * PHA); c.drawImage(K.mg, OG.L + 4 - kick - ms / 2, -ms / 2, ms, ms); }
   c.restore();
   c.drawImage(K.hub, -26, -OG.PIV - 26);
+  if (b) ogDrawExtras(c, b);
   if (b && lvl > .05 && b._ogT && b._ogT.hp > 0) { const t = b._ogT; c.save(); c.globalAlpha = .3 * lvl * PHA; c.strokeStyle = '#ff7a5a'; c.lineWidth = 1; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(Math.cos(ang) * OG.L, -OG.PIV + Math.sin(ang) * OG.L); c.lineTo(t.x - b.x, t.y - bldBaseY(b)); c.stroke(); c.setLineDash([]); c.restore(); }
 }
 function ogStreak(p) {   /* the zooming slug: a bright head races muzzle to target in about a tenth of a second, the line and a thin afterimage fade out */
@@ -10963,6 +11053,7 @@ registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys
 function updBuildings(dt) {
   updCivil(dt);
   longGunTick(dt);
+  ogFundTick(dt);   /* v4.19 OG2 - funded construction and the shield add-on */
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -11025,7 +11116,7 @@ const DEMOLISH_STAB_COST = 10;   // tunable — demolition must sting (a real de
 function demolishSelected() {   // DEMOLITION — undo an overbuild without waiting for the enemy to do it for you. Reclaims a slice of the IC spent, but costs STABILITY — tearing down what you built rattles the public.
   if (!G || !G.sel || !G.buildings) return;
   const b = G.sel; const idx = G.buildings.indexOf(b); if (idx < 0) return;   // only a real, placed building (not a city/unit) can be selected here
-  const refund = Math.round((b.d.ic || 0) * .4);
+  const refund = b.fund ? ogRefund(b) : Math.round((b.d.ic || 0) * .4);
   G.ic = Math.min(1e9, G.ic + refund);
   G.stab = Math.max(0, G.stab - DEMOLISH_STAB_COST);
   G.buildings.splice(idx, 1); b._gone = true;   /* v4.5 P — membership flag, replaces per-tick G.buildings.indexOf scans */
@@ -11510,8 +11601,8 @@ function aegisTick(dt) {
 registerSectionCounter('aegispylon', () => aegisStretchMax());
 const SG_LIST = [], BR_LIST = []; let _sgKey = null, _brKey = null;
 function shieldBlocks(x, y, dbk) {   // is this point inside a friendly DEFLECTOR DOME? — now a FULL bubble around a live Shield Generator, so it also reaches BELOW the surface and covers ships / the water, not just the air above
-  if (_sgKey !== G.buildings || SG_LIST.f !== G.frameCount || SG_LIST.n !== G.buildings.length) { SG_LIST.length = 0; for (const b of G.buildings) if (b.key === 'shieldgen') SG_LIST.push(b); _sgKey = G.buildings; SG_LIST.f = G.frameCount; SG_LIST.n = G.buildings.length; }   /* v4.5 P — candidate list rebuilt once per tick instead of scanning every building per projectile */
-  for (const b of SG_LIST) { if (b.done === false || b.captured || (b.shieldHp || 0) <= 0) continue; const base = groundY(b.x), r = b.d.shieldR; if ((x - b.x) ** 2 + (y - base) ** 2 < r * r) return b; }
+  if (_sgKey !== G.buildings || SG_LIST.f !== G.frameCount || SG_LIST.n !== G.buildings.length) { SG_LIST.length = 0; for (const b of G.buildings) if (b.key === 'shieldgen' || (b.key === 'siegegun' && b.ogShield)) SG_LIST.push(b); _sgKey = G.buildings; SG_LIST.f = G.frameCount; SG_LIST.n = G.buildings.length; }   /* v4.5 P — candidate list rebuilt once per tick instead of scanning every building per projectile */
+  for (const b of SG_LIST) { if (b.done === false || b.captured || (b.shieldHp || 0) <= 0) continue; const base = groundY(b.x), r = b.d.shieldR || OG2.SHIELD_R; if ((x - b.x) ** 2 + (y - base) ** 2 < r * r) return b; }
   aegisFresh(); aegisSync(); if (!dbk) { const ar = aegisAt(x, y); if (ar) return ar; }   /* Aegis stretch domes; Dome Breaker rounds pass (see aegisDbkHit) */
   return null;
 }
@@ -11546,7 +11637,7 @@ function updProj(dt) {
       p.fade = over > 0 ? 1 - over / CEIL_FADE_PX : 1;
       if (over > 0) { p.puffT = (p.puffT || 0) - dt; if (p.puffT <= 0) { p.puffT = .2; smoke(p.x, p.y, 1); } }
     }
-    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { if (p.dbk && !p.dbkHit) aegisDbkHit(p); const sh = shieldBlocks(p.x, p.y, p.dbk); if (sh) { sh.shieldHp -= (p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
+    if (!p.friendly && p.life > 0 && p.k !== 'krodfx') { if (p.dbk && !p.dbkHit) aegisDbkHit(p); const sh = shieldBlocks(p.x, p.y, p.dbk); if (sh) { sh.shieldHp -= ((p.dmg || 0) + (p.k === 'krod' ? 90 : p.k === 'subbomb' ? 50 : 30)) * (p.dbk && sh.key === 'siegegun' ? AEGIS.DBK_MUL : 1); spark(p.x, p.y, 4); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 9, life: .14 }); (sh.shieldHits || (sh.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(sh.x), p.x - sh.x), t: 0 }); if (p.k === 'krod' || p.k === 'subbomb') boom(p.x, p.y, 5); p.life = 0; continue; } }   // DEFLECTOR DOME soaks incoming rods/missiles/bombs until it's battered down — each hit spawns a surface ripple at its impact angle
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const fld = enemyField(p.x, p.y); if (fld) { fld.fieldHp -= ((p.dmg || 10) + (p.big ? 30 : 12)) * (p.br ? LN.BREACH_MUL : 1); spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 7, life: .12 }); (fld.fieldHits || (fld.fieldHits = [])).push({ ang: Math.atan2(p.y - fld.y, p.x - fld.x), t: 0 }); p.life = 0; continue; } }   // ENEMY DEFLECTOR FIELD scrubs YOUR incoming rounds (incl. the AoE that bypasses armour) until it's battered down; beams & strategic strikes punch straight through it
     if (p.friendly && p.life > 0 && !p.pierce && p.k !== 'beam' && p.k !== 'pbeam' && p.k !== 'particlebeam' && p.k !== 'krodfx' && !p.strat) { const dm = enemyDome({ x: p.x, y: p.y }); if (dm) { const bm = p.br ? LN.BREACH_MUL : 1, room = Math.max(0, (dm.frameCap != null ? dm.frameCap : 1e9) - (dm.frameAbs || 0)) * bm, applied = Math.min(((p.dmg || 10) + (p.big ? 30 : 12)) * bm, room); dm.hp -= applied; dm.frameAbs = (dm.frameAbs || 0) + applied / bm; spark(p.x, p.y, 3); G.parts.push({ k: 'flash', x: p.x, y: p.y, r: 8, life: .13 }); (dm.shieldHits || (dm.shieldHits = [])).push({ ang: Math.atan2(p.y - groundY(dm.x), p.x - dm.x), t: 0 }); p.life = 0; continue; } }   // BEACHHEAD SHIELD DOME — mirrors the field check above: catches YOUR incoming round IN FLIGHT (missiles, plasma, MIRV submunitions — everything that would've silently splashed via areaDamage/splashDamage, completely bypassing the dome) before it can detonate. Same per-frame DPS cap as the hurt()-side soak below; beams & strategic strikes punch straight through it, matching the field
     if ((p.k === 'tracer' || p.k === 'rotary' || p.k === 'shell') && p.y < STRATO_Y()) p.vy += 140 * dt;   /* B1 BULLET DROP — autocannon/flak/shell rounds that stray above the stratosphere line get pulled back down by gravity, so a fighter's gun can't plink targets sailing into orbit; keyed strictly on kind so missiles/beams/rods (guided, unaffected by gunfire ballistics here) never see this */
@@ -12900,7 +12991,8 @@ function refreshSel() {
     if (d.garrAura) { const ga = d.garrAura, gan = ga.units.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' + '), tgt = ga.target === 'air' ? 'Airbase' : 'Factory'; html += `<div class="st"><span>Arms nearby</span><b style="color:#ffd86b">every ${tgt} within ${ga.r || 300}px: +${gan}</b></div>`; }
     if (d.prodList) { const pn = d.prodList.map(k => UNIT_DEFS[k] ? UNIT_DEFS[k].name : k).join(' · '); html += `<div class="st"><span>Produces</span><b style="color:#bfe9ff">${pn}</b></div>`; }
     if (d.strat) html += sitePanelHtml(s);   /* silo — shared launcher panel (magazine, AUTO + target mode, strike list) */
-    html += `<button class="pill" title="Tear it down — reclaims ${Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${Math.round((d.ic || 0) * .4)} IC</button>`; }
+    if (s.key === 'siegegun') html += ogPanelHtml(s);   /* v4.19 OG2 - funding rate, shield add-on, status */
+    html += `<button class="pill" title="Tear it down — reclaims ${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC</button>`; }
   else {
     /* stat row additions — fire rate & speed alongside the existing HP/Armor + Range/Dmg, mirroring the same d.rate/d.speed fields renderProdDetail's PRODUCE card already shows; skipped when the def has none */
     const rateTxt = d.rate ? `<div class="st"><span>Rate</span><b>${(1 / d.rate).toFixed(1)}/s</b></div>` : '';
@@ -13494,7 +13586,7 @@ function renderAAREconomy() {
   const n = v => Math.round(v || 0).toLocaleString();
   let html = '';
   html += '<div class="aar-group"><h3>EARNED</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.earnedIC)) + aarStatRow('Manpower', n(st.earnedMP)) + aarStatRow('Influence', n(st.earnedInf)) + '</div></div>';
-  html += '<div class="aar-group"><h3>SPENT</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.spentIC)) + aarStatRow('Manpower', n(st.spentMP)) + aarStatRow('Influence', n(st.spentInf)) + '</div></div>';
+  html += '<div class="aar-group"><h3>SPENT</h3><div class="aar-stats">' + aarStatRow('Industrial Capacity', n(st.spentIC)) + aarStatRow('Manpower', n(st.spentMP)) + aarStatRow('Influence', n(st.spentInf)) + (st.ogIC ? aarStatRow('Orbital Gun IC', n(st.ogIC)) : '') + '</div></div>';
   html += '<div class="aar-group"><h3>PEAKS</h3><div class="aar-stats">' + aarStatRow('Peak IC Banked', n(st.peakIC)) + aarStatRow('Peak Manpower Banked', n(st.peakMP)) + aarStatRow('Peak Influence Banked', n(st.peakInf)) + aarStatRow('Peak Army Size', n(st.peakArmy)) + aarStatRow('Peak IC Income', (st.peakIncomeIC || 0).toFixed(1) + ' IC/s') + '</div></div>';
   html += '<div class="aar-group"><h3>PRODUCTION</h3><div class="aar-stats">' + aarStatRow('Antimatter Refined', n(st.antimatterMade)) + aarStatRow('Heavy Alloy Forged', n(st.componentsMade.alloy)) + aarStatRow('Rocket Parts Built', n(st.componentsMade.rocketpart)) + '</div></div>';
   html += '<div class="aar-group"><h3>UPKEEP</h3><div class="aar-stats">' + aarStatRow('Total Upkeep Paid', n(st.upkeepPaid) + ' IC') + aarStatRow('Peak Standing Upkeep', (st.peakUpkeep || 0).toFixed(1) + ' IC/s') + '</div></div>';
@@ -13770,7 +13862,7 @@ function fillManualBuildings() {
     html += `<div style="font-size:10px;letter-spacing:1.5px;color:var(--term);margin:9px 0 2px">${cats[cat]}</div>`;
     for (const k of keys) {
       const d = BUILD_DEFS[k], infc = Math.round(d.ic * .07) + 4, mpc = Math.round(d.mp * 1.3);
-      html += `<div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:2px 0;border-bottom:1px dashed rgba(150,190,240,.12)"><span style="color:#eaf2ff">${d.name}${d.req ? ' <span style="color:var(--res);font-size:9px">⚙ needs research</span>' : ''}</span><span style="white-space:nowrap;color:#9fb6d4">${d.ic} IC · ${mpc} MP · <b style="color:var(--inf)">${infc} INF</b></span></div>`;
+      html += `<div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;padding:2px 0;border-bottom:1px dashed rgba(150,190,240,.12)"><span style="color:#eaf2ff">${d.name}${d.req ? ' <span style="color:var(--res);font-size:9px">⚙ needs research</span>' : ''}</span><span style="white-space:nowrap;color:#9fb6d4">${d.fund ? d.ic + ' down / ' + d.fund + ' total' : d.ic} IC · ${mpc} MP · <b style="color:var(--inf)">${infc} INF</b></span></div>`;
     }
   }
   el.innerHTML = html;
@@ -13891,7 +13983,7 @@ function buildBuildBar() {
     const upkLine = d.upkeep ? `<div class="bc" style="color:#ff8a6a">⛽ ${d.upkeep} IC/s upkeep</div>` : '';   // TUNABLE — display only, mirrors the same d.upkeep the sim already drains in updateGame()
     // Full building description lives in the native hover tooltip (and on the card when selected/placed) — kept off the card face so every tab's cards stay compact and the panel never overflows.
     if (d.ds) card.title = d.ds;
-    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
+    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic}${d.fund ? ' down / ' + d.fund + ' total' : ''} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
     if (st) { card.onmouseenter = () => { stabPreview = { txt: (st > 0 ? '+' : '') + capN + ' stab cap', col: st > 0 ? '#7cffb0' : '#ff8a6a' }; }; card.onmouseleave = () => { stabPreview = null; }; } }
   if (typeof kbDecBuild === 'function') kbDecBuild();
 }
@@ -14110,7 +14202,7 @@ function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pe
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
 // buttons keep working even though the panel's innerHTML is rebuilt as the selection's stats change
-document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); });
+document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); else if (act === 'ogRate' || act === 'ogShield') ogAct(act, el.dataset.arg); });
 // DELEGATED clicks for the PRODUCTION side panel — quantity stepper + BUILD. One listener on the persistent #pdetail
 // element so the buttons survive its innerHTML being rebuilt on every selection / cap change.
 document.getElementById('pdetail').addEventListener('click', e => {
@@ -14247,7 +14339,7 @@ addEventListener('mousemove', e => {
   if (!el) { tipEl.style.display = 'none'; return; }
   let html;
   if (el.dataset.key && UNIT_DEFS[el.dataset.key]) { const d = effDef(el.dataset.key); html = `<span class="tt">${d.name}</span><span class="tr2">${(d.domain || '').toUpperCase()} · ${d.ds}</span>HP ${d.hp} · ARMOR ${d.armor} · DMG ${d.dmg}<br>RANGE ${d.range} · ROF ${(1 / d.rate).toFixed(1)}/s · SPD ${d.speed}`; }
-  else if (el.dataset.bkey) { const d = BUILD_DEFS[el.dataset.bkey]; html = `<span class="tt">${d.name}</span><span class="tr2">${d.cat} · ${d.ds}</span>${d.ic} IC · ${d.mp} MP · ${d.build}s build`; }
+  else if (el.dataset.bkey) { const d = BUILD_DEFS[el.dataset.bkey]; html = `<span class="tt">${d.name}</span><span class="tr2">${d.cat} · ${d.ds}</span>${d.fund ? d.ic + ' IC down, ' + d.fund + ' IC total · ' + d.mp + ' MP · funded over at least ' + OG2.MIN_BUILD + 's' : d.ic + ' IC · ' + d.mp + ' MP · ' + d.build + 's build'}`; }
   else if (el.dataset.tip) html = el.dataset.tip; else { tipEl.style.display = 'none'; return; }
   tipEl.innerHTML = html; tipEl.style.display = 'block';
   let tx = e.clientX + 14, ty = e.clientY + 16; const w = tipEl.offsetWidth || 220, h = tipEl.offsetHeight || 80;

@@ -501,6 +501,23 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**🎓 TRAINING CONGRESS FILED (2026-12-01, overnight; read-only design, nothing built).** Papers: `reviews/parliament/training/` (drill-hall, gene-vaults, drone-wing, quartermaster, inspector).
+- **Key finding:** the weighted army cap exists because uncapped drones hit about 9,000 units at about 3 fps. Performance comes first.
+- **Inspector's synthesis** (rename it "Crews and Upkeep", since Levy and Ledger are taken):
+  - crews never block a purchase, they only delay a unit;
+  - schools train in the background;
+  - one FAST/SLOW doctrine per arm;
+  - upkeep per weight × grade from income, floored at +8 IC/s, replaces the cap;
+  - machines run on Fleet Code (Data Centers) instead of crews;
+  - clones are the cheap mass (Regular up to Veteran) with a clone-only Blight;
+  - the garrison budget follows upkeep.
+- **Build order:**
+  1. Clones merge into swarms (`SQUAD_LOADOUT`); ships alone.
+  2. The cap becomes upkeep, only after a 5k/10k-body bench passes.
+  3. Schools and grades.
+  4. Lineage, Code and the enemy answers.
+- **Questions:** 10 for the President, with my answers, in the Plan doc's Training section.
+
 **🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
 - **v4.17.1 FOCUS (FX alone) is ready but not shipped.** The merge is committed (`206d07be` on `v4171int`), but the changelog and footer commit was denied. It is left staged for the President, not committed on its behalf.
   - Gates: 0 pageerrors in default and photo; beats ≥20 s apart; render mutation ✓; flashmeter on 1/s, off 2/s; the photo warning shows; options persist.

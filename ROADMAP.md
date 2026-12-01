@@ -502,6 +502,14 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
 **🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
+- **FX is committed (`33808343` on `laneFX19`):**
+  - the focus beat: a CSS backdrop-filter blur plus a 6% zoom; gaps ≥20 s; the camera is never written; an Options switch;
+  - launch flares: four-point stars, at most 40 per frame;
+  - muzzle pops: small 133 → 50 ms, heavy 244 → 90 ms;
+  - big blasts pre-baked: the first-shot hitch drops from 45–65 ms to 7–15 ms;
+  - zoom-out readable;
+  - sim hash identical; perf ratio about 1.0.
+  - **Sent back:** the explosion pass cut total lifetimes 5–7× (large 9.3 → 2.0 s; Orbital Gun muzzle 14.4 → 1.8 s), which killed the v4.12 smoke columns. The follow-up keeps the short flash and fire phases, restores smoke to 70–100%, and lengthens the "way too short" cases (big-hull deaths, big-gun impacts, air bursts, bosses).
 - **HK is built but NOT committed** (commit denied):
   - one `KEYMAP` table and one dispatcher;
   - an Options › Controls rebinding screen (`tm_keys`);

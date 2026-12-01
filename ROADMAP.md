@@ -502,6 +502,14 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
 **🔨 v4.19 lanes (from `v417ship`):** FX, OG2, MG and HK are building.
+- **OG2 is built but NOT committed** (commit denied):
+  - funded build: 100 IC/s takes 270 s; 250 and 500 IC/s hit the 180 s floor; 60 IC/s of income stretches it to 397 s and the bank never goes negative; demolish refunds 50%;
+  - 600 IC per shot; the gun holds fire when short;
+  - shield: 12,000 IC over 60 s; Dome Breaker ×3; regen 400/s after 5 s; reboots at 25% after 10 s;
+  - over-penetration at 50%;
+  - a lone gun now dies at 64–70 s (was about 20 s).
+  - Weak: the shield dome is a plain stroke, and the influence cost is about 107 (it is computed from the 3,000 down payment).
+  - Backup: `scratchpad/patches/laneOG219.uncommitted.diff`.
 - **MG is built but NOT committed** (commit denied):
   - an AUTO MANPOWER row (toggle, threshold 100–900, a mix of up to 3 via chips);
   - `mgTick` round-robins through `queueUnit`, never into debt, at most 1 per factory per second;

@@ -256,6 +256,22 @@
   .aar-snap .cap { margin-top: 6px; font: 600 10px Consolas, monospace; letter-spacing: 1px; color: #9fb6d4; text-align: center; }
   /* research — node graph */
   #resModal .modal { width: 98vw; max-width: 1500px; height: 95vh; max-height: 95vh; padding: 16px 20px; display: flex; flex-direction: column; position: relative; }
+  /* MEGAPROJECT LEDGER tab */
+  .resTabs { display: flex; gap: 8px; margin: 2px 0 8px; } .resTabs .tabBtn { padding: 6px 16px; font-size: 11px; opacity: .6; } .resTabs .tabBtn.on { opacity: 1; border-color: var(--term); color: var(--term); }
+  .projView { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 2px 8px; }
+  .projGroup { margin-bottom: 18px; } .projGroupHd { font-size: 12px; letter-spacing: 3px; color: var(--term); border-bottom: 1px solid var(--line); padding-bottom: 5px; margin-bottom: 10px; }
+  .projCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .projCard { background: rgba(10,16,28,.8); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+  .projCard.proj-revealed { border-color: var(--res); box-shadow: 0 0 0 1px var(--res) inset; } .projCard.proj-building { border-color: var(--stab); } .projCard.proj-done { border-color: var(--mp); background: rgba(93,255,141,.08); } .projCard.kbsel { outline: 2px solid var(--term); }
+  .projCardHd { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .projKind { font-size: 8px; letter-spacing: 1.5px; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,.08); color: #cdd9ea; }
+  .projKind-forge { background: rgba(255,90,90,.18); color: #ff9a8a; } .projKind-edifice { background: rgba(78,168,255,.18); color: #8fc4ff; } .projKind-doctrine { background: rgba(200,155,255,.18); color: var(--res); }
+  .projName { font-weight: 700; font-size: 13px; letter-spacing: .5px; color: #eaf2ff; } .projK { margin-left: auto; font: 700 10px Consolas, monospace; color: var(--term); }
+  .projTeaser { font-size: 11px; color: #9fb6c4; font-style: italic; margin-bottom: 8px; line-height: 1.4; } .projDesc { font-size: 11px; color: #c4d4e8; line-height: 1.4; margin-bottom: 8px; }
+  .projReqs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; } .projReq { font-size: 10px; color: #8fa6c4; } .projReq.met { color: var(--mp); } .projReq .projReqL, .projReq .projReqN { display: inline-block; } .projReq .projReqN { float: right; }
+  .projBar { height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; margin-top: 3px; overflow: hidden; clear: both; } .projBar i { display: block; height: 100%; background: var(--term); } .projBar.big { height: 8px; } .projReq.met .projBar i { background: var(--mp); }
+  .projStatus { font-size: 11px; color: var(--stab); margin-bottom: 6px; letter-spacing: .5px; } .projStatus.done { color: var(--mp); }
+  .projCommit { width: 100%; margin-top: 4px; } .projCommit.cant { opacity: .5; } .projHidden { font-size: 10px; color: #6f86a4; margin: 6px 0; }
   .resHead { display: flex; align-items: center; gap: 18px; font-size: 12px; letter-spacing: 1px; margin-bottom: 8px; flex-wrap: wrap; }
   .resHead b { color: #eaf2ff; } .resLegend { font-size: 10px; color: var(--term); letter-spacing: 1px; margin-left: auto; }
   .resActive { font-size: 11px; color: var(--res); }
@@ -1121,6 +1137,7 @@ function evtReqMet(req, g) {
   if (typeof req === 'function') return !!req(g);
   if (req.research) return !!g.unlocked[req.research];
   if (req.society) return g.society === req.society;
+  if (req.tag) return !!(g.socTags && g.socTags.has(req.tag));
   if (req.building) return g.buildings.some(b => b.key === req.building && b.done !== false && !b.captured);
   return true;
 }
@@ -4176,6 +4193,117 @@ function society(kind) { TERRAIN_FORCE++;
 }
 
 /* =====================================================================
+   MEGAPROJECT LEDGER — civilization-scale undertakings in the PROJECTS tab of the research menu.
+   API (for later lanes):
+     registerProject(def)   push a project onto PROJECTS .
+       def = { id, kind:'forge'|'edifice'|'doctrine', name, branch, research:[keys], teaser, desc,
+               commitInf:N          influence paid when COMMIT is pressed,
+               commitFirst:true     COMMIT is offered as soon as research is met (stage reqs then HOLD the build) —
+                                    use it when the project's own buildings are locked behind projReq,
+               reqs:[...], build:{secs,ic}   (flat)   OR   stages:[{name,note,reqs,build}],
+               effect: PFX.all(PFX.projCap(+2), PFX.tag('Fortress'), PFX.fear(.4)) }
+     projUnlocked(id)       true once the project is COMMITTED (use it to open its buildings).
+     A building def may declare projReq:'aegis'; bldLocked() keeps it locked until that project is committed.
+     req types: build, unit, ic, mp, antimatter, research and {type:'sections', key, n}. Sections count a high-water mark of
+       live buildings of `key`, so losing one never regresses a finished stage. A lane whose sections form a chain (stretch)
+       calls registerSectionCounter(key, ()=>liveCount) to replace the plain building count.
+     PFX effects: projCap(n) adds a signed n to G.projCap (the stability cap), tag(name) adds to G.socTags (a Set),
+       fear(x) adds to G.projFear (the PROJECTS bar of the Alarm Panel, capped at 1 in the sample).
+     Society: G.socTags holds project tags; G.society stays the sky string. Event reqs accept {tag:'Fortress'}.
+   Held for the President: the other megaprojects. Only the two below are live. */
+const PFX = {
+  econ: mult => g => { g.mult.econ += mult; },
+  mod: (field, amt) => g => { g.mult[field] += amt; },
+  society: kind => g => { if (typeof society === 'function') society(kind); },
+  spawn: (key, n, near) => g => { const a = projAnchor(near); for (let i = 0; i < (n || 1); i++) spawnUnit(key, (a ? a.x : WORLD_W / 2) + (i - ((n || 1) - 1) / 2) * 40); },
+  rule: (flag, val) => g => { (g.projectRules = g.projectRules || {})[flag] = (val === undefined ? true : val); },
+  projCap: n => g => { g.projCap = (g.projCap || 0) + n; },
+  tag: name => g => { if (!g.socTags) g.socTags = new Set(); g.socTags.add(name); },
+  fear: x => g => { g.projFear = (g.projFear || 0) + x; },
+  all: (...fns) => g => { for (const f of fns) f(g); },
+};
+const PROJECTS = [];
+const PROJ_COUNTERS = {};
+function registerSectionCounter(key, fn) { PROJ_COUNTERS[key] = fn; }
+function registerProject(def) { if (def.research === undefined) def.research = []; const i = PROJECTS.findIndex(p => p.id === def.id); if (i >= 0) PROJECTS[i] = def; else PROJECTS.push(def); return def; }
+registerProject({ id: 'aegis', kind: 'edifice', name: 'Aegis of Earth', branch: 'defense', research: ['shieldtech'], commitFirst: true, commitInf: 80,
+  teaser: 'A ring of pylons that wraps the nation in one shield.',
+  desc: 'Raise three Aegis pylons in one unbroken stretch. Once the ring closes the stability ceiling rises by 2 and the fleet takes notice.',
+  stages: [ { name: 'Close the Ring', note: 'Pylons must stand in a single stretch before the lattice can be charged.', reqs: [ { type: 'sections', key: 'aegispylon', n: 3, label: 'Aegis Pylon sections' } ], build: { secs: 30 } } ],
+  effect: PFX.all(PFX.projCap(2), PFX.tag('Fortress'), PFX.fear(.4)) });
+registerProject({ id: 'longgun', kind: 'forge', name: 'The Long Gun', branch: 'military', research: [], commitFirst: true, commitInf: 60,
+  teaser: 'A barrel measured in kilometres.',
+  desc: 'Lay ten sections of barrel end to end. Once it is chambered the stability ceiling rises by 2 and the fleet takes notice.',
+  stages: [ { name: 'Lay the Barrel', note: 'Every section must stand before the breech can be sealed.', reqs: [ { type: 'sections', key: 'longgunsec', n: 10, label: 'Long Gun sections' } ], build: { secs: 40 } } ],
+  effect: PFX.all(PFX.projCap(2), PFX.tag('Gun State'), PFX.fear(.5)) });
+function projState(id) { if (!G.projects) G.projects = {}; return G.projects[id] || (G.projects[id] = { committed: false, progress: 0, icPaid: 0, built: false, stage: 0 }); }
+function projUnlocked(id) { const s = G && G.projects && G.projects[id]; return !!(s && (s.committed || s.built)); }
+function countBuildings(key) { let n = 0; if (G.buildings) for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured) n++; return n; }
+function countBuildingsNear(key, ax, radius) { let n = 0; if (G.buildings && ax != null) for (const b of G.buildings) if (b.key === key && b.done !== false && !b.captured && Math.abs(b.x - ax) <= radius) n++; return n; }
+function countUnits(key) { let n = 0; if (G.units) for (const u of G.units) if (u.key === key && u.hp > 0) n++; return n; }
+function projAnchor(near) { return (G && G.cities && G.cities.length) ? (G.cities.find(c => c.capital) || G.cities[0]) : null; }
+function projSecs(key) { const live = PROJ_COUNTERS[key] ? PROJ_COUNTERS[key]() : countBuildings(key), m = G.projSecs || (G.projSecs = {}); if (live > (m[key] || 0)) m[key] = live; return m[key] || 0; }
+function projStages(p) { return (p.stages && p.stages.length) ? p.stages : [ { name: p.name, reqs: p.reqs || [], build: p.build || {} } ]; }
+function projCurStage(p) { const stages = projStages(p), st = projState(p.id), i = Math.max(0, Math.min(st.stage || 0, stages.length - 1)); return { stage: stages[i], index: i, stages }; }
+function projReqProgress(req) {
+  switch (req.type) {
+    case 'build':
+      if (req.radius) { const a = projAnchor(req.near); return { have: a ? countBuildingsNear(req.key, a.x, req.radius) : 0, need: req.n }; }
+      return { have: countBuildings(req.key), need: req.n };
+    case 'sections': return { have: projSecs(req.key), need: req.n };
+    case 'unit': return { have: countUnits(req.key), need: req.n };
+    case 'ic': return { have: Math.floor(G.ic || 0), need: req.n };
+    case 'mp': return { have: Math.floor(G.mp || 0), need: req.n };
+    case 'antimatter': return { have: Math.floor(G.antimatter || 0), need: req.n };
+    case 'research': return { have: (G.unlocked && G.unlocked[req.key]) ? 1 : 0, need: 1 };
+    default: return { have: 0, need: 1 };
+  }
+}
+function projReqMet(req) { const pr = projReqProgress(req); return pr.have >= pr.need; }
+/* fog: hidden (research missing) -> hinted (reqs unmet) -> revealed (ready to COMMIT) -> building -> done. commitFirst projects skip the req check. */
+function projFog(p) {
+  const st = projState(p.id);
+  if (st.built) return 'done';
+  if (st.committed) return 'building';
+  if (p.research.length && !p.research.every(k => G.unlocked && G.unlocked[k])) return 'hidden';
+  return (p.commitFirst || projStages(p)[0].reqs.every(projReqMet)) ? 'revealed' : 'hinted';
+}
+function updateProjects(dt) {
+  if (!G.projects) return;
+  for (const p of PROJECTS) {
+    const st = G.projects[p.id]; if (!st || !st.committed || st.built) continue;
+    const { stage, index, stages } = projCurStage(p);
+    if (stage.reqs && stage.reqs.length && !stage.reqs.every(projReqMet)) continue;
+    const b = stage.build || {};
+    let speedMul = 1;
+    if (b.speedBy) {
+      if (typeof b.speedBy === 'string') speedMul += 0.15 * countBuildings(b.speedBy);
+      else { const a = projAnchor(b.speedBy.near); speedMul += 0.15 * (a ? countBuildingsNear(b.speedBy.key, a.x, b.speedBy.radius) : 0); }
+    }
+    st.progress = (st.progress || 0) + dt * speedMul;
+    if (b.ic) { const rate = b.ic / Math.max(.1, b.secs), pay = Math.min(G.ic, rate * dt, b.ic - (st.icPaid || 0)); if (pay > 0) { G.ic -= pay; st.icPaid = (st.icPaid || 0) + pay; } }
+    const icDone = !b.ic || (st.icPaid || 0) >= b.ic;
+    if (st.progress >= (b.secs || 0) && icDone) {
+      if (index < stages.length - 1) { st.stage = index + 1; st.progress = 0; st.icPaid = 0; toast('◈ Stage complete: ' + p.name + (stages[index + 1].name ? (' — ' + stages[index + 1].name) : '')); try { SFX.build(); } catch (e) {} }
+      else {
+        st.built = true; p.effect(G);
+        toast('🏛 Project complete: ' + p.name); try { (SFX.research || SFX.build || (() => {}))(); } catch (e) {}
+        { const a = projAnchor(), ax = a ? a.x : WORLD_W / 2; if (!FIRST_SIGHT['proj:' + p.id]) FIRST_SIGHT['proj:' + p.id] = { n: p.name.toUpperCase() }; firstSight('proj:' + p.id, ax, groundY(ax) - 160); }
+      }
+    }
+  }
+}
+function commitProject(id) {
+  const p = PROJECTS.find(x => x.id === id); if (!p || projFog(p) !== 'revealed') return;
+  const cost = p.commitInf || 0; if (G.inf < cost) { toast('NEEDS ' + cost + ' INFLUENCE TO COMMIT'); return; }
+  G.inf -= cost; if (cost) { G.infSpent = true; if (G.stats) G.stats.spentInf += cost; }
+  const st = projState(id); st.committed = true; st.progress = 0; st.icPaid = 0; st.stage = 0;
+  try { SFX.build(); } catch (e) {}
+  toast('◈ Project committed: ' + p.name);
+  buildProjects();
+}
+
+/* =====================================================================
    SCENARIO / NEW GAME
    ===================================================================== */
 // ── INHERITED NATION (all tunable) — you take command of an existing country, not bare dirt. Every city
@@ -4207,7 +4335,7 @@ function newGame(diff) {
     ic: 320, mp: 180, inf: 50, infBonus: 0, infMomentum: 1, infSpent: false, stab: 65, stabCap: 65, stabReserve: 0, stabReserveMax: 0, res: 0, antimatter: 0, munitions: { conv: 6, nuke: 0 }, comp: { alloy: 0, rocketpart: 0 }, bmod: {}, diff: dm, intent, allyCd: 0,
     cities: [], buildings: [], units: [], enemies: [], proj: [], parts: [], sites: [], nodes: [], fires: [], beams: [], domes: [], teleLines: [], owned: {}, _bgIndex: {},   // BATTLEGROUPS — { [unitKey]: [liveGroupLeaders...] }, see bgOnSpawn/bgDrop near spawnUnit; teleLines — hostile lance charge-up telegraphs (v4.4), see plasmaLanceFire
     // conventional arsenal is unlocked from the start; research = exotic doctrines only
-    unlocked: { info: true, mobilize: true, metals: true, rocketry: true, navalpwr: true, avionics: true, orbital: true, kinetics: true }, society: null, dystopia: false,
+    unlocked: { info: true, mobilize: true, metals: true, rocketry: true, navalpwr: true, avionics: true, orbital: true, kinetics: true }, society: null, dystopia: false, projCap: 0, projFear: 0, socTags: new Set(), projects: {}, projSecs: {},
     firedEvents: {}, evt: {}, evtT: 0, _eventOpen: null,   // SUPER EVENTS state
     // PHASED ONBOARDING — inert by default (off:true → normal game does nothing); window.startTutorial flips it on. phase: orient→industry→doctrine→strikes→done
     tut: { phase: 'done', off: true, icR0: 0, doctrineFired: false, strikesFired: false, icHist: [], stabHist: [], advCd: 0, lastTip: '', curTip: null,
@@ -4510,6 +4638,7 @@ function infCostOf(d, ugLvl) { return Math.round(d.ic * .035) + 2 + (ugLvl ? 3 *
 function bldLocked(d) {   // returns a reason string if this building can't be built yet, else null
   if (d.req && !G.unlocked[d.req]) return 'REQUIRES RESEARCH: ' + (RESEARCH[d.req] ? RESEARCH[d.req].name : d.req);
   if (d.reqs) for (const r of d.reqs) if (!G.unlocked[r]) return 'REQUIRES RESEARCH: ' + (RESEARCH[r] ? RESEARCH[r].name : r);
+  if (d.projReq && !projUnlocked(d.projReq)) { const pj = PROJECTS.find(x => x.id === d.projReq); return 'REQUIRES PROJECT: ' + (pj ? pj.name : d.projReq); }
   if (d.srReq && !G.owned[d.srReq]) return 'NEEDS A ' + SR[d.srReq].name.toUpperCase() + ' DEPOSIT';
   return null;
 }
@@ -7527,7 +7656,8 @@ function fearSample(f) {
   f.tI = fearClamp(FEAR.K_I * Math.log2(Math.max(1e-6, f.gross / (FEAR.BASE_I * diff))), 0, FEAR.CAP_I);
   f.tA = fearClamp(FEAR.K_A * Math.log2(Math.max(1e-6, f.army / (FEAR.BASE_A * diff))), 0, FEAR.CAP_A);
   f.tS = fearClamp(FEAR.K_S * Math.log2(1 + f.strikes), 0, FEAR.CAP_S);
-  f.raw = Math.min(4, f.tI + f.tA + f.tS);
+  f.tP = Math.min(1, G.projFear || 0);
+  f.raw = Math.min(4, f.tI + f.tA + f.tS + f.tP);
   f.samples.push(f.raw); if (f.samples.length > FEAR.WIN) f.samples.shift();
   let s = 0; for (const v of f.samples) s += v; f.F = s / f.samples.length;
   f.hist10.push(f.F); if (f.hist10.length > 11) f.hist10.shift(); f.trend = f.F - f.hist10[0];
@@ -7791,13 +7921,13 @@ function fearHud(force) {
   const show = G.phase === 'invasion' && _apOpen && mode === 'game';
   if (!show) { if (_apEl) _apEl.classList.remove('show'); return; }
   const el = alarmNode(); if (!el.classList.contains('show')) { el.classList.add('show'); _lhcDirty = true; }
-  const sig = Math.round((G._buriedShare || 0) * 100) + '|' + curtainWalls().length + '|' + sbSeabedCount() + '|' + Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
+  const sig = Math.round((G._buriedShare || 0) * 100) + '|' + curtainWalls().length + '|' + sbSeabedCount() + '|' + Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + (f.tP || 0).toFixed(2) + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
   if (force || el._sig !== sig) { el._sig = sig;
     const fe = el.querySelector('.ap-f'); setText(fe, f.F.toFixed(1)); fe.style.color = col; setText(el.querySelector('.ap-band'), f.band ? 'BAND ' + f.band : 'CALM'); setText(el.querySelector('.ap-tr'), f.trend > .05 ? '▲ rising' : f.trend < -.05 ? '▼ falling' : '▬ steady');
     el.querySelector('.ap-needle').style.left = (fearClamp(f.F / 4, 0, 1) * 100).toFixed(1) + '%';
     const fmt = n => n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.round(n);
     const bar = (nm, v, cap, txt, tip) => '<div class="ap-row" title="' + tip + '"><span class="ap-l">' + nm + '</span><span class="ap-b"><i style="width:' + (fearClamp(v / cap, 0, 1) * 100).toFixed(0) + '%"></i></span><span class="ap-v">' + txt + '</span></div>';
-    setHTML(el.querySelector('.ap-bars'), bar('INDUSTRY', f.tI, FEAR.CAP_I, Math.round(f.gross) + ' IC/s', 'Gross IC income against a baseline of ' + Math.round(FEAR.BASE_I * (G.diff || 1)) + ' IC/s.') + bar('ARMY', f.tA, FEAR.CAP_A, fmt(f.army) + ' IC', 'Value of your fielded units and armed emplacements.') + bar('STRIKES', f.tS, FEAR.CAP_S, f.strikes + ' / 60s', 'Strategic launches in the last minute.') + ((G._buriedShare || 0) > 0 ? bar('BURIED', G._buriedShare, 1, Math.round(G._buriedShare * 100) + '%', 'Share of your industry income that sits underground. Above 30% the fleet sends Burrowers.') : ''));
+    setHTML(el.querySelector('.ap-bars'), bar('INDUSTRY', f.tI, FEAR.CAP_I, Math.round(f.gross) + ' IC/s', 'Gross IC income against a baseline of ' + Math.round(FEAR.BASE_I * (G.diff || 1)) + ' IC/s.') + bar('ARMY', f.tA, FEAR.CAP_A, fmt(f.army) + ' IC', 'Value of your fielded units and armed emplacements.') + bar('STRIKES', f.tS, FEAR.CAP_S, f.strikes + ' / 60s', 'Strategic launches in the last minute.') + bar('PROJECTS', f.tP || 0, 1, (f.tP || 0).toFixed(1), 'Fear from finished megaprojects.') + ((G._buriedShare || 0) > 0 ? bar('BURIED', G._buriedShare, 1, Math.round(G._buriedShare * 100) + '%', 'Share of your industry income that sits underground. Above 30% the fleet sends Burrowers.') : ''));
     f.say = fearSay(f); setText(el.querySelector('.ap-say'), f.say);
     let rows = ''; for (const r of f.inv) { const d = FLEET_INVEST[r.key], n = d && d.alive ? d.alive() : 0; rows += '<div class="ap-inv"><i style="background:' + (n > 0 ? '#ff7a4a' : '#5a6b7c') + '"></i><span>' + r.label + '</span><em>band ' + r.band + ' · ' + (n > 0 ? (r.key === 'aurabomb' ? 'active' : n + ' alive') : 'spent') + '</em></div>'; }
     if (f.owed.length && f.F >= 1) { const w = Math.max(0, Math.ceil(FEAR.GAP - (G.time - f.lastGrant))); rows += '<div class="ap-inv ap-next"><i></i><span>Next answer</span><em>' + (w > 0 ? 'in ' + w + ' s' : 'awaiting a target') + '</em></div>'; }
@@ -8094,6 +8224,7 @@ function updateGameInner(dt) {
   decayStrikeClaims(dt);   // v4.2 — age down the SPREAD FIRE claim ledger every frame so it tracks real time regardless of tick rate
   tickLaunchers(dt);   /* munitions production + magazine reloads + AUTO fire, every frame (never a once-a-second tick that can skip a ready silo) */   // B2 — per-silo AUTO: once a second, any silo with autoStrike set fires at a live enemy cluster if it can afford it, spreading across clusters via the claim ledger
   G.advT = (G.advT || 0) + dt; if (G.advT >= 1) { const adt = G.advT; G.advT = 0; if (window.tutAdvTick) window.tutAdvTick(adt); }   // PHASED ONBOARDING — adaptive Advisor + milestone unlock checks ~1/s (no-op unless a tutorial session is active)
+  updateProjects(dt);   /* megaproject ledger */
   tickFear(dt);   /* v4.15 F — Fear sampler + investment scheduler, 1 Hz inside */
   G.histT = (G.histT || 0) + dt; if (G.histT >= 2) { G.histT = 0; sampleHist(); }   // AFTER-ACTION GRAPHS — snapshot key stats every ~2 game-seconds into bounded G.hist arrays
   // economy from buildings
@@ -8125,7 +8256,7 @@ function updateGameInner(dt) {
   G.ic = Math.max(0, G.ic + icR * dt); G.mp = Math.min(900, G.mp + mpR * dt); G.res += resR * dt;
   if (G.stats) { if (icR > 0) G.stats.earnedIC += icR * dt; if (mpR > 0) G.stats.earnedMP += mpR * dt; G.stats.peakIC = Math.max(G.stats.peakIC, G.ic); G.stats.peakMP = Math.max(G.stats.peakMP, G.mp); }   // AFTER-ACTION — cumulative gross income + peak banked totals (read only, no gameplay effect)
   G.superN = 0; for (const u of G.units) if (u.key === 'superhuman') G.superN++;   // Superhuman Cadres carry a standing upkeep — near-immortal flying laser demigods have lasting societal & political implications
-  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen()));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
+  G.stabCap = Math.max(20, Math.min(100, 65 + capBonus - capPenalty - (G.dangCap || 0) + Math.max(0, G.mult.stab) * 30 - 3 * G.superN - fearCapPen() + (G.projCap || 0)));   // STABILITY CEILING — raise it with stability structures (Comms / Propaganda / Radar) & doctrine; dystopia, unrest buildings & EACH fielded Superhuman Cadre LOWER the ceiling by 3% instead of draining current stability — a smaller maximum you can rebuild toward, never a runaway bleed
   let stabRegen = G.stab < G.stabCap ? Math.min(0.5, (G.stabCap - G.stab) * 0.05) : Math.max(-1, (G.stabCap - G.stab) * 0.1);   // stability GAIN is slow & LIMITED — it only trends toward the cap; anything above the cap (e.g. a boss-kill bonus, or the reserve below) drifts back down; a cap DROP pulls stability toward the new, lower ceiling at this same gentle pace — never an instant hit
   G.stab = Math.max(0, Math.min(100, G.stab + stabRegen * dt));
   // STABILITY RESERVE — Comms Towers / Propaganda Bureaus / Radar quietly bank a small reserve (capped hard at 100 total,
@@ -12707,7 +12838,7 @@ function showTip() { const t = document.getElementById('toast'); if (!t) return;
 function banner(main, sub, dur) { const el = document.getElementById('alertBanner'); if (!el) return; el.innerHTML = `<div class="ab-main">${main}</div>` + (sub ? `<div class="ab-sub">${sub}</div>` : ''); el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), (dur || 4) * 1000); }   // BIG centre-screen alert, independent of the toast so major events can't be buried by build messages
 function hideBanner() { const el = document.getElementById('alertBanner'); if (el) { el.classList.remove('show'); clearTimeout(el._t); } }
 function openModal(id) { const m = document.getElementById(id); if (m) m.classList.add('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && typeof mode !== 'undefined' && mode === 'game' && !G.over && !G.paused) { G.paused = true; G._resAutoPause = true; } if (id === 'optsModal' && typeof syncTutOptToggles === 'function') syncTutOptToggles(); if (id === 'tutPromptModal' && typeof renderTutModeGrid === 'function') renderTutModeGrid(); }   // the research tree fills the whole screen — pause the battle while it's open so you're not fighting blind
-function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && G._resAutoPause) { G.paused = false; G._resAutoPause = false; } if (id === 'resModal') { const RC = window.__resCam; if (RC) { RC.pts.clear(); RC.drag = null; RC.pinch = null; RC.moved = false; RC.centered = false; } const d = document.getElementById('resDetail'); if (d) d.classList.remove('show'); const bd = document.getElementById('resBoard'); if (bd) bd.classList.remove('scan', 'grabbing'); clearTimeout(resHoverT); } }   // null-safe: #resModal is created lazily, so Esc before opening it must not crash. Auto-resume only if WE paused (respects a manual pause)
+function closeModal(id) { const m = document.getElementById(id); if (m) m.classList.remove('show'); if (id === 'resModal' && typeof G !== 'undefined' && G && G._resAutoPause) { G.paused = false; G._resAutoPause = false; } if (id === 'resModal') { if (typeof resTab !== 'undefined' && resTab !== 'research') switchResTab('research'); const RC = window.__resCam; if (RC) { RC.pts.clear(); RC.drag = null; RC.pinch = null; RC.moved = false; RC.centered = false; } const d = document.getElementById('resDetail'); if (d) d.classList.remove('show'); const bd = document.getElementById('resBoard'); if (bd) bd.classList.remove('scan', 'grabbing'); clearTimeout(resHoverT); } }   // null-safe: #resModal is created lazily, so Esc before opening it must not crash. Auto-resume only if WE paused (respects a manual pause)
 function doAct(a) { if (a === 'play') startDeploy(); else if (a === 'tutorial') openTutPrompt(); else if (a === 'scen') openModal('scenModal'); else if (a === 'opts') openModal('optsModal'); else if (a === 'exit') toast('THERE IS NO STANDING DOWN, COMMANDER'); }
 function startDeploy() { closeModal('scenModal'); closeModal('optsModal'); if (mode !== 'title') return; if (pendingDiff === 'extinction' && !window.__extinctConfirmed) { openModal('extinctConfirm'); return; }   /* EXTINCTION is 30x — make the player say YES on purpose (I ACCEPT sets __extinctConfirmed then re-calls startDeploy) */ mode = 'zoom'; zoomStart = performance.now(); document.getElementById('ui').classList.add('hidden'); const f = document.getElementById('footer'); f.style.opacity = 0; f.style.display = 'none'; newGame(pendingDiff); }   // display:none, not just opacity:0 — the footer's CHANGELOG/ACHIEVEMENTS links keep pointer-events:auto, so an invisible footer was still catching clicks mid-game
 function enterGame() { if (mode === 'game') return; mode = 'game'; document.body.classList.remove('hud-hidden'); document.getElementById('gameHud').classList.add('show'); stopMenuTheme(); MUS.fails = 0; musPlay('prep', 2.2); setTimeout(() => { if (mode === 'game') startTutorial(TUT); }, 650);   /* startTutorial reads TUT's toggles itself — a "no thanks" TUT is a safe no-op call */
@@ -12966,7 +13097,7 @@ function renderAARResearch() {
   const dang = st.dangerousResearched || st.researched.filter(r => RESEARCH[r.key] && RESEARCH[r.key].dang).length;
   const era = ['Information', 'Fusion', 'Space'][st.eraReached != null ? st.eraReached : curEra()];
   const socName = st.society || G.society;
-  html += '<div class="aar-stats aar-panel-wide">' + aarStatRow('Doctrines Researched', st.researched.length) + aarStatRow('Dangerous Doctrines', dang) + aarStatRow('Era Reached', era) + aarStatRow('Society', socName ? (socName.charAt(0).toUpperCase() + socName.slice(1)) : 'Baseline') + aarStatRow('Buildings Lost', st.buildingsLost || 0) + '</div>';
+  html += '<div class="aar-stats aar-panel-wide">' + aarStatRow('Doctrines Researched', st.researched.length) + aarStatRow('Dangerous Doctrines', dang) + aarStatRow('Era Reached', era) + aarStatRow('Society', (socName ? (socName.charAt(0).toUpperCase() + socName.slice(1)) : 'Baseline') + (G.socTags && G.socTags.size ? ' · ' + [...G.socTags].join(', ') : '')) + aarStatRow('Buildings Lost', st.buildingsLost || 0) + '</div>';
   html += '<div class="aar-chart"><h4>RESEARCH TIMELINE</h4><div class="aar-list">';
   if (!st.researched.length) html += '<div class="aar-empty" style="padding:10px">// no doctrines researched — a purely conventional war</div>';
   else for (const rr of st.researched) { const r = RESEARCH[rr.key]; if (!r) continue; const tm = mmss(rr.t / (0.45 * (G.speed || 1))); html += '<div class="aar-row"><span class="aar-name">' + r.name + (r.dang ? ' <span style="color:#ff8a7a">⚠</span>' : '') + '</span><span class="aar-time">' + tm + '</span></div>'; }
@@ -13305,17 +13436,92 @@ function resHighlight(key, on) {
   board.querySelectorAll('.rnode2').forEach(n => { if (need.has(n.dataset.key)) n.classList.add('need'); });
   board.querySelectorAll('svg line').forEach(l => { if ((l.dataset.b === key || need.has(l.dataset.b)) && need.has(l.dataset.a)) l.classList.add('pathlit'); });
 }
+// ── MEGAPROJECT LEDGER UI — the PROJECTS tab. The tree just goes display:none so window.__resCam survives switching back.
+let resTab = 'research';
+function switchResTab(tab) {
+  const m = document.getElementById('resModal'); if (!m) return;
+  const on = tab === 'projects'; resTab = on ? 'projects' : 'research';
+  const set = (id, d) => { const el = document.getElementById(id); if (el) el.style.display = d; };
+  set('resBoard', on ? 'none' : ''); set('resCats', on ? 'none' : ''); set('projView', on ? 'block' : 'none');
+  const lg = m.querySelector('.resLegend'); if (lg) lg.style.display = on ? 'none' : '';
+  const dt = document.getElementById('resDetail'); if (dt) { dt.classList.remove('show'); if (on) dt.style.display = 'none'; else dt.style.display = ''; }
+  const tb = document.getElementById('tabResearch'), tp = document.getElementById('tabProjects'); if (tb) tb.classList.toggle('on', !on); if (tp) tp.classList.toggle('on', on);
+  KB.pjSel = null; if (on) buildProjects(); else if (window.__resApplyCam) window.__resApplyCam();
+}
+const PROJ_KIND_LABEL = { forge: 'FORGE', edifice: 'EDIFICE', doctrine: 'DOCTRINE' };
+function projReqLabel(req) {
+  if (req.label) return req.label;
+  switch (req.type) {
+    case 'build': return req.n + '× ' + ((BUILD_DEFS[req.key] && BUILD_DEFS[req.key].name) || req.key) + (req.radius ? (' near ' + (req.near || 'capital')) : '');
+    case 'sections': return ((BUILD_DEFS[req.key] && BUILD_DEFS[req.key].name) || req.key) + ' sections';
+    case 'unit': return req.n + '× ' + ((UNIT_DEFS[req.key] && UNIT_DEFS[req.key].name) || req.key);
+    case 'ic': return req.n.toLocaleString() + ' IC';
+    case 'mp': return req.n.toLocaleString() + ' Manpower';
+    case 'antimatter': return req.n.toLocaleString() + ' Antimatter';
+    case 'research': return ((RESEARCH[req.key] && RESEARCH[req.key].name) || req.key) + ' researched';
+    default: return req.type;
+  }
+}
+function projReqRowHtml(req) {
+  const pr = projReqProgress(req), pct = pr.need ? Math.min(100, pr.have / pr.need * 100) : 100, met = pr.have >= pr.need;
+  return `<div class="projReq${met ? ' met' : ''}"><span class="projReqL">${projReqLabel(req)}</span><span class="projReqN">${Math.min(pr.have, pr.need)}/${pr.need}</span><div class="projBar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+}
+function projCardInner(p, k) {
+  const fog = projFog(p), st = projState(p.id), stages = projStages(p), staged = stages.length > 1;
+  let html = `<div class="projCardHd"><span class="projKind projKind-${p.kind}">${PROJ_KIND_LABEL[p.kind] || p.kind}</span><span class="projName">${p.name}</span>${k ? `<span class="projK">[${k}]</span>` : ''}</div>`;
+  const cost = p.commitInf || 0;
+  if (fog === 'hinted') html += `<div class="projTeaser">${p.teaser}</div><div class="projReqs">` + stages[0].reqs.map(projReqRowHtml).join('') + `</div>`;
+  else if (fog === 'revealed') {
+    html += `<div class="projTeaser">${p.teaser}</div><div class="projDesc">${p.desc}</div>`;
+    if (!p.commitFirst) html += `<div class="projReqs">` + stages[0].reqs.map(projReqRowHtml).join('') + `</div>`;
+    if (staged) html += `<div class="projStatus">Plan: ` + stages.map(s => s.name || '').join(' → ') + `</div>`;
+    html += `<button class="pill projCommit${G.inf >= cost ? '' : ' cant'}" data-commit="${p.id}">COMMIT${cost ? ' — ' + cost + ' INFLUENCE' : ''}</button>`;
+  } else if (fog === 'building') {
+    const { stage, index } = projCurStage(p), b = stage.build || {};
+    const pct = Math.min(100, (st.progress || 0) / Math.max(.1, b.secs || 1) * 100), unmet = (stage.reqs || []).filter(r => !projReqMet(r));
+    html += `<div class="projDesc">${p.desc}</div>`;
+    html += staged ? `<div class="projStatus">Stage ${index + 1} of ${stages.length}: ${stage.name || ''}</div>` : `<div class="projStatus">Under construction</div>`;
+    if (stage.note) html += `<div class="projTeaser">${stage.note}</div>`;
+    if (stage.reqs && stage.reqs.length) html += `<div class="projReqs">` + stage.reqs.map(projReqRowHtml).join('') + `</div>`;
+    html += unmet.length ? `<div class="projStatus">Waiting on construction</div>` : '';
+    html += `<div class="projBar big"><i style="width:${pct.toFixed(0)}%"></i></div>`;
+  } else if (fog === 'done') html += `<div class="projDesc">${p.desc}</div><div class="projStatus done">Complete</div>`;
+  return html;
+}
+/* The ledger keeps one persistent card element per project and only rewrites a card whose markup changed (setHTML),
+   so the 10 Hz tick never swallows a COMMIT click. */
+function buildProjects() {
+  const pv = document.getElementById('projView'); if (!pv || !G) return;
+  const vis = []; const hid = {};
+  for (const p of PROJECTS) { const fog = projFog(p); if (fog === 'hidden') hid[p.kind + '|' + p.branch] = (hid[p.kind + '|' + p.branch] || 0) + 1; else vis.push(p); }
+  const sig = vis.map(p => p.id).join(',') + '#' + JSON.stringify(hid);
+  if (pv._sig !== sig) {
+    pv._sig = sig; let html = '';
+    for (const kind of ['forge', 'edifice', 'doctrine']) {
+      const list = vis.filter(p => p.kind === kind), hk = Object.keys(hid).filter(x => x.split('|')[0] === kind); if (!list.length && !hk.length) continue;
+      html += `<div class="projGroup"><h3 class="projGroupHd">${PROJ_KIND_LABEL[kind]}</h3><div class="projCards">` + list.map(p => `<div class="projCard" id="projCard_${p.id}" data-pid="${p.id}"></div>`).join('') + `</div>`;
+      for (const x of hk) html += `<div class="projHidden">${hid[x]} undiscovered project(s) down the ${x.split('|')[1]} path</div>`;
+      html += `</div>`;
+    }
+    pv.innerHTML = html || '<div class="projHidden">No megaprojects defined yet.</div>'; pv._h = null;
+  }
+  vis.forEach((p, i) => { const el = document.getElementById('projCard_' + p.id); if (!el) return; const cn = 'projCard proj-' + projFog(p) + (KB.pjSel === p.id ? ' kbsel' : ''); if (el.className !== cn) el.className = cn; setHTML(el, projCardInner(p, i < 9 ? i + 1 : 0)); });
+}
+function kbProjCommit(i) { const vis = PROJECTS.filter(p => projFog(p) !== 'hidden'), p = vis[i]; if (!p) return; KB.pjSel = p.id; if (projFog(p) === 'revealed') commitProject(p.id); else toast(projFog(p) === 'hinted' ? 'REQUIREMENTS NOT MET' : 'ALREADY COMMITTED'); buildProjects(); }
 function buildResearch() {
   let m = document.getElementById('resModal');
   if (!m) {
     m = document.createElement('div'); m.className = 'modal-bg'; m.id = 'resModal';
     m.innerHTML = `<div class="modal"><h2>RESEARCH — DOCTRINE TREE</h2>
+      <div class="resTabs"><button class="pill tabBtn on" id="tabResearch" onclick="switchResTab('research')">RESEARCH</button><button class="pill tabBtn" id="tabProjects" onclick="switchResTab('projects')">PROJECTS</button></div>
       <div class="resHead"><span>Influence <b id="resInf">0</b></span><span>Income <b id="resIncome">+0/s</b></span><span>Era <b id="resEra">—</b></span><span class="resActive" id="resActive"></span><span class="resLegend">hover a node → its detail + prerequisites light up (blue) · drag to pan · pinch / scroll to zoom · ★ superweapon · red = dangerous · ONE research at a time</span></div>
       <div class="resCats" id="resCats"></div>
       <div class="resBoard" id="resBoard"><div class="resCanvas" id="resCanvas"><svg id="resSvg" viewBox="0 0 1200 600" preserveAspectRatio="none"></svg></div></div>
+      <div class="projView" id="projView"></div>
       <div id="resDetail" class="resDetail"></div>
       <div class="actions"><button class="pill" onclick="closeModal('resModal')">CLOSE</button></div></div>`;
     document.body.appendChild(m);
+    m.querySelector('#projView').addEventListener('click', e => { const b = e.target.closest('[data-commit]'); if (b) commitProject(b.dataset.commit); });
     // PAN + PINCH-ZOOM camera — one-finger drag pans, two fingers pinch-zoom, wheel zooms; taps still select nodes. Works on phone (the old version was mouse-scroll only).
     const bd = m.querySelector('#resBoard'), cv = m.querySelector('#resCanvas');
     const RC = { x: 0, y: 0, z: 1, pts: new Map(), drag: null, pinch: null, moved: false }; window.__resCam = RC;
@@ -13412,6 +13618,7 @@ function tickResearchUI() {
   const act = document.getElementById('resActive');
   if (act) { const q = G.resQueue.length ? ' · QUEUE: ' + G.resQueue.map(k => RESEARCH[k].name).join(' → ') : ''; act.textContent = (G.research ? ('◣ RESEARCHING ' + RESEARCH[G.research.key].name + ' — ' + Math.round(G.research.paid / G.research.cost * 100) + '% funded') : (G.resQueue.length ? 'starting queue…' : 'no active research — click nodes to queue them')) + q; }
   const bar = m.querySelector('.rnode2.active .rbar > i'); if (bar && G.research) bar.style.width = Math.min(100, (G.research.paid / G.research.cost) * 100) + '%';
+  if (resTab === 'projects') buildProjects();   /* keep the ledger live while its tab is open */
 }
 
 // canvas interaction
@@ -13770,7 +13977,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { if (KB.holdCode === code || (e.key === 'Enter' && KB.hold) || ((d >= 0) && KB.hold)) kbEat(e); return; }   /* the hold timer owns repeats */
   /* Escape — back out one level */
   if (e.key === 'Escape') {
-    if (ctx === 'res') { if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
+    if (ctx === 'res') { if (resTab === 'projects') { switchResTab('research'); return kbEat(e); } if (KB.rLvl === 'item') { KB.rLvl = 'cat'; KB.rCat = null; KB.rKey = null; kbDecRes(); } else closeModal('resModal'); return kbEat(e); }
     if (ctx === 'aim') { G.targeting = null; G.pendingStrike = null; if (G.strikeMode) buildStrikePanel(); return kbEat(e); }
     if (ctx === 'prod') { if (KB.pLvl === 'item') { KB.pLvl = 'cat'; kbDecProd(); } else kbCloseProd(); return kbEat(e); }
     if (ctx === 'strike') { closeStrike(); return kbEat(e); }
@@ -13779,6 +13986,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (ctx === 'res') {
+    if (e.key === 'Tab') { switchResTab(resTab === 'projects' ? 'research' : 'projects'); return kbEat(e); }
+    if (resTab === 'projects') { if (idx >= 0 && !e.shiftKey) { kbProjCommit(idx); return kbEat(e); } if (e.key === 'Enter') { const p = PROJECTS.find(x => projFog(x) === 'revealed'); if (p) commitProject(p.id); return kbEat(e); } return; }
     if (idx >= 0 && !e.shiftKey) { if (KB.rLvl === 'cat') kbResCat(idx); else kbResItem(idx); return kbEat(e); }
     if (e.key === 'Enter') { kbResEnter(); return kbEat(e); }
     return;

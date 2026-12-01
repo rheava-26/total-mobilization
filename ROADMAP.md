@@ -501,6 +501,23 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **Uranium Enrichment `ppBonus .4` stacks globally** (2 = +80%). My recommendation: make it a local 400 px boost so reactor clusters get rich and risky.
 - **Stage:** late alpha. v5.0 = the beta line (training, Retrograde cuts, the art and UI pass), then feature lock.
 
+**✅ SHIPPED v4.17.0 PROJECTS (2026-12-01, main `3cf78863`; integrator `e9cae7b8`).**
+- **Contents:** the Ledger (a PROJECTS tab), Aegis of Earth (pylon domes), the Long Gun and the monumental Orbital Gun. The fleet's answers: the Dome Breaker, the Interdictor and Lure Hulks.
+- **Gates:**
+  - 0 pageerrors in all modes and intents;
+  - render mutation ✓;
+  - flashmeter on 1/s, off 3/s;
+  - lane gates re-run (dome 6,000 HP, split at 700 px gap, Breaker ×3; LG chain 2,100–6,300 range; OG one-shots, slew 6.31 s or 4.22 s, Lure Hulks draw);
+  - memory flat (+2.5 MB);
+  - perf frame −3% to +10%, sim +2% to +8% (about +14% with shot spikes);
+  - options persist.
+- **Claude's boot check:** PASS; the photosensitivity warning is still visible.
+- **Weak:**
+  - a 50–180 ms hitch on the first big-gun booms (lazy blast baking; the FX lane pre-bakes);
+  - Long Gun First Sight only partly verified;
+  - an unprotected Orbital Gun dies in 16–20 s to opening bunker-busters (OG2 answers this with 40,000 HP and a shield).
+- **Note:** the integrator's own commit lacks the session trailer (attributed commits were refused for subagents); the ship merge carries it.
+
 **✅ RETROGRADE PARLIAMENT FILED (2026-12-01, overnight).** All 14 seats are done: Keeper, Adversary and register each. The Speaker's digest is `reviews/parliament/retrograde/speaker_digest.md`. The decisions are in the Plan doc's "Retrograde checklist" tab: the top 12, every seat's key calls, and the collisions.
 - **My override:** Uranium Enrichment becomes +20% to Power Plants within 450 px, only while the deposit is held, at a rising cost per copy, with Grid Raid as the answer (the President's own "maybe 20%").
 - **Notable calls:**

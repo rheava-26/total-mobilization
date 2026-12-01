@@ -538,32 +538,36 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🔨 v4.20.0 PROJECTS II: merged, held for speed (2026-12-01).** `v420int` `ae176f05` = shipped v4.19 + `v420pre` (DN + DS + TS + HS). Lane briefs: `scratchpad/lanes/PROJ2.md`, `PRE20.md`.
+**✅ SHIPPED v4.20.0 PROJECTS II (2026-12-01, main `e91ef9b0`; `v420int` `ae176f05` + `v420perf` `c018c8d9`).** The Decoy Nation, the Deep Shelter Network, the Tempest Spires and the Hoover Spillway, plus society tags on the HUD, on v4.19. Lane briefs: `scratchpad/lanes/PROJ2.md`, `PRE20.md`, `PERF20.md`.
 - **The integrator's merge:**
   - a destroyed Phantom District costs no Dread;
   - a Dam Section taken by the Drowning raises no flood and drains the lake;
   - photo-mode bolts are dim and steady;
   - the storm band is baked once per cell;
   - changelog v4.20.0 and footer.
-- **Gates passed:**
+- **Gates:**
   - 0 pageerrors in 6 modes plus low stability, with all four projects built;
   - memory flat (33 MB);
   - render mutation: only the known `_ph`;
   - DN 272/300 landings on phantoms; the patrol reaches 5/6 outlying phantoms;
   - DS 0.5; TS ×0.75 re-entry, ×0.83 player air, 24 hits per frame;
   - HS +60.1 IC/s, floods only on adjacent losses;
-  - flashmeter ON 1/s, OFF 2–3/s;
   - photo warning ✓, options ✓.
-  - Claude committed the merge (permission-denied for the integrator) under plan approval; Claude's boot check PASS (299 enemies, 0 errors); the photo warning shows.
-- **Gate failed: speed.**
-  - With about 9 storm cells and about 340 bolts on screen, render is about 35 ms against 28.6 ms for v4.19 with the same number of plain buildings, a ratio of 1.24.
-  - The profile puts the growth in `renderGame`'s own inline drawing: its self time went 1.66 → 3.01, and `ctx.save` 0.42 → 0.89.
-  - The integrator's headline 1.5–1.6 compares unequal maps (base with fewer buildings), so it overstates the regression.
-- **Speed pass in flight:** `v420perf`, brief `scratchpad/lanes/PERF20.md`.
-  - First it measures the no-projects regression against v4.19 (must be ≤1.05).
-  - Then it cuts the feature cost to ≤1.15 with render-only changes: batched bolts, cached sprites, a baked lake, culling.
-  - Hashes must stay identical.
-  - Ship v4.20 after it passes.
+- **Speed (`v420perf`):** the integrator's 1.5–1.6 and 1.24 were scene noise; the same unseeded config swung between 21 and 45 ms.
+  - Seeded, frozen scenes: no projects 1.00 against v4.19; all four projects 1.01 against an equal count of plain buildings.
+  - The storm, lake and new buildings cost about 0.2 ms of about 28 ms.
+  - The pass batched dim bolts into two strokes and dropped save/restore per cell (about 10% faster in a 40-bolt micro-test).
+  - Hashes: no projects `5bd477f8` = v4.19; all four built `2f2e8978`, unchanged by the pass.
+- **Claude:**
+  - committed both permission-denied commits (the merge and the speed pass) under plan approval, after reading the diffs;
+  - boot check PASS on both (302 enemies, 0 errors); the photo warning shows.
+- **Flashmeter (Claude, the mixed storm/flood/nuke script, same seed, repeated):** the test is noisy run to run.
+  - Photosensitivity ON: before the speed pass 1 then 3; after it 3 then 2. The pass changed nothing measurable, and ON stays ≤3.
+  - Photosensitivity OFF: 2 before, 5 after in single runs. OFF is not gated.
+- **Weak:**
+  - Photosensitivity ON touches the 3/s limit in some seeds with all four projects plus nukes; it needs margin if more flash sources land.
+  - Storm hits spawn spark particles. The shared particle draw is the remaining cost under a heavy storm (untouched).
+  - The `_ph` render mutation remains.
 
 **🎓 TRAINING CONGRESS FILED (2026-12-01, overnight; read-only design, nothing built).** Papers: `reviews/parliament/training/` (drill-hall, gene-vaults, drone-wing, quartermaster, inspector).
 - **Key finding:** the weighted army cap exists because uncapped drones hit about 9,000 units at about 3 fps. Performance comes first.

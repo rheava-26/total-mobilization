@@ -5962,6 +5962,7 @@ const DMG_MATRIX = {   /* family x defence class; antimatter, psionic, nuke and 
   laser:     { shield: 1.5, armor: .6, soft: 1.5, medium: 1, mirror: .35 },
   plasma:    { shield: .35, armor: 1.8, soft: 1, medium: 1, mirror: 1.8 },
   explosive: { shield: .5, armor: 1, soft: 1.5, medium: 1, mirror: 1 },
+  storm:     { shield: 1, armor: 1, soft: 1, medium: 1, mirror: 1 },   /* v4.20 TS: lightning; it ignores personal shields and is x1 against every class */
 };
 const MATRIX_FLOOR = .35, HEAT_C = { laser: 2.5, plasma: 1.8, thermal: 3.0 }, HEAT_SIZE = [1.5, 2, 2.5, 3], HEAT_SPALL_AT = 70, HEAT_SPALL_FRAC = .25, HEAT_SPALL_R = 40;
 const KB_FAM = { tracer: 'kinetic', rotary: 'kinetic', shell: 'kinetic', rail: 'kinetic', rod: 'kinetic', krod: 'kinetic', particle: 'kinetic', particlebeam: 'kinetic', flak: 'kinetic', beam: 'laser', pbeam: 'plasma', plasball: 'plasma', plasarc: 'plasma', plasma: 'plasma', plasmasnipe: 'plasma', missile: 'explosive', rocket: 'explosive', bomb: 'explosive', aegismsl: 'explosive', microrkt: 'explosive', micromis: 'explosive', mirv: 'explosive', kamikaze: 'explosive', he: 'explosive', subbomb: 'explosive', buster: 'explosive', bomblet: 'explosive', fbomb: 'explosive', stratmis: 'explosive', amslug: 'antimatter', amlance: 'antimatter', antimatter: 'antimatter', nuke: 'nuke', smart: 'nanite', tractor: 'psionic' };
@@ -7301,6 +7302,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   /* v4.16 SF — TRENCH LANDERS: sea-surface pods that seed seabed Hunters */
   else if (kind === 'tlander') Object.assign(e, { hp: 700 * t, s: 8, armor: 10, spd: 0, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, art: 'etlander' });   /* floats where it lands and seeds a Hunter every 14 s, up to 4 */
   else if (kind === 'thunter') Object.assign(e, { hp: 150 * t, s: 4, armor: 8, spd: 0, hold: groundY(wxw) - 3, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, deep: true, sbHunter: true, art: 'ethunter' });   /* seabed crawler, driven by sbHunterTick */
+  else if (kind === 'cloudburner') Object.assign(e, { hp: 1600 * t, s: 12, armor: 12, spd: 0, hold: STRATO_Y() - 40, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, art: 'ecloudburner' });   /* v4.20 TS: boils storm cells (tsBurnerTick) */
   else if (kind === 'domebreaker') Object.assign(e, { hp: 1700 * t, s: 13, armor: 16, spd: 8, hold: MESO_Y() - 10, weapon: 'plasarc', dmg: 70, rate: 3.2, dives: false, air: true, art: 'edomebreaker' });   /* v4.17 AE: heavy platform whose rounds pass through Aegis domes and hit dome HP x3 (see aegisDbkHit) */
   /* v4.15 WL — THE WALLS: five heavies the fleet commits against your dominant damage family (see FLEET_INVEST), one live at a time each */
   else if (kind === 'burrower') Object.assign(e, { hp: 240 * t, s: 6, armor: 6, spd: 60, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, burrower: true, art: 'eburrower' });   /* tunnels under the soil, surfaces beneath buried buildings and digs at them */
@@ -7864,6 +7866,7 @@ function fearEnemyTick(e, dt) {
   if (k === 'aurora') { e.lastHitT = (e.lastHitT == null ? 999 : e.lastHitT) + dt; if (e.shield < e.maxShield && e.lastHitT >= 5) e.shield = Math.min(e.maxShield, e.shield + 5 * dt); return null; }
   if (k === 'interdictor') { if (e.reentry) return null; lgInterdictorTick(e, dt); return null; }
   if (k === 'assessor') { dnAssessorTick(e, dt); return null; }   /* v4.20 DN */
+  if (k === 'cloudburner') { tsBurnerTick(e, dt); return null; }   /* v4.20 TS */
   if (k === 'siegestation') { e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * .5) * 5 * dt)); e.y = e.hold; e.rc = (e.rc == null ? 2 : e.rc) - dt; if (e.rc <= 0) { e.rc = 3; G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: 70, life: .8 }); } return null; }
   return null;
 }
@@ -8095,6 +8098,125 @@ registerInvestment('longgun_b', { label: 'The Interdictor', short: 'The Interdic
 /* ---- ALARM PANEL (right slot, invasion) + FEAR chip (subbar) ---- */
 const FEAR_COL = ['#7cffb0', '#e8d68a', '#ffb454', '#ff7a4a', '#ff4d4d'];
 const PROJ_ANSWER_LINE = { domebreaker: 'Dome Breaker: its rounds hit Aegis domes three times as hard.', longgun_b: 'Interdictor: it shells the Long Gun barrel from the stratosphere.', lurehulk: 'Lure Hulks: decoys that draw your Orbital Gun shots.' };
+/* ===== v4.20 TS — THE TEMPEST SPIRES: spires link into storm cells (lightning, slowed re-entry, buffeted friendly air); the fleet answers with the Cloudburner ===== */
+BUILD_DEFS.tempestspire = { name: 'Tempest Spire', cat: 'DEF', ic: 110, mp: 70, build: 6, hp: 500, armor: 6, w: 14, h: 70, projReq: 'tempest', ds: 'A weather-control spire. Two spires no more than 900 px apart raise a storm cell between them, from the ground to the base of the mesosphere. A cell strikes enemy aircraft and re-entering craft with 3 lightning bolts a second, and each bolt chains to up to 3 more hulls within 150 px. Re-entering craft descend 25% slower inside a cell, and your own aircraft fly 15% slower.' };
+const TS = { LINK: 900, RATE: 3, DMG: 40, CHAIN_N: 3, CHAIN_R: 150, FRAME_CAP: 24, RE_SLOW: .75, AIR_SLOW: .85, OFF_T: 30, BRIGHT_N: 3, BOLT_LIFE: .16, BOLT_MAX: 40, BURN_T: 4 };
+const TS_EMPTY = []; let TS_CELLS = [], TS_SP = [], TS_G = null, TS_F = -1, TS_BN = -1, TS_PUFF = null;
+function tsTop() { return MESO_Y() - 20; }
+function tsCells() {   /* live spires sorted by x; neighbours within 900 px link into one cell each. Rebuilt once per sim frame. */
+  if (!G || !G.buildings || !projUnlocked('tempest')) return TS_EMPTY;
+  if (TS_G === G && TS_F === G.frameCount && TS_BN === G.buildings.length) return TS_CELLS;
+  TS_G = G; TS_F = G.frameCount; TS_BN = G.buildings.length;
+  const sp = TS_SP; sp.length = 0; for (const b of G.buildings) if (b.key === 'tempestspire' && b.done !== false && !b.captured && b.hp > 0) sp.push(b); sp.sort((a, b) => a.x - b.x);
+  const off = G.ts && G.ts.off, out = TS_CELLS, top = tsTop(); out.length = 0;
+  for (let i = 0; i < sp.length - 1; i++) { const a = sp[i], b = sp[i + 1]; if (b.x - a.x > TS.LINK) continue; const key = Math.round(a.x) + '_' + Math.round(b.x); out.push({ a, b, x0: a.x, x1: b.x, key, top, off: !!(off && off[key] > G.time), cand: [] }); }
+  return out;
+}
+function tsLinked() { const cs = tsCells(); if (!cs.length) return 0; const s = new Set(); for (const c of cs) { s.add(c.a); s.add(c.b); } return s.size; }
+function tsCellCount() { return tsCells().length; }
+function tsCellAt(cells, x, y) { for (let i = 0; i < cells.length; i++) { const c = cells[i]; if (c.off) continue; if (x < c.x0) continue; if (x <= c.x1 && y >= c.top) return c; } return null; }
+registerSectionCounter('tempestspire', () => G && G.buildings ? tsLinked() : 0);
+registerProject({ id: 'tempest', kind: 'forge', name: 'The Tempest Spires', branch: 'defense', research: ['pointdefense', 'nanotech', 'directedenergy'], commitFirst: true, commitInf: 70,
+  teaser: 'A grid of towers that holds a thunderstorm over the nation.',
+  desc: 'Raise six spires in linked storm cells. Once the grid is charged the stability ceiling rises by 3 and the fleet takes notice.',
+  stages: [ { name: 'Charge the Grid', note: 'Spires must stand within 900 px of a neighbour to count.', reqs: [ { type: 'sections', key: 'tempestspire', n: 6, label: 'Tempest Spires in a storm cell' } ], build: { secs: 35 } } ],
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Tempest'), PFX.fear(.5)) });
+function tsState() { return G.ts || (G.ts = { off: {}, acc: {}, bolts: [], bright: [], n: 0, sid: 0, rs: 90210, fF: -1, fN: 0, hits: 0, strikes: 0, sfxT: 0 }); }
+function tsRnd(L) { L.rs = (Math.imul(L.rs, 1664525) + 1013904223) | 0; return ((L.rs >>> 8) & 0xffff) / 65536; }   /* cosmetic only: a private LCG, never Math.random */
+function tsElig(e, top) { return e.hp > 0 && !e.ground && !e.sub && !e.liftOff && e.fkind !== 'cloudburner' && e.y >= top && e.y < groundY(e.x) - 4; }
+function tsBolt(L, pts, bright) {
+  if (L.bolts.length >= TS.BOLT_MAX) return; const out = [];
+  for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], n = 5, dx = B.x - A.x, dy = B.y - A.y, ln = Math.hypot(dx, dy) || 1, nx = -dy / ln, ny = dx / ln; if (i === 0) out.push([A.x, A.y]); for (let k = 1; k < n; k++) { const f = k / n, j = (tsRnd(L) - .5) * Math.min(26, ln * .22); out.push([A.x + dx * f + nx * j, A.y + dy * f + ny * j]); } out.push([B.x, B.y]); }
+  L.bolts.push({ p: out, t: 0, bright });
+}
+function tsStrike(c, L, cand, base) {
+  const pm = typeof photoMode !== 'undefined' && photoMode; L.n++; L.sid++;
+  let cur = cand[((Math.imul(L.n, 2654435761) >>> 0) % cand.length)]; const pts = [{ x: cur.x + (tsRnd(L) - .5) * 40, y: c.top + 60 }]; const dmg = TS.DMG * base;
+  const hit = e => { e._tsS = L.sid; dealDamage(e, dmg, 'storm', 'area', e.x, e.y); e.killBy = 'plasma'; e.lastHitT = 0; L.fN++; L.hits++; pts.push({ x: e.x, y: e.y }); };
+  hit(cur);
+  for (let k = 0; k < TS.CHAIN_N && L.fN < TS.FRAME_CAP; k++) { let nb = null, bd = TS.CHAIN_R * TS.CHAIN_R; for (let i = 0; i < cand.length; i++) { const o = cand[i]; if (o._tsS === L.sid || !(o.hp > 0)) continue; const dd = (o.x - cur.x) ** 2 + (o.y - cur.y) ** 2; if (dd < bd) { bd = dd; nb = o; } } if (!nb) break; hit(nb); cur = nb; }
+  L.strikes++;
+  if (typeof lgOnScreen === 'function' && lgOnScreen(pts[1].x, pts[1].y)) {
+    const now = performance.now(); while (L.bright.length && now - L.bright[0] > 1000) L.bright.shift();
+    const bright = !pm && L.bright.length < TS.BRIGHT_N; if (bright) L.bright.push(now);
+    tsBolt(L, pts, bright);
+    try { FIRST_SIGHT['sw:tempest'] || (FIRST_SIGHT['sw:tempest'] = { n: 'THE TEMPEST' }); firstSight('sw:tempest', pts[1].x, pts[1].y); } catch (er) {}
+    if (G.time - L.sfxT > .5) { L.sfxT = G.time; try { sfxPlay('rumble', pts[1].x, pts[1].y, .35); } catch (er) {} }
+  }
+}
+function tempestTick(dt) {
+  if (!G || !G.buildings || !projUnlocked('tempest')) return;
+  const L = tsState(), bl = L.bolts; for (let i = bl.length - 1; i >= 0; i--) { bl[i].t += dt; if (bl[i].t >= TS.BOLT_LIFE) bl.splice(i, 1); }
+  const cells = tsCells(); if (!cells.length) return;
+  if (L.fF !== G.frameCount) { L.fF = G.frameCount; L.fN = 0; }
+  let live = 0; for (const c of cells) if (!c.off) live++; if (!live) return;
+  const top = tsTop();
+  for (const e of G.enemies) { if (!tsElig(e, top)) continue; const c = tsCellAt(cells, e.x, e.y); if (!c) continue; c.cand.push(e); if (e.reentry) e._stT = G.time; }
+  for (const c of cells) { if (c.off) continue; let acc = (L.acc[c.key] || 0) + dt * TS.RATE; const n = c.cand.length;
+    while (acc >= 1 && n && L.fN < TS.FRAME_CAP) { acc -= 1; tsStrike(c, L, c.cand, invT()); }
+    L.acc[c.key] = Math.min(acc, 3); }
+  for (const u of G.units) { const d = u.d; if (!d || d.domain !== 'air' || !(u.hp > 0) || u.docked || u.spool > 0 || u.carried) continue; if (tsCellAt(cells, u.x, u.y)) u._stN = G.frameCount; }   /* read next step by updUnits: spd x 0.85 */
+}
+/* ---- art and drawing: cloud puffs are baked once and stamped; bolts are thin lines with one small cached glow ---- */
+BART.tempestspire = function (x, w, h) {
+  x.fillStyle = '#1b2630'; x.fillRect(-w * .5, -h * .1, w, h * .1); x.fillStyle = '#2b3b4a'; x.beginPath(); x.moveTo(-w * .3, -h * .1); x.lineTo(-w * .08, -h * .9); x.lineTo(w * .08, -h * .9); x.lineTo(w * .3, -h * .1); x.closePath(); x.fill();
+  x.strokeStyle = '#7fd4ff'; x.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const yy = -h * (.3 + i * .2), rw = w * (.42 - i * .1); x.beginPath(); x.ellipse(0, yy, rw, rw * .28, 0, 0, 6.2832); x.stroke(); }
+  x.fillStyle = '#cfeeff'; x.beginPath(); x.arc(0, -h * .94, w * .16, 0, 6.2832); x.fill(); x.fillStyle = '#3a4c5e'; x.fillRect(-1, -h * .92, 2, h * .1);
+};
+function tsPuffBake() {
+  TS_PUFF = []; const cols = ['58,76,80', '40,56,62', '84,104,106'], lobes = [[.28, .58, .24], [.5, .44, .3], [.72, .58, .25], [.4, .64, .2], [.62, .66, .2]];
+  for (let v = 0; v < 3; v++) { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 96; const g = cv.getContext('2d');
+    for (const lb of lobes) { const r = lb[2] * 192 * (.92 + .08 * v), cx = lb[0] * 192, cy = lb[1] * 96, gr = g.createRadialGradient(cx, cy, 1, cx, cy, r); gr.addColorStop(0, 'rgba(' + cols[v] + ',.8)'); gr.addColorStop(.6, 'rgba(' + cols[v] + ',.42)'); gr.addColorStop(1, 'rgba(' + cols[v] + ',0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); }
+    TS_PUFF.push(cv); }
+}
+function drawTempest(c, sx, PX) {
+  if (!G || !G.buildings) return; const cells = tsCells(); if (!cells.length) return; if (!TS_PUFF) tsPuffBake();
+  const pm = typeof photoMode !== 'undefined' && photoMode, calm = pm || reducedMotion, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1), clk = calm ? 0 : animClock;
+  for (const cl of cells) {
+    if (sx(cl.x1) < -120 - PX || sx(cl.x0) > W + 120 + PX) continue; const top = cl.top, off = cl.off, A = off ? .3 : 1;
+    c.save();
+    c.strokeStyle = off ? 'rgba(120,130,140,.25)' : 'rgba(140,220,255,.4)'; c.lineWidth = Math.max(1, 1.2 * zk); c.beginPath(); c.moveTo(sx(cl.x0), groundY(cl.x0) - cl.a.d.h * .94); c.lineTo(sx(cl.x1), groundY(cl.x1) - cl.b.d.h * .94); c.stroke();
+    const lo = Math.max(cl.x0, wxAt(-140 - PX)), hi = Math.min(cl.x1, wxAt(W + 140 + PX));
+    if (!off) { c.strokeStyle = 'rgba(160,196,214,.2)'; c.lineWidth = Math.max(1, zk); c.setLineDash([12, 28]); c.lineDashOffset = -((clk * .04) % 40);
+      c.beginPath(); for (let x = Math.ceil(lo / 52) * 52; x <= hi; x += 52) { const gy = groundY(x); c.moveTo(sx(x), top + 70); c.lineTo(sx(x) - 14, gy); } c.stroke(); c.setLineDash([]); }
+    c.globalAlpha = A; const n = Math.ceil((cl.x1 - cl.x0) / 60) + 1;
+    for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) { const wx = cl.x0 + i * 60 + row * 30 + (calm ? 0 : Math.sin(clk * .0002 + i * 1.7 + row) * 10); if (wx < lo - 100 || wx > hi + 100) continue;
+      const sc = 1.05 + ((i * 7 + row * 3) % 4) * .14, py = top + 8 + row * 34 + ((i * 5) % 3) * 12; c.drawImage(TS_PUFF[(i + row * 2) % 3], sx(wx) - 96 * sc, py - 48 * sc, 192 * sc, 96 * sc); }
+    c.restore();
+  }
+}
+function drawTempestFx(c, sx, PX) {
+  const L = G && G.ts; if (!L || !L.bolts.length) return; const pm = typeof photoMode !== 'undefined' && photoMode, zk = 1 / Math.max(.05, (typeof cam !== 'undefined' && cam.z) || 1);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  for (const b of L.bolts) { const p = b.p; if (!p.length) continue; const f = 1 - b.t / TS.BOLT_LIFE, hot = b.bright && !pm;
+    c.strokeStyle = hot ? 'rgba(150,200,255,' + (.45 * f).toFixed(3) + ')' : 'rgba(150,180,215,.22)'; c.lineWidth = hot ? Math.max(4, 4 * zk) : Math.max(2, 2 * zk); c.beginPath(); c.moveTo(sx(p[0][0]), p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); c.stroke();
+    c.strokeStyle = hot ? 'rgba(235,246,255,' + f.toFixed(3) + ')' : 'rgba(190,210,235,.4)'; c.lineWidth = hot ? Math.max(1.4, 1.6 * zk) : Math.max(1, zk); c.beginPath(); c.moveTo(sx(p[0][0]), p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(sx(p[i][0]), p[i][1]); c.stroke();
+    if (hot) { const q = p[p.length - 1]; glow(sx(q[0]), q[1], Math.max(24, 6 * zk), 'rgba(190,225,255,1)', .5 * f); } }
+  c.lineCap = 'butt';
+}
+/* ---- the fleet's answer: the Cloudburner flash-boils one storm cell, then moves to the next ---- */
+ART.ecloudburner = function (x, s) {   // CLOUDBURNER — a dark heat-lance hull: broad deck, a down-slung lance with a white-orange emitter, vented fins
+  x.fillStyle = '#16171b'; x.beginPath(); x.moveTo(-s * 2.1, -s * .2); x.lineTo(-s * .8, -s * .75); x.lineTo(s * .9, -s * .75); x.lineTo(s * 2.1, -s * .2); x.lineTo(s * 1.2, s * .35); x.lineTo(-s * 1.2, s * .35); x.closePath(); x.fill();
+  x.fillStyle = '#2d3036'; x.fillRect(-s * 1.2, -s * .62, s * 2.4, s * .2); x.fillStyle = '#0b0b0d'; x.fillRect(-s * .22, s * .3, s * .44, s * .95);
+  x.fillStyle = '#ff8a3a'; x.beginPath(); x.arc(0, s * 1.3, s * .24, 0, 6.2832); x.fill(); x.fillStyle = '#fff1d0'; x.beginPath(); x.arc(0, s * 1.3, s * .11, 0, 6.2832); x.fill();
+  x.strokeStyle = '#ff6a2a'; x.lineWidth = Math.max(1, s * .07); for (let i = -2; i <= 2; i++) { x.beginPath(); x.moveTo(i * s * .5, -s * .5); x.lineTo(i * s * .5, -s * .1); x.stroke(); }
+};
+function tsBurnerTick(e, dt) {
+  if (e.reentry) return; const L = tsState(), cells = tsCells(); e.y = e.hold;
+  let c = null; if (e.tsK) for (const q of cells) if (q.key === e.tsK && !q.off) c = q;
+  if (!c) { e.tsK = null; e.burn = 0; let bd = 1e18; for (const q of cells) { if (q.off) continue; const dd = Math.abs((q.x0 + q.x1) / 2 - e.x); if (dd < bd) { bd = dd; c = q; } } if (c) e.tsK = c.key; }
+  if (!c) return; const cx = (c.x0 + c.x1) / 2, dx = cx - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 90 * dt);
+  if (Math.abs(dx) > 40) { e.burn = 0; return; }
+  try { FIRST_SIGHT['storm:cloudburner'] || (FIRST_SIGHT['storm:cloudburner'] = { n: 'CLOUDBURNER' }); firstSight('storm:cloudburner', e.x, e.y); } catch (er) {}
+  e.burn = (e.burn || 0) + dt; e.bcd = (e.bcd == null ? 0 : e.bcd) - dt;
+  if (e.bcd <= 0) { e.bcd = .3; G.proj.push({ k: 'beam', x1: e.x, y1: e.y + e.s, x2: cx + (tsRnd(L) - .5) * 160, y2: c.top + 40, life: .32, friendly: false, dmg: 0 }); }
+  if (e.burn >= TS.BURN_T) { L.off[c.key] = G.time + TS.OFF_T; e.burn = 0; e.tsK = null; G.parts.push({ k: 'ring', x: cx, y: c.top + 50, r: 20, max: Math.max(160, (c.x1 - c.x0) * .5), life: .9 }); smoke(cx, c.top + 60, 6); floatText(cx, c.top + 20, 'STORM CELL BOILED OFF', '#ffb070'); banner('STORM CELL LOST', 'The Cloudburner boiled a cell. It returns in ' + TS.OFF_T + ' seconds. The hull is in reach of your AA and lasers.', 4); }
+}
+{ const _fa = fearAxes; fearAxes = function () { const r = _fa(); r.norm.storm = tsCellCount() / 3; if (r.fam === 'storm') delete r.norm['fam:storm']; return r; }; }
+registerInvestment('cloudburner', { label: 'Cloudburner', short: 'A Cloudburner takes station over your storm cells. It flash-boils one cell at a time and disables it for 30 seconds. Your AA and lasers reach it while it burns.', axis: 'storm', minBand: 2, cap: 1, need: .6,
+  alive: () => fearLive('cloudburner'),
+  grant() { const cs = tsCells(), c = cs.length ? cs[cs.length >> 1] : null; fearSpawn('cloudburner', fearClamp(c ? (c.x0 + c.x1) / 2 : fearRandX(), 160, WORLD_W - 160)); } });
+PROJ_ANSWER_LINE.cloudburner = 'Cloudburner: it flash-boils a storm cell and disables it for 30 seconds.';
 function fearSay(f) {
   if (G.phase !== 'invasion' && f.F < .3) return 'The fleet is not in orbit yet. Your build-up is already being measured.';
   if (f.F < .25) return 'The fleet sees little to fear. It has committed nothing.';
@@ -10300,7 +10422,7 @@ function updUnits(dt) {
     if (u.railCd > 0) u.railCd -= dt;
     if (u._cellar || (_cellW && !u.onRail && u.key === 'inf' && railHubs.length && cellarEnter(u, railHubs))) { cellarStep(u, dt); continue; }   /* v4.16 LN — cellar shelter */
     if (u.onRail) { u.railT -= dt; const dx = u.railTo - u.x; u.x += Math.sign(dx) * Math.min(Math.abs(dx), 1000 * dt); u.y = groundY(u.x) + UG_DEPTH - 4; if (u.railT <= 0 || Math.abs(dx) < 8) { u.onRail = false; u.railCd = 6; u.x = u.railTo; u.y = groundY(u.x) - u.d.s; } continue; }   // rapid underground transit
-    const d = u.d, rng = d.range * (d.domain === 'naval' ? 1 + G.mult.navalrng : 1) * radarBoostU(u, dt) * (1 + G.mult.range), spd = d.speed * (d.domain === 'air' ? 1 + G.mult.airspd : 1) * (d.domain === 'ground' && G.infFast ? 1.6 : 1);   // shapeshifters speed all ground troops up
+    const d = u.d, rng = d.range * (d.domain === 'naval' ? 1 + G.mult.navalrng : 1) * radarBoostU(u, dt) * (1 + G.mult.range), spd = d.speed * (d.domain === 'air' ? (1 + G.mult.airspd) * (u._stN >= G.frameCount - 1 ? TS.AIR_SLOW : 1) : 1) * (d.domain === 'ground' && G.infFast ? 1.6 : 1);   // shapeshifters speed all ground troops up
     const ceilF = d._cf !== undefined ? d._cf : (d._cf = weaponCeil(d, d.weapon));   /* v4.5 P — pure function of the def: memoised on it */   // ceiling keyed off the WEAPON, not the domain — see weaponCeil; the exosphere still needs railguns / orbital guns / particle beams / your own space fleet; SPACE units hit anything
     const aF = airFilter(d);   // interceptors → air-only · ground-attack craft → ground/low only · everything else → no restriction
     // TEMPORAL AI LOD — HOT units (on-screen or near a foe) run the exact acquisition below every frame, unchanged.
@@ -10984,6 +11106,7 @@ registerInvestment('lurehulk', { label: 'Lure Hulks', short: 'Lure Hulks: decoys
 function updBuildings(dt) {
   updCivil(dt);
   longGunTick(dt);
+  tempestTick(dt);   /* v4.20 TS */
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -11221,7 +11344,7 @@ function updEnemies(dt) {
     if (e.evadeT > 0) e.evadeT -= dt;   // EVASION TIMER (v4.0 C) — mirrors the friendly u.evadeT in hurt(): ticks down regardless of state; consumed in the airborne weave branch below
     if (e.smartDot) { e.killBy = 'smart'; dealDamage(e, e.smartDot * dt, 'nanite', 'area'); if (Math.random() < .4) spark(e.x + (Math.random() - .5) * e.s, e.y + (Math.random() - .5) * e.s, 1); }   // disassembler nanites eat the hull — FIX: this used to tag the kill 'beam' (laser), so a nanite-disassembled enemy wrongly played the laser-melt wreck FX; the DoT tick is the actual weapon that finishes the target off (the round itself only latches on), so it must set the real killBy for pickStyle()
     if (e.reentry) {   // a long, vulnerable plunge: starts very slow high in the exosphere (giving your railguns / lasers / orbital sats time to whittle it) and GRADUALLY accelerates as it bites into thicker air. Can't fire yet.
-      e.x += (e.vx || 0) * dt; e.vy = Math.min((e.vy || 6) + (e.pod ? 130 : 30) * dt, e.pod ? 760 : 440); e.y += e.vy * dt;   // accel/cap scaled up for the taller sky so the (still slow & vulnerable) descent doesn't drag
+      e.x += (e.vx || 0) * dt; e.vy = Math.min((e.vy || 6) + (e.pod ? 130 : 30) * dt, e.pod ? 760 : 440); e.y += e.vy * dt * (e._stT === G.time ? TS.RE_SLOW : 1);   // accel/cap scaled up for the taller sky so the (still slow & vulnerable) descent doesn't drag
       if (e.kind === 'bombpod' && e.y >= STRATO_Y() + 120) {   // v4.0.4 B — CLUSTER RELEASE: the triangular bombpod bursts into a wide, unguided bomblet spread once it's low enough to matter, instead of carrying a single ground-impact hit all the way down. Stays interceptable (a real target) right up to the split.
         if (e.ambomb) {   // v4.2 — the flagship's periodic pod is a real ANTIMATTER BOMB: fewer, far harder bomblets, plus a local blackout — the fleet's own answer to your defense grid, not just another cluster drop
           G.parts.push({ k: 'flash', x: e.x, y: e.y, r: e.s * 4.5, life: .3, bloom: true });
@@ -12007,6 +12130,7 @@ function renderGame() {
       c.strokeStyle = 'rgba(90,75,55,.55)'; c.lineWidth = 1; for (let x = A.x; x <= B.x; x += 13) { const yy = groundY(x) + UG_DEPTH - 4; c.beginPath(); c.moveTo(sx(x), yy - 3); c.lineTo(sx(x), yy + 3); c.stroke(); } }
   }
   drawLongGun(c, sx, PX);   /* v4.17 LG */
+  drawTempest(c, sx, PX);   /* v4.20 TS */
   // construction sites
   for (const s of G.sites) { const px = sx(s.x); if (px < -40 - PX || px > W + 40 + PX) continue; const oy = s.ug ? UG_DEPTH * (s.ugLvl || 1) : 0, gy = (s.d.needWater ? seaLevelY(s.x) : groundY(s.x)) + oy; /* naval sites build at the water SURFACE, not the seabed */ if (s.ug) { c.strokeStyle = 'rgba(60,48,32,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(px, groundY(s.x)); c.lineTo(px, gy - s.d.h * .4); c.stroke(); } c.globalAlpha = .4; c.save(); c.translate(px, gy); (BART[s.key] || BART.factory)(c, s.d.w, s.d.h); c.restore(); c.globalAlpha = 1; bar(px, gy - s.d.h - 6, s.d.w, s.prog / s.total, false, '#caa030'); c.strokeStyle = 'rgba(202,160,48,.6)'; c.setLineDash([4, 4]); c.strokeRect(px - s.d.w / 2, gy - s.d.h, s.d.w, s.d.h); c.setLineDash([]); }
   // buildings
@@ -12068,6 +12192,7 @@ function renderGame() {
   for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }
   fxFlareFlush();   /* v4.18 FX — the launch flares queued by the projectile pass, drawn in one batch */
   drawDecoyFx(c, sx);   /* v4.20 DN */
+  drawTempestFx(c, sx, PX);   /* v4.20 TS */
   drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
@@ -13566,6 +13691,7 @@ function dsHunterTick(e, dt) {
 registerInvestment('deephunter', { label: 'Deep Hunter', short: 'A Deep Hunter bores to one of your Shelter Rings and detonates in it. The ring is lost and can be rebuilt.', axis: 'proj:shelter', minBand: 2, cap: 1, need: .5,
   alive: () => fearLive('deephunter'),
   grant() { const r = dsRings(); if (!r.length) return; const t = r[0]; let bx = fearClamp(t.x + (t.x < WORLD_W / 2 ? 700 : -700), 160, WORLD_W - 160); const dry = x => !isWater(x) && !isWater(x - 70) && !isWater(x + 70); for (let d = 0; d < 3000 && !dry(bx); d += 20) { const l = fearClamp(bx - d, 160, WORLD_W - 160), rr2 = fearClamp(bx + d, 160, WORLD_W - 160); if (dry(l)) { bx = l; break; } if (dry(rr2)) { bx = rr2; break; } } fearSpawn('deephunter', bx); } });
+EKIND_LABEL.cloudburner = 'Cloudburner';   /* v4.20 TS */
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }

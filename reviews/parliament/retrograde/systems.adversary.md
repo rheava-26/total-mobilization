@@ -24,7 +24,7 @@ I am the Adversary of the plumbing. The Keeper's audit is mostly honest. The dea
 
 ### Keeper claim 1 (4 districts per city): TRUE, with two facts the Keeper left out
 - `buildCity` makes `n = max(3, round(w/42))` (L4306). Cities are built at `w = 150` (L4250). `round(150/42) = round(3.57) = 4`. A dead city is one whose districts are all dead (`ct.hp` is the sum of district HP, L4329-L4330), so a dead city is 4 lost districts, a −10 penalty. True.
-- Megacities (15 districts, −37.5) cannot appear at start. Seeded cities keep `MIN_CITY_SPACING = 360` apart (L1649), and a merge needs a gap under `(150+150)*.5+140 = 290` (L4319). Fusing only happens if the sprawl logic is bent.
+- Megacities (15 districts, −37.5) cannot appear at start. Seeded cities keep `MIN_CITY_SPACING = 360` apart (L1649), and a merge needs a gap under `(150+150)*.5+140 = 290` (L4321). Fusing only happens if the sprawl logic is bent.
 - Each district has only 175 HP (`perHp = round(700/4)`, L4306). So a district is cheap for the enemy to kill, and the Keeper's concern is more real than the paper shows. Ten Phase 1 busters (changelog L504) can cost up to −25 in the opening seconds.
 
 ### Keeper claim 2 ("six dead cities zero out effective stability, 65 − 60 = 5"): FALSE as written
@@ -107,7 +107,7 @@ The tenet names "a real cost (upkeep/logistics)" as the answer to anything too s
 Drag brush is right. But "one cost per 100 px" at 35 IC is **more expensive per pixel** than today's 35 IC per 210 px. State the intended price. The perf risk (section 1) means the uncapped list should bake into a height array rather than grow the `levels` list.
 
 ### K5. City gun tiers. **Hold: the answer is untested.**
-The Keeper's change ("+1 gun per extra Works, uncapped") hides a big multiplier. `cityDefend` sets `ct.dcd = jitterCd(cfg.rate / guns)` (L10471), so guns are a **fire-rate divisor**, and `cfg.pd` is true for rotary and plasma, so city guns also call `acquireIncoming` (L10464-L10466) and shoot down busters and rods. The Keeper's answer ("busters and rods hit from above the guns' ceilings") is not what the code does. Ten Works would be a 12-gun city that swats the President's named top threat, bunker-busters (`ROADMAP.md` L470). The President also loves the rotary city (L470). Ask the enemy seat for a real answer before approving.
+The Keeper's change ("+1 gun per extra Works, uncapped") hides a big multiplier. `cityDefend` sets `ct.dcd = jitterCd(cfg.rate / guns)` (L10471), so guns are a **fire-rate divisor**, and `cfg.pd` is true for rotary and plasma, so city guns also call `acquireIncoming` (L10469) and shoot down busters and rods. The Keeper's answer ("busters and rods hit from above the guns' ceilings") is not what the code does. Ten Works would be a 12-gun city that swats the President's named top threat, bunker-busters (`ROADMAP.md` L470). The President also loves the rotary city (L470). Ask the enemy seat for a real answer before approving.
 
 ---
 

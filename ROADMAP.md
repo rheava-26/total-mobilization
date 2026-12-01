@@ -526,6 +526,12 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - Options would go from 27 controls to about 13;
   - the "Deorganized" medal can't unlock;
   - the manual cost table is wrong.
+- **Lane GA is built and verified but NOT committed** (the commit was denied the same way). Results:
+  - Overload works: firestorm r680 for 30 s, fallout r420 for 120 s at 20.9 dps, landings kept out.
+  - Scorch: enemy speed ×0.60, harvesters ×0.5, your econ ×0.5.
+  - The Deadman Charge, Smog Veil (IC ×0.8, cap −10, forecast shift about 380 px) and the Compliance Field all work.
+  - Dread retune: held General is 0 → 54 over 300 s; a city loss jumps it to about 85. New constants: D_UNIT .01, D_DISTRICT 4, D_CITY 60, D_BLEED .0035.
+  - Backup: `scratchpad/patches/laneGA18.uncommitted.diff`.
 - **Lane GB is built and verified but NOT committed:** the permission system denied the lane's `git commit`. It is left for the President, not committed on its behalf. A diff backup is at `scratchpad/patches/laneGB18.uncommitted.diff`, and the work sits in the worktree `agent-afac1e35d36d8a5de`.
 - **v4.19 briefs written:** `scratchpad/lanes/FX.md`, `OG2.md`, `MG.md`, `HK.md`. They launch from shipped v4.17.
 

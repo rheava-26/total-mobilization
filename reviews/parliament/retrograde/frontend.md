@@ -111,7 +111,7 @@ Result: 27 controls become about 13 (UI Scale, SFX volume, Music volume, Edge Sc
 
 ## 4. Tutorial and guidance (the picker, the six modes, the toggles)
 
-**Guidance picker** (`#tutPromptModal`, 722–727; `TUT_MODES`, 1066–1079). Six presets: 📺 WATCH A VIDEO · 🖐 HEAVILY GUIDED · 🧭 GUIDED · 📋 STREAMLINED · 👁 OVERSIGHT · ✕ NO THANKS. It has four entry doors: the title's 02, the auto-prompt (1088), Options (712), and the in-game drawer (`#btnGuidanceMode`, 893).
+**Guidance picker** (`#tutPromptModal`, 722–727; `TUT_MODES`, 1066–1079). Six presets: 📺 WATCH A VIDEO · 🖐 HEAVILY GUIDED · 🧭 GUIDED · 📋 STREAMLINED · 👁 OVERSIGHT · ✕ NO THANKS. It has four entry doors: the title's 02, the auto-prompt (1088), Options (712), and the in-game drawer (`#btnGuidanceMode`, 894).
 - **📺 WATCH A VIDEO**: **CUT.** "Coming soon", it just starts a normal game with the readiness panel on (1067, `applyTutMode`, 1084). A card that promises a video that does not exist.
 - **🖐 HEAVILY GUIDED**: KEEP. The full spotlight walk (`HAND_STEPS_HEAVY`, ~14101–14138), a "baby fleet" (`babyFleet`, 6645), lessons and tips.
 - **🧭 GUIDED**: KEEP. Short opening, then released.
@@ -127,7 +127,7 @@ Result: 27 controls become about 13 (UI Scale, SFX volume, Music volume, Edge Sc
 
 **T-20s Gap Check** (`#tutDiagModal`, 729–734). KEEP as part of GUIDED. Its fixed text "Expect antimatter EMP warheads on your densest air defence" (731) is a hard-coded claim that is wrong for RECRUIT/PROBING; make it read the intent.
 
-**Advisor Tips / 💡 TIP** (`TIPS`, 12640–12683; `btnTip`, 13161; `showTip`, 12706). 40 random tips on a shuffled deck. **REWORK.** Several are stale or false (see "Broken or invisible"), one is "You're cool." (12674, line "You're cool."), and a random fact tells the player nothing about *their* game. Replace the deck with 8–10 evergreen tips and drive the rest from `LESSONS` (state-triggered). Cut the 💡 TIP button; the toggle in GUIDED covers it.
+**Advisor Tips / 💡 TIP** (`TIPS`, 12640–12683; `btnTip`, 13161; `showTip`, 12706). 40 random tips on a shuffled deck. **REWORK.** Several are stale or false (see "Broken or invisible"), one is "You're cool." (12675), and a random fact tells the player nothing about *their* game. Replace the deck with 8–10 evergreen tips and drive the rest from `LESSONS` (state-triggered). Cut the 💡 TIP button; the toggle in GUIDED covers it.
 
 **Readiness panel** (`#tutReady` pill, 13922–; `btnReadyToggle`, 889; `tm_readyPanel`). KEEP as part of GUIDED/LIGHT. The drawer button duplicates the pill's own click; **CUT the drawer entry**.
 
@@ -135,25 +135,25 @@ Result: 27 controls become about 13 (UI Scale, SFX volume, Music volume, Edge Sc
 
 ## 5. The HUD: every element and tab
 
-### Top bar (always visible, 851–867)
-- **IND. CAP** (`#hIc`, 851). KEEP. The tooltip says "Power Plants raise the rate." It does not mention upkeep (the Law: upkeep lowers income, never the bank). UPGRADE: show `+x/s net` with a hover split into income/upkeep.
+### Top bar (always visible, 852–865)
+- **IND. CAP** (`#hIc`, 852). KEEP. The tooltip says "Power Plants raise the rate." It does not mention upkeep (the Law: upkeep lowers income, never the bank). UPGRADE: show `+x/s net` with a hover split into income/upkeep.
 - **MANPOWER** (853). KEEP.
-- **INFLUENCE** (855, `data-tip` at 855–856) — **its tooltip is wrong**: "caps your army size and buys research". Army cap comes from manpower (`armyCap`, 4433: `12 + floor(MP/25) + ...`), not influence. FIX the text. KEEP the cell; the momentum readout "×N.N" and the gold/flash behaviour (v3.102 changelog 513) are great and visible.
-- **STABILITY** (856–857). KEEP. Tooltip "Hitting 0 triggers a recoverable crisis" is correct (4475–4481, `CRISIS_*`); the manual is the one that is wrong.
-- **ARMY** (858). KEEP. It reads `hArmy` as `used/cap`. The drone-pilot/army-cap system is HELD by the President; leave the cell as the hook.
-- **PRODUCE (key 1)** (859). KEEP. Pulses until first use (`attn`, 12725).
-- **RESEARCH (key 2)** with progress bar (`#resProgBar`, 860). KEEP.
-- **☢ STRIKE (key 3)** (861). KEEP.
-- **❚❚ pause** (862). KEEP.
+- **INFLUENCE** (854, `data-tip` on the same line) — **its tooltip is wrong**: "caps your army size and buys research". Army cap comes from manpower (`armyCap`, 4433: `12 + floor(MP/25) + ...`), not influence. FIX the text. KEEP the cell; the momentum readout "×N.N" and the gold/flash behaviour (v3.102 changelog 513) are great and visible.
+- **STABILITY** (855). KEEP. Tooltip "Hitting 0 triggers a recoverable crisis" is correct (4475–4481, `CRISIS_*`); the manual is the one that is wrong.
+- **ARMY** (856). KEEP. It reads `hArmy` as `used/cap`. The drone-pilot/army-cap system is HELD by the President; leave the cell as the hook.
+- **PRODUCE (key 1)** (857). KEEP. Pulses until first use (`attn`, 12725).
+- **RESEARCH (key 2)** with progress bar (`#resProgBar`, 858). KEEP.
+- **☢ STRIKE (key 3)** (859). KEEP.
+- **❚❚ pause** (860). KEEP.
 - **Speed button** (`#btnSpeed`, 861; `SPEED_CYCLE = [0.5,1,2,3]`, 13230). KEEP.
-- **⏱ TURN mode + step buttons +1/+3/+5/+10 + badge** (`btnTurnMode`, `stepBtns`, `turnModeBadge`, 862–865; `toggleTurnMode`, 10605). **REWORK.** It freezes real time so you step the sim yourself, and it contradicts what the President protects ("the tension of the countdown"). It is also an assist that marks achievements as assisted? (no: `G.ach.altered` is set only by the dev console). It spends four top-bar buttons, one badge, and one hotkey (T). Verdict: **MERGE into Options** as "Turn Mode (no real-time pressure)" and hide the step buttons unless it is on (they are already `display:none` when off; the toggle button is the clutter). Keep the feature for players who want it.
-- **Objective block** (`#objBig/#objSub`, 867; update at 13523). KEEP. It is the T- countdown, the heart of the tension.
+- **⏱ TURN mode + step buttons +1/+3/+5/+10 + badge** (`btnTurnMode`, `stepBtns`, `turnModeBadge`, 862–864; `toggleTurnMode`, 10605). **REWORK.** It freezes real time so you step the sim yourself, and it contradicts what the President protects ("the tension of the countdown"). Stepping also marks the run as assisted (`G.ach.altered = true`, 10622), so its medals are tagged "◇ assisted". It spends four top-bar buttons, one badge, and one hotkey (T). Verdict: **MERGE into Options** as "Turn Mode (no real-time pressure)" and hide the step buttons unless it is on (they are already `display:none` when off; the toggle button is the clutter). Keep the feature for players who want it.
+- **Objective block** (`#objBig/#objSub`, 865; update at 13523). KEEP. It is the T- countdown, the heart of the tension.
 
-### Sub bar (870–876)
-- **GARRISON** (871). KEEP.
-- **FEAR chip** (872; click opens the Alarm Panel). KEEP. New and good.
-- **TECH ERA** (873, `hRes`/`resR`). **CUT.** It shows "I / INFO AGE". The era is one of three states and is already shown in the research window header (`#resEra`, 13314) and the status report. A permanent HUD cell for a value that changes twice a match is clutter.
-- **Special-resources bar** (`#srBar`, 874; hidden under 900 px, 400). KEEP on desktop; on phones it vanishes (see mobile).
+### Sub bar (869–873)
+- **GARRISON** (870). KEEP.
+- **FEAR chip** (871; click opens the Alarm Panel). KEEP. New and good.
+- **TECH ERA** (872, `hRes`/`resR`). **CUT.** It shows "I / INFO AGE". The era is one of three states and is already shown in the research window header (`#resEra`, 13314) and the status report. A permanent HUD cell for a value that changes twice a match is clutter.
+- **Special-resources bar** (`#srBar`, 873; it also shows the warhead and round stockpile, 13522; hidden under 900 px, 400). KEEP on desktop; on phones it vanishes (see mobile).
 
 ### Build bar (`#buildbar`, 875)
 - **⚙ BUILD header, ▾ minimize, 🛠 TOOLS toggle** (875, 13273). KEEP. The tools toggle already hides DIG and TERRAIN (`tm_bbTools`, 13274).
@@ -165,9 +165,9 @@ Result: 27 controls become about 13 (UI Scale, SFX volume, Music volume, Edge Sc
 - **Ghint** (`#ghint`, 875; the "PREP PHASE — build…" line). KEEP; first-run only would be better.
 - **INFRA tab buffs panel** (`ACTIVE SPECIAL-RESOURCE BUFFS` + `GARRISON BUDGET`, 13285–13287). **REWORK.** A live stat summary jammed into one build tab, so the player sees garrison and buff numbers only if they happen to open INFRA. Its data already exists in the 📊 STATS modal (`openStats`, 13231). Move the garrison line to the top-bar GARRISON cell's hover and delete the panel.
 - **Building cards** (cost line, upkeep line, stab-cap line, dig line; 13279–13292). KEEP. Descriptions only on hover (`card.title`). On touch there is no hover (the `.has-tip` note at 387); descriptions are unreachable. UPGRADE: long-press shows the description.
-- **Zoom +/−/⌂** (`#zoomctl`, 877; hidden on touch, 382). KEEP.
+- **Zoom +/−/⌂** (`#zoomctl`, 876; hidden on touch, 382). KEEP.
 
-### Right-edge drawer (`#drawerTab ▤`, 879–897)
+### Right-edge drawer (`#drawerTab ▤`, 879–902)
 - **VIEW & AUDIO:** ♫ MUSIC (key M), ≣ PLAYLIST, ◎ COVERAGE ZONES (key V), 🖥 HIDE HUD (key H), ⏺ RECORD (key R).
   - ♫ MUSIC: KEEP. ≣ PLAYLIST: KEEP (§8). ◎ ZONES: KEEP (it is how stacked auras become readable). 🖥 HIDE HUD: KEEP (`hudEye` shows the way back, 880). ⏺ RECORD: KEEP (§9).
 - **HELP:** ? FIELD MANUAL, 💡 TIP, 🎓 GUIDANCE MODE. MANUAL: KEEP. TIP: **CUT** (§4). GUIDANCE MODE: KEEP (the one in-game door).
@@ -175,24 +175,24 @@ Result: 27 controls become about 13 (UI Scale, SFX volume, Music volume, Edge Sc
   - 📊 STATS (`openStats`, 13231): KEEP. It is the only place the player sees every modifier. It does not show warheads/stockpile, Fear, or per-weapon-family damage (v4.15). UPGRADE.
   - ★ READINESS: **CUT** (duplicate of the pill).
   - 🏆 ACHIEVEMENTS: KEEP. It is not an in-match action; **CUT from the drawer** and leave the title footer, since the dev-assisted flag aside, nobody checks medals mid-war. (Verdict is soft; the Adversary may defend it.)
-  - [Allies] (`#btnAllies`, 897; key 4): KEEP in the drawer? It is a top-level verb with its own hotkey (4), the same weight as PRODUCE/RESEARCH/STRIKE. **UPGRADE: promote it to the top bar** when it is unlocked; hide it until then. Cross-seat hook: `economy` (influence cap sink).
+  - [Allies] (`#btnAllies`, 901; key 4): KEEP in the drawer? It is a top-level verb with its own hotkey (4), the same weight as PRODUCE/RESEARCH/STRIKE. **UPGRADE: promote it to the top bar** when it is unlocked; hide it until then. Cross-seat hook: `economy` (influence cap sink).
 
 ### Other HUD pieces
-- **Produce panel** (`#produce`, 899–): header counts (air, rotor, lift, alloy…, 12211), tabs Ground / Air / Rotor / Sky Caps / Naval / Space (`PROD_GROUPS`, 12188–12195), a card grid, a detail pane, and a quantity picker (`G.prodQty`). KEEP. Rotor and Sky Caps are sub-tabs of Air that eat two tab slots and two hotkeys (digit keys 1–9 pick tabs, 13662); **MERGE Rotor and Sky Caps into Air** with a sub-filter chip, leaving four tabs (Ground, Air, Naval, Space). The `airsea` seat decides final grouping.
-- **Selection info panel** (`#info`, 900). KEEP. It carries Tear-down (12395), the strike controls (8977), etc.
-- **☰ MENU button** (`#backBtn`, 901): KEEP (it opens the pause menu).
-- **Strike panel** (`#strikePanel`, 936) and **Allies panel** (`#alliesPanel`, 937): KEEP; the `strikes` seat owns the contents. Touch: aim tap then ☢ CONFIRM bar (`#strikeConfirm`, 912) KEEP.
+- **Produce panel** (`#produce`, 904): header counts (air, rotor, lift, alloy…, 12211), tabs Ground / Air / Rotor / Sky Caps / Naval / Space (`PROD_GROUPS`, 12188–12195), a card grid, a detail pane, and a quantity picker (`G.prodQty`). KEEP. Rotor and Sky Caps are sub-tabs of Air that eat two tab slots and two hotkeys (digit keys 1–9 pick tabs, 13662); **MERGE Rotor and Sky Caps into Air** with a sub-filter chip, leaving four tabs (Ground, Air, Naval, Space). The `airsea` seat decides final grouping.
+- **Selection info panel** (`#info`, 905). KEEP. It carries Tear-down (12395), the strike controls (8977), etc.
+- **☰ MENU button** (`#backBtn`, 906): KEEP (it opens the pause menu).
+- **Strike panel** (`#strikePanel`, 938) and **Allies panel** (`#alliesPanel`, 939): KEEP; the `strikes` seat owns the contents. Touch: aim tap then ☢ CONFIRM bar (`#strikeConfirm`, 931) KEEP.
 - **Alarm Panel** (`#alarmPanel`, 7779–7790, CSS 13929–): KEEP. Fleet Fear, 0–4, with what the fleet has committed. `tm_alarmPanel` remembers open/hidden.
-- **Alert banner** (`#alertBanner`, 913; `banner()`, 12684). KEEP.
+- **Alert banner** (`#alertBanner`, 933; `banner()`, 12684). KEEP.
 - **Toast** (`#toast`, 12633 `toast()`). KEEP. Overused: tips, errors, confirmations and "THERE IS NO STANDING DOWN" all share one 1.6 s slot.
 - **Super-event popups** (`#eventModal`, 674–678; `EVENTS`). KEEP (decision popups; they pause).
 - **Research window** (`#resModal`, built at 13309–13318): header (Influence/Income/Era), branch tabs (`#resCats`, the 7 branches), board, detail pane, CLOSE. KEEP. Its legend line says "ONE research at a time" (13314) while the manual says "Click several nodes to queue" (794); both true, neither explains the other. UPGRADE the legend.
-- **Now-playing line** (`#nowPlaying`, 915). KEEP.
-- **⏺ rec dot** (`#recDot`, 907). KEEP.
+- **Now-playing line** (`#nowPlaying`, 935). KEEP.
+- **⏺ rec dot** (`#recDot`, 909). KEEP.
 - **fxChip** (`#fxChip`, 878; shows only when quality has dropped, 13509). KEEP (the one honest signal that the game is lowering visuals). Reword once Graphics is one setting.
 - **perf overlay** (`?perf`, `perfOverlay`, 12473–12480). KEEP (URL-gated).
 - **🐞 debug FAB** (`#dbgFab`, 941; CSS 340; opacity .35, bottom-left on every build). **CUT from the player UI.** Gate it behind `?debug` or Shift+Alt+D only (12428 already does the latter). It floats at `left:8px; bottom:8px`, exactly where the build bar sits on small screens.
-- **Debug console** (`#debugConsole`, 938, `dbgToggle`, 12421) and **Dev console** (Ctrl+Shift+`, `toggleDevConsole`, 13182–13184, with "Grant ALL tech", "+5000 IC", "Max stability", `buildDevPanel`, 13194). KEEP as dev tools; mention in the manual no longer (line 779 lists it). The dev console marks the run `altered` so medals show "◇ assisted" (1061). Good.
+- **Debug console** (`#debugConsole`, 940, `dbgToggle`, 12421) and **Dev console** (Ctrl+Shift+`, `toggleDevConsole`, 13182–13184, with "Grant ALL tech", "+5000 IC", "Max stability", `buildDevPanel`, 13194). KEEP as dev tools; mention in the manual no longer (line 779 lists it). The dev console marks the run `altered` so medals show "◇ assisted" (1061). Good.
 - **📊 Status modal** — KEEP (above).
 - **Stability preview** (`stabPreview`, 1006). KEEP (a hover hint on the stability cell).
 
@@ -290,7 +290,7 @@ I do not know exactly what "aren't really what I wanted" means; my reading is: *
 
 ## 8. Music player
 
-**Soundtrack window** (`#musicModal`, 828–845): two lists (♫ PEACETIME, ☢ COMBAT), a YouTube-link adder (`#ytUrl`, `+ PEACETIME`, `+ COMBAT`), "USE LOCAL FILES (NO ADS)" toggle, local-file adders (`lmAddPrep`, `lmAddCombat`), a note line. In code: `MUS` (1439), YouTube API loader (1445), `YT_DEFAULT` (default list, 1384), local-file backend (1380s), `musToggle` (1481).
+**Soundtrack window** (`#musicModal`, 829–846): two lists (♫ PEACETIME, ☢ COMBAT), a YouTube-link adder (`#ytUrl`, `+ PEACETIME`, `+ COMBAT`), "USE LOCAL FILES (NO ADS)" toggle, local-file adders (`lmAddPrep`, `lmAddCombat`), a note line. In code: `MUS` (1439), YouTube API loader (1445), `YT_DEFAULT` (default list, 1384), local-file backend (1380s), `musToggle` (1481).
 - **Verdict: KEEP, UPGRADE.** The game ships exactly one track (`audio/the_fire_rages.m4a`, menu only); in-game music depends on the player pasting YouTube links, or on the shipped `YT_DEFAULT` list, which streams third-party videos with ads (`adOn`/`adPoll`, 1439) and may be blocked or removed. That is fragile for a game whose "atmosphere and tension" the President listed as a core good.
 - **Concrete:** ship 2–3 licensed or original tracks (PREP, COMBAT) in `audio/` as the default; keep YouTube and local files as the advanced "your own" option. Merge the two ♫ MUSIC and ≣ PLAYLIST drawer buttons into one ♫ button (click = mute; long-press or right-click = playlist).
 - **Ads toggle** wording ("NO ADS") is a symptom: with bundled defaults it disappears.
@@ -299,7 +299,7 @@ I do not know exactly what "aren't really what I wanted" means; my reading is: *
 
 ## 9. Recorder
 
-`REC` (7969), `recStart`/`recStop`/`recToggle` (8017), `recWrap` (7971), UI `recSetUi` (7970). Button in the drawer (`#btnRecord`, 886), red dot (`#recDot`), end-screen `⏺ SAVE RECORDING` (`#endRec`, 908), and an Options mode switch (game-only vs whole-tab).
+`REC` (7969), `recStart`/`recStop`/`recToggle` (8017), `recWrap` (7971), UI `recSetUi` (7970). Button in the drawer (`#btnRecord`, 888), red dot (`#recDot`), end-screen `⏺ SAVE RECORDING` (`#endRec`, 910), and an Options mode switch (game-only vs whole-tab).
 - **Verdict: KEEP (the feature), MERGE (the settings).** The recorder makes the shareable clips that spread the game; keep. The Options mode toggle (#20) goes into a small menu on the record button. The key `R` moves to `F10`.
 - Flag: "Recording needs Chrome, Edge or Firefox" toast (8023) is the only error; fine.
 
@@ -307,7 +307,7 @@ I do not know exactly what "aren't really what I wanted" means; my reading is: *
 
 ## 10. After-action report
 
-`#endScreen` (903–): title, rank, DOWNLOAD REPORT (`downloadAARReport`, 13113), SHARE (`shareAARReport`, 13123), SAVE RECORDING, seven tabs (OVERVIEW, ECONOMY, MILITARY, COMBAT, RESEARCH & CONSTRUCTION, WORLD, PERFORMANCE; 914–921), RETURN TO COMMAND (`#endReturn`).
+`#endScreen` (910–): title, rank, DOWNLOAD REPORT (`downloadAARReport`, 13113), SHARE (`shareAARReport`, 13123), SAVE RECORDING, seven tabs (OVERVIEW, ECONOMY, MILITARY, COMBAT, RESEARCH & CONSTRUCTION, WORLD, PERFORMANCE; 914–921), RETURN TO COMMAND (`#endReturn`).
 - OVERVIEW / ECONOMY / MILITARY / COMBAT / RESEARCH & CONSTRUCTION / WORLD: **KEEP.** The economy page includes the new Fear chart (12839–12842). Good; it is the one place the player can read what the war did. UPGRADE: add pages for warheads and strike use, the Walls, the Hammer's kills — everything the `strikes`, `ground` and `enemy` seats add.
 - **PERFORMANCE tab: MERGE** into the downloadable file only. It is a developer diagnostic (frame timelines) shown to every player (`pgPerf`, 922). Keep it in the HTML report and drop the in-game tab.
 - **DOWNLOAD REPORT / SHARE:** KEEP. The footer text hard-codes a GitHub Pages URL (13111, 13127). If the game moves, both share links break; read it from `location`.
@@ -364,14 +364,14 @@ Three media blocks: `(pointer: coarse)` (379–390), `(max-width: 900px)` (391�
 7. **`Esc` leaves most windows open** (13830) and never opens the pause menu.
 8. **`HOW TO PLAY` is not how to play** (opens the guidance picker, 12711). The Manual is unreachable from the title (only 13160).
 9. **Full Effects OFF also disables auto-lowering** (982) — the "low-end" setting removes the low-end protection.
-10. **Tips that contradict the game:** "Strikes cost stability, not just IC. Uranium Enrichment makes every strike cheaper in both" (12644, the manual at 797 says nuclear and MIRV cost a warhead and no stability); "Hitting 0 stability…recoverable crisis" is correct but contradicts the manual; "Allies costs influence once, permanently lowering your influence cap" is correct; "You should typically aim for about 400 mobile units in a Total Invasion" (12671) is from an old balance; "You're cool." (12674) is a joke slot in a coaching deck; "Please don't research everything" (12678) tells the player to cap themselves, against tenet #1.
+10. **Tips that contradict the game:** "Strikes cost stability, not just IC. Uranium Enrichment makes every strike cheaper in both" (12644, the manual at 797 says nuclear and MIRV cost a warhead and no stability); "Hitting 0 stability…recoverable crisis" is correct but contradicts the manual; "Allies costs influence once, permanently lowering your influence cap" is correct; "You should typically aim for about 400 mobile units in a Total Invasion" (12672) is from an old balance; "You're cool." (12675) is a joke slot in a coaching deck; "Please don't research everything" (12676) tells the player to cap themselves, against tenet #1.
 11. **EXTINCTION is unmedalled and the custom editor stops at 2.4×** (748) while EXTINCTION is 4× (4204).
 12. **Tooltips explain numbers only on hover**, not at all on touch.
 13. **Share links hard-code** `https://rheava-26.github.io/total-mobilization/` (13111, 13127).
 
 ## Missed chains
 
-- **Stats and strikes → HUD:** the stockpile of warheads and rounds is in the top bar per the manual (797) but the HUD cell list (851–867) has no such cell; I found no `hWarheads` or equivalent. The player cannot see their ammunition at a glance. (Cross-seat: `strikes`.)
+- **Strikes → HUD:** the warhead and round stockpile is shown, but only inside the special-resources bar (`srBar`, 13522), which is hidden under 900 px (400). On a phone the player cannot see their ammunition. (Cross-seat: `strikes`.)
 - **Fear → tutorial:** the Fear chip and Alarm Panel exist, but no lesson, no tutorial step and no manual section explain what the bands mean. The `LESSONS` list (14139) has eight cards and none for Fear.
 - **Drop forecast → minimap and manual:** the forecast zone is drawn on the ground and minimap (7002) but the manual's "Autofleet's plan" never says it exists.
 - **Research combos → UI:** research nodes that need combos show prerequisites by line only; the research window never says "this unlocks the building Y". (Cross-seat: all research seats.)
@@ -388,5 +388,5 @@ Three media blocks: `(pointer: coarse)` (379–390), `(max-width: 900px)` (391�
 1. **Rebuild the hotkeys** as grid keys, one press per item (`Q…B`), letters for verbs, arrows for the camera, a real Controls screen with rebinding. This is the President's direct ask, and the only way the whole keyboard gets used.
 2. **Cut the clutter in one pass:** STAND DOWN, both FEEDBACK buttons, WATCH A VIDEO, Star Density, Sound Test, the SYNTH toggle, Classic Tracers, Classic Explosions, TECH ERA cell, ★ READINESS and 💡 TIP drawer buttons, the 🐞 FAB. Options drops from 27 controls to about 13.
 3. **Merge to three:** one **Graphics** setting (AUTO/HIGH/LOW) in place of three toggles, one **Guidance** setting (GUIDED/LIGHT/NONE) in place of six modes plus five toggles, one **Flashes** setting in place of two.
-4. **Fix the lying text:** the Manual's building-cost table (13171), "0 stability you lose" (785, 771), "influence caps your army" (855, 784), the unreachable `lose_stab` medal (1015), the stale TIPS (12644, 12671, 12674, 12678). The manual is the one place the game must not mislead.
+4. **Fix the lying text:** the Manual's building-cost table (13171), "0 stability you lose" (785, 771), "influence caps your army" (855, 784), the unreachable `lose_stab` medal (1015), the stale TIPS (12644, 12672, 12675, 12676). The manual is the one place the game must not mislead.
 5. **Fix the first minute and Esc:** play the intro once, warn once, show the Manual from the title, make `Esc` open the pause menu and close every window, and stop `Space`/`M` firing inside text boxes (13830).

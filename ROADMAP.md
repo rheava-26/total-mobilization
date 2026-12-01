@@ -510,6 +510,11 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - **DS `0eff717f`:** Shelter Ring, ×0.5 district damage while sheltered, Deep Hunter. Rail-hub placement and the flashmeter were not re-tested.
   - **HS `f6f6fb34`:** +60 IC/s at 10 sections; a breach only on two adjacent losses; the flood hits both sides; the Dam Buster aims at the weakest section. Weak: the lake is a sliver on slopes, and the flood was never seen in a screenshot.
   - **DN `852b064d`:** with phantoms, 92% of capital drops hit a phantom (0% without); refund 40%; the Assessor's ring strips phantoms; the HUD tag line. Weak: the Assessor parks at the centroid.
+  - **TS `65d93929`:** 107 DPS per cell; ≤24 hits per frame (1.7 ms vs 0.9 ms with 10 cells and 300 enemies); re-entry ×0.75, own air ×0.85; the Cloudburner boils a cell for 30 s; flashmeter ON 1/s. Weak: a murky cloud band and no sky tint.
+- **Pre-integration in parallel with v4.18:**
+  - `v419pre` (OG2 + MG + HK on v4.17.1; brief `PRE19.md`) with the Esc back-out, the Space-proof photo warning and the Aegis-look shield;
+  - `v420pre` (DN + DS + TS + HS on v4.17.1; brief `PRE20.md`) with the Assessor patrol, the slope lake, thunderheads, the DS rail test and Aegis/Long Gun at +3.
+  - The final releases are then single merges onto each shipped predecessor.
 - **v4.20 integration fold-ins:**
   - the Assessor patrols phantom clusters (moves to the biggest unrevealed cluster every 30 s);
   - the HS lake fills to the dam crest on sloped ground, and the flood is verified visually;

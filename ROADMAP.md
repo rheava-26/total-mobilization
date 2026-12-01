@@ -483,6 +483,16 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **v4.12 lane status:** X6 `b95c2dd6` ✓ · X9b `1fe721cb` ✓ · X7b `6291374b` ✓ (narrative booms stay non-spatial by design) · X5b `21fb31f7` → third pass in flight (air smoke read as solid rock: no ink rim on smoke, feathered edge, multi-seed billows; flame-tongue noise on ground frame 1; sim puffs for firestorm smoke) · X11b `8e50921c` ✓ (stockpile: Munition Factory .3 rounds/s, Uranium Enrichment .05 warheads/s, storage 20/factory + 20; silo 3 / TEL 2 / sub 6 magazines; 20 silos over 120 s: v4.11 220 launches vs 30 with 0 factories, 181 with 5, 260 with 10; firestorm 90→340 px over 4 s, 15 s burn, 120 dps) · X8b `c0e967e3` ✓ (every damage path shows an impact; `blastPower`; antimatter detonates violet; sim-identical to v4.11 over 4,000 seeded steps; ~450 hits/s within 1–2% of v4.11) → **integration agent running** (merge order X6, X9b, X8b, X11b, X5b, X7b; 11 gates; plus a fix: the antimatter flash whited out the whole screen at zoom 2 → bound it in world space and rate-limit the bright flash for photosensitivity).
 
+**🔨 IN FLIGHT: v4.17 PROJECTS + v4.18 DESPERATION (2026-12-01).**
+- **PL `e3467948` (the Ledger) DONE:** a PROJECTS tab with fog, commit, stages and the `'sections'` req (high-water mark); a signed `G.projCap`; `G.socTags`; the Fear `tP` bar; the API `registerProject`/`projUnlocked`/`registerSectionCounter`/`projReq`.
+  - `commitFirst:true` avoids a deadlock (sections locked behind the commit).
+  - Entries: aegis (shieldtech, 80 inf, 3 pylons → Fortress, +2 cap, +0.4 fear) and longgun (60 inf, 10 sections → Gun State, +2, +0.5).
+- **Building:** AE (Aegis of Earth) and LG (the Long Gun) on `v417pl`; **DE** (the Desperation ladder) in parallel on `v417pl`.
+  - DE covers: the offers engine on the revived event modal (fixing re-fire, no timeout, and Space unpausing a popup); Dread; Total War replacing the crisis (all three levers below 30% plus an influence floor, since influence income is 0 at stability 0; 1% desertion; no coup); Stability Armour; strikes off stability (**Firestorm 10 was missed by the sheet**; MIRV already 0); the **own-nuke stability leak fixed** (`areaDamage` hit your own housing and fallout buildings).
+- **Then GA** (Overload and Scorch building orders, the Deadman Charge, Smog Veil, Compliance Field) and **GB** (The Drowning: `SEA_E` const→let, enemy-ground drowning and a city flood rule are new code; Grey Goo; verdict screens; WHAT YOU BECAME), both on DE's engine.
+- Held items stay held.
+- **Audit notes:** `G.dystopia`/`society('dystopia')` is dead code; `G.char` scorch is cosmetic (no gameplay fallout ground existed).
+
 **✅ SHIPPED v4.16.0 DEEP & SEA (2026-12-01, integrator `10f1a5fd`).**
 - **Lanes:**
   - **CD `5c0edc14`:** Reconstruction Depot (a district per 20 s at 60% for 60 IC: the first time districts can ever come back); Siren Net (evacuation on rod, buster, bombpod, Annihilator and beam; stability loss ×0.30); Salvage (3+6% capped at 400; Yard ×1.5 within 700 px; Nanotech 5+14% with no double-dip; SALVAGE IC in the report).

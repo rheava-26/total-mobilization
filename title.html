@@ -3449,6 +3449,12 @@ const ART = {
     x.fillStyle = '#0b0b0b'; x.fillRect(-s * .5, s * .35, s * 1.2, s * .3);
     x.fillStyle = '#ff6a2a'; x.fillRect(-s * .8, -s * .2, s * .16, s * .1);
   },
+  edeephunter(x, s) {   // DEEP HUNTER — plain blunt grey bore-craft: a studded cylinder with a flat cutter head and a red charge band
+    x.fillStyle = '#2a2d31'; rr(x, -s * 1.3, -s * .55, s * 2.2, s * 1.1, s * .25); x.fill();
+    x.fillStyle = '#3d4248'; for (let i = 0; i < 4; i++) x.fillRect(-s * 1.1 + i * s * .5, -s * .55, s * .1, s * 1.1);
+    x.fillStyle = '#6a6f76'; x.beginPath(); x.moveTo(s * .9, -s * .5); x.lineTo(s * 1.5, -s * .3); x.lineTo(s * 1.5, s * .3); x.lineTo(s * .9, s * .5); x.closePath(); x.fill();
+    x.fillStyle = '#b8402a'; x.fillRect(-s * .4, -s * .55, s * .5, s * 1.1);
+  },
   ebasalt(x, s) {   // BASALT — craggy dark siege crawler: stacked rock-like plates, tracks, one fat shell gun, heat vents
     x.fillStyle = '#0f0e0e'; x.beginPath(); x.moveTo(-s * 1.5, s * .55); x.lineTo(-s * 1.7, s * .1); x.lineTo(-s * 1.2, -s * .35); x.lineTo(-s * .6, -s * .7); x.lineTo(-s * .1, -s * .55); x.lineTo(s * .5, -s * .85); x.lineTo(s * 1.1, -s * .4); x.lineTo(s * 1.7, s * .05); x.lineTo(s * 1.5, s * .55); x.closePath(); x.fill();   // jagged hull
     x.fillStyle = '#26221f'; x.beginPath(); x.moveTo(-s * 1.2, -s * .35); x.lineTo(-s * .6, -s * .7); x.lineTo(-s * .1, -s * .55); x.lineTo(-s * .4, -s * .2); x.closePath(); x.fill(); x.beginPath(); x.moveTo(s * .5, -s * .85); x.lineTo(s * 1.1, -s * .4); x.lineTo(s * .7, -s * .3); x.closePath(); x.fill();   // lit facets
@@ -3794,6 +3800,7 @@ const BART = {
   droidfoundry(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .65, w, h * .65); x.beginPath(); for (let i = 0; i < 3; i++) { const rx = -w * .5 + i * w * .33; x.moveTo(rx, -h * .65); x.lineTo(rx + w * .16, -h * .95); x.lineTo(rx + w * .33, -h * .65); } x.fill(); x.fillStyle = '#8f9aa6'; x.fillRect(-w * .12, -h * .45, w * .24, h * .3); x.fillStyle = '#ff5a3a'; x.fillRect(-w * .06, -h * .4, w * .12, h * .06); },
   spacestation(x, w, h) { x.fillStyle = '#1a2735'; rr(x, -w * .4, -h * .75, w * .8, h * .6, w * .12); x.fill(); x.fillStyle = '#0e1726'; x.fillRect(-w * .85, -h * .5, w * .45, h * .16); x.fillRect(w * .4, -h * .5, w * .45, h * .16); x.fillStyle = '#5fe0ff'; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(-w * .2 + i * w * .2, -h * .5, w * .05, 0, 6.28); x.fill(); } x.strokeStyle = '#5fe0ff'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, -h * .45, w * .5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); },
   longgunsec(x, w, h) { x.fillStyle = '#2c3844'; x.fillRect(-w * .5, -h, w, 2.5); x.fillRect(-w * .5, -2.5, w, 2.5); x.fillStyle = '#6b4a32'; x.fillRect(-w * .38, -h + 1, 5, h - 2); x.fillRect(w * .38 - 5, -h + 1, 5, h - 2); x.fillStyle = '#b27a4a'; x.fillRect(-w * .38, -h + 1, 1.6, h - 2); x.fillRect(w * .38 - 5, -h + 1, 1.6, h - 2); x.fillStyle = '#4a5d70'; x.fillRect(-w * .06, -h - 1, w * .12, 2); },
+  shelterring(x, w, h) { x.fillStyle = '#1c2630'; x.fillRect(-w * .5, -h, w, h); x.strokeStyle = '#5fd0b0'; x.lineWidth = 1.4; x.beginPath(); x.ellipse(0, -h * .5, w * .38, h * .34, 0, 0, 6.2832); x.stroke(); x.beginPath(); x.ellipse(0, -h * .5, w * .2, h * .18, 0, 0, 6.2832); x.stroke(); x.fillStyle = '#ffd23f'; x.fillRect(-w * .06, -h * .62, w * .12, h * .24); x.fillStyle = '#34505e'; x.fillRect(-w * .5, -h, w, 2); x.fillRect(-w * .5, -2, w, 2); },
   massrail(x, w, h) { x.fillStyle = '#202a33'; x.fillRect(-w * .5, -h * .4, w, h * .4); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .46, w, h * .1); x.save(); x.translate(-w * .4, -h * .5); x.rotate(-.12); x.fillStyle = '#15181c'; x.fillRect(0, -w * .06, w * 1.3, w * .12); x.fillStyle = '#7dd0ff'; x.shadowColor = '#7dd0ff'; x.shadowBlur = 6; x.fillRect(w * 1.2, -w * .07, w * .12, w * .14); x.shadowBlur = 0; x.restore(); },
   warheadplant(x, w, h) { x.fillStyle = '#10161e'; x.fillRect(-w * .5, -h * .55, w, h * .55); x.fillStyle = '#26323f'; x.fillRect(-w * .5, -h * .62, w, h * .07); x.fillStyle = '#3a4a5c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .43); x.fillStyle = '#ff5a3c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .06); x.fillStyle = '#ffd23f'; for (let i = -2; i <= 2; i++) x.fillRect(i * w * .17 - w * .03, -h * .38, w * .06, h * .2); x.strokeStyle = '#8a97a6'; x.lineWidth = Math.max(.6, w * .03); x.beginPath(); x.moveTo(-w * .62, 0); x.lineTo(-w * .62, -h * .4); x.moveTo(w * .62, 0); x.lineTo(w * .62, -h * .4); x.moveTo(-w * .62, -h * .3); x.lineTo(w * .62, -h * .3); x.moveTo(-w * .62, -h * .12); x.lineTo(w * .62, -h * .12); x.stroke(); x.fillStyle = '#7dff8a'; x.fillRect(-w * .5, -h * .15, w * .08, h * .1); },
   munitionfac(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .6, w, h * .6); x.fillStyle = '#2c3e50'; x.fillRect(w * .26, -h * .95, w * .1, h * .4); for (let i = -1; i <= 1; i++) { x.fillStyle = '#ffd23f'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .28); x.fillStyle = '#a05030'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .06); } },
@@ -4123,6 +4130,7 @@ const BUILD_DEFS = {
   droidfoundry:{ name: 'Battle-Droid Foundry', cat: 'SPEC', ic: 320, mp: 70, build: 15, hp: 280, w: 22, h: 18, req: 'robotics', prod: 'ground', prodList: ['android', 'cyborg', 'colossus'], garrison: { keys: ['android'], n: 1 }, gmod: { mpAll: .12 }, ds: 'Builds droids and mechs anywhere, self-produces androids, and cuts global manpower −12%. Big IC cost up front. (req Robotics)' },
   spacestation:{ name: 'Space Station', cat: 'SPEC', ic: 440, mp: 150, build: 20, hp: 520, armor: 20, w: 22, h: 22, req: 'spaceage', orbcap: 8, makes: { rocketpart: .8 }, gmod: { noLaunch: 1, costSpace: .3 }, ds: 'Orbital fortress — your space units skip the rocket launch and cost −30%, and it adds +8 orbital lift plus fast rocket-part output. Heavily armored. (req Space Age)' },
   longgunsec: { name: 'Long Gun Section', cat: 'SPEC', ic: 300, mp: 40, build: 12, hp: 900, armor: 12, w: 36, h: 14, autoBury: 2, upkeep: 0.6, projReq: 'longgun', ds: 'A buried section of one continuous railgun. Sections laid end to end fire a slug every 20 seconds at the toughest enemy within 1,500 + 120 px per section. The slug does 900 + 260 damage per section, hits a second hull behind the first for 60%, and heats its target. Each section costs 0.6 IC per second and each shot 40 IC.' },
+  shelterring: { name: 'Shelter Ring', cat: 'SPEC', ic: 220, mp: 40, build: 14, hp: 700, armor: 12, w: 40, h: 14, autoBury: 1, upkeep: 1, projReq: 'deepshelter', shelterSite: true, ds: 'A buried shelter vault. It must sit under a city or within 300 px of a Rail Hub. While sirens are evacuating a city above it, that city\'s districts take 50% less damage. Costs 1 IC per second.' },
   massrail: { name: 'Mass-Driver Railway', cat: 'SPEC', ic: 360, mp: 100, build: 17, hp: 360, armor: 16, w: 26, h: 13, weapon: 'rail', range: 1500, dmg: 64, rate: 5, ceil: 0, manual: true, req: 'orbital', ds: 'A buildable railgun emplacement — place several in a row and every adjacent segment hits harder. Fires into orbit. (req Orbital Operations)' },
   warheadplant:{ name: 'Warhead Plant', cat: 'SPEC', ic: 420, mp: 60, build: 14, hp: 300, w: 20, h: 16, fallout: true, makesMun: { asm: .06 }, ds: 'Assembles nuclear warheads from weapons-grade material. Each warhead takes 12 manpower to staff. Fed by Uranium Enrichment, or slowly by reactor plutonium from Power Plants. Stores 6 warheads.' },
   munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, makesMun: { conv: .3 }, ds: 'Turns out a conventional round every 3.3 seconds and stores 20. Units cost 8% less IC and every garrison holds 1 more unit. No research needed.' },
@@ -4491,6 +4499,7 @@ function mergeCities() {   // any two cities whose footprints overlap merge into
 }
 function recomputeCityHp(ct) { let h = 0; for (const d of ct.districts) h += Math.max(0, d.hp); ct.hp = h; }
 function damageDistrict(ct, dist, dmg) {
+  if (dmg > 0 && ct && ct.evacT > 0 && dsSheltered(ct)) dmg *= DS.CUT;   /* v4.20 DS - Shelter Ring under an evacuating city */
   if (!ct) return; if (dmg > 0 && G.moraleBombing) dmg *= 1.3;   /* v4.0 E PHASE 4 — ATTRITION BOMBING hits cities harder, the whole point of grinding morale instead of landing */ if (dmg > 0) ct.siegeT = CITY_SIEGE_COOLDOWN;   // a city that is being shelled stops mustering troops for a while (see CITY AUTO-RECRUIT)
   if (!dist || dist.dead) return hurtCity(ct, dist ? ct.x + dist.dx : ct.x, dmg);
   if (dmg > 0) addDmgTaken(ct.x + dist.dx, dmg);   // v4.0 E — DAMAGE-TAKEN MAP (see pickLeastDamagedZones)
@@ -4657,6 +4666,7 @@ function placeUg(key) { return digLevel(key) > 0; }
 const OVERLAP_FRAC = .32;   // was .5 (full footprint spacing, +4px gap) — relaxed so buildings may pack in with a modest footprint overlap instead of needing full clearance; still >0 so two buildings can never occupy the exact same spot
 function canPlace(key, wx, ug) {
   const d = BUILD_DEFS[key];
+  if (d.shelterSite && !dsSiteOk(wx)) return false;   /* v4.20 DS - a Shelter Ring needs a city span above it or a Rail Hub within 300 px */
   if (ug) { const lvl = digLevel(key); if (wx < 60 || wx > WORLD_W - 60) return false; for (const b of G.buildings) if (b.ug && (b.ugLvl || 1) === lvl && Math.abs(b.x - wx) < (b.d.w + d.w) * OVERLAP_FRAC + 2) return false; for (const s of G.sites) if (s.ug && (s.ugLvl || 1) === lvl && Math.abs(s.x - wx) < (s.d.w + d.w) * OVERLAP_FRAC + 2) return false; return true; }   // different depths don't collide
   if (d.seabed) { if (wx < 80 || wx > WORLD_W - 80 || !(elevAt(wx) < SEA_E - .2)) return false; for (const b of G.buildings) if (b.d.seabed && Math.abs(b.x - wx) < (b.d.w + d.w) * OVERLAP_FRAC + 2) return false; for (const s of G.sites) if (s.d.seabed && Math.abs(s.x - wx) < (s.d.w + d.w) * OVERLAP_FRAC + 2) return false; return true; }   /* v4.16 SF - seabed sites need deep water (elevation under SEA_E - .2) and only collide with other seabed sites */
   if (d.onNode) { const n = nodeNear(wx); return n && !n.used; }
@@ -7289,6 +7299,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'domebreaker') Object.assign(e, { hp: 1700 * t, s: 13, armor: 16, spd: 8, hold: MESO_Y() - 10, weapon: 'plasarc', dmg: 70, rate: 3.2, dives: false, air: true, art: 'edomebreaker' });   /* v4.17 AE: heavy platform whose rounds pass through Aegis domes and hit dome HP x3 (see aegisDbkHit) */
   /* v4.15 WL — THE WALLS: five heavies the fleet commits against your dominant damage family (see FLEET_INVEST), one live at a time each */
   else if (kind === 'burrower') Object.assign(e, { hp: 240 * t, s: 6, armor: 6, spd: 60, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, burrower: true, art: 'eburrower' });   /* tunnels under the soil, surfaces beneath buried buildings and digs at them */
+  else if (kind === 'deephunter') Object.assign(e, { hp: 300 * t, s: 6, armor: 8, spd: 70, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, burrower: true, art: 'edeephunter' });   /* v4.20 DS: bores under the soil to a Shelter Ring and detonates in it (dsHunterTick) */
   else if (kind === 'basalt') Object.assign(e, { hp: 2600 * t, s: 16, armor: 20, spd: 7, hold: landY(wxw) - 12, weapon: 'shell', dmg: 70, rate: 5.5, dives: false, ground: true, art: 'ebasalt' });   /* siege crawler: armour class (kinetic x0.5 cold, up to x3 hot); shells your line */
   else if (kind === 'prism') Object.assign(e, { hp: 1800 * t, s: 14, armor: 6, spd: 9, hold: STRATO_Y() - 14, weapon: 'rocket', dmg: 40, rate: 4.2, dives: false, air: true, mirror: true, art: 'eprism' });   /* mirror frigate: lasers x0.35, plasma x1.8 */
   else if (kind === 'bastion') Object.assign(e, { hp: 2000 * t, s: 16, armor: 8, spd: 8, hold: MESO_Y() + 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ebastion' });   /* point-defence hulk: 6 rounds per 4 s within 400 px (fearEnemyTick) */
@@ -7721,6 +7732,7 @@ function fearAxes() {
   const bf = (G.stats && G.stats.dmgByFam) || {}; let tot = 0, topF = null, topV = 0; for (const k in bf) { tot += bf[k]; if (bf[k] > topV) { topV = bf[k]; topF = k; } }
   const share = tot > 400 && topF ? topV / tot : 0;
   const buried = G._buriedShare || 0, norm = { air: air / 30, skyNavy: sky / 4, strikes: st / 4, aura: aura / 8, buried: buried / .3 }; if (topF && share >= .45) norm['fam:' + topF] = share * 1.4; norm['proj:aegis'] = aegisTotalMax() / AEGIS.NORM;
+  norm['proj:shelter'] = dsRingCount() / DS.N;   /* v4.20 DS - rings / 4 */
   return { air, sky, strikes: st, aura, buried, fam: topF, famShare: share, norm };
 }
 function fearLive(kind) { let n = 0; for (const e of G.enemies) if (e.kind === kind && e.hp > 0) n++; return n; }
@@ -7798,6 +7810,7 @@ function cellarStep(u, dt) {
 const BASTION_PD = 6, BASTION_PER = 4, BASTION_R = 400, THORN_R = 500, THORN_MULT = 3, THORN_FLAK = 12;   /* Bastion: BASTION_PD rounds per BASTION_PER s inside BASTION_R; Thornback: flak x THORN_MULT on aircraft inside THORN_R */
 function fearEnemyTick(e, dt) {
   const k = e.fkind;
+  if (k === 'deephunter') return dsHunterTick(e, dt);   /* v4.20 DS */
   if (k === 'burrower') {
     if (e.reentry) return null;
     let tb = e.tb; if (tb && (tb.hp <= 0 || tb.captured)) tb = e.tb = null;
@@ -11975,7 +11988,7 @@ function renderGame() {
       if (dst.dead && Math.random() < .04) smoke(ddx, dgy - 6, 1);
     }
     const gy = groundY(ct.x), fc = ct.held ? '#ff5a5a' : (ct.capital ? '#ffd23f' : '#7fd4ff'); c.strokeStyle = fc; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cpx, gy - 30); c.lineTo(cpx, gy - 46); c.stroke(); c.fillStyle = fc; c.fillRect(cpx, gy - 46, ct.mega ? 11 : 8, 5);
-    if (ct.evacT > 0 && ct.hp > 0) { const _pm = (typeof photoMode !== 'undefined' && photoMode); c.fillStyle = '#ffe9b0'; for (const dst of ct.districts) { if (dst.dead) continue; const ddx = ct.x + dst.dx, sg = dst.dx < 0 ? -1 : 1; for (let k = 0; k < 3; k++) { const ph = _pm ? .5 : ((G.time * .12 + dst.seed * .37 + k * .33) % 1), ox = ddx + sg * ph * (ct.w * .5 + 90 - Math.abs(dst.dx)); c.fillRect(sx(ox) - .7, groundY(ox) - 3, 1.4, 3); } }
+    if (ct.evacT > 0 && ct.hp > 0) { dsShelterTag(c, ct, cpx, gy); const _pm = (typeof photoMode !== 'undefined' && photoMode); c.fillStyle = '#ffe9b0'; for (const dst of ct.districts) { if (dst.dead) continue; const ddx = ct.x + dst.dx, sg = dst.dx < 0 ? -1 : 1; for (let k = 0; k < 3; k++) { const ph = _pm ? .5 : ((G.time * .12 + dst.seed * .37 + k * .33) % 1), ox = ddx + sg * ph * (ct.w * .5 + 90 - Math.abs(dst.dx)); c.fillRect(sx(ox) - .7, groundY(ox) - 3, 1.4, 3); } }
       const wy = gy - 70, wb = ct.mega ? 28 : 20; c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(cpx, wy - 12); c.lineTo(cpx + 9, wy + 4); c.lineTo(cpx - 9, wy + 4); c.closePath(); c.fill(); c.fillStyle = '#1b1b1b'; c.fillRect(cpx - .9, wy - 6, 1.8, 6); c.fillRect(cpx - .9, wy + 1, 1.8, 1.8); c.strokeStyle = 'rgba(255,210,63,.6)'; c.lineWidth = 1; c.strokeRect(cpx - wb * 1.5, gy - 44, wb * 3, 40); }
     if (ct.hp < ct.maxHp) bar(cpx, gy - 52, ct.mega ? 50 : 34, ct.hp / ct.maxHp);
     if (ct.capture > 1 && ct.hp > 0) { const bw = ct.mega ? 50 : 34; c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(cpx - bw / 2, gy - 58, bw, 3); c.fillStyle = ct.held ? '#ff5a5a' : '#ff9a3a'; c.fillRect(cpx - bw / 2, gy - 58, bw * ct.capture / 100, 3); c.fillStyle = '#ff9a3a'; c.font = 'bold 7px Consolas'; c.textAlign = 'center'; c.fillText(ct.held ? 'OCCUPIED — RETAKE' : '⚠ CAPTURING ' + Math.round(ct.capture) + '%', cpx, gy - 60); c.textAlign = 'left'; } }
@@ -13452,6 +13465,35 @@ function renderAARCharts() {
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
 const EKIND_LABEL = { lurehulk: 'Lure Hulk', domebreaker: 'Dome Breaker', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', interdictor: 'The Interdictor', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+/* ===== v4.20 DS - THE DEEP SHELTER NETWORK. Shelter Rings are buried vaults. While the Siren Net is evacuating a city, its districts take 50% less damage if a ring stands under its span (a ring within span/2 + 40 px of the city centre). Rings must sit under a city or within 300 px of a Rail Hub; upkeep 1 IC/s comes out of income (never the bank). The fleet's answer is the Deep Hunter: a Burrower-style bore-craft that runs to a ring and detonates in it. The ring is lost, the people are not. ===== */
+const DS = { N: 4, CUT: .5, HUB_R: 300, EDGE: 40, BLAST: 99999 };
+function dsRings() { const a = []; if (G && G.buildings) for (const b of G.buildings) if (b.key === 'shelterring' && b.done !== false && !b.captured && b.hp > 0) a.push(b); return a; }
+function dsRingCount() { return dsRings().length; }
+function dsSiteOk(wx) { if (!G) return false; for (const ct of G.cities) if (ct.hp > 0 && Math.abs(wx - ct.x) <= ct.w * .5 + DS.EDGE) return true; for (const b of G.buildings) if (b.key === 'railhub' && b.done !== false && !b.captured && b.hp > 0 && Math.abs(b.x - wx) <= DS.HUB_R) return true; return false; }
+function dsSheltered(ct) { if (!G || !G.buildings || !ct) return false; const r = ct.w * .5 + DS.EDGE; for (const b of G.buildings) if (b.key === 'shelterring' && b.done !== false && !b.captured && b.hp > 0 && Math.abs(b.x - ct.x) <= r) return true; return false; }
+function dsShelterTag(c, ct, cpx, gy) { if (!dsSheltered(ct)) return; c.save(); c.font = 'bold 8px Consolas'; c.textAlign = 'center'; c.fillStyle = '#5fd0b0'; c.fillText('SHELTERED', cpx, gy - 104); c.restore(); }
+registerSectionCounter('shelterring', () => G && G.buildings ? dsRingCount() : 0);
+registerProject({ id: 'deepshelter', kind: 'edifice', name: 'The Deep Shelter Network', branch: 'defense', research: [], commitFirst: true, commitInf: 60,
+  teaser: 'A second city beneath the first.',
+  desc: 'Dig four Shelter Rings under your cities or beside the Rail Hubs, with a Siren Net and a Rail Hub standing. Once the network is sealed the stability ceiling rises by 3 and the fleet takes notice.',
+  stages: [ { name: 'Seal the Network', note: 'The sirens must sound over the rings, and the rail must reach them.', reqs: [ { type: 'build', key: 'siren', n: 1 }, { type: 'build', key: 'railhub', n: 1 }, { type: 'sections', key: 'shelterring', n: 4, label: 'Shelter Rings' } ], build: { secs: 30 } } ],
+  effect: PFX.all(PFX.projCap(3), PFX.tag('Bunker Nation'), PFX.fear(.4)) });
+WITHDRAW_NONFORCE.deephunter = 1; WALL_NAME.deephunter = 'Deep Hunter'; PROJ_ANSWER_LINE.deephunter = 'Deep Hunter: it bores to a Shelter Ring and blows it up.';
+Object.assign(EKIND_LABEL, { deephunter: 'Deep Hunter' }); FIRST_SIGHT['wall:deephunter'] = { n: 'DEEP HUNTER' };
+function dsHunterTick(e, dt) {
+  if (e.reentry) return null;
+  let tb = e.tb; if (tb && (tb.hp <= 0 || tb.captured)) tb = e.tb = null;
+  if (!tb) { let bd = 1e18; for (const b of dsRings()) { if (b === e.tbBad) continue; const dd = Math.abs(b.x - e.x); if (dd < bd) { bd = dd; tb = b; } } e.tb = tb; }
+  if (!tb) { e.sub = false; e.noTarget = false; e.y = landY(e.x) - e.s; return null; }
+  const dx = tb.x - e.x;
+  if (Math.abs(dx) > 8) { const sg = dx > 0 ? 1 : -1, nx = e.x + sg * Math.min(Math.abs(dx), e.spd * dt); if (isWater(nx) || isWater(nx + sg * 10)) { e.tbBad = tb; e.tb = null; e.sub = false; e.noTarget = false; e.y = landY(e.x) - e.s; return null; } e.sub = true; e.noTarget = true; e.x = nx; e.vx = sg * e.spd; e.y = groundY(e.x) + 26; return null; }
+  const gy = groundY(tb.x); dealDamage(tb, DS.BLAST, 'explosive', 'bldg'); tb.hp = Math.min(tb.hp, 0);
+  boomW(tb.x, gy - 4, 14, 'seismic'); groundBurst(tb.x, 10, 'seismic'); spark(tb.x, gy + UG_DEPTH, 6); shake(5); floatText(tb.x, gy - 22, 'SHELTER RING DESTROYED', '#ff8a6a');
+  e.hp = 0; e.deployed = true; e.sub = false; return null;
+}
+registerInvestment('deephunter', { label: 'Deep Hunter', short: 'A Deep Hunter bores to one of your Shelter Rings and detonates in it. The ring is lost and can be rebuilt.', axis: 'proj:shelter', minBand: 2, cap: 1, need: .5,
+  alive: () => fearLive('deephunter'),
+  grant() { const r = dsRings(); if (!r.length) return; const t = r[0]; let bx = fearClamp(t.x + (t.x < WORLD_W / 2 ? 700 : -700), 160, WORLD_W - 160); const dry = x => !isWater(x) && !isWater(x - 70) && !isWater(x + 70); for (let d = 0; d < 3000 && !dry(bx); d += 20) { const l = fearClamp(bx - d, 160, WORLD_W - 160), rr2 = fearClamp(bx + d, 160, WORLD_W - 160); if (dry(l)) { bx = l; break; } if (dry(rr2)) { bx = rr2; break; } } fearSpawn('deephunter', bx); } });
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }

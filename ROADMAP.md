@@ -561,6 +561,16 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
     - MG peak 844 at threshold 800 with 46.5/s income;
     - determinism identical to v4.17.1;
     - flashmeter ON 1/s.
+- **`v420pre` READY (`9e6a72b1`):** DN + DS + TS + HS on v4.17.1, with the Assessor patrol, the slope lake to the crest line, baked thunderheads, the DS rail placement, and Aegis/Long Gun at +3.
+  - Gates:
+    - 0 pageerrors in 6 modes;
+    - 0 render mutations;
+    - determinism identical;
+    - DN phantom landings 273/137/144 of 300 over 3 seeds;
+    - DS 0.50; TS 117 DPS per cell, ≤24 hits per frame; HS +60.1 IC/s;
+    - flashmeter ON 3/s (at the limit).
+  - **Perf 1.155** at the worst-case view, just over 15%.
+  - Final integrator `v420int` (= v4.19 + `v420pre`): Dread interaction, Drowning vs lake, photo-mode lightning dimmed for margin, perf re-measured and the storm draw trimmed if needed.
 - **v4.20 integration fold-ins:**
   - the Assessor patrols phantom clusters (moves to the biggest unrevealed cluster every 30 s);
   - the HS lake fills to the dam crest on sloped ground, and the flood is verified visually;

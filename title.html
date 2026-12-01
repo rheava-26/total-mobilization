@@ -3497,6 +3497,14 @@ const ART = {
     x.fillStyle = '#7fffd0'; x.beginPath(); x.arc(s * .2, 0, s * .2, 0, 6.28); x.fill(); x.fillStyle = '#d8fff0'; x.beginPath(); x.arc(s * .2, 0, s * .09, 0, 6.28); x.fill();   // field core
     x.fillStyle = '#0d0d0d'; x.fillRect(-s * 1.7, -s * .12, s * .5, s * .24);   // emitter housing
   },
+  einterdictor(x, s) {   // THE INTERDICTOR — a heavy hull hung on a long anchor spike, pointed down at the buried barrel
+    x.fillStyle = '#14161a'; x.beginPath(); x.moveTo(-s * .2, s * .3); x.lineTo(s * .2, s * .3); x.lineTo(0, s * 1.9); x.closePath(); x.fill();
+    x.fillStyle = '#1b1d22'; rr(x, -s * .95, -s * .5, s * 1.9, s * .8, s * .22); x.fill();
+    x.fillStyle = '#2b3038'; rr(x, -s * .6, -s * .78, s * 1.2, s * .4, s * .12); x.fill();
+    x.strokeStyle = '#3b4450'; x.lineWidth = Math.max(1.5, s * .1); x.beginPath(); x.moveTo(-s * .95, -s * .1); x.lineTo(-s * 1.5, s * .55); x.moveTo(s * .95, -s * .1); x.lineTo(s * 1.5, s * .55); x.stroke();
+    x.fillStyle = '#ff5a4a'; x.beginPath(); x.arc(0, -s * .1, s * .13, 0, 6.28); x.fill();
+    x.fillStyle = '#7dd0ff'; x.fillRect(-s * .03, s * .3, s * .06, s * .9);
+  },
   esiegestation(x, s) {   // ORBITAL SIEGE STATION — ring truss, solar vanes, a downward emitter dish with a red lens
     x.strokeStyle = '#2a2d33'; x.lineWidth = Math.max(1.5, s * .12); x.beginPath(); x.ellipse(0, 0, s * 1.5, s * .55, 0, 0, 6.28); x.stroke();
     x.fillStyle = '#161616'; rr(x, -s * .6, -s * .7, s * 1.2, s * 1.1, s * .2); x.fill();
@@ -3771,6 +3779,7 @@ const BART = {
   ammodepot(x, w, h) { x.fillStyle = '#2a2418'; x.beginPath(); x.moveTo(-w * .5, 0); x.lineTo(-w * .42, -h * .55); x.lineTo(w * .42, -h * .55); x.lineTo(w * .5, 0); x.closePath(); x.fill(); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .62, w, h * .12); x.fillStyle = '#ffd23f'; x.fillRect(-w * .12, -h * .45, w * .24, h * .3); x.fillStyle = '#0a0c0f'; x.fillRect(-w * .04, -h * .5, w * .08, h * .18); },
   droidfoundry(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .65, w, h * .65); x.beginPath(); for (let i = 0; i < 3; i++) { const rx = -w * .5 + i * w * .33; x.moveTo(rx, -h * .65); x.lineTo(rx + w * .16, -h * .95); x.lineTo(rx + w * .33, -h * .65); } x.fill(); x.fillStyle = '#8f9aa6'; x.fillRect(-w * .12, -h * .45, w * .24, h * .3); x.fillStyle = '#ff5a3a'; x.fillRect(-w * .06, -h * .4, w * .12, h * .06); },
   spacestation(x, w, h) { x.fillStyle = '#1a2735'; rr(x, -w * .4, -h * .75, w * .8, h * .6, w * .12); x.fill(); x.fillStyle = '#0e1726'; x.fillRect(-w * .85, -h * .5, w * .45, h * .16); x.fillRect(w * .4, -h * .5, w * .45, h * .16); x.fillStyle = '#5fe0ff'; for (let i = 0; i < 3; i++) { x.beginPath(); x.arc(-w * .2 + i * w * .2, -h * .5, w * .05, 0, 6.28); x.fill(); } x.strokeStyle = '#5fe0ff'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, -h * .45, w * .5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); },
+  longgunsec(x, w, h) { x.fillStyle = '#2c3844'; x.fillRect(-w * .5, -h, w, 2.5); x.fillRect(-w * .5, -2.5, w, 2.5); x.fillStyle = '#6b4a32'; x.fillRect(-w * .38, -h + 1, 5, h - 2); x.fillRect(w * .38 - 5, -h + 1, 5, h - 2); x.fillStyle = '#b27a4a'; x.fillRect(-w * .38, -h + 1, 1.6, h - 2); x.fillRect(w * .38 - 5, -h + 1, 1.6, h - 2); x.fillStyle = '#4a5d70'; x.fillRect(-w * .06, -h - 1, w * .12, 2); },
   massrail(x, w, h) { x.fillStyle = '#202a33'; x.fillRect(-w * .5, -h * .4, w, h * .4); x.fillStyle = '#3a4a58'; x.fillRect(-w * .5, -h * .46, w, h * .1); x.save(); x.translate(-w * .4, -h * .5); x.rotate(-.12); x.fillStyle = '#15181c'; x.fillRect(0, -w * .06, w * 1.3, w * .12); x.fillStyle = '#7dd0ff'; x.shadowColor = '#7dd0ff'; x.shadowBlur = 6; x.fillRect(w * 1.2, -w * .07, w * .12, w * .14); x.shadowBlur = 0; x.restore(); },
   warheadplant(x, w, h) { x.fillStyle = '#10161e'; x.fillRect(-w * .5, -h * .55, w, h * .55); x.fillStyle = '#26323f'; x.fillRect(-w * .5, -h * .62, w, h * .07); x.fillStyle = '#3a4a5c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .43); x.fillStyle = '#ff5a3c'; x.fillRect(-w * .12, -h * .98, w * .24, h * .06); x.fillStyle = '#ffd23f'; for (let i = -2; i <= 2; i++) x.fillRect(i * w * .17 - w * .03, -h * .38, w * .06, h * .2); x.strokeStyle = '#8a97a6'; x.lineWidth = Math.max(.6, w * .03); x.beginPath(); x.moveTo(-w * .62, 0); x.lineTo(-w * .62, -h * .4); x.moveTo(w * .62, 0); x.lineTo(w * .62, -h * .4); x.moveTo(-w * .62, -h * .3); x.lineTo(w * .62, -h * .3); x.moveTo(-w * .62, -h * .12); x.lineTo(w * .62, -h * .12); x.stroke(); x.fillStyle = '#7dff8a'; x.fillRect(-w * .5, -h * .15, w * .08, h * .1); },
   munitionfac(x, w, h) { x.fillStyle = '#18222e'; x.fillRect(-w * .5, -h * .6, w, h * .6); x.fillStyle = '#2c3e50'; x.fillRect(w * .26, -h * .95, w * .1, h * .4); for (let i = -1; i <= 1; i++) { x.fillStyle = '#ffd23f'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .28); x.fillStyle = '#a05030'; x.fillRect(i * w * .26 - w * .05, -h * .42, w * .1, h * .06); } },
@@ -4099,6 +4108,7 @@ const BUILD_DEFS = {
   ammodepot:{ name: 'Ammunition Depot', cat: 'DEF', ic: 160, mp: 60, build: 9, hp: 220, w: 18, h: 14, aura: { rof: 1.25, r: 260 }, garrison: { keys: ['inf', 'aa'], n: 2 }, ds: 'Nearby units fire +25% faster, and it keeps a small defensive garrison. No research needed.' },
   droidfoundry:{ name: 'Battle-Droid Foundry', cat: 'SPEC', ic: 320, mp: 70, build: 15, hp: 280, w: 22, h: 18, req: 'robotics', prod: 'ground', prodList: ['android', 'cyborg', 'colossus'], garrison: { keys: ['android'], n: 1 }, gmod: { mpAll: .12 }, ds: 'Builds droids and mechs anywhere, self-produces androids, and cuts global manpower −12%. Big IC cost up front. (req Robotics)' },
   spacestation:{ name: 'Space Station', cat: 'SPEC', ic: 440, mp: 150, build: 20, hp: 520, armor: 20, w: 22, h: 22, req: 'spaceage', orbcap: 8, makes: { rocketpart: .8 }, gmod: { noLaunch: 1, costSpace: .3 }, ds: 'Orbital fortress — your space units skip the rocket launch and cost −30%, and it adds +8 orbital lift plus fast rocket-part output. Heavily armored. (req Space Age)' },
+  longgunsec: { name: 'Long Gun Section', cat: 'SPEC', ic: 300, mp: 40, build: 12, hp: 900, armor: 12, w: 36, h: 14, autoBury: 2, upkeep: 0.6, projReq: 'longgun', ds: 'A buried section of one continuous railgun. Sections laid end to end fire a slug every 20 seconds at the toughest enemy within 1,500 + 120 px per section. The slug does 900 + 260 damage per section, hits a second hull behind the first for 60%, and heats its target. Each section costs 0.6 IC per second and each shot 40 IC.' },
   massrail: { name: 'Mass-Driver Railway', cat: 'SPEC', ic: 360, mp: 100, build: 17, hp: 360, armor: 16, w: 26, h: 13, weapon: 'rail', range: 1500, dmg: 64, rate: 5, ceil: 0, manual: true, req: 'orbital', ds: 'A buildable railgun emplacement — place several in a row and every adjacent segment hits harder. Fires into orbit. (req Orbital Operations)' },
   warheadplant:{ name: 'Warhead Plant', cat: 'SPEC', ic: 420, mp: 60, build: 14, hp: 300, w: 20, h: 16, fallout: true, makesMun: { asm: .06 }, ds: 'Assembles nuclear warheads from weapons-grade material. Each warhead takes 12 manpower to staff. Fed by Uranium Enrichment, or slowly by reactor plutonium from Power Plants. Stores 6 warheads.' },
   munitionfac:{ name: 'Munition Factory', cat: 'SPEC', ic: 220, mp: 80, build: 11, hp: 240, w: 18, h: 16, gmod: { cost: .08, garr: 1 }, makesMun: { conv: .3 }, ds: 'Turns out a conventional round every 3.3 seconds and stores 20. Units cost 8% less IC and every garrison holds 1 more unit. No research needed.' },
@@ -4623,7 +4633,7 @@ const CRISIS_COUNT_FORGIVE = 60; // seconds to forgive ONE crisis off the runnin
 // invTime units are GAME-seconds (see G.invTime += dt inside the invasion branch of updateGame), matching how the
 // rest of the invasion pacing (waves, bosses) is already timed — NOT wall-clock seconds.
 const WITHDRAW_BREAK_FRAC = .15;   // the autofleet withdraws once its fleet is fully landed and the force left on the field is at most this fraction of the fleet (min 10 hostiles)
-const WITHDRAW_NONFORCE = { tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
+const WITHDRAW_NONFORCE = { interdictor: 1, tlander: 1, thunter: 1, flakpod: 1, cataphract: 1, ifrigate: 1, siegestation: 1, basalt: 1, burrower: 1, prism: 1, bastion: 1, thornback: 1, aurora: 1, rampbreaker: 1, bombpod: 1, decoy: 1, empburst: 1, shockwave: 1, bomblet: 1, buster: 1 };
 const STALEMATE_WINDOW  = 240;   // game-seconds with ZERO progress from either side before we call it a draw
 const STALEMATE_ABS_CAP = 900;   // absolute safety cap: an unresolved invasion this long ends in a stalemate no matter what
 const UG_AA_FILT = e => e.k ? true : (e.burrower || e.y < groundY(e.x) - 10); UG_AA_FILT.ugAA = 1;   /* a buried gun with no ground restriction can lock a submerged Burrower */
@@ -7254,6 +7264,7 @@ function spawnEnemy(kind, atX, noEscort) {   // G1: optional 3rd arg — pass tr
   else if (kind === 'cataphract') Object.assign(e, { hp: 120 * t, s: 5.5, armor: 10, spd: 22, hold: STRATO_Y() - 10, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'ecataphract' });   /* anti-ship frigate: 4 salvos of 3 x 90 at your ships, then a reload (fearEnemyTick) */
   else if (kind === 'ifrigate') Object.assign(e, { hp: 90 * t, s: 5, armor: 6, spd: 14, hold: MESO_Y() - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, art: 'eifrigate' });   /* point-defence frigate: ~2 player missiles per second within 500 px (fearEnemyTick -> pdSweep) */
   else if (kind === 'siegestation') Object.assign(e, { hp: 1500 * t, s: 14, armor: 14, spd: 0, hold: SPACE_Y() * .6, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'ORBITAL SIEGE STATION', art: 'esiegestation' });   /* band-4 investment: anchored in the exosphere, only space-reach weapons touch it; while it lives income x0.85 and the stability cap -8 (fearIcMul / fearCapPen) */
+  else if (kind === 'interdictor') Object.assign(e, { hp: 800 * t * (1 + lgLongestN() / 20), s: 15, armor: 16, spd: 0, hold: STRATO_Y() - 30, weapon: 'none', dmg: 0, rate: 0, dives: false, air: true, anchored: true, boss: true, bossName: 'THE INTERDICTOR', art: 'einterdictor' });   /* v4.17 LG: hangs in the stratosphere over the longest Long Gun chain and shells it (lgInterdictorTick) */
   /* v4.16 SF — TRENCH LANDERS: sea-surface pods that seed seabed Hunters */
   else if (kind === 'tlander') Object.assign(e, { hp: 700 * t, s: 8, armor: 10, spd: 0, hold: landY(wxw) - 6, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, art: 'etlander' });   /* floats where it lands and seeds a Hunter every 14 s, up to 4 */
   else if (kind === 'thunter') Object.assign(e, { hp: 150 * t, s: 4, armor: 8, spd: 0, hold: groundY(wxw) - 3, weapon: 'none', dmg: 0, rate: 0, dives: false, ground: true, anchored: true, deep: true, sbHunter: true, art: 'ethunter' });   /* seabed crawler, driven by sbHunterTick */
@@ -7812,6 +7823,7 @@ function fearEnemyTick(e, dt) {
   }
   if (k === 'tlander') { sbLanderTick(e, dt); return null; }
   if (k === 'aurora') { e.lastHitT = (e.lastHitT == null ? 999 : e.lastHitT) + dt; if (e.shield < e.maxShield && e.lastHitT >= 5) e.shield = Math.min(e.maxShield, e.shield + 5 * dt); return null; }
+  if (k === 'interdictor') { if (e.reentry) return null; lgInterdictorTick(e, dt); return null; }
   if (k === 'siegestation') { e.x = Math.max(140, Math.min(WORLD_W - 140, e.x + Math.sin(G.time * .5) * 5 * dt)); e.y = e.hold; e.rc = (e.rc == null ? 2 : e.rc) - dt; if (e.rc <= 0) { e.rc = 3; G.parts.push({ k: 'ring', x: e.x, y: e.y, r: 8, max: 70, life: .8 }); } return null; }
   return null;
 }
@@ -7919,6 +7931,123 @@ function burrowCount(share) { return share > .7 ? 3 : share > .3 ? 1 : 0; }
 registerInvestment('burrower', { label: 'Burrowers', short: 'Burrowers tunnel under the soil and dig out your buried industry. They are hittable once they surface.', axis: 'buried', minBand: 1, cap: 2, need: .3,
   score: (ax) => ax.buried > .3 ? ax.buried : 0, alive: () => fearLive('burrower'),
   grant() { const n = burrowCount(G._buriedShare || 0); let sx = 0, c = 0; for (const b of G.buildings) if (b.ug && b.hp > 0 && b.done !== false) { sx += b.x; c++; } const x0 = c ? sx / c : fearRandX(); for (let i = 0; i < n; i++) { let bx = fearClamp(x0 + (i - (n - 1) / 2) * 160 + (i % 2 ? 420 : -420), 160, WORLD_W - 160); const dry = x => !isWater(x) && !isWater(x - 70) && !isWater(x + 70); for (let d = 0; d < 3000 && !dry(bx); d += 20) { const l = fearClamp(bx - d, 160, WORLD_W - 160), r = fearClamp(bx + d, 160, WORLD_W - 160); if (dry(l)) { bx = l; break; } if (dry(r)) { bx = r; break; } } /* v4.16 integration - land only */ fearSpawn('burrower', bx); } } });
+/* ===== v4.17 LG — THE LONG GUN: sections laid end to end underground form ONE railgun. Chains are contiguous runs (centre gap <= (wa+wb)/2 + 8 px); losing a middle section splits the chain. A chain fires from its middle section's shaft every 20 s at the highest hp+shield enemy in range, after a 1.5 s lock. Range 1500+120N, damage 900+260N, pierces one hull for 60%, heats the target by min(100, 4N), costs 40 IC per shot (skipped below 40 IC). Fleet answer: 20 sections -> Interdiction busters; 40 -> the Interdictor boss (HP 800t x (1+N/20)). ===== */
+const LG = { W: 36, H: 14, SLEW: 1.5, CD: 20, SHOT_IC: 40, R0: 1500, RN: 120, D0: 900, DN: 260, PIERCE: .6, HEAT: 4, GAP: 8, I_N: 20, B_N: 40, SPD: 14000, FLY: .25 };
+const LG_CH = []; let _lgG = null, _lgF = -1, _lgB = -1;
+function longGunChains() {
+  if (!G) return LG_CH; if (_lgG === G && _lgF === G.frameCount && _lgB === G.buildings.length) return LG_CH; _lgG = G; _lgF = G.frameCount; _lgB = G.buildings.length; LG_CH.length = 0;
+  const s = []; for (const b of G.buildings) if (b.key === 'longgunsec' && b.done !== false && !b.captured && b.hp > 0) s.push(b); if (!s.length) return LG_CH;
+  s.sort((a, b) => a.x - b.x); let cur = [s[0]];
+  const flush = () => { const n = cur.length, mid = cur[(n - 1) >> 1]; let cd = 0; for (const b of cur) if (b.lgCd > cd) cd = b.lgCd; LG_CH.push({ secs: cur, n, x0: cur[0].x, x1: cur[n - 1].x, cx: (cur[0].x + cur[n - 1].x) / 2, mid, cd, range: LG.R0 + LG.RN * n, dmg: LG.D0 + LG.DN * n }); };
+  for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; if (b.x - a.x > (a.d.w + b.d.w) / 2 + LG.GAP) { flush(); cur = [b]; } else cur.push(b); }
+  flush(); return LG_CH;
+}
+function lgLongest() { let best = null; for (const c of longGunChains()) if (!best || c.n > best.n) best = c; return best; }
+function lgLongestN() { const c = lgLongest(); return c ? c.n : 0; }
+registerSectionCounter('longgunsec', () => G && G.buildings ? lgLongestN() : 0);
+function lgEligible(e) { return e.hp > 0 && !e.sub && !e.pod && !e.decoy && e.y > 0 && !e.withdraw; }
+function lgOnScreen(x, y) { const z = cam.z || 1, sxp = W / 2 + (x - cam.x - W / 2) * z, syp = H / 2 + (y - cam.y - H / 2) * z; return sxp > W * .04 && sxp < W * .96 && syp > H * .04 && syp < H * .96; }
+function lgAcquire(mx, my, R) { let best = null, bw = -1; for (const e of G.enemies) { if (!lgEligible(e)) continue; const dx = e.x - mx, dy = e.y - my; if (dx * dx + dy * dy > R * R) continue; const w = e.hp + (e.shield || 0); if (w > bw) { bw = w; best = e; } } return best; }
+function lgSecond(mx, my, t, R) {   /* the hull behind: nearest enemy past the first on the line muzzle -> target */
+  const dx = t.x - mx, dy = t.y - my, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; let best = null, bs = 1e9;
+  for (const e of G.enemies) { if (e === t || !lgEligible(e)) continue; const ex = e.x - mx, ey = e.y - my; const s = ex * ux + ey * uy; if (s <= L || s > R) continue; const perp = Math.abs(ex * uy - ey * ux); if (perp > (e.s || 4) + 16) continue; if (s < bs) { bs = s; best = e; } }
+  return best;
+}
+function lgFire(ch, t) {
+  const m = ch.mid, mx = m.x, my = groundY(mx) - 6, L = G.lg || (G.lg = { fx: [], shots: 0 });
+  G.ic -= LG.SHOT_IC; for (const b of ch.secs) b.lgCd = LG.CD; m.lgT = 0; m.lgTgt = null;
+  const t2 = lgSecond(mx, my, t, ch.range), d1 = Math.hypot(t.x - mx, t.y - my), d2 = t2 ? Math.hypot(t2.x - t.x, t2.y - t.y) : 0, tot = d1 + d2, spd = tot / (LG.FLY + tot / LG.SPD), a1 = d1 / spd, a2 = t2 ? (d1 + d2) / spd : a1;
+  L.fx.push({ x0: mx, y0: my, t1: t, t2, p1: { x: t.x, y: t.y }, p2: t2 ? { x: t2.x, y: t2.y } : null, t: 0, a1, a2, end: a2 + .8, dmg: ch.dmg, heat: Math.min(100, LG.HEAT * ch.n), n: ch.n, h1: false, h2: false, d1, d2, tot });
+  L.shots++; L.last = { n: ch.n, dmg: ch.dmg, range: ch.range, t2: !!t2, at: G.time };
+  const pm = typeof photoMode !== 'undefined' && photoMode;
+  smoke(mx, groundY(mx), 10); spark(mx, groundY(mx) - 4, 6); G.parts.push({ k: 'ring', x: mx, y: groundY(mx) - 4, r: 6, max: 60, life: .5 }); if (!pm) G.parts.push({ k: 'flash', x: mx, y: my - 6, r: 46, life: .16 });
+  floatText(mx, groundY(mx) - 34, 'LONG GUN · ' + ch.n + ' SECTIONS', '#9fd8ff'); try { sfxPlay('heavy', mx, my, 1); sfxPlay('rumble', mx, groundY(mx), .8); } catch (er) {}
+  if (FS.g === G && !FS.ph && !(G.firstSeen && G.firstSeen['sw:longgun'])) FS.cd = -1e9;   /* the first shot is its own event: the 45 s beat cooldown (the project's completion beat) never swallows it */
+  firstSight('sw:longgun', lgOnScreen(t.x, t.y) ? t.x : mx, lgOnScreen(t.x, t.y) ? t.y : my);
+}
+function lgHit(f, t, mul) {
+  if (!(t.hp > 0)) return; const d = f.dmg * mul; t.killBy = 'rail'; kfStamp(t, 'kinetic'); dealDamage(t, d, 'kinetic', 'direct', t.x, t.y); t.heat = Math.min(100, (t.heat || 0) + f.heat * mul);
+  const pm = typeof photoMode !== 'undefined' && photoMode; boom(t.x, t.y, mul >= 1 ? 15 : 10, resolveStyleAt('he', t.x, t.y)); G.parts.push({ k: 'ring', x: t.x, y: t.y, r: 8, max: 130, life: .7 }); shake(mul >= 1 ? 9 : 5); try { sfxPlay('boomB', t.x, t.y, .9); } catch (er) {} if (!pm && mul >= 1) screenFlash('nuke', .3);
+}
+function longGunTick(dt) {
+  if (!G || !G.buildings) return; const L = G.lg;
+  for (const b of G.buildings) if (b.lgCd > 0) b.lgCd = b.lgCd > dt ? b.lgCd - dt : 0;
+  const chs = longGunChains();
+  if (L && L.fx.length) for (let i = L.fx.length - 1; i >= 0; i--) { const f = L.fx[i]; f.t += dt; if (f.t1.hp > 0) { f.p1.x = f.t1.x; f.p1.y = f.t1.y; } if (f.t2 && f.t2.hp > 0) { f.p2.x = f.t2.x; f.p2.y = f.t2.y; }
+    if (!f.h1 && f.t >= f.a1) { f.h1 = true; lgHit(f, f.t1, 1); } if (f.t2 && !f.h2 && f.t >= f.a2) { f.h2 = true; lgHit(f, f.t2, LG.PIERCE); } if (f.t >= f.end) L.fx.splice(i, 1); }
+  if (!chs.length) return; const lg = L || (G.lg = { fx: [], shots: 0 });
+  let nMax = 0; for (const ch of chs) if (ch.n > nMax) nMax = ch.n;
+  const f2 = G.fear || (G.fear = fearNew());
+  if (nMax >= LG.I_N && !lg.t20) { lg.t20 = 1; G.projFear = (G.projFear || 0) + .5; if (f2.owed.indexOf(1) < 0) f2.owed.push(1); }
+  if (nMax >= LG.B_N && !lg.t40) { lg.t40 = 1; if (f2.owed.indexOf(1) < 0) f2.owed.push(1); }
+  for (const ch of chs) {
+    ch.cd = 0; for (const b of ch.secs) if (b.lgCd > ch.cd) ch.cd = b.lgCd; const m = ch.mid;
+    for (const b of ch.secs) if (b !== m && (b.lgT || b.lgTgt)) { b.lgT = 0; b.lgTgt = null; }
+    if (ch.cd > 0 || G.phase === 'prep') { m.lgT = 0; m.lgTgt = null; continue; }
+    const my = groundY(m.x) - 6; let t = m.lgTgt; if (t) { const dx = t.x - m.x, dy = t.y - my; if (!lgEligible(t) || dx * dx + dy * dy > ch.range * ch.range) t = null; }
+    if (!t) { t = lgAcquire(m.x, my, ch.range); m.lgT = 0; } m.lgTgt = t; if (!t) continue;
+    m.lgT = (m.lgT || 0) + dt; if (m.lgT >= LG.SLEW) { if (G.ic < LG.SHOT_IC) { m.lgT = LG.SLEW; continue; } lgFire(ch, t); }
+  }
+}
+/* ---- drawing: the buried barrel as one continuous machine, then the shaft, lock line and slug above ground ---- */
+function drawLongGun(c, sx, PX) {
+  const chs = longGunChains(); if (!chs.length) return; const pm = typeof photoMode !== 'undefined' && photoMode;
+  const yy = x => groundY(x) + UG_DEPTH * 2 - LG.H * .5;
+  for (const ch of chs) {
+    const xa = ch.x0 - LG.W * .5 - 2, xb = ch.x1 + LG.W * .5 + 2; if (sx(xb) < -40 - PX || sx(xa) > W + 40 + PX) continue;
+    const lo = Math.max(xa, wxAt(-60 - PX)), hi = Math.min(xb, wxAt(W + 60 + PX)), mid = ch.mid;
+    const path = () => { c.beginPath(); let first = true; for (let x = lo; x < hi + 10; x += 10) { const xx = Math.min(x, hi); if (first) { c.moveTo(sx(xx), yy(xx)); first = false; } else c.lineTo(sx(xx), yy(xx)); } };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(10,8,6,.62)'; c.lineWidth = 24; path(); c.stroke();
+    c.strokeStyle = '#1b232c'; c.lineWidth = 11; path(); c.stroke();
+    c.strokeStyle = '#3d4d5c'; c.lineWidth = 1.2; c.save(); c.translate(0, -4.4); path(); c.stroke(); c.restore();
+    c.strokeStyle = '#080c10'; c.lineWidth = 6; path(); c.stroke();
+    const lockF = mid.lgTgt ? Math.min(1, (mid.lgT || 0) / LG.SLEW) : 0, fr = ch.cd > 0 ? 1 - ch.cd / LG.CD : 1, ca = (.16 + .62 * fr) * (pm ? .6 : 1);
+    c.strokeStyle = 'rgba(80,170,255,' + (ca * .35).toFixed(3) + ')'; c.lineWidth = 8; path(); c.stroke();
+    c.strokeStyle = 'rgba(125,208,255,' + ca.toFixed(3) + ')'; c.lineWidth = 2.2; path(); c.stroke();
+    if (lockF > 0) { c.strokeStyle = 'rgba(240,250,255,' + (lockF * (pm ? .5 : .9)).toFixed(3) + ')'; c.lineWidth = 1.2; path(); c.stroke(); }
+    c.lineCap = 'butt'; c.strokeStyle = '#8a5a38'; c.lineWidth = 2.4; c.beginPath(); for (let x = Math.ceil(lo / 18) * 18; x <= hi; x += 18) { const px = sx(x), y = yy(x); c.moveTo(px, y - 7); c.lineTo(px, y + 7); } c.stroke();
+    c.strokeStyle = '#c28a56'; c.lineWidth = .8; c.beginPath(); for (let x = Math.ceil(lo / 18) * 18; x <= hi; x += 18) { const px = sx(x) - .8, y = yy(x); c.moveTo(px, y - 6); c.lineTo(px, y + 6); } c.stroke();
+    const mx = mid.x, mpx = sx(mx), gy = groundY(mx), ty = yy(mx);
+    if (mpx > -30 - PX && mpx < W + 30 + PX) {
+      c.strokeStyle = '#0a0d10'; c.lineWidth = 7; c.beginPath(); c.moveTo(mpx, gy + 2); c.lineTo(mpx, ty); c.stroke();
+      c.strokeStyle = 'rgba(125,208,255,' + (ca * .8).toFixed(3) + ')'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(mpx, gy + 2); c.lineTo(mpx, ty); c.stroke();
+      c.fillStyle = '#2a3540'; c.fillRect(mpx - 8, gy - 4, 16, 5); c.fillStyle = '#10161c'; c.fillRect(mpx - 4, gy - 5, 8, 2); c.fillStyle = fr >= 1 ? '#9fe0ff' : '#34546a'; c.fillRect(mpx - 1, gy - 5, 2, 2);
+      c.fillStyle = 'rgba(159,216,255,.85)'; c.font = 'bold 8px Consolas'; c.textAlign = 'center'; c.fillText('LONG GUN ' + ch.n + ' · ' + (ch.range | 0) + ' PX', mpx, gy - 10); c.textAlign = 'left';
+    }
+  }
+}
+function lgPt(f, i) { return i === 0 ? { x: f.x0, y: f.y0 } : i === 1 ? f.p1 : f.p2; }
+function drawLongGunFx(c, sx, PX) {
+  const L = G.lg; if (!L) return; const pm = typeof photoMode !== 'undefined' && photoMode, cap = pm ? .35 : 1;
+  for (const ch of longGunChains()) { const m = ch.mid, t = m.lgTgt; if (!t || !(m.lgT > 0) || !(t.hp > 0)) continue; const f = Math.min(1, m.lgT / LG.SLEW), mx = sx(m.x), my = groundY(m.x) - 6, tx = sx(t.x);
+    c.strokeStyle = 'rgba(170,225,255,' + ((.1 + .5 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1 + f; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(mx, my); c.lineTo(tx, t.y); c.stroke(); c.setLineDash([]);
+    const r = (t.s || 5) * 2 + 8 + (1 - f) * 22; c.strokeStyle = 'rgba(200,238,255,' + ((.3 + .6 * f) * cap).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.arc(tx, t.y, r, 0, 6.2832); c.stroke(); }
+  for (const f of L.fx) {
+    const pts = [lgPt(f, 0), lgPt(f, 1)]; if (f.t2) pts.push(lgPt(f, 2)); const fade = f.t > (f.t2 ? f.a2 : f.a1) ? Math.max(0, 1 - (f.t - (f.t2 ? f.a2 : f.a1)) / .8) : 1, spd = f.tot / (LG.FLY + f.tot / LG.SPD), head = Math.min(f.tot, spd * f.t);
+    c.lineCap = 'round'; let acc = 0;
+    for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], sl = Math.hypot(B.x - A.x, B.y - A.y) || 1, s0 = Math.max(0, Math.min(1, (head - acc) / sl)), tl = Math.max(0, Math.min(1, (head - acc - 420) / sl)); acc += sl; if (s0 <= 0) continue;
+      const ax = sx(A.x), bx = ax + (sx(B.x) - ax) * s0, by = A.y + (B.y - A.y) * s0, ox = ax + (sx(B.x) - ax) * tl, oy = A.y + (B.y - A.y) * tl, a = (i === 1 ? .6 : 1) * cap;
+      c.strokeStyle = 'rgba(90,170,255,' + (.28 * fade * a).toFixed(3) + ')'; c.lineWidth = 7; c.beginPath(); c.moveTo(ax, A.y); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(200,236,255,' + (.9 * fade * a).toFixed(3) + ')'; c.lineWidth = 3; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,' + (fade * a).toFixed(3) + ')'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(ox, oy); c.lineTo(bx, by); c.stroke(); }
+    c.lineCap = 'butt'; }
+}
+/* ---- the fleet's answer: Interdiction busters at 20 sections, the Interdictor at 40 ---- */
+function lgInterdictorTick(e, dt) {
+  const ch = lgLongest(); if (ch) { const dx = ch.cx - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 70 * dt); e.x = Math.max(140, Math.min(WORLD_W - 140, e.x)); } e.y = e.hold;
+  e.shellCd = (e.shellCd == null ? 4 : e.shellCd) - dt; if (e.shellCd > 0 || !ch) return; e.shellCd = 5; e.shellI = (e.shellI || 0) + 1;
+  const sec = ch.secs[(e.shellI * 7) % ch.n], gy = groundY(sec.x), dm = 110 * (e.tt || 1);
+  G.proj.push({ k: 'beam', x1: e.x, y1: e.y, x2: sec.x, y2: gy, life: .25, friendly: false, dmg: 0 }); boomW(sec.x, gy - 4, 12, 'seismic'); groundBurst(sec.x, 10, 'seismic'); shake(6);
+  for (const b of ch.secs) if (Math.abs(b.x - sec.x) < 46) { dealDamage(b, dm, 'explosive', 'bldg'); spark(b.x, groundY(b.x) + UG_DEPTH * 2, 3); }
+  floatText(sec.x, gy - 18, '⚠ INTERDICTOR SHELL', '#ff8a6a');
+}
+registerInvestment('longgun_i', { label: 'Interdiction', short: 'Penetrators fall on the Long Gun. They are aimed at the barrel itself.', axis: 'proj:longgun', minBand: 1, cap: 3, need: .5,
+  score: () => { const n = lgLongestN(); return n >= LG.I_N && n < LG.B_N ? 1 : (n >= LG.B_N && fearLive('interdictor') > 0 ? 1 : 0); }, alive: () => 0,
+  grant() { const ch = lgLongest(); if (!ch) return; const k = Math.min(6, 2 + Math.floor(ch.n / 20)); for (let i = 0; i < k; i++) { const sec = ch.secs[Math.min(ch.n - 1, Math.floor((i + .5) * ch.n / k))]; spawnBuster(sec.x + (i % 2 ? 16 : -16)); } } });
+registerInvestment('longgun_b', { label: 'The Interdictor', short: 'The Interdictor anchors in the stratosphere above the Long Gun and shells the barrel. Its hull grows with every section.', axis: 'proj:longgun', minBand: 1, cap: 1, need: .5,
+  score: () => lgLongestN() >= LG.B_N ? 2 : 0, alive: () => fearLive('interdictor'),
+  grant() { const ch = lgLongest(); if (ch) fearSpawn('interdictor', ch.cx); } });
 /* ---- ALARM PANEL (right slot, invasion) + FEAR chip (subbar) ---- */
 const FEAR_COL = ['#7cffb0', '#e8d68a', '#ffb454', '#ff7a4a', '#ff4d4d'];
 function fearSay(f) {
@@ -10673,6 +10802,7 @@ function updCivil(dt) {
 }
 function updBuildings(dt) {
   updCivil(dt);
+  longGunTick(dt);
   for (const ct of G.cities) cityDefend(ct, dt);   // cities are fortified — their populace fires back at nearby threats
   for (const b of G.buildings) {
     if (b.done === false || b.captured) continue;   // a captured building no longer answers to you (it works for the enemy — see the capture loop)
@@ -11694,12 +11824,13 @@ function renderGame() {
       c.strokeStyle = 'rgba(140,116,80,.7)'; c.lineWidth = 2; c.beginPath(); for (let x = A.x; x <= B.x; x += 8) { const yy = groundY(x) + UG_DEPTH - 4; (x === A.x) ? c.moveTo(sx(x), yy) : c.lineTo(sx(x), yy); } c.stroke();
       c.strokeStyle = 'rgba(90,75,55,.55)'; c.lineWidth = 1; for (let x = A.x; x <= B.x; x += 13) { const yy = groundY(x) + UG_DEPTH - 4; c.beginPath(); c.moveTo(sx(x), yy - 3); c.lineTo(sx(x), yy + 3); c.stroke(); } }
   }
+  drawLongGun(c, sx, PX);   /* v4.17 LG */
   // construction sites
   for (const s of G.sites) { const px = sx(s.x); if (px < -40 - PX || px > W + 40 + PX) continue; const oy = s.ug ? UG_DEPTH * (s.ugLvl || 1) : 0, gy = (s.d.needWater ? seaLevelY(s.x) : groundY(s.x)) + oy; /* naval sites build at the water SURFACE, not the seabed */ if (s.ug) { c.strokeStyle = 'rgba(60,48,32,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(px, groundY(s.x)); c.lineTo(px, gy - s.d.h * .4); c.stroke(); } c.globalAlpha = .4; c.save(); c.translate(px, gy); (BART[s.key] || BART.factory)(c, s.d.w, s.d.h); c.restore(); c.globalAlpha = 1; bar(px, gy - s.d.h - 6, s.d.w, s.prog / s.total, false, '#caa030'); c.strokeStyle = 'rgba(202,160,48,.6)'; c.setLineDash([4, 4]); c.strokeRect(px - s.d.w / 2, gy - s.d.h, s.d.w, s.d.h); c.setLineDash([]); }
   // buildings
   for (const b of G.buildings) { const px = sx(b.x); if (px < -80 - PX || px > W + 80 + PX) continue; const gy = bldBaseY(b);
     if (_blipLOD) { c.fillStyle = 'rgba(170,178,190,.85)'; c.fillRect(px - _blipS, gy - _blipS * 1.5, _blipS * 2, _blipS * 1.5); continue; }   // HUD-LESS FULL-MAP VIEW — a tiny grey tick instead of the full sprite + foundation/neon/badge draw below
-    if (b.ug) { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
+    if (b.ug && b.key !== 'longgunsec') { c.strokeStyle = 'rgba(55,44,30,.9)'; c.lineWidth = 5; c.beginPath(); c.moveTo(px, groundY(b.x)); c.lineTo(px, gy - b.d.h * .5); c.stroke(); c.fillStyle = 'rgba(8,6,4,.9)'; rr(c, px - b.d.w * .72, gy - b.d.h - 6, b.d.w * 1.44, b.d.h + 12, 6); c.fill(); }
     if (!b.ug && !b.d.needWater && !b.d.seabed) drawFoundation(b.x, px, gy, b.d.w * .55);   // sit level on uneven ground (naval platforms float, no foundation)
     c.save(); c.translate(px, gy); (BART[b.key] || BART.factory)(c, b.d.w, b.d.h); c.restore(); if (b.d.seabed) seabedWash(c, px, gy, b.d.w, b.d.h, seaLevelY(b.x));
     if (!b.ug && ((G.blackout && G.blackout.length) || b._empUntil > G.time) && bldEmp(b)) { c.save(); c.globalAlpha = .34; c.fillStyle = '#05060f'; c.fillRect(px - b.d.w / 2, gy - b.d.h, b.d.w, b.d.h); c.globalAlpha = .8; c.fillStyle = '#ffe45a'; c.font = '10px monospace'; c.fillText('⚡', px - 4, gy - b.d.h - 10); if (!photoMode && b.d.weapon) { const _ph = animClock / 700 + b.x * .37; if (_ph % 1 < .16) { const _sa = ((Math.floor(_ph) * 7919) % 100) / 100; c.globalAlpha = .9; c.fillStyle = '#bfe8ff'; c.fillRect(px - b.d.w * .4 + _sa * b.d.w * .8, gy - b.d.h * (.3 + .55 * ((_sa * 13) % 1)), 2, 2); } } c.restore(); }   // v4.13 B — an offline building: dark windows, a steady glyph, and an occasional slow spark on turrets (under 1.5 Hz, none in Photosensitivity Mode)
@@ -11752,7 +11883,8 @@ function renderGame() {
     c.globalAlpha = 1; c.restore(); }
   // projectiles
   drawBarrageFx(VY0, VY1, PX);   /* v4.13 B — re-entry streaks + horizon flashes */
-  for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
+  for (const p of G.proj) { const px = sx(p.x); if (px < -60 - PX || px > W + 60 + PX) { RSTAT.culled++; continue; } if (p.y != null && (p.y < VY0 || p.y > VY1)) { RSTAT.culled++; continue; } RSTAT.drawn++; if (PHA < 1) c.globalAlpha = PHA; renderProj(p, px); if (PHA < 1) c.globalAlpha = 1; }
+  drawLongGunFx(c, sx, PX);   /* v4.17 LG */   // beams carry x1/y1..x2/y2 (no p.y) and are never y-culled here
   // firestorm ground glow (under the flames)
   for (const f of G.fires) { const px = sx(f.x); if (px < -f.r - PX || px > W + f.r + PX) continue; if (!CLASSIC_BOOM) { xFireDraw(f, px, PX); continue; } const gy = groundY(f.x); c.globalAlpha = Math.min(.42, f.life * .11); c.fillStyle = '#ff6a2a'; c.beginPath(); c.ellipse(px, gy, f.r, 11, 0, 0, 6.28); c.fill(); c.globalAlpha = 1; }
   // Mind-Forge plasma columns
@@ -12696,7 +12828,7 @@ function interpEnter() {   /* swap every unit/enemy/projectile to its interpolat
 }
 function interpExit() { for (const u of G.units) { u.x = u._rx; u.y = u._ry; u.aim = u._ra; } for (const e of G.enemies) { e.x = e._rx; e.y = e._ry; e.aim = e._ra; } for (const p of G.proj) { p.x = p._rx; p.y = p._ry; } }
 /* ---- FIRST SIGHT cinematics (v4.12.1 C) — render/camera/audio only, never reads or writes sim state. The first time each registered event happens in a match (a boss kill, a superweapon's first shot) there is ONE short beat: a slight zoom, the world slows to 25% and the edges darken, the bang arrives late by distance, then the camera eases back. Once per kind per match, 45 s global cooldown, any player input cancels. Time dilation only lowers how many FIXED sim steps run per real second (SIM_STEP is never changed), so the sim stays bit-identical. Register future megaprojects by adding a FIRST_SIGHT key and calling firstSight(id, x, y) (or fsFire(key, x, y) from a firing site). */
-const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' }, 'wall:domebreaker': { n: 'DOME BREAKER' } };
+const FIRST_SIGHT = { 'boss:hive': { n: 'SKYFORTRESS' }, 'boss:leviathan': { n: 'LAND LEVIATHAN' }, 'boss:annihilator': { n: 'ANNIHILATOR' }, 'boss:bombarder': { n: 'BOMBARDER' }, 'boss:carrier': { n: 'FLAGSHIP' }, 'sw:massrail': { n: 'MASS DRIVER' }, 'sw:longgun': { n: 'THE LONG GUN' }, 'boss:interdictor': { n: 'THE INTERDICTOR' }, 'sw:siegegun': { n: 'ORBITAL GUN' }, 'sw:particlecannon': { n: 'PARTICLE CANNON' }, 'sw:dreadnought': { n: 'ANTIMATTER DREADNOUGHT' }, 'sw:rods': { n: 'TUNGSTEN RODS' }, 'sw:psibeam': { n: 'TELEKINETIC PYLON' }, 'sw:mindforge': { n: 'MIND-FORGE' }, 'sw:amstrike': { n: 'ANTIMATTER STRIKE' }, 'wall:basalt': { n: 'BASALT' }, 'wall:prism': { n: 'PRISM' }, 'wall:bastion': { n: 'BASTION' }, 'wall:thornback': { n: 'THORNBACK' }, 'wall:aurora': { n: 'AURORA' }, 'wall:domebreaker': { n: 'DOME BREAKER' } };
 const FS_SRC = { massrail: 'sw:massrail', siegegun: 'sw:siegegun', particlecannon: 'sw:particlecannon', dreadnought: 'sw:dreadnought', rods: 'sw:rods', psibeam: 'sw:psibeam' };   /* firing unit/building key -> registry id */
 let cineMode = 'full';   /* 'full' | 'short' (slowdown + sound, no zoom) | 'off' */
 const FS = { g: null, t: 0, cd: -1e9, ph: null, ts: 1, a: 0, input: false, pip: null }, FS_CD = 45, FS_ZOOM = 1.12, FS_DRIFT = .25;
@@ -13060,7 +13192,7 @@ function renderAARCharts() {
 // COMBAT HEATMAP, all fed by G.stats (tracked live during play — see the hook sites: spawnUnit, finishSite,
 // placeBuilding, queueUnit, finishResearch, the research draw-down, launchStrike, hireAllies, destroyEnemy,
 // destroyUnit, sampleHist). Additive & read-only — never touches balance, only reports what already happened.
-const EKIND_LABEL = { domebreaker: 'Dome Breaker', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
+const EKIND_LABEL = { domebreaker: 'Dome Breaker', tlander: 'Trench Lander', thunter: 'Seabed Hunter', drone: 'Drone', bombpod: 'Bomb Pod', interceptor: 'Interceptor', bomber: 'Bomber', gunship: 'Gunship', strikewing: 'Strike Wing', frigate: 'Frigate', whistler: 'Whistler', gtank: 'Landed Armor', gmech: 'Walker Infantry', shieldgen: 'Shield Generator', pelter: 'Pelter Artillery', earthbreaker: 'Earthbreaker Press', jammer: 'Jammer Drone', hijacker: 'ECM Hijacker', hive: 'Skyfortress "Hive"', leviathan: 'Land Leviathan', annihilator: 'Orbital Annihilator', bombarder: 'Autodrone Bombarder', bulwark: 'Bulwark Platform', breacher: 'Beachhead Breacher', railsat: 'Railgun Satellite', lasersat: 'Laser Satellite', mender: 'Support Ship', empburst: 'Antimatter EMP Warhead', decoy: 'Decoy Pod', shockwave: 'Shockwave Pod', escortfighter: 'Escort Fighter', carrier: 'Fleet Flagship', raider: 'Raider', shieldcarrier: 'Shield Carrier', flakpod: 'Flak Pod', cataphract: 'Cataphract', ifrigate: 'Interceptor Frigate', siegestation: 'Orbital Siege Station', interdictor: 'The Interdictor', basalt: 'Basalt Crawler', burrower: 'Burrower', prism: 'Prism Frigate', bastion: 'Bastion Hulk', thornback: 'Thornback', aurora: 'Aurora Ship', rampbreaker: 'Rampart Breaker' };   // v4.0.1: empburst/decoy/shockwave were missing labels — they read as their raw kind string in the after-action report. G1/G4: escortfighter/carrier likewise
 function aarSum(obj) { let s = 0; for (const k in obj) s += obj[k]; return s; }
 // draw ONE unit/building icon into a small canvas — same ART/BART renderers the live production menus use (see buildProdMenu / showResDetail)
 function aarUnitIcon(cv, d) { if (!cv || !d || !ART[d.art]) return; const x = cv.getContext('2d'); x.translate(cv.width / 2, cv.height * .62); x.scale(1.4, 1.4); if (d.domain === 'air' || d.domain === 'naval') x.scale(-1, 1); try { ART[d.art](x, 8, -.6); } catch (er) {} }

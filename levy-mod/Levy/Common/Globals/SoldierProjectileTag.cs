@@ -208,7 +208,7 @@ namespace Levy.Common.Globals
 			// minions beside it but they deal nothing.
 			if (SoldierIndex >= 0)
 			{
-				if (SoldierTargeting.IsNeverTarget(target) && !SoldierTargeting.FocusAllowsCritterShot(SoldierIndex, target)) return false;
+				if (SoldierTargeting.IsNeverTarget(target) && !SoldierTargeting.FocusAllowsCritterShot(SoldierIndex, target) && !global::Levy.Common.Agents.Body.AgentShotTag.IsAgentShot(projectile)) return false; // an agent body's own use (Common/Agents/Body) hits what a player's would; inert with agent mode off
 				if (SoldierMinions.SuppressedByHoldFire(projectile, SoldierIndex)) return false;
 			}
 			return null;

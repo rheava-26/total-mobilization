@@ -41,7 +41,8 @@ namespace Levy.Common.Weapons
 			// for this (possibly legitimate, non-soldier) explosion.
 			Guarding = false;
 			if (!LevyConstants.ThrownBlastsHarmTiles && projectile.TryGetGlobalProjectile(out SoldierProjectileTag tag)
-				&& (tag.DroneShot || tag.IsSoldierShot) && !ShotIsConsented(projectile.type))
+				&& (tag.DroneShot || tag.IsSoldierShot) && !ShotIsConsented(projectile.type)
+				&& !global::Levy.Common.Agents.Body.AgentShotTag.IsAgentShot(projectile)) // an agent body's own thrown explosive breaks blocks as a player's does (Common/Agents/Body); off unless agent mode is on
 				Guarding = true; // every soldier and drone shot is guarded whatever it is: some rockets (the Celebration Mk2's, 716/718) explode tiles through Projectile.Kill's own type list, which the old Sets.Explosive/aiStyle test missed
 			return true;
 		}

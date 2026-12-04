@@ -150,6 +150,11 @@ namespace Levy.Common.Config
 		[Range(10, 100)] [DefaultValue(40)] public int ReservedNpcSlots;
 		[Range(0, 100)] [DefaultValue(30)] public int BossRoomSlots;
 		[Range(0.1f, 1f)] [Increment(0.05f)] [DefaultValue(0.6f)] public float ArmySoundVolume;
+
+		// ---- Agents -----------------------------------------------------------------------------------------
+		/// <summary>Master switch for agent bodies (levies an outside agent drives like a player: Common/Agents/Body). Off: no levy is an agent body, whatever its record says. Env LEVY_AGENTMODE=1 also turns it on.</summary>
+		[Header("Agents")]
+		[DefaultValue(false)] public bool AgentMode;
 	}
 
 	/// <summary>What frightens levies during a boss fight.</summary>

@@ -1,51 +1,56 @@
 # Everything a Terraria player can do: the target for agent bodies
 
+> **Status column (agentbody builder, 2026-12-04).** Each **B** line now ends with a status: **DONE** (built and seen working in the
+> `[AgentBody]` lab: `levy-mod/tools/ship/agentbodylab.sh`), **BUILT** (code path exists, not yet exercised by a lab check),
+> **PARTIAL** (some of it), **EXISTS** (Levy's levy brain already does it for every body), **TODO** (not built, with the reason).
+> API: `Common/Agents/IAgentBody.cs`; implementation: `Common/Agents/Body/`. Gap numbers G1..G15 refer to `parliament/judgement.md` §4.
+
 The goal is not "add the actions someone mentioned". An agent body should be able to do whatever a player can,
 so the agent is free to invent its own strategy. Each line is marked by whoever builds it:
 **B** = agentbody (body actions), **L** = agentlink (perception, scripts, tools), **B+L** = both.
 Status lines (*Status (agentlink)*: DONE / PARTIAL / TODO + reason) are agentlink's own items, added 2026-12-04.
 
 ## Movement
-- **B:** walk, run, jump, double jump (Cloud in a Bottle etc.), wings and rocket boots, dashes, grappling hooks.
-- **B:** climb rope and chains, use platforms (drop through), open and close doors, swim (breath), lava handling.
-- **B:** minecarts on rails, teleporters (wired), pylons, Magic Mirror, Recall, Wormhole to a teammate.
-- **B:** avoid fall damage (Lucky Horseshoe, water), Gravitation Potion.
-- **B:** get unstuck by mining or placing.
-- **B+L:** go_to with clear reasons when there's no path.
+- **B:** walk, run, jump, double jump (Cloud in a Bottle etc.), wings and rocket boots, dashes, grappling hooks. — **EXISTS** (the levy movement code steers every GoTo; jump height, wings, hooks and dashes come from the worn gear: vanilla dashType plus Calamity accessory dashes via `Compat/Calamity/CalamityDashes.cs`, e.g. Counter Scarf — dash speed only; a modded dash outside Calamity's DashID system gives nothing).
+- **B:** climb rope and chains, use platforms (drop through), open and close doors, swim (breath), lava handling. — rope: **DONE** (`ClimbRope`, a kinematic climb on the rope column); platforms, doors (seen: the lab body walks through the house's doors), swimming, lava refusal: **EXISTS**. Lava *immunity* from Obsidian Skin / Lava Charm: **TODO** (G5).
+- **B:** minecarts on rails, teleporters (wired), pylons, Magic Mirror, Recall, Wormhole to a teammate. — Wormhole to another agent body: **DONE**; Recall: **DONE** (to the bed spawn, else the barracks, else the world spawn); Magic/Ice Mirror, Cell Phone, Shellphone: **BUILT** (same path); pylons, minecarts: **TODO** (a pylon teleport is a map-UI action on a client; Levy already follows the commander through pylons); wired teleporters via a lever: **BUILT** (`Interact` on the switch runs vanilla wiring).
+- **B:** avoid fall damage (Lucky Horseshoe, water), Gravitation Potion. — **PARTIAL**: fall handling is the levy brain's; a potion's buff lands on the body but only ~13 buffs have an effect on a body (G6).
+- **B:** get unstuck by mining or placing. — **DONE** (`DigTo`: stairs up, shafts down, two-wide passages; `BridgeTo`: platforms across a gap).
+- **B+L:** go_to with clear reasons when there's no path. — body side **DONE** (`GoTo`/`GoNear` through the route planner; failures name the cause: solid goal, no floor and how deep, lava and where, a wall and its height vs the jump, a gap and its width, a long drop).
   - *Status (agentlink):* PARTIAL: the link passes the body's refusal reason through (body_go_to / go_to script, which gives up with the reason after 3 refusals); the reasons themselves are the body's.
 
 ## Inventory
-- **B:** 50 slots plus coins and ammo.
-- **B:** favourite, trash, quick stack to nearby chests, deposit all, sort.
-- **B:** equip armor, accessories, vanity and dyes.
-- **B:** the three equipment loadouts (1.4).
-- **B:** Piggy Bank, Safe, Defender's Forge, Void Bag.
-- **B:** coin handling, coins dropped on softcore death and recovered.
+- **B:** 50 slots plus coins and ammo. — **DONE** (`AgentInventory` on the record: 50 + 4 coin + 4 ammo slots in a player's layout, saved with the record; lent to the dummy Player for every action).
+- **B:** favourite, trash, quick stack to nearby chests, deposit all, sort. — favourite, trash, sort: **DONE**; quick stack, deposit all: **BUILT** (`Inventory(op)`).
+- **B:** equip armor, accessories, vanity and dyes. — armor, accessories, wings, boots, hook, weapon, sidearm, ammo: **DONE** (`Equip` moves the item into the levy's own gear, so stats and the combat AI use it); vanity and dyes: **PARTIAL** (stored, not drawn on the body). Accessory slots follow the levy's grade (G8: 5 vs a player's 6 is not changed).
+- **B:** the three equipment loadouts (1.4). — **DONE** (`Inventory("loadout", n)` swaps armor, accessories, wings and boots; saved with the record).
+- **B:** Piggy Bank, Safe, Defender's Forge, Void Bag. — Piggy Bank: **DONE** (placed on a bench, opened as chest index -2: put and take; it is the agent's own, saved with its record); Safe, Defender's Forge, Void Vault (-3..-5): **BUILT** (same path); Money Trough / Void Bag items: **TODO**.
+- **B:** coin handling, coins dropped on softcore death and recovered. — **DONE** (coins buy and sell; a softcore death drops half the coins where the body fell, mediumcore/hardcore the whole bag; walking over them picks them up).
 
 ## Using items
-- **B:** any weapon the agent picks, with ammo choice: guns, bows, magic, summons, sentries, whips, thrown and rogue weapons, flails, yoyos, spears.
-- **B:** tools: pickaxe, axe, hammer, drill, chainsaw.
-- **B:** wands (Living Wood, Leaf), buckets and sponges (moving liquids).
-- **B:** explosives: thrown dynamite, bombs and grenades, placed Explosives, boulders.
-- **B:** consumables: every potion incl. buffs, food, Life Crystals, Mana Crystals, Life Fruit.
-- **B:** boss and event summons, the Guide Voodoo Doll into lava.
-- **B:** buff stations: Crystal Ball, Ammo Box, Sharpening Station, Bewitching Table, campfire, heart lantern.
-- **B:** fishing: rod, bait, crates, quest fish.
+- **B:** any weapon the agent picks, with ammo choice: guns, bows, magic, summons, sentries, whips, thrown and rogue weapons, flails, yoyos, spears. — **DONE** for the combat AI's weapon (`Equip` to -1/-2/-4: the levy fights with it, every family Levy supports); direct one-off use (`UseItem` with a target) runs vanilla's ItemCheck: **BUILT**.
+- **B:** tools: pickaxe, axe, hammer, drill, chainsaw. — pickaxe and hammer-on-wall: **DONE** (real ItemCheck swings, real pick power: Hellstone with copper is refused naming 65); axe: **BUILT**; drills/chainsaws (channelled): **BUILT**, untested.
+- **B:** wands (Living Wood, Leaf), buckets and sponges (moving liquids). — **BUILT** (Place / UseItem through ItemCheck), untested.
+- **B:** explosives: thrown dynamite, bombs and grenades, placed Explosives, boulders. — thrown Dynamite: **DONE** (hits a Target Dummy, breaks blocks, hurts its own thrower in the blast, never another levy or a player); bombs/grenades: **BUILT** (same path); Boulder crafted at a Heavy Work Bench and placed: **DONE**; Explosives block: **BUILT** (Place). Fuse-lead aiming (G13): **TODO**.
+- **B:** consumables: every potion incl. buffs, food, Life Crystals, Mana Crystals, Life Fruit. — Ironskin, Mana Crystal, Life Crystal (with the max refusal), Recall: **DONE**; every potion's buff is put on the body, but only the ~13 Levy maps have an effect there (**G6, TODO**: Obsidian Skin, Featherfall, Gravitation, Spelunker...).
+- **B:** boss and event summons, the Guide Voodoo Doll into lava. — **BUILT** (summons via ItemCheck on the dummy; the doll is thrown as a world item toward a target), not lab-tested (would start a boss). Bosses spawned this way target the commander (G1).
+- **B:** buff stations: Crystal Ball, Ammo Box, Sharpening Station, Bewitching Table, campfire, heart lantern. — campfire / heart lantern / station buffs: **EXISTS** (StationBuffSystem); right-clicking a station: **DONE** (`Interact`: vanilla Player.TileInteractionsCheck; a Crystal Ball's Clairvoyance lands on the body). Doors, levers, a mod tile's RightClick: **BUILT** (same call).
+- **B:** fishing: rod, bait, crates, quest fish. — **TODO** (G10: no bobber logic; opening crates is **BUILT**).
 
 ## The world
-- **B:** mine blocks and walls with real pick power.
-- **B:** smash pots, Shadow Orbs and Crimson Hearts, and altars with a hammer.
-- **B:** shake trees, cut grass for seeds, plant acorns and herbs, planter boxes, harvest.
-- **B:** place blocks, walls, platforms, furniture, crafting stations, chests, beds (sets the spawn point — matters for respawn), torches, campfires, heart lanterns, a Hellforge.
+- **B:** mine blocks and walls with real pick power. — **DONE** (lab: a 15-column tunnel through stone and copper ore, 45 blocks, all through vanilla ItemCheck; ore and stone picked up).
+- **B:** smash pots, Shadow Orbs and Crimson Hearts, and altars with a hammer. — **BUILT** (`Mine` picks the right tool kind; altars refused before Hardmode / under 80 hammer with the reason), untested. Mining furniture (a chair, a bed): **DONE**.
+- **B:** shake trees, cut grass for seeds, plant acorns and herbs, planter boxes, harvest. — chopping (axe) and planting (Place): **BUILT**; shaking trees: **TODO**.
+- **B:** place blocks, walls, platforms, furniture, crafting stations, chests, beds (sets the spawn point — matters for respawn), torches, campfires, heart lanterns, a Hellforge. — **DONE** (lab: a 14x6 house of wood blocks, 48 walls, two doors, table, chair, torch that vanilla's housing check accepts; a bed that sets the spawn (Player.CheckSpawn rule); work bench, heavy work bench, boulder, target dummy). A dead agent body with a valid bed spawn respawns at its bed: **BUILT**.
 - **B+L:** build an arena or bridge to a template.
   - *Status (agentlink):* DONE (link side): `build` script templates room / bridge / arena (platform rows, campfires and heart lanterns every N) / tiles (any template the agent writes); checks the bag first. Placing is the body's Place, untested with the real body here.
-- **B:** wiring basics (switch, teleporter, trap). Later, nice to have.
+- **B:** wiring basics (switch, teleporter, trap). Later, nice to have. — flipping a switch/lever: **BUILT** (`Interact`); placing wire (wrench): **TODO**.
 
 ## NPCs and the town
-- **B+L:** build valid houses, use the housing query, assign rooms.
+- **B+L:** build valid houses, use the housing query, assign rooms. — building: **DONE**; housing query: **DONE** (`HousingQuery`: vanilla StartRoomCheck + RoomNeeds, names what is missing; note: a bed counts as the chair in 1.4); assigning a town NPC a room: **TODO**.
   - *Status (agentlink):* PARTIAL: `build_room` (frame, back wall, door, chair, table, torch) ends with the housing query; `housing_query` tool (on-screen spots only). Assigning a room to an NPC: TODO (needs a body action).
-- **B:** talk to NPCs: the Guide's recipe help, the Nurse's heal (paid), Goblin Tinkerer reforges and combining accessories, Angler quests, all shops (buy and sell).
-- **B:** buy pylons, use the Tax Collector, Party Girl events.
+- **B:** talk to NPCs: the Guide's recipe help, the Nurse's heal (paid), Goblin Tinkerer reforges and combining accessories, Angler quests, all shops (buy and sell). — shops buy and sell: **DONE** (a Minishark bought from the Arms Dealer with its own coins, happiness pricing); Nurse heal: **DONE** (paid from its own coins; price is base life x boss-progress multipliers, a simplification of vanilla's); reforge: **BUILT**; Angler, Guide help: **TODO**.
+- **B:** buy pylons, use the Tax Collector, Party Girl events. — buying a pylon: **BUILT** (any shop item); Tax Collector, Party Girl: **TODO**.
 - **L:** NPC arrival conditions known through the wiki or the agent's own knowledge, not hard-coded hints.
   - *Status (agentlink):* DONE by design: no hints anywhere in status or scripts; the wiki is a run option (run_agent.sh WIKI=1).
 
@@ -64,7 +69,7 @@ Status lines (*Status (agentlink)*: DONE / PARTIAL / TODO + reason) are agentlin
   - *Status (agentlink):* PARTIAL: the screen is a PNG (map colours x light, marks for beings); the inventory is a text list, not a picture.
 
 ## Combat (the AI fights; the agent commands)
-- **B+L:** Levy's combat AI aims and dodges.
+- **B+L:** Levy's combat AI aims and dodges. — **EXISTS** (the agent body keeps fighting: actions run beside the brain; an agent's item use has its own use state, separate from the combat AI's).
   - *Status (agentlink):* DONE (link side): scripts suspend in fights and hand the body to the AI.
 - **B+L:** the agent sets tactics:
   - *Status (agentlink):* PARTIAL: set_tactics maps stance / order / spread / hold fire onto the levy's orders; flee HP, heal_below, buff_potions, explosives (boss / crowd:N), sentries and summon run through the body's UseItem (TacticsRunner). TODO: range to keep, kite direction, focus target and weapon / ammo choice need hooks in Levy's combat AI (its kite constants are hard-coded); they are stored and reported as noted only.
@@ -82,3 +87,15 @@ Status lines (*Status (agentlink)*: DONE / PARTIAL / TODO + reason) are agentlin
   - *Status (agentlink):* PARTIAL: wiki via WIKI=1 (WebFetch/WebSearch). A read-only mod-code copy: TODO (would need a read-only file tool scoped to one folder).
 - **L:** a separate "cheats allowed" run can hand them more.
   - *Status (agentlink):* TODO: no cheats tool set yet (the admin controls are the operator's, not an agent's).
+
+## Body: extras found on the way (status)
+- **Treasure bags per body (G7):** **DONE** — in Expert/Master each living agent body that fought a boss (the boss rule's engaged list, or within 150 tiles) gets its own bag; `UseItem` on a bag/crate opens it through vanilla's own container code and the loot is reserved for the opener for 3 s.
+- **Chest-in-use locks:** **DONE** (another agent holding a chest, or a real player with it open, is refused with who has it). Locked Gold/Shadow chests open with the key in the bag: **BUILT**.
+- **Crafting as a player:** **DONE** (stations within Player.AdjTiles range of the body, materials from the bag plus the chest it holds open, Recipe.Create; refusals name the missing station and the missing ingredient counts).
+- **Explosive rules:** the thrower is hurt by its own blast; other agents/levies/players are never hurt (PvP-off).
+
+## What changes if the body becomes a real server-side Player
+The agent layer was written against the dummy Player, so most of it carries over:
+- **Carries over as is:** the action machine (`AgentBody`, actions, reasons), `AgentInventory` (it already has a player's layout; it would *be* `Player.inventory/bank*`), ItemCheck-driven mining, placing, item use, crafting (`Recipe.FindRecipes`/`Create`), shop buy/sell (`Player.BuyItem/SellItem`), bag opening, chest locks, reasons text.
+- **Goes away / simplifies:** `AgentFrame`'s lending of the inventory and use state to the dummy (a real Player owns them); the hand-made pickup sweep (vanilla `GrabItems`); the hand-made potion/buff transfer (`AgentDrink`: a real Player gets every buff, fixing G6); the self-blast rule (vanilla `BombsHurtPlayers`); the Target-Dummy/never-target exceptions and the blast-guard exception (a real player's projectiles are not npcProj); per-body boss bags (vanilla instancing); bed respawn (vanilla `Player.Spawn`); the Wormhole/Recall/Mirror special cases.
+- **Needs re-plumbing:** movement (`SoldierNPC.Agent_Think` / `Agent_Hold` steer an NPC body; a Player body needs the brain to drive `controlLeft/Right/Jump` instead), Equip (writes the levy's `SoldierGear`; would write `Player.armor`), and the death hook in `RosterSystem.OnBodyDied`.

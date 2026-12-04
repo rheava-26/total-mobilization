@@ -387,6 +387,7 @@ Mods: {
 					Slots: Slots
 					ArmoryRanking: Armory and ranking
 					Hooks: Hooks
+					Agents: Agents
 					GearUpkeep: Gear upkeep
 					Soldiers: Soldiers
 					Economy: Economy
@@ -418,6 +419,11 @@ Mods: {
 				ArmySoundVolume: {
 					Label: Army sound volume
 					Tooltip: Volume of every sound the army makes
+				}
+
+				AgentMode: {
+					Label: Agent bodies
+					Tooltip: Lets an outside agent drive a levy marked as an agent like a player: mining, building, looting, crafting and shopping. Off, every levy plays as usual
 				}
 
 				BossHpScalingPercentPerCp: {

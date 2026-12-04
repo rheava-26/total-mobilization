@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Levy.Common.Movement;
+using Levy.Common.Soldiers;
+using Levy.Common.Systems;
+using Levy.Content.NPCs;
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>
+	/// The body of one agent levy (<see cref="IAgentBody"/>). One action runs at a time; it is started by a call (which returns at once: refused with a reason, or accepted) and is then advanced one step a tick
+	/// by <see cref="AgentBodySystem"/> until it finishes; the finished result is <see cref="LastResult"/>. Movement goes through the levy's own route planner and goal API (<see cref="SoldierNPC.Agent_Think"/>),
+	/// item use through the levy's dummy Player in an owner frame with the agent's inventory lent to it (<see cref="AgentFrame"/>), so vanilla's and mods' own item code runs.
+	/// </summary>
+	public sealed partial class AgentBody : IAgentBody
+	{
+		public int LevyId { get; }
+		internal AgentBody(int id) { LevyId = id; }
+
+		internal SoldierRecord Rec => RosterSystem.Instance?.FindById(LevyId);
+		internal SoldierNPC Npc
+		{
+			get
+			{
+				var r = Rec;
+				if (r == null || !r.HasBody) return null;
+				return Main.npc[r.BodyIndex].ModNPC as SoldierNPC;
+			}
+		}
+		internal AgentInventory Inv { get { var r = Rec; if (r == null) return null; return r.Agent ??= new AgentInventory(); } }
+
+		public Vector2 Position => Npc?.NPC.Center ?? Vector2.Zero;
+		public Point FeetTile { get { var n = Npc; return n == null ? new Point(-1, -1) : TileNav.FeetTile(n.NPC.Bottom); } }
+		public Item[] Bag => Inv?.Inventory;
+		public long Coins => Inv?.CoinValue() ?? 0;
+		public int OpenChestIndex { get; internal set; } = -1;
+
+		/// <summary>Armor view: [0..2] head, body, legs; [3..8] the six accessory slots; [9] wings; [10..19] vanity; [20] boots (the levy's own movement slot). References, not copies.</summary>
+		public Item[] Armor
+		{
+			get
+			{
+				var r = Rec; var a = new Item[21];
+				for (int i = 0; i < a.Length; i++) a[i] = new Item();
+				if (r == null) return a;
+				var g = r.Gear;
+				a[0] = g.Head ?? new Item(); a[1] = g.Body ?? new Item(); a[2] = g.Legs ?? new Item();
+				for (int i = 0; i < 6 && i < g.Accessories.Length; i++) a[3 + i] = g.Accessories[i] ?? new Item();
+				a[9] = g.Wings ?? new Item();
+				for (int i = 0; i < 10; i++) a[10 + i] = Inv.Vanity[i];
+				a[20] = g.Boots ?? new Item();
+				return a;
+			}
+		}
+
+		// ---------------------------------------------------------------- action state
+		private AgentAction _cur;
+		public bool IsBusy => _cur != null;
+		public string CurrentAction => _cur?.Name;
+		public AgentActionResult LastResult { get; private set; }
+		/// <summary>Every finished result, newest last (the last 32): a lab and a log read them.</summary>
+		public readonly List<string> History = new();
+
+		/// <summary>The agent's own item-use state on the dummy (see <see cref="AgentFrame.UseState"/>); reset at the start of every action.</summary>
+		internal AgentFrame.UseState Hands = AgentFrame.UseState.Fresh;
+
+		// what the running action asks of the movement code (read by SoldierNPC.Agent_Think / Agent_Hold)
+		internal Vector2? Goal;
+		internal bool Still;
+		internal Func<SoldierNPC, bool> Kinematic;
+
+		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
+		internal bool WantStill => Still;
+		internal bool KinematicTick(SoldierNPC n) => Kinematic != null && Kinematic(n);
+
+		private AgentActionResult Begin(AgentAction a)
+		{
+			var r = Rec;
+			if (r == null) return AgentActionResult.Fail("no levy with id " + LevyId);
+			if (!AgentSwitch.On(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
+			var n = Npc;
+			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
+			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
+			LastResult = null; Hands = AgentFrame.UseState.Fresh;
+			AgentActionResult res;
+			try { res = a.Start(this); }
+			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " threw " + e.GetType().Name + ": " + e.Message); }
+			if (res != null) { End(a, res); return res; }
+			_cur = a;
+			return AgentActionResult.Success("started " + a.Name);
+		}
+
+		private void End(AgentAction a, AgentActionResult res)
+		{
+			_cur = null; Goal = null; Still = false; Kinematic = null;
+			LastResult = res;
+			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
+			try { a.Cleanup(this); } catch (Exception) { }
+			Npc?.AgentSettle();
+		}
+
+		public void Cancel()
+		{
+			if (_cur == null) return;
+			End(_cur, AgentActionResult.Fail(_cur.Name + " cancelled"));
+		}
+
+		/// <summary>One step of the running action (called once a tick by <see cref="AgentBodySystem"/>).</summary>
+		internal void Tick()
+		{
+			var n = Npc;
+			if (OpenChestIndex != -1 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
+			if (_cur == null) return;
+			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }
+			if (!AgentSwitch.On(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
+			AgentActionResult res;
+			try { _cur.Age++; res = _cur.Tick(this); }
+			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+			if (res == null && _cur != null && _cur.Age > _cur.MaxTicks) res = AgentActionResult.Fail(_cur.Name + " timed out after " + _cur.MaxTicks / 60 + " s" + (_cur.Progress != null ? " (" + _cur.Progress + ")" : ""));
+			if (res != null && _cur != null) End(_cur, res);
+		}
+
+		// ---------------------------------------------------------------- the interface
+		public AgentActionResult GoTo(Point tile) => Begin(new GoToAction(tile, 0));
+		public AgentActionResult GoNear(Point tile, int reachTiles = 4) => Begin(new GoToAction(tile, Math.Max(1, reachTiles)));
+		public AgentActionResult Mine(Point tile, bool wall = false) => Begin(new MineAction(tile, wall));
+		public AgentActionResult Place(Point tile, int itemType) => Begin(new PlaceAction(tile, itemType));
+		public AgentActionResult OpenChest(int chestIndex) => Begin(new OpenChestAction(chestIndex));
+		public AgentActionResult TakeFromChest(int chestIndex, int slot, int count) => Begin(new SeqAction("take", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, slot, count, true)));
+		public AgentActionResult PutInChest(int chestIndex, int bagSlot) => Begin(new SeqAction("put", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, bagSlot, -1, false)));
+		public AgentActionResult UseItem(int bagSlot, Vector2? target = null, int? targetAgentLevyId = null) => Begin(new UseItemAction(bagSlot, target, targetAgentLevyId));
+		public AgentActionResult Craft(int recipeIndex, int times) => Begin(new CraftAction(recipeIndex, times));
+		public AgentActionResult Buy(int npcIndex, int shopSlot, int count) => Begin(new SeqAction("buy", new WalkToNpcAction(npcIndex), new ShopAction(npcIndex, shopSlot, count, true)));
+		public AgentActionResult Sell(int npcIndex, int bagSlot) => Begin(new SeqAction("sell", new WalkToNpcAction(npcIndex), new ShopAction(npcIndex, bagSlot, -1, false)));
+		public AgentActionResult Equip(int bagSlot, int equipSlot) => Begin(new EquipAction(bagSlot, equipSlot));
+		public AgentActionResult CloseChest() { if (OpenChestIndex < 0) return AgentActionResult.Fail("no chest is open"); CloseChestNow(); return AgentActionResult.Success("closed"); }
+
+		// ---- additions beyond the core interface ----
+		/// <summary>Walks toward a tile, mining a two-high passage through whatever is in the way (stairs up, a shaft down). Uses the best pickaxe in the bag.</summary>
+		public AgentActionResult DigTo(Point tile) => Begin(new DigToAction(tile));
+		/// <summary>Lays platforms (or another placeable, e.g. wood blocks) along the floor row toward a tile across a gap, walking onto each as it goes.</summary>
+		public AgentActionResult BridgeTo(Point tile, int itemType = 0) => Begin(new BridgeAction(tile, itemType));
+		/// <summary>Climbs a rope or chain the body stands at, up (negative) or down (positive) by up to <paramref name="tiles"/> tiles.</summary>
+		public AgentActionResult ClimbRope(int tiles) => Begin(new ClimbRopeAction(tiles));
+		/// <summary>Inventory housekeeping without walking: "trash" (bag slot), "favorite" / "unfavorite" (bag slot), "sort", "quickstack" and "depositall" (into the open chest or bank, or every chest within 12 tiles for quickstack), "loadout" (0..2 in the slot argument: the 1.4 equipment loadouts).</summary>
+		public AgentActionResult Inventory(string op, int bagSlot = -1) => Begin(new InventoryAction(op, bagSlot));
+		/// <summary>Swaps two bag slots (moving an item to the hotbar or the ammo slots).</summary>
+		public AgentActionResult MoveSlot(int fromSlot, int toSlot) => Begin(new InventoryAction("move", fromSlot, toSlot));
+		/// <summary>Sets the bed spawn point at a bed (the bed's tile), as a player's right-click on a bed does; vanilla's rule: the bed must be in valid housing.</summary>
+		public AgentActionResult SetSpawn(Point bedTile) => Begin(new SetSpawnAction(bedTile));
+		/// <summary>A player's right-click on a tile (walks within reach): a door, a lever or switch, a buff station, a mod tile's RightClick.</summary>
+		public AgentActionResult Interact(Point tile) => Begin(new InteractAction(tile));
+		/// <summary>Vanilla's housing query on the room around a tile (no walking): whether a town NPC could live there, and what is missing.</summary>
+		public AgentActionResult HousingQuery(Point tile) => Begin(new HousingAction(tile));
+		/// <summary>Talks to a town NPC for a service: "heal" (the Nurse, paid), "reforge" (the Goblin Tinkerer, a bag slot, paid).</summary>
+		public AgentActionResult Service(int npcIndex, string service, int bagSlot = -1) => Begin(new SeqAction(service, new WalkToNpcAction(npcIndex), new ServiceAction(npcIndex, service, bagSlot)));
+
+		// ---------------------------------------------------------------- chests
+		/// <summary>The tile a personal bank is opened at, as vanilla's chest indices: -2 Piggy Bank, -3 Safe, -4 Defender's Forge, -5 Void Vault.</summary>
+		internal static int BankTile(int idx) => idx switch { -2 => TileID.PiggyBank, -3 => TileID.Safes, -4 => TileID.DefendersForge, -5 => TileID.VoidVault, _ => -1 };
+		internal static string BankName(int idx) => idx switch { -2 => "Piggy Bank", -3 => "Safe", -4 => "Defender's Forge", -5 => "Void Vault", _ => "chest " + idx };
+
+		/// <summary>The items of a world chest (index 0+) or of this agent's own bank (-2..-5); null when there is none.</summary>
+		internal Item[] ChestItems(int idx)
+		{
+			if (idx >= 0) return idx < Main.maxChests && Main.chest[idx] != null ? Main.chest[idx].item : null;
+			var inv = Inv; if (inv == null) return null;
+			return idx switch { -2 => inv.Bank, -3 => inv.Bank2, -4 => inv.Bank3, -5 => inv.Bank4, _ => null };
+		}
+
+		internal static bool ChestInReach(SoldierNPC n, int chest, int slack = 0)
+		{
+			if (chest < 0)
+			{
+				int type = BankTile(chest); if (type < 0) return false;
+				Point f = TileNav.FeetTile(n.NPC.Bottom);
+				for (int x = f.X - 8; x <= f.X + 8; x++) for (int y = f.Y - 8; y <= f.Y + 4; y++)
+						if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == type && AgentWorld.InReach(n.NPC.position, x, y, slack)) return true;
+				return false;
+			}
+			if (chest >= Main.maxChests || Main.chest[chest] == null) return false;
+			var c = Main.chest[chest];
+			Vector2 tl = n.NPC.position;
+			for (int dx = 0; dx < 2; dx++) for (int dy = 0; dy < 2; dy++) if (AgentWorld.InReach(tl, c.x + dx, c.y + dy, slack)) return true;
+			return false;
+		}
+
+		internal void CloseChestNow()
+		{
+			if (OpenChestIndex >= 0) AgentBodySystem.ChestLocks.Remove(OpenChestIndex);
+			OpenChestIndex = -1;
+		}
+
+		/// <summary>Short status line: where, what is running, the last result.</summary>
+		public override string ToString()
+		{
+			var n = Npc;
+			return $"agent levy {LevyId} at {(n == null ? "-" : FeetTile.ToString())} {(IsBusy ? "busy:" + CurrentAction : "idle")} last={LastResult}";
+		}
+	}
+}

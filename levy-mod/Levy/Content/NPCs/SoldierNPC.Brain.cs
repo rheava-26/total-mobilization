@@ -2189,6 +2189,7 @@ namespace Levy.Content.NPCs
 		private void ThinkOrder(int now, float nearestHostileTiles)
 		{
 			HangWatch.Brain(NPC.whoAmI, 8);
+			if (Record.AgentMode && Agent_Think(now)) return; // an agent body's action steers it (Common/Agents/Body/SoldierNPC.Agent.cs); inert for every other levy
 			if (Record.Order == SoldierOrder.GoTo && ThinkMapOrder(now)) return; // map-point march (Common/Observe/SoldierNPC.Observe.cs)
 			if (Record.Order == SoldierOrder.HoldBanners && ThinkBannerOrder(now)) return; // walk to the banner stand and stay (SoldierNPC.Banner.cs)
 			if (State == SoldierState.Haul) { ThinkHaul(now, nearestHostileTiles); return; }

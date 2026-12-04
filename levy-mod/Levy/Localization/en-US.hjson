@@ -800,8 +800,8 @@ Mods: {
 				}
 
 				AgentBossHpPlayers: {
-					Label: Agent Boss Hp Players
-					Tooltip: ""
+					Label: Agent bodies raise boss health
+					Tooltip: Bosses gain health for each agent body as they do for each player in multiplayer. Only matters with Agent bodies on
 				}
 			}
 

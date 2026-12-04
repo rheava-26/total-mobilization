@@ -8,7 +8,7 @@ namespace Levy.Common.Agents
 	/// <see cref="IsBusy"/> stays true until it finishes, and the finished result is in <see cref="LastResult"/>.
 	/// A returned result with Ok=false means the action was refused up front; Ok=true means it was accepted (or finished at once).
 	/// Chest indices: 0+ world chests (Main.chest), -2 the agent's own Piggy Bank, -3 Safe, -4 Defender's Forge, -5 Void Vault (opened at the matching tile).
-	/// Equip slots: 0 head, 1 body, 2 legs, 3..8 accessories, 9 wings, 10..19 vanity, 20 boots, 21..30 dyes; -1 weapon, -2 sidearm, -3 hook, -4 ammo pouch, -9 the right slot for the item.</summary>
+	/// Equip slots: 0 head, 1 body, 2 legs, 3..8 accessories, 9 wings, 10..19 vanity, 20 boots, 21..30 dyes, 31 the seventh accessory (Master Mode with a used Demon Heart only); -1 weapon, -2 sidearm, -3 hook, -4 ammo pouch, -9 the right slot for the item.</summary>
 	public interface IAgentBody
 	{
 		int LevyId { get; }

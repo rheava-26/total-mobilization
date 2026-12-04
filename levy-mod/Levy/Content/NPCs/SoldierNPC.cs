@@ -272,6 +272,7 @@ namespace Levy.Content.NPCs
 				d.GrantArmorBenefits(it);
 				d.ApplyEquipFunctional(it, false);
 			}
+			ParityExtraAccessory(d); // an agent's seventh accessory (Master Mode and a Demon Heart)
 			// the wings and boots slots: worn by every levy from the start, applied the same way as an accessory beyond the dummy's slots
 			ApplyMobilityItem(d, Record.Gear.Wings);
 			ApplyMobilityItem(d, Record.Gear.Boots);

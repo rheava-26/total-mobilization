@@ -76,7 +76,7 @@ namespace Levy.Common.Agents.Body
 				var c = Controller(r.Id);
 				c.Tick();
 				var n = c.Npc;
-				if (n != null && n.IsAlive) PickUp(c, n);
+				if (n != null && n.IsAlive) { PickUp(c, n); Parity.BodyParity.Tick(n); }
 			}
 		}
 

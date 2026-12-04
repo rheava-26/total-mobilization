@@ -221,6 +221,7 @@ namespace Levy.Common.Boss
 			if (!TryGetScalingRoot(target, out var root, out int rootType)) return;
 			var rec = soldier.Record;
 			var data = LevyNpcData.Of(root);
+			if (global::Levy.Common.Agents.Parity.BodyBoss.PlayersMode(soldier)) { rec.EngagedBosses.Add(root.whoAmI); if (damage > 0 && LevyConfig.Get.BossesPunishSoldiers && soldier.NPC != null) RecordDamage(data, soldier.NPC.whoAmI, damage); return; } // agent run option: agents scale the boss as players do (vanilla), not as an army
 			bool eow = rootType == NPCID.EaterofWorldsHead;
 			int engagementKey = EngagementKey(rec);
 			int soldiers; float power, strengthSum;

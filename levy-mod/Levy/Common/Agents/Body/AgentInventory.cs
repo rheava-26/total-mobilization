@@ -29,6 +29,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The 1.4 equipment loadouts: three stored sets of what <see cref="LoadoutSlots"/> hold; <see cref="Loadout"/> is the one being worn (its stored set is kept empty while worn).</summary>
 		public Item[][] Loadouts = { Blank(LoadoutWidth), Blank(LoadoutWidth), Blank(LoadoutWidth) };
 		public int Loadout;
+		/// <summary>The seventh accessory (Master Mode and a used Demon Heart: Common/Agents/Parity/BodySlots.cs) and whether the Demon Heart was used.</summary>
+		public Item Acc7 = new Item(); public bool DemonHeart;
 		public const int LoadoutWidth = 11;
 		/// <summary>The levy gear slots a loadout swaps: head, body, legs, six accessories, wings, boots.</summary>
 		public static readonly int[] LoadoutSlots = { Soldiers.SoldierGear.SlotHead, Soldiers.SoldierGear.SlotBody, Soldiers.SoldierGear.SlotLegs, Soldiers.SoldierGear.SlotAcc0, Soldiers.SoldierGear.SlotAcc0 + 1, Soldiers.SoldierGear.SlotAcc0 + 2, Soldiers.SoldierGear.SlotAcc0 + 3, Soldiers.SoldierGear.SlotAcc0 + 4, Soldiers.SoldierGear.SlotAcc0 + 5, Soldiers.SoldierGear.SlotWings, Soldiers.SoldierGear.SlotBoots };
@@ -150,7 +152,7 @@ namespace Levy.Common.Agents.Body
 				["inv"] = SaveArr(Inventory), ["van"] = SaveArr(Vanity), ["dye"] = SaveArr(Dyes), ["misc"] = SaveArr(MiscEquips), ["miscDye"] = SaveArr(MiscDyes),
 				["bank"] = SaveArr(Bank), ["bank2"] = SaveArr(Bank2), ["bank3"] = SaveArr(Bank3), ["bank4"] = SaveArr(Bank4),
 				["spX"] = SpawnX, ["spY"] = SpawnY,
-				["lo0"] = SaveArr(Loadouts[0]), ["lo1"] = SaveArr(Loadouts[1]), ["lo2"] = SaveArr(Loadouts[2]), ["lo"] = Loadout,
+				["lo0"] = SaveArr(Loadouts[0]), ["lo1"] = SaveArr(Loadouts[1]), ["lo2"] = SaveArr(Loadouts[2]), ["lo"] = Loadout, ["demonHeart"] = DemonHeart, ["acc7"] = ItemIO.Save(Acc7),
 			};
 		}
 
@@ -161,6 +163,8 @@ namespace Levy.Common.Agents.Body
 			LoadArr(t, "inv", a.Inventory); LoadArr(t, "van", a.Vanity); LoadArr(t, "dye", a.Dyes); LoadArr(t, "misc", a.MiscEquips); LoadArr(t, "miscDye", a.MiscDyes);
 			LoadArr(t, "bank", a.Bank); LoadArr(t, "bank2", a.Bank2); LoadArr(t, "bank3", a.Bank3); LoadArr(t, "bank4", a.Bank4);
 			LoadArr(t, "lo0", a.Loadouts[0]); LoadArr(t, "lo1", a.Loadouts[1]); LoadArr(t, "lo2", a.Loadouts[2]); a.Loadout = t.ContainsKey("lo") ? Math.Clamp(t.GetInt("lo"), 0, 2) : 0;
+			if (t.ContainsKey("demonHeart")) a.DemonHeart = t.GetBool("demonHeart");
+			if (t.ContainsKey("acc7")) { try { a.Acc7 = ItemIO.Load(t.GetCompound("acc7")); } catch (Exception) { a.Acc7 = new Item(); } }
 			a.SpawnX = t.ContainsKey("spX") ? t.GetInt("spX") : -1; a.SpawnY = t.ContainsKey("spY") ? t.GetInt("spY") : -1;
 			return a;
 		}

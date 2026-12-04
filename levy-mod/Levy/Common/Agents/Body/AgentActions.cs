@@ -616,6 +616,14 @@ namespace Levy.Common.Agents.Body
 				eq = it.headSlot >= 0 && !it.vanity ? 0 : it.bodySlot >= 0 && !it.vanity ? 1 : it.legSlot >= 0 && !it.vanity ? 2 : it.wingSlot > 0 ? 9 : it.dye > 0 ? 21 : Movement.HookInfo.IsHookItem(it) ? -3 : it.ammo > 0 && !it.IsACoin ? -4 : it.accessory ? (g.CanHold(Soldiers.SoldierGear.SlotBoots, it) ? 20 : FreeAcc(g, r)) : it.damage > 0 ? -1 : -100;
 				if (eq == -100) return Fail(it.Name + " is not something to equip (armor, accessory, wings, dye, hook, ammo or weapon)");
 			}
+			if (eq == 31)
+			{
+				if (!Parity.BodySlots.HasSeventh(r)) return Fail("the seventh accessory slot needs Master Mode and a used Demon Heart");
+				if (!it.IsAir && !it.accessory) return Fail(it.Name + " is not an accessory");
+				Item old7 = b.Inv.Acc7 ?? new Item(); b.Inv.Acc7 = it.IsAir ? new Item() : it; b.Bag[_bag] = old7.IsAir ? new Item() : old7;
+				var n7 = b.Npc; if (n7 != null) n7.StatsDirty = true;
+				return Ok(it.IsAir ? $"took off {old7.Name} into bag slot {_bag}" : $"equipped {it.Name} in the seventh accessory slot");
+			}
 			if (eq >= 10 && eq <= 19) { Swap(b.Inv.Vanity, eq - 10, b, it); return Ok($"wearing {it.Name} as vanity"); }
 			if (eq >= 21 && eq <= 30) { if (!it.IsAir && it.dye <= 0) return Fail(it.Name + " is not a dye"); Swap(b.Inv.Dyes, eq - 21, b, it); return Ok($"dye {it.Name} on"); }
 			int gs = eq switch
@@ -624,8 +632,8 @@ namespace Levy.Common.Agents.Body
 				0 => Soldiers.SoldierGear.SlotHead, 1 => Soldiers.SoldierGear.SlotBody, 2 => Soldiers.SoldierGear.SlotLegs, 9 => Soldiers.SoldierGear.SlotWings, 20 => Soldiers.SoldierGear.SlotBoots,
 				_ => eq >= 3 && eq <= 8 ? Soldiers.SoldierGear.SlotAcc0 + (eq - 3) : -1,
 			};
-			if (gs < 0) return Fail($"equip slot {eq} does not exist (0-2 armor, 3-8 accessories, 9 wings, 10-19 vanity, 20 boots, 21-30 dyes, -1 weapon, -2 sidearm, -3 hook, -4 ammo, -9 auto)");
-			if (gs >= Soldiers.SoldierGear.SlotAcc0 && gs < Soldiers.SoldierGear.SlotAmmo && gs - Soldiers.SoldierGear.SlotAcc0 >= r.AccessorySlots) return Fail($"this levy has {r.AccessorySlots} accessory slots open (grade and guides); slot {eq} is closed");
+			if (gs < 0) return Fail($"equip slot {eq} does not exist (0-2 armor, 3-8 accessories, 9 wings, 10-19 vanity, 20 boots, 21-30 dyes, 31 the seventh accessory, -1 weapon, -2 sidearm, -3 hook, -4 ammo, -9 auto)");
+			if (gs >= Soldiers.SoldierGear.SlotAcc0 && gs < Soldiers.SoldierGear.SlotAmmo && gs - Soldiers.SoldierGear.SlotAcc0 >= r.AccessorySlots) return Fail($"this body has {r.AccessorySlots} accessory slots open (a player's: 5, +1 after a Demon Heart in Expert, +1 in Master Mode); slot {eq} is closed");
 			if (!it.IsAir && !g.CanHold(gs, it)) return Fail($"{it.Name} can't go in that slot{(WorldAlter.IsTool(it) ? " (a tool is used from the bag, never carried as a weapon)" : "")}");
 			Item old = g.Get(gs) ?? new Item();
 			g.Set(gs, it.IsAir ? new Item() : it); g.SetLocked(gs, !it.IsAir);

@@ -324,6 +324,6 @@ namespace Levy.Content.NPCs
 		}
 
 		/// <summary>The gear cache may serve this levy's build: on, Calamity's or another gear mod's frame in use, not an officer.</summary>
-		private bool GearCacheEligible => GearCache.On && !OfficerMode && Record != null && !Hostile;
+		private bool GearCacheEligible => GearCache.On && !OfficerMode && Record != null && !Hostile && !ParityOn;
 	}
 }

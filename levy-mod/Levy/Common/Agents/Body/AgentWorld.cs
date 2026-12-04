@@ -69,17 +69,7 @@ namespace Levy.Common.Agents.Body
 
 		public static string TileName(int type, int x = -1, int y = -1)
 		{
-			try
-			{
-				if (x >= 0 && y >= 0)
-				{
-					int look = MapHelper.TileToLookup(type, Main.tile[x, y].TileFrameY / 18 % 2);
-					string n = Lang.GetMapObjectName(look);
-					if (!string.IsNullOrEmpty(n)) return n;
-				}
-			}
-			catch (Exception) { }
-			try { string n0 = Lang.GetMapObjectName(MapHelper.TileToLookup(type, 0)); if (!string.IsNullOrEmpty(n0)) return n0; } catch (Exception) { }
+			// the map's names need the map data, which a dedicated server never loads: the name of the item that places the tile instead (Work Bench, Hellstone); a few tiles have none
 			if (_tileItemName == null)
 			{
 				var d = new Dictionary<int, string>();

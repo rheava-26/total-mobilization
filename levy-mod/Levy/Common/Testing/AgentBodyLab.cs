@@ -391,6 +391,68 @@ namespace Levy.Common.Testing
 				Check("its own Dynamite breaks blocks as a player's does", bricks1 < bricks0);
 			}
 
+			// ---- 10b. more of a player's kit: Recall to the bed, rope and climbing it, crystals, armor, the Nurse, bag housekeeping, a hammer on a wall ----
+			{
+				var ab = (AgentBody)a;
+				bag[16] = Make(ItemID.RecallPotion); bag[17] = Make(ItemID.Rope, 30); bag[18] = Make(ItemID.ManaCrystal); bag[19] = Make(ItemID.LifeCrystal);
+				bag[20] = Make(ItemID.CopperHelmet); bag[21] = Make(ItemID.WoodenHammer);
+				var rr = Wait(a, a.UseItem(16), 30);
+				Note($"recall: {R(rr)} body at {a.FeetTile} (bed spawn {recA.Agent.SpawnX},{recA.Agent.SpawnY})");
+				Check("a Recall Potion takes it to its bed", rr.Ok && Math.Abs(a.FeetTile.X - recA.Agent.SpawnX) <= 2);
+				// a rope from a beam, placed down to the floor, then climbed
+				int rx = X0 + 44;
+				SetTile(rx, Y0 - 12, TileID.Stone);
+				var gw = Wait(a, a.GoTo(new Point(rx - 2, Y0 - 1)), 60 * 30);
+				int ropes = 0; string ropeWhy = "";
+				for (int k = 0; k < 14 && !(Main.tile[rx, Y0 - 1].HasTile && Main.tileRope[Main.tile[rx, Y0 - 1].TileType]); k++)
+				{
+					int ty = Y0 - 11; while (ty < Y0 - 1 && Main.tile[rx, ty].HasTile && Main.tileRope[Main.tile[rx, ty].TileType]) ty++;
+					var rp = Wait(a, a.Place(new Point(rx, ty), ItemID.Rope), 60 * 20);
+					if (rp.Ok) ropes++; else { ropeWhy = rp.Reason; break; }
+				}
+				Note($"rope: walk {R(gw)}, {ropes} placed {ropeWhy}");
+				var gr = Wait(a, a.GoTo(new Point(rx, Y0 - 1)), 60 * 30);
+				int y0 = a.FeetTile.Y;
+				var cl = Wait(a, ab.ClimbRope(-7), 60 * 20);
+				int y1 = a.FeetTile.Y;
+				Note($"climb: at rope {R(gr)} | {R(cl)} feet y {y0} -> {y1}");
+				Check($"it hangs a rope and climbs it ({y0 - y1} tiles up)", ropes >= 8 && cl.Ok && y0 - y1 >= 5);
+				Step(90); // down again (lets go: falls to the floor)
+				int mana0 = recA.MaxMana;
+				var mc = Wait(a, a.UseItem(18), 30);
+				var lc = Wait(a, a.UseItem(19), 30);
+				Note($"crystals: mana {R(mc)} ({mana0} -> {recA.MaxMana}) | life {R(lc)}");
+				Check("a Mana Crystal raises its mana; a Life Crystal past the maximum is refused with the reason", mc.Ok && recA.MaxMana > mana0 && !lc.Ok && lc.Reason.Contains("maximum"));
+				var n = (SoldierNPC)Main.npc[recA.BodyIndex].ModNPC;
+				Step(70); int def0 = n.Defense;
+				var eq = Wait(a, a.Equip(20, -9), 10);
+				Step(70);
+				Note($"armor: {R(eq)} defense {def0} -> {n.Defense}");
+				Check("it puts on a Copper Helmet from its bag (the body's defense rises)", eq.Ok && recA.Gear.Head.type == ItemID.CopperHelmet && n.Defense > def0);
+				// the Nurse
+				int nu = NPC.NewNPC(NPC.GetSource_None(), (int)a.Position.X + 64, (int)a.Position.Y + 20, NPCID.Nurse);
+				Step(2);
+				n.NPC.life = Math.Max(1, n.NPC.lifeMax / 2); long c0 = a.Coins; int l0 = n.NPC.life;
+				var heal = nu >= 0 && nu < Main.maxNPCs ? Wait(a, ab.Service(nu, "heal"), 60 * 20) : AgentActionResult.Fail("no nurse");
+				Note($"nurse: {R(heal)} life {l0} -> {n.NPC.life}, coins {c0} -> {a.Coins}");
+				Check("the Nurse heals it for its own coins", heal.Ok && n.NPC.life == n.NPC.lifeMax && a.Coins < c0);
+				if (nu >= 0 && nu < Main.maxNPCs) Main.npc[nu].active = false;
+				// bag housekeeping
+				var fav = Wait(a, ab.Inventory("favorite", 0), 5);
+				var tr = Wait(a, ab.Inventory("trash", 0), 5);
+				int st = Array.FindIndex(bag, it => it.type == ItemID.StoneBlock);
+				var tr2 = st >= 0 ? Wait(a, ab.Inventory("trash", st), 5) : AgentActionResult.Fail("no stone");
+				var so = Wait(a, ab.Inventory("sort"), 5);
+				Note($"bag ops: favourite {R(fav)} | trash favourite {R(tr)} | trash stone {R(tr2)} | sort {R(so)}");
+				Check("bag housekeeping: a favourite is kept from the trash, other stacks can be trashed, the bag sorts", fav.Ok && !tr.Ok && tr2.Ok && so.Ok && CountType(bag, ItemID.CopperPickaxe) == 1 && CountType(bag, ItemID.StoneBlock) == 0);
+				// a hammer takes down a background wall of the house
+				var gh = Wait(a, a.GoTo(new Point(X0 + 57, Y0 - 1)), 60 * 30);
+				var mw = Wait(a, a.Mine(new Point(X0 + 57, Y0 - 3), true), 60 * 30);
+				int wallItems = CountType(bag, ItemID.WoodWall);
+				Note($"wall: walk {R(gh)} | {R(mw)} wall left={Main.tile[X0 + 57, Y0 - 3].WallType} wood walls in bag {wallItems}");
+				Check("a hammer takes down a background wall", mw.Ok && Main.tile[X0 + 57, Y0 - 3].WallType == 0);
+			}
+
 			// ---- 11. a normal levy is unchanged ----
 			{
 				var plain = new SoldierRecord { Id = RosterSystem.Instance.NextId++, Name = "Pvt. Plain", CommanderName = "AgentLabCmd" };

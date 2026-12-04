@@ -240,6 +240,21 @@ namespace Levy.Common.Testing
 				else Inf("Brimstone Crags tile or biome type not found by name; the Crag zone is read the same way as every ModBiome (BiomeLoader port), but this run did not exercise it");
 			}
 			Inf("Searing Lava (Calamity: ZoneCalamity && lavaWet), the Perforator Hive / Hive Mind despawn read (ZoneCrimson / ZoneCorrupt of the targeted dummy) and Sunken Sea / Abyss use the same per-body flags checked above; the buff and despawn calls themselves were not exercised");
+			// JOIN (paritybody x parityworld): lending the dummies into Main.player slots must leave the dummy's real buff pass and stats exactly as they were, and leak no slot
+			{
+				sa.NPC.AddBuff(BuffID.Ironskin, 60 * 60); sa.NPC.AddBuff(BuffID.Regeneration, 60 * 60); Step(30);
+				var d = sa.Dummy; int def0 = d.statDefense; int who0 = d.whoAmI; var inv0 = d.inventory; int lm0 = d.statLifeMax; bool had0 = d.HasBuff(BuffID.Ironskin) && d.HasBuff(BuffID.Regeneration);
+				long lends0 = ParityLend.OtherLends + ParityLend.TimeLends + ParityLend.SpawnLends; bool leak = false;
+				for (int k = 0; k < 6; k++)
+				{
+					ParityLend.Begin(true, k % 2 == 0); ParityLend.End();
+					for (int i = 200; i < 255; i++) if (ParityLend.IsLentSlot(i) || ReferenceEquals(Main.player[i], d)) leak = true;
+				}
+				Step(40);
+				bool same = d.whoAmI == who0 && ReferenceEquals(d.inventory, inv0) && d.statLifeMax == lm0 && d.HasBuff(BuffID.Ironskin) && d.HasBuff(BuffID.Regeneration) && d.statDefense >= def0 && sa.NPC.HasBuff(BuffID.Ironskin);
+				Obs($"JOIN lend vs buffs: dummy whoAmI {who0} -> {d.whoAmI}, defense {def0} -> {d.statDefense}, buffs kept={had0 && d.HasBuff(BuffID.Ironskin) && d.HasBuff(BuffID.Regeneration)}, slot leak={leak}, lends during the check {ParityLend.OtherLends + ParityLend.TimeLends + ParityLend.SpawnLends - lends0}");
+				Check("JOIN: six lends (with and without the bag) leave the dummy's buffs, defense, slot number, bag and max life as they were, and no Main.player slot keeps a body", same && !leak && !ParityLend.Lending);
+			}
 			_god = false; Remove(u); Remove(n); Remove(a); Step(3);
 		}
 

@@ -392,6 +392,6 @@ namespace Levy.Content.NPCs
 		}
 
 		/// <summary>The approximate frame may serve this levy: interval above 1, fighting (not dormant: the caller says), not an officer or turned, and the exact cache off.</summary>
-		private bool GearApproxEligible(int interval) => interval > 1 && !GearCache.On && !OfficerMode && Record != null && !Hostile && !MindControlled;
+		private bool GearApproxEligible(int interval) => interval > 1 && !GearCache.On && !OfficerMode && Record != null && !Hostile && !MindControlled && !ParityOn; // !ParityOn: an agent body runs the exact frame every tick, so a player-side meter or timer (Calamity Rage, Adrenaline, the Trinket of Chi countdown) advances at a player's rate (Common/Agents/Parity)
 	}
 }

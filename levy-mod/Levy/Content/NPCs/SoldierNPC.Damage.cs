@@ -305,11 +305,14 @@ namespace Levy.Content.NPCs
 		private int ApplyPotionBuffs(Player d)
 		{
 			int regen = 0;
+			bool par = ParityInFrame; // agent body in the gear frame: its helpful buffs already ran through the real buff update (BuffPass), so the hand-made table skips them
 			for (int i = 0; i < NPC.maxBuffs; i++)
 			{
 				if (NPC.buffType[i] <= 0 || NPC.buffTime[i] <= 0) continue;
+				if (par && global::Levy.Common.Agents.Parity.BodyBuffs.Generic(NPC.buffType[i])) continue;
 				regen += ApplyBuffEffect(d, NPC.buffType[i]);
 			}
+			if (ParityOn) global::Levy.Common.Agents.Parity.BodyBuffs.Capture(this, d); // the flags the gear and buffs left on the dummy (lava, fire, perception)
 			ApplySetStats(d); // armor set bonuses vanilla applies through buffs (SoldierNPC.ArmorSets.cs)
 			if (ExtraBuffStats != null) { try { regen += ExtraBuffStats(this, d); } catch (Exception) { } } // a companion mod's own stat deltas (Thorium bard empowerments)
 			return regen;

@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Body
 		{
 			get
 			{
-				var r = Rec; var a = new Item[21];
+				var r = Rec; var a = new Item[32];
 				for (int i = 0; i < a.Length; i++) a[i] = new Item();
 				if (r == null) return a;
 				var g = r.Gear;
@@ -52,6 +52,7 @@ namespace Levy.Common.Agents.Body
 				a[9] = g.Wings ?? new Item();
 				for (int i = 0; i < 10; i++) a[10 + i] = Inv.Vanity[i];
 				a[20] = g.Boots ?? new Item();
+				a[31] = Inv.Acc7 ?? new Item(); // the seventh accessory (Master Mode and a used Demon Heart)
 				return a;
 			}
 		}

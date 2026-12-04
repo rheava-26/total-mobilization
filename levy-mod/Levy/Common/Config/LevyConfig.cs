@@ -40,6 +40,8 @@ namespace Levy.Common.Config
 		/// <summary>Retired (boss life now follows gear strength, BossHpArmyStrength); kept so saved config files still load. Hidden and ignored.</summary>
 		[Newtonsoft.Json.JsonIgnore] [DefaultValue(2)] public int BossHpScalingPercentPerCp = 2;
 		[Range(0f, 5f)] [Increment(0.1f)] [DefaultValue(1f)] public float BossHpArmyStrength;
+		/// <summary>Agent runs only: agent bodies count as players for vanilla's multiplayer boss scaling instead of adding to the army scaling (Common/Agents/Parity/BodyBoss.cs). Off by default; env LEVY_AGENT_BOSSHP overrides.</summary>
+		[DefaultValue(false)] public bool AgentBossHpPlayers;
 		[Range(0, 1000)] [DefaultValue(0)] public int BossHpScalingCapPercent;
 		[Range(0f, 3f)] [DefaultValue(1f)] public float FearMultiplier;
 		[DefaultValue(FearModelSetting.Events)] [DrawTicks] public FearModelSetting FearModel;

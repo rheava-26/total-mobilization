@@ -74,6 +74,7 @@ namespace Levy.Content.Buffs
 		public void Refresh(NPC npc)
 		{
 			bool lava = npc.HasBuff(ModContent.BuffType<LavaShotBuff>());
+			if (!lava && npc.ModNPC is global::Levy.Content.NPCs.SoldierNPC sb && sb.ParityOn) lava = global::Levy.Common.Agents.Parity.BodyLava.Protected(sb); // agent body: Obsidian Skin, Lava Charm and the like (Common/Agents/Parity/BodyLava.cs)
 			bool fizz = npc.HasBuff(ModContent.BuffType<FizzyBuff>());
 			Fizzy = fizz;
 			npc.lavaImmune = lava;

@@ -47,7 +47,7 @@ namespace Levy.Content.NPCs
 			if (d.HasBuff(BuffID.Campfire) || (scene.HasCampfire && !campfire0)) f |= StationFlags.Campfire;
 			if (d.HasBuff(BuffID.HeartLamp) || (scene.HasHeartLantern && !lantern0)) f |= StationFlags.HeartLantern;
 			_gearStations = f;
-			if (LevyUtil.IsClient) return;
+			if (LevyUtil.IsClient || ParityOn) return; // an agent body's food is on the body already and runs through the real buff update (Common/Agents/Parity/BodyBuffs.cs)
 			foreach (int food in new[] { BuffID.WellFed, BuffID.WellFed2, BuffID.WellFed3 })
 				if (d.HasBuff(food)) { NPC.AddBuff(food, 180); StatsDirty = true; }
 		}

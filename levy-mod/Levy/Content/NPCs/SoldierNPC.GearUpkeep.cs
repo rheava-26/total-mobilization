@@ -55,12 +55,13 @@ namespace Levy.Content.NPCs
 		/// A levy in vanilla-only gear that still takes its stats from the gear frame once a second (RefreshStats) because a gear mod's hooks are part of every Player's stats. It is not ticked every tick (that is <see cref="UpkeepActive"/>, for gear whose
 		/// effects work across ticks); the stat pass alone is enough for a Player's numbers to match.
 		/// </summary>
-		private bool StatFrameNeeded => GearModLoaded && GearUpkeep.Mode > 0 && !OfficerMode && Record != null && Dummy != null && PipelineOk && Main.GameUpdateCount >= _upkeepPausedUntil;
+		private bool StatFrameNeeded => (GearModLoaded || ParityBuffFrame) && GearUpkeep.Mode > 0 && !OfficerMode && Record != null && Dummy != null && PipelineOk && Main.GameUpdateCount >= _upkeepPausedUntil;
 
 		private bool ComputeUpkeepNeed()
 		{
 			if (_defDamageLive) _defDamageLive = DefDamageOn && CalDefenseDamageNow() > 0; // regained: the frame can stop
 			var g = Record?.Gear; if (g == null) return false;
+			if (ParityOn && global::Levy.Common.Agents.Parity.BodyCalamity.MetersLive(Dummy)) return true; // an agent body in a world where Rage or Adrenaline run: they build in the player's own per-tick update (Common/Agents/Parity/BodyCalamity.cs)
 			if (_defDamageLive) return true; // Calamity's defense damage (taken on a hit, regained over time) lives in the player pass: the frame keeps it ticking until it is regained
 			if (Common.Team.TeamItems.HoldsStatBuff(NPC)) return true; // a team item's mod buff raises a flag the mod's later hooks read: that needs the frame
 			if (NeedsUpkeep(g.Head) || NeedsUpkeep(g.Body) || NeedsUpkeep(g.Legs)) return true;
@@ -129,7 +130,7 @@ namespace Levy.Content.NPCs
 				return false;
 			}
 			if (_calmTicks < DormantCalmTicks) { _calmTicks++; return false; }
-			if (!DormancyOn) return false;
+			if (!DormancyOn || ParityOn) return false; // an agent body never sleeps: a player's counters (Calamity's Chi, Rage, Adrenaline timers) run every tick (Common/Agents/Parity)
 			if (!_wasDormant) { _wasDormant = true; DormantSleeps++; }
 			return true;
 		}
@@ -380,9 +381,11 @@ namespace Levy.Content.NPCs
 		private static void BuffPass(Player d)
 		{
 			for (int b = 0; b < d.buffType.Length; b++) if (d.buffType[b] > 0 && d.buffType[b] < BuffID.Count && !(GearUpkeep.Mode == 3 && d.buffType[b] == BuffID.LeafCrystal)) d.DelBuff(b);
+			GearUpkeep.Body?.ParityBuffLoad(d); // agent body: its helpful buffs onto the dummy's slots, so the real update below runs them (Common/Agents/Parity/BodyBuffs.cs)
 			PlayerLoader.PreUpdateBuffs(d);
 			for (int b = 0; b < d.buffType.Length; b++) if (d.buffType[b] > 0) { d.UpdateBuffs(DummySlot); break; }
 			PlayerLoader.PostUpdateBuffs(d);
+			GearUpkeep.Body?.ParityBuffAfter(d);
 		}
 
 		/// <summary><see cref="RunHook(Action)"/> for a hook that takes the dummy.</summary>

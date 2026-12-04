@@ -798,6 +798,11 @@ Mods: {
 					Label: Do Not Attack Npc Names
 					Tooltip: ""
 				}
+
+				AgentBossHpPlayers: {
+					Label: Agent Boss Hp Players
+					Tooltip: ""
+				}
 			}
 
 			MilestoneReward: {

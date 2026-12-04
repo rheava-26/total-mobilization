@@ -117,7 +117,9 @@ namespace Levy.Common.Soldiers
 		/// Max HP: <see cref="RawHp"/> held under the hard ceiling of every soldier, <see cref="LevyConstants.MaxSoldierHp"/> (the vanilla player's 500), and never below 1.
 		/// No path raises it: it is a pure function of the record, and a body's <c>NPC.lifeMax</c> is pinned to it every tick (see <c>SoldierNPC.PinLifeMax</c>).
 		/// </summary>
-		public int MaxHp => Math.Clamp(Options.LevyOptions.StatsOn ? Options.LevyOptions.AdjustMaxHp(this, RawHp) : RawHp, 1, LevyConstants.MaxSoldierHp);
+		public int MaxHp => Math.Clamp(Options.LevyOptions.StatsOn ? Options.LevyOptions.AdjustMaxHp(this, RawHp) : RawHp, 1, LevyConstants.MaxSoldierHp) + ParityLifeBonus;
+		/// <summary>Agent bodies only (Common/Agents/Parity/BodyBuffs): the max life and max mana the body's buffs give it this pass (Lifeforce); 0 for every normal levy, never saved.</summary>
+		public int ParityLifeBonus, ParityManaBonus;
 
 		/// <summary>The mana pool the crystals (or the guides, for a militiaman) give: <see cref="RawMana"/> held under the ceiling of <see cref="LevyConstants.MaxMana"/> (the vanilla player's 200 from crystals), and never below 0.</summary>
 		public int BaseMaxMana => Math.Clamp(RawMana, 0, LevyConstants.MaxMana);
@@ -148,7 +150,7 @@ namespace Levy.Common.Soldiers
 		public void InvalidateGearMana() => _gearManaStamp = 0;
 
 		/// <summary>Max mana: the crystal pool (<see cref="BaseMaxMana"/>, never above the vanilla player's 200) plus what the worn gear adds (<see cref="GearMana"/>), the same way a player's pool is built.</summary>
-		public int MaxMana => BaseMaxMana + GearMana;
+		public int MaxMana => BaseMaxMana + GearMana + ParityManaBonus;
 
 		/// <summary>Accessory slots a soldier of this grade opens: the grade's, plus the Guide to Expertise's, never more than a soldier can carry.</summary>
 		public static int AccessorySlotsFor(Grade grade)
@@ -159,7 +161,7 @@ namespace Levy.Common.Soldiers
 			return Math.Max(LevyConstants.MinAccessorySlots, LevySlotMath.Compute(gradeSlots, LevySlotMath.ExpertiseSlots, GuideSystem.ExpertiseRead, LevyProgressionSystem.MilestoneSlots, SoldierGear.AccessorySlots));
 		}
 		/// <summary>Accessory slots: the grade's, plus the Guide to Expertise's, never more than a soldier can carry.</summary>
-		public int AccessorySlots => AccessorySlotsFor(Grade);
+		public int AccessorySlots => AgentMode && Agents.Parity.BodyParity.On(this) ? Math.Min(SoldierGear.AccessorySlots, Agents.Parity.BodySlots.PlayerSlots(this)) : AccessorySlotsFor(Grade); // an agent body wears a player's slots (Common/Agents/Parity/BodySlots.cs)
 		public int CommandPointCost => Kind == SoldierKind.Militia ? 1 : LevyConstants.GradeCpCost[(int)Grade];
 		/// <summary>Command points this soldier occupies right now: <see cref="CommandPointCost"/>, or none while he is in reserve.</summary>
 		public int CommandPointsHeld => Reserve ? 0 : CommandPointCost;

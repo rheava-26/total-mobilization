@@ -67,7 +67,9 @@ namespace Levy.Common.Agents.Body
 					d.direction = aim.X >= n.NPC.Center.X ? 1 : -1;
 					for (int i = 0; i < d.buffType.Length; i++) { d.buffType[i] = 0; d.buffTime[i] = 0; }
 					before = d.position;
+					d.extraAccessory = inv.DemonHeart; // a Demon Heart used in this frame sets it (vanilla ItemCheck); kept on the record (Parity/BodySlots.cs)
 					fn(d);
+					if (d.extraAccessory) inv.DemonHeart = true;
 					b.Hands = UseState.Of(d);
 					res.DummyMoved = d.position;
 					// buffs the use gave the dummy (a potion's, a food's, a flask's): carried to the body afterwards
@@ -77,6 +79,7 @@ namespace Levy.Common.Agents.Body
 				finally
 				{
 					if (view == null) Main.GameViewMatrix = null;
+					d.extraAccessory = false;
 					combat.To(d);
 					d.inventory = savedInv; d.selectedItem = savedSel; d.chest = savedChest;
 					d.bank.item = b1; d.bank2.item = b2; d.bank3.item = b3; d.bank4.item = b4;

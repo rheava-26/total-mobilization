@@ -95,7 +95,7 @@ namespace Levy.Common.Agents.Link
 			{
 				string id = "a" + (k + 1);
 				if (AgentRegistry.ById(id) != null) continue;
-				Vector2 at = k == 0 ? new Vector2(Cx * 16 + 8, FloorY * 16) : k < 5 ? new Vector2((Cx - 30 + k * 6) * 16 + 8, FloorY * 16) : new Vector2((Cx - 1200 + k * 350) * 16 + 8, (FloorY - 200 + k * 40) * 16);
+				Vector2 at = k == 0 ? new Vector2(Cx * 16 + 8, FloorY * 16) : k < 5 ? new Vector2((Cx - 30 + k * 6) * 16 + 8, FloorY * 16) : new Vector2((600 + (k - 5) * 700) * 16 + 8, (FloorY - 100 + (k - 5) * 25) * 16);
 				if (k >= 5) { int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); } }
 				var rec = AgentAdmin.NewLevy("Pvt. Agent" + (k + 1), at, ItemID.CopperShortsword);
 				if (rec == null) throw new InvalidOperationException("levy did not spawn for " + id);

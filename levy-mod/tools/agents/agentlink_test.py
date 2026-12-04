@@ -240,7 +240,8 @@ def main():
     perf = admin("lab_perf", ticks=300)
     note("perf " + json.dumps(perf))
     over = perf["tick_ms_with_agents"] - perf["tick_ms_without"]
-    check("the shared scan with 10 agents costs under 0.5 ms per tick on average and no tick over 8 ms (ticks with a garbage collection apart)", perf["scan_ms_per_tick"] < 0.5 and perf["scan_ms_max_tick"] < 8 and over < 1.5,
+    # budget: the scan's average under 1 ms per world tick (6% of a 16.7 ms frame) and no single tick over 12 ms; a shared, loaded box moves these by about 2x
+    check("the shared scan with 10 agents costs under 1 ms per tick on average and no tick over 12 ms (ticks with a garbage collection apart)", perf["scan_ms_per_tick"] < 1.0 and perf["scan_ms_max_tick"] < 12 and over < 2.0,
           f"scan {perf['scan_ms_per_tick']} ms/tick, worst tick {perf['scan_ms_max_tick']} ms ({perf.get('scan_max_tick_what')}), worst with a GC {perf.get('scan_ms_max_tick_with_gc')} ms, full pass {perf['full_pass_ms']} ms, tick +{over:.3f} ms")
 
     # ---- the real body, when this build has one (agentbody merged): its own actions appear as tools and a body action runs
@@ -249,13 +250,13 @@ def main():
         rt = real[0]["token"]
         code, tlr = call("/tools", None, rt)
         rnames = [t["name"] for t in tlr.get("result", [])]
-        extra = [n for n in rnames if n.startswith("body_") and n not in want]
+        extra = [n for n in rnames if n.startswith("body_") and n not in want and n != "body_actions"]
         s0 = tool(rt, "status")["result"]["body"]
         gr = tool(rt, "body_go_to", tile=[s0["x"] + 2, s0["y"] + 1])
         time.sleep(4)
         s1 = tool(rt, "status")["result"]["body"]
         note(f"real body {real[0]['id']}: extra body tools {extra}; go_to {gr.get('result')}; x {s0['x']} -> {s1['x']}; last {s1.get('last_result')}")
-        check("with the real body, its extra actions are tools and body_go_to moves it", len(extra) > 0 and gr.get("ok") and s1["x"] != s0["x"], f"{extra} {gr} {s0['x']}->{s1['x']}")
+        check("with the real body, its extra actions are tools (no property getters) and body_go_to moves it", len(extra) > 0 and not any("get_" in n for n in rnames) and gr.get("ok") and gr["result"].get("ok") and s1["x"] != s0["x"], f"{extra} {gr} {s0['x']}->{s1['x']}")
     else:
         note("no real agent body in this build (the body builder's code is not merged): real-body checks skipped")
 

@@ -207,7 +207,7 @@ namespace Levy.Common.Agents.Link
 			var b = a?.Body;
 			if (b != null) foreach (var it in b.GetType().GetInterfaces()) if (it != typeof(IAgentBody) && it.Name.StartsWith("IAgent") && !types.Contains(it)) types.Add(it);
 			var outL = new List<MethodInfo>();
-			foreach (var t in types) foreach (var m in t.GetMethods()) if (m.ReturnType == typeof(AgentActionResult) && !outL.Any(x => x.Name == m.Name)) outL.Add(m);
+			foreach (var t in types) foreach (var m in t.GetMethods()) if (m.ReturnType == typeof(AgentActionResult) && !m.IsSpecialName && !outL.Any(x => x.Name == m.Name)) outL.Add(m);
 			// and every other public action the body's class offers (the body builder's additions: DigTo, BridgeTo, ...)
 			if (b != null) foreach (var m in b.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)) if (m.ReturnType == typeof(AgentActionResult) && !m.IsSpecialName && !outL.Any(x => x.Name == m.Name)) outL.Add(m);
 			return outL;

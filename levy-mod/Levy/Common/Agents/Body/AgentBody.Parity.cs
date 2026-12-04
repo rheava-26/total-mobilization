@@ -26,6 +26,64 @@ namespace Levy.Common.Agents.Body
 		}
 		public AgentActionResult PylonList() => Begin(new PylonListAction());
 
+		// ---- wire ----
+		private AgentActionResult Wire(Point tile, int slot, string tool, int uses, string name, Func<AgentActionResult> verify)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 5)) return AgentActionResult.Fail("the tile is outside the world");
+			if (slot < 0) return AgentActionResult.Fail(tool);
+			var parts = new System.Collections.Generic.List<AgentAction> { new GoToAction(tile, 3) };
+			parts.Add(new ToolUseAction(slot, AgentWire.Center(tile), uses));
+			parts.Add(new VerifyAction(name, verify));
+			return Begin(new SeqAction(name, parts.ToArray()));
+		}
+		public AgentActionResult PlaceWire(Point tile, string color = "red")
+		{
+			color = (color ?? "red").Trim().ToLowerInvariant();
+			int[] wrenches = color switch { "red" => new int[] { ItemID.Wrench, ItemID.MulticolorWrench }, "blue" => new int[] { ItemID.BlueWrench, ItemID.MulticolorWrench }, "green" => new int[] { ItemID.GreenWrench, ItemID.MulticolorWrench }, "yellow" => new int[] { ItemID.YellowWrench, ItemID.MulticolorWrench }, _ => null };
+			if (wrenches == null) return AgentActionResult.Fail("color is red | blue | green | yellow");
+			if (AgentWire.Slot(Bag, ItemID.Wire) < 0) return AgentActionResult.Fail("no Wire in the bag");
+			if (WorldGen.InWorld(tile.X, tile.Y, 5) && AgentWire.Has(Main.tile[tile.X, tile.Y], color)) return AgentActionResult.Fail($"that tile already has {color} wire");
+			int slot = AgentWire.Slot(Bag, wrenches);
+			return Wire(tile, slot, $"no {(color == "red" ? "Wrench" : char.ToUpper(color[0]) + color.Substring(1) + " Wrench")} (or a Multicolor Wrench) in the bag", 1, "place_wire", () =>
+			{
+				bool ok = AgentWire.Has(Main.tile[tile.X, tile.Y], color); if (ok) AgentWire.Placed++;
+				return ok ? AgentActionResult.Success($"{color} wire placed at ({tile.X},{tile.Y})") : AgentActionResult.Fail($"no {color} wire appeared at ({tile.X},{tile.Y}): the wrench did not place (out of reach, or the wrench is not set to {color})");
+			});
+		}
+		public AgentActionResult CutWire(Point tile)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 5)) return AgentActionResult.Fail("the tile is outside the world");
+			if (AgentWire.Count(Main.tile[tile.X, tile.Y]) == 0) return AgentActionResult.Fail("there is no wire on that tile");
+			int slot = AgentWire.Slot(Bag, ItemID.WireCutter, ItemID.MulticolorWrench);
+			return Wire(tile, slot, "no Wire Cutter in the bag", 4, "cut_wire", () =>
+			{
+				int left = AgentWire.Count(Main.tile[tile.X, tile.Y]);
+				if (left == 0) { AgentWire.Cut++; return AgentActionResult.Success($"cut the wire at ({tile.X},{tile.Y})"); }
+				return AgentActionResult.Fail($"{left} wire(s) still on ({tile.X},{tile.Y}) after four cuts");
+			});
+		}
+		public AgentActionResult Actuate(Point tile, bool put = true)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 5)) return AgentActionResult.Fail("the tile is outside the world");
+			var t = Main.tile[tile.X, tile.Y];
+			if (!t.HasTile) return AgentActionResult.Fail("there is no block at that tile to hold an actuator");
+			if (put)
+			{
+				if (t.HasActuator) return AgentActionResult.Fail("that block already has an actuator");
+				return Wire(tile, AgentWire.Slot(Bag, ItemID.Actuator), "no Actuator in the bag", 1, "place_actuator", () =>
+				{
+					bool ok = Main.tile[tile.X, tile.Y].HasActuator; if (ok) AgentWire.Actuated++;
+					return ok ? AgentActionResult.Success($"actuator placed on ({tile.X},{tile.Y})") : AgentActionResult.Fail("no actuator appeared (out of reach)");
+				});
+			}
+			if (!t.HasActuator) return AgentActionResult.Fail("that block has no actuator");
+			return Wire(tile, AgentWire.Slot(Bag, ItemID.WireCutter, ItemID.MulticolorWrench), "no Wire Cutter in the bag", 3, "remove_actuator", () =>
+			{
+				bool ok = !Main.tile[tile.X, tile.Y].HasActuator;
+				return ok ? AgentActionResult.Success($"actuator taken off ({tile.X},{tile.Y})") : AgentActionResult.Fail("the actuator is still there (the cutter in vanilla removes wire first; cut the wire, then try again)");
+			});
+		}
+
 		// ---- town ----
 		public AgentActionResult AssignRoom(int npcIndex, Point tile) => Begin(new SeqAction("assign_room", new WalkToNpcAction(npcIndex), new AssignRoomAction(npcIndex, tile)));
 		public AgentActionResult AnglerQuest(int npcIndex) => Begin(new SeqAction("angler_quest", new WalkToNpcAction(npcIndex), new AnglerAction(npcIndex)));

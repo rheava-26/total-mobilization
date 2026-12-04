@@ -34,6 +34,14 @@ namespace Levy.Common.Agents
 		[AgentDoc("List the pylons of the world (type and tile) and which of them you could reach now, with the rule that blocks the rest.")]
 		AgentActionResult PylonList();
 
+		// ---- wire ----
+		[AgentDoc("Place wire on a tile with a wrench from the bag (a Wrench for red, Blue/Green/Yellow Wrench for the others, or a Multicolor Wrench for red) and Wire in the bag. Walks within reach first.")]
+		AgentActionResult PlaceWire([AgentParam("tile to wire")] Point tile, [AgentParam("red | blue | green | yellow")] string color = "red");
+		[AgentDoc("Cut all the wire on a tile with a Wire Cutter from the bag. Walks within reach first.")]
+		AgentActionResult CutWire([AgentParam("tile to cut")] Point tile);
+		[AgentDoc("Place (put=true) an Actuator from the bag on a block, or take one off (put=false) with a Wire Cutter. Walks within reach first.")]
+		AgentActionResult Actuate([AgentParam("tile of the block")] Point tile, [AgentParam("true to place an actuator, false to take it off")] bool put = true);
+
 		// ---- town NPCs ----
 		[AgentDoc("Give a town NPC a room: the housing check on the room around the tile names what is missing (enclosed frame, walls, chair, table, light, door); a valid room is assigned as the housing menu does.")]
 		AgentActionResult AssignRoom([AgentParam("NPC index from status")] int npcIndex, [AgentParam("a tile inside the house")] Point tile);

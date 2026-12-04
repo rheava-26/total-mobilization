@@ -271,6 +271,24 @@ namespace Levy.Common.Testing
 				Check("the use result says where the lead aimed", leadNote != null);
 			}
 
+			// ---- wire and actuators ----
+			{
+				var noWire = par.PlaceWire(new Point(X0 + 20, Y0 - 2)); Check("placing wire without Wire in the bag is refused and says so", !noWire.Ok && noWire.Reason.Contains("Wire"));
+				bag[30] = Make(ItemID.Wire, 50); bag[31] = Make(ItemID.Wrench); bag[32] = Make(ItemID.BlueWrench); bag[33] = Make(ItemID.WireCutter); bag[34] = Make(ItemID.Actuator, 5);
+				SetTile(X0 + 22, Y0 - 1, TileID.Stone);
+				var w1 = Wait(a, par.PlaceWire(new Point(X0 + 20, Y0 - 2), "red"), 60 * 40); Note("place_wire red: " + R(w1));
+				var w2 = Wait(a, par.PlaceWire(new Point(X0 + 20, Y0 - 2), "blue"), 60 * 40); Note("place_wire blue: " + R(w2));
+				var tw = Main.tile[X0 + 20, Y0 - 2];
+				Check("a wrench from the bag lays red and blue wire on the tile with Wire from the bag", w1.Ok && w2.Ok && tw.RedWire && tw.BlueWire && Count(bag, ItemID.Wire) == 48);
+				var w3 = par.PlaceWire(new Point(X0 + 20, Y0 - 2), "red"); Check("placing a color already there is refused", !w3.Ok && w3.Reason.Contains("already"));
+				var w4 = Wait(a, par.PlaceWire(new Point(X0 + 21, Y0 - 2), "green"), 60 * 40); Check("a missing wrench color is named", !w4.Ok && w4.Reason.Contains("Green Wrench"));
+				var c1 = Wait(a, par.CutWire(new Point(X0 + 20, Y0 - 2)), 60 * 40); Note("cut_wire: " + R(c1) + $" | wires left {AgentWire.Count(Main.tile[X0 + 20, Y0 - 2])}");
+				Check("the Wire Cutter clears all the wire on the tile", c1.Ok && AgentWire.Count(Main.tile[X0 + 20, Y0 - 2]) == 0);
+				Check("cutting a tile with no wire is refused", !par.CutWire(new Point(X0 + 20, Y0 - 2)).Ok);
+				var ac = Wait(a, par.Actuate(new Point(X0 + 22, Y0 - 1), true), 60 * 40); Note("actuator put: " + R(ac)); Check("an Actuator from the bag goes on a block", ac.Ok && Main.tile[X0 + 22, Y0 - 1].HasActuator && Count(bag, ItemID.Actuator) == 4);
+				var ar = Wait(a, par.Actuate(new Point(X0 + 22, Y0 - 1), false), 60 * 40); Note("actuator off: " + R(ar)); Check("a Wire Cutter takes an actuator off", ar.Ok && !Main.tile[X0 + 22, Y0 - 1].HasActuator);
+			}
+
 			// ---- town NPCs ----
 			{
 				var g = par.GuideLookup(ItemID.WoodenSword); Note("guide_lookup: " + R(g)); Check("the Guide lookup names the recipe and its station", g.Ok && g.Reason.Contains("Wood") && g.Reason.Contains("Work Bench"));
@@ -322,7 +340,7 @@ namespace Levy.Common.Testing
 					Main.npc[gi].active = false;
 				}
 			}
-			Infer("RideTrack, wire and trees/plants are not built in this pass");
+			Infer("RideTrack and trees/plants are not built in this pass");
 		}
 	}
 }

@@ -163,7 +163,7 @@ namespace Levy.Common.Agents.Parity
 				if (t < BuffID.Count || s.NPC.buffTime[i] <= 0) continue;
 				ModBuff mb = BuffLoader.GetBuff(t);
 				if (mb == null) continue;
-				int idx = i;
+				int idx = d.FindBuffIndex(t); if (idx < 0) idx = i; // the dummy's own slot for this buff when BodyBuffs has loaded it there (a ModBuff.Update that deletes or times its buff reads the index it is given)
 				try { mb.Update(d, ref idx); } catch (Exception) { }
 			}
 		}
@@ -178,6 +178,7 @@ namespace Levy.Common.Agents.Parity
 		public static void SpawnNPC(On_NPC.orig_SpawnNPC orig)
 		{
 			if (!AgentMode.On || !AgentParity.Active || _n > 0) { orig(); return; }
+			if (AgentLinkLab.On) { orig(); return; } // the [AgentLink] protocol lab runs scripted agents in a fixed scene: no natural spawns around its bodies (they freeze the lab's world with hp_low pauses mid-test); every other bridge stays on
 			long t0 = Now(); int n = Begin(true, true); Add(t0); SpawnLends++; SpawnBodies += n;
 			try { orig(); }
 			finally { long t1 = Now(); End(); ResetCounts(); Add(t1); } // vanilla zeroes every player's counters right after the spawn pass; the dummies' are zeroed at the same point

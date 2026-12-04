@@ -26,11 +26,14 @@ namespace Levy.Common.Agents.Body
 		public override void OnSpawn(Projectile projectile, Terraria.DataStructures.IEntitySource source) { if (AgentFrame.CurrentLevy >= 0) AgentLevy = AgentFrame.CurrentLevy; }
 	}
 
-	/// <summary>The zone flags of the body's own spot (one small helper; until the body-stats work gives bodies their own biome flags): vanilla's scene scan around the body, then <c>Player.UpdateBiomes</c> on the dummy.</summary>
+	/// <summary>The zone flags of the body's own spot for a cast. An agent body takes the parity layer's per-body biome scan (Parity.ParityBiomes: its own SceneMetrics, vanilla and mod zones for the body's tiles, Main.SceneMetrics left as it was);
+	/// the fallback for a body that is not an agent body (the [AgentBody] lab's) is vanilla's scene scan around the body, then <c>Player.UpdateBiomes</c> on the dummy.</summary>
 	internal static class AgentZones
 	{
-		public static void Refresh(Player d)
+		public static void Refresh(AgentBody b, Player d)
 		{
+			var s = b?.Npc;
+			if (s != null && Link.AgentMode.On && Parity.AgentParity.IsAgent(s) && Main.netMode != Terraria.ID.NetmodeID.MultiplayerClient) { Parity.ParityBiomes.Scan(s, Parity.AgentParity.StateOf(s)); return; }
 			Main.SceneMetrics.ScanAndExportToMain(new SceneMetricsScanSettings { VisualScanArea = null, BiomeScanCenterPositionInWorld = d.Center, ScanOreFinderData = false });
 			try { d.UpdateBiomes(); } catch (NullReferenceException) { } // the zone flags are set before its last lines, the screen-filter calls, which a dedicated server has no screen for
 		}
@@ -85,7 +88,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The dummy's fishing state for a frame, from the body: its zone, its fishing buffs, worn armor and the fishing gear it carries (a levy's accessory slots refuse fishing accessories, so the ones in the bag count).</summary>
 		public static void Prepare(AgentBody b, Player d)
 		{
-			AgentZones.Refresh(d);
+			AgentZones.Refresh(b, d);
 			d.fishingSkill = 0; d.accFishingLine = false; d.accTackleBox = false; d.accLavaFishing = false; d.accFishingBobber = false; d.sonarPotion = false; d.cratePotion = false;
 			var n = b.Npc?.NPC;
 			if (n != null) for (int i = 0; i < n.buffType.Length; i++)

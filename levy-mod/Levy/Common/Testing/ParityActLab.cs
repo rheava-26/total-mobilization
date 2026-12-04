@@ -159,6 +159,25 @@ namespace Levy.Common.Testing
 				var reel = Wait(a, par.ReelIn(), 60 * 30);
 				Note("reel_in: " + R(reel));
 				Check("reel_in pulls the line back", reel.Ok && AgentFishing.LineOf(a) == null);
+				// JOIN (parityact x parityworld): the fishing zone is the body's own per-body biome scan (ParityBiomes), not a scan written into Main.SceneMetrics
+				{
+					var ft = a.FeetTile; var painted = new List<Point>(); bool clean = true;
+					for (int x = ft.X - 12; x < ft.X + 12; x++) for (int y = ft.Y - 34; y < ft.Y - 12; y++) { if (Main.tile[x, y].HasTile) clean = false; }
+					if (clean)
+					{
+						for (int x = ft.X - 12; x < ft.X + 12; x++) for (int y = ft.Y - 34; y < ft.Y - 12; y++) { var t = Main.tile[x, y]; t.HasTile = true; t.TileType = TileID.Crimstone; painted.Add(new Point(x, y)); }
+						var dm = a.Npc.Dummy; dm.ZoneCrimson = false; int sceneBefore = Main.SceneMetrics.GetTileCount(TileID.Crimstone);
+						AgentFishing.Prepare((AgentBody)a, dm);
+						bool crim = dm.ZoneCrimson; int sceneAfter = Main.SceneMetrics.GetTileCount(TileID.Crimstone);
+						long scans = global::Levy.Common.Agents.Parity.ParityBiomes.Scans;
+						Note($"fishing zone: painted {painted.Count} Crimstone tiles above the body: dummy ZoneCrimson={crim}; Main.SceneMetrics.GetTileCount(TileID.Crimstone) {sceneBefore} -> {sceneAfter}; per-body scans {scans}");
+						Check("fishing zone: the cast reads the body's own biome scan (Crimson from the tiles around it) and leaves Main.SceneMetrics as it was", crim && sceneAfter == sceneBefore);
+						foreach (var q in painted) Main.tile[q.X, q.Y].ClearEverything();
+						AgentFishing.Prepare((AgentBody)a, dm);
+						Check("fishing zone: with the tiles gone the zone is off again at the next cast", !dm.ZoneCrimson);
+					}
+					else Infer("fishing zone: no clear air above the body to paint a test biome in; skipped");
+				}
 				Infer("quest fish, crates and zone-specific catches follow vanilla's FishingCheck on the dummy's biome flags (not observed in this arena)");
 			}
 

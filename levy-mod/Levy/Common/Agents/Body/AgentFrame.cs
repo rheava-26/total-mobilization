@@ -20,6 +20,7 @@ namespace Levy.Common.Agents.Body
 		public static long Frames, Refused;
 		private static readonly bool[] _was = new bool[Main.maxProjectiles];
 		private static readonly int[] _ident = new int[Main.maxProjectiles];
+		private static readonly bool[] _itemWas = new bool[Main.maxItems + 1];
 
 		/// <summary>The dummy's item-use state that belongs to the agent's own hands (the combat AI drives the same dummy for its weapon between the agent's frames): swapped in for a frame, swapped out after.</summary>
 		public struct UseState
@@ -40,6 +41,7 @@ namespace Levy.Common.Agents.Body
 			if (n == null || inv == null || n.Dummy == null) return res;
 			Vector2 aim = aimWorld ?? (tile.HasValue ? new Vector2(tile.Value.X * 16 + 8, tile.Value.Y * 16 + 8) : n.NPC.Center);
 			for (int i = 0; i < Main.maxProjectiles; i++) { _was[i] = Main.projectile[i].active; _ident[i] = Main.projectile[i].identity; }
+			for (int i = 0; i < Main.maxItems; i++) _itemWas[i] = Main.item[i].active;
 			int buffCount = 0; int[] buffs = null;
 			Player d = n.Dummy;
 			Vector2 before = Vector2.Zero;
@@ -93,6 +95,8 @@ namespace Levy.Common.Agents.Body
 				try { WeaponUse.TagSoldierProjectile(n, p, p.DamageType); } catch (Exception) { }
 				if (p.TryGetGlobalProjectile(out AgentShotTag tag)) tag.AgentLevyId = b.LevyId;
 			}
+			// world items the use made (a bag's or crate's contents, a broken pot's): the user's to pick up first, as vanilla reserves them for the player who opened them
+			for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !_itemWas[i]) AgentBodySystem.ReservedFor[i] = (b.LevyId, Main.GameUpdateCount + 180u);
 			for (int k = 0; k < buffCount; k++) { int t = buffs[k * 2], time = buffs[k * 2 + 1]; if (t > 0 && t != BuffID.PotionSickness) { n.NPC.AddBuff(t, time); n.StatsDirty = true; } }
 			if (res.Ok && Vector2.DistanceSquared(res.DummyMoved, before) > 48f * 48f) { res.Teleported = true; n.AgentTeleport(res.DummyMoved + new Vector2(n.NPC.width / 2f, n.NPC.height)); }
 			return res;

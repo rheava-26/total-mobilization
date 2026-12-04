@@ -22,7 +22,8 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly int _slot; private readonly Vector2? _target; private readonly int? _agent;
 		private int _type, _ticks, _prevAnim, _uses; private bool _started; private string _name;
-		public static long ItemChecks, ShotsMade;
+		public static long ItemChecks, ShotsMade, Opened;
+		private static System.Reflection.MethodInfo _tryOpen;
 		internal static readonly List<string> Trace = new();
 		public UseItemAction(int slot, Vector2? target, int? agent) { _slot = slot; _target = target; _agent = agent; }
 		public override string Name => "use_item";
@@ -75,6 +76,22 @@ namespace Levy.Common.Agents.Body
 				Consume(b, _slot);
 				return Ok($"used {_name}" + (it.buffType > 0 ? $": buff {Lang.GetBuffName(it.buffType)} on for {it.buffTime / 60} s" : "") + (it.healLife > 0 ? $": healed to {n.NPC.life}/{n.NPC.lifeMax}" : ""));
 			}
+			// ---- a container (boss bag, crate, goodie bag, present, a mod's right-click item): opened as a player's right-click in the inventory does; the loot lands at the body and is picked up ----
+			if (ItemLoader.CanRightClick(it) && it.useStyle == ItemUseStyleID.None)
+			{
+				int before = b.Bag[_slot].stack;
+				var o = AgentFrame.Run(b, null, null, _slot, d =>
+				{
+					Item held = d.inventory[_slot];
+					_tryOpen ??= typeof(Terraria.UI.ItemSlot).GetMethod("TryOpenContainer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+					_tryOpen?.Invoke(null, new object[] { held, d });
+					ItemLoader.RightClick(held, d);
+				});
+				if (!Main.dedServ) { try { Recipe.FindRecipes(); } catch (Exception) { } }
+				if (!o.Ok) return Fail("the body's hands are busy (no free player slot); try again");
+				Opened++;
+				return Ok($"opened {_name}; its contents drop at the body and go into the bag");
+			}
 			// ---- an item that can't be used: thrown toward the target (the Guide Voodoo Doll into lava) ----
 			if (it.useStyle == ItemUseStyleID.None)
 			{
@@ -95,13 +112,10 @@ namespace Levy.Common.Agents.Body
 			var o = AgentFrame.Run(b, aim, null, _slot, d =>
 			{
 				d.controlUseItem = press; d.controlUseTile = false; if (d.itemAnimation == 0 && press) d.releaseUseItem = true;
-				int before = 0; for (int q = 0; q < Main.maxProjectiles; q++) if (Main.projectile[q].active) before++;
 				d.ItemCheck();
 				anim = d.itemAnimation; itime = d.itemTime;
-				int after = 0; for (int q = 0; q < Main.maxProjectiles; q++) if (Main.projectile[q].active) after++;
-				if (Trace.Count < 60) Trace.Add($"in-frame projs {before}->{after} stack={d.inventory[d.selectedItem].stack} sel={d.selectedItem} held={d.HeldItem?.Name} canShoot={Terraria.ModLoader.CombinedHooks.CanShoot(d, d.HeldItem)} myP={Main.myPlayer} who={d.whoAmI}");
 			});
-			if (Trace.Count < 60) Trace.Add($"{_name} t={_ticks} press={press} anim={anim} itemTime={itime} shots={o.NewShots?.Count ?? -1}{(o.NewShots?.Count > 0 ? " first=" + o.NewShots[0].type + "@" + o.NewShots[0].owner : "")}");
+			if (Trace.Count < 24) Trace.Add($"{_name} t={_ticks} anim={anim} itemTime={itime} shots={o.NewShots?.Count ?? -1}");
 			_ticks++; ItemChecks++;
 			if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
 			if (o.NewShots != null) ShotsMade += o.NewShots.Count;

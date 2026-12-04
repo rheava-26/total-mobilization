@@ -39,8 +39,8 @@ namespace Levy.Common.Agents.Body
 			try { orig(self); }
 			finally { foreach (var n in _dummies) n.immortal = true; _dummies.Clear(); }
 		} private static int _hl_DamageDetour;
-		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); }
-		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); }
+		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); }
+		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); }
 
 		private static IAgentBody Resolve(int id)
 		{
@@ -102,6 +102,7 @@ namespace Levy.Common.Agents.Body
 				if (!it.active || it.IsAir || it.noGrabDelay > 0) continue;
 				if (Vector2.DistanceSquared(it.Center, me) > GrabRange * GrabRange) continue;
 				if (AgentThrown.Contains(i)) { if (it.noGrabDelay <= 0 && it.timeSinceItemSpawned > 600) AgentThrown.Remove(i); else continue; }
+				if (ReservedFor.TryGetValue(i, out var res)) { if (Main.GameUpdateCount > res.until) ReservedFor.Remove(i); else if (res.levy != c.LevyId) continue; }
 				int t = it.type;
 				if (t == ItemID.Heart || t == ItemID.CandyApple || t == ItemID.CandyCane) { n.NPC.life = Math.Min(n.NPC.lifeMax, n.NPC.life + 20); n.NPC.HealEffect(20); Kill(i); continue; }
 				if (t == ItemID.Star || t == ItemID.SoulCake || t == ItemID.SugarPlum) { var rec = c.Rec; if (rec != null) rec.Mana = Math.Min(rec.MaxMana, rec.Mana + 100); Kill(i); continue; }
@@ -115,6 +116,8 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>World item slots the body itself threw (a Guide Voodoo Doll into lava, a dropped item): never picked straight back up.</summary>
 		internal static readonly HashSet<int> AgentThrown = new();
+		/// <summary>World items an agent's own use made, kept for it for three seconds (item slot → levy id, expiry tick).</summary>
+		internal static readonly Dictionary<int, (int levy, uint until)> ReservedFor = new();
 
 		private static void Kill(int i) { Main.item[i].TurnToAir(); Main.item[i].active = false; Sync(i); }
 		private static void Sync(int i) { if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, i); }
@@ -196,6 +199,64 @@ namespace Levy.Common.Agents.Body
 			int dir = s.NPC.Center.X < p.Center.X ? -1 : 1;
 			SelfHits++; SelfDamage += dmg;
 			s.NPC.SimpleStrikeNPC(dmg, dir, false, 6f);
+		}
+	}
+
+	/// <summary>
+	/// Treasure bags per body: in multiplayer every player who fought a boss gets a bag of its own (vanilla's per-player instanced drop). Agent bodies are not players, so when a boss whose loot has a bag
+	/// dies in Expert or Master, each living agent body that fought it (the boss rule's engaged list, or standing within 150 tiles) is handed its own bag, into its bag (dropped at its feet when full).
+	/// The world's normal drop (the bag for the real players) is untouched.
+	/// </summary>
+	public sealed class AgentBossBags : GlobalNPC
+	{
+		public static int Given;
+		private static readonly Dictionary<int, int> _bagOf = new();
+		private static readonly Dictionary<int, uint> _lastKill = new();
+
+		public override void OnKill(NPC npc)
+		{
+			if (Main.netMode == NetmodeID.MultiplayerClient || !AgentSwitch.Master || !Main.expertMode) return;
+			if (!npc.boss && !NPCID.Sets.ShouldBeCountedAsBoss[npc.type]) return;
+			// once per death (a kill can run the loot pass more than once: other systems re-run it for credit)
+			if (_lastKill.TryGetValue(npc.whoAmI, out uint t) && t == Main.GameUpdateCount) return;
+			_lastKill[npc.whoAmI] = Main.GameUpdateCount;
+			int bag = BagFor(npc.type);
+			if (bag <= 0) return;
+			var roster = RosterSystem.Instance; if (roster == null) return;
+			foreach (var r in roster.Regulars)
+			{
+				if (!AgentSwitch.On(r) || !r.HasBody || Main.npc[r.BodyIndex].ModNPC is not SoldierNPC s || !s.IsAlive) continue;
+				bool fought = r.EngagedBosses.Contains(npc.whoAmI) || Vector2.Distance(s.NPC.Center, npc.Center) < 150f * 16f;
+				if (!fought) continue;
+				var it = new Item(); it.SetDefaults(bag);
+				r.Agent ??= new AgentInventory();
+				Item left = r.Agent.AddToBag(it);
+				if (!left.IsAir) { int k = Item.NewItem(s.NPC.GetSource_Loot(), s.NPC.Hitbox, left); if (k >= 0 && k < Main.maxItems) Main.item[k].noGrabDelay = 0; }
+				Given++;
+			}
+		}
+
+		/// <summary>The boss bag in an NPC's own loot rules (ItemDropRule.BossBag and its kin), or 0.</summary>
+		public static int BagFor(int npcType)
+		{
+			if (_bagOf.TryGetValue(npcType, out int b)) return b;
+			b = 0;
+			try
+			{
+				var stack = new Stack<Terraria.GameContent.ItemDropRules.IItemDropRule>();
+				foreach (var r in Main.ItemDropsDB.GetRulesForNPCID(npcType, false)) stack.Push(r);
+				int guard = 0;
+				while (stack.Count > 0 && guard++ < 500 && b == 0)
+				{
+					var r = stack.Pop();
+					if (r is Terraria.GameContent.ItemDropRules.CommonDrop cd && cd.itemId > 0 && cd.itemId < ItemID.Sets.BossBag.Length && ItemID.Sets.BossBag[cd.itemId]) { b = cd.itemId; break; }
+					if (r is Terraria.GameContent.ItemDropRules.DropBasedOnExpertMode em) { if (em.ruleForExpertMode != null) stack.Push(em.ruleForExpertMode); if (em.ruleForNormalMode != null) stack.Push(em.ruleForNormalMode); }
+					if (r.ChainedRules != null) foreach (var c in r.ChainedRules) if (c?.RuleToChain != null) stack.Push(c.RuleToChain);
+				}
+			}
+			catch (Exception) { b = 0; }
+			_bagOf[npcType] = b;
+			return b;
 		}
 	}
 }

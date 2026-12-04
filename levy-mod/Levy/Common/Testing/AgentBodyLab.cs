@@ -319,6 +319,34 @@ namespace Levy.Common.Testing
 				Check("a Wormhole Potion takes it to the second agent levy", r.Ok && d < 4f);
 			}
 
+			// ---- 8b. a boss bag for each agent body that fought, and opening it ----
+			{
+				int mode = Main.GameMode; Main.GameMode = GameModeID.Expert;
+				try
+				{
+					int given0 = AgentBossBags.Given;
+					int ks = NPC.NewNPC(NPC.GetSource_None(), (int)a.Position.X + 200, (int)a.Position.Y, NPCID.KingSlime);
+					bool ksLive = ks >= 0 && ks < Main.maxNPCs && Main.npc[ks].active;
+					if (ksLive) Main.npc[ks].StrikeInstantKill();
+					Note($"king slime spawned={ksLive} after the kill active={(ks >= 0 && ks < Main.maxNPCs && Main.npc[ks].active)} life={(ks >= 0 && ks < Main.maxNPCs ? Main.npc[ks].life : -1)} agents A={recA.HasBody} B={recB.HasBody}");
+					Step(5);
+					for (int k = 0; k < Main.maxNPCs; k++) if (Main.npc[k].active && (Main.npc[k].type == NPCID.BlueSlime || Main.npc[k].type == NPCID.KingSlime)) Main.npc[k].active = false;
+					int bagA = Array.FindIndex(bag, it => it.type == ItemID.KingSlimeBossBag);
+					int bagB = Array.FindIndex(recB.Agent.Inventory, it => it.type == ItemID.KingSlimeBossBag);
+					Note($"bags in A {CountType(bag, ItemID.KingSlimeBossBag)}, in B {CountType(recB.Agent.Inventory, ItemID.KingSlimeBossBag)}; agent records {RosterSystem.Instance.Regulars.Count(q => q.AgentMode)}");
+					Note($"boss bags: expert={Main.expertMode} bagFor(KS)={AgentBossBags.BagFor(NPCID.KingSlime)} ks={ks} given {AgentBossBags.Given - given0} (A slot {bagA}, B slot {bagB})");
+					Check("each agent body that fought a boss gets its own treasure bag (Expert)", bagA >= 0 && bagB >= 0 && CountType(bag, ItemID.KingSlimeBossBag) == 1 && CountType(recB.Agent.Inventory, ItemID.KingSlimeBossBag) == 1);
+					int gel0 = CountType(bag, ItemID.RoyalGel);
+					var r = bagA >= 0 ? Wait(a, a.UseItem(bagA), 30) : AgentActionResult.Fail("no bag");
+					Step(30);
+					var near = Main.item.Where(q => q.active && Vector2.Distance(q.Center, a.Position) < 30 * 16).Select(q => $"{q.Name}x{q.stack}@{(int)(Vector2.Distance(q.Center, a.Position) / 16)}t grab={q.noGrabDelay}");
+					Note($"items near after opening: {string.Join(", ", near)} | bag: {string.Join(", ", bag.Where(q => !q.IsAir).Select(q => q.Name + "x" + q.stack))}");
+					Note($"open bag: {R(r)} | Royal Gel {gel0} -> {CountType(bag, ItemID.RoyalGel)}, bag left {CountType(bag, ItemID.KingSlimeBossBag)}");
+					Check("it opens the bag and picks up what it held (Royal Gel)", r.Ok && CountType(bag, ItemID.RoyalGel) > gel0 && CountType(bag, ItemID.KingSlimeBossBag) == 0);
+				}
+				finally { Main.GameMode = mode; }
+			}
+
 			// ---- 9. Hellstone with a copper pickaxe ----
 			{
 				var r = Wait(a, a.Mine(new Point(X0 + 110, Y0 - 1)), 60);
@@ -351,9 +379,10 @@ namespace Levy.Common.Testing
 				int life1 = recA.HasBody ? Main.npc[recA.BodyIndex].life : 0;
 				Note($"dynamite: walk {R(g)} | throw {R(r)} | dummy hits {DummyHits} damage {DummyDamage} | floor bricks near the dummy {bricks0} -> {bricks1} | damage passes {AgentBodySystem.AgentDamagePasses} with dummies {AgentBodySystem.AgentDummyPasses} dummy friendly={_dummy?.friendly} dontTakeDamage={_dummy?.dontTakeDamage} immortal={_dummy?.immortal} at ({_dummy?.Center.X / 16:0},{_dummy?.Center.Y / 16:0}) | self-hits {AgentShotTag.SelfHits - self0} (body life {life0} -> {life1}, dead={recA.Dead})");
 				// a stick dropped at its own feet: the thrower is in the blast (a player's rule)
+				for (int y = Y0 - 4; y < Y0; y++) SetTile(X0 + 123, y, TileID.Stone); // a rock face one step ahead: the stick bounces back to its feet
 				var g2 = Wait(a, a.GoTo(new Point(X0 + 120, Y0 - 1)), 60 * 30);
 				int lifeA = Main.npc[recA.BodyIndex].life; long selfB = AgentShotTag.SelfHits;
-				var r2 = Wait(a, a.UseItem(11, a.Position + new Vector2(0, -120)), 60); // straight up: it falls back at its feet
+				var r2 = Wait(a, a.UseItem(11, new Vector2((X0 + 125) * 16, (Y0 - 2) * 16)), 60);
 				Step(330);
 				int lifeA2 = recA.HasBody ? Main.npc[recA.BodyIndex].life : 0;
 				Note($"dynamite at its own feet: {R(r2)} | kills {string.Join(" | ", AgentShotTag.KillTrace)} | body at {a.FeetTile} | self-hits {AgentShotTag.SelfHits - selfB}, life {lifeA} -> {lifeA2} dead={recA.Dead}");

@@ -34,6 +34,18 @@ namespace Levy.Common.Agents
 		[AgentDoc("List the pylons of the world (type and tile) and which of them you could reach now, with the rule that blocks the rest.")]
 		AgentActionResult PylonList();
 
+		// ---- town NPCs ----
+		[AgentDoc("Give a town NPC a room: the housing check on the room around the tile names what is missing (enclosed frame, walls, chair, table, light, door); a valid room is assigned as the housing menu does.")]
+		AgentActionResult AssignRoom([AgentParam("NPC index from status")] int npcIndex, [AgentParam("a tile inside the house")] Point tile);
+		[AgentDoc("Talk to the Angler: with no quest fish in the bag it reads today's quest; with the quest fish it turns it in and the reward goes to the bag (one quest a day). Walks to him first.")]
+		AgentActionResult AnglerQuest([AgentParam("the Angler's NPC index")] int npcIndex);
+		[AgentDoc("Ask the Tax Collector for the money collected for you (50 copper a minute per housed town NPC, up to 25 gold); paid in coins to the bag. Walks to him first.")]
+		AgentActionResult CollectTaxes([AgentParam("the Tax Collector's NPC index")] int npcIndex);
+		[AgentDoc("Use the nearest Party Center (within 100 tiles) to start the world's party, or end it; walks to it first. Refuses when there is none.")]
+		AgentActionResult StartParty();
+		[AgentDoc("The Guide's recipe help: what an item is made of, at which stations, and what it goes into. No walking.")]
+		AgentActionResult GuideLookup([AgentParam("item type id")] int itemType);
+
 		// ---- combat tactics (act at once, even while another action runs) ----
 		[AgentDoc("The range to keep from enemies, in tiles: a ranged body backs off when an enemy is closer. 0 gives it back to the combat AI's own.")]
 		AgentActionResult KeepRange([AgentParam("tiles; 0 = default")] float tiles);

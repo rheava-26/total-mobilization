@@ -270,7 +270,59 @@ namespace Levy.Common.Testing
 				Check("a fused grenade thrown at a walker lands nearer when led than when thrown at its current place", res[true].Count > 0 && res[false].Count > 0 && Avg(res[true]) < Avg(res[false]) - 1f);
 				Check("the use result says where the lead aimed", leadNote != null);
 			}
-			Infer("RideTrack, wire, trees and plants and the town NPC services are not built in this pass");
+
+			// ---- town NPCs ----
+			{
+				var g = par.GuideLookup(ItemID.WoodenSword); Note("guide_lookup: " + R(g)); Check("the Guide lookup names the recipe and its station", g.Ok && g.Reason.Contains("Wood") && g.Reason.Contains("Work Bench"));
+				Check("the Guide lookup refuses an item that does not exist", !par.GuideLookup(-5).Ok);
+				a.Npc.NPC.Bottom = Feet(X0 - 10); Step(5);
+				// the Angler
+				Main.anglerQuest = 0; Main.anglerQuestFinished = false; Main.anglerWhoFinishedToday.Clear();
+				int ai = NPC.NewNPC(NPC.GetSource_NaturalSpawn(), (X0 - 7) * 16, (Y0 - 3) * 16, NPCID.Angler); Step(5);
+				int fish = Main.anglerQuestItemNetIDs[Main.anglerQuest];
+				var q0 = Wait(a, par.AnglerQuest(ai), 60 * 30); Note("angler (no fish): " + R(q0)); Check("the Angler's quest is read without the fish and the fish is named", q0.Ok && q0.Reason.Contains(AgentWorld.ItemName(fish)));
+				bag[20] = Make(fish);
+				int coin0 = (int)a.Coins; var snap0 = AgentFishing.Snapshot(a.Inv);
+				var q1 = Wait(a, par.AnglerQuest(ai), 60 * 30); Note("angler (with fish): " + R(q1) + $" | quests {a.Inv.AnglerQuests}");
+				Check("turning in the quest fish removes it and pays vanilla's reward into the bag", q1.Ok && a.Inv.AnglerQuests == 1 && Count(bag, fish) == 0 && (AgentFishing.Gained(snap0, AgentFishing.Snapshot(a.Inv), out _, out _) != "nothing" || a.Coins > coin0));
+				bag[20] = Make(fish);
+				var q2 = Wait(a, par.AnglerQuest(ai), 60 * 30); Note("angler (second): " + R(q2)); Check("a second quest the same day is refused (one a day)", !q2.Ok && q2.Reason.Contains("one a day"));
+				Main.npc[ai].active = false;
+				// the Tax Collector
+				NPC.taxCollector = true; int ti = NPC.NewNPC(NPC.GetSource_NaturalSpawn(), (X0 - 7) * 16, (Y0 - 3) * 16, NPCID.TaxCollector); Step(5);
+				Main.npc[ti].homeless = false; Main.npc[ti].homeTileX = X0 - 7; Main.npc[ti].homeTileY = Y0 - 2;
+				var t0 = Wait(a, par.CollectTaxes(ti), 60 * 30); Note("taxes (none yet): " + R(t0)); Check("no taxes yet is refused with the rule", !t0.Ok && t0.Reason.Contains("no taxes"));
+				a.Inv.TaxTimer = 3590; Step(30); Note($"tax accrued after a minute: {a.Inv.TaxMoney} copper");
+				Check("taxes accrue per body from vanilla's own rule once the Tax Collector lives", a.Inv.TaxMoney > 0);
+				long cb = a.Coins; int owed = a.Inv.TaxMoney; var t1 = Wait(a, par.CollectTaxes(ti), 60 * 30); Note("taxes: " + R(t1));
+				Check("collecting pays the accrued coins into the bag and zeroes it", t1.Ok && a.Coins - cb >= owed && a.Inv.TaxMoney == 0);
+				Main.npc[ti].active = false;
+				// the Party Center
+				var np = par.StartParty(); Check("starting a party with no Party Center refuses", !np.Ok && np.Reason.Contains("Party Center"));
+				WorldGen.PlaceObject(X0 - 6, Y0 - 1, TileID.PartyMonolith, true, 0); Step(2);
+				bool had = Terraria.GameContent.Events.BirthdayParty.ManualParty;
+				var p1 = Wait(a, par.StartParty(), 60 * 30); bool on = Terraria.GameContent.Events.BirthdayParty.ManualParty;
+				var p2 = Wait(a, par.StartParty(), 60 * 30); bool off = Terraria.GameContent.Events.BirthdayParty.ManualParty;
+				Note($"party: {R(p1)} / {R(p2)}; manual party {had} -> {on} -> {off}"); Check("the Party Center toggles the world's manual party on and off", p1.Ok && on && !had && p2.Ok && !off);
+				// a room for an NPC
+				{
+					int L = X0 + 116, Rr = X0 + 124, top = Y0 - 6;
+					for (int x = L; x <= Rr; x++) for (int y = top; y < Y0; y++) { var t = Main.tile[x, y]; t.ClearEverything(); }
+					for (int x = L; x <= Rr; x++) { SetTile(x, top, TileID.WoodBlock); }
+					for (int y = top; y < Y0; y++) { SetTile(L, y, TileID.WoodBlock); SetTile(Rr, y, TileID.WoodBlock); }
+					for (int x = L + 1; x < Rr; x++) for (int y = top + 1; y < Y0; y++) { var t = Main.tile[x, y]; t.WallType = WallID.Wood; }
+					for (int y = Y0 - 3; y < Y0 - 0; y++) { var t = Main.tile[Rr, y]; t.ClearEverything(); }
+					WorldGen.PlaceDoor(Rr, Y0 - 2, TileID.ClosedDoor);
+					WorldGen.PlaceObject(L + 2, Y0 - 1, TileID.Tables, true, 0); WorldGen.PlaceObject(L + 5, Y0 - 1, TileID.Chairs, true, 0); WorldGen.PlaceTile(L + 3, Y0 - 5, TileID.Torches, true, true, -1, 0);
+					for (int x = L - 1; x <= Rr + 1; x++) for (int y = top - 1; y <= Y0; y++) WorldGen.SquareTileFrame(x, y, true);
+					int gi = NPC.NewNPC(NPC.GetSource_NaturalSpawn(), (X0 - 8) * 16, (Y0 - 3) * 16, NPCID.Guide); Main.npc[gi].homeless = true; Step(3);
+					var bad = Wait(a, par.AssignRoom(gi, new Point(X0 + 5, Y0 - 3)), 60 * 60); Note("assign_room (open ground): " + R(bad)); Check("assigning a room that is not a house is refused with the housing reason", !bad.Ok && bad.Reason.Contains("cannot house"));
+					var good = Wait(a, par.AssignRoom(gi, new Point(L + 3, Y0 - 3)), 60 * 90); Note("assign_room (house): " + R(good) + $" | npc homeless={Main.npc[gi].homeless} home=({Main.npc[gi].homeTileX},{Main.npc[gi].homeTileY})");
+					Check("a valid house takes the NPC in", good.Ok && !Main.npc[gi].homeless && Main.npc[gi].homeTileX >= L && Main.npc[gi].homeTileX <= Rr);
+					Main.npc[gi].active = false;
+				}
+			}
+			Infer("RideTrack, wire and trees/plants are not built in this pass");
 		}
 	}
 }

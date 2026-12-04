@@ -34,6 +34,8 @@ namespace Levy.Common.Agents.Body
 		public static readonly int[] LoadoutSlots = { Soldiers.SoldierGear.SlotHead, Soldiers.SoldierGear.SlotBody, Soldiers.SoldierGear.SlotLegs, Soldiers.SoldierGear.SlotAcc0, Soldiers.SoldierGear.SlotAcc0 + 1, Soldiers.SoldierGear.SlotAcc0 + 2, Soldiers.SoldierGear.SlotAcc0 + 3, Soldiers.SoldierGear.SlotAcc0 + 4, Soldiers.SoldierGear.SlotAcc0 + 5, Soldiers.SoldierGear.SlotWings, Soldiers.SoldierGear.SlotBoots };
 		/// <summary>Bed spawn point (tile of the bed's spawn, as Player.SpawnX/Y), or -1 when none is set.</summary>
 		public int SpawnX = -1, SpawnY = -1;
+		/// <summary>The Angler quests this body has handed in (a player's anglerQuestsFinished: the reward tier), the Tax Collector's money waiting for it (copper) and its tax clock. Saved only once non-zero.</summary>
+		public int AnglerQuests, TaxMoney; public double TaxTimer;
 		/// <summary>Favourited bag slots are kept by deposit-all / quick stack and never sold or trashed by those helpers (the item's own favorited flag is the truth).</summary>
 		public static Item[] Blank(int n) { var a = new Item[n]; for (int i = 0; i < n; i++) a[i] = new Item(); return a; }
 
@@ -116,9 +118,28 @@ namespace Levy.Common.Agents.Body
 			if (it.IsAir) return it;
 			if (it.ammo > 0 && !it.IsACoin) for (int i = AmmoStart; i < CursorSlot; i++) if (Inventory[i].IsAir) { Inventory[i] = it; return new Item(); }
 			for (int i = 0; i < MainSlots; i++) if (Inventory[i].IsAir) { Inventory[i] = it; return new Item(); }
-			return it;
+			return IntoVoidBag(it);
 		}
 		private bool _inCoin;
+
+		/// <summary>A Void Bag in the bag extends it, as for a player: what no longer fits goes to the Void Vault (stacking first), never coins.</summary>
+		private Item IntoVoidBag(Item it)
+		{
+			if (it.IsAir || it.IsACoin || !HasVoidBag) return it;
+			for (int i = 0; i < Bank4.Length && !it.IsAir; i++)
+			{
+				Item s = Bank4[i];
+				if (s.IsAir || s.type != it.type || s.stack >= s.maxStack || !ItemLoader.CanStack(s, it)) continue;
+				int room = s.maxStack - s.stack, n = Math.Min(room, it.stack); s.stack += n; it.stack -= n; if (it.stack <= 0) it.TurnToAir();
+			}
+			for (int i = 0; i < Bank4.Length && !it.IsAir; i++) if (Bank4[i].IsAir) { Bank4[i] = it; VoidStashed++; return new Item(); }
+			return it;
+		}
+		/// <summary>The bag holds a Void Bag (vanilla's "useVoidBag": the item anywhere in the inventory).</summary>
+		public bool HasVoidBag { get { for (int i = 0; i < CursorSlot; i++) if (!Inventory[i].IsAir && Inventory[i].type == ItemID.VoidLens) return true; return false; } }
+		/// <summary>The bag holds a Money Trough (the Piggy Bank wherever the body is).</summary>
+		public bool HasMoneyTrough { get { for (int i = 0; i < CursorSlot; i++) if (!Inventory[i].IsAir && Inventory[i].type == ItemID.MoneyTrough) return true; return false; } }
+		public static long VoidStashed;
 
 		/// <summary>How many of <paramref name="type"/> the bag (with coin and ammo slots) holds.</summary>
 		public int Count(int type)
@@ -145,13 +166,16 @@ namespace Levy.Common.Agents.Body
 		// ---------------------------------------------------------------- save / load
 		public TagCompound Save()
 		{
-			return new TagCompound
+			var tag = new TagCompound
 			{
 				["inv"] = SaveArr(Inventory), ["van"] = SaveArr(Vanity), ["dye"] = SaveArr(Dyes), ["misc"] = SaveArr(MiscEquips), ["miscDye"] = SaveArr(MiscDyes),
 				["bank"] = SaveArr(Bank), ["bank2"] = SaveArr(Bank2), ["bank3"] = SaveArr(Bank3), ["bank4"] = SaveArr(Bank4),
 				["spX"] = SpawnX, ["spY"] = SpawnY,
 				["lo0"] = SaveArr(Loadouts[0]), ["lo1"] = SaveArr(Loadouts[1]), ["lo2"] = SaveArr(Loadouts[2]), ["lo"] = Loadout,
 			};
+			if (AnglerQuests > 0) tag["angler"] = AnglerQuests;
+			if (TaxMoney > 0) tag["tax"] = TaxMoney;
+			return tag;
 		}
 
 		public static AgentInventory Load(TagCompound t)
@@ -162,6 +186,8 @@ namespace Levy.Common.Agents.Body
 			LoadArr(t, "bank", a.Bank); LoadArr(t, "bank2", a.Bank2); LoadArr(t, "bank3", a.Bank3); LoadArr(t, "bank4", a.Bank4);
 			LoadArr(t, "lo0", a.Loadouts[0]); LoadArr(t, "lo1", a.Loadouts[1]); LoadArr(t, "lo2", a.Loadouts[2]); a.Loadout = t.ContainsKey("lo") ? Math.Clamp(t.GetInt("lo"), 0, 2) : 0;
 			a.SpawnX = t.ContainsKey("spX") ? t.GetInt("spX") : -1; a.SpawnY = t.ContainsKey("spY") ? t.GetInt("spY") : -1;
+			if (t.ContainsKey("angler")) a.AnglerQuests = t.GetInt("angler");
+			if (t.ContainsKey("tax")) a.TaxMoney = t.GetInt("tax");
 			return a;
 		}
 

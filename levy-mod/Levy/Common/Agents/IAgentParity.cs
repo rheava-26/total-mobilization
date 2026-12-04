@@ -1,0 +1,53 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+
+namespace Levy.Common.Agents
+{
+	/// <summary>Tool text for a body action: the link shows it to the agent (a method of <see cref="IAgentParity"/> or any body class).</summary>
+	[AttributeUsage(AttributeTargets.Method)]
+	public sealed class AgentDocAttribute : Attribute { public readonly string Text; public AgentDocAttribute(string text) { Text = text; } }
+
+	/// <summary>Tool text for one parameter of a body action.</summary>
+	[AttributeUsage(AttributeTargets.Parameter)]
+	public sealed class AgentParamAttribute : Attribute { public readonly string Text; public AgentParamAttribute(string text) { Text = text; } }
+
+	/// <summary>
+	/// The rest of what a player can do, as clean body capabilities (the "parity" actions): fishing, pylons, minecarts, wire, trees and plants, town NPCs, the Money Trough and Void Bag, and the combat tactics
+	/// the levy brain reads. Every method follows <see cref="IAgentBody"/>'s rules: it starts now, runs over ticks (<see cref="IAgentBody.IsBusy"/>), and a refusal comes back at once as Ok=false with the reason.
+	/// The tactics setters (<see cref="KeepRange"/>, <see cref="Kite"/>, <see cref="Focus"/>, <see cref="FightWith"/>) act at once and work while another action runs. Nothing here needs the HTTP link:
+	/// <c>(AgentBodies.Get(id) as IAgentParity)</c>; the link only lists the methods as tools.
+	/// </summary>
+	public interface IAgentParity
+	{
+		// ---- fishing ----
+		[AgentDoc("Fish: walk to the pond, cast the rod in the bag with bait from the bag, wait for a bite, reel in, and repeat until catches or seconds run out. The bobber is the real one: catches follow your fishing power, the bait, the water, your biome and depth. Crates, quest fish and junk go to the bag.")]
+		AgentActionResult Fish([AgentParam("a water tile of the pond to fish in; omit for the nearest pond with enough water")] Point? water = null, [AgentParam("stop after this many catches")] int catches = 1, [AgentParam("give up after this many seconds")] int seconds = 120);
+		[AgentDoc("Cast the rod once toward a water tile (needs a rod and bait in the bag; you must be within about 25 tiles of the water). The line then waits for a bite; reel_in pulls it.")]
+		AgentActionResult Cast([AgentParam("a water tile to cast at")] Point water);
+		[AgentDoc("Reel the line in now. On a bite this lands the catch in the bag (a crate, a quest fish, junk or a monster); without a bite the line just comes back.")]
+		AgentActionResult ReelIn();
+
+		// ---- travel ----
+		[AgentDoc("Teleport pylon to pylon by the vanilla rules: you must stand at a pylon, both pylons need enough town NPCs living near them, no boss or invasion danger, and the destination's biome rule must hold. pylon_list shows the pylons.")]
+		AgentActionResult UsePylon([AgentParam("the tile of the destination pylon (from pylon_list)")] Point pylon);
+		[AgentDoc("List the pylons of the world (type and tile) and which of them you could reach now, with the rule that blocks the rest.")]
+		AgentActionResult PylonList();
+
+		// ---- combat tactics (act at once, even while another action runs) ----
+		[AgentDoc("The range to keep from enemies, in tiles: a ranged body backs off when an enemy is closer. 0 gives it back to the combat AI's own.")]
+		AgentActionResult KeepRange([AgentParam("tiles; 0 = default")] float tiles);
+		[AgentDoc("Which way the body steps when an enemy gets inside the kept range: away (default) | west | east.")]
+		AgentActionResult Kite([AgentParam("away | west | east")] string direction);
+		[AgentDoc("Make the combat AI prefer one enemy over every other while it is in reach: an NPC index or an NPC type id (not both). With neither it clears the focus.")]
+		AgentActionResult Focus([AgentParam("NPC index from status, or -1")] int npcIndex = -1, [AgentParam("NPC type id, or 0")] int npcType = 0);
+		[AgentDoc("Choose the weapon the combat AI fights with: a bag slot (or -1 to leave it), and optionally a bag slot of ammo.")]
+		AgentActionResult FightWith([AgentParam("bag slot of the weapon, or -1")] int weaponSlot, [AgentParam("bag slot of the ammo, or -1")] int ammoSlot = -1);
+	}
+
+	public static class AgentParityBodies
+	{
+		/// <summary>The parity actions of an agent-mode levy's body, or null.</summary>
+		public static IAgentParity Get(int levyId) => AgentBodies.Get(levyId) as IAgentParity;
+	}
+}

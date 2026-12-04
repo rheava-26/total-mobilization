@@ -21,7 +21,7 @@ namespace Levy.Common.Agents.Body
 	internal sealed class UseItemAction : AgentAction
 	{
 		private readonly int _slot; private readonly Vector2? _target; private readonly int? _agent;
-		private int _type, _ticks, _prevAnim, _uses; private bool _started; private string _name;
+		private int _type, _ticks, _prevAnim, _uses; private bool _started; private string _name; private Vector2? _lead; private string _leadNote;
 		public static long ItemChecks, ShotsMade, Opened;
 		private static System.Reflection.MethodInfo _tryOpen;
 		internal static readonly List<string> Trace = new();
@@ -99,6 +99,7 @@ namespace Levy.Common.Agents.Body
 				Throw(b, _slot, _target.Value);
 				return Ok($"threw {_name} toward ({(int)(_target.Value.X / 16)},{(int)(_target.Value.Y / 16)})");
 			}
+			if (_target.HasValue && !FuseLead.Off && FuseLead.IsFused(it)) { NPC mover = null; float bd = 4f * 16f; for (int k = 0; k < Main.maxNPCs; k++) { NPC m = Main.npc[k]; if (!m.active || m.friendly || m.townNPC || m.lifeMax <= 5 || m.velocity.LengthSquared() < 0.25f) continue; float dd = Vector2.Distance(m.Center, _target.Value); if (dd < bd) { bd = dd; mover = m; } } if (mover != null) { _lead = FuseLead.Aim(n.NPC.Center, it, mover, out _leadNote); } } // a slow fuse thrown at a mover: aimed at where it will be when the fuse ends (G13)
 			return null; // everything else: vanilla's own use, over ticks
 		}
 
@@ -107,7 +108,7 @@ namespace Levy.Common.Agents.Body
 			Item it = b.Bag[_slot];
 			if ((it == null || it.IsAir || it.type != _type) && !_started) return Fail("the item left the bag");
 			b.Still = true; b.Goal = null;
-			Vector2 aim = _target ?? (b.Npc.NPC.Center + new Vector2(b.Npc.NPC.direction * 64f, 0f));
+			Vector2 aim = _lead ?? _target ?? (b.Npc.NPC.Center + new Vector2(b.Npc.NPC.direction * 64f, 0f));
 			int anim = 0, itime = 0; bool press = _ticks < 2 || (_started && _prevAnim > 0);
 			var o = AgentFrame.Run(b, aim, null, _slot, d =>
 			{
@@ -121,7 +122,7 @@ namespace Levy.Common.Agents.Body
 			if (o.NewShots != null) ShotsMade += o.NewShots.Count;
 			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) { _uses++; _started = true; }
 			_prevAnim = anim;
-			if (_started && anim == 0) return Ok($"used {_name}" + (o.NewShots?.Count > 0 ? $" ({o.NewShots.Count} projectile(s))" : "") + (o.Teleported ? " and was teleported" : ""));
+			if (_started && anim == 0) return Ok($"used {_name}" + (o.NewShots?.Count > 0 ? $" ({o.NewShots.Count} projectile(s))" : "") + (o.Teleported ? " and was teleported" : "") + (_leadNote != null ? "; " + _leadNote : ""));
 			if (!_started && _ticks >= 4)
 				return Fail($"{_name} could not be used here and now (vanilla's or a mod's CanUseItem refused it: a boss summon outside its time or biome, no ammo or mana, a boss already alive, or potion sickness)");
 			return null;

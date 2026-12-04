@@ -131,6 +131,7 @@ namespace Levy.Common.Agents.Body
 			}
 			else if (b.Inv.Find(_type) < 0) return Fail("no " + AgentWorld.ItemName(_type) + " in the bag");
 			Point f = b.FeetTile;
+			if (b.Npc.NPC.velocity.Y != 0f) return Fail("the body is in the air; a bridge starts from where it stands");
 			_row = f.Y + 1; _dir = _goal.X >= f.X ? 1 : -1;
 			if (_goal.X == f.X) return Fail("the goal is straight above or below; a bridge runs sideways (use DigTo, ClimbRope or platforms by Place)");
 			return null;

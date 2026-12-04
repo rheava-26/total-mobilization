@@ -64,6 +64,9 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Every finished result, newest last (the last 32): a lab and a log read them.</summary>
 		public readonly List<string> History = new();
 
+		/// <summary>The agent's own item-use state on the dummy (see <see cref="AgentFrame.UseState"/>); reset at the start of every action.</summary>
+		internal AgentFrame.UseState Hands = AgentFrame.UseState.Fresh;
+
 		// what the running action asks of the movement code (read by SoldierNPC.Agent_Think / Agent_Hold)
 		internal Vector2? Goal;
 		internal bool Still;
@@ -81,7 +84,7 @@ namespace Levy.Common.Agents.Body
 			var n = Npc;
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
-			LastResult = null;
+			LastResult = null; Hands = AgentFrame.UseState.Fresh;
 			AgentActionResult res;
 			try { res = a.Start(this); }
 			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " threw " + e.GetType().Name + ": " + e.Message); }

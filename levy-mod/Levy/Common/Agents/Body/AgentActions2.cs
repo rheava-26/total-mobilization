@@ -23,6 +23,7 @@ namespace Levy.Common.Agents.Body
 		private readonly int _slot; private readonly Vector2? _target; private readonly int? _agent;
 		private int _type, _ticks, _prevAnim, _uses; private bool _started; private string _name;
 		public static long ItemChecks, ShotsMade;
+		internal static readonly List<string> Trace = new();
 		public UseItemAction(int slot, Vector2? target, int? agent) { _slot = slot; _target = target; _agent = agent; }
 		public override string Name => "use_item";
 		public override int MaxTicks => 60 * 10;
@@ -90,13 +91,17 @@ namespace Levy.Common.Agents.Body
 			if ((it == null || it.IsAir || it.type != _type) && !_started) return Fail("the item left the bag");
 			b.Still = true; b.Goal = null;
 			Vector2 aim = _target ?? (b.Npc.NPC.Center + new Vector2(b.Npc.NPC.direction * 64f, 0f));
-			int anim = 0; bool press = _ticks < 2 || (_started && _prevAnim > 0);
+			int anim = 0, itime = 0; bool press = _ticks < 2 || (_started && _prevAnim > 0);
 			var o = AgentFrame.Run(b, aim, null, _slot, d =>
 			{
 				d.controlUseItem = press; d.controlUseTile = false; if (d.itemAnimation == 0 && press) d.releaseUseItem = true;
+				int before = 0; for (int q = 0; q < Main.maxProjectiles; q++) if (Main.projectile[q].active) before++;
 				d.ItemCheck();
-				anim = d.itemAnimation;
+				anim = d.itemAnimation; itime = d.itemTime;
+				int after = 0; for (int q = 0; q < Main.maxProjectiles; q++) if (Main.projectile[q].active) after++;
+				if (Trace.Count < 60) Trace.Add($"in-frame projs {before}->{after} stack={d.inventory[d.selectedItem].stack} sel={d.selectedItem} held={d.HeldItem?.Name} canShoot={Terraria.ModLoader.CombinedHooks.CanShoot(d, d.HeldItem)} myP={Main.myPlayer} who={d.whoAmI}");
 			});
+			if (Trace.Count < 60) Trace.Add($"{_name} t={_ticks} press={press} anim={anim} itemTime={itime} shots={o.NewShots?.Count ?? -1}{(o.NewShots?.Count > 0 ? " first=" + o.NewShots[0].type + "@" + o.NewShots[0].owner : "")}");
 			_ticks++; ItemChecks++;
 			if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
 			if (o.NewShots != null) ShotsMade += o.NewShots.Count;

@@ -65,7 +65,9 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Walks the body to a standing tile through the levy's route planner; gives up with a reason after six seconds without progress (three once the planner has given up).</summary>
 	internal sealed class Walker
 	{
-		public readonly Point Stand; private readonly int _ax, _ay; private Vector2 _prog; private int _stuck; public int Ticks;
+		public readonly Point Stand; private readonly int _ax, _ay; private float _best = float.MaxValue; private int _bestTick, _routeFailTicks; public int Ticks;
+		/// <summary>Give up when the distance to the stand has not shrunk by a tile for this long (sooner once the route planner has given up).</summary>
+		public int NoProgressTicks = 60 * 8;
 		public Walker(Point stand, int ax = 1, int ay = 1) { Stand = stand; _ax = ax; _ay = ay; }
 
 		public static bool At(SoldierNPC n, Point stand, int ax, int ay)
@@ -79,9 +81,11 @@ namespace Levy.Common.Agents.Body
 			var s = b.Npc; var n = s.NPC;
 			if (At(s, Stand, _ax, _ay)) { b.Goal = null; return AgentActionResult.Success("arrived at (" + Stand.X + "," + Stand.Y + ")"); }
 			b.Goal = TileNav.BottomCentre(Stand.X, Stand.Y); b.Still = false;
-			if (Ticks++ == 0) _prog = n.Center;
-			if (Ticks % 60 == 0) { _stuck = Vector2.DistanceSquared(n.Center, _prog) < 20f * 20f ? _stuck + 1 : 0; _prog = n.Center; }
-			if (_stuck >= 6 || (_stuck >= 3 && s.AgentRouteFailed))
+			Ticks++;
+			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
+			if (d < _best - 16f) { _best = d; _bestTick = Ticks; }
+			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
+			if (Ticks - _bestTick > NoProgressTicks || (_routeFailTicks > 180 && Ticks - _bestTick > 180))
 				return AgentActionResult.Fail(AgentWorld.WhyNoPath(n.Bottom, Stand, s.AgentAbilities?.JumpTiles ?? 3, s.AgentAbilities?.HasWings ?? false));
 			return null;
 		}
@@ -511,7 +515,7 @@ namespace Levy.Common.Agents.Body
 			var r = _w.Step(b);
 			if (r == null) return null;
 			if (!r.Ok) return Fail("can't reach chest " + _c + ": " + r.Reason);
-			return AgentBody.ChestInReach(b.Npc, _c) ? Open(b) : Fail("arrived but chest " + _c + " is still out of reach");
+			return AgentBody.ChestInReach(b.Npc, _c, 1) ? Open(b) : Fail("arrived but chest " + _c + " is still out of reach");
 		}
 	}
 

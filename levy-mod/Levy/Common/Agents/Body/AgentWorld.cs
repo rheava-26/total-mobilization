@@ -31,6 +31,12 @@ namespace Levy.Common.Agents.Body
 		/// </summary>
 		public static bool StandFor(Vector2 bodyBottom, int tx, int ty, int tileBoost, bool notOn, out Point stand)
 		{
+			// a stand comfortably inside reach first (the body stops within a few pixels of it), then one at the edge
+			return StandFor(bodyBottom, tx, ty, tileBoost - 1, notOn, out stand, true) || StandFor(bodyBottom, tx, ty, tileBoost, notOn, out stand, true);
+		}
+
+		private static bool StandFor(Vector2 bodyBottom, int tx, int ty, int tileBoost, bool notOn, out Point stand, bool _)
+		{
 			stand = default;
 			float best = float.MaxValue; bool found = false;
 			for (int dx = -8; dx <= 8; dx++)
@@ -73,10 +79,20 @@ namespace Levy.Common.Agents.Body
 				}
 			}
 			catch (Exception) { }
+			try { string n0 = Lang.GetMapObjectName(MapHelper.TileToLookup(type, 0)); if (!string.IsNullOrEmpty(n0)) return n0; } catch (Exception) { }
+			if (_tileItemName == null)
+			{
+				var d = new Dictionary<int, string>();
+				for (int i = 1; i < ItemLoader.ItemCount; i++) if (ContentSamples.ItemsByType.TryGetValue(i, out Item smp) && smp != null && smp.createTile >= 0 && !d.ContainsKey(smp.createTile)) d[smp.createTile] = smp.Name;
+				_tileItemName = d;
+			}
+			if (_tileItemName.TryGetValue(type, out string byItem)) return byItem; // the item that places it: "Work Bench", "Hellstone" (a dedicated server has no map names)
 			var mt = TileLoader.GetTile(type);
 			if (mt != null) return mt.Name;
 			return TileID.Search.TryGetName(type, out string s) ? s : "tile " + type;
 		}
+
+		private static Dictionary<int, string> _tileItemName;
 
 		public static string WallName(int type)
 		{

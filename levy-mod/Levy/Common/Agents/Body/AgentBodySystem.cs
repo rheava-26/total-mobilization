@@ -21,8 +21,24 @@ namespace Levy.Common.Agents.Body
 		internal static readonly Dictionary<int, int> ChestLocks = new();
 		public static long PickedUp, PickedStacks;
 
-		public override void Load() { AgentBodies.Resolver = Resolve; }
-		public override void Unload() { AgentBodies.Resolver = null; _ctl.Clear(); ChestLocks.Clear(); }
+		public override void Load() { AgentBodies.Resolver = Resolve; On_Projectile.Damage += DamageDetour; }
+		public override void Unload() { AgentBodies.Resolver = null; _ctl.Clear(); ChestLocks.Clear(); try { On_Projectile.Damage -= DamageDetour; } catch { } }
+
+		private static readonly List<NPC> _dummies = new();
+		public static long AgentDamagePasses, AgentDummyPasses;
+		/// <summary>
+		/// A shot an agent body made with its own hands hits a Target Dummy as a player's does. Every levy shot is an NPC shot (npcProj: the commander's on-hit effects and drops stay off it), and vanilla's hit pass skips
+		/// immortal NPCs for NPC shots; for an agent's shot the dummies are made mortal for the length of its hit pass (their own AI puts their life back, as for a player's hit).
+		/// </summary>
+		private static void DamageDetour(On_Projectile.orig_Damage orig, Projectile self)
+		{ _hl_DamageDetour++;
+			if (!AgentSwitch.Master || !AgentShotTag.IsAgentShot(self)) { orig(self); return; }
+			_dummies.Clear();
+			for (int i = 0; i < Main.maxNPCs; i++) { NPC n = Main.npc[i]; if (n.active && n.type == NPCID.TargetDummy && n.immortal) { n.immortal = false; _dummies.Add(n); } }
+			AgentDamagePasses++; if (_dummies.Count > 0) AgentDummyPasses++;
+			try { orig(self); }
+			finally { foreach (var n in _dummies) n.immortal = true; _dummies.Clear(); }
+		} private static int _hl_DamageDetour;
 		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); }
 		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); }
 
@@ -159,10 +175,19 @@ namespace Levy.Common.Agents.Body
 			if (source is Terraria.DataStructures.EntitySource_Parent { Entity: Projectile parent } && parent.TryGetGlobalProjectile(out AgentShotTag pt) && pt.AgentLevyId >= 0) AgentLevyId = pt.AgentLevyId;
 		}
 
+		internal static readonly List<string> KillTrace = new();
 		public override void OnKill(Projectile p, int timeLeft)
 		{
-			if (AgentLevyId < 0 || Main.netMode == NetmodeID.MultiplayerClient || !AgentSwitch.Master) return;
+			if (AgentLevyId >= 0 && KillTrace.Count < 20) KillTrace.Add($"{p.type} killed at ({p.Center.X / 16:0},{p.Center.Y / 16:0}) timeLeft={timeLeft} dmg={p.damage}");
+		}
+
+		private bool _blastChecked;
+		/// <summary>Vanilla hurts a bomb's owner in Projectile.Damage on its last tick (BombsHurtPlayers, timeLeft 1, the blast-sized hitbox); an agent's shot is an NPC shot that rule skips, so the same test is made here.</summary>
+		public override void PostAI(Projectile p)
+		{
+			if (AgentLevyId < 0 || _blastChecked || p.timeLeft > 1 || Main.netMode == NetmodeID.MultiplayerClient || !AgentSwitch.Master) return;
 			if (p.aiStyle != ProjAIStyleID.Explosive && !ProjectileID.Sets.Explosive[p.type]) return;
+			_blastChecked = true;
 			if (p.damage <= 0) return;
 			var r = RosterSystem.Instance?.FindById(AgentLevyId);
 			if (r == null || !r.HasBody || Main.npc[r.BodyIndex].ModNPC is not SoldierNPC s || !s.IsAlive) return;

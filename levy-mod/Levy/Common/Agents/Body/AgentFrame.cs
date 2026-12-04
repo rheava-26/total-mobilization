@@ -21,6 +21,15 @@ namespace Levy.Common.Agents.Body
 		private static readonly bool[] _was = new bool[Main.maxProjectiles];
 		private static readonly int[] _ident = new int[Main.maxProjectiles];
 
+		/// <summary>The dummy's item-use state that belongs to the agent's own hands (the combat AI drives the same dummy for its weapon between the agent's frames): swapped in for a frame, swapped out after.</summary>
+		public struct UseState
+		{
+			public int Anim, AnimMax, Time, TimeMax, Tool, Reuse; public bool Release, Channel;
+			public static UseState Of(Player d) => new UseState { Anim = d.itemAnimation, AnimMax = d.itemAnimationMax, Time = d.itemTime, TimeMax = d.itemTimeMax, Tool = d.toolTime, Reuse = d.reuseDelay, Release = d.releaseUseItem, Channel = d.channel };
+			public void To(Player d) { d.itemAnimation = Anim; d.itemAnimationMax = AnimMax; d.itemTime = Time; d.itemTimeMax = TimeMax; d.toolTime = Tool; d.reuseDelay = Reuse; d.releaseUseItem = Release; d.channel = Channel; }
+			public static UseState Fresh => new UseState { Release = true };
+		}
+
 		public struct Outcome { public bool Ok; public List<Projectile> NewShots; public Vector2 DummyMoved; public bool Teleported; }
 
 		/// <summary>Runs <paramref name="fn"/> with the dummy lent the agent's inventory. <paramref name="aimWorld"/>: the cursor (null: the body's centre); <paramref name="tile"/>: Player.tileTargetX/Y (null: from the cursor).</summary>
@@ -42,8 +51,12 @@ namespace Levy.Common.Agents.Body
 				Item[] b1 = d.bank.item, b2 = d.bank2.item, b3 = d.bank3.item, b4 = d.bank4.item;
 				int ttx = Player.tileTargetX, tty = Player.tileTargetY;
 				int[] savedBuffType = (int[])d.buffType.Clone(); int[] savedBuffTime = (int[])d.buffTime.Clone();
+				var view = Main.GameViewMatrix;
+				UseState combat = UseState.Of(d); // vanilla's use code reads Main.GameViewMatrix.Zoom for every item (ItemCheck_PlayInstruments); a dedicated server has none
 				try
 				{
+					if (view == null) Main.GameViewMatrix = new Terraria.Graphics.SpriteViewMatrix(null);
+					b.Hands.To(d);
 					d.inventory = inv.Inventory; d.selectedItem = Math.Clamp(selected, 0, 57);
 					d.chest = b.OpenChestIndex; d.bank.item = inv.Bank; d.bank2.item = inv.Bank2; d.bank3.item = inv.Bank3; d.bank4.item = inv.Bank4;
 					d.noItems = false; d.mouseInterface = false; d.noBuilding = false;
@@ -53,6 +66,7 @@ namespace Levy.Common.Agents.Body
 					for (int i = 0; i < d.buffType.Length; i++) { d.buffType[i] = 0; d.buffTime[i] = 0; }
 					before = d.position;
 					fn(d);
+					b.Hands = UseState.Of(d);
 					res.DummyMoved = d.position;
 					// buffs the use gave the dummy (a potion's, a food's, a flask's): carried to the body afterwards
 					for (int i = 0; i < d.buffType.Length; i++) if (d.buffType[i] > 0 && d.buffTime[i] > 0) { buffs ??= new int[d.buffType.Length * 2]; buffs[buffCount * 2] = d.buffType[i]; buffs[buffCount * 2 + 1] = d.buffTime[i]; buffCount++; }
@@ -60,6 +74,8 @@ namespace Levy.Common.Agents.Body
 				}
 				finally
 				{
+					if (view == null) Main.GameViewMatrix = null;
+					combat.To(d);
 					d.inventory = savedInv; d.selectedItem = savedSel; d.chest = savedChest;
 					d.bank.item = b1; d.bank2.item = b2; d.bank3.item = b3; d.bank4.item = b4;
 					Player.tileTargetX = ttx; Player.tileTargetY = tty;

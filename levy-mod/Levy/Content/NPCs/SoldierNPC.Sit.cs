@@ -127,6 +127,7 @@ namespace Levy.Content.NPCs
 		{
 			anchor = NPC.Bottom; radius = LevyConstants.SitIdleRadiusTiles; _sitSoft = false;
 			if (Record == null || MutinySystem.IsMutinous(Record) || Shaken || State == SoldierState.Shaken || State == SoldierState.Routed) return SitNo("mutiny/shaken");
+			if (Record.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) return SitNo("agent body"); // an agent body moves only by its agent's actions (Common/Agents/Body)
 			if (TargetIndex >= 0) return SitNo("target");
 			if (nearestHostileTiles < LevyConstants.SitWakeEnemyTiles) return SitNo("hostile near");
 			if (now - _sitBusyTick < LevyConstants.SitQuietTicks) return SitNo("recent fight");

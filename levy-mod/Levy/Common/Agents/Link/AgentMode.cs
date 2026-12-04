@@ -7,16 +7,30 @@ using Terraria.ModLoader;
 namespace Levy.Common.Agents.Link
 {
 	/// <summary>
-	/// Agent mode switch and run options. OFF unless LEVY_AGENTMODE=1 is set or the run file &lt;save&gt;/Levy/AgentMode.json exists with "enabled": true.
+	/// THE agent mode switch (the only one: <see cref="Body.AgentSwitch.Master"/> reads this too) and run options. OFF unless one of three is set:
+	/// env LEVY_AGENTMODE=1, the server config toggle (LevyConfig.AgentMode), or the run file &lt;save&gt;/Levy/AgentMode.json with "enabled": true.
 	/// The run file is the "agent-mode config": it is read by the dedicated server only, never by an agent (agents have game tools and nothing else).
 	/// Environment overrides: LEVY_AGENT_PORT (HTTP port, default 9330), LEVY_AGENT_ADMIN_TOKEN, LEVY_AGENT_PAUSE_ON (comma list of event kinds that freeze the world until the agent answers),
 	/// LEVY_AGENT_SELFSTEP (1 = the mod steps the world itself when no client is connected; default on in agent mode), LEVY_AGENT_RECORD (1 = record the run), LEVY_AGENT_DIR (output folder).
 	/// </summary>
 	public static class AgentMode
 	{
-		private static bool? _on;
-		/// <summary>True when agent mode is on for this process. Everything under Common/Agents checks this first and is inert otherwise.</summary>
-		public static bool On => _on ??= Resolve();
+		private static readonly bool EnvOn = Environment.GetEnvironmentVariable("LEVY_AGENTMODE") == "1";
+		private static bool _on, _fileLooked, _fileOn; private static uint _offStamp = uint.MaxValue;
+		/// <summary>True when agent mode is on for this process. Everything under Common/Agents checks this first and is inert otherwise.
+		/// Once on it stays on for the process (the link's port and options are read once). While off it re-reads the config toggle at most every 2 s of game time, so a flip in the config takes effect.</summary>
+		public static bool On
+		{
+			get
+			{
+				if (_on) return true;
+				uint now = Main.GameUpdateCount;
+				if (_offStamp != uint.MaxValue && now - _offStamp < 120 && now >= _offStamp) return false;
+				_offStamp = now;
+				if (!EnvOn && !ConfigSwitch() && !FileSwitch()) return false;
+				Resolve(); return _on = true;
+			}
+		}
 
 		public static int Port = 9330;
 		public static string AdminToken;
@@ -35,17 +49,22 @@ namespace Levy.Common.Agents.Link
 		public static string OutDir;
 		public static JObject File;
 
-		private static bool Resolve()
+		private static bool FileSwitch()
 		{
-			bool env = Environment.GetEnvironmentVariable("LEVY_AGENTMODE") == "1";
-			bool file = false;
+			if (_fileLooked) return _fileOn;
+			_fileLooked = true;
 			try
 			{
 				string p = Path.Combine(Main.SavePath, "Levy", "AgentMode.json");
-				if (System.IO.File.Exists(p)) { File = JObject.Parse(System.IO.File.ReadAllText(p)); file = (bool?)File["enabled"] ?? false; }
+				if (System.IO.File.Exists(p)) { File = JObject.Parse(System.IO.File.ReadAllText(p)); _fileOn = (bool?)File["enabled"] ?? false; }
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>()?.Logger.Warn("[AgentLink] AgentMode.json unreadable: " + e.Message); }
-			if (!env && !file && !ConfigSwitch()) return false;
+			return _fileOn;
+		}
+
+		private static void Resolve()
+		{
+			FileSwitch(); // the run file also carries the options
 			Port = Int(Env("LEVY_AGENT_PORT") ?? (string)File?["port"], 9330);
 			AdminToken = Env("LEVY_AGENT_ADMIN_TOKEN") ?? (string)File?["adminToken"] ?? NewToken();
 			string pause = Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"] ?? "";
@@ -57,13 +76,12 @@ namespace Levy.Common.Agents.Link
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);
 			MapEveryMin = Dbl(Env("LEVY_AGENT_MAP_MIN") ?? (string)File?["mapEveryMin"], 5);
 			OutDir = Env("LEVY_AGENT_DIR") ?? (string)File?["outDir"] ?? Path.Combine(Main.SavePath, "Levy", "AgentRuns");
-			return true;
 		}
 
-		/// <summary>The server config's agent-mode switch (LevyConfig.AgentMode, added by the body builder), read by name so this builds without it.</summary>
+		/// <summary>The server config's agent-mode toggle (LevyConfig.AgentMode).</summary>
 		private static bool ConfigSwitch()
 		{
-			try { var c = global::Levy.Common.Config.LevyConfig.Get; var f = c?.GetType().GetField("AgentMode"); return f != null && f.FieldType == typeof(bool) && (bool)f.GetValue(c); }
+			try { return global::Levy.Common.Config.LevyConfig.Get?.AgentMode == true; }
 			catch (Exception) { return false; }
 		}
 

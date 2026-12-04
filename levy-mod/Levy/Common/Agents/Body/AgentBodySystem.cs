@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Levy.Common.Agents.Link;
 using Levy.Common.Soldiers;
 using Levy.Common.Systems;
 using Levy.Content.NPCs;
@@ -20,6 +21,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Chests an agent body holds open (chest index → levy id): another agent is refused while one does.</summary>
 		internal static readonly Dictionary<int, int> ChestLocks = new();
 		public static long PickedUp, PickedStacks;
+		/// <summary>Follower hops (catch-up, wedge rescue, go-home) refused for an agent body.</summary>
+		public static long DeclinedHops;
 
 		public override void Load() { AgentBodies.Resolver = Resolve; On_Projectile.Damage += DamageDetour; }
 		public override void Unload() { AgentBodies.Resolver = null; _ctl.Clear(); ChestLocks.Clear(); try { On_Projectile.Damage -= DamageDetour; } catch { } }
@@ -32,7 +35,7 @@ namespace Levy.Common.Agents.Body
 		/// </summary>
 		private static void DamageDetour(On_Projectile.orig_Damage orig, Projectile self)
 		{ _hl_DamageDetour++;
-			if (!AgentSwitch.Master || !AgentShotTag.IsAgentShot(self)) { orig(self); return; }
+			if (!AgentMode.On || !AgentShotTag.IsAgentShot(self)) { orig(self); return; }
 			_dummies.Clear();
 			for (int i = 0; i < Main.maxNPCs; i++) { NPC n = Main.npc[i]; if (n.active && n.type == NPCID.TargetDummy && n.immortal) { n.immortal = false; _dummies.Add(n); } }
 			AgentDamagePasses++; if (_dummies.Count > 0) AgentDummyPasses++;
@@ -65,8 +68,7 @@ namespace Levy.Common.Agents.Body
 
 		public override void PostUpdateNPCs()
 		{
-			if (Main.netMode == NetmodeID.MultiplayerClient || _ctl.Count == 0 && !AnyAgent()) return;
-			if (!AgentSwitch.Master) return;
+			if (!AgentSwitch.Master || Main.netMode == NetmodeID.MultiplayerClient || _ctl.Count == 0 && !AnyAgent()) return;
 			var roster = RosterSystem.Instance; if (roster == null) return;
 			foreach (var r in roster.Regulars)
 			{
@@ -167,6 +169,8 @@ namespace Levy.Common.Agents.Body
 	public sealed class AgentShotTag : GlobalProjectile
 	{
 		public override bool InstancePerEntity => true;
+		/// <summary>With agent mode off no projectile carries a tag at all: no instance is made and none of the per-projectile hooks below run.</summary>
+		public override bool AppliesToEntity(Projectile entity, bool lateInstantiation) => AgentMode.On;
 		public int AgentLevyId = -1;
 		public static long SelfHits, SelfDamage;
 

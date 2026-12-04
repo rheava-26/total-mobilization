@@ -34,6 +34,7 @@ namespace Levy.Common.Agents.Link
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
 				"map_snapshot" => () => new JObject { ["path"] = AgentRunRecorder.MapSnapshot("request", (int?)j["scale"] ?? 2, (bool?)j["explored_only"] ?? false) },
 				"perf" => () => Perf(),
+				"give" => () => Give(j),
 				"log" => () => { ModContent.GetInstance<global::Levy.Levy>().Logger.Info((string)j["line"] ?? ""); return true; },
 				"emit" => () => { var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); return AgentRegistry.Emit(a, (string)j["kind"] ?? "test", (string)j["text"] ?? "")?.ToJson(); },
 				_ => Extra.TryGetValue(cmd, out var f) ? () => f(j) : null,
@@ -48,7 +49,7 @@ namespace Levy.Common.Agents.Link
 		public static JObject State() => new JObject
 		{
 			["paused"] = AgentWorldDriver.Paused, ["reason"] = AgentWorldDriver.PauseReason, ["tick"] = Main.GameUpdateCount, ["natural_ticks"] = AgentWorldDriver.NaturalTicks, ["self_ticks"] = AgentWorldDriver.SelfTicks,
-			["paused_passes"] = AgentWorldDriver.PausedPasses, ["loop_passes"] = AgentWorldDriver.LoopPasses, ["time"] = Main.time, ["day"] = Main.dayTime,
+			["declined_hops"] = Body.AgentBodySystem.DeclinedHops, ["paused_passes"] = AgentWorldDriver.PausedPasses, ["loop_passes"] = AgentWorldDriver.LoopPasses, ["time"] = Main.time, ["day"] = Main.dayTime,
 		};
 
 		public static JObject Perf() => new JObject
@@ -81,17 +82,31 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = rec.Id, ["name"] = name, ["body_index"] = rec.BodyIndex };
 		}
 
-		/// <summary>Marks a levy as an agent body through the body implementation (agentbody's AgentBodySystem.MakeAgent), found by name so this builds without it. False when there is none.</summary>
+		/// <summary>Marks a levy as an agent body (the body implementation's <see cref="Body.AgentBodySystem.MakeAgent"/>) and, for a new agent, gives it a fresh player's tools. False when there was no record.</summary>
 		public static bool MakeAgentBody(SoldierRecord rec)
 		{
+			if (rec == null) return false;
 			try
 			{
-				var t = typeof(AgentAdmin).Assembly.GetType("Levy.Common.Agents.Body.AgentBodySystem");
-				var m = t?.GetMethod("MakeAgent", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(SoldierRecord) }, null);
-				if (m == null) return false;
-				m.Invoke(null, new object[] { rec }); return true;
+				bool fresh = !rec.AgentMode;
+				Body.AgentBodySystem.MakeAgent(rec);
+				if (fresh && rec.Agent != null && rec.Agent.Inventory.All(i => i.IsAir)) foreach (int t in new[] { ItemID.CopperPickaxe, ItemID.CopperAxe }) { var it = new Item(); it.SetDefaults(t); rec.Agent.AddToBag(it); }
+				return true;
 			}
-			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] MakeAgent failed: " + (e.InnerException?.Message ?? e.Message)); return false; }
+			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] MakeAgent failed: " + e.Message); return false; }
+		}
+
+		/// <summary>Operator: puts items in an agent's bag (a run's starting kit, a lab's materials). item = id or name.</summary>
+		private static object Give(JObject j)
+		{
+			var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent " + j["agent"]);
+			var bag = a.Body?.Bag ?? throw new ArgumentException("this agent has no body bag");
+			int type = Scripts.BuildScript.ItemOf(j["item"]), n = (int?)j["count"] ?? 1;
+			var proto = new Item(); proto.SetDefaults(type);
+			int left = n;
+			for (int i = 0; i < 50 && left > 0; i++) if (!bag[i].IsAir && bag[i].type == type && bag[i].stack < bag[i].maxStack) { int d = Math.Min(left, bag[i].maxStack - bag[i].stack); bag[i].stack += d; left -= d; }
+			for (int i = 0; i < 50 && left > 0; i++) if (bag[i].IsAir) { bag[i].SetDefaults(type); int d = Math.Min(left, bag[i].maxStack); bag[i].stack = d; left -= d; }
+			return new JObject { ["gave"] = n - left, ["item"] = proto.Name };
 		}
 
 		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon)

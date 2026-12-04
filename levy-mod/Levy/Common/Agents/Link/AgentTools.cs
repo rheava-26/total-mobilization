@@ -185,7 +185,7 @@ namespace Levy.Common.Agents.Link
 		{
 			int x = (int)j["x"], y = (int)j["y"];
 			if (a.View == null || !a.View.Rect.Contains(x, y)) throw new ArgumentException("housing_query: that spot is not on your screen");
-			return new JObject { ["housing"] = BuildScript.HousingQuery(x, y) };
+			return new JObject { ["valid"] = BuildScript.HousingValid(x, y), ["housing"] = BuildScript.HousingQuery(x, y) };
 		}
 
 		private static object Notes(Agent a, JObject j)
@@ -225,8 +225,16 @@ namespace Levy.Common.Agents.Link
 			["GoTo"] = "Walk/jump/fly to a tile using Levy's movement.", ["Mine"] = "Mine a block (or a wall) at a tile, or smash a pot / break a crystal or orb.", ["Place"] = "Place an item from the bag (block, wall, furniture, torch, seed) at a tile.",
 			["OpenChest"] = "Open a chest within reach (chest index from status).", ["TakeFromChest"] = "Take count items from a slot of the open chest.", ["PutInChest"] = "Put a bag slot into the open chest.",
 			["UseItem"] = "Use the item in a bag slot (potion, summon, mirror, explosive...) optionally aimed at a tile or at a teammate (agent id).", ["Craft"] = "Craft a recipe (index) a number of times at stations in reach.",
-			["Buy"] = "Buy from a town NPC's shop slot.", ["Sell"] = "Sell a bag slot to a town NPC.", ["Equip"] = "Equip a bag slot into an equipment slot (0-2 armor, 3-9 accessories, 10-19 vanity).",
+			["Buy"] = "Buy from a town NPC's shop slot.", ["Sell"] = "Sell a bag slot to a town NPC.", ["Equip"] = "Equip a bag slot into an equipment slot (0 head, 1 body, 2 legs, 3-8 accessories, 9 wings, 10-19 vanity, 20 boots, 21-30 dyes; -1 weapon, -2 sidearm, -3 hook, -4 ammo pouch, -9 the right slot for the item).",
 			["GoNear"] = "Walk until a tile is within reach.", ["CloseChest"] = "Close the open chest.",
+			["DigTo"] = "Walk toward a tile digging a body-sized passage (stairs up, a shaft down) with the best pickaxe in the bag.",
+			["BridgeTo"] = "Lay platforms (or the named block item) along the floor row toward a tile across a gap, walking onto each. Starts from where you stand, on the ground.",
+			["ClimbRope"] = "Climb the rope or chain at your body: negative tiles up, positive down.",
+			["Inventory"] = "Bag housekeeping. op: trash | favorite | unfavorite (bag_slot), sort, quickstack, depositall, loadout (0-2 in bag_slot).",
+			["MoveSlot"] = "Swap two bag slots.", ["SetSpawn"] = "Set your bed spawn at a bed tile (the bed must be in valid housing).",
+			["Service"] = "A paid town NPC service. service: heal (Nurse) | reforge (Goblin Tinkerer, the bag slot to reforge).",
+			["Interact"] = "Right-click a tile as a player does (open a door, pull a lever, use a buff station or a mod tile).",
+			["HousingQuery"] = "The housing query on the room around a tile: valid housing, or what is missing.",
 		};
 
 		private static Spec BodySpec(MethodInfo m)
@@ -264,6 +272,9 @@ namespace Levy.Common.Agents.Link
 			if (t == typeof(Point)) return "tile [x, y]";
 			if (t == typeof(Vector2)) return "tile [x, y] (aim point)";
 			if (p.Name == "targetAgentLevyId") return "a teammate's agent id (string) or levy id";
+			if (p.Name == "chestIndex") return "0+ a world chest (status lists them), -2 your Piggy Bank, -3 Safe, -4 Defender's Forge, -5 Void Vault (stand at the matching tile)";
+			if (p.Name == "op") return "trash | favorite | unfavorite | sort | quickstack | depositall | loadout";
+			if (p.Name == "service") return "heal | reforge";
 			return p.HasDefaultValue ? "default " + (p.DefaultValue ?? "none") : "";
 		}
 		private static object ConvertArg(ParameterInfo p, JToken v)

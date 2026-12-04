@@ -35,15 +35,18 @@ namespace Levy.Common.Testing
 		/// <summary>True once a check has begun stepping the world on this test server: the server loop leaves the player slots alone from then on (cleared again when the world unloads).</summary>
 		public static volatile bool Holding;
 
+		/// <summary>&gt; 0 while a <see cref="Update"/> is running: the agent link's self-stepper stays out of a world a check (or itself) is already stepping.</summary>
+		public static volatile int Depth;
+
 		/// <summary>Runs one Main.Update with the ambience pass suppressed.</summary>
 		public static void Update()
 		{
-			Holding = true;
+			Holding = true; Depth++;
 			_update ??= typeof(Main).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(GameTime) }, null);
 			var ambience = Main.AmbienceServer; bool meteor = WorldGen.spawnMeteor;
 			Main.AmbienceServer = null; WorldGen.spawnMeteor = false;
 			try { _update.Invoke(Main.instance, new object[] { new GameTime() }); }
-			finally { Main.AmbienceServer = ambience; WorldGen.spawnMeteor = meteor || WorldGen.spawnMeteor; }
+			finally { Depth--; Main.AmbienceServer = ambience; WorldGen.spawnMeteor = meteor || WorldGen.spawnMeteor; }
 		}
 	}
 

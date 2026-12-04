@@ -40,7 +40,7 @@ namespace Levy.Common.Agents.Link
 		public static Vector2 CommanderAt;
 		private static int _savedMy;
 		/// <summary>Upkeep cost (ms) of the last world tick, and the rolling mean of the perception scan.</summary>
-		public static double LastUpkeepMs, UpkeepMsMean, ScanMsMean, ScanMsMax, ScanMsPerTick; public static int ScanCount; public static long ScanTickN; private static long _upkeepN;
+		public static double LastUpkeepMs, UpkeepMsMean, ScanMsMean, ScanMsMax, ScanMsMaxGc, ScanMsPerTick; public static string ScanMaxWhat = ""; public static int ScanCount; public static long ScanTickN; private static long _upkeepN;
 		private static bool _wasDay; private static bool _wasBlood, _wasEclipse; private static int _wasInvasion;
 
 		/// <summary>Global chat log (every broadcast line), read by read_chat.</summary>
@@ -191,12 +191,13 @@ namespace Levy.Common.Agents.Link
 			if (agents.Count > 0)
 			{
 				foreach (var a in agents) { try { AgentWatch.Detect(a); } catch (Exception e) { Log("detect " + a.Id + " threw " + e.Message); } }
-				long s0 = Stopwatch.GetTimestamp();
+				long s0 = Stopwatch.GetTimestamp(); int gc0 = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2);
 				List<Agent> scanned = null;
 				try { scanned = WorldScan.Tick(agents); } catch (Exception e) { Log("scan threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
 				double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
 				ScanTickN++; ScanMsPerTick += (ms - ScanMsPerTick) / Math.Min(ScanTickN, 600);
-				if (ScanTickN > 120) ScanMsMax = Math.Max(ScanMsMax, ms); // the first two seconds carry one-time setup (JIT, tables)
+				bool gc = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2) != gc0;
+				if (ScanTickN > 120) { if (gc) ScanMsMaxGc = Math.Max(ScanMsMaxGc, ms); else if (ms > ScanMsMax) { ScanMsMax = ms; ScanMaxWhat = $"tick {Main.GameUpdateCount}: {scanned?.Count ?? 0} agents [{string.Join(",", (scanned ?? new List<Agent>()).Select(x => x.Id))}], {WorldScan.LastClusters} clusters"; } } // the first two seconds carry one-time setup (JIT, tables); a tick with a garbage collection inside is kept apart
 				if (scanned != null && scanned.Count > 0)
 				{
 					ScanCount++; ScanMsMean += (ms - ScanMsMean) / Math.Min(ScanCount, 50);

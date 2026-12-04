@@ -56,6 +56,12 @@ namespace Levy.Common.Agents.Link
 			Add(new Spec { Name = "cancel_script", Desc = "Stop the running script.", Schema = Schema(), Run = (a, j) => new JObject { ["cancelled"] = ScriptEngine.Cancel(a, "cancelled by the agent") } });
 			Add(new Spec { Name = "script_status", Answers = false, Desc = "The running script's progress.", Schema = Schema(), Run = (a, j) => a.Script?.Describe() ?? new JObject { ["script"] = "none" } });
 			Add(new Spec { Name = "wait_for_event", Answers = false, MainThread = false, Desc = "Sleep until something happens to you (hit, hp_low, death, respawn, enemy_seen, boss_seen, script_progress/done/stuck, chest_found, crystal_found, chat addressed to you, nightfall, daybreak, event_start/end) or the timeout. Returns the events, oldest first. world_paused=true on an event means the world is frozen until you act or call resume.", Schema = Schema(("timeout_s", "number", "max seconds to wait (default 60, max 600)", false), ("kinds", "string[]", "only wake for these kinds (others are still returned)", false)), RunAsync = Wait });
+			Add(new Spec { Name = "wake_rules", Desc = "Which event kinds wake you from wait_for_event (others still queue and are returned with the next wake), and an optional periodic 'report' event with your status every report_min minutes of game time (0 = off). No arguments: show the current rules.", Schema = Schema(("kinds", "string[]", "kinds that wake you; empty or omitted = all", false), ("report_min", "number", "minutes between report events, 0 = off", false)), Run = (a, j) =>
+			{
+				if (j["kinds"] is JArray k) a.WakeOn = k.Count == 0 ? null : new HashSet<string>(k.Select(x => (string)x));
+				if (j["report_min"] != null) { a.ReportEveryTicks = (uint)Math.Max(0, (double)j["report_min"] * 3600); a.LastReportTick = Main.GameUpdateCount; }
+				return new JObject { ["wake_on"] = a.WakeOn == null ? (JToken)"all" : new JArray(a.WakeOn), ["report_min"] = a.ReportEveryTicks / 3600.0 };
+			} });
 			Add(new Spec { Name = "resume", Desc = "Let the world run again after a freeze-frame event (any action also does).", Schema = Schema(), Run = (a, j) => { AgentWorldDriver.AgentAnswered(a); return new JObject { ["world_paused"] = AgentWorldDriver.Paused }; } });
 			Add(new Spec { Name = "housing_query", Answers = false, Desc = "The housing query: is the room at (x,y) a valid house for a townsperson, and if not, what is missing. Only for a spot on your screen.", Schema = Schema(("x", "integer", "", true), ("y", "integer", "", true)), Run = Housing });
 			Add(new Spec { Name = "notes", Answers = false, Desc = "Your own notes, kept across deaths and context resets. With 'set' replaces them, with 'append' adds a line; always returns them.", Schema = Schema(("set", "string", "", false), ("append", "string", "", false)), Run = Notes });
@@ -170,7 +176,7 @@ namespace Levy.Common.Agents.Link
 		private static async Task<object> Wait(Agent a, JObject j)
 		{
 			double t = Math.Clamp((double?)j["timeout_s"] ?? 60, 0, 600);
-			HashSet<string> kinds = j["kinds"] is JArray k ? new HashSet<string>(k.Select(x => (string)x)) : null;
+			HashSet<string> kinds = j["kinds"] is JArray k ? new HashSet<string>(k.Select(x => (string)x)) : a.WakeOn;
 			var evs = await AgentRegistry.WaitAsync(a, (int)(t * 1000), kinds);
 			return new JObject { ["events"] = new JArray(evs.Select(e => e.ToJson())), ["world_paused"] = AgentWorldDriver.Paused, ["tick"] = Main.GameUpdateCount };
 		}

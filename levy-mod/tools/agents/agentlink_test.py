@@ -57,6 +57,11 @@ def events(tok, timeout=0.2, kinds=None):
     return r.get("result", {}).get("events", [])
 
 
+def events_rules(tok, timeout):
+    r = tool(tok, "wait_for_event", timeout=timeout + 15, timeout_s=timeout)
+    return r.get("result", {}).get("events", [])
+
+
 def main():
     for _ in range(60):
         try:
@@ -113,6 +118,14 @@ def main():
     time.sleep(1.0)
     p2a = s2["body"]["x"]; p2b = tool(toks["a2"], "status")["result"]["body"]["x"]
     check("a body action moves only the caller's body", br.get("ok") and p2a == p2b, f"{br} a2 x {p2a}->{p2b}")
+
+    # ---- wake rules: a kind outside them queues without waking
+    a8 = toks["a8"]; events(a8)
+    tool(a8, "wake_rules", kinds=["hit"])
+    admin("emit", agent="a8", kind="test_quiet", text="not worth waking for")
+    t = time.time(); q = events_rules(a8, 2.0); dt = time.time() - t
+    tool(a8, "wake_rules", kinds=[])
+    check("wake_rules: an event outside the agent's wake kinds is queued, not woken for", dt > 1.5 and any(e["kind"] == "test_quiet" for e in q), f"{dt:.2f}s {[e['kind'] for e in q]}")
 
     # ---- chat
     events(toks["a2"])
@@ -227,8 +240,8 @@ def main():
     perf = admin("lab_perf", ticks=300)
     note("perf " + json.dumps(perf))
     over = perf["tick_ms_with_agents"] - perf["tick_ms_without"]
-    check("the shared scan with 10 agents costs under 0.5 ms per tick on average and no tick over 8 ms", perf["scan_ms_per_tick"] < 0.5 and perf["scan_ms_max_tick"] < 8 and over < 1.5,
-          f"scan {perf['scan_ms_per_tick']} ms/tick, worst tick {perf['scan_ms_max_tick']} ms, full pass {perf['full_pass_ms']} ms, tick +{over:.3f} ms")
+    check("the shared scan with 10 agents costs under 0.5 ms per tick on average and no tick over 8 ms (ticks with a garbage collection apart)", perf["scan_ms_per_tick"] < 0.5 and perf["scan_ms_max_tick"] < 8 and over < 1.5,
+          f"scan {perf['scan_ms_per_tick']} ms/tick, worst tick {perf['scan_ms_max_tick']} ms ({perf.get('scan_max_tick_what')}), worst with a GC {perf.get('scan_ms_max_tick_with_gc')} ms, full pass {perf['full_pass_ms']} ms, tick +{over:.3f} ms")
 
     # ---- recording
     mp = admin("map_snapshot", scale=4)

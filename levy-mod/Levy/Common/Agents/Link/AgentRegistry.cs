@@ -54,6 +54,7 @@ namespace Levy.Common.Agents.Link
 		/// <summary>A pausing event is waiting for this agent's answer.</summary>
 		public bool HoldingWorld;
 		// tactics runner state (main thread)
+		public uint ReportEveryTicks, LastReportTick;
 		public bool Fleeing; public int FightRulesUsed; public uint LastExplosiveTick;
 
 		public SoldierRecord Record => RosterSystem.Instance?.Regulars.FirstOrDefault(r => r.Id == LevyId);

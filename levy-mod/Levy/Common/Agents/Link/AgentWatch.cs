@@ -20,6 +20,11 @@ namespace Levy.Common.Agents.Link
 
 		public static void Detect(Agent a)
 		{
+			if (a.ReportEveryTicks > 0 && Main.GameUpdateCount - a.LastReportTick >= a.ReportEveryTicks)
+			{
+				a.LastReportTick = Main.GameUpdateCount;
+				try { var st = StatusBuilder.Build(a); string t = (string)st["text"] ?? ""; AgentRegistry.Emit(a, "report", t.Length > 600 ? t.Substring(0, 600) + "..." : t); } catch (Exception) { }
+			}
 			var rec = a.Record; var n = a.Npc;
 			bool dead = rec != null ? rec.Dead || n == null && !rec.HasBody : false;
 			if (rec != null)

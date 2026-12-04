@@ -180,19 +180,18 @@ namespace Levy.Common.Agents.Perception
 			}
 		}
 
-		private static readonly Dictionary<int, string> _tileNames = new();
-		/// <summary>A tile's player-facing name: the name of the item that places it (Copper Ore, Wooden Chest...), else its internal name.</summary>
+		private static Dictionary<int, string> _tileNames;
+		/// <summary>A tile's player-facing name: the name of the item that places it (Copper Ore, Wooden Chest...), else its internal name. The table is built once.</summary>
 		public static string TileName(int type, int style = 0)
 		{
-			if (_tileNames.TryGetValue(type, out var n)) return n;
-			string s = null;
-			try
+			if (_tileNames == null)
 			{
-				foreach (var kv in ContentSamples.ItemsByType)
-					if (kv.Value.createTile == type && kv.Value.placeStyle == 0) { s = kv.Value.Name; break; }
+				var d = new Dictionary<int, string>();
+				try { foreach (var kv in ContentSamples.ItemsByType) { var it = kv.Value; if (it.createTile >= 0 && it.placeStyle == 0 && !d.ContainsKey(it.createTile)) d[it.createTile] = it.Name; } } catch (Exception) { }
+				_tileNames = d;
 			}
-			catch (Exception) { }
-			if (string.IsNullOrEmpty(s)) s = type < TileID.Count ? TileID.Search.GetName(type) : TileLoader.GetTile(type)?.Name ?? ("tile " + type);
+			if (_tileNames.TryGetValue(type, out var n) && !string.IsNullOrEmpty(n)) return n;
+			string s = type < TileID.Count ? TileID.Search.GetName(type) : TileLoader.GetTile(type)?.Name ?? ("tile " + type);
 			_tileNames[type] = s;
 			return s;
 		}

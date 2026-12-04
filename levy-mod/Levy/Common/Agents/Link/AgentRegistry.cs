@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Levy.Common.Agents.Perception;
+using Levy.Common.Agents.Scripts;
+using Levy.Common.Soldiers;
+using Levy.Common.Systems;
+using Levy.Content.NPCs;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>One event an agent can wake on. Kinds: hit, hp_low, death, respawn, enemy_seen, boss_seen, script_progress, script_done, script_stuck,
+	/// chest_found, crystal_found, chat, nightfall, daybreak, event_start, event_end, report, paused, resumed.</summary>
+	public sealed class AgentEvent
+	{
+		public long Seq; public uint Tick; public string Kind; public string Text; public JObject Data;
+		/// <summary>True when this event froze the world (freeze-frame run option): the world waits until the agent calls resume (or acts).</summary>
+		public bool Paused;
+		public JObject ToJson()
+		{
+			var o = new JObject { ["seq"] = Seq, ["tick"] = Tick, ["kind"] = Kind, ["text"] = Text };
+			if (Paused) o["world_paused"] = true;
+			if (Data != null) o["data"] = Data;
+			return o;
+		}
+	}
+
+	/// <summary>An LLM agent bound to one levy body. Owned by the registry; touched by the main thread (detection, scripts, perception) and the HTTP threads (event queue only).</summary>
+	public sealed class Agent
+	{
+		public string Id, Name, Token; public int LevyId;
+		public readonly ConcurrentQueue<AgentEvent> Inbox = new();
+		public readonly SemaphoreSlim Signal = new(0, int.MaxValue);
+		/// <summary>Event kinds this agent wakes on (null = every kind).</summary>
+		public HashSet<string> WakeOn;
+		public int ChatCursor;
+		public readonly Dictionary<string, string> Tactics = new() { ["stance"] = "normal", ["retreat_hp"] = "25" };
+		public readonly ExploredMap Explored = new();
+		public ScriptRun Script;
+		/// <summary>Latest perception (from the shared scan), null until the first scan.</summary>
+		public AgentView View;
+		// detection state (main thread)
+		public int LastLife = -1; public bool WasDead; public uint LastHitTick; public bool HpLowFired;
+		public readonly Dictionary<int, uint> SeenNpcs = new();
+		public readonly HashSet<int> BossesAnnounced = new();
+		public uint LastStatusTick; public string LastBiome;
+		public long EventsSent;
+		/// <summary>A pausing event is waiting for this agent's answer.</summary>
+		public bool HoldingWorld;
+
+		public SoldierRecord Record => RosterSystem.Instance?.Regulars.FirstOrDefault(r => r.Id == LevyId);
+		public IAgentBody Body => AgentBodies.Get(LevyId);
+		public NPC Npc { get { var r = Record; return r != null && r.HasBody && r.BodyIndex >= 0 && r.BodyIndex < Main.maxNPCs && Main.npc[r.BodyIndex].active ? Main.npc[r.BodyIndex] : null; } }
+		public SoldierNPC Soldier => Npc?.ModNPC as SoldierNPC;
+		/// <summary>World position of the body: the body interface's, else the levy NPC's centre.</summary>
+		public Vector2? Position { get { var b = Body; if (b != null) return b.Position; var n = Npc; return n?.Center; } }
+	}
+
+	public static class AgentRegistry
+	{
+		public static readonly List<Agent> Agents = new();
+		private static long _seq;
+		private static readonly object Lock = new();
+
+		public static Agent ByToken(string token)
+		{
+			if (string.IsNullOrEmpty(token)) return null;
+			lock (Lock) foreach (var a in Agents) if (FixedEq(a.Token, token)) return a;
+			return null;
+		}
+		public static Agent ById(string id) { lock (Lock) return Agents.FirstOrDefault(a => a.Id == id); }
+		public static Agent ByLevy(int levyId) { lock (Lock) return Agents.FirstOrDefault(a => a.LevyId == levyId); }
+		public static List<Agent> Snapshot() { lock (Lock) return Agents.ToList(); }
+
+		public static Agent Add(string id, string name, int levyId, string token = null)
+		{
+			lock (Lock)
+			{
+				if (Agents.Any(a => a.Id == id)) throw new InvalidOperationException("agent id taken: " + id);
+				var a = new Agent { Id = id, Name = name, LevyId = levyId, Token = string.IsNullOrEmpty(token) ? AgentMode.NewToken() : token };
+				Agents.Add(a);
+				return a;
+			}
+		}
+		public static void Clear() { lock (Lock) Agents.Clear(); }
+
+		/// <summary>Constant-time token compare.</summary>
+		private static bool FixedEq(string a, string b)
+		{
+			if (a == null || b == null || a.Length != b.Length) return false;
+			int d = 0; for (int i = 0; i < a.Length; i++) d |= a[i] ^ b[i];
+			return d == 0;
+		}
+
+		/// <summary>Queues an event for one agent (any thread). A kind in <see cref="AgentMode.PauseOn"/> freezes the world until the agent answers.</summary>
+		public static AgentEvent Emit(Agent a, string kind, string text, JObject data = null)
+		{
+			if (a == null) return null;
+			var e = new AgentEvent { Seq = Interlocked.Increment(ref _seq), Tick = Main.GameUpdateCount, Kind = kind, Text = text, Data = data };
+			if (AgentMode.PausesOn(kind) && (a.WakeOn == null || a.WakeOn.Contains(kind)))
+			{
+				e.Paused = true; a.HoldingWorld = true;
+				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
+			}
+			a.Inbox.Enqueue(e); a.EventsSent++;
+			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused) a.Signal.Release();
+			AgentRunRecorder.Event(a, e);
+			return e;
+		}
+
+		/// <summary>Long-poll: returns queued events (oldest first), waiting up to <paramref name="timeoutMs"/> for the first wake-worthy one. Runs on an HTTP thread.</summary>
+		public static async Task<List<AgentEvent>> WaitAsync(Agent a, int timeoutMs, HashSet<string> kinds)
+		{
+			var outList = new List<AgentEvent>();
+			var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+			while (true)
+			{
+				bool wake = false;
+				while (a.Inbox.TryDequeue(out var e))
+				{
+					outList.Add(e);
+					if (kinds == null || kinds.Contains(e.Kind) || e.Paused) wake = true;
+				}
+				if (wake || (outList.Count > 0 && kinds == null)) return outList;
+				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+				if (left <= 0) return outList;
+				await a.Signal.WaitAsync(Math.Min(left, 1000));
+			}
+		}
+	}
+}

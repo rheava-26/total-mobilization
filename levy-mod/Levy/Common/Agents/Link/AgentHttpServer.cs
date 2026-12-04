@@ -1,0 +1,106 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Terraria.ModLoader;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>
+	/// The agent link: HTTP + JSON on 127.0.0.1 only (never another interface), port <see cref="AgentMode.Port"/>.
+	///   POST /tool/&lt;name&gt;   body = JSON args, header "Authorization: Bearer &lt;agent token&gt;"  → {"ok": true, "result": ...} or {"ok": false, "error": "..."}
+	///   GET  /tools              the tool list with descriptions and argument schemas (for the MCP wrapper; needs an agent token)
+	///   POST /admin/&lt;name&gt;  the run operator's controls (pause, resume, step, add_agent, spawn_agent, map_snapshot, perf...), admin token
+	///   GET  /health             no token: {"ok": true, "agents": n, "paused": bool}
+	/// A token names exactly one agent and its body; nothing an agent can call reaches another agent's body, the world outside the body's senses, files or commands.
+	/// </summary>
+	public static class AgentHttpServer
+	{
+		private static HttpListener _http;
+		private static CancellationTokenSource _cts;
+		public static long Requests, Errors;
+		public static string Url;
+
+		public static void Start()
+		{
+			if (_http != null) return;
+			_cts = new CancellationTokenSource();
+			_http = new HttpListener();
+			Url = $"http://127.0.0.1:{AgentMode.Port}/";
+			_http.Prefixes.Add(Url);
+			_http.Start();
+			var ct = _cts.Token; var l = _http;
+			Task.Run(async () =>
+			{
+				while (!ct.IsCancellationRequested)
+				{
+					HttpListenerContext ctx;
+					try { ctx = await l.GetContextAsync(); }
+					catch (Exception) { if (ct.IsCancellationRequested) break; continue; }
+					_ = Task.Run(() => Handle(ctx));
+				}
+			});
+			ModContent.GetInstance<global::Levy.Levy>().Logger.Info($"[AgentLink] listening on {Url} (admin token in {AgentRunRecorder.TokenFile})");
+		}
+
+		public static void Stop()
+		{
+			try { _cts?.Cancel(); _http?.Stop(); _http?.Close(); } catch (Exception) { }
+			_http = null; _cts = null;
+		}
+
+		private static async Task Handle(HttpListenerContext ctx)
+		{
+			Interlocked.Increment(ref Requests);
+			JObject reply;
+			int code = 200;
+			try
+			{
+				var req = ctx.Request;
+				if (!IPAddress.IsLoopback(req.RemoteEndPoint.Address)) { code = 403; reply = Err("loopback only"); }
+				else
+				{
+					string path = req.Url.AbsolutePath.Trim('/');
+					string token = (req.Headers["Authorization"] ?? "").Replace("Bearer", "").Trim();
+					JObject args = new JObject();
+					if (req.HasEntityBody)
+					{
+						using var sr = new StreamReader(req.InputStream, Encoding.UTF8);
+						string body = await sr.ReadToEndAsync();
+						if (!string.IsNullOrWhiteSpace(body)) args = JObject.Parse(body);
+					}
+					if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused };
+					else if (path.StartsWith("admin/"))
+					{
+						if (token.Length == 0 || token != AgentMode.AdminToken) { code = 401; reply = Err("admin token required"); }
+						else reply = await AgentAdmin.Call(path.Substring(6), args);
+					}
+					else if (path == "tools" || path.StartsWith("tool/"))
+					{
+						var a = AgentRegistry.ByToken(token);
+						if (a == null) { code = 401; reply = Err("unknown agent token"); }
+						else if (path == "tools") reply = new JObject { ["ok"] = true, ["result"] = AgentTools.Describe(a) };
+						else reply = await AgentTools.Call(a, path.Substring(5), args);
+					}
+					else { code = 404; reply = Err("no such endpoint: /" + path); }
+				}
+			}
+			catch (JsonException e) { code = 400; reply = Err("bad JSON: " + e.Message); }
+			catch (Exception e) { code = 500; reply = Err(e.GetType().Name + ": " + e.Message); Interlocked.Increment(ref Errors); }
+			try
+			{
+				byte[] b = Encoding.UTF8.GetBytes(reply.ToString(Formatting.None));
+				ctx.Response.StatusCode = code; ctx.Response.ContentType = "application/json"; ctx.Response.ContentLength64 = b.Length;
+				await ctx.Response.OutputStream.WriteAsync(b);
+				ctx.Response.Close();
+			}
+			catch (Exception) { }
+		}
+
+		public static JObject Err(string e) => new JObject { ["ok"] = false, ["error"] = e };
+	}
+}

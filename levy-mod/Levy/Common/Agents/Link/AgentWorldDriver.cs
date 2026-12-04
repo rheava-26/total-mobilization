@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Terraria.Chat;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+using Levy.Common.Agents.Perception;
+using Levy.Common.Agents.Scripts;
+using Levy.Common.Testing;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>
+	/// Agent mode's clock on the headless dedicated server. Inert unless <see cref="AgentMode.On"/>.
+	/// <para/>Every pass of the server loop (Main.OnTickForThirdPartySoftwareOnly) it answers the HTTP threads' queued work, then:
+	///  * with no client connected and <see cref="AgentMode.SelfStep"/>, steps the world one tick itself (the same in-process Main.Update the world checks use, <see cref="WorldStep"/>),
+	///    with a stand-in commander in slot 0 (the levies' owner); a vanilla dedicated server does not update an empty world on its own;
+	///  * with a client connected the server ticks on its own, and pausing skips Main.DoUpdateInWorld instead.
+	/// While <see cref="Paused"/> nothing in the world moves (time, NPCs, projectiles, scripts), but tool calls are still answered, so an agent can look and think on a frozen frame.
+	/// <see cref="StepTicks"/> advances a paused world by N ticks (single-stepping).
+	/// After each world tick it runs agent upkeep: event detection, the shared perception scan every <see cref="AgentMode.ScanEvery"/> ticks, script steps and the run recorder.
+	/// </summary>
+	public sealed class AgentWorldDriver : ModSystem
+	{
+		public static bool Paused { get; private set; }
+		public static string PauseReason = "";
+		private static DateTime _pauseAt; private static bool _pauseTimed;
+		private static int _stepBudget;
+		private static bool _hooked, _stepping, _standIn;
+		private static uint _lastCount;
+		public static long NaturalTicks, SelfTicks, PausedPasses, LoopPasses;
+		public const string CommanderName = "AgentCommander";
+		public static Vector2 CommanderAt;
+		private static int _savedMy;
+		/// <summary>Upkeep cost (ms) of the last world tick, and the rolling mean of the perception scan.</summary>
+		public static double LastUpkeepMs, ScanMsMean, ScanMsMax; public static int ScanCount;
+		private static bool _wasDay; private static bool _wasBlood, _wasEclipse; private static int _wasInvasion;
+
+		/// <summary>Global chat log (every broadcast line), read by read_chat.</summary>
+		public static readonly List<(uint Tick, string From, string Text)> Chat = new();
+
+		public override void OnWorldLoad()
+		{
+			if (!Main.dedServ || !AgentMode.On) return;
+			Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear();
+			_lastCount = Main.GameUpdateCount;
+			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
+			_wasDay = Main.dayTime; _wasBlood = Main.bloodMoon; _wasEclipse = Main.eclipse; _wasInvasion = Main.invasionType;
+			if (!_hooked)
+			{
+				_hooked = true;
+				Main.OnTickForThirdPartySoftwareOnly += LoopPass;
+				On_ChatHelper.BroadcastChatMessage += SpyChat;
+				On_ChatHelper.BroadcastChatMessageAs += SpyChatAs;
+				Terraria.On_Main.DoUpdateInWorld += HoldInWorld;
+			}
+			try { AgentHttpServer.Start(); } catch (Exception e) { Mod.Logger.Error("[AgentLink] HTTP server did not start: " + e); }
+			AgentRunRecorder.Begin();
+			Mod.Logger.Info($"[AgentLink] agent mode ON: port {AgentMode.Port}, self-step {AgentMode.SelfStep}, pause-on [{string.Join(",", AgentMode.PauseOn)}], scan every {AgentMode.ScanEvery} ticks, record {AgentMode.Record}");
+		}
+
+		public override void OnWorldUnload()
+		{
+			if (!AgentMode.On) return;
+			AgentRunRecorder.End();
+			AgentHttpServer.Stop();
+			MainThread.Clear();
+			AgentRegistry.Clear();
+			WorldScan.Reset();
+			Paused = false;
+		}
+
+		public override void Unload()
+		{
+			if (!_hooked) return;
+			Main.OnTickForThirdPartySoftwareOnly -= LoopPass;
+			_hooked = false;
+		}
+
+		// ---------------------------------------------------------------- pause
+		public static void Pause(string why, bool timed = false)
+		{
+			if (!Paused) { Paused = true; _pauseAt = DateTime.UtcNow; PauseReason = why; _pauseTimed = timed; ModContent.GetInstance<global::Levy.Levy>().Logger.Info("[AgentLink] world PAUSED: " + why); }
+			else if (!timed) _pauseTimed = false; // an explicit pause outlives the freeze-frame timeout
+		}
+		public static void Resume(string why)
+		{
+			if (!Paused) return;
+			Paused = false; _stepBudget = 0; PauseReason = "";
+			foreach (var a in AgentRegistry.Snapshot()) a.HoldingWorld = false;
+			ModContent.GetInstance<global::Levy.Levy>().Logger.Info("[AgentLink] world RESUMED: " + why);
+		}
+		/// <summary>Advances a paused world by n ticks (on the following loop passes).</summary>
+		public static void StepTicks(int n) { _stepBudget += Math.Max(0, n); }
+		/// <summary>An agent answered (any action or resume): its freeze-frame ends; the world resumes when no agent still holds it.</summary>
+		public static void AgentAnswered(Agent a)
+		{
+			if (!a.HoldingWorld) return;
+			a.HoldingWorld = false;
+			if (Paused && _pauseTimed && !AgentRegistry.Snapshot().Any(x => x.HoldingWorld)) Resume("agent " + a.Id + " answered");
+		}
+
+		private static bool ClientConnected()
+		{
+			for (int i = 0; i < Main.maxPlayers; i++) { var c = Netplay.Clients[i]; if (c != null && c.IsActive) return true; }
+			return false;
+		}
+
+		// ---------------------------------------------------------------- the loop
+		private static void LoopPass()
+		{
+			if (!AgentMode.On || !Main.dedServ) return;
+			LoopPasses++;
+			try { MainThread.Drain(); } catch (Exception e) { Log("main-thread job threw " + e.Message); }
+			uint c = Main.GameUpdateCount;
+			bool natural = c != _lastCount;
+			if (natural) { NaturalTicks += c - _lastCount; _standIn = false; Upkeep(); }
+			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
+			if (!natural && AgentMode.SelfStep && !ClientConnected())
+			{
+				if (!Paused || _stepBudget > 0)
+				{
+					if (Paused) _stepBudget--;
+					SelfStep();
+				}
+				else PausedPasses++;
+			}
+			_lastCount = Main.GameUpdateCount;
+		}
+
+		private static void SelfStep()
+		{
+			_stepping = true; _standIn = true;
+			bool sp = global::Levy.Common.Util.LevyUtil.SpEmulation;
+			try
+			{
+				global::Levy.Common.Util.LevyUtil.SpEmulation = true;
+				KeepCommander();
+				WorldStep.Update();
+				SelfTicks++;
+				Upkeep();
+			}
+			catch (Exception e) { Log("world step threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+			finally { _stepping = false; global::Levy.Common.Util.LevyUtil.SpEmulation = sp; Main.netMode = NetmodeID.Server; }
+		}
+
+		/// <summary>The stand-in commander in slot 0 while no client is connected: the levies' owner, standing at base (world spawn), never a target.</summary>
+		private static void KeepCommander()
+		{
+			Main.player[0] ??= new Player();
+			Player p = Main.player[0];
+			if (p.name != CommanderName) { p.name = CommanderName; p.statLifeMax = 400; }
+			p.active = true; p.dead = false; p.statLife = Math.Max(p.statLife, 1);
+			int bt = ModContent.BuffType<global::Levy.Content.Buffs.SpectatorBuff>();
+			if (!p.HasBuff(bt)) { p.position = CommanderAt - new Vector2(p.width / 2f, p.height / 2f); p.AddBuff(bt, 60 * 60 * 60); if (p.TryGetModPlayer(out global::Levy.Common.Potions.SpectatorPlayer s)) s.Anchor = p.Center; }
+		}
+
+		/// <summary>Pause with a client connected: the server still runs its loop (network, chat, our tool calls), the world part of the tick is skipped.</summary>
+		private static void HoldInWorld(Terraria.On_Main.orig_DoUpdateInWorld orig, Main self, Stopwatch sw)
+		{
+			if (AgentMode.On && Paused && !_stepping)
+			{
+				if (_stepBudget > 0) _stepBudget--; else { PausedPasses++; return; }
+			}
+			orig(self, sw);
+		}
+
+		public override void PostUpdatePlayers() { if (_stepping && _standIn && Main.player[0] != null) Main.player[0].active = true; }
+		public override void PreUpdateNPCs() { if (!_stepping || !_standIn) return; Main.player[0].active = true; _savedMy = Main.myPlayer; Main.myPlayer = 0; }
+		public override void PostUpdateNPCs() { if (_stepping && _standIn) Main.myPlayer = _savedMy; }
+		public override void PreUpdateProjectiles() { if (!_stepping || !_standIn) return; Main.player[0].active = true; _savedMy = Main.myPlayer; Main.myPlayer = 0; }
+		public override void PostUpdateProjectiles() { if (_stepping && _standIn) Main.myPlayer = _savedMy; }
+
+		// ---------------------------------------------------------------- agent upkeep, once per world tick
+		private static void Upkeep()
+		{
+			long t0 = Stopwatch.GetTimestamp();
+			var agents = AgentRegistry.Snapshot();
+			if (agents.Count > 0)
+			{
+				foreach (var a in agents) { try { AgentWatch.Detect(a); } catch (Exception e) { Log("detect " + a.Id + " threw " + e.Message); } }
+				if (Main.GameUpdateCount % (uint)AgentMode.ScanEvery == 0)
+				{
+					long s0 = Stopwatch.GetTimestamp();
+					try { WorldScan.Pass(agents); } catch (Exception e) { Log("scan threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+					double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
+					ScanCount++; ScanMsMean += (ms - ScanMsMean) / Math.Min(ScanCount, 50); ScanMsMax = Math.Max(ScanMsMax, ms);
+					foreach (var a in agents) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
+				}
+				foreach (var a in agents) { try { ScriptEngine.Tick(a); } catch (Exception e) { Log("script " + a.Id + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); a.Script = null; } }
+			}
+			WorldEdges(agents);
+			try { AgentRunRecorder.Tick(agents); } catch (Exception e) { Log("recorder threw " + e.Message); }
+			LastUpkeepMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+		}
+
+		private static void WorldEdges(List<Agent> agents)
+		{
+			if (Main.dayTime != _wasDay)
+			{
+				_wasDay = Main.dayTime;
+				foreach (var a in agents) AgentRegistry.Emit(a, Main.dayTime ? "daybreak" : "nightfall", Main.dayTime ? "The sun is up." : "Night has fallen. More and stronger enemies roam.");
+			}
+			Edge(ref _wasBlood, Main.bloodMoon, "Blood Moon", agents);
+			Edge(ref _wasEclipse, Main.eclipse, "Solar Eclipse", agents);
+			if (Main.invasionType != _wasInvasion)
+			{
+				string name = InvasionName(Main.invasionType == 0 ? _wasInvasion : Main.invasionType);
+				foreach (var a in agents) AgentRegistry.Emit(a, Main.invasionType != 0 ? "event_start" : "event_end", Main.invasionType != 0 ? name + " is approaching!" : name + " is over.");
+				_wasInvasion = Main.invasionType;
+			}
+		}
+		private static void Edge(ref bool was, bool now, string name, List<Agent> agents)
+		{
+			if (was == now) return; was = now;
+			foreach (var a in agents) AgentRegistry.Emit(a, now ? "event_start" : "event_end", now ? name + " has begun." : name + " is over.");
+		}
+		public static string InvasionName(int t) => t switch { 1 => "Goblin Army", 2 => "Frost Legion", 3 => "Pirate Invasion", 4 => "Martian Madness", _ => t == 0 ? "none" : "Invasion " + t };
+
+		// ---------------------------------------------------------------- chat capture
+		private static void SpyChat(On_ChatHelper.orig_BroadcastChatMessage orig, NetworkText text, Color color, int excludedPlayer)
+		{
+			orig(text, color, excludedPlayer);
+			if (AgentMode.On) Heard(null, text?.ToString());
+		}
+		private static void SpyChatAs(On_ChatHelper.orig_BroadcastChatMessageAs orig, byte author, NetworkText text, Color color, int excludedPlayer)
+		{
+			orig(author, text, color, excludedPlayer);
+			if (AgentMode.On) Heard(author < Main.maxPlayers ? Main.player[author]?.name : null, text?.ToString());
+		}
+		/// <summary>Records a chat line and wakes any agent it names (@id, @name or the levy's name).</summary>
+		public static void Heard(string from, string text)
+		{
+			if (string.IsNullOrEmpty(text)) return;
+			lock (Chat) { Chat.Add((Main.GameUpdateCount, from ?? "", text)); if (Chat.Count > 2000) Chat.RemoveRange(0, 500); }
+			AgentRunRecorder.ChatLine(from, text);
+			foreach (var a in AgentRegistry.Snapshot())
+			{
+				if (from == a.Name) continue;
+				string low = text.ToLowerInvariant();
+				if (low.Contains("@" + a.Id.ToLowerInvariant()) || (!string.IsNullOrEmpty(a.Name) && low.Contains(a.Name.ToLowerInvariant())) || low.Contains("@all"))
+					AgentRegistry.Emit(a, "chat", (string.IsNullOrEmpty(from) ? "" : "<" + from + "> ") + text, new JObject { ["from"] = from ?? "" });
+			}
+		}
+
+		private static void Log(string s) => ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] " + s);
+	}
+}

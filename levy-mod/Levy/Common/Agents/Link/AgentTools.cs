@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Terraria.Chat;
+using Terraria.ID;
+using Terraria.Localization;
+using Levy.Common.Agents.Perception;
+using Levy.Common.Agents.Scripts;
+using Levy.Common.Soldiers;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>
+	/// The tools an agent has, and nothing else. Every tool acts as the calling agent (its token) on its own body and its own senses.
+	/// The body actions are passed through generically: every public method of <see cref="IAgentBody"/> (and of any further IAgent* interface the body implements)
+	/// that returns <see cref="AgentActionResult"/> is a tool named "body_&lt;method&gt;" with its parameters, so new body actions appear without changes here.
+	/// </summary>
+	public static class AgentTools
+	{
+		private sealed class Spec { public string Name, Desc; public JObject Schema; public bool MainThread = true; public Func<Agent, JObject, object> Run; public Func<Agent, JObject, Task<object>> RunAsync; public bool Answers = true; }
+		private static Dictionary<string, Spec> _specs;
+
+		private static JObject Schema(params (string Name, string Type, string Desc, bool Req)[] ps)
+		{
+			var props = new JObject(); var req = new JArray();
+			foreach (var p in ps)
+			{
+				var o = new JObject { ["description"] = p.Desc };
+				if (p.Type == "point") { o["type"] = "array"; o["items"] = new JObject { ["type"] = "integer" }; o["minItems"] = 2; o["maxItems"] = 2; }
+				else if (p.Type == "string[]") { o["type"] = "array"; o["items"] = new JObject { ["type"] = "string" }; }
+				else if (p.Type != "any") o["type"] = p.Type;
+				props[p.Name] = o; if (p.Req) req.Add(p.Name);
+			}
+			var s = new JObject { ["type"] = "object", ["properties"] = props };
+			if (req.Count > 0) s["required"] = req;
+			return s;
+		}
+
+		private static Dictionary<string, Spec> Specs()
+		{
+			if (_specs != null) return _specs;
+			var d = new Dictionary<string, Spec>();
+			void Add(Spec s) => d[s.Name] = s;
+			Add(new Spec { Name = "status", Answers = false, Desc = "What your screen and HUD show now: your body (HP, mana, defense, buffs, gear, action), bag, time and place, notable lit tiles with coordinates, enemies, allies, sounds, terrain, info accessories, your explored map. 'text' is the readable summary.", Schema = Schema(("verbose", "boolean", "longer lists", false)), Run = (a, j) => StatusBuilder.Build(a, (bool?)j["verbose"] ?? false) });
+			Add(new Spec { Name = "look", Answers = false, Desc = "A picture of your screen (PNG, 4 px per tile, lit tiles only; white = you, red = enemies, blue = allies, green = townsfolk) or, with what='minimap' / 'inventory' / 'map', a text view.", Schema = Schema(("what", "string", "screen (default), minimap, inventory, map", false), ("px", "integer", "pixels per tile for the screen picture (1-8)", false)), Run = Look });
+			Add(new Spec { Name = "say", Desc = "Say something in chat as your character (everyone in the world sees it). Address a teammate with @id.", Schema = Schema(("text", "string", "what to say (max 300 chars)", true)), Run = Say });
+			Add(new Spec { Name = "read_chat", Answers = false, Desc = "Chat lines since you last read (or the last n).", Schema = Schema(("last", "integer", "return the last n lines instead", false)), Run = ReadChat });
+			Add(new Spec { Name = "set_tactics", Desc = "Combat and standing tactics for Levy's AI fighting for you: stance (aggressive|normal|defensive|passive = hold fire), order (follow|hold|free|search), spread (true = keep apart), retreat_hp (percent; also your hp_low wake threshold), plus your own rules for range, potions, explosives and sentries kept as notes the scripts honour.", Schema = Schema(("stance", "string", "aggressive | normal | defensive | passive", false), ("order", "string", "follow | hold | free | search", false), ("retreat_hp", "integer", "HP percent", false), ("spread", "boolean", "", false), ("range", "string", "close | mid | far", false), ("potions", "string", "when to drink: e.g. 'healing below 40%'", false), ("explosives", "string", "when to throw them", false), ("sentries", "string", "when to place them", false), ("focus", "string", "enemy name to focus", false)), Run = (a, j) => { string r = ApplyTactics(a, j); return new JObject { ["tactics"] = JObject.FromObject(a.Tactics), ["note"] = r }; } });
+			Add(new Spec { Name = "run_script", Desc = "Start a goal script that runs on its own (replacing any running script) until done, stuck, or a stop condition. It pauses while you fight and resumes after. Scripts: explore {direction: W|E|surface|cave|down, loot_pots, loot_chests, mine:[ore names]|'all'}; mine_until {item, count}; gather {what: wood|stars|herbs, count}; go_to {place: 'x,y' | home | <agent id> | <remembered kind/name>}; return_home {}; guard {x, y, radius, time_s}; build_room {x, y, w, h, block, wall, door, chair, table, torch}; build {template: room|bridge|arena|tiles, x, y, length, rows, spacing, item, campfire_every, lantern_every, tiles:[[dx,dy,item]]}; farm {x, y, radius, time_s}; stance {same as set_tactics}. stop: {items:{name:n}, time_s, hp_below_pct, inventory_full, enemy_seen: true|[names], boss, night, day, event, stuck}.", Schema = Schema(("name", "string", "script name", true), ("args", "object", "script arguments", false), ("stop", "object", "stop conditions", false)), Run = RunScript });
+			Add(new Spec { Name = "cancel_script", Desc = "Stop the running script.", Schema = Schema(), Run = (a, j) => new JObject { ["cancelled"] = ScriptEngine.Cancel(a, "cancelled by the agent") } });
+			Add(new Spec { Name = "script_status", Answers = false, Desc = "The running script's progress.", Schema = Schema(), Run = (a, j) => a.Script?.Describe() ?? new JObject { ["script"] = "none" } });
+			Add(new Spec { Name = "wait_for_event", Answers = false, MainThread = false, Desc = "Sleep until something happens to you (hit, hp_low, death, respawn, enemy_seen, boss_seen, script_progress/done/stuck, chest_found, crystal_found, chat addressed to you, nightfall, daybreak, event_start/end) or the timeout. Returns the events, oldest first. world_paused=true on an event means the world is frozen until you act or call resume.", Schema = Schema(("timeout_s", "number", "max seconds to wait (default 60, max 600)", false), ("kinds", "string[]", "only wake for these kinds (others are still returned)", false)), RunAsync = Wait });
+			Add(new Spec { Name = "resume", Desc = "Let the world run again after a freeze-frame event (any action also does).", Schema = Schema(), Run = (a, j) => { AgentWorldDriver.AgentAnswered(a); return new JObject { ["world_paused"] = AgentWorldDriver.Paused }; } });
+			Add(new Spec { Name = "housing_query", Answers = false, Desc = "The housing query: is the room at (x,y) a valid house for a townsperson, and if not, what is missing. Only for a spot on your screen.", Schema = Schema(("x", "integer", "", true), ("y", "integer", "", true)), Run = Housing });
+			Add(new Spec { Name = "notes", Answers = false, Desc = "Your own notes, kept across deaths and context resets. With 'set' replaces them, with 'append' adds a line; always returns them.", Schema = Schema(("set", "string", "", false), ("append", "string", "", false)), Run = Notes });
+			Add(new Spec { Name = "body_actions", Answers = false, Desc = "Lists every body action (body_* tools) with its parameters.", Schema = Schema(), Run = (a, j) => new JArray(BodyMethods(a).Select(m => m.Name)) });
+			foreach (var m in BodyMethods(null)) Add(BodySpec(m));
+			return _specs = d;
+		}
+
+		public static JArray Describe(Agent a)
+		{
+			var arr = new JArray();
+			foreach (var s in Specs().Values) arr.Add(new JObject { ["name"] = s.Name, ["description"] = s.Desc, ["input_schema"] = s.Schema });
+			// actions only this body has (an IAgent* interface beyond IAgentBody)
+			foreach (var m in BodyMethods(a)) if (!_specs.ContainsKey("body_" + Snake(m.Name))) { var s = BodySpec(m); arr.Add(new JObject { ["name"] = s.Name, ["description"] = s.Desc, ["input_schema"] = s.Schema }); }
+			return arr;
+		}
+
+		public static async Task<JObject> Call(Agent a, string tool, JObject args)
+		{
+			var specs = Specs();
+			if (!specs.TryGetValue(tool, out var s))
+			{
+				var m = BodyMethods(a).FirstOrDefault(x => "body_" + Snake(x.Name) == tool);
+				if (m == null) return AgentHttpServer.Err("unknown tool '" + tool + "'");
+				s = BodySpec(m);
+			}
+			long t0 = Stopwatch.GetTimestamp();
+			object res;
+			try
+			{
+				if (s.RunAsync != null) res = await s.RunAsync(a, args);
+				else if (!s.MainThread) res = s.Run(a, args);
+				else
+				{
+					var task = MainThread.Post(() => { if (s.Answers) AgentWorldDriver.AgentAnswered(a); return s.Run(a, args); });
+					if (await Task.WhenAny(task, Task.Delay(15000)) != task) return AgentHttpServer.Err("the game did not answer in 15 s (server busy or stopped)");
+					res = await task;
+				}
+			}
+			catch (ArgumentException e) { return AgentHttpServer.Err(e.Message); }
+			catch (Exception e) { return AgentHttpServer.Err(e.GetType().Name + ": " + e.Message); }
+			double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+			var reply = new JObject { ["ok"] = true, ["result"] = res is JToken jt ? jt : res == null ? JValue.CreateNull() : JToken.FromObject(res) };
+			if (tool != "wait_for_event" && tool != "status" && tool != "look" && tool != "read_chat") AgentRunRecorder.Decision(a, tool, args, reply);
+			reply["ms"] = Math.Round(ms, 2);
+			return reply;
+		}
+
+		// ------------------------------------------------------------------------------------------------ tools
+		private static object Look(Agent a, JObject j)
+		{
+			string what = ((string)j["what"] ?? "screen").ToLowerInvariant();
+			if (what == "minimap") return new JObject { ["minimap"] = string.Join("\n", StatusBuilder.Minimap(a)), ["legend"] = "@ you, # block, = platform, ~ water, ! lava, ' ' open, ? unexplored, e enemy, a ally; 2 tiles per character" };
+			if (what == "map") return new JObject { ["map"] = string.Join("\n", a.Explored.Coarse(a.Position)), ["legend"] = "# explored, . unexplored, @ you; the whole world, west on the left", ["explored_pct"] = Math.Round(a.Explored.Percent, 2) };
+			if (what == "inventory")
+			{
+				var b = a.Body; var bag = b?.Bag ?? new Item[0];
+				return new JObject { ["bag"] = new JArray(bag.Select((it, i) => StatusBuilder.Empty(it) ? null : $"{i}: {it.Name}{(it.stack > 1 ? " x" + it.stack : "")}").Where(x => x != null)), ["armor"] = new JArray((b?.Armor ?? new Item[0]).Select((it, i) => StatusBuilder.Empty(it) ? null : $"{i}: {it.Name}").Where(x => x != null)), ["coins"] = StatusBuilder.CoinStr(b?.Coins ?? 0) };
+			}
+			int px = Math.Clamp((int?)j["px"] ?? 4, 1, 8);
+			var png = MapRender.Look(a, px);
+			if (png == null) return new JObject { ["error"] = "no view yet" };
+			return new JObject { ["png_base64"] = Convert.ToBase64String(png), ["width_tiles"] = a.View.Rect.Width, ["height_tiles"] = a.View.Rect.Height, ["origin"] = new JArray(a.View.Rect.X, a.View.Rect.Y), ["px_per_tile"] = px };
+		}
+
+		private static object Say(Agent a, JObject j)
+		{
+			string t = ((string)j["text"] ?? "").Replace('\n', ' ').Trim(); if (t.Length == 0) throw new ArgumentException("say: empty text");
+			if (t.Length > 300) t = t.Substring(0, 300);
+			string line = $"<{a.Name}> {t}";
+			ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(line), new Color(200, 230, 255));
+			return new JObject { ["said"] = t };
+		}
+
+		private static object ReadChat(Agent a, JObject j)
+		{
+			lock (AgentWorldDriver.Chat)
+			{
+				var c = AgentWorldDriver.Chat; int last = (int?)j["last"] ?? 0;
+				int from = last > 0 ? Math.Max(0, c.Count - last) : Math.Min(a.ChatCursor, c.Count);
+				var lines = new JArray(c.Skip(from).Select(x => x.Text));
+				a.ChatCursor = c.Count;
+				return new JObject { ["lines"] = lines };
+			}
+		}
+
+		/// <summary>Applies tactics; returns a note (null when nothing to say). Maps onto Levy's per-levy orders where they exist; the rest are kept for scripts.</summary>
+		public static string ApplyTactics(Agent a, JObject j)
+		{
+			var notes = new List<string>();
+			foreach (var p in j.Properties()) a.Tactics[p.Name] = p.Value.Type == JTokenType.String ? (string)p.Value : p.Value.ToString(Newtonsoft.Json.Formatting.None);
+			var rec = a.Record;
+			if (rec != null)
+			{
+				if (j["stance"] != null) { string s = ((string)j["stance"]).ToLowerInvariant(); rec.HoldFire = s == "passive"; if (s == "defensive") rec.Order = SoldierOrder.Hold; if (s == "aggressive") rec.Order = SoldierOrder.SearchDestroy; }
+				if (j["order"] != null) rec.Order = ((string)j["order"]).ToLowerInvariant() switch { "hold" => SoldierOrder.Hold, "free" => SoldierOrder.FreeRein, "search" => SoldierOrder.SearchDestroy, _ => SoldierOrder.Follow };
+				if (j["spread"] != null) { rec.SpreadOut = (bool)j["spread"]; rec.CloseUp = !rec.SpreadOut; }
+				if (rec.Order == SoldierOrder.Hold) { var n = a.Npc; if (n != null) rec.HoldPos = n.Bottom; }
+			}
+			else notes.Add("no levy record: tactics stored only");
+			foreach (var k in new[] { "range", "potions", "explosives", "sentries", "focus" }) if (j[k] != null) notes.Add(k + " noted (scripts and the body read it; Levy's own combat AI keeps its range and dodge rules)");
+			return notes.Count > 0 ? string.Join("; ", notes) : null;
+		}
+
+		private static object RunScript(Agent a, JObject j)
+		{
+			string name = (string)j["name"] ?? throw new ArgumentException("run_script needs a name");
+			var r = ScriptEngine.Start(a, name, j["args"] as JObject, j["stop"] as JObject);
+			return r.Describe();
+		}
+
+		private static async Task<object> Wait(Agent a, JObject j)
+		{
+			double t = Math.Clamp((double?)j["timeout_s"] ?? 60, 0, 600);
+			HashSet<string> kinds = j["kinds"] is JArray k ? new HashSet<string>(k.Select(x => (string)x)) : null;
+			var evs = await AgentRegistry.WaitAsync(a, (int)(t * 1000), kinds);
+			return new JObject { ["events"] = new JArray(evs.Select(e => e.ToJson())), ["world_paused"] = AgentWorldDriver.Paused, ["tick"] = Main.GameUpdateCount };
+		}
+
+		private static object Housing(Agent a, JObject j)
+		{
+			int x = (int)j["x"], y = (int)j["y"];
+			if (a.View == null || !a.View.Rect.Contains(x, y)) throw new ArgumentException("housing_query: that spot is not on your screen");
+			return new JObject { ["housing"] = BuildScript.HousingQuery(x, y) };
+		}
+
+		private static object Notes(Agent a, JObject j)
+		{
+			string path = AgentRunRecorder.NotesPath(a);
+			string cur = System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path) : "";
+			if (j["set"] != null) cur = (string)j["set"];
+			if (j["append"] != null) cur = (cur.Length > 0 && !cur.EndsWith("\n") ? cur + "\n" : cur) + (string)j["append"];
+			if (cur.Length > 20000) cur = cur.Substring(cur.Length - 20000);
+			if (j["set"] != null || j["append"] != null) { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); System.IO.File.WriteAllText(path, cur); }
+			return new JObject { ["notes"] = cur };
+		}
+
+		// ------------------------------------------------------------------------------------------------ generic body pass-through
+		/// <summary>The body's actions: methods returning AgentActionResult on IAgentBody and on any other IAgent* interface the body (if given) implements.</summary>
+		public static List<MethodInfo> BodyMethods(Agent a)
+		{
+			var types = new List<Type> { typeof(IAgentBody) };
+			var b = a?.Body;
+			if (b != null) foreach (var it in b.GetType().GetInterfaces()) if (it != typeof(IAgentBody) && it.Name.StartsWith("IAgent") && !types.Contains(it)) types.Add(it);
+			var outL = new List<MethodInfo>();
+			foreach (var t in types) foreach (var m in t.GetMethods()) if (m.ReturnType == typeof(AgentActionResult) && !outL.Any(x => x.Name == m.Name)) outL.Add(m);
+			return outL;
+		}
+
+		public static string Snake(string s)
+		{
+			var sb = new System.Text.StringBuilder();
+			for (int i = 0; i < s.Length; i++) { if (char.IsUpper(s[i]) && i > 0) sb.Append('_'); sb.Append(char.ToLowerInvariant(s[i])); }
+			return sb.ToString();
+		}
+
+		private static readonly Dictionary<string, string> BodyDocs = new()
+		{
+			["GoTo"] = "Walk/jump/fly to a tile using Levy's movement.", ["Mine"] = "Mine a block (or a wall) at a tile, or smash a pot / break a crystal or orb.", ["Place"] = "Place an item from the bag (block, wall, furniture, torch, seed) at a tile.",
+			["OpenChest"] = "Open a chest within reach (chest index from status).", ["TakeFromChest"] = "Take count items from a slot of the open chest.", ["PutInChest"] = "Put a bag slot into the open chest.",
+			["UseItem"] = "Use the item in a bag slot (potion, summon, mirror, explosive...) optionally aimed at a tile or at a teammate (agent id).", ["Craft"] = "Craft a recipe (index) a number of times at stations in reach.",
+			["Buy"] = "Buy from a town NPC's shop slot.", ["Sell"] = "Sell a bag slot to a town NPC.", ["Equip"] = "Equip a bag slot into an equipment slot (0-2 armor, 3-9 accessories, 10-19 vanity).",
+			["GoNear"] = "Walk until a tile is within reach.", ["CloseChest"] = "Close the open chest.",
+		};
+
+		private static Spec BodySpec(MethodInfo m)
+		{
+			var ps = m.GetParameters();
+			var schema = Schema(ps.Select(p => (Snake(p.Name), ParamType(p.ParameterType), ParamDoc(p), !p.HasDefaultValue && Nullable.GetUnderlyingType(p.ParameterType) == null)).ToArray());
+			return new Spec
+			{
+				Name = "body_" + Snake(m.Name),
+				Desc = (BodyDocs.TryGetValue(m.Name, out var d) ? d + " " : "") + "Body action: starts now and runs over ticks; the body's status shows 'busy' and then the last result.",
+				Schema = schema,
+				Run = (a, j) =>
+				{
+					var body = a.Body ?? throw new ArgumentException("no body attached to this agent");
+					var target = m.DeclaringType.IsInstanceOfType(body) ? body : throw new ArgumentException("this body has no " + m.Name);
+					var vals = ps.Select(p => ConvertArg(p, j[Snake(p.Name)] ?? j[p.Name])).ToArray();
+					var r = (AgentActionResult)m.Invoke(target, vals);
+					return new JObject { ["ok"] = r?.Ok ?? false, ["reason"] = r?.Reason ?? "null" };
+				},
+			};
+		}
+		private static string ParamType(Type t)
+		{
+			t = Nullable.GetUnderlyingType(t) ?? t;
+			if (t == typeof(Point) || t == typeof(Vector2)) return "point";
+			if (t == typeof(int) || t == typeof(long) || t == typeof(short)) return "integer";
+			if (t == typeof(float) || t == typeof(double)) return "number";
+			if (t == typeof(bool)) return "boolean";
+			if (t == typeof(string)) return "string";
+			return "any";
+		}
+		private static string ParamDoc(ParameterInfo p)
+		{
+			var t = Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType;
+			if (t == typeof(Point)) return "tile [x, y]";
+			if (t == typeof(Vector2)) return "tile [x, y] (aim point)";
+			if (p.Name == "targetAgentLevyId") return "a teammate's agent id (string) or levy id";
+			return p.HasDefaultValue ? "default " + (p.DefaultValue ?? "none") : "";
+		}
+		private static object ConvertArg(ParameterInfo p, JToken v)
+		{
+			var t = p.ParameterType; var u = Nullable.GetUnderlyingType(t);
+			if (v == null || v.Type == JTokenType.Null)
+			{
+				if (p.HasDefaultValue) return p.DefaultValue;
+				if (u != null) return null;
+				throw new ArgumentException("missing argument " + Snake(p.Name));
+			}
+			var tt = u ?? t;
+			if (p.Name == "targetAgentLevyId" && v.Type == JTokenType.String) { var other = AgentRegistry.ById((string)v); if (other == null) throw new ArgumentException("no agent " + v); return other.LevyId; }
+			if (tt == typeof(Point)) { var (x, y) = XY(v); return new Point((int)x, (int)y); }
+			if (tt == typeof(Vector2)) { var (x, y) = XY(v); return new Vector2((float)x * 16f + 8f, (float)y * 16f + 8f); }
+			return v.ToObject(tt);
+		}
+		private static (double, double) XY(JToken v)
+		{
+			if (v is JArray a && a.Count >= 2) return ((double)a[0], (double)a[1]);
+			if (v is JObject o) return ((double)o["x"], (double)o["y"]);
+			if (v.Type == JTokenType.String) { var s = ((string)v).Split(',', ' ', StringSplitOptions.RemoveEmptyEntries); return (double.Parse(s[0]), double.Parse(s[1])); }
+			throw new ArgumentException("expected a tile [x, y]");
+		}
+	}
+}

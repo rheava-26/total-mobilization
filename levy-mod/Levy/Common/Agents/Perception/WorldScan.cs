@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Levy.Common.Agents.Link;
+using Levy.Content.NPCs;
+
+namespace Levy.Common.Agents.Perception
+{
+	/// <summary>A notable thing an agent saw on its screen (lit): ore, chest, pot, crystal, altar, herb, station, door, bed, tree, dropped item.</summary>
+	public sealed class SeenThing
+	{
+		public string Kind, Name; public int X, Y; public int Type; public int Chest = -1; public int Stack;
+		public float Dist; // tiles from the body
+	}
+
+	/// <summary>An NPC or player an agent perceives: on screen and lit (Visible) or only heard (a sound cue).</summary>
+	public sealed class SeenBeing
+	{
+		public string Kind; // enemy, boss, town, agent, levy, player, critter
+		public string Name; public int Who; public float X, Y, Dist; public int Life, LifeMax; public bool Visible; public string Sound; public int Type; public bool Boss;
+	}
+
+	/// <summary>One agent's view from the latest shared scan: its screen rectangle, the light over it, and what it saw and heard.</summary>
+	public sealed class AgentView
+	{
+		public uint Tick; public Rectangle Rect; public LightField Light; public Vector2 Body;
+		public readonly List<SeenThing> Things = new();
+		public readonly List<SeenBeing> Beings = new();
+		public readonly Dictionary<string, int> Counts = new(); // biome tiles, liquids, air
+		public int LitTiles, Tiles;
+		public bool CarriesLight; public bool Spelunker;
+	}
+
+	/// <summary>
+	/// The shared perception scan: one pass every <see cref="AgentMode.ScanEvery"/> ticks for ALL agents. Screens that overlap share one light computation
+	/// (rectangles are merged into clusters first); one pass over NPCs, players and dropped items feeds every agent. Each agent's status is a view into that pass,
+	/// so ten agents standing together cost little more than one.
+	/// </summary>
+	public static class WorldScan
+	{
+		/// <summary>A player's screen at 1920x1080 and zoom 1: 120 x 68 tiles.</summary>
+		public static int ScreenW = 120, ScreenH = 68;
+		public const int LightPad = 24, HearTiles = 60, SpelunkerTiles = 40;
+		public static int LastClusters; public static long Passes;
+
+		public static void Reset() { Passes = 0; }
+
+		public static Rectangle ScreenOf(Vector2 body)
+		{
+			int cx = (int)(body.X / 16f), cy = (int)(body.Y / 16f);
+			return new Rectangle(cx - ScreenW / 2, cy - ScreenH / 2, ScreenW, ScreenH);
+		}
+
+		public static void Pass(List<Agent> agents)
+		{
+			Passes++;
+			var withPos = new List<(Agent A, Vector2 P, Rectangle R)>();
+			foreach (var a in agents) { var p = a.Position; if (p.HasValue) withPos.Add((a, p.Value, ScreenOf(p.Value))); }
+			if (withPos.Count == 0) return;
+			// carried lights: every agent body that holds a torch lights its own surroundings (and its neighbours')
+			var carried = new List<Vector2>();
+			var carries = new Dictionary<Agent, bool>();
+			foreach (var w in withPos) { bool c = CarriesLight(w.A); carries[w.A] = c; if (c) carried.Add(w.P); }
+			// clusters of overlapping screens share one light field
+			var clusters = new List<(Rectangle Box, List<int> Members)>();
+			for (int i = 0; i < withPos.Count; i++)
+			{
+				Rectangle r = withPos[i].R; int hit = -1;
+				for (int k = 0; k < clusters.Count; k++) if (clusters[k].Box.Intersects(r)) { hit = k; break; }
+				if (hit < 0) clusters.Add((r, new List<int> { i }));
+				else { clusters[hit].Members.Add(i); clusters[hit] = (Rectangle.Union(clusters[hit].Box, r), clusters[hit].Members); }
+			}
+			// merge clusters that grew into each other
+			for (bool merged = true; merged;)
+			{
+				merged = false;
+				for (int a = 0; a < clusters.Count && !merged; a++) for (int b = a + 1; b < clusters.Count && !merged; b++)
+						if (clusters[a].Box.Intersects(clusters[b].Box)) { clusters[a].Members.AddRange(clusters[b].Members); clusters[a] = (Rectangle.Union(clusters[a].Box, clusters[b].Box), clusters[a].Members); clusters.RemoveAt(b); merged = true; }
+			}
+			LastClusters = clusters.Count;
+			var fieldOf = new LightField[withPos.Count];
+			foreach (var c in clusters)
+			{
+				var f = LightModel.Compute(c.Box.X - LightPad, c.Box.Y - LightPad, c.Box.Width + 2 * LightPad, c.Box.Height + 2 * LightPad, carried);
+				foreach (int m in c.Members) fieldOf[m] = f;
+			}
+			for (int i = 0; i < withPos.Count; i++)
+			{
+				var (a, p, r) = withPos[i];
+				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = fieldOf[i], Body = p, CarriesLight = carries[a], Spelunker = HasBuff(a, BuffID.Spelunker) };
+				ScanTiles(a, v);
+				a.View = v;
+			}
+			ScanBeings(withPos.Select(w => w.A).ToList());
+			ScanItems(withPos.Select(w => w.A).ToList());
+		}
+
+		// ------------------------------------------------------------------------------------------------ tiles
+		private static void ScanTiles(Agent a, AgentView v)
+		{
+			var r = v.Rect; var f = v.Light; var seenKey = new HashSet<long>();
+			int bx = (int)(v.Body.X / 16f), by = (int)(v.Body.Y / 16f);
+			int x0 = Math.Max(1, r.Left), x1 = Math.Min(Main.maxTilesX - 2, r.Right), y0 = Math.Max(1, r.Top), y1 = Math.Min(Main.maxTilesY - 2, r.Bottom);
+			var counts = v.Counts;
+			for (int y = y0; y < y1; y++)
+				for (int x = x0; x < x1; x++)
+				{
+					v.Tiles++;
+					Tile t = Main.tile[x, y];
+					bool lit = f.Lit(x, y);
+					bool spel = !lit && v.Spelunker && t.HasTile && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles && (TileID.Sets.Ore[t.TileType] || t.TileType == TileID.Heart || t.TileType == TileID.Pots || TileID.Sets.BasicChest[t.TileType] || t.TileType == TileID.LifeFruit);
+					if (!lit && !spel) continue;
+					if (lit)
+					{
+						v.LitTiles++;
+						a.Explored.See(x, y); ExploredMap.Team.See(x, y);
+						if (!t.HasTile || !Main.tileSolid[t.TileType]) { if (t.LiquidAmount == 0) Inc(counts, x < bx ? "air_w" : "air_e"); }
+						if (t.LiquidAmount > 0) Inc(counts, t.LiquidType == LiquidID.Lava ? "lava" : t.LiquidType == LiquidID.Honey ? "honey" : t.LiquidType == LiquidID.Shimmer ? "shimmer" : "water");
+						Biome(counts, t);
+					}
+					if (!t.HasTile) continue;
+					var th = Classify(t, x, y);
+					if (th == null) continue;
+					long key = ((long)th.X << 32) | (uint)th.Y;
+					if (th.Kind != "ore" && th.Kind != "gem" && !seenKey.Add(key)) continue;
+					th.Dist = Vector2.Distance(new Vector2(th.X, th.Y), new Vector2(bx, by));
+					v.Things.Add(th);
+				}
+		}
+
+		private static void Inc(Dictionary<string, int> d, string k) { d.TryGetValue(k, out int n); d[k] = n + 1; }
+
+		private static void Biome(Dictionary<string, int> c, Tile t)
+		{
+			if (t.HasTile)
+			{
+				int y = t.TileType;
+				if (TileID.Sets.Corrupt[y]) Inc(c, "b_corruption");
+				else if (TileID.Sets.Crimson[y]) Inc(c, "b_crimson");
+				else if (TileID.Sets.Hallow[y]) Inc(c, "b_hallow");
+				else if (y == TileID.JungleGrass || y == TileID.LihzahrdBrick || y == TileID.JunglePlants || y == TileID.JungleVines) Inc(c, "b_jungle");
+				else if (y == TileID.SnowBlock || y == TileID.IceBlock || y == TileID.CorruptIce || y == TileID.FleshIce || y == TileID.HallowedIce) Inc(c, "b_snow");
+				else if (y == TileID.Sand || y == TileID.Sandstone || y == TileID.HardenedSand) Inc(c, "b_desert");
+				else if (y == TileID.MushroomGrass) Inc(c, "b_mushroom");
+				else if (y == TileID.BlueDungeonBrick || y == TileID.GreenDungeonBrick || y == TileID.PinkDungeonBrick) Inc(c, "b_dungeon");
+				else if (y == TileID.Hive) Inc(c, "b_hive");
+				else if (y == TileID.Marble) Inc(c, "b_marble");
+				else if (y == TileID.Granite) Inc(c, "b_granite");
+				else if (y == TileID.Mud) Inc(c, "b_mud");
+				else if (y == TileID.Ash) Inc(c, "b_ash");
+				else if (y == TileID.Stone) Inc(c, "b_stone");
+				else if (y == TileID.Dirt || y == TileID.Grass) Inc(c, "b_dirt");
+				else if (y >= TileID.Count) Inc(c, "b_mod:" + (TileLoader.GetTile(y)?.Mod.Name ?? "?"));
+			}
+		}
+
+		private static readonly Dictionary<int, string> _tileNames = new();
+		/// <summary>A tile's player-facing name: the name of the item that places it (Copper Ore, Wooden Chest...), else its internal name.</summary>
+		public static string TileName(int type, int style = 0)
+		{
+			if (_tileNames.TryGetValue(type, out var n)) return n;
+			string s = null;
+			try
+			{
+				foreach (var kv in ContentSamples.ItemsByType)
+					if (kv.Value.createTile == type && kv.Value.placeStyle == 0) { s = kv.Value.Name; break; }
+			}
+			catch (Exception) { }
+			if (string.IsNullOrEmpty(s)) s = type < TileID.Count ? TileID.Search.GetName(type) : TileLoader.GetTile(type)?.Name ?? ("tile " + type);
+			_tileNames[type] = s;
+			return s;
+		}
+
+		private static readonly string[] Herbs = { "Daybloom", "Moonglow", "Blinkroot", "Deathweed", "Waterleaf", "Fireblossom", "Shiverthorn" };
+
+		/// <summary>What a tile is, if it is something a player would note. Multi-tile objects are reported once, at their top-left tile.</summary>
+		public static SeenThing Classify(Tile t, int x, int y)
+		{
+			int ty = t.TileType, fx = t.TileFrameX / 18, fy = t.TileFrameY / 18;
+			if (TileID.Sets.Ore[ty]) return new SeenThing { Kind = "ore", Name = TileName(ty), X = x, Y = y, Type = ty };
+			if (ty >= TileID.Sapphire && ty <= TileID.Amethyst || ty == TileID.ExposedGems) return new SeenThing { Kind = "gem", Name = TileName(ty), X = x, Y = y, Type = ty };
+			if (TileID.Sets.BasicChest[ty] || ty == TileID.Containers || ty == TileID.Containers2)
+			{
+				int ox = x - fx % 2, oy = y - fy % 2;
+				return new SeenThing { Kind = "chest", Name = ChestName(ty, t.TileFrameX / 36), X = ox, Y = oy, Type = ty, Chest = Chest.FindChest(ox, oy) };
+			}
+			switch (ty)
+			{
+				case TileID.Pots: return new SeenThing { Kind = "pot", Name = "Pot", X = x - fx % 2, Y = y - fy % 2, Type = ty };
+				case TileID.Heart: return new SeenThing { Kind = "life_crystal", Name = "Life Crystal", X = x - fx % 2, Y = y - fy % 2, Type = ty };
+				case TileID.ManaCrystal: return new SeenThing { Kind = "mana_crystal", Name = "Mana Crystal", X = x - fx % 2, Y = y - fy % 2, Type = ty };
+				case TileID.LifeFruit: return new SeenThing { Kind = "life_fruit", Name = "Life Fruit", X = x - fx % 2, Y = y - fy % 2, Type = ty };
+				case TileID.DemonAltar: return new SeenThing { Kind = "altar", Name = t.TileFrameX >= 54 ? "Crimson Altar" : "Demon Altar", X = x - fx % 3, Y = y - fy % 2, Type = ty };
+				case TileID.ShadowOrbs: return new SeenThing { Kind = "orb", Name = t.TileFrameX >= 36 ? "Crimson Heart" : "Shadow Orb", X = x - fx % 2, Y = y - fy % 2, Type = ty };
+				case TileID.Larva: return new SeenThing { Kind = "larva", Name = "Larva", X = x - fx % 3, Y = y - fy % 3, Type = ty };
+				case TileID.MatureHerbs: case TileID.BloomingHerbs:
+					return new SeenThing { Kind = "herb", Name = (fx >= 0 && fx < Herbs.Length ? Herbs[fx] : "Herb") + (ty == TileID.BloomingHerbs ? " (blooming)" : ""), X = x, Y = y, Type = ty };
+				case TileID.Trees:
+					{ Tile below = Main.tile[x, y + 1]; if (below.HasTile && below.TileType == TileID.Trees) return null; return new SeenThing { Kind = "tree", Name = "Tree", X = x, Y = y, Type = ty }; }
+				case TileID.ClosedDoor: case TileID.OpenDoor:
+					{ Tile above = Main.tile[x, y - 1]; if (above.HasTile && (above.TileType == TileID.ClosedDoor || above.TileType == TileID.OpenDoor)) return null; return new SeenThing { Kind = "door", Name = ty == TileID.OpenDoor ? "Door (open)" : "Door", X = x, Y = y, Type = ty }; }
+				case TileID.Beds: return Once(t, x, y, "bed", "Bed");
+				case TileID.WorkBenches: case TileID.Furnaces: case TileID.Anvils: case TileID.MythrilAnvil: case TileID.Hellforge: case TileID.Bottles: case TileID.Sawmill: case TileID.Loom:
+				case TileID.TinkerersWorkbench: case TileID.AdamantiteForge: case TileID.Tables: case TileID.Chairs: case TileID.CookingPots: case TileID.Kegs: case TileID.ImbuingStation: case TileID.HeavyWorkBench:
+					return Once(t, x, y, "station", TileName(ty));
+				case TileID.Torches: return Once(t, x, y, "torch", "Torch");
+				case TileID.Campfire: return Once(t, x, y, "station", "Campfire");
+				case TileID.HangingLanterns when t.TileFrameY / 36 == 9: return Once(t, x, y, "station", "Heart Lantern");
+				case TileID.Explosives: return new SeenThing { Kind = "hazard", Name = "Explosives", X = x, Y = y, Type = ty };
+				case TileID.Spikes: case TileID.WoodenSpikes: return Once(t, x, y, "hazard", "Spikes");
+				case TileID.Hellstone: return new SeenThing { Kind = "ore", Name = "Hellstone", X = x, Y = y, Type = ty };
+				case TileID.Obsidian: return null;
+				case TileID.Sunflower: return Once(t, x, y, "plant", "Sunflower");
+				case TileID.Teleporter: return Once(t, x, y, "station", "Teleporter");
+				case TileID.TeleportationPylon: return Once(t, x, y, "pylon", "Pylon");
+				case TileID.WaterFountain: return null;
+			}
+			return null;
+		}
+
+		/// <summary>A multi-tile object counted once: only the tile with no same-type tile to its left or above.</summary>
+		private static SeenThing Once(Tile t, int x, int y, string kind, string name)
+		{
+			Tile l = Main.tile[x - 1, y], u = Main.tile[x, y - 1];
+			if (l.HasTile && l.TileType == t.TileType) return null;
+			if (u.HasTile && u.TileType == t.TileType) return null;
+			return new SeenThing { Kind = kind, Name = name, X = x, Y = y, Type = t.TileType };
+		}
+
+		private static string ChestName(int type, int style)
+		{
+			if (type == TileID.Containers)
+				return style switch { 0 => "Wooden Chest", 1 => "Gold Chest", 2 => "Locked Gold Chest", 3 => "Shadow Chest", 4 => "Locked Shadow Chest", 5 => "Barrel", 6 => "Trash Can", 8 => "Rich Mahogany Chest", 10 => "Ivy Chest", 11 => "Frozen Chest", 12 => "Living Wood Chest", 13 => "Skyware Chest", 15 => "Web Covered Chest", 16 => "Lihzahrd Chest", 17 => "Water Chest", _ => "Chest" };
+			return TileName(type);
+		}
+
+		// ------------------------------------------------------------------------------------------------ beings
+		private static void ScanBeings(List<Agent> agents)
+		{
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC n = Main.npc[i];
+				if (!n.active || n.lifeMax <= 1 && !n.townNPC) continue;
+				foreach (var a in agents)
+				{
+					var v = a.View; if (v == null) continue;
+					if (n.ModNPC is SoldierNPC sn && sn.Record != null && sn.Record.Id == a.LevyId) continue;
+					float d = Vector2.Distance(n.Center, v.Body) / 16f;
+					int tx = (int)(n.Center.X / 16f), ty = (int)(n.Center.Y / 16f);
+					bool onScreen = v.Rect.Contains(tx, ty);
+					bool visible = onScreen && (v.Light.Lit(tx, ty) || n.boss || d < 3f || Glows(n));
+					string kind = n.ModNPC is SoldierNPC sn2 ? (AgentRegistry.ByLevy(sn2.Record?.Id ?? -1) != null ? "agent" : "levy") : n.townNPC ? "town" : n.boss ? "boss" : n.friendly || n.CountsAsACritter || n.lifeMax <= 5 ? "critter" : "enemy";
+					if (visible)
+						v.Beings.Add(new SeenBeing { Kind = kind, Name = BeingName(n), Who = i, X = n.Center.X, Y = n.Center.Y, Dist = d, Life = n.life, LifeMax = n.lifeMax, Visible = true, Type = n.type, Boss = n.boss });
+					else if ((kind == "enemy" || kind == "boss") && d <= HearTiles)
+					{
+						string s = SoundCues.Of(n);
+						if (s != null) v.Beings.Add(new SeenBeing { Kind = kind, Name = BeingName(n), Who = i, X = n.Center.X, Y = n.Center.Y, Dist = d, Visible = false, Sound = s, Type = n.type, Boss = n.boss });
+					}
+				}
+			}
+			for (int p = 0; p < Main.maxPlayers; p++)
+			{
+				Player pl = Main.player[p];
+				if (pl == null || !pl.active || pl.dead || pl.name == AgentWorldDriver.CommanderName) continue;
+				foreach (var a in agents)
+				{
+					var v = a.View; if (v == null) continue;
+					int tx = (int)(pl.Center.X / 16f), ty = (int)(pl.Center.Y / 16f);
+					if (v.Rect.Contains(tx, ty) && (v.Light.Lit(tx, ty)))
+						v.Beings.Add(new SeenBeing { Kind = "player", Name = pl.name, Who = p, X = pl.Center.X, Y = pl.Center.Y, Dist = Vector2.Distance(pl.Center, v.Body) / 16f, Life = pl.statLife, LifeMax = pl.statLifeMax2, Visible = true });
+				}
+			}
+		}
+
+		private static bool Glows(NPC n) => n.type == NPCID.FireImp || n.type == NPCID.Hellbat || n.type == NPCID.LavaSlime || n.type == NPCID.DemonEye || n.type == NPCID.WanderingEye || n.type == NPCID.MeteorHead;
+
+		public static string BeingName(NPC n)
+		{
+			if (n.ModNPC is SoldierNPC sn && sn.Record != null) return sn.Record.Name;
+			if (n.townNPC && !string.IsNullOrEmpty(n.GivenName)) return n.GivenName + " the " + n.TypeName;
+			return n.TypeName;
+		}
+
+		// ------------------------------------------------------------------------------------------------ dropped items
+		private static void ScanItems(List<Agent> agents)
+		{
+			for (int i = 0; i < Main.maxItems; i++)
+			{
+				Item it = Main.item[i];
+				if (it == null || !it.active || it.stack <= 0) continue;
+				int tx = (int)(it.Center.X / 16f), ty = (int)(it.Center.Y / 16f);
+				foreach (var a in agents)
+				{
+					var v = a.View; if (v == null || !v.Rect.Contains(tx, ty)) continue;
+					bool star = it.type == ItemID.FallenStar;
+					if (!star && !v.Light.Lit(tx, ty)) continue;
+					v.Things.Add(new SeenThing { Kind = star ? "fallen_star" : "item", Name = it.Name, X = tx, Y = ty, Type = it.type, Stack = it.stack, Chest = i, Dist = Vector2.Distance(it.Center, v.Body) / 16f });
+				}
+			}
+		}
+
+		// ------------------------------------------------------------------------------------------------ helpers
+		/// <summary>True when the body has its own light: torches (or a glowstick/flare) in the bag, a mining helmet, or the Shine buff.</summary>
+		public static bool CarriesLight(Agent a)
+		{
+			var b = a.Body;
+			if (b != null)
+			{
+				try
+				{
+					var bag = b.Bag;
+					if (bag != null) foreach (var it in bag) if (it != null && !it.IsAir && (ItemID.Sets.Torches[it.type] || it.type == ItemID.Glowstick || it.type == ItemID.StickyGlowstick)) return true;
+					var arm = b.Armor;
+					if (arm != null) foreach (var it in arm) if (it != null && !it.IsAir && (it.type == ItemID.MiningHelmet || it.type == ItemID.UltrabrightHelmet)) return true;
+				}
+				catch (Exception) { }
+			}
+			if (HasBuff(a, BuffID.Shine)) return true;
+			var s = a.Soldier;
+			if (s?.Record?.Gear != null)
+			{
+				try { var h = s.Record.Gear.Get(global::Levy.Common.Soldiers.SoldierGear.SlotHead); if (h != null && (h.type == ItemID.MiningHelmet || h.type == ItemID.UltrabrightHelmet)) return true; } catch (Exception) { }
+			}
+			return false;
+		}
+
+		public static bool HasBuff(Agent a, int buff)
+		{
+			var n = a.Npc;
+			if (n != null) for (int i = 0; i < NPC.maxBuffs; i++) if (n.buffType[i] == buff && n.buffTime[i] > 0) return true;
+			var d = a.Soldier?.Dummy;
+			if (d != null) for (int i = 0; i < d.buffType.Length; i++) if (d.buffType[i] == buff && d.buffTime[i] > 0) return true;
+			return false;
+		}
+	}
+}

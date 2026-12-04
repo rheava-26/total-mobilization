@@ -45,7 +45,7 @@ namespace Levy.Common.Agents.Link
 				if (System.IO.File.Exists(p)) { File = JObject.Parse(System.IO.File.ReadAllText(p)); file = (bool?)File["enabled"] ?? false; }
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>()?.Logger.Warn("[AgentLink] AgentMode.json unreadable: " + e.Message); }
-			if (!env && !file) return false;
+			if (!env && !file && !ConfigSwitch()) return false;
 			Port = Int(Env("LEVY_AGENT_PORT") ?? (string)File?["port"], 9330);
 			AdminToken = Env("LEVY_AGENT_ADMIN_TOKEN") ?? (string)File?["adminToken"] ?? NewToken();
 			string pause = Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"] ?? "";
@@ -58,6 +58,13 @@ namespace Levy.Common.Agents.Link
 			MapEveryMin = Dbl(Env("LEVY_AGENT_MAP_MIN") ?? (string)File?["mapEveryMin"], 5);
 			OutDir = Env("LEVY_AGENT_DIR") ?? (string)File?["outDir"] ?? Path.Combine(Main.SavePath, "Levy", "AgentRuns");
 			return true;
+		}
+
+		/// <summary>The server config's agent-mode switch (LevyConfig.AgentMode, added by the body builder), read by name so this builds without it.</summary>
+		private static bool ConfigSwitch()
+		{
+			try { var c = global::Levy.Common.Config.LevyConfig.Get; var f = c?.GetType().GetField("AgentMode"); return f != null && f.FieldType == typeof(bool) && (bool)f.GetValue(c); }
+			catch (Exception) { return false; }
 		}
 
 		private static string Env(string k) { string v = Environment.GetEnvironmentVariable(k); return string.IsNullOrEmpty(v) ? null : v; }

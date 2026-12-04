@@ -62,6 +62,7 @@ namespace Levy.Common.Agents.Link
 		{
 			string id = (string)j["id"] ?? throw new ArgumentException("id"); int levy = (int?)j["levy_id"] ?? throw new ArgumentException("levy_id");
 			var rec = RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == levy);
+			if (rec != null && (bool?)j["make_body"] != false) MakeAgentBody(rec);
 			var a = AgentRegistry.Add(id, (string)j["name"] ?? rec?.Name ?? id, levy, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name };
@@ -80,6 +81,19 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = rec.Id, ["name"] = name, ["body_index"] = rec.BodyIndex };
 		}
 
+		/// <summary>Marks a levy as an agent body through the body implementation (agentbody's AgentBodySystem.MakeAgent), found by name so this builds without it. False when there is none.</summary>
+		public static bool MakeAgentBody(SoldierRecord rec)
+		{
+			try
+			{
+				var t = typeof(AgentAdmin).Assembly.GetType("Levy.Common.Agents.Body.AgentBodySystem");
+				var m = t?.GetMethod("MakeAgent", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(SoldierRecord) }, null);
+				if (m == null) return false;
+				m.Invoke(null, new object[] { rec }); return true;
+			}
+			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] MakeAgent failed: " + (e.InnerException?.Message ?? e.Message)); return false; }
+		}
+
 		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon)
 		{
 			var rec = new SoldierRecord
@@ -91,6 +105,7 @@ namespace Levy.Common.Agents.Link
 			var w = new Item(); w.SetDefaults(weapon); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);
 			rec.Order = SoldierOrder.Hold; rec.HoldPos = at; rec.LoadoutLocked = true;
 			RosterSystem.Instance.Regulars.Add(rec);
+			MakeAgentBody(rec);
 			int body = RosterSystem.Instance.SpawnBody(rec, at);
 			if (body < 0 || !rec.HasBody) return null;
 			Main.npc[body].Bottom = at;

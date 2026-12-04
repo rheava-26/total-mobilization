@@ -136,7 +136,7 @@ namespace Levy.Common.Agents.Link
 			double off = Run();
 			lock (AgentRegistry.Agents) { AgentRegistry.Agents.AddRange(saved); }
 			double on2 = Run();
-			return new JObject { ["ticks"] = ticks, ["agents"] = saved.Count, ["tick_ms_with_agents"] = Math.Round((on + on2) / 2, 3), ["tick_ms_without"] = Math.Round(off, 3), ["upkeep_ms_mean"] = Math.Round(upk, 3), ["scan_ms_per_scanning_tick"] = Math.Round(AgentWorldDriver.ScanMsMean, 3), ["scan_ms_per_tick"] = Math.Round(AgentWorldDriver.ScanMsPerTick, 4), ["scan_ms_max_tick"] = Math.Round(AgentWorldDriver.ScanMsMax, 3), ["scan_max_tick_what"] = AgentWorldDriver.ScanMaxWhat, ["scan_ms_max_tick_with_gc"] = Math.Round(AgentWorldDriver.ScanMsMaxGc, 3), ["full_pass_ms"] = Math.Round(FullPassMs(), 3), ["clusters"] = WorldScan.LastClusters, ["scan_every"] = AgentMode.ScanEvery };
+			return new JObject { ["ticks"] = ticks, ["agents"] = saved.Count, ["tick_ms_with_agents"] = Math.Round((on + on2) / 2, 3), ["tick_ms_without"] = Math.Round(off, 3), ["upkeep_ms_mean"] = Math.Round(upk, 3), ["scan_ms_per_scanning_tick"] = Math.Round(AgentWorldDriver.ScanMsMean, 3), ["scan_ms_per_tick"] = Math.Round(AgentWorldDriver.ScanMsPerTick, 4), ["scan_ms_max_tick"] = Math.Round(AgentWorldDriver.ScanMsMax, 3), ["scan_ms_p99_tick"] = Math.Round(AgentWorldDriver.ScanPercentile(0.99), 3), ["scan_ms_p50_tick"] = Math.Round(AgentWorldDriver.ScanPercentile(0.5), 3), ["scan_ticks_sampled"] = AgentWorldDriver.ScanSamples.Count, ["scan_max_tick_what"] = AgentWorldDriver.ScanMaxWhat, ["scan_ms_max_tick_with_gc"] = Math.Round(AgentWorldDriver.ScanMsMaxGc, 3), ["full_pass_ms"] = Math.Round(FullPassMs(), 3), ["clusters"] = WorldScan.LastClusters, ["scan_every"] = AgentMode.ScanEvery };
 		}
 
 		private static double FullPassMs()

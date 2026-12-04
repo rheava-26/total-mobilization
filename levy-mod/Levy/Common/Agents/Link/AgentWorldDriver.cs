@@ -40,7 +40,10 @@ namespace Levy.Common.Agents.Link
 		public static Vector2 CommanderAt;
 		private static int _savedMy;
 		/// <summary>Upkeep cost (ms) of the last world tick, and the rolling mean of the perception scan.</summary>
-		public static double LastUpkeepMs, UpkeepMsMean, ScanMsMean, ScanMsMax, ScanMsMaxGc, ScanMsPerTick; public static string ScanMaxWhat = ""; public static int ScanCount; public static long ScanTickN; private static long _upkeepN;
+		public static double LastUpkeepMs, UpkeepMsMean, ScanMsMean, ScanMsMax, ScanMsMaxGc, ScanMsPerTick; public static string ScanMaxWhat = "";
+		/// <summary>Recent scanning-tick costs (ms, ticks with a garbage collection left out), for percentiles.</summary>
+		public static readonly List<double> ScanSamples = new();
+		public static double ScanPercentile(double q) { if (ScanSamples.Count == 0) return 0; var l = ScanSamples.OrderBy(x => x).ToList(); return l[Math.Min(l.Count - 1, (int)(q * l.Count))]; } public static int ScanCount; public static long ScanTickN; private static long _upkeepN;
 		private static bool _wasDay; private static bool _wasBlood, _wasEclipse; private static int _wasInvasion;
 
 		/// <summary>Global chat log (every broadcast line), read by read_chat.</summary>
@@ -200,6 +203,7 @@ namespace Levy.Common.Agents.Link
 				if (ScanTickN > 120) { if (gc) ScanMsMaxGc = Math.Max(ScanMsMaxGc, ms); else if (ms > ScanMsMax) { ScanMsMax = ms; ScanMaxWhat = $"tick {Main.GameUpdateCount}: {scanned?.Count ?? 0} agents [{string.Join(",", (scanned ?? new List<Agent>()).Select(x => x.Id))}], {WorldScan.LastClusters} clusters"; } } // the first two seconds carry one-time setup (JIT, tables); a tick with a garbage collection inside is kept apart
 				if (scanned != null && scanned.Count > 0)
 				{
+					if (ScanTickN > 120 && !gc) { if (ScanSamples.Count >= 4000) ScanSamples.RemoveAt(0); ScanSamples.Add(ms); }
 					ScanCount++; ScanMsMean += (ms - ScanMsMean) / Math.Min(ScanCount, 50);
 					foreach (var a in scanned) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
 				}

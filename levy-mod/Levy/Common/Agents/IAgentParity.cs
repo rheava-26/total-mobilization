@@ -34,6 +34,16 @@ namespace Levy.Common.Agents
 		[AgentDoc("List the pylons of the world (type and tile) and which of them you could reach now, with the rule that blocks the rest.")]
 		AgentActionResult PylonList();
 
+		// ---- trees and plants ----
+		[AgentDoc("Shake a tree: walks to its foot and shakes the trunk so it drops what a shaken tree drops by vanilla's rules (acorns, apples and other fruit, coins, critters). A shake drops something only by chance, and a tree can be shaken once a day.")]
+		AgentActionResult ShakeTree([AgentParam("a trunk tile of the tree")] Point tile);
+		[AgentDoc("Cut grass or a plant at a tile with a pickaxe or sword from the bag so it drops what it drops (seeds from tall grass, herbs). Walks within reach first.")]
+		AgentActionResult CutPlant([AgentParam("tile of the grass or plant")] Point tile);
+		[AgentDoc("Plant a seed from the bag at a tile (an acorn, a herb's seeds); vanilla's planting rule decides and is named when it refuses (a herb needs a planter box or its soil).")]
+		AgentActionResult Plant([AgentParam("tile to plant at (the tile above the soil or planter box)")] Point tile, [AgentParam("item type of the seed; 0 = the first seed in the bag")] int seed = 0);
+		[AgentDoc("Harvest a herb: cuts it so the herb and its seeds drop into the bag. Refuses an immature or not yet blooming herb, naming its stage.")]
+		AgentActionResult Harvest([AgentParam("the tile of the herb")] Point tile);
+
 		// ---- wire ----
 		[AgentDoc("Place wire on a tile with a wrench from the bag (a Wrench for red, Blue/Green/Yellow Wrench for the others, or a Multicolor Wrench for red) and Wire in the bag. Walks within reach first.")]
 		AgentActionResult PlaceWire([AgentParam("tile to wire")] Point tile, [AgentParam("red | blue | green | yellow")] string color = "red");

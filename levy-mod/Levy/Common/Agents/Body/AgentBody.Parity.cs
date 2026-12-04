@@ -26,6 +26,39 @@ namespace Levy.Common.Agents.Body
 		}
 		public AgentActionResult PylonList() => Begin(new PylonListAction());
 
+		// ---- trees and plants ----
+		public AgentActionResult ShakeTree(Point tile)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 10)) return AgentActionResult.Fail("the tile is outside the world");
+			var t = Main.tile[tile.X, tile.Y];
+			if (!t.HasTile || t.TileType != TileID.Trees) return AgentActionResult.Fail($"({tile.X},{tile.Y}) is not a tree trunk");
+			return Begin(new SeqAction("shake_tree", new GoToAction(tile, 3), new ShakeAction(tile)));
+		}
+		public AgentActionResult CutPlant(Point tile)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 10)) return AgentActionResult.Fail("the tile is outside the world");
+			var t = Main.tile[tile.X, tile.Y];
+			if (!t.HasTile || !Main.tileCut[t.TileType]) return AgentActionResult.Fail($"nothing cuttable at ({tile.X},{tile.Y})" + (t.HasTile ? $" (it is {AgentWorld.TileName(t.TileType)})" : ""));
+			int slot = AgentFarm.CutTool(Bag); if (slot < 0) return AgentActionResult.Fail("no pickaxe or sword in the bag to cut with");
+			return Begin(new SeqAction("cut_plant", new GoToAction(tile, Bag[slot].pick > 0 ? 3 : 1), new ToolUseAction(slot, AgentWire.Center(tile), 2), new VerifyAction("cut_plant", () => { bool gone = !Main.tile[tile.X, tile.Y].HasTile || !Main.tileCut[Main.tile[tile.X, tile.Y].TileType]; if (gone) AgentFarm.Cuts++; return gone ? AgentActionResult.Success($"cut the plant at ({tile.X},{tile.Y})") : AgentActionResult.Fail("it is still standing (the swing did not reach it)"); })));
+		}
+		public AgentActionResult Plant(Point tile, int seed = 0)
+		{
+			int slot = AgentFarm.SeedSlot(Bag, seed);
+			if (slot < 0) return AgentActionResult.Fail(seed > 0 ? "that seed is not in the bag" : "no seed in the bag (an acorn or a herb's seeds)");
+			return Place(tile, Bag[slot].type);
+		}
+		public AgentActionResult Harvest(Point tile)
+		{
+			if (!WorldGen.InWorld(tile.X, tile.Y, 10)) return AgentActionResult.Fail("the tile is outside the world");
+			var t = Main.tile[tile.X, tile.Y];
+			if (!t.HasTile || !AgentFarm.IsHerb(t.TileType)) return AgentActionResult.Fail($"no herb at ({tile.X},{tile.Y})" + (t.HasTile ? $" (it is {AgentWorld.TileName(t.TileType)})" : ""));
+			if (t.TileType != TileID.BloomingHerbs) return AgentActionResult.Fail("that herb is " + AgentFarm.Stage(t.TileType) + ": harvest it when it is in bloom (cutting it now would give only seeds)");
+			int slot = AgentFarm.CutTool(Bag); if (slot < 0) return AgentActionResult.Fail("no pickaxe or sword in the bag to cut with");
+			var snap = AgentFishing.Snapshot(Inv);
+			return Begin(new SeqAction("harvest", new GoToAction(tile, Bag[slot].pick > 0 ? 3 : 1), new ToolUseAction(slot, AgentWire.Center(tile), 2), new VerifyAction("harvest", () => { bool gone = !Main.tile[tile.X, tile.Y].HasTile || !AgentFarm.IsHerb(Main.tile[tile.X, tile.Y].TileType); if (gone) AgentFarm.Harvests++; return gone ? AgentActionResult.Success($"harvested the herb at ({tile.X},{tile.Y}); it drops into the bag as the body picks it up") : AgentActionResult.Fail("the herb is still standing (the swing did not reach it)"); })));
+		}
+
 		// ---- wire ----
 		private AgentActionResult Wire(Point tile, int slot, string tool, int uses, string name, Func<AgentActionResult> verify)
 		{

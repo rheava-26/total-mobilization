@@ -289,6 +289,40 @@ namespace Levy.Common.Testing
 				var ar = Wait(a, par.Actuate(new Point(X0 + 22, Y0 - 1), false), 60 * 40); Note("actuator off: " + R(ar)); Check("a Wire Cutter takes an actuator off", ar.Ok && !Main.tile[X0 + 22, Y0 - 1].HasActuator);
 			}
 
+			// ---- trees and plants ----
+			{
+				bag[40] = Make(ItemID.CopperShortsword); bag[41] = Make(ItemID.DaybloomSeeds, 3); bag[42] = Make(ItemID.CopperAxe); bag[43] = Make(ItemID.CopperPickaxe);
+				for (int x = X0 + 28; x <= X0 + 48; x++) { SetTile(x, Y0, TileID.Grass); }
+				for (int x = X0 + 28; x <= X0 + 48; x++) WorldGen.SquareTileFrame(x, Y0, true);
+				int tx = X0 + 32; for (int tries = 0; tries < 30 && !(Main.tile[tx, Y0 - 3].HasTile && Main.tile[tx, Y0 - 3].TileType == TileID.Trees); tries++) { WorldGen.PlaceTile(tx, Y0 - 1, TileID.Saplings, true, true, -1, 0); WorldGen.GrowTree(tx, Y0 - 1); }
+				bool tree = Main.tile[tx, Y0 - 3].HasTile && Main.tile[tx, Y0 - 3].TileType == TileID.Trees; Note($"test tree grown: {tree}");
+				var nt = par.ShakeTree(new Point(tx + 6, Y0 - 3)); Check("shaking a tile that is not a tree is refused", !nt.Ok);
+				if (tree)
+				{
+					int shook = 0, fell = 0; string last = null;
+					for (int k = 0; k < 2; k++) { var sr = Wait(a, par.ShakeTree(new Point(tx, Y0 - 3)), 60 * 20); last = sr.Reason; if (sr.Ok) { shook++; if (sr.Reason.Contains("thing(s) fell")) fell++; } if (fell > 0) break; Step(20); }
+					{ var wf = typeof(WorldGen); object nts = wf.GetField("numTreeShakes", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null), mts = wf.GetField("maxTreeShakes", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null); Note($"shake_tree: {shook} shake(s), {fell} dropped something; last: {last}; vanilla numTreeShakes={nts} maxTreeShakes={mts}"); }
+					Check("the body walks to a tree and shakes it through vanilla's ShakeTree", shook > 0);
+				}
+				else Infer("tree shaking not exercised: the lab tree did not grow");
+				// cutting grass
+				WorldGen.PlaceTile(X0 + 45, Y0 - 1, TileID.Plants, true, true, -1, 0); Step(2);
+				bool plant = Main.tile[X0 + 45, Y0 - 1].HasTile && Main.tile[X0 + 45, Y0 - 1].TileType == TileID.Plants;
+				if (plant) { var cp = Wait(a, par.CutPlant(new Point(X0 + 45, Y0 - 1)), 60 * 40); Note("cut_plant: " + R(cp)); Check("a sword from the bag cuts grass", cp.Ok && !Main.tile[X0 + 45, Y0 - 1].HasTile); }
+				else Infer("grass cutting not exercised: the lab grass did not place");
+				Check("cutting where nothing grows is refused", !par.CutPlant(new Point(X0 + 40, Y0 - 5)).Ok);
+				// planting and harvesting a herb
+				WorldGen.PlaceTile(X0 + 40, Y0 - 1, TileID.PlanterBox, true, false, -1, 0); Step(2);
+				bool pb = Main.tile[X0 + 40, Y0 - 1].HasTile && Main.tile[X0 + 40, Y0 - 1].TileType == TileID.PlanterBox;
+				var pl = Wait(a, par.Plant(new Point(X0 + 40, Y0 - 2), ItemID.DaybloomSeeds), 60 * 40); Note($"plant (planter box up {pb}): {R(pl)} | tile now {(Main.tile[X0 + 40, Y0 - 2].HasTile ? Main.tile[X0 + 40, Y0 - 2].TileType : -1)} (herb {TileID.ImmatureHerbs})");
+				Check("a herb's seeds go onto a planter box", pl.Ok && Main.tile[X0 + 40, Y0 - 2].HasTile && Main.tile[X0 + 40, Y0 - 2].TileType == TileID.ImmatureHerbs);
+				var hv0 = par.Harvest(new Point(X0 + 40, Y0 - 2)); Note("harvest (immature): " + R(hv0)); Check("an immature herb is refused with its stage named", !hv0.Ok && hv0.Reason.Contains("immature"));
+				{ var ht = Main.tile[X0 + 40, Y0 - 2]; ht.TileType = TileID.BloomingHerbs; WorldGen.SquareTileFrame(X0 + 40, Y0 - 2, true); }
+				var snapH = AgentFishing.Snapshot(a.Inv); var hv = Wait(a, par.Harvest(new Point(X0 + 40, Y0 - 2)), 60 * 40); Step(60); string gotH = AgentFishing.Gained(snapH, AgentFishing.Snapshot(a.Inv), out _, out _);
+				Note($"harvest (bloomed): {R(hv)} | bag gained [{gotH}]"); Check("a bloomed herb is cut and its herb and seeds reach the bag", hv.Ok && gotH.Contains("Daybloom"));
+				Infer("the herb's bloom was set by the lab (vanilla blooms a herb by its own hour); the harvest rule reads the tile's stage");
+			}
+
 			// ---- town NPCs ----
 			{
 				var g = par.GuideLookup(ItemID.WoodenSword); Note("guide_lookup: " + R(g)); Check("the Guide lookup names the recipe and its station", g.Ok && g.Reason.Contains("Wood") && g.Reason.Contains("Work Bench"));
@@ -340,7 +374,7 @@ namespace Levy.Common.Testing
 					Main.npc[gi].active = false;
 				}
 			}
-			Infer("RideTrack and trees/plants are not built in this pass");
+			Infer("RideTrack (minecarts) is not built in this pass");
 		}
 	}
 }

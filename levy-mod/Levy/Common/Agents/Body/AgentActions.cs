@@ -68,18 +68,21 @@ namespace Levy.Common.Agents.Body
 		public readonly Point Stand; private readonly int _ax, _ay; private float _best = float.MaxValue; private int _bestTick, _routeFailTicks; public int Ticks;
 		/// <summary>Give up when the distance to the stand has not shrunk by a tile for this long (sooner once the route planner has given up).</summary>
 		public int NoProgressTicks = 60 * 8;
+		/// <summary>A walk to "near" a target (its stand tile is the nearest standable one): standing anywhere in that tile counts as arrived, not only within 4 px of its centre. The levy's own steering stops a few px short of the centre, which left a body already in the tile (a pylon's, right after a teleport) failing with a route-planner error for a goal it was standing on.</summary>
+		public bool AnyInTile;
 		public Walker(Point stand, int ax = 1, int ay = 1) { Stand = stand; _ax = ax; _ay = ay; }
 
-		public static bool At(SoldierNPC n, Point stand, int ax, int ay)
+		public static bool At(SoldierNPC n, Point stand, int ax, int ay, bool anyInTile = false)
 		{
 			Vector2 g = TileNav.BottomCentre(stand.X, stand.Y);
+			if (anyInTile && n.NPC.velocity.Y == 0f && TileNav.FeetTile(n.NPC.Bottom) == stand) return true;
 			return Math.Abs(g.X - n.NPC.Bottom.X) <= ax * 16 + 4 && Math.Abs(g.Y - n.NPC.Bottom.Y) <= ay * 16 + 2 && n.NPC.velocity.Y == 0f;
 		}
 
 		public AgentActionResult Step(AgentBody b)
 		{
 			var s = b.Npc; var n = s.NPC;
-			if (At(s, Stand, _ax, _ay)) { b.Goal = null; return AgentActionResult.Success("arrived at (" + Stand.X + "," + Stand.Y + ")"); }
+			if (At(s, Stand, _ax, _ay, AnyInTile)) { b.Goal = null; return AgentActionResult.Success("arrived at (" + Stand.X + "," + Stand.Y + ")"); }
 			b.Goal = TileNav.BottomCentre(Stand.X, Stand.Y); b.Still = false;
 			Ticks++;
 			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
@@ -126,8 +129,8 @@ namespace Levy.Common.Agents.Body
 					if (!snapped) return Fail(AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, b.Npc.AgentAbilities?.HasWings ?? false));
 				}
 			}
-			_w = new Walker(stand, _near > 0 ? 0 : 1, 1);
-			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1)) return Ok("already at " + P(stand));
+			_w = new Walker(stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 };
+			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok("already at " + P(stand));
 			return null;
 		}
 		public override AgentActionResult Tick(AgentBody b) { Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_w.Stand.X, _w.Stand.Y)) / 16) + " tiles to go"; return _w.Step(b); }

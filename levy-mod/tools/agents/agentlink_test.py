@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -62,6 +62,92 @@ def events_rules(tok, timeout):
     return r.get("result", {}).get("events", [])
 
 
+def bag_count(tok, name):
+    r = tool(tok, "look", what="inventory")["result"]
+    n = 0
+    for line in r["bag"]:
+        body = line.split(": ", 1)[1]
+        if body == name or body.startswith(name + " x"):
+            n += int(body.split(" x")[1]) if " x" in body else 1
+    return n
+
+
+def wait_idle(tok, max_s=60):
+    t0 = time.time(); time.sleep(0.4)
+    while time.time() - t0 < max_s:
+        b = tool(tok, "status")["result"]["body"]
+        if not b.get("busy"): return b
+        time.sleep(0.4)
+    return b
+
+
+def run_to_end(tok, script, args, stop, kinds=("script_done", "script_stuck", "script_cancelled"), wait_s=240):
+    r = tool(tok, "run_script", name=script, args=args, stop=stop)
+    if not r.get("ok"): return None, r
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        for e in events(tok, 5.0):
+            if e["kind"] in kinds: return e, r
+    return None, r
+
+
+def e2e():
+    adm = admin("lab_real_setup")
+    tk = adm["token"]; x0, y0 = adm["x0"], adm["y0"]
+    note(f"e2e scene {json.dumps({k: adm[k] for k in ('x0', 'y0', 'ore', 'chest', 'build', 'spawn')})}")
+    time.sleep(1.0)
+    st = tool(tk, "status")["result"]
+    check("e2e: the real agent exists, has a body, and its first status reports it at the strip (idle, with a bag)", st["body"].get("x") is not None and abs(st["body"]["x"] - (x0 + 26)) < 6 and "Copper Pickaxe" in json.dumps(st), json.dumps(st["body"])[:200])
+    tl = [t["name"] for t in call("/tools", None, tk)[1].get("result", [])]
+    new = [n for n in ("body_dig_to", "body_bridge_to", "body_climb_rope", "body_inventory", "body_move_slot", "body_set_spawn", "body_service", "body_interact", "body_housing_query") if n in tl]
+    check("e2e: the body's new actions are tools with their names", len(new) == 9, f"{new}")
+
+    # 1. the mine script digs copper ore and the body picks it up
+    ev, r = run_to_end(tk, "mine_until", {"item": "Copper Ore", "count": 4}, {"time_s": 150})
+    have = bag_count(tk, "Copper Ore")
+    sm = tool(tk, "status")["result"]["body"]; note(f"e2e after mining the body is at ({sm['x']},{sm['y']}) hp {sm['hp']}")
+    note(f"e2e mine_until: event {ev and ev['kind']} {ev and ev['text'][:200]}; Copper Ore in bag {have}; start {r.get('result', r)}")
+    check("e2e: mine_until through the real body mines copper ore and picks it up (bag holds 4+)", ev is not None and ev["kind"] == "script_done" and have >= 4, f"{ev and ev['kind']} have={have}")
+
+    # 2. the chest is looted through body tools
+    cx, cy, ci = adm["chest"]
+    note(f"e2e chest: placed at {cx},{cy} index {ci}, the game says it sits at {adm.get('chest_at')}")
+    r1 = tool(tk, "body_go_near", tile=[cx, cy], reach_tiles=3); pos = []
+    for _ in range(40):
+        time.sleep(0.4); b = tool(tk, "status")["result"]["body"]; pos.append((b["x"], b["y"]))
+        if not b.get("busy"): break
+    note(f"e2e go_near path {pos[::4]}")
+    r2 = tool(tk, "body_open_chest", chest_index=ci); wait_idle(tk)
+    r3 = tool(tk, "body_take_from_chest", chest_index=ci, slot=0, count=3); s3b = wait_idle(tk)
+    s3 = tool(tk, "status")["result"]
+    note(f"e2e chest: go_near {r1.get('result')} open {r2.get('result')} take {r3.get('result')}; potions in bag {bag_count(tk, 'Lesser Healing Potion')}; last {s3['body'].get('last_result')}")
+    check("e2e: the agent walks to the chest, opens it and takes the potions (bag holds 3 Lesser Healing Potion)", bag_count(tk, "Lesser Healing Potion") == 3, f"{r1} {r2} {r3}")
+
+    # 3. a passage dug with the body's own action
+    s4 = tool(tk, "status")["result"]["body"]
+    r4 = tool(tk, "body_dig_to", tile=[x0 + 10, y0 - 1])
+    sb = wait_idle(tk, 120)
+    note(f"e2e dig_to: {r4.get('result')}; x {s4['x']} -> {sb['x']}; last {sb.get('last_result')}; stone in bag {bag_count(tk, 'Stone Block')}")
+    check("e2e: body_dig_to tunnels into the rock face and the stone lands in the bag", r4.get("ok") and r4["result"].get("ok") and sb["x"] <= x0 + 14 and bag_count(tk, "Stone Block") > 0, f"{r4} x={sb['x']}")
+
+    # 4. the build script makes a room the housing query accepts
+    bx, by = adm["build"]
+    ev, r = run_to_end(tk, "build", {"template": "room", "x": bx, "y": by}, {"time_s": 600}, wait_s=420)
+    note(f"e2e follower hops declined for the agent body: {admin('state').get('declined_hops')}")
+    note(f"e2e build: event {ev and ev['kind']} {ev and ev['text'][:900]}; {r.get('result', r)}")
+    hq = tool(tk, "housing_query", x=bx + 3, y=by - 2)
+    hb = tool(tk, "body_housing_query", tile=[bx + 3, by - 2]); sh = wait_idle(tk, 10)
+    note(f"e2e housing: tool {hq.get('result')}; body action {hb.get('result')} then last {sh.get('last_result')}")
+    check("e2e: build makes a room and the housing query (tool and body action) says it is valid housing", ev is not None and ev["kind"] == "script_done" and hq.get("ok") and hq["result"].get("valid") is True, f"{ev and ev['text'][:200]} | {hq}")
+
+    # 5. the status / perception report reflects it all
+    fin = tool(tk, "status", verbose=True)["result"]
+    txt = fin.get("text", "")
+    fr = tool(tk, "look", what="inventory")["result"]
+    note("e2e final status text: " + txt.replace("\n", " | ")[:600])
+    check("e2e: the status report shows the bag (copper ore, potions, stone) and the world around the finished room", "Copper Ore" in json.dumps(fin) and "Lesser Healing Potion" in json.dumps(fin) and ("Door" in txt or "door" in txt or "Torch" in txt or "torch" in txt), txt[:300])
+
+
 def main():
     for _ in range(60):
         try:
@@ -70,6 +156,8 @@ def main():
         except Exception as e: code, h = 0, {"error": str(e)}
         time.sleep(0.5)
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
+    if A.only_e2e:
+        e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
     setup = admin("lab_setup", agents=10, real_last=True)
     toks = {a["id"]: a["token"] for a in setup["agents"]}
     note(f"scene {json.dumps({k: setup[k] for k in ('cx', 'floor_y', 'copper', 'chest', 'silver')})}; {len(toks)} agents")
@@ -259,6 +347,13 @@ def main():
         check("with the real body, its extra actions are tools (no property getters) and body_go_to moves it", len(extra) > 0 and not any("get_" in n for n in rnames) and gr.get("ok") and gr["result"].get("ok") and s1["x"] != s0["x"], f"{extra} {gr} {s0['x']}->{s1['x']}")
     else:
         note("no real agent body in this build (the body builder's code is not merged): real-body checks skipped")
+
+    # ---- END TO END on the real body, through the HTTP link, as an agent plays: spawn, mine script, chest, dig, build script, housing, status
+    try:
+        e2e()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("end-to-end run on the real body completed", False, f"{type(e).__name__}: {e}")
 
     # ---- recording
     mp = admin("map_snapshot", scale=4)

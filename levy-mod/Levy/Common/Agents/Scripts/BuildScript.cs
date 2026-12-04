@@ -12,7 +12,7 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>
 	/// build(template, x, y, ...) / build_room(...): places a structure tile by tile through the body's Place action, walking within reach of each spot.
 	/// Templates (x,y = the bottom-left floor tile, structures grow up and to the right):
-	///   room   (w=10, h=6 inside; block, wall, door, chair, table, torch item names): a house a town NPC accepts (frame, back wall, door, chair, table, light); checked with the housing query at the end;
+	///   room   (w=16, h=4 inside, a body can reach its ceiling from the floor; block, wall, door, chair, table, torch item names): a house a town NPC accepts (frame, back wall, door, chair, table, light); checked with the housing query at the end;
 	///   bridge (length=60; item=Wood Platform; campfire_every, lantern_every): a flat platform bridge;
 	///   arena  (length=100, rows=4, spacing=8; item=Wood Platform; campfire_every=30, lantern_every=30): stacked platform rows for a boss fight;
 	///   tiles  ("tiles": [[dx, dy, "Item Name" | itemId], ...]): any template the agent writes.
@@ -63,13 +63,15 @@ namespace Levy.Common.Agents.Scripts
 
 		private void Room()
 		{
-			int w = (int?)Args["w"] ?? 10, h = (int?)Args["h"] ?? 6;
+			int w = (int?)Args["w"] ?? 16, h = (int?)Args["h"] ?? 4; // 16 x 4 inside: 64 tiles, and the ceiling is within a standing body's reach (a taller room needs scaffolding the script does not build)
 			int block = ItemOf(Args["block"] ?? "Wood"), wall = ItemOf(Args["wall"] ?? "Wood Wall"), door = ItemOf(Args["door"] ?? "Wooden Door");
 			int chair = ItemOf(Args["chair"] ?? "Wooden Chair"), table = ItemOf(Args["table"] ?? "Work Bench"), torch = ItemOf(Args["torch"] ?? "Torch");
 			int x0 = _origin.X, yF = _origin.Y, x1 = x0 + w + 1, yC = yF - h - 1; // outer frame: floor row yF, ceiling row yC, side columns x0 and x1
+			// every block goes next to one already placed (the game refuses a floating block): floor, right wall up, ceiling across, then the left wall DOWN from the ceiling, leaving a 3-tall door gap at the floor
 			for (int x = x0; x <= x1; x++) { Add(x, yF, block); }
-			for (int y = yF - 1; y > yC; y--) { if (y < yF - 3) Add(x0, y, block); Add(x1, y, block); } // left wall leaves a 3-tall door gap at the floor
-			for (int x = x0; x <= x1; x++) Add(x, yC, block);
+			for (int y = yF - 1; y > yC; y--) Add(x1, y, block);
+			for (int x = x1; x >= x0; x--) Add(x, yC, block);
+			for (int y = yC + 1; y < yF - 3; y++) Add(x0, y, block);
 			for (int x = x0 + 1; x < x1; x++) for (int y = yC + 1; y < yF; y++) _todo.Add((new Point(x, y), wall, true));
 			_todo.Add((new Point(x0, yF - 2), door, false));     // a door's middle tile
 			_todo.Add((new Point(x0 + 2, yF - 1), chair, false));
@@ -116,10 +118,10 @@ namespace Levy.Common.Agents.Scripts
 			}
 			string house = "";
 			if (_template == "room" || _template == "house") house = "; housing: " + HousingQuery(_origin.X + 3, _origin.Y - 2);
-			return $"{_template} built at ({_origin.X},{_origin.Y}): {_placed} placed, {_skipped} already there" + house;
+			return $"{_template} built at ({_origin.X},{_origin.Y}): {_placed} placed, {_skipped} already there" + house + RefusalSummary();
 		}
 
-		public override string Progress() => $"{_template}: {_i}/{_todo.Count} spots done ({_placed} placed){(Refusals > 0 ? $", {Refusals} refused" : "")}";
+		public override string Progress() => $"{_template}: {_i}/{_todo.Count} spots done ({_placed} placed){(Refusals > 0 ? $", {Refusals} refused" : "")}{RefusalSummary()}";
 
 		/// <summary>The housing query a player gets from the housing menu: whether (x,y) is in a valid house, and if not, why. One implementation, the body's.</summary>
 		public static bool HousingValid(int x, int y) { try { return Body.HousingAction.Query(new Point(x, y)).Ok; } catch (Exception) { return false; } }

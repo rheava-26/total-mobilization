@@ -173,6 +173,8 @@ namespace Levy.Common.Movement
 		private static void Place(SoldierNPC body, Vector2 bottom)
 		{
 			NPC npc = body.NPC;
+			// an agent body (Common/Agents/Body) goes where its agent sends it and nowhere else: the follower's catch-up, wedge-rescue and go-home hops are refused for it (inert with agent mode off)
+			if (body.Record != null && body.Record.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) { global::Levy.Common.Agents.Body.AgentBodySystem.DeclinedHops++; return; }
 			bottom = RosterSystem.SafeSpawnPosition(bottom); // never arrive inside a boss's reach
 			npc.position = new Vector2(bottom.X - npc.width / 2f, bottom.Y - npc.height);
 			npc.oldPosition = npc.position;

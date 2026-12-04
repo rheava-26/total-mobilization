@@ -69,18 +69,25 @@ namespace Levy.Common.Agents.Scripts
 			var lr = body.LastResult;
 			if (_awaiting != null)
 			{
-				if (lr != null && !lr.Ok) { Note = _awaiting + " failed: " + lr.Reason; Refusals++; Plan.Clear(); if (_awaitKey != 0) Bad.Add(_awaitKey); }
+				if (lr != null && !lr.Ok) { Note = _awaiting + " failed: " + lr.Reason; Refusals++; Refused(_awaiting + ": " + lr.Reason); Plan.Clear(); if (_awaitKey != 0) Bad.Add(_awaitKey); }
 				_awaiting = null; _awaitKey = 0;
 			}
 			if (Plan.Count == 0) return false;
 			var (what, act) = Plan.Dequeue();
+			var before = body.LastResult;
 			AgentActionResult r; try { r = act(body); } catch (Exception e) { r = AgentActionResult.Fail(e.Message); }
 			Actions++;
-			if (r == null || !r.Ok) { ActionsFailed++; Refusals++; Note = what + " refused: " + (r?.Reason ?? "null"); Plan.Clear(); if (_planKey != 0) Bad.Add(_planKey); return false; }
+			// a step that needed no body action ("already in reach") leaves the body's last result as it was: that result is the PREVIOUS action's, not this step's
+			if (r != null && r.Ok && ReferenceEquals(body.LastResult, before) && !body.IsBusy) { Note = what; Steps++; return true; }
+			if (r == null || !r.Ok) { ActionsFailed++; Refusals++; Note = what + " refused: " + (r?.Reason ?? "null"); Refused(what + ": " + (r?.Reason ?? "null")); Plan.Clear(); if (_planKey != 0) Bad.Add(_planKey); return false; }
 			Note = what; _awaiting = what; _awaitKey = _planKey; Steps++;
 			return true;
 		}
 		private string _awaiting; private long _awaitKey; protected long _planKey;
+		/// <summary>The distinct reasons the body gave for refusing or failing this script's actions (first few), so a script that ends with refusals can say why.</summary>
+		protected readonly List<string> RefusalLog = new();
+		protected void Refused(string why) { why = why.Length > 330 ? why.Substring(0, 330) : why; int k = why.IndexOf(": ") + 2; string tail = k > 1 ? why.Substring(k) : why; if (RefusalLog.Count < 4 && !RefusalLog.Any(x => x.EndsWith(tail))) RefusalLog.Add(why); }
+		protected string RefusalSummary() => RefusalLog.Count == 0 ? "" : "; refusals: " + string.Join(" | ", RefusalLog);
 
 		protected void Enqueue(string what, Func<IAgentBody, AgentActionResult> act) => Plan.Enqueue((what, act));
 
@@ -322,7 +329,7 @@ namespace Levy.Common.Agents.Scripts
 		{
 			base.Begin();
 			var place = Args["place"] ?? Args["to"];
-			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = new Point(Main.spawnTileX, Main.spawnTileY - 2); _label = "home"; Home = true; return; }
+			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = HomeTile(out _label); Home = true; return; }
 			if (place is JArray arr && arr.Count >= 2) { _target = new Point((int)arr[0], (int)arr[1]); _label = $"({_target.X},{_target.Y})"; return; }
 			string s = (string)place;
 			var parts = s.Split(',', ' ', StringSplitOptions.RemoveEmptyEntries);
@@ -334,6 +341,13 @@ namespace Levy.Common.Agents.Scripts
 			if (lm == null) throw new ArgumentException($"go_to: '{s}' is not a coordinate, home, an agent or anything this agent remembers");
 			_target = new Point(lm.X, lm.Y); _label = $"{lm.Name} at ({lm.X},{lm.Y})";
 		}
+		/// <summary>Home is where Recall and a mirror take the body: its bed spawn, else its barracks, else the world spawn.</summary>
+		private Point HomeTile(out string label)
+		{
+			if (A.Body is Body.AgentBody ab) { var v = Body.UseItemAction.HomeOf(ab, out string where); label = "home (" + where + ")"; return new Point((int)(v.X / 16), (int)(v.Y / 16) - 2); }
+			label = "home"; return new Point(Main.spawnTileX, Main.spawnTileY - 2);
+		}
+
 		public override string Step(IAgentBody body)
 		{
 			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;

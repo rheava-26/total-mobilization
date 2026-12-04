@@ -80,6 +80,12 @@ namespace Levy.Common.Soldiers
 		/// <summary>Small named integers a companion mod keeps per soldier (the Thorium compat's per-soldier Inspiration maximum). Saved with the record; not sent in the client snapshot. Empty for most soldiers.</summary>
 		public Dictionary<string, int> Ext = new();
 
+		// ---- agent body (Common/Agents/Body) ----
+		/// <summary>This levy is the body of an LLM agent: it carries a player inventory and takes body actions (mine, place, loot, craft, shop, use items). Only live while the master switch is on (<see cref="Agents.Body.AgentSwitch"/>). Saved; off for old saves.</summary>
+		public bool AgentMode;
+		/// <summary>The agent's player inventory (bag, coins, ammo, vanity, banks, bed spawn). Null for every ordinary levy. Saved with the record.</summary>
+		public Agents.Body.AgentInventory Agent;
+
 		// ---- runtime (never saved) ----
 		public int BodyIndex = -1;
 		public int RespawnTimer;
@@ -194,7 +200,7 @@ namespace Levy.Common.Soldiers
 
 		public TagCompound Save()
 		{
-			return new TagCompound
+			var tag = new TagCompound
 			{
 				["id"] = Id, ["name"] = Name, ["kind"] = (byte)Kind, ["grade"] = (byte)Grade, ["temp"] = (byte)Temperament, ["vet"] = Veteran,
 				["lc"] = LifeCrystals, ["lf"] = LifeFruit, ["mc"] = ManaCrystals, ["hp"] = CurrentHp, ["mana"] = Mana, ["kills"] = Kills, ["deaths"] = Deaths, ["bosses"] = BossFightsSurvived,
@@ -207,6 +213,9 @@ namespace Levy.Common.Soldiers
 				["ext"] = SaveExt(),
 				["cHair"] = HairColor, ["cSkin"] = SkinColor, ["cEye"] = EyeColor, ["cShirt"] = ShirtColor, ["cUnder"] = UnderShirtColor, ["cPants"] = PantsColor, ["cShoe"] = ShoeColor,
 			};
+			if (AgentMode) tag["agentMode"] = true;            // only agent records carry these keys: an ordinary record saves exactly as before
+			if (Agent != null) tag["agent"] = Agent.Save();
+			return tag;
 		}
 
 		private TagCompound SaveExt()
@@ -233,6 +242,8 @@ namespace Levy.Common.Soldiers
 			};
 			if (t.ContainsKey("cHair")) { r.HairColor = t.Get<Color>("cHair"); r.SkinColor = t.Get<Color>("cSkin"); r.EyeColor = t.Get<Color>("cEye"); r.ShirtColor = t.Get<Color>("cShirt"); r.UnderShirtColor = t.Get<Color>("cUnder"); r.PantsColor = t.Get<Color>("cPants"); r.ShoeColor = t.Get<Color>("cShoe"); }
 			if (t.ContainsKey("ext")) { foreach (var kv in t.GetCompound("ext")) if (kv.Value is int v) r.Ext[kv.Key] = v; }
+			if (t.ContainsKey("agentMode")) r.AgentMode = t.GetBool("agentMode");
+			if (t.ContainsKey("agent")) r.Agent = Agents.Body.AgentInventory.Load(t.GetCompound("agent"));
 			if (r.CurrentHp <= 0) r.CurrentHp = r.MaxHp;
 			r.CurrentHp = Math.Min(r.CurrentHp, r.MaxHp); // an older save may hold more than the hard ceiling allows
 			r.Mana = Math.Clamp(r.Mana, 0, r.MaxMana);

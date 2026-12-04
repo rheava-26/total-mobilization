@@ -977,6 +977,7 @@ namespace Levy.Common.Systems
 				var rec = Regulars[i];
 				if (!rec.Dead || rec.Reserve) continue; // a fallen soldier in reserve waits (timer frozen) until he is recalled
 				if (rec.RespawnTimer > 0) { rec.RespawnTimer -= ticks; if (rec.RespawnTimer > 0) continue; rec.RespawnTimer = 0; }
+				if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentBodySystem.TryRespawnAtBed(this, rec)) { changed = true; continue; } // an agent body with a bed spawn wakes at its bed
 				var home = HomeOf(rec);
 				if (home == null) { TryRebase(rec, null); home = HomeOf(rec); if (home == null) continue; }
 				if (home.Manpower <= 0) continue; // keep waiting; re-checked every deploy tick
@@ -1050,6 +1051,7 @@ namespace Levy.Common.Systems
 			var source = npc.GetSource_Death();
 			var box = npc.Hitbox;
 			if (hardcore || mediumcore) DropAllGear(rec, source, box); // softcore keeps the whole kit, ammo pouch included
+			if (rec.AgentMode) global::Levy.Common.Agents.Body.AgentBodySystem.OnBodyDied(body, hardcore || mediumcore); // an agent body drops its coins as a player does (Common/Agents/Body)
 
 			// ---- manpower ----
 			if (home != null) { home.Manpower = Math.Max(0, home.Manpower - 1); SyncBarracks(home); }

@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.Map;
+using Terraria.ModLoader;
+using Levy.Common.Movement;
+using Levy.Content.NPCs;
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>World questions the body actions ask: reach (vanilla's own range rule), where to stand to reach a tile, tile names, the best tool in the bag, the pick power a tile needs.</summary>
+	public static class AgentWorld
+	{
+		public const int W = SoldierNPC.BodyWidth, H = SoldierNPC.BodyHeight;
+
+		/// <summary>Vanilla's reach rule (Player.IsTargetTileInItemRange) for a body whose top-left is <paramref name="pos"/>.</summary>
+		public static bool InReach(Vector2 pos, int tx, int ty, int tileBoost = 0, int blockRange = 0)
+		{
+			int rx = Player.tileRangeX + tileBoost + blockRange, ry = Player.tileRangeY + tileBoost + blockRange;
+			return pos.X / 16f - rx <= tx && (pos.X + W) / 16f + rx - 1f >= tx && pos.Y / 16f - ry <= ty && (pos.Y + H) / 16f + ry - 2f >= ty;
+		}
+
+		public static Vector2 TopLeftFromBottom(Vector2 bottom) => new Vector2(bottom.X - W / 2f, bottom.Y - H);
+
+		/// <summary>
+		/// A standable spot from which the tile is in reach, nearest to the body first; false when none is within 8 tiles. <paramref name="notOn"/>: the stand must not cover the target itself (placing a block
+		/// over the body's own space is refused by vanilla).
+		/// </summary>
+		public static bool StandFor(Vector2 bodyBottom, int tx, int ty, int tileBoost, bool notOn, out Point stand)
+		{
+			stand = default;
+			float best = float.MaxValue; bool found = false;
+			for (int dx = -8; dx <= 8; dx++)
+				for (int dy = -8; dy <= 8; dy++)
+				{
+					int x = tx + dx, y = ty + dy;
+					if (!TileNav.InBounds(x, y) || !TileNav.IsStandable(x, y)) continue;
+					Vector2 b = TileNav.BottomCentre(x, y);
+					if (!InReach(TopLeftFromBottom(b), tx, ty, tileBoost)) continue;
+					if (notOn && CoversTile(TopLeftFromBottom(b), tx, ty)) continue;
+					float d = Vector2.DistanceSquared(b, bodyBottom);
+					if (d < best) { best = d; stand = new Point(x, y); found = true; }
+				}
+			return found;
+		}
+
+		public static bool CoversTile(Vector2 topLeft, int tx, int ty)
+		{
+			var r = new Rectangle((int)topLeft.X, (int)topLeft.Y, W, H);
+			return r.Intersects(new Rectangle(tx * 16, ty * 16, 16, 16));
+		}
+
+		public static string TileName(int x, int y)
+		{
+			if (!WorldGen.InWorld(x, y)) return "outside the world";
+			Tile t = Main.tile[x, y];
+			if (!t.HasTile) return t.WallType > 0 ? WallName(t.WallType) + " wall (no block)" : "air";
+			return TileName(t.TileType, x, y);
+		}
+
+		public static string TileName(int type, int x = -1, int y = -1)
+		{
+			try
+			{
+				if (x >= 0 && y >= 0)
+				{
+					int look = MapHelper.TileToLookup(type, Main.tile[x, y].TileFrameY / 18 % 2);
+					string n = Lang.GetMapObjectName(look);
+					if (!string.IsNullOrEmpty(n)) return n;
+				}
+			}
+			catch (Exception) { }
+			var mt = TileLoader.GetTile(type);
+			if (mt != null) return mt.Name;
+			return TileID.Search.TryGetName(type, out string s) ? s : "tile " + type;
+		}
+
+		public static string WallName(int type)
+		{
+			var mw = WallLoader.GetWall(type);
+			if (mw != null) return mw.Name;
+			return WallID.Search.TryGetName(type, out string s) ? s : "wall " + type;
+		}
+
+		public static string ItemName(int type) => type > 0 && type < ItemLoader.ItemCount ? Lang.GetItemNameValue(type) : "item " + type;
+
+		public enum ToolKind { Pick, Axe, Hammer }
+
+		/// <summary>The best tool of a kind in the bag (highest power; the faster one on a tie). -1 when none.</summary>
+		public static int BestTool(Item[] bag, ToolKind k)
+		{
+			int best = -1, bestPow = 0, bestTime = int.MaxValue;
+			for (int i = 0; i < AgentInventory.CursorSlot; i++)
+			{
+				Item it = bag[i]; if (it == null || it.IsAir) continue;
+				int pow = k == ToolKind.Pick ? it.pick : k == ToolKind.Axe ? it.axe : it.hammer;
+				if (pow <= 0) continue;
+				if (pow > bestPow || (pow == bestPow && it.useTime < bestTime)) { best = i; bestPow = pow; bestTime = it.useTime; }
+			}
+			return best;
+		}
+
+		public static int Power(Item it, ToolKind k) => k == ToolKind.Pick ? it.pick : k == ToolKind.Axe ? it.axe * 5 : it.hammer;
+
+		private static MethodInfo _pickDamage;
+
+		/// <summary>
+		/// The lowest pick power (in steps of 5, up to 250) at which vanilla's own GetPickaxeDamage (modded tiles' MinPick and PickPowerCheck included) does any damage to the tile, or -1 when no pickaxe can.
+		/// Asked of the body's dummy, read-only (the hit buffer entry it touches is the one the swing would use).
+		/// </summary>
+		public static int RequiredPickPower(Player d, int x, int y)
+		{
+			_pickDamage ??= typeof(Player).GetMethod("GetPickaxeDamage", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+			if (_pickDamage == null) return 0;
+			Tile t = Main.tile[x, y];
+			int buf = d.hitTile.HitObject(x, y, 1);
+			for (int p = 5; p <= 250; p += 5)
+			{
+				int dmg = (int)_pickDamage.Invoke(d, new object[] { x, y, p, buf, t });
+				if (dmg > 0) return p;
+			}
+			return -1;
+		}
+
+		/// <summary>Why a body cannot walk to <paramref name="goal"/> (a standing tile), from what the ground looks like; used when the route planner and the march gave up. Always names a way out.</summary>
+		public static string WhyNoPath(Vector2 bodyBottom, Point goal, int jumpTiles, bool wings)
+		{
+			Point me = TileNav.FeetTile(bodyBottom);
+			if (!TileNav.InBounds(goal.X, goal.Y)) return "the goal is outside the world";
+			Tile gt = Main.tile[goal.X, goal.Y];
+			if (TileNav.IsSolid(goal.X, goal.Y)) return $"the goal tile ({goal.X},{goal.Y}) is inside {TileName(goal.X, goal.Y)}; mine it (Mine) or pick the open tile above it";
+			if (TileNav.HasLava(goal.X, goal.Y) || TileNav.HasLava(goal.X, goal.Y + 1)) return $"blocked by lava at the goal ({goal.X},{goal.Y}); fill it, bridge it with platforms, or drink an Obsidian Skin potion";
+			// lava on the way (straight line, feet height)
+			int sx = Math.Sign(goal.X - me.X);
+			for (int x = me.X; sx != 0 && x != goal.X; x += sx)
+				for (int y = Math.Min(me.Y, goal.Y) - 1; y <= Math.Max(me.Y, goal.Y) + 2; y++)
+					if (TileNav.InBounds(x, y) && Main.tile[x, y].LiquidAmount > 0 && Main.tile[x, y].LiquidType == LiquidID.Lava) return $"blocked by lava at ({x},{y}) on the way; bridge it with platforms (Place) or go around";
+			// a floor under the goal?
+			int below = 0; while (below < 40 && TileNav.InBounds(goal.X, goal.Y + 1 + below) && !TileNav.IsFloor(goal.X, goal.Y + 1 + below)) below++;
+			if (below > 0) return $"no floor under the goal: the first ground is {below} tiles below ({goal.X},{goal.Y}); place a platform at ({goal.X},{goal.Y + 1}) or choose a tile on the ground";
+			int rise = me.Y - goal.Y;
+			if (rise > jumpTiles && !wings) return $"no path: the goal is {rise} tiles up and the body jumps {jumpTiles}; place platforms or blocks to climb up {rise - jumpTiles}+ tiles, hang a rope, or use a hook";
+			// a solid wall on the straight line at body height
+			for (int x = me.X + sx; sx != 0 && x != goal.X; x += sx)
+			{
+				int y = me.Y + (int)Math.Round((goal.Y - me.Y) * (double)(x - me.X) / (goal.X - me.X));
+				int solid = 0; for (int yy = y - 2; yy <= y; yy++) if (TileNav.InBounds(x, yy) && TileNav.IsSolid(x, yy)) solid++;
+				if (solid >= 2)
+				{
+					int h = 0; for (int yy = y; yy > y - 60 && TileNav.InBounds(x, yy) && TileNav.IsSolid(x, yy); yy--) h++;
+					return $"no path: a wall of {TileName(x, y - 1)} at ({x},{y - 1}) is {h} tiles high and the body jumps {jumpTiles}; mine through it (Mine, or GoTo with dig), or build up";
+				}
+				// a gap with no floor for 3+ tiles on the way
+				int gapStart = x, gap = 0;
+				while (gap < 60 && TileNav.InBounds(gapStart + gap * sx, y + 1) && !TileNav.IsFloor(gapStart + gap * sx, y + 1) && !TileNav.IsFloor(gapStart + gap * sx, y + 2) && !TileNav.IsFloor(gapStart + gap * sx, y + 3)) gap++;
+				if (gap >= 6) return $"no path: a gap {gap} tiles wide starts at ({gapStart},{y + 1}); place platforms across it (BridgeTo) or go around";
+			}
+			int drop = goal.Y - me.Y;
+			if (drop > 25) return $"the goal is {drop} tiles down; a fall that far hurts: dig down in steps, hang a rope, or place platforms";
+			return $"the route planner found no way from ({me.X},{me.Y}) to ({goal.X},{goal.Y}) with this body's jump ({jumpTiles} tiles){(wings ? " and wings" : "")}; try a nearer goal, dig (DigTo), or bridge (BridgeTo)";
+		}
+	}
+}

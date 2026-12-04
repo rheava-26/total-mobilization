@@ -1,0 +1,94 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Levy.Common;
+using Levy.Common.Agents.Body;
+using Levy.Common.Movement;
+using Levy.Common.Observe;
+
+namespace Levy.Content.NPCs
+{
+	/// <summary>
+	/// AGENT BODY, soldier side: the two seams the body actions (Common/Agents/Body) use on a levy. Both are inert unless agent mode is on for this levy (<see cref="AgentSwitch.On"/>).
+	/// <list type="bullet">
+	/// <item><see cref="Agent_Think"/> runs at the top of ThinkOrder (after the fight checks, so the combat AI still engages what comes at the body): while an action wants the body somewhere, it marches it there
+	/// through the same route planner and goal API as the map order (step-up, doors, wings, hooks, lava refusal all apply); while an action wants it still (swinging a pickaxe, placing), it holds it.</item>
+	/// <item><see cref="Agent_Hold"/> replaces one tick of Movement_Update while an action moves the body by hand (a rope climb).</item>
+	/// </list>
+	/// </summary>
+	public partial class SoldierNPC
+	{
+		private long _agentGoalKey = long.MinValue;
+
+		/// <summary>The agent controller of this body, or null when it is not an agent body.</summary>
+		internal AgentBody AgentCtl => Record != null && Record.AgentMode && AgentSwitch.Master ? AgentBodySystem.Controller(Record.Id) : null;
+
+		/// <summary>Brain hook (top of ThinkOrder). True when the agent action set the goal this think (the brain stops here).</summary>
+		internal bool Agent_Think(int now)
+		{
+			var ctl = AgentCtl;
+			if (ctl == null) return false;
+			if (ctl.WantGoal(out Vector2 goal))
+			{
+				long key = ((long)(int)goal.X << 32) ^ (uint)(int)goal.Y;
+				if (key != _agentGoalKey) { _agentGoalKey = key; RouteReset(); }
+				HoldPosition = false;
+				SetState(SoldierState.Follow);
+				if (RouteLeg(now, goal, out Vector2 leg)) { SetGoal(leg); return true; }
+				SetGoal(MapOrder.LegGoal(NPC.Center, NPC.Bottom, goal));
+				return true;
+			}
+			if (_agentGoalKey != long.MinValue) { _agentGoalKey = long.MinValue; RouteReset(); }
+			if (ctl.WantStill)
+			{
+				ClearGoal(); SetState(SoldierState.Idle);
+				HoldPosition = true; Record.HoldPos = NPC.Center;
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>Movement seam: true while an action moves the body itself this tick (Movement_Update is skipped).</summary>
+		private bool Agent_Hold()
+		{
+			var ctl = AgentCtl;
+			return ctl != null && ctl.KinematicTick(this);
+		}
+
+		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
+		internal void AgentSettle()
+		{
+			if (Record == null) return;
+			if (Record.Order == SoldierOrder.Hold) { HoldPosition = true; Record.HoldPos = NPC.Center; }
+			ClearGoal(); _agentGoalKey = long.MinValue; RouteReset();
+		}
+
+		/// <summary>Planner state for a failure reason: whether the route search for the current goal failed or ran out.</summary>
+		internal bool AgentRouteFailed => (_rt != null && _rt.State == Route.S.Failed) || RouteExhausted || RouteEndedShort;
+		internal bool AgentRouteSearching => _rt != null && _rt.State == Route.S.Pending;
+		internal MovementAbilities AgentAbilities => Abilities;
+
+		/// <summary>Drinks a potion from the agent's own bag the way the body drinks one from the Armory: heal (with sickness), mana, and the buff on the body, where the stat pass reads it.</summary>
+		internal string AgentDrink(Item potion)
+		{
+			if (potion.healLife > 0 && PotionSickness > 0 && potion.potion) return "potion sickness: " + (PotionSickness / 60 + 1) + " s left before another healing potion";
+			if (potion.healLife > 0) DrinkHeal(potion);
+			if (potion.healMana > 0 && Record != null) Record.Mana = Math.Min(Record.MaxMana, Record.Mana + potion.healMana);
+			if (potion.buffType > 0) { NPC.AddBuff(potion.buffType, Math.Max(1, potion.buffTime)); StatsDirty = true; }
+			if (potion.potion || potion.healLife > 0) PotionSickness = PotionDelayFor(potion);
+			if (Record != null) Record.CurrentHp = NPC.life;
+			return null;
+		}
+
+		/// <summary>Moves the body (and its dummy) to a world point, feet first, as a teleport does.</summary>
+		internal void AgentTeleport(Vector2 bottom)
+		{
+			NPC.Bottom = bottom; NPC.velocity = Vector2.Zero; NPC.oldPosition = NPC.position;
+			RouteReset(); ClearGoal(); _agentGoalKey = long.MinValue;
+			if (Record != null && Record.Order == SoldierOrder.Hold) Record.HoldPos = NPC.Center;
+			NPC.netUpdate = true;
+			SyncDummyTransform();
+		}
+	}
+}

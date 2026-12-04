@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Levy.Common.Movement;
+using Levy.Content.NPCs;
+
+namespace Levy.Common.Agents.Body
+{
+	// =============================================================================================== DigTo
+	/// <summary>
+	/// Digs toward a tile: a passage as wide and tall as the body (two columns, three rows), a staircase when the goal is higher, a shaft when it is lower, one step at a time (mine what blocks the step,
+	/// then walk onto it). Stops at lava with a reason. Every swing is a real <see cref="MineAction"/>.
+	/// </summary>
+	internal sealed class DigToAction : AgentAction
+	{
+		private readonly Point _goal; private MineAction _mine; private Walker _walk; private readonly Queue<Point> _todo = new(); private int _steps, _mined;
+		public DigToAction(Point goal) { _goal = goal; }
+		public override string Name => "dig_to";
+		public override int MaxTicks => 60 * 600;
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (!TileNav.InBounds(_goal.X, _goal.Y)) return Fail("the goal is outside the world");
+			if (AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) < 0) return Fail("digging needs a pickaxe or drill in the bag");
+			return Plan(b);
+		}
+
+		private static bool Blocks(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Tile t = Main.tile[x, y]; return t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType]; }
+
+		private AgentActionResult Plan(AgentBody b)
+		{
+			var n = b.Npc.NPC;
+			Point f = TileNav.FeetTile(n.Bottom);
+			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
+			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined");
+			if (++_steps > 400) return Fail($"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal");
+			_todo.Clear();
+			Point next;
+			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
+			{
+				// straight down: a shaft the body's width
+				for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1)) _todo.Enqueue(new Point(x, f.Y + 1));
+				next = new Point(f.X, f.Y + 1);
+			}
+			else
+			{
+				int dir = _goal.X > f.X ? 1 : _goal.X < f.X ? -1 : 1;
+				int cx = dir > 0 ? rx + 1 : lx - 1;
+				bool up = _goal.Y < f.Y - 1 || (_goal.Y < f.Y && Math.Abs(_goal.X - f.X) <= 2);
+				bool down = _goal.Y > f.Y + 1;
+				if (up)
+				{
+					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y - 3)) _todo.Enqueue(new Point(x, f.Y - 3)); // head room for the hop
+					for (int y = f.Y - 3; y <= f.Y - 1; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
+					next = new Point(cx, Blocks(cx, f.Y) || TileNav.IsFloor(cx, f.Y) ? f.Y - 1 : f.Y);
+				}
+				else if (down)
+				{
+					for (int y = f.Y - 2; y <= f.Y + 1; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
+					next = new Point(cx, f.Y + 1);
+				}
+				else
+				{
+					for (int y = f.Y - 2; y <= f.Y; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
+					next = new Point(cx, f.Y);
+				}
+			}
+			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
+			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
+			_walk = null; _mine = null;
+			// the step's stand: the next tile if it will be standable, else the nearest standable at it
+			_next = next;
+			return null;
+		}
+		private Point _next;
+
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			if (_mine != null)
+			{
+				_mine.Age++;
+				var r = _mine.Tick(b);
+				if (r == null) { Progress = "digging: " + _mine.Progress; return null; }
+				_mine = null;
+				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
+				_mined++;
+			}
+			while (_todo.Count > 0)
+			{
+				Point p = _todo.Dequeue();
+				if (!Blocks(p.X, p.Y)) continue;
+				_mine = new MineAction(p, false);
+				var r = _mine.Start(b);
+				if (r == null) return null;
+				_mine = null;
+				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
+				_mined++;
+			}
+			// walk onto the step (a short hop: the movement code steps up one tile and drops down a shaft by itself)
+			if (_walk == null)
+			{
+				Point st = _next;
+				if (!TileNav.IsStandable(st.X, st.Y)) { if (!TileNav.NearestStandable(st.X, st.Y, 2, out st)) st = _next; }
+				_walk = new Walker(st, 0, 1);
+			}
+			var w = _walk.Step(b);
+			Progress = $"dig step {_steps}, {_mined} blocks mined";
+			if (w == null && _walk.Ticks < 150) return null;
+			_walk = null; b.Goal = null;
+			return Plan(b);
+		}
+	}
+
+	// =============================================================================================== BridgeTo
+	/// <summary>Lays platforms (or the given placeable) along the floor row toward a tile, across a gap, walking onto each as it goes. Every placement is a real <see cref="PlaceAction"/>.</summary>
+	internal sealed class BridgeAction : AgentAction
+	{
+		private readonly Point _goal; private int _type; private int _row = -1, _dir, _laid; private PlaceAction _place; private Walker _walk;
+		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; }
+		public override string Name => "bridge_to";
+		public override int MaxTicks => 60 * 300;
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_type <= 0)
+			{
+				for (int i = 0; i < AgentInventory.CursorSlot; i++) { Item it = b.Bag[i]; if (!it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) { _type = it.type; break; } }
+				if (_type <= 0) return Fail("a bridge needs platforms (or name a block item) in the bag");
+			}
+			else if (b.Inv.Find(_type) < 0) return Fail("no " + AgentWorld.ItemName(_type) + " in the bag");
+			Point f = b.FeetTile;
+			_row = f.Y + 1; _dir = _goal.X >= f.X ? 1 : -1;
+			if (_goal.X == f.X) return Fail("the goal is straight above or below; a bridge runs sideways (use DigTo, ClimbRope or platforms by Place)");
+			return null;
+		}
+
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			if (_place != null)
+			{
+				_place.Age++;
+				var r = _place.Tick(b);
+				if (r == null) { Progress = "placing: " + _place.Progress; return null; }
+				_place = null;
+				if (!r.Ok) return Fail($"bridge stopped after {_laid} pieces: {r.Reason}");
+				_laid++;
+			}
+			if (_walk != null)
+			{
+				var r = _walk.Step(b);
+				if (r == null && _walk.Ticks < 240) return null;
+				_walk = null; b.Goal = null;
+				if (r != null && !r.Ok) return Fail($"bridge stopped after {_laid} pieces: can't walk on: {r.Reason}");
+			}
+			var n = b.Npc.NPC;
+			Point f = TileNav.FeetTile(n.Bottom);
+			if ((_dir > 0 && f.X >= _goal.X) || (_dir < 0 && f.X <= _goal.X)) return Ok($"bridged to ({_goal.X},{f.Y}) with {_laid} pieces of {AgentWorld.ItemName(_type)}");
+			// the first column ahead on the row with no floor
+			int gapX = int.MinValue;
+			for (int x = f.X + _dir; _dir > 0 ? x <= _goal.X : x >= _goal.X; x += _dir)
+			{
+				if (TileNav.IsSolid(x, _row - 1) || TileNav.IsSolid(x, _row - 2)) return Fail($"a block at ({x},{_row - 1}) stands in the bridge's way; mine it (DigTo) or bridge on another row");
+				if (!TileNav.IsFloor(x, _row)) { gapX = x; break; }
+			}
+			if (gapX == int.MinValue)
+			{
+				Point end = new Point(_goal.X, _row - 1);
+				if (!TileNav.IsStandable(end.X, end.Y)) return Ok($"bridged {_laid} pieces; the far end at ({end.X},{end.Y}) is not standable");
+				_walk = new Walker(end, 0, 0); return null;
+			}
+			// in reach from here? else walk to the last floor before the gap
+			if (AgentWorld.InReach(n.position, gapX, _row) && Math.Abs(gapX - f.X) <= 4)
+			{
+				if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} pieces; {Math.Abs(_goal.X - gapX) + 1} more needed");
+				_place = new PlaceAction(new Point(gapX, _row), _type);
+				var r = _place.Start(b);
+				if (r == null) return null;
+				_place = null;
+				if (!r.Ok) return Fail($"bridge stopped after {_laid} pieces: {r.Reason}");
+				_laid++;
+				return null;
+			}
+			_walk = new Walker(new Point(gapX - _dir, _row - 1), 0, 0);
+			Progress = $"{_laid} pieces laid";
+			return null;
+		}
+	}
+
+	// =============================================================================================== ClimbRope
+	/// <summary>Climbs a rope or chain at the body (up for negative tiles, down for positive), as a player holding up or down on it: the body is held on the rope's centre and moved at the player's climb speed.</summary>
+	internal sealed class ClimbRopeAction : AgentAction
+	{
+		private readonly int _tiles; private int _x, _targetY; private bool _on;
+		public ClimbRopeAction(int tiles) { _tiles = tiles; }
+		public override string Name => "climb_rope";
+		public override int MaxTicks => 60 * 60;
+		public const float Speed = 3f;
+
+		private static bool Rope(int x, int y) => TileNav.InBounds(x, y) && Main.tile[x, y].HasTile && Main.tileRope[Main.tile[x, y].TileType];
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_tiles == 0) return Fail("climb by a non-zero number of tiles (negative is up)");
+			var n = b.Npc.NPC;
+			int cx = (int)(n.Center.X / 16f), cy = (int)(n.Center.Y / 16f);
+			_x = -1;
+			foreach (int dx in new[] { 0, -1, 1 }) for (int dy = -1; dy <= 2 && _x < 0; dy++) if (Rope(cx + dx, cy + dy)) _x = cx + dx;
+			if (_x < 0) return Fail("no rope or chain at the body; stand at one (GoTo the rope's bottom)");
+			_targetY = (int)(n.Bottom.Y / 16f) + _tiles;
+			b.Kinematic = Step;
+			return null;
+		}
+
+		private bool Step(SoldierNPC s)
+		{
+			if (!_on) { _on = true; s.NPC.noGravity = true; }
+			var n = s.NPC;
+			int dir = Math.Sign(_tiles);
+			n.velocity = new Vector2(0f, dir * Speed);
+			n.position.X = _x * 16 + 8 - n.width / 2f;
+			return true;
+		}
+
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			var n = b.Npc.NPC;
+			int feet = (int)((n.Bottom.Y - 1) / 16f);
+			int dir = Math.Sign(_tiles);
+			Progress = $"on the rope at y={feet}, going to {_targetY}";
+			if ((dir < 0 && feet <= _targetY) || (dir > 0 && feet >= _targetY)) return Ok($"climbed to ({_x},{feet})");
+			int lead = dir < 0 ? (int)(n.position.Y / 16f) - 0 : (int)(n.Bottom.Y / 16f);
+			if (!Rope(_x, lead) && !Rope(_x, lead + (dir < 0 ? 1 : -1))) return Ok($"reached the {(dir < 0 ? "top" : "bottom")} of the rope at ({_x},{feet})");
+			if (TileNav.IsSolid(_x, dir < 0 ? (int)((n.position.Y - 2) / 16f) : (int)((n.Bottom.Y + 2) / 16f))) return Ok($"a block stops the climb at ({_x},{feet})");
+			return null;
+		}
+
+		public override void Cleanup(AgentBody b) { var n = b.Npc; if (n != null) { n.NPC.noGravity = false; n.NPC.velocity.Y = 0f; } }
+	}
+}

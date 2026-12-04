@@ -222,6 +222,19 @@ namespace Levy.Common.Testing
 					bool onBody = su.Dummy.InModBiome(crag), onSurface = sa.Dummy.InModBiome(crag), onNormal = sn.Dummy.InModBiome(crag), onCmd = Main.player[0].InModBiome(crag);
 					Obs($"Brimstone Crags around the Underworld body: body InModBiome={onBody}, surface body {onSurface}, normal levy {onNormal}, commander {onCmd}");
 					Check("G4: the body is in the Brimstone Crags from its own tiles (>500 slag tiles at Underworld height); the commander, a normal levy and the surface body are not", onBody && !onSurface && !onNormal && !onCmd);
+					// JOIN (paritybody x parityworld): Searing Lava off the body's OWN per-body Crag flag (BodyLava.ForceCrags stays -1): a body standing in Crag lava gets the buff, a body in lava on the surface does not
+					{
+						BodyLava.ForceCrags = -1; BodyLava.SearingApplied = 0;
+						ModContent.TryFind("CalamityMod/SearingLava", out ModBuff sl);
+						var ut = uAt.ToTileCoordinates();
+						for (int lx = ut.X - 2; lx <= ut.X + 2; lx++) for (int ly = ut.Y - 4; ly <= ut.Y + 1; ly++) { Main.tile[lx, ly].ClearEverything(); if (ly >= ut.Y - 3) { var lt = Main.tile[lx, ly]; lt.LiquidType = LiquidID.Lava; lt.LiquidAmount = 255; } }
+						
+						ParityBiomes.Scan(su, AgentParity.StateOf(su)); Step(90);
+						bool searU = sl != null && su.NPC.HasBuff(sl.Type);
+						bool flagU = BodyLava.SearingApplies(su), flagA = BodyLava.SearingApplies(sa);
+						Obs($"JOIN Searing Lava: body in Crag lava wet={su.NPC.lavaWet} flag={flagU} buff={searU} applied={BodyLava.SearingApplied}; surface body flag={flagA} buff={(sl != null && sa.NPC.HasBuff(sl.Type))}");
+						Check("JOIN: a body in Brimstone Crag lava (per-body biome, no forcing) gets Searing Lava; the surface body's flag is off and it has no buff", searU && flagU && !flagA && !(sl != null && sa.NPC.HasBuff(sl.Type)));
+					}
 					Clear(bx - 5, by, 40, 30);
 				}
 				else Inf("Brimstone Crags tile or biome type not found by name; the Crag zone is read the same way as every ModBiome (BiomeLoader port), but this run did not exercise it");
@@ -531,13 +544,33 @@ namespace Levy.Common.Testing
 			long s0 = ParityBiomes.Scans; double sm0 = ParityBiomes.ScanMs;
 			var res = new List<string> { $"0 bodies {m0:0.000} ms/tick" };
 			double prev = m0;
-			foreach (int target in new[] { 1, 4, 8 })
+			foreach (int target in new[] { 1, 4, 8, 10 })
 			{
-				while (list.Count < target) { var at = At(X0 + 40 + list.Count * 20, Y0 - 1); var r = MakeLevy("Pvt. Cost " + list.Count, at, true); Pin(r, () => at); list.Add(r); }
+				while (list.Count < target) { var at = At(list.Count < 8 ? X0 + 40 + list.Count * 20 : X0 + 15 + (list.Count - 8) * 12, Y0 - 1); var r = MakeLevy("Pvt. Cost " + list.Count, at, true); Pin(r, () => at); list.Add(r); }
+				if (target == 10)
+				{
+					// the combined row (paritybody x parityworld): ten bodies each carrying ten real buffs (BodyBuffs: the real UpdateBuffs on every dummy), biome scans and lends running together
+					int[] bf = { BuffID.Ironskin, BuffID.Regeneration, BuffID.Swiftness, BuffID.Endurance, BuffID.Wrath, BuffID.Rage, BuffID.Archery, BuffID.MagicPower, BuffID.Heartreach, BuffID.Lifeforce };
+					foreach (var r in list) { var sb = Body(r); if (sb != null) foreach (int bt in bf) sb.NPC.AddBuff(bt, 60 * 60 * 20); }
+					Obs($"combined row: {list.Count(r => Body(r) != null && BodyBuffs.Has(Body(r).NPC))} of {list.Count} bodies carry real buffs");
+				}
 				Step(60, false);
 				long sc = ParityBiomes.Scans; double scm = ParityBiomes.ScanMs; long sp = ParityLend.SpawnLends, ac = ParityLend.ActiveLends, tm = ParityLend.TimeLends; double lm = ParityLend.LendMs;
 				double m = Ms(400);
 				res.Add($"{target} bodies {m:0.000} ms/tick (scans/tick {(ParityBiomes.Scans - sc) / 400.0:0.000}, scan ms/tick {(ParityBiomes.ScanMs - scm) / 400.0:0.000}, lends/tick spawn {(ParityLend.SpawnLends - sp) / 400.0:0.00} active {(ParityLend.ActiveLends - ac) / 400.0:0.00} time {(ParityLend.TimeLends - tm) / 400.0:0.00}; lend ms/tick {(ParityLend.LendMs - lm) / 400.0:0.000}; per body {(ParityLend.LendMs - lm + ParityBiomes.ScanMs - scm) / 400.0 / target:0.0000})");
+			}
+			{
+				// the SPREAD row: the same ten buffed bodies, each 400+ tiles from the next (every body is its own spawn area: ten spawn passes, ten biome scans, no dedupe)
+				int span = (Main.maxTilesX - 600) / 10;
+				for (int i = 0; i < list.Count; i++)
+				{
+					int tx = 300 + i * span, ty = 100; while (ty < Main.worldSurface + 100 && !(Main.tile[tx, ty].HasTile && Main.tileSolid[Main.tile[tx, ty].TileType])) ty++;
+					var v = At(tx, ty - 3); Pin(list[i], () => v);
+				}
+				Step(90, false);
+				long sc = ParityBiomes.Scans; double scm = ParityBiomes.ScanMs; long sp = ParityLend.SpawnLends, ac = ParityLend.ActiveLends, tm = ParityLend.TimeLends; double lm = ParityLend.LendMs; long sb0 = ParityLend.SpawnBodies;
+				double m = Ms(400);
+				res.Add($"10 SPREAD bodies x 10 buffs {m:0.000} ms/tick (scans/tick {(ParityBiomes.Scans - sc) / 400.0:0.000}, scan ms/tick {(ParityBiomes.ScanMs - scm) / 400.0:0.000}, lends/tick spawn {(ParityLend.SpawnLends - sp) / 400.0:0.00} (bodies per spawn lend {(ParityLend.SpawnBodies - sb0) / Math.Max(1.0, ParityLend.SpawnLends - sp):0.0}) active {(ParityLend.ActiveLends - ac) / 400.0:0.00} time {(ParityLend.TimeLends - tm) / 400.0:0.00}; lend ms/tick {(ParityLend.LendMs - lm) / 400.0:0.000}); over the 0-body row {m - m0:0.000} ms/tick");
 			}
 			Obs($"cost phase bodies listed: {AgentParity.Bodies.Count}, commander dead={Main.player[0].dead}");
 			Obs("cost with agent mode on: " + string.Join(" | ", res));

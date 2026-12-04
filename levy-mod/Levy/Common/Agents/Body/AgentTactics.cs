@@ -72,11 +72,11 @@ namespace Levy.Common.Agents.Body
 		{
 			if (it == null || it.IsAir || it.shoot <= ProjectileID.None || !it.consumable || it.damage <= 0) return false;
 			Projectile p = ContentSamples.ProjectilesByType.TryGetValue(it.shoot, out var s) ? s : null;
-			return p != null && (p.aiStyle == ProjAIStyleID.Explosive || ProjectileID.Sets.Explosive[p.type]) && p.timeLeft > 20;
+			return p != null && (p.aiStyle == ProjAIStyleID.Explosive || ProjectileID.Sets.Explosive[p.type]);
 		}
 
 		/// <summary>Fuse length in ticks of the projectile an item throws.</summary>
-		public static int FuseTicks(Item it) => ContentSamples.ProjectilesByType.TryGetValue(it.shoot, out var s) ? s.timeLeft : 180;
+		public static int FuseTicks(Item it) => ContentSamples.ProjectilesByType.TryGetValue(it.shoot, out var s) ? Math.Min(180, s.timeLeft) : 180; // the sample's timeLeft is the 3600 every projectile starts with; the thrown ones blow after about 180 ticks (a Grenade measured 179)
 
 		/// <summary>One simulated flight from the muzzle: the position after <paramref name="ticks"/> ticks for a launch direction (angle, radians).</summary>
 		public static Vector2 Fly(Vector2 from, float angle, float speed, int ticks, int straight, float gravity = 0.2f)
@@ -114,7 +114,7 @@ namespace Levy.Common.Agents.Body
 			Leads++;
 			float tiles = bestErr / 16f;
 			Vector2 aim = from + new Vector2((float)Math.Cos(bestAng), (float)Math.Sin(bestAng)) * 160f;
-			note = $"fuse {fuse / 60f:0.0} s: aimed at ({(int)(want.X / 16)},{(int)(want.Y / 16)}), where the target will be, {tiles:0.0} tiles error (flight {bestT / 60f:0.0} s)";
+			note = tiles > 4f ? $"fuse {fuse / 60f:0.0} s: the target will be at ({(int)(want.X / 16)},{(int)(want.Y / 16)}) when it blows, out of a throw's reach: aimed to land as near as the throw gets ({tiles:0.0} tiles short)" : $"fuse {fuse / 60f:0.0} s: aimed at ({(int)(want.X / 16)},{(int)(want.Y / 16)}), where the target will be, {tiles:0.0} tiles error (flight {bestT / 60f:0.0} s)";
 			return aim;
 		}
 	}

@@ -68,6 +68,7 @@ namespace Levy.Common.Agents.Parity
 	{
 		/// <summary>Bodies this close (px, centre to centre) to a real player or to a body already lent for the spawn pass are left out of it: they share that player's spawn area.</summary>
 		public const float DedupePx = 2000f;
+		private const float NearActivePx = 5000f;
 		private const int FirstSlot = 253;
 		private struct Sv
 		{
@@ -79,6 +80,10 @@ namespace Levy.Common.Agents.Parity
 		private static readonly bool[] _lent = new bool[256];
 		/// <summary>Lab counters: lends by kind.</summary>
 		public static long SpawnLends, ActiveLends, TimeLends, OtherLends, SpawnBodies;
+		/// <summary>Lab: when set, the time spent in the lends themselves (setting dummies in and out of Main.player, not the vanilla call between) is added to <see cref="LendMs"/>.</summary>
+		public static bool Timing; public static double LendMs;
+		private static long Now() => Timing ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+		private static void Add(long t0) { if (Timing) LendMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
 
 		public static bool IsLentSlot(int i) => i >= 0 && i < 256 && _lent[i];
 		public static bool Lending => _n > 0;
@@ -102,7 +107,7 @@ namespace Levy.Common.Agents.Parity
 				ref Sv v = ref _sv[_n++];
 				v.S = s; v.Slot = slot; v.Prev = Main.player[slot]; v.Who = d.whoAmI; v.Full = full;
 				v.Inv = d.inventory; v.Dye = d.dye; v.MiscDye = d.miscDyes; v.B1 = d.bank.item; v.B2 = d.bank2.item; v.B3 = d.bank3.item; v.B4 = d.bank4.item; v.Sel = d.selectedItem; v.LifeMax = d.statLifeMax;
-				s.SyncDummyTransform();
+				if (full) s.SyncDummyTransform(); else { d.position = s.NPC.position; d.velocity = s.NPC.velocity; } // the per-NPC CheckActive lend only needs where the body is
 				d.whoAmI = slot; d.active = true; d.dead = false; d.ghost = false;
 				if (full) Fill(s, d);
 				SpawnFlags(s, d);
@@ -149,6 +154,18 @@ namespace Levy.Common.Agents.Parity
 		{
 			d.enemySpawns = s.NPC.HasBuff(BuffID.Battle);
 			d.calmed = s.NPC.HasBuff(BuffID.Calm);
+			// a mod's buff on the body (Calamity's Zerg, Chaos Candle...): the body's buffs live on its NPC, the dummy's stat pass drops the vanilla ones and never receives these, so run the mod buff's own Update on the dummy
+			// for this one call: it sets the mod's flag (Calamity().zerg), which the mod's EditSpawnRate reads. The dummy's next stat pass resets the flag.
+			var nb = s.NPC.buffType;
+			for (int i = 0; i < nb.Length; i++)
+			{
+				int t = nb[i];
+				if (t < BuffID.Count || s.NPC.buffTime[i] <= 0) continue;
+				ModBuff mb = BuffLoader.GetBuff(t);
+				if (mb == null) continue;
+				int idx = i;
+				try { mb.Update(d, ref idx); } catch (Exception) { }
+			}
 		}
 
 		private static void ResetCounts()
@@ -161,23 +178,27 @@ namespace Levy.Common.Agents.Parity
 		public static void SpawnNPC(On_NPC.orig_SpawnNPC orig)
 		{
 			if (!AgentMode.On || !AgentParity.Active || _n > 0) { orig(); return; }
-			int n = Begin(true, true); SpawnLends++; SpawnBodies += n;
+			long t0 = Now(); int n = Begin(true, true); Add(t0); SpawnLends++; SpawnBodies += n;
 			try { orig(); }
-			finally { End(); ResetCounts(); } // vanilla zeroes every player's counters right after the spawn pass; the dummies' are zeroed at the same point
+			finally { long t1 = Now(); End(); ResetCounts(); Add(t1); } // vanilla zeroes every player's counters right after the spawn pass; the dummies' are zeroed at the same point
 		}
 
 		public static void CheckActive(On_NPC.orig_CheckActive orig, NPC self)
 		{
 			if (!AgentMode.On || _n > 0 || !AgentParity.Active) { orig(self); return; }
-			Begin(false, false); ActiveLends++;
-			try { orig(self); } finally { End(); }
+			// vanilla's active range is under 3300 px: an NPC with no body within 5000 px is kept or despawned by the real players alone, so it is not worth a lend
+			bool near = false; var bs = AgentParity.Bodies; Vector2 c = self.Center;
+			for (int i = 0; i < bs.Count; i++) if (Vector2.DistanceSquared(bs[i].NPC.Center, c) < NearActivePx * NearActivePx) { near = true; break; }
+			if (!near) { orig(self); return; }
+			long t0 = Now(); Begin(false, false); Add(t0); ActiveLends++;
+			try { orig(self); } finally { long t1 = Now(); End(); Add(t1); }
 		}
 
 		public static void UpdateTime(On_Main.orig_UpdateTime orig)
 		{
 			if (!AgentMode.On || _n > 0 || !AgentParity.Active) { orig(); return; }
-			Begin(true, false); TimeLends++;
-			try { orig(); } finally { End(); }
+			long t0 = Now(); Begin(true, false); Add(t0); TimeLends++;
+			try { orig(); } finally { long t1 = Now(); End(); Add(t1); }
 		}
 
 		private static T Lent<T>(Func<T> f)

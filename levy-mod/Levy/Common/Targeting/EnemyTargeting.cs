@@ -425,7 +425,7 @@ namespace Levy.Common.Targeting
 		{
 			_why = "inactive";
 			if (!npc.active) return false;
-			if (npc.type == NPCID.WallofFlesh && Agents.Parity.AgentParity.Active) { _why = "wall mouth: parity (TargetClosest_WOF)"; return false; } // PARITY: see ParityWall
+			if (npc.type == NPCID.WallofFlesh && Agents.Parity.AgentParity.Active) { _why = "wall mouth: parity (TargetClosest_WOF)"; Agents.Parity.ParityWall.KeepMouth(npc); return false; } // PARITY: see ParityWall
 			_why = "boss-dash swap owns the slot";
 			if (BossRuleGlobalNPC.IsDashSwapping(npc)) return false; // the boss rule is aiming this boss's dash at its spite target through the same slot
 			LevyNpcData data = LevyNpcData.Of(npc);

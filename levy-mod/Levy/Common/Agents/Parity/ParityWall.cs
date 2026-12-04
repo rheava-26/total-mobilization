@@ -95,6 +95,17 @@ namespace Levy.Common.Agents.Parity
 			}
 		}
 
+		/// <summary>A plain NPC.TargetClosest on the wall (Calamity's WallOfFleshAI calls it when the wall has no velocity yet) picks the nearest real player and would leave the mouth reading the commander for the rest of that AI call:
+		/// while the mouth is locked on a Horrified body, hand the body's dummy back. Called from EnemyTargeting.CompeteCore for the wall.</summary>
+		public static void KeepMouth(NPC npc)
+		{
+			var data = LevyNpcData.Of(npc);
+			var b = EnemyTargeting.LiveTarget(data.SoldierTarget);
+			if (b == null || !(b is SoldierNPC s) || !AgentParity.IsAgent(s) || !AgentParity.StateOf(s).Gross) return;
+			npc.target = SoldierNPC.DummySlot;
+			EnemyTargeting.Swap(b, SoldierNPC.DummySlot);
+		}
+
 		// vanilla's quirky operator precedence: x difference is (player centre - npc.position.X + npc.width / 2)
 		private static float Dist(NPC n, float cx, float cy) => Math.Abs(cx - n.position.X + n.width / 2f) + Math.Abs(cy - n.position.Y + n.height / 2f);
 

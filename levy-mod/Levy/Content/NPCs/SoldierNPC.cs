@@ -442,7 +442,7 @@ namespace Levy.Content.NPCs
 			Dummy.gravDir = 1f; Dummy.active = true; Dummy.dead = false; Dummy.ghost = false;
 			Dummy.statLife = NPC.life; Dummy.statLifeMax2 = Math.Max(1, NPC.lifeMax);
 			Dummy.whoAmI = DummySlot;
-			global::Levy.Common.Targeting.BiomeMirror.Apply(Dummy, CommanderIndex, NPC.Center);
+			if (!global::Levy.Common.Agents.Parity.AgentParity.SyncDummy(this)) global::Levy.Common.Targeting.BiomeMirror.Apply(Dummy, CommanderIndex, NPC.Center); // an agent body has its own biome flags (Common/Agents/Parity); every normal levy mirrors the commander
 			SyncDummyMana();
 		}
 

@@ -162,6 +162,7 @@ namespace Levy.Common.Targeting
 			if (DraedonExempt && IsDraedon(npc)) return false;
 			if (HoldFire.Any && HoldFire.Holds(npc)) return false; // a choice is open on it: it keeps facing the player whose choice it is
 			int type = npc.type;
+			if (type == NPCID.WallofFlesh && Agents.Parity.ParityWall.MouthOnAgent(npc)) return true; // PARITY: the wall's mouth chose an agent body as it chooses a Horrified player (ParityWall)
 			if (type == NPCID.WallofFlesh && WofKinOn && !WofMouthSwaps && WallHasPlayerToWalkAt(npc)) return false; // the wall's walk stays on the real player; its eyes, Hungry and Leeches are what the army draws
 			// Lunar Pillars: boss-class, but they only spawn event attacks (AI 94 reads Main.player[target] directly, swap-safe), so they take the swap without the boss unlock.
 			if (_eventTowers.Contains(type)) return true;
@@ -184,7 +185,7 @@ namespace Levy.Common.Targeting
 			if (KinOn && npc.ModNPC != null)
 			{
 				var od = LevyNpcData.Of(npc);
-				if (od.BossOwner >= 0 && od.OwnerType >= 0 && BossDownedSystem.IsTypeDowned(od.OwnerType) && (Potions.SpectatorPlayer.AnyActive || ((_cfg ??= LevyConfig.Get) != null && _cfg.BossesTargetSoldiers)) && style != NPCAIStyleID.Flying) return !TargetReadScan.Reads(npc) || FlyerSlotUsable;
+				if (od.BossOwner >= 0 && od.OwnerType >= 0 && ((BossDownedSystem.IsTypeDowned(od.OwnerType) && (Potions.SpectatorPlayer.AnyActive || ((_cfg ??= LevyConfig.Get) != null && _cfg.BossesTargetSoldiers))) || Agents.Parity.ParityTargeting.BossOpen(npc)) && style != NPCAIStyleID.Flying) return !TargetReadScan.Reads(npc) || FlyerSlotUsable;
 			}
 			// Flying AI (Eater of Souls, hornets, meteor heads, probes, moths...) reads its target through GetTargetData(), which rejects slot 255, so it takes the flyer slot instead.
 			if (style == NPCAIStyleID.Flying) return FlyerSlotUsable;
@@ -304,7 +305,7 @@ namespace Levy.Common.Targeting
 		/// </summary>
 		private static bool BossAllowlisted(NPC npc)
 		{
-			if (!BossAggroUnlocked(npc)) return false;
+			if (!BossAggroUnlocked(npc) && !Agents.Parity.ParityTargeting.BossOpen(npc)) return false; // PARITY: an agent body is a player: no first-kill-is-solo rule for it (CompeteCore then offers an unbeaten boss only agent bodies)
 			// The commander (every real player) is dead or gone. The unlock above already says this boss type was beaten before: it keeps fighting the levies, but only while one stands within
 			// LostFightLeashTiles of it (a worm: of its head or its tail). With none that close the fight is over: the boss is not handed to the army, its own AI sees no live player, leaves and despawns as it does with no levies.
 			// An unbeaten boss never gets here (no unlock), so it always leaves. Drones and turrets never count (LevyWithin skips machines).
@@ -424,6 +425,7 @@ namespace Levy.Common.Targeting
 		{
 			_why = "inactive";
 			if (!npc.active) return false;
+			if (npc.type == NPCID.WallofFlesh && Agents.Parity.AgentParity.Active) { _why = "wall mouth: parity (TargetClosest_WOF)"; return false; } // PARITY: see ParityWall
 			_why = "boss-dash swap owns the slot";
 			if (BossRuleGlobalNPC.IsDashSwapping(npc)) return false; // the boss rule is aiming this boss's dash at its spite target through the same slot
 			LevyNpcData data = LevyNpcData.Of(npc);
@@ -477,6 +479,7 @@ namespace Levy.Common.Targeting
 			NPC leashTail = lost ? WormTail(LevyUtil.RootNpc(npc)) : null; // a worm: a levy within the leash of its tail counts too
 			Vector2 tailAt = leashTail != null ? leashTail.Center : default;
 			int n = 0, nearSoldiers = 0, nearest = -1; float dMin = float.PositiveInfinity;
+			bool agentsOnly = Agents.Parity.ParityTargeting.AgentsOnly(npc); // PARITY: a boss the levies may not draw yet (first kill is solo) is offered only agent bodies
 			for (int pass = 0; pass < 2; pass++)
 			{
 				if (pass == 1 && (!tiered || n > 0 || vanillaIsPlayer || lost || IsBossBodyOrPart(npc))) break;
@@ -484,6 +487,7 @@ namespace Levy.Common.Targeting
 			{
 				ITargetBody body = Bodies[i];
 				if (!body.IsAlive) continue;
+				if (agentsOnly && !Agents.Parity.AgentParity.IsAgent(body)) continue;
 				if (tiered && IsMachineBody(body.NPC) != (pass == 1)) continue;
 				if (lost && Vector2.DistanceSquared(body.NPC.Center, leashAt) > leash2 && (leashTail == null || Vector2.DistanceSquared(body.NPC.Center, tailAt) > leash2)) continue;
 				float real = Metric(npc, center, body.NPC.Center, manhattan);
@@ -625,6 +629,7 @@ namespace Levy.Common.Targeting
 		internal static void Retarget(NPC npc)
 		{
 			int type = npc.type;
+			if (type == NPCID.WallofFlesh && Agents.Parity.AgentParity.Active) return; // PARITY: with agent bodies about, the wall's mouth chooses only through its own TargetClosest_WOF (Horrified players and bodies), on vanilla's cadence
 			if (type >= 0 && type < NPCID.Sets.BelongsToInvasionOldOnesArmy.Length && NPCID.Sets.BelongsToInvasionOldOnesArmy[type])
 				NPCUtils.TargetClosestOldOnesInvasion(npc, faceTarget: false);
 			else if (type == NPCID.Bee || type == NPCID.BeeSmall)
@@ -824,6 +829,7 @@ namespace Levy.Common.Targeting
 				if (p == null || !p.active) continue;
 				if (p.dead || p.ghost) { if (p.TryGetModPlayer(out Potions.SpectatorPlayer sp) && sp.Hidden) return true; continue; }
 				if (i == FlyerSlot && IsAnyDummy(p)) continue;
+				if (Agents.Parity.ParityLend.IsLentSlot(i)) continue; // an agent body's dummy lent into a slot for a vanilla world check
 				return true;
 			}
 			return false;

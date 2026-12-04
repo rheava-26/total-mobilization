@@ -13,6 +13,9 @@ TC=08; BUILD=0
 while getopts "bt:" o; do case $o in b) BUILD=1;; t) TC=$OPTARG;; *) exit 64;; esac; done
 SAVE=$AL_LAB/save$TC; BASE=$([ "$TC" = 10 ] && echo "$TML10" || echo "$TML08")
 mkdir -p "$SAVE/Mods"
+# third-party tmods the build (weak references) and the Calamity boot need, copied (never linked) from the shared saves once
+if [ "$TC" = 10 ]; then SRC_MODS=$SAVE10/Mods; NEED="MagicStorage SerousCommonLib ThoriumMod CalamityMod CalamityModMusic"; else SRC_MODS=$SAVE08/Mods; NEED="MagicStorage SerousCommonLib ThoriumMod"; fi
+for m in $NEED; do [ -f "$SAVE/Mods/$m.tmod" ] || copy_fresh "$SRC_MODS/$m.tmod" "$SAVE/Mods/$m.tmod"; done
 if [ "$BUILD" = 1 ]; then bash "$SHIP/build_mod.sh" -t "$TC" -s "$SAVE" Levy | tail -3 || exit 1; fi
 [ -f "$SAVE/Mods/Levy.tmod" ] || { echo "no $SAVE/Mods/Levy.tmod (run with -b)"; exit 1; }
 RUN=$AL_LAB/run$TC; rm -rf "$RUN"; mkdir -p "$RUN"

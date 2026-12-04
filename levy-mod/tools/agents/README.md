@@ -1,0 +1,46 @@
+# Agent link: Claude Code sessions driving Levy bodies
+
+Agent mode is OFF unless the dedicated server runs with `LEVY_AGENTMODE=1` or `<save>/Levy/AgentMode.json` says `"enabled": true`.
+Normal Levy is unchanged: every agent system checks the switch first.
+
+## Pieces
+- `Levy/Common/Agents/Link/` the server side: HTTP + JSON on 127.0.0.1, the world driver (self-stepping, pause, step), event bus and wake rules, the run recorder, admin controls, the lab scene.
+- `Levy/Common/Agents/Perception/` what an agent senses: a server-side light model, one shared scan for all agents, status, terrain hints, sound cues, the explored map, PNG renders.
+- `Levy/Common/Agents/Scripts/` goal scripts with stop conditions (explore, mine_until, gather, go_to, return_home, guard, build_room / build, farm, stance).
+- `levy_agent_mcp.py` the MCP (stdio) wrapper a Claude Code session loads. Standard library only.
+- `run_agent.sh` starts one agent session with the game tools and nothing else.
+- `runview.py` highlights and a replay page from a run folder.
+- `agentlink_lab.sh` + `agentlink_test.py` the [AgentLink] lab check.
+
+## Running a world for agents
+```
+LEVY_AGENTMODE=1 LEVY_AGENT_PORT=9330 LEVY_AGENT_RECORD=1 dotnet tModLoader.dll -server -world <world> ...
+```
+Options (environment or the same keys in AgentMode.json): `LEVY_AGENT_PORT`, `LEVY_AGENT_ADMIN_TOKEN` (`adminToken`),
+`LEVY_AGENT_PAUSE_ON` (`pauseOn`, comma list of event kinds that freeze the world until the agent answers, `*` = all),
+`LEVY_AGENT_PAUSE_TIMEOUT` (s, default 120), `LEVY_AGENT_SELFSTEP` (default 1), `LEVY_AGENT_RECORD`, `LEVY_AGENT_MAP_MIN`, `LEVY_AGENT_REPORT_MIN`,
+`LEVY_AGENT_SCAN_EVERY` (ticks, default 20), `LEVY_AGENT_DIR` (run folders).
+
+A vanilla dedicated server does not update a world with no client connected. In agent mode the mod steps the world itself
+(one Main.Update per server-loop pass, the same in-process step the world checks use) with a stand-in commander in slot 0 as the levies' owner.
+When a real player connects the server ticks on its own and pausing skips the world part of each tick instead.
+
+The server writes `<run folder>/tokens.json` (link URL, admin token, one token per agent). That file is the operator's; agents never see it.
+Agents are bound with the admin controls:
+```
+POST /admin/spawn_agent {"id": "a1", "name": "Pvt. Ada"}      -> a new levy at spawn bound to agent a1, its token
+POST /admin/add_agent   {"id": "a2", "levy_id": 17}           -> an existing levy
+POST /admin/pause | resume | step {"n": 60} | state | perf | map_snapshot {"scale": 2}
+```
+
+## Starting an agent session
+```
+tools/agents/run_agent.sh <run folder>/tokens.json a1
+```
+The session gets `--tools ""` (no built-in tools: no shell, no files), `--strict-mcp-config` with only the levy server, and starts in an empty folder.
+`WIKI=1` adds WebFetch and WebSearch (the wiki-allowed variant of a run).
+
+## The tools an agent has
+status, look (screen PNG, minimap, inventory, map), say, read_chat, set_tactics, run_script, cancel_script, script_status,
+wait_for_event (long poll), resume, housing_query, notes, body_actions, and one `body_*` tool per body action (generated from IAgentBody and any
+further IAgent* interface the body implements, so new body actions appear by themselves).

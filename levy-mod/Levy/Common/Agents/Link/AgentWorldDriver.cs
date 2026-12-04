@@ -28,6 +28,8 @@ namespace Levy.Common.Agents.Link
 	public sealed class AgentWorldDriver : ModSystem
 	{
 		public static bool Paused { get; private set; }
+		/// <summary>A world is loaded and the link may answer.</summary>
+		public static volatile bool WorldUp;
 		public static string PauseReason = "";
 		private static DateTime _pauseAt; private static bool _pauseTimed;
 		private static int _stepBudget;
@@ -38,7 +40,7 @@ namespace Levy.Common.Agents.Link
 		public static Vector2 CommanderAt;
 		private static int _savedMy;
 		/// <summary>Upkeep cost (ms) of the last world tick, and the rolling mean of the perception scan.</summary>
-		public static double LastUpkeepMs, ScanMsMean, ScanMsMax; public static int ScanCount;
+		public static double LastUpkeepMs, UpkeepMsMean, ScanMsMean, ScanMsMax, ScanMsPerTick; public static int ScanCount; public static long ScanTickN; private static long _upkeepN;
 		private static bool _wasDay; private static bool _wasBlood, _wasEclipse; private static int _wasInvasion;
 
 		/// <summary>Global chat log (every broadcast line), read by read_chat.</summary>
@@ -59,14 +61,16 @@ namespace Levy.Common.Agents.Link
 				On_ChatHelper.BroadcastChatMessageAs += SpyChatAs;
 				Terraria.On_Main.DoUpdateInWorld += HoldInWorld;
 			}
-			try { AgentHttpServer.Start(); } catch (Exception e) { Mod.Logger.Error("[AgentLink] HTTP server did not start: " + e); }
 			AgentRunRecorder.Begin();
+			WorldUp = true;
+			try { AgentHttpServer.Start(); } catch (Exception e) { Mod.Logger.Error("[AgentLink] HTTP server did not start: " + e); }
 			Mod.Logger.Info($"[AgentLink] agent mode ON: port {AgentMode.Port}, self-step {AgentMode.SelfStep}, pause-on [{string.Join(",", AgentMode.PauseOn)}], scan every {AgentMode.ScanEvery} ticks, record {AgentMode.Record}");
 		}
 
 		public override void OnWorldUnload()
 		{
 			if (!AgentMode.On) return;
+			WorldUp = false;
 			AgentRunRecorder.End();
 			AgentHttpServer.Stop();
 			MainThread.Clear();
@@ -115,7 +119,7 @@ namespace Levy.Common.Agents.Link
 		private static void LoopPass()
 		{
 			if (!AgentMode.On || !Main.dedServ) return;
-			LoopPasses++;
+			if (LoopPasses++ == 0) _lastCount = Main.GameUpdateCount;
 			try { MainThread.Drain(); } catch (Exception e) { Log("main-thread job threw " + e.Message); }
 			uint c = Main.GameUpdateCount;
 			bool natural = c != _lastCount;
@@ -132,6 +136,9 @@ namespace Levy.Common.Agents.Link
 			}
 			_lastCount = Main.GameUpdateCount;
 		}
+
+		/// <summary>Lab: one self-stepped world tick now, with agent upkeep, whatever the pause state.</summary>
+		public static void LabStep() => SelfStep();
 
 		private static void SelfStep()
 		{
@@ -184,19 +191,24 @@ namespace Levy.Common.Agents.Link
 			if (agents.Count > 0)
 			{
 				foreach (var a in agents) { try { AgentWatch.Detect(a); } catch (Exception e) { Log("detect " + a.Id + " threw " + e.Message); } }
-				if (Main.GameUpdateCount % (uint)AgentMode.ScanEvery == 0)
+				long s0 = Stopwatch.GetTimestamp();
+				List<Agent> scanned = null;
+				try { scanned = WorldScan.Tick(agents); } catch (Exception e) { Log("scan threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+				double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
+				ScanTickN++; ScanMsPerTick += (ms - ScanMsPerTick) / Math.Min(ScanTickN, 600);
+				if (ScanTickN > 120) ScanMsMax = Math.Max(ScanMsMax, ms); // the first two seconds carry one-time setup (JIT, tables)
+				if (scanned != null && scanned.Count > 0)
 				{
-					long s0 = Stopwatch.GetTimestamp();
-					try { WorldScan.Pass(agents); } catch (Exception e) { Log("scan threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
-					double ms = (Stopwatch.GetTimestamp() - s0) * 1000.0 / Stopwatch.Frequency;
-					ScanCount++; ScanMsMean += (ms - ScanMsMean) / Math.Min(ScanCount, 50); ScanMsMax = Math.Max(ScanMsMax, ms);
-					foreach (var a in agents) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
+					ScanCount++; ScanMsMean += (ms - ScanMsMean) / Math.Min(ScanCount, 50);
+					foreach (var a in scanned) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
 				}
+				foreach (var a in agents) { try { TacticsRunner.Tick(a); } catch (Exception e) { Log("tactics " + a.Id + " threw " + e.Message); } }
 				foreach (var a in agents) { try { ScriptEngine.Tick(a); } catch (Exception e) { Log("script " + a.Id + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); a.Script = null; } }
 			}
 			WorldEdges(agents);
 			try { AgentRunRecorder.Tick(agents); } catch (Exception e) { Log("recorder threw " + e.Message); }
 			LastUpkeepMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+			_upkeepN++; UpkeepMsMean += (LastUpkeepMs - UpkeepMsMean) / Math.Min(_upkeepN, 600);
 		}
 
 		private static void WorldEdges(List<Agent> agents)

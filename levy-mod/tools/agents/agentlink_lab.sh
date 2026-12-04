@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# [AgentLink] lab: boots a headless tModLoader server in agent mode on a copy of ShipWorld and runs the Python test client against the HTTP link.
+#   agentlink_lab.sh [-b] [-t 08|10]
+#     -b  build Levy first (into the lab's private save)
+# Ports: tML on $AL_TML_PORT (9230), the agent link on $AL_PORT (9330). Lab root $AL_LAB (/home/user/lab/agentlink).
+# Only processes this script starts are killed (tmlboot.sh owns the server's process group).
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SHIP="$HERE/../ship"
+. "$SHIP/env.sh"
+AL_LAB=${AL_LAB:-/home/user/lab/agentlink}; AL_TML_PORT=${AL_TML_PORT:-9230}; AL_PORT=${AL_PORT:-9330}
+TC=08; BUILD=0
+while getopts "bt:" o; do case $o in b) BUILD=1;; t) TC=$OPTARG;; *) exit 64;; esac; done
+SAVE=$AL_LAB/save$TC; BASE=$([ "$TC" = 10 ] && echo "$TML10" || echo "$TML08")
+mkdir -p "$SAVE/Mods"
+if [ "$BUILD" = 1 ]; then bash "$SHIP/build_mod.sh" -t "$TC" -s "$SAVE" Levy | tail -3 || exit 1; fi
+[ -f "$SAVE/Mods/Levy.tmod" ] || { echo "no $SAVE/Mods/Levy.tmod (run with -b)"; exit 1; }
+RUN=$AL_LAB/run$TC; rm -rf "$RUN"; mkdir -p "$RUN"
+[ -f "$AL_LAB/tml$TC/tModLoader.dll" ] || { mkdir -p "$AL_LAB/tml$TC"; cp -a "$BASE/." "$AL_LAB/tml$TC/"; }
+rm -rf "$AL_LAB/tml$TC/tModLoader-Logs"
+WORLD_SRC=${AL_WORLD:-/home/user/lab/shipworld/world/ShipWorld.wld}
+cp -f "$WORLD_SRC" "$RUN/ShipWorld.wld"
+MODS=Levy; [ "$TC" = 10 ] && MODS=${AL_MODS10:-CalamityModMusic,CalamityMod,Levy}
+ADMIN=lab-admin-$(date +%s%N | sha256sum | cut -c1-24)
+LOG=$AL_LAB/tml$TC/tModLoader-Logs/server.log
+ENVS="LEVY_AGENTMODE=1 LEVY_AGENTLINK_LAB=1 LEVY_AGENT_PORT=$AL_PORT LEVY_AGENT_ADMIN_TOKEN=$ADMIN LEVY_AGENT_DIR=$RUN/out LEVY_AGENT_REPORT_MIN=0.05 LEVY_AGENT_PAUSE_ON=hp_low LEVY_AGENT_PAUSE_TIMEOUT=60 LEVY_AGENT_RECORD=1 LEVY_AGENT_MAP_MIN=0.5"
+echo "== agentlink lab: tML $TC, mods $MODS, tML port $AL_TML_PORT, link port $AL_PORT =="
+bash "$SHIP/tmlboot.sh" -i "$AL_LAB/tml$TC" -s "$SAVE" -m "$MODS" -w "$RUN/ShipWorld.wld" -p "$AL_TML_PORT" -e "$ENVS" \
+    -x '\[AgentLink\] self-check pass=' -q 3 -t "${AL_TIMEOUT:-600}" > "$RUN/boot.out" 2>&1 &
+BOOT=$!
+# wait for the lab scene to be ready, then run the client
+for i in $(seq 1 400); do grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null && break; kill -0 $BOOT 2>/dev/null || break; sleep 1; done
+if grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null; then
+  python3 -I "$HERE/agentlink_test.py" --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
+else
+  echo "server never reported 'lab ready'"; tail -30 "$AL_LAB/tml$TC/boot.out"
+fi
+grep -q '\[AgentLink\] self-check pass=' "$LOG" 2>/dev/null || { echo "no summary line: stopping the server"; kill $BOOT 2>/dev/null; }
+wait $BOOT; echo "boot rc=$?"
+echo "---- [AgentLink] lines ----"
+grep -F '[AgentLink]' "$LOG" | sed -E 's/^\[[^]]*\] \[[^]]*\] //' | cut -c1-400
+echo "exceptions: $(grep -c -E -i "$EXC_RE" "$LOG")"; grep -E -i "$EXC_RE" "$LOG" | head -5 | cut -c1-300
+cp -f "$LOG" "$RUN/server.log" 2>/dev/null
+# bulky intermediates
+rm -f "$RUN/ShipWorld.wld" "$RUN/ShipWorld.wld.bak" "$RUN/ShipWorld.twld"

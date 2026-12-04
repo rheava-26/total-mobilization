@@ -18,21 +18,32 @@ namespace Levy.Common.Agents.Perception
 	public static class MapRender
 	{
 		private static bool _mapReady, _mapTried;
+		private static Color[] _colors; private static ushort[] _wallLookup; private static int _sky, _dirt, _rock, _hell, _liquid;
+		private static System.Reflection.MethodInfo _tileToLookup;
 
+		/// <summary>Terraria's map colour table, read from <see cref="MapHelper"/> (initialised here when the server never did). MapHelper.CreateMapTile needs the client's map, so the lookup is done directly.</summary>
 		private static bool EnsureMap()
 		{
 			if (_mapTried) return _mapReady;
 			_mapTried = true;
 			try
 			{
-				var fld = typeof(MapHelper).GetField("colorLookup", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-				var arr = fld?.GetValue(null) as Array;
-				if (arr == null || arr.Length == 0) { MapHelper.Initialize(); arr = fld?.GetValue(null) as Array; }
-				_mapReady = arr != null && arr.Length > 0;
+				const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+				var t = typeof(MapHelper);
+				Color[] Get() => t.GetField("colorLookup", F)?.GetValue(null) as Color[];
+				_colors = Get();
+				if (_colors == null || _colors.Length == 0) { MapHelper.Initialize(); _colors = Get(); }
+				_wallLookup = t.GetField("wallLookup", F)?.GetValue(null) as ushort[];
+				int I(string n) { var f = t.GetField(n, F); return f == null ? -1 : System.Convert.ToInt32(f.GetValue(null)); }
+				_sky = I("skyPosition"); _dirt = I("dirtPosition"); _rock = I("rockPosition"); _hell = I("hellPosition"); _liquid = I("liquidPosition");
+				_tileToLookup = t.GetMethod("TileToLookup", F, null, new[] { typeof(int), typeof(int) }, null);
+				_mapReady = _colors != null && _colors.Length > 0 && _tileToLookup != null;
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] map colours unavailable, using a fixed palette: " + e.Message); _mapReady = false; }
 			return _mapReady;
 		}
+
+		private static Color At(int i) => i >= 0 && i < _colors.Length ? _colors[i] : Color.Transparent;
 
 		/// <summary>The map colour of a tile at full light (sky / background for empty tiles).</summary>
 		public static Color TileColor(int x, int y)
@@ -42,9 +53,12 @@ namespace Levy.Common.Agents.Perception
 			{
 				try
 				{
-					MapTile m = MapHelper.CreateMapTile(x, y, 255);
-					Color c = MapHelper.GetMapTileXnaColor(ref m);
-					if (c.A > 0) return c;
+					Color c = Color.Transparent;
+					if (t.HasTile) c = At(System.Convert.ToInt32(_tileToLookup.Invoke(null, new object[] { (int)t.TileType, 0 })));
+					else if (t.LiquidAmount > 32 && _liquid >= 0) c = At(_liquid + t.LiquidType);
+					else if (t.WallType > 0 && _wallLookup != null && t.WallType < _wallLookup.Length) c = At(_wallLookup[t.WallType]);
+					else c = At(y < Main.worldSurface ? _sky : y < Main.rockLayer ? _dirt : y < Main.maxTilesY - 200 ? _rock : _hell);
+					if (c.A > 0 && (c.R | c.G | c.B) != 0) return c;
 				}
 				catch (Exception) { _mapReady = false; }
 			}

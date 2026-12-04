@@ -76,6 +76,8 @@ namespace Levy.Common.Agents.Link
 			Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = tool, ["args"] = args, ["result"] = r });
 		}
 
+		public static void Tactic(Agent a, string why, string item, AgentActionResult r) => Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = "tactic:" + why, ["args"] = new JObject { ["item"] = item }, ["result"] = r?.ToString() ?? "null" });
+
 		public static void Tick(List<Agent> agents)
 		{
 			if (!AgentMode.Record || _w == null) return;

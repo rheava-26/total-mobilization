@@ -55,48 +55,70 @@ namespace Levy.Common.Agents.Perception
 			return new Rectangle(cx - ScreenW / 2, cy - ScreenH / 2, ScreenW, ScreenH);
 		}
 
-		public static void Pass(List<Agent> agents)
+		private sealed class Cluster { public Rectangle Box; public readonly List<(Agent A, Vector2 P, Rectangle R)> Members = new(); }
+		private static List<Cluster> _plan = new(); private static List<Vector2> _carried = new(); private static Dictionary<Agent, bool> _carries = new();
+
+		/// <summary>Groups the agents' screens into clusters (overlapping screens share one light field) and notes who carries light.</summary>
+		private static void Plan(List<Agent> agents)
 		{
-			Passes++;
-			var withPos = new List<(Agent A, Vector2 P, Rectangle R)>();
-			foreach (var a in agents) { var p = a.Position; if (p.HasValue) withPos.Add((a, p.Value, ScreenOf(p.Value))); }
-			if (withPos.Count == 0) return;
-			// carried lights: every agent body that holds a torch lights its own surroundings (and its neighbours')
-			var carried = new List<Vector2>();
-			var carries = new Dictionary<Agent, bool>();
-			foreach (var w in withPos) { bool c = CarriesLight(w.A); carries[w.A] = c; if (c) carried.Add(w.P); }
-			// clusters of overlapping screens share one light field
-			var clusters = new List<(Rectangle Box, List<int> Members)>();
-			for (int i = 0; i < withPos.Count; i++)
+			_carried = new List<Vector2>(); _carries = new Dictionary<Agent, bool>();
+			var clusters = new List<Cluster>();
+			foreach (var a in agents)
 			{
-				Rectangle r = withPos[i].R; int hit = -1;
-				for (int k = 0; k < clusters.Count; k++) if (clusters[k].Box.Intersects(r)) { hit = k; break; }
-				if (hit < 0) clusters.Add((r, new List<int> { i }));
-				else { clusters[hit].Members.Add(i); clusters[hit] = (Rectangle.Union(clusters[hit].Box, r), clusters[hit].Members); }
+				var p = a.Position; if (!p.HasValue) continue;
+				var r = ScreenOf(p.Value);
+				bool c = CarriesLight(a); _carries[a] = c; if (c) _carried.Add(p.Value);
+				var hit = clusters.FirstOrDefault(k => k.Box.Intersects(r));
+				if (hit == null) { hit = new Cluster { Box = r }; clusters.Add(hit); } else hit.Box = Rectangle.Union(hit.Box, r);
+				hit.Members.Add((a, p.Value, r));
 			}
-			// merge clusters that grew into each other
 			for (bool merged = true; merged;)
 			{
 				merged = false;
-				for (int a = 0; a < clusters.Count && !merged; a++) for (int b = a + 1; b < clusters.Count && !merged; b++)
-						if (clusters[a].Box.Intersects(clusters[b].Box)) { clusters[a].Members.AddRange(clusters[b].Members); clusters[a] = (Rectangle.Union(clusters[a].Box, clusters[b].Box), clusters[a].Members); clusters.RemoveAt(b); merged = true; }
+				for (int i = 0; i < clusters.Count && !merged; i++) for (int j = i + 1; j < clusters.Count && !merged; j++)
+						if (clusters[i].Box.Intersects(clusters[j].Box)) { clusters[i].Box = Rectangle.Union(clusters[i].Box, clusters[j].Box); clusters[i].Members.AddRange(clusters[j].Members); clusters.RemoveAt(j); merged = true; }
 			}
-			LastClusters = clusters.Count;
-			var fieldOf = new LightField[withPos.Count];
-			foreach (var c in clusters)
+			LastClusters = clusters.Count; _plan = clusters;
+		}
+
+		private static void ScanCluster(Cluster c)
+		{
+			var f = LightModel.Compute(c.Box.X - LightPad, c.Box.Y - LightPad, c.Box.Width + 2 * LightPad, c.Box.Height + 2 * LightPad, _carried);
+			foreach (var (a, p, r) in c.Members)
 			{
-				var f = LightModel.Compute(c.Box.X - LightPad, c.Box.Y - LightPad, c.Box.Width + 2 * LightPad, c.Box.Height + 2 * LightPad, carried);
-				foreach (int m in c.Members) fieldOf[m] = f;
-			}
-			for (int i = 0; i < withPos.Count; i++)
-			{
-				var (a, p, r) = withPos[i];
-				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = fieldOf[i], Body = p, CarriesLight = carries[a], Spelunker = HasBuff(a, BuffID.Spelunker) };
+				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = f, Body = p, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = HasBuff(a, BuffID.Spelunker) };
 				ScanTiles(a, v);
 				a.View = v;
 			}
-			ScanBeings(withPos.Select(w => w.A).ToList());
-			ScanItems(withPos.Select(w => w.A).ToList());
+			var who = c.Members.Select(m => m.A).ToList();
+			ScanBeings(who); ScanItems(who);
+		}
+
+		/// <summary>Every agent's view at once (lab and setup).</summary>
+		public static void Pass(List<Agent> agents)
+		{
+			Passes++; Plan(agents);
+			foreach (var c in _plan) ScanCluster(c);
+		}
+
+		/// <summary>The scan spread over <see cref="AgentMode.ScanEvery"/> ticks: the clusters are planned on the first tick of a cycle and one share of them is scanned
+		/// each tick, so no single tick pays for every agent. Returns the agents whose view was refreshed now.</summary>
+		public static List<Agent> Tick(List<Agent> agents)
+		{
+			int every = Math.Max(1, AgentMode.ScanEvery), phase = (int)(Main.GameUpdateCount % (uint)every);
+			if (phase == 0) { Passes++; Plan(agents); }
+			var done = new List<Agent>();
+			for (int k = phase; k < _plan.Count; k += every)
+			{
+				var c = _plan[k];
+				c.Members.RemoveAll(m => !agents.Contains(m.A));
+				if (c.Members.Count == 0) continue;
+				// bodies move during the cycle: take the screen from where they stand now
+				for (int i = 0; i < c.Members.Count; i++) { var p = c.Members[i].A.Position; if (p.HasValue) { var r = ScreenOf(p.Value); c.Members[i] = (c.Members[i].A, p.Value, r); c.Box = Rectangle.Union(c.Box, r); } }
+				ScanCluster(c);
+				done.AddRange(c.Members.Select(m => m.A));
+			}
+			return done;
 		}
 
 		// ------------------------------------------------------------------------------------------------ tiles

@@ -47,11 +47,8 @@ namespace Levy.Common.Agents.Link
 			ModContent.GetInstance<global::Levy.Levy>().Logger.Info($"[AgentLink] listening on {Url} (admin token in {AgentRunRecorder.TokenFile})");
 		}
 
-		public static void Stop()
-		{
-			try { _cts?.Cancel(); _http?.Stop(); _http?.Close(); } catch (Exception) { }
-			_http = null; _cts = null;
-		}
+		/// <summary>Kept listening for the life of the process (closing a listener with a pending accept throws on a pool thread); without a world loaded every call answers "no world".</summary>
+		public static void Stop() { }
 
 		private static async Task Handle(HttpListenerContext ctx)
 		{
@@ -73,7 +70,8 @@ namespace Levy.Common.Agents.Link
 						string body = await sr.ReadToEndAsync();
 						if (!string.IsNullOrWhiteSpace(body)) args = JObject.Parse(body);
 					}
-					if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused };
+					if (!AgentMode.On || !AgentWorldDriver.WorldUp) { code = 503; reply = Err("no world loaded"); }
+					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused };
 					else if (path.StartsWith("admin/"))
 					{
 						if (token.Length == 0 || token != AgentMode.AdminToken) { code = 401; reply = Err("admin token required"); }

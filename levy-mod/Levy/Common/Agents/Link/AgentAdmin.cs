@@ -54,7 +54,7 @@ namespace Levy.Common.Agents.Link
 		public static JObject Perf() => new JObject
 		{
 			["agents"] = AgentRegistry.Snapshot().Count, ["scan_ms_mean"] = Math.Round(AgentWorldDriver.ScanMsMean, 3), ["scan_ms_max"] = Math.Round(AgentWorldDriver.ScanMsMax, 3), ["scans"] = AgentWorldDriver.ScanCount,
-			["scan_every_ticks"] = AgentMode.ScanEvery, ["scan_ms_per_tick"] = Math.Round(AgentWorldDriver.ScanMsMean / AgentMode.ScanEvery, 4), ["last_upkeep_ms"] = Math.Round(AgentWorldDriver.LastUpkeepMs, 3),
+			["scan_every_ticks"] = AgentMode.ScanEvery, ["scan_ms_per_tick"] = Math.Round(AgentWorldDriver.ScanMsPerTick, 4), ["last_upkeep_ms"] = Math.Round(AgentWorldDriver.LastUpkeepMs, 3),
 			["clusters"] = WorldScan.LastClusters, ["http_requests"] = AgentHttpServer.Requests, ["http_errors"] = AgentHttpServer.Errors,
 		};
 

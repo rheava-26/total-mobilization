@@ -175,6 +175,8 @@ Why this split:
 
 ### 3.2 Item progression by class and phase
 
+**All times in this plan are hours:minutes of game-run time (1:35 = one hour 35 minutes).**
+
 **P1 (0:00-1:00), no bosses.**
 - **Everyone, mobility:**
   - Cloud in a Bottle: 30 Cloud + 2 Feather + Bottle. Quota 330 Cloud + 25 Feather.

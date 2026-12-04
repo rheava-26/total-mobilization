@@ -1,0 +1,424 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Terraria.ID;
+using Levy.Common.Agents.Link;
+using Levy.Common.Agents.Perception;
+
+namespace Levy.Common.Agents.Scripts
+{
+	/// <summary>
+	/// Shared machinery of the built-in scripts: a plan of body actions run one at a time when the body is idle, looting what is on screen
+	/// (pots, chests, crystals, wanted ore), and player-like exploration: walk to the edge of what is lit along open ground and caves, never digging
+	/// straight down unless nothing is open, and never twice to the same place.
+	/// </summary>
+	public abstract class BodyScript : ScriptRun
+	{
+		protected readonly Queue<(string What, Func<IAgentBody, AgentActionResult> Act)> Plan = new();
+		protected readonly HashSet<long> Bad = new(), Visited = new(), Looted = new();
+		protected int Refusals, Pots, Chests, ChestItems, OreMined, Crystals, Steps;
+		protected string Mode = "cave"; protected int Dir = 0;
+		protected bool LootPots = true, LootChests = true, LootCrystals = true;
+		protected HashSet<string> OreWanted = new(StringComparer.OrdinalIgnoreCase); protected bool AllOre;
+		protected Point Origin;
+
+		protected static long Key(int x, int y) => ((long)x << 32) | (uint)y;
+
+		public override void Begin()
+		{
+			var p = A.Position ?? Vector2.Zero; Origin = new Point((int)(p.X / 16), (int)(p.Y / 16));
+			LootPots = (bool?)Args["loot_pots"] ?? true; LootChests = (bool?)Args["loot_chests"] ?? true; LootCrystals = (bool?)Args["loot_crystals"] ?? true;
+			if (Args["mine"] is JArray m) foreach (var x in m) { string s = (string)x; if (s == "all" || s == "*") AllOre = true; else OreWanted.Add(Normalize(s)); }
+			else if (Args["mine"]?.Type == JTokenType.String) { string s = (string)Args["mine"]; if (s == "all") AllOre = true; else OreWanted.Add(Normalize(s)); }
+		}
+
+		/// <summary>"copper" and "Copper Ore" both name the copper ore tile.</summary>
+		public static string Normalize(string s)
+		{
+			s = (s ?? "").Trim();
+			if (s.Length == 0) return s;
+			if (!s.EndsWith(" Ore", StringComparison.OrdinalIgnoreCase) && !s.EndsWith("stone", StringComparison.OrdinalIgnoreCase) && !s.Contains(' ') && s.ToLowerInvariant() is "copper" or "tin" or "iron" or "lead" or "silver" or "tungsten" or "gold" or "platinum" or "demonite" or "crimtane" or "meteorite" or "cobalt" or "palladium" or "mythril" or "orichalcum" or "adamantite" or "titanium" or "chlorophyte" or "luminite")
+				s = char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant() + " Ore";
+			return s;
+		}
+
+		protected bool Idle(IAgentBody body) => !body.IsBusy;
+
+		/// <summary>Runs the next planned action when the body is idle; true while a plan is in progress.</summary>
+		protected bool RunPlan(IAgentBody body)
+		{
+			if (body.IsBusy) return true;
+			if (_draining >= 0)
+			{
+				int ci = _draining; var c = ci < Main.maxChests ? Main.chest[ci] : null;
+				int slot = -1; if (c != null) for (int s = 0; s < c.item.Length; s++) if (!StatusBuilder.Empty(c.item[s])) { slot = s; break; }
+				if (slot >= 0 && ++_drainTries <= 45)
+				{
+					int n = c.item[slot].stack; string nm = c.item[slot].Name;
+					var tr = body.TakeFromChest(ci, slot, n);
+					if (tr.Ok) { ChestItems++; Progressed(); Note = $"took {nm} x{n} from chest #{ci}"; } else { Note = "take refused: " + tr.Reason; _drainTries += 10; }
+					return true;
+				}
+				_draining = -1; Chests++; Progressed();
+				try { body.CloseChest(); } catch (Exception) { }
+				return true;
+			}
+			var lr = body.LastResult;
+			if (_awaiting != null)
+			{
+				if (lr != null && !lr.Ok) { Note = _awaiting + " failed: " + lr.Reason; Refusals++; Plan.Clear(); if (_awaitKey != 0) Bad.Add(_awaitKey); }
+				_awaiting = null; _awaitKey = 0;
+			}
+			if (Plan.Count == 0) return false;
+			var (what, act) = Plan.Dequeue();
+			AgentActionResult r; try { r = act(body); } catch (Exception e) { r = AgentActionResult.Fail(e.Message); }
+			Actions++;
+			if (r == null || !r.Ok) { ActionsFailed++; Refusals++; Note = what + " refused: " + (r?.Reason ?? "null"); Plan.Clear(); if (_planKey != 0) Bad.Add(_planKey); return false; }
+			Note = what; _awaiting = what; _awaitKey = _planKey; Steps++;
+			return true;
+		}
+		private string _awaiting; private long _awaitKey; protected long _planKey;
+
+		protected void Enqueue(string what, Func<IAgentBody, AgentActionResult> act) => Plan.Enqueue((what, act));
+
+		/// <summary>Plans looting something on screen; true when a plan was made.</summary>
+		protected bool PlanLoot(IAgentBody body)
+		{
+			var v = A.View; if (v == null) return false;
+			foreach (var t in v.Things.OrderBy(t => t.Dist))
+			{
+				if (t.Dist > 40) break;
+				long k = Key(t.X, t.Y); if (Bad.Contains(k) || Looted.Contains(k)) continue;
+				var pt = new Point(t.X, t.Y);
+				if (t.Kind == "pot" && LootPots) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
+				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && LootCrystals) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
+				if (t.Kind == "chest" && LootChests && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
+				{
+					_planKey = k; Looted.Add(k); int ci = t.Chest;
+					Enqueue($"go to chest #{ci}", b => b.GoNear(pt, 3));
+					Enqueue($"open chest #{ci}", b => b.OpenChest(ci));
+					Enqueue($"empty chest #{ci}", b => { _draining = ci; _drainTries = 0; return AgentActionResult.Success("emptying"); });
+					return true;
+				}
+				if ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name)))
+				{
+					_planKey = k; Looted.Add(k);
+					Enqueue($"go to {t.Name} ({t.X},{t.Y})", b => b.GoNear(pt, 4));
+					Enqueue($"mine {t.Name} ({t.X},{t.Y})", b => { var r = b.Mine(pt); if (r.Ok) { OreMined++; Progressed(); } return r; });
+					// the rest of the vein: neighbours of the same type, nearest first
+					foreach (var n in Vein(t.X, t.Y, Main.tile[t.X, t.Y].TileType, 24).Skip(1))
+					{
+						var np = n; long nk = Key(np.X, np.Y); Looted.Add(nk);
+						Enqueue($"mine {t.Name} ({np.X},{np.Y})", b => { if (!Main.tile[np.X, np.Y].HasTile) return AgentActionResult.Success("already gone"); var r = b.Mine(np); if (r.Ok) { OreMined++; Progressed(); } return r; });
+					}
+					return true;
+				}
+			}
+			return false;
+		}
+
+		protected int _draining = -1, _drainTries;
+
+		/// <summary>Connected tiles of one type from (x,y), breadth first, at most <paramref name="max"/>.</summary>
+		protected static List<Point> Vein(int x, int y, int type, int max)
+		{
+			var outL = new List<Point>(); var q = new Queue<Point>(); var seen = new HashSet<long>();
+			q.Enqueue(new Point(x, y)); seen.Add(Key(x, y));
+			while (q.Count > 0 && outL.Count < max)
+			{
+				var p = q.Dequeue(); Tile t = Main.tile[p.X, p.Y];
+				if (!t.HasTile || t.TileType != type) continue;
+				outL.Add(p);
+				foreach (var d in new[] { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) })
+				{
+					int nx = p.X + d.X, ny = p.Y + d.Y; if (!Terrain.InWorld(nx, ny) || !seen.Add(Key(nx, ny))) continue; q.Enqueue(new Point(nx, ny));
+				}
+			}
+			return outL;
+		}
+
+		/// <summary>Plans one exploration move: to a standable, lit tile at the edge of what is seen, chosen by mode (W / E / surface / cave / down). Digs only when nothing open is left.</summary>
+		protected bool PlanExplore(IAgentBody body)
+		{
+			var v = A.View; if (v == null) return false;
+			var f = v.Light; int bx = (int)(v.Body.X / 16), by = (int)(v.Body.Y / 16);
+			Visited.Add(Key(bx / 8, by / 8));
+			if (Dir == 0) Dir = Mode == "W" ? -1 : Mode == "E" ? 1 : (bx < Main.maxTilesX / 2 ? 1 : -1);
+			Point best = Point.Zero; double bestS = double.MinValue;
+			for (int x = v.Rect.Left + 1; x < v.Rect.Right - 1; x += 2)
+				for (int y = v.Rect.Top + 2; y < v.Rect.Bottom - 2; y++)
+				{
+					if (!Terrain.InWorld(x, y) || !f.Lit(x, y)) continue;
+					if (!Standable(x, y)) continue;
+					int dx = x - bx, dy = y - by; double dist = Math.Sqrt(dx * dx + dy * dy);
+					if (dist < 6 || dist > 56) continue;
+					if (Bad.Contains(Key(x, y)) || Visited.Contains(Key(x / 8, y / 8))) continue;
+					// frontier: unlit or unexplored within 4 tiles
+					int unknown = 0;
+					for (int ox = -4; ox <= 4; ox += 2) for (int oy = -4; oy <= 4; oy += 2) if (!f.Lit(x + ox, y + oy)) unknown++;
+					if (unknown == 0 && !(Mode == "W" || Mode == "E" || Mode == "surface")) continue;
+					double s = unknown * 2;
+					switch (Mode)
+					{
+						case "W": case "E": s += Dir * dx * 1.5 - Math.Abs(dy) * 0.8; break;
+						case "surface": s += Dir * dx * 1.5 - Math.Abs(y - SurfaceAt(x)) * 2.0; break;
+						case "down": s += dy * 1.5 + Math.Abs(dx) * 0.2; break;
+						default: // cave: open caves first, sideways as much as down; above the surface it heads for cave mouths
+							s += Math.Abs(dx) * 0.8 + Math.Max(0, dy) * 0.9 + OpenAround(f, x, y) * 0.15;
+							if (by < Main.worldSurface) s += Dir * dx * 0.6;
+							break;
+					}
+					if (s > bestS) { bestS = s; best = new Point(x, y); }
+				}
+			if (bestS > double.MinValue)
+			{
+				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
+				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
+				return true;
+			}
+			// nothing open: W/E/surface keep walking that way; cave/down dig a staircase
+			if (Mode == "W" || Mode == "E" || Mode == "surface")
+			{
+				var t = new Point(Math.Clamp(bx + Dir * 30, 50, Main.maxTilesX - 50), SurfaceAt(bx + Dir * 30) - 2);
+				if (Bad.Contains(Key(t.X, t.Y))) { Dir = -Dir; return false; }
+				_planKey = Key(t.X, t.Y); Bad.Add(_planKey);
+				Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t));
+				return true;
+			}
+			int feet = by + 1;
+			for (int k = 0; k < 3; k++)
+			{
+				var p = new Point(bx + Dir, feet - 2 + k + 1);
+				if (Terrain.InWorld(p.X, p.Y) && Main.tile[p.X, p.Y].HasTile) Enqueue($"dig ({p.X},{p.Y})", b => b.Mine(p));
+			}
+			var step = new Point(bx + Dir, feet + 1);
+			Enqueue($"step down to ({step.X},{step.Y})", b => b.GoTo(step));
+			return true;
+		}
+
+		private static int OpenAround(LightField f, int x, int y)
+		{
+			int n = 0; for (int ox = -8; ox <= 8; ox += 2) for (int oy = -6; oy <= 6; oy += 2) { if (!Terrain.InWorld(x + ox, y + oy)) continue; if (f.Lit(x + ox, y + oy) && !Terrain.Solid(Main.tile[x + ox, y + oy])) n++; }
+			return n;
+		}
+
+		/// <summary>A body (3 tiles tall) can stand at (x,y): (x,y) is the tile above the feet, open for 3 tiles, with ground or a platform under it.</summary>
+		public static bool Standable(int x, int y)
+		{
+			if (!Terrain.InWorld(x, y + 1) || !Terrain.InWorld(x, y - 2)) return false;
+			for (int k = 0; k < 3; k++) { Tile t = Main.tile[x, y - k]; if (Terrain.Solid(t) || t.LiquidAmount > 200 && t.LiquidType == LiquidID.Lava) return false; }
+			Tile g = Main.tile[x, y + 1];
+			return g.HasTile && (Main.tileSolid[g.TileType] || Main.tileSolidTop[g.TileType]) && !g.IsActuated;
+		}
+
+		public static int SurfaceAt(int x)
+		{
+			x = Math.Clamp(x, 2, Main.maxTilesX - 3);
+			for (int y = 40; y < Main.maxTilesY - 2; y++) { Tile t = Main.tile[x, y]; if (Terrain.Solid(t) || (t.HasTile && Main.tileSolidTop[t.TileType])) return y - 1; if (t.LiquidAmount > 0) return y - 1; }
+			return (int)Main.worldSurface;
+		}
+
+		protected string LootSummary() => $"{Pots} pots, {Chests} chests ({ChestItems} stacks taken), {Crystals} crystals, {OreMined} ore tiles";
+	}
+
+	/// <summary>explore(direction: W|E|surface|cave|down, loot_pots, loot_chests, loot_crystals, mine: [ore names] | "all").</summary>
+	public sealed class ExploreScript : BodyScript
+	{
+		private int _moves;
+		public override void Begin()
+		{
+			base.Begin();
+			string d = ((string)Args["direction"] ?? (string)Args["mode"] ?? "cave").Trim();
+			Mode = d.ToUpperInvariant() switch { "W" or "WEST" or "LEFT" => "W", "E" or "EAST" or "RIGHT" => "E", "SURFACE" => "surface", "DOWN" => "down", _ => "cave" };
+		}
+		public override string Step(IAgentBody body)
+		{
+			if (RunPlan(body)) return null;
+			if (PlanLoot(body)) return null;
+			if (PlanExplore(body)) { _moves++; return null; }
+			return null;
+		}
+		public override string Progress()
+		{
+			var p = A.Position ?? Vector2.Zero;
+			return $"explored {A.Explored.Percent:0.00}% of the world, {_moves} moves, now {(int)(p.X / 16 - Origin.X):+0;-0} x, {(int)(p.Y / 16 - Origin.Y):+0;-0} y from the start; looted {LootSummary()}";
+		}
+	}
+
+	/// <summary>mine_until(item, count): mines the ore that drops <c>item</c> wherever it is seen, exploring caves to find more, until the bag holds <c>count</c>.</summary>
+	public sealed class MineUntilScript : BodyScript
+	{
+		private string _item; private int _goal, _start;
+		public override void Begin()
+		{
+			base.Begin();
+			_item = Normalize((string)Args["item"] ?? throw new ArgumentException("mine_until needs item"));
+			_goal = (int?)Args["count"] ?? 10; OreWanted.Clear(); OreWanted.Add(_item); AllOre = false;
+			LootPots = (bool?)Args["loot_pots"] ?? false; LootChests = (bool?)Args["loot_chests"] ?? false; LootCrystals = (bool?)Args["loot_crystals"] ?? true;
+			Mode = "cave"; _start = Count(A.Body, _item);
+		}
+		public override string Step(IAgentBody body)
+		{
+			int have = Count(body, _item);
+			if (have >= _goal) return $"have {have} {_item}";
+			if (RunPlan(body)) return null;
+			if (PlanLoot(body)) return null;
+			// remembered veins of this ore first, then explore
+			var mem = A.Explored.Landmarks.Values.Where(l => l.Kind == "ore" && string.Equals(l.Name, _item, StringComparison.OrdinalIgnoreCase) && !l.Gone && !Bad.Contains(Key(l.X, l.Y)))
+				.OrderBy(l => Vector2.Distance(new Vector2(l.X, l.Y), body.Position / 16f)).FirstOrDefault();
+			if (mem != null && Vector2.Distance(new Vector2(mem.X, mem.Y), body.Position / 16f) > 20)
+			{
+				var pt = new Point(mem.X, mem.Y); _planKey = Key(mem.X, mem.Y); Bad.Add(_planKey); mem.Gone = true;
+				Enqueue($"go to remembered {_item} at ({pt.X},{pt.Y})", b => b.GoNear(pt, 6)); return null;
+			}
+			PlanExplore(body);
+			return null;
+		}
+		public override string Progress() => $"{Count(A.Body, _item)}/{_goal} {_item} (+{Count(A.Body, _item) - _start} this run), {OreMined} ore tiles mined";
+	}
+
+	/// <summary>gather(what: wood|stars|herbs, count): fells trees, picks up fallen stars, cuts herbs; explores along the surface to find more.</summary>
+	public sealed class GatherScript : BodyScript
+	{
+		private string _what, _item; private int _goal;
+		public override void Begin()
+		{
+			base.Begin(); LootPots = LootChests = false; LootCrystals = false;
+			_what = ((string)Args["what"] ?? "wood").ToLowerInvariant(); _goal = (int?)Args["count"] ?? 50;
+			_item = _what switch { "wood" => "Wood", "stars" or "star" => "Fallen Star", _ => null };
+			Mode = (string)Args["direction"] is string d ? (d.ToUpperInvariant() == "W" ? "W" : "E") : "surface";
+		}
+		public override string Step(IAgentBody body)
+		{
+			int have = Have(body);
+			if (have >= _goal) return $"have {have} {_what}";
+			if (RunPlan(body)) return null;
+			var v = A.View; if (v == null) return null;
+			string kind = _what switch { "wood" => "tree", "stars" or "star" => "fallen_star", _ => "herb" };
+			var t = v.Things.Where(x => x.Kind == kind && !Bad.Contains(Key(x.X, x.Y)) && (kind != "herb" || x.Name.Contains("blooming") || (bool?)Args["any_herb"] == true)).OrderBy(x => x.Dist).FirstOrDefault();
+			if (t != null)
+			{
+				var pt = new Point(t.X, t.Y); _planKey = Key(t.X, t.Y); Bad.Add(_planKey);
+				if (kind == "fallen_star") Enqueue($"pick up Fallen Star at ({pt.X},{pt.Y})", b => b.GoTo(pt));
+				else { Enqueue($"go to {t.Name} ({pt.X},{pt.Y})", b => b.GoNear(pt, 3)); Enqueue($"{(kind == "tree" ? "chop" : "cut")} {t.Name} ({pt.X},{pt.Y})", b => { var r = b.Mine(pt); if (r.Ok) Progressed(); return r; }); }
+				return null;
+			}
+			PlanExplore(body);
+			return null;
+		}
+		private int Have(IAgentBody b)
+		{
+			if (_item != null) return Count(b, _item);
+			int n = 0; if (b?.Bag != null) foreach (var i in b.Bag) if (!StatusBuilder.Empty(i) && (i.type == ItemID.Daybloom || i.type == ItemID.Moonglow || i.type == ItemID.Blinkroot || i.type == ItemID.Deathweed || i.type == ItemID.Waterleaf || i.type == ItemID.Fireblossom || i.type == ItemID.Shiverthorn)) n += i.stack;
+			return n;
+		}
+		public override string Progress() => $"{Have(A.Body)}/{_goal} {_what}";
+	}
+
+	/// <summary>go_to(place): "x,y" or [x,y], "spawn"/"home", "bed", an agent id, or a remembered landmark kind ("chest", "altar", "life_crystal"...); return_home is go_to(home) and uses a Magic Mirror / Recall Potion if carried.</summary>
+	public sealed class GoToScript : BodyScript
+	{
+		public bool Home; private Point _target; private string _label; private bool _sent, _mirrored;
+		public override void Begin()
+		{
+			base.Begin();
+			var place = Args["place"] ?? Args["to"];
+			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = new Point(Main.spawnTileX, Main.spawnTileY - 2); _label = "home"; Home = true; return; }
+			if (place is JArray arr && arr.Count >= 2) { _target = new Point((int)arr[0], (int)arr[1]); _label = $"({_target.X},{_target.Y})"; return; }
+			string s = (string)place;
+			var parts = s.Split(',', ' ', StringSplitOptions.RemoveEmptyEntries);
+			if (parts.Length == 2 && int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y)) { _target = new Point(x, y); _label = $"({x},{y})"; return; }
+			var ag = AgentRegistry.ById(s); if (ag?.Position != null) { _target = (ag.Position.Value / 16f).ToPoint(); _label = "agent " + s; return; }
+			var p = A.Position ?? Vector2.Zero;
+			var lm = A.Explored.Landmarks.Values.Where(l => !l.Gone && (string.Equals(l.Kind, s, StringComparison.OrdinalIgnoreCase) || string.Equals(l.Name, s, StringComparison.OrdinalIgnoreCase)))
+				.OrderBy(l => Vector2.Distance(new Vector2(l.X, l.Y), p / 16f)).FirstOrDefault();
+			if (lm == null) throw new ArgumentException($"go_to: '{s}' is not a coordinate, home, an agent or anything this agent remembers");
+			_target = new Point(lm.X, lm.Y); _label = $"{lm.Name} at ({lm.X},{lm.Y})";
+		}
+		public override string Step(IAgentBody body)
+		{
+			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;
+			if (body.IsBusy) return null;
+			if (Home && !_mirrored)
+			{
+				_mirrored = true;
+				var bag = body.Bag;
+				for (int i = 0; bag != null && i < bag.Length; i++)
+					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
+					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
+			}
+			if (_sent && body.LastResult != null && !body.LastResult.Ok) { Refusals++; Note = "go_to refused: " + body.LastResult.Reason; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + body.LastResult.Reason); } }
+			_sent = Do("go to " + _label, () => body.GoTo(_target));
+			return null;
+		}
+		public override string Progress() { var p = A.Position ?? Vector2.Zero; return $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}"; }
+	}
+
+	/// <summary>guard(x, y, radius, time_s): holds an area; Levy's AI fights whatever comes. Ends after time_s (if given).</summary>
+	public sealed class GuardScript : BodyScript
+	{
+		private Point _at; private int _r; private double _secs; private int _kills0;
+		public override void Begin()
+		{
+			base.Begin();
+			var p = A.Position ?? Vector2.Zero;
+			_at = new Point((int?)Args["x"] ?? (int)(p.X / 16), (int?)Args["y"] ?? (int)(p.Y / 16)); _r = (int?)Args["radius"] ?? 10; _secs = (double?)Args["time_s"] ?? 0;
+			_kills0 = A.Record?.Kills ?? 0;
+		}
+		public override string Step(IAgentBody body)
+		{
+			Progressed(); // standing guard is the job
+			if (_secs > 0 && (Main.GameUpdateCount - Started) / 60.0 >= _secs) return $"guarded ({_at.X},{_at.Y}) for {_secs:0} s";
+			if (body.IsBusy) return null;
+			if (Vector2.Distance(body.Position / 16f, _at.ToVector2()) > _r) Do("return to post", () => body.GoTo(_at));
+			return null;
+		}
+		public override string Progress() => $"guarding ({_at.X},{_at.Y}) r{_r}, {(A.Record?.Kills ?? 0) - _kills0} kills";
+	}
+
+	/// <summary>stance(stance, retreat_hp, order...): sets tactics and finishes at once (see set_tactics).</summary>
+	public sealed class StanceScript : ScriptRun
+	{
+		public override string Step(IAgentBody body) { string r = AgentTools.ApplyTactics(A, Args); return r ?? "tactics set"; }
+		public override string Progress() => string.Join(", ", A.Tactics.Select(k => k.Key + "=" + k.Value));
+	}
+
+	/// <summary>farm(radius, seeds, time_s): harvests blooming herbs in the area and replants empty pots / planter boxes / grass with the seeds carried.</summary>
+	public sealed class FarmScript : BodyScript
+	{
+		private Point _at; private int _r, _harvested, _planted;
+		public override void Begin()
+		{
+			base.Begin(); LootPots = LootChests = LootCrystals = false;
+			var p = A.Position ?? Vector2.Zero; _at = new Point((int?)Args["x"] ?? (int)(p.X / 16), (int?)Args["y"] ?? (int)(p.Y / 16)); _r = (int?)Args["radius"] ?? 20;
+		}
+		private static readonly int[] Seeds = { ItemID.DaybloomSeeds, ItemID.MoonglowSeeds, ItemID.BlinkrootSeeds, ItemID.DeathweedSeeds, ItemID.WaterleafSeeds, ItemID.FireblossomSeeds, ItemID.ShiverthornSeeds };
+		public override string Step(IAgentBody body)
+		{
+			Progressed();
+			if (RunPlan(body)) return null;
+			for (int x = _at.X - _r; x <= _at.X + _r; x++)
+				for (int y = _at.Y - _r; y <= _at.Y + _r; y++)
+				{
+					if (!Terrain.InWorld(x, y) || Bad.Contains(Key(x, y))) continue;
+					Tile t = Main.tile[x, y];
+					if (t.HasTile && t.TileType == TileID.BloomingHerbs)
+					{ var pt = new Point(x, y); _planKey = Key(x, y); Bad.Add(_planKey); Enqueue("go to herb", b => b.GoNear(pt, 3)); Enqueue("harvest herb", b => { _harvested++; return b.Mine(pt); }); return null; }
+					if (!t.HasTile && Main.tile[x, y + 1].HasTile && (Main.tile[x, y + 1].TileType == TileID.ClayPot || Main.tile[x, y + 1].TileType == TileID.PlanterBox))
+					{
+						int seed = SeedSlot(body); if (seed < 0) continue;
+						var pt = new Point(x, y); int st = body.Bag[seed].type; _planKey = Key(x, y); Bad.Add(_planKey);
+						Enqueue("go to pot", b => b.GoNear(pt, 3)); Enqueue("plant", b => { _planted++; return b.Place(pt, st); }); return null;
+					}
+				}
+			if ((Main.GameUpdateCount - Started) % 1800 == 0) Bad.Clear(); // look again every 30 s
+			double secs = (double?)Args["time_s"] ?? 0; if (secs > 0 && (Main.GameUpdateCount - Started) / 60.0 >= secs) return $"farmed {secs:0} s";
+			return null;
+		}
+		private static int SeedSlot(IAgentBody b) { var bag = b.Bag; if (bag == null) return -1; for (int i = 0; i < bag.Length; i++) if (!StatusBuilder.Empty(bag[i]) && Seeds.Contains(bag[i].type)) return i; return -1; }
+		public override string Progress() => $"harvested {_harvested}, planted {_planted} around ({_at.X},{_at.Y})";
+	}
+}

@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Levy.Common.Agents.Perception;
+using Levy.Common.Testing;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>
+	/// Lab scene for the [AgentLink] check (tools/agents/agentlink_lab.sh). Only with LEVY_AGENTMODE=1 and LEVY_AGENTLINK_LAB=1. The Python test client
+	/// (tools/agents/agentlink_test.py) drives it over the real HTTP link; these admin commands build the scene and poke it:
+	///   lab_setup  a sealed cavern room deep underground: a lit copper vein beside a torch, a wooden chest with loot, a silver ore pocket sealed in stone
+	///              (on screen but dark), and N agent levies with stub bodies (the real bodies are the agentbody builder's);
+	///   lab_hurt   takes HP off an agent's levy (a hit);
+	///   lab_perf   times world ticks with the agents' upkeep and without.
+	/// The stub body moves in straight lines and mines in 10 ticks: enough to drive scripts, not a body.
+	/// </summary>
+	public sealed class AgentLinkLab : ModSystem
+	{
+		private static readonly bool LabEnv = Environment.GetEnvironmentVariable("LEVY_AGENTLINK_LAB") == "1";
+		public static bool On => LabEnv && AgentMode.On;
+		private static readonly Dictionary<int, StubBody> Stubs = new();
+		public static int Cx, FloorY; public static Point Copper, ChestAt, Silver; public static int ChestIndex = -1;
+		private static Func<int, IAgentBody> _prev;
+
+		public override void OnWorldLoad()
+		{
+			if (!On || !Main.dedServ) return;
+			Stubs.Clear();
+			_prev = AgentBodies.Resolver;
+			AgentBodies.Resolver = id => Stubs.TryGetValue(id, out var s) ? s : _prev?.Invoke(id);
+			AgentAdmin.Extra["lab_setup"] = Setup;
+			AgentAdmin.Extra["lab_hurt"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); int d = (int?)j["damage"] ?? 30; n.life = Math.Max(1, n.life - d); return new JObject { ["life"] = n.life, ["max"] = n.lifeMax }; };
+			AgentAdmin.Extra["lab_heal"] = j => { foreach (var a in AgentRegistry.Snapshot()) { var n = a.Npc; if (n != null) n.life = n.lifeMax; } return true; };
+			AgentAdmin.Extra["lab_perf"] = Perf;
+			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
+			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };
+			Mod.Logger.Info("[AgentLink] lab ready");
+		}
+
+		public override void OnWorldUnload() { if (On) AgentBodies.Resolver = _prev; }
+
+		public override void PostUpdateEverything()
+		{
+			if (!On) return;
+			foreach (var s in Stubs.Values) s.Tick();
+			// a quiet scene: the world's own spawns near the lab room are removed (the check's hits are its own)
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC n = Main.npc[i];
+				if (WorldStep.IsNaturalHostile(n) && Math.Abs(n.Center.X / 16 - Cx) < 160 && Math.Abs(n.Center.Y / 16 - FloorY) < 100) n.active = false;
+			}
+		}
+
+		private static void Solid(int x, int y, ushort type = TileID.Stone) { Tile t = Main.tile[x, y]; t.ClearEverything(); t.HasTile = true; t.TileType = type; t.BlockType = BlockType.Solid; }
+		private static void Air(int x, int y) { Tile t = Main.tile[x, y]; t.ClearEverything(); }
+
+		private static object Setup(JObject j)
+		{
+			int n = (int?)j["agents"] ?? 10;
+			Cx = Main.maxTilesX / 2 + 300; FloorY = (int)Main.rockLayer + 120;
+			// solid stone block 200 x 90, then a room 70 x 14 carved into it
+			for (int x = Cx - 100; x <= Cx + 100; x++) for (int y = FloorY - 60; y <= FloorY + 30; y++) Solid(x, y);
+			for (int x = Cx - 35; x <= Cx + 35; x++) for (int y = FloorY - 14; y < FloorY; y++) Air(x, y);
+			// a lit copper vein at the room's east side, 14 tiles from the middle, under a torch
+			Copper = new Point(Cx + 14, FloorY - 1);
+			for (int k = 0; k < 6; k++) { Solid(Cx + 12 + k, FloorY, TileID.Copper); Solid(Cx + 12 + k, FloorY + 1, TileID.Copper); }
+			{ Tile w = Main.tile[Cx + 15, FloorY - 6]; w.WallType = WallID.Stone; } // a torch needs a wall behind it, or it drops
+			WorldGen.PlaceTile(Cx + 15, FloorY - 6, TileID.Torches, true, true);
+			if (!Main.tile[Cx + 15, FloorY - 6].HasTile) { Tile t = Main.tile[Cx + 15, FloorY - 6]; t.HasTile = true; t.TileType = TileID.Torches; }
+			// a chest 8 tiles west with loot
+			ChestAt = new Point(Cx - 8, FloorY - 1);
+			ChestIndex = WorldGen.PlaceChest(ChestAt.X, ChestAt.Y, TileID.Containers, false, 0);
+			if (ChestIndex >= 0)
+			{
+				var c = Main.chest[ChestIndex];
+				c.item[0].SetDefaults(ItemID.LesserHealingPotion); c.item[0].stack = 3;
+				c.item[1].SetDefaults(ItemID.Torch); c.item[1].stack = 20;
+				c.item[2].SetDefaults(ItemID.SilverCoin); c.item[2].stack = 12;
+			}
+			// a sealed pocket 45 tiles east (on screen), 3x3 air with silver ore inside, behind 10+ tiles of stone
+			Silver = new Point(Cx + 46, FloorY - 6);
+			for (int x = Cx + 45; x <= Cx + 47; x++) for (int y = FloorY - 7; y <= FloorY - 5; y++) Air(x, y);
+			Solid(Silver.X, Silver.Y, TileID.Silver);
+			for (int x = Cx - 100; x <= Cx + 100; x++) for (int y = FloorY - 60; y <= FloorY + 30; y++) WorldGen.SquareTileFrame(x, y, false);
+			// the agents: a1 in the middle of the room, a2..a5 beside it, the rest far apart (separate screens)
+			var tokens = new JArray();
+			for (int k = 0; k < n; k++)
+			{
+				string id = "a" + (k + 1);
+				if (AgentRegistry.ById(id) != null) continue;
+				Vector2 at = k == 0 ? new Vector2(Cx * 16 + 8, FloorY * 16) : k < 5 ? new Vector2((Cx - 30 + k * 6) * 16 + 8, FloorY * 16) : new Vector2((600 + (k - 5) * 700) * 16 + 8, (FloorY - 100 + (k - 5) * 25) * 16);
+				if (k >= 5) { int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); } }
+				var rec = AgentAdmin.NewLevy("Pvt. Agent" + (k + 1), at, ItemID.CopperShortsword);
+				if (rec == null) throw new InvalidOperationException("levy did not spawn for " + id);
+				if (k == n - 1 && (bool?)j["real_last"] == true && AgentBodies.Get(rec.Id) != null)
+				{
+					// the last agent keeps the real body (when this build has one): the link against the body builder's actions
+					var ra = AgentRegistry.Add(id, rec.Name, rec.Id, null);
+					tokens.Add(new JObject { ["id"] = id, ["token"] = ra.Token, ["levy_id"] = rec.Id, ["real_body"] = true });
+					continue;
+				}
+				var stub = new StubBody(rec.Id, at);
+				stub.BagItems[0].SetDefaults(ItemID.Torch); stub.BagItems[0].stack = 30;
+				stub.BagItems[1].SetDefaults(ItemID.CopperPickaxe);
+				Stubs[rec.Id] = stub;
+				var a = AgentRegistry.Add(id, rec.Name, rec.Id, id == "a1" ? (string)j["token_a1"] : null);
+				tokens.Add(new JObject { ["id"] = id, ["token"] = a.Token, ["levy_id"] = rec.Id });
+			}
+			AgentRunRecorder.WriteTokens();
+			WorldScan.Pass(AgentRegistry.Snapshot());
+			foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a);
+			return new JObject { ["agents"] = tokens, ["cx"] = Cx, ["floor_y"] = FloorY, ["copper"] = new JArray(Copper.X, Copper.Y), ["chest"] = new JArray(ChestAt.X, ChestAt.Y, ChestIndex), ["silver"] = new JArray(Silver.X, Silver.Y) };
+		}
+
+		/// <summary>World ticks timed with the agents' upkeep (real) against the same ticks with the agents detached; the upkeep share is also read directly.</summary>
+		private static object Perf(JObject j)
+		{
+			int ticks = (int?)j["ticks"] ?? 300;
+			var saved = AgentRegistry.Snapshot();
+			double Run()
+			{
+				var l = new List<double>();
+				for (int i = 0; i < ticks; i++) { long t0 = Stopwatch.GetTimestamp(); AgentWorldDriver.LabStep(); l.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
+				l.Sort(); return l.Average();
+			}
+			double on = Run();
+			var upk = AgentWorldDriver.UpkeepMsMean;
+			lock (AgentRegistry.Agents) { AgentRegistry.Agents.Clear(); }
+			double off = Run();
+			lock (AgentRegistry.Agents) { AgentRegistry.Agents.AddRange(saved); }
+			double on2 = Run();
+			return new JObject { ["ticks"] = ticks, ["agents"] = saved.Count, ["tick_ms_with_agents"] = Math.Round((on + on2) / 2, 3), ["tick_ms_without"] = Math.Round(off, 3), ["upkeep_ms_mean"] = Math.Round(upk, 3), ["scan_ms_per_scanning_tick"] = Math.Round(AgentWorldDriver.ScanMsMean, 3), ["scan_ms_per_tick"] = Math.Round(AgentWorldDriver.ScanMsPerTick, 4), ["scan_ms_max_tick"] = Math.Round(AgentWorldDriver.ScanMsMax, 3), ["scan_ms_p99_tick"] = Math.Round(AgentWorldDriver.ScanPercentile(0.99), 3), ["scan_ms_p50_tick"] = Math.Round(AgentWorldDriver.ScanPercentile(0.5), 3), ["scan_ticks_sampled"] = AgentWorldDriver.ScanSamples.Count, ["scan_max_tick_what"] = AgentWorldDriver.ScanMaxWhat, ["scan_ms_max_tick_with_gc"] = Math.Round(AgentWorldDriver.ScanMsMaxGc, 3), ["full_pass_ms"] = Math.Round(FullPassMs(), 3), ["clusters"] = WorldScan.LastClusters, ["scan_every"] = AgentMode.ScanEvery };
+		}
+
+		private static double FullPassMs()
+		{
+			var l = new List<double>();
+			for (int i = 0; i < 10; i++) { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); l.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
+			l.Sort(); return l[l.Count / 2];
+		}
+
+		/// <summary>A stand-in body for the lab: straight-line moves at 5 px/tick, mining in 10 ticks (the tile goes, its ore item lands in the bag), chests within 6 tiles.</summary>
+		public sealed class StubBody : IAgentBody
+		{
+			public StubBody(int levyId, Vector2 at) { LevyId = levyId; _pos = at - new Vector2(0, 21); for (int i = 0; i < BagItems.Length; i++) BagItems[i] = new Item(); for (int i = 0; i < ArmorItems.Length; i++) ArmorItems[i] = new Item(); }
+			public int LevyId { get; }
+			private Vector2 _pos; private Vector2? _goal; private float _reach; private int _timer; private Action _onDone; private string _action;
+			public readonly Item[] BagItems = new Item[50]; public readonly Item[] ArmorItems = new Item[20];
+			public Vector2 Position => _pos;
+			public Item[] Bag => BagItems; public Item[] Armor => ArmorItems;
+			public bool IsBusy => _action != null;
+			public string CurrentAction => _action;
+			public AgentActionResult LastResult { get; private set; }
+			public Point FeetTile => new Point((int)(_pos.X / 16), (int)((_pos.Y + 21) / 16));
+			public long Coins { get { long c = 0; foreach (var i in BagItems) if (!i.IsAir && i.IsACoin) c += (long)i.stack * (i.type == ItemID.CopperCoin ? 1 : i.type == ItemID.SilverCoin ? 100 : i.type == ItemID.GoldCoin ? 10000 : 1000000); return c; } }
+			public int OpenChestIndex { get; private set; } = -1;
+			public int MinedTiles;
+
+			private AgentActionResult Start(string what, int ticks, Action done) { if (IsBusy) return AgentActionResult.Fail("busy: " + _action); _action = what; _timer = ticks; _onDone = done; LastResult = null; return AgentActionResult.Success("started " + what); }
+			public void Tick()
+			{
+				var rec = global::Levy.Common.Systems.RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == LevyId);
+				if (_goal.HasValue)
+				{
+					Vector2 d = _goal.Value - _pos;
+					if (d.Length() <= Math.Max(5f, _reach)) { _goal = null; Finish(AgentActionResult.Success("arrived")); }
+					else _pos += Vector2.Normalize(d) * 5f;
+				}
+				else if (_action != null && --_timer <= 0) { var a = _onDone; _onDone = null; a?.Invoke(); if (_action != null) Finish(AgentActionResult.Success(_action + " done")); }
+				if (rec != null && rec.HasBody) { var n = Main.npc[rec.BodyIndex]; n.Center = _pos; n.velocity = Vector2.Zero; rec.HoldPos = n.Bottom; }
+			}
+			private void Finish(AgentActionResult r) { LastResult = r; _action = null; }
+			private bool Near(Point t, float tiles) => Vector2.Distance(_pos / 16f, t.ToVector2() + new Vector2(0.5f)) <= tiles;
+
+			public AgentActionResult GoTo(Point tile) { if (IsBusy) return AgentActionResult.Fail("busy"); _action = "goto"; _reach = 4; _goal = tile.ToVector2() * 16f + new Vector2(8, -13); LastResult = null; return AgentActionResult.Success("walking"); }
+			public AgentActionResult GoNear(Point tile, int reachTiles = 4) { if (Near(tile, reachTiles)) { LastResult = AgentActionResult.Success("already in reach"); return LastResult; } if (IsBusy) return AgentActionResult.Fail("busy"); _action = "gonear"; _reach = (reachTiles - 0.5f) * 16f; _goal = tile.ToVector2() * 16f + new Vector2(8, 8); LastResult = null; return AgentActionResult.Success("walking"); }
+			public AgentActionResult Mine(Point tile, bool wall = false)
+			{
+				if (!Near(tile, 7)) return AgentActionResult.Fail("out of reach");
+				Tile t = Main.tile[tile.X, tile.Y]; if (!t.HasTile) return AgentActionResult.Fail("nothing there");
+				int type = t.TileType;
+				return Start("mine", 10, () =>
+				{
+					int item = 0; foreach (var kv in ContentSamples.ItemsByType) if (kv.Value.createTile == type && kv.Value.placeStyle == 0) { item = kv.Key; break; }
+					WorldGen.KillTile(tile.X, tile.Y, false, false, true);
+					if (Main.tile[tile.X, tile.Y].HasTile) { Tile tt = Main.tile[tile.X, tile.Y]; tt.HasTile = false; }
+					MinedTiles++;
+					if (item > 0) AddToBag(item, 1);
+				});
+			}
+			public void AddToBag(int type, int n)
+			{
+				foreach (var i in BagItems) if (!i.IsAir && i.type == type && i.stack < i.maxStack) { i.stack += n; return; }
+				foreach (var i in BagItems) if (i.IsAir) { i.SetDefaults(type); i.stack = n; return; }
+			}
+			public AgentActionResult Place(Point tile, int itemType) => AgentActionResult.Fail("stub body: no placing");
+			public AgentActionResult OpenChest(int chestIndex)
+			{
+				if (chestIndex < 0 || chestIndex >= Main.maxChests || Main.chest[chestIndex] == null) return AgentActionResult.Fail("no such chest");
+				var c = Main.chest[chestIndex]; if (!Near(new Point(c.x, c.y), 6)) return AgentActionResult.Fail("chest out of reach");
+				OpenChestIndex = chestIndex; LastResult = AgentActionResult.Success("opened"); return LastResult;
+			}
+			public AgentActionResult CloseChest() { OpenChestIndex = -1; LastResult = AgentActionResult.Success("closed"); return LastResult; }
+			public AgentActionResult TakeFromChest(int chestIndex, int slot, int count)
+			{
+				if (chestIndex != OpenChestIndex) return AgentActionResult.Fail("chest not open");
+				var it = Main.chest[chestIndex].item[slot]; if (it == null || it.IsAir) return AgentActionResult.Fail("empty slot");
+				int n = Math.Min(count, it.stack); AddToBag(it.type, n); it.stack -= n; if (it.stack <= 0) it.TurnToAir();
+				LastResult = AgentActionResult.Success($"took {n}"); return LastResult;
+			}
+			public AgentActionResult PutInChest(int chestIndex, int bagSlot) => AgentActionResult.Fail("stub body");
+			public AgentActionResult UseItem(int bagSlot, Vector2? target = null, int? targetAgentLevyId = null)
+			{
+				var it = bagSlot >= 0 && bagSlot < BagItems.Length ? BagItems[bagSlot] : null;
+				if (it == null || it.IsAir || it.healLife <= 0) return AgentActionResult.Fail("stub body: only healing potions");
+				var rec = global::Levy.Common.Systems.RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == LevyId);
+				if (rec == null || !rec.HasBody) return AgentActionResult.Fail("no body");
+				var n = Main.npc[rec.BodyIndex]; n.life = Math.Min(n.lifeMax, n.life + it.healLife); n.AddBuff(BuffID.PotionSickness, 60 * 60);
+				if (--it.stack <= 0) it.TurnToAir();
+				LastResult = AgentActionResult.Success("drank"); return LastResult;
+			}
+			public AgentActionResult Craft(int recipeIndex, int times) => AgentActionResult.Fail("stub body");
+			public AgentActionResult Buy(int npcIndex, int shopSlot, int count) => AgentActionResult.Fail("stub body");
+			public AgentActionResult Sell(int npcIndex, int bagSlot) => AgentActionResult.Fail("stub body");
+			public AgentActionResult Equip(int bagSlot, int equipSlot) => AgentActionResult.Fail("stub body");
+			public void Cancel() { _goal = null; _onDone = null; if (_action != null) Finish(AgentActionResult.Fail("cancelled")); }
+		}
+	}
+}

@@ -474,8 +474,22 @@ namespace Levy.Common.Agents.Body
 		public override int MaxTicks => 60 * 90;
 		public override AgentActionResult Start(AgentBody b)
 		{
-			if (_c < 0 || _c >= Main.maxChests || Main.chest[_c] == null) return Fail("no chest with index " + _c);
-			if (b.OpenChestIndex == _c && AgentBody.ChestInReach(b.Npc, _c)) return Ok("chest " + _c + " is open");
+			if (b.OpenChestIndex == _c && AgentBody.ChestInReach(b.Npc, _c)) return Ok(AgentBody.BankName(_c) + " is open");
+			if (_c < 0)
+			{
+				int bt = AgentBody.BankTile(_c);
+				if (bt < 0) return Fail("no chest with index " + _c + " (world chests are 0+, the agent's own banks are -2 Piggy Bank, -3 Safe, -4 Defender's Forge, -5 Void Vault)");
+				if (AgentBody.ChestInReach(b.Npc, _c)) return Open(b);
+				// the nearest such tile within 60 tiles
+				Point f = b.FeetTile; Point best = new Point(-1, -1); int bd = int.MaxValue;
+				for (int x = f.X - 60; x <= f.X + 60; x++) for (int y = f.Y - 40; y <= f.Y + 40; y++)
+						if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == bt) { int d = Math.Abs(x - f.X) + Math.Abs(y - f.Y); if (d < bd) { bd = d; best = new Point(x, y); } }
+				if (best.X < 0) return Fail($"no {AgentBody.BankName(_c)} within 60 tiles; place one (or carry a Money Trough / Void Bag)");
+				if (!AgentWorld.StandFor(b.Npc.NPC.Bottom, best.X, best.Y, 0, false, out Point bst)) return Fail($"no place to stand within reach of the {AgentBody.BankName(_c)} at ({best.X},{best.Y})");
+				_w = new Walker(bst, 0, 0);
+				return null;
+			}
+			if (_c >= Main.maxChests || Main.chest[_c] == null) return Fail("no chest with index " + _c);
 			Chest c = Main.chest[_c];
 			if (Chest.IsLocked(c.x, c.y))
 			{
@@ -502,8 +516,10 @@ namespace Levy.Common.Agents.Body
 		}
 		private AgentActionResult Open(AgentBody b)
 		{
-			if (b.OpenChestIndex >= 0 && b.OpenChestIndex != _c) b.CloseChestNow();
-			b.OpenChestIndex = _c; AgentBodySystem.ChestLocks[_c] = b.LevyId;
+			if (b.OpenChestIndex != -1 && b.OpenChestIndex != _c) b.CloseChestNow();
+			b.OpenChestIndex = _c;
+			if (_c < 0) { int k = 0; foreach (var it in b.ChestItems(_c)) if (it != null && !it.IsAir) k++; return Ok($"opened its {AgentBody.BankName(_c)}: {k} stacks inside"); }
+			AgentBodySystem.ChestLocks[_c] = b.LevyId;
 			Chest c = Main.chest[_c];
 			int n = 0; foreach (var it in c.item) if (it != null && !it.IsAir) n++;
 			return Ok($"opened chest {_c} at ({c.x},{c.y}): {n} stacks inside");
@@ -514,8 +530,8 @@ namespace Levy.Common.Agents.Body
 			Progress = "walking to the chest";
 			var r = _w.Step(b);
 			if (r == null) return null;
-			if (!r.Ok) return Fail("can't reach chest " + _c + ": " + r.Reason);
-			return AgentBody.ChestInReach(b.Npc, _c, 1) ? Open(b) : Fail("arrived but chest " + _c + " is still out of reach");
+			if (!r.Ok) return Fail("can't reach " + AgentBody.BankName(_c) + ": " + r.Reason);
+			return AgentBody.ChestInReach(b.Npc, _c, 1) ? Open(b) : Fail("arrived but " + AgentBody.BankName(_c) + " is still out of reach");
 		}
 	}
 
@@ -527,21 +543,22 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b) => Ok("done");
 		public override AgentActionResult Start(AgentBody b)
 		{
-			if (b.OpenChestIndex != _c) return Fail("chest " + _c + " is not open (OpenChest first)");
-			Chest c = Main.chest[_c];
+			if (b.OpenChestIndex != _c) return Fail(AgentBody.BankName(_c) + " is not open (OpenChest first)");
+			Item[] items = b.ChestItems(_c);
+			if (items == null) return Fail("no chest with index " + _c);
 			if (_take)
 			{
-				if (_slot < 0 || _slot >= c.item.Length) return Fail($"chest slot {_slot} does not exist (0..{c.item.Length - 1})");
-				Item it = c.item[_slot];
+				if (_slot < 0 || _slot >= items.Length) return Fail($"chest slot {_slot} does not exist (0..{items.Length - 1})");
+				Item it = items[_slot];
 				if (it == null || it.IsAir) return Fail($"chest slot {_slot} is empty");
 				int n = _count <= 0 ? it.stack : Math.Min(_count, it.stack);
 				Item part = it.Clone(); part.stack = n;
 				Item left = b.Inv.AddToBag(part);
 				int moved = n - (left.IsAir ? 0 : left.stack);
 				if (moved <= 0) return Fail("the bag is full");
-				it.stack -= moved; if (it.stack <= 0) c.item[_slot] = new Item();
+				it.stack -= moved; if (it.stack <= 0) items[_slot] = new Item();
 				Sync(_c, _slot);
-				return Ok($"took {moved} {part.Name} from chest {_c}" + (moved < n ? " (the bag is full; the rest stayed)" : ""));
+				return Ok($"took {moved} {part.Name} from {AgentBody.BankName(_c)}" + (moved < n ? " (the bag is full; the rest stayed)" : ""));
 			}
 			else
 			{
@@ -549,21 +566,21 @@ namespace Levy.Common.Agents.Body
 				Item it = b.Bag[_slot];
 				if (it == null || it.IsAir) return Fail($"bag slot {_slot} is empty");
 				string name = it.Name; int before = it.stack;
-				for (int i = 0; i < c.item.Length && it.stack > 0; i++)
+				for (int i = 0; i < items.Length && it.stack > 0; i++)
 				{
-					Item s = c.item[i];
+					Item s = items[i];
 					if (s == null || s.IsAir || s.type != it.type || s.stack >= s.maxStack || !ItemLoader.CanStack(s, it)) continue;
 					int k = Math.Min(s.maxStack - s.stack, it.stack); s.stack += k; it.stack -= k; Sync(_c, i);
 				}
-				for (int i = 0; i < c.item.Length && it.stack > 0; i++)
-					if (c.item[i] == null || c.item[i].IsAir) { c.item[i] = it.Clone(); it.stack = 0; Sync(_c, i); }
+				for (int i = 0; i < items.Length && it.stack > 0; i++)
+					if (items[i] == null || items[i].IsAir) { items[i] = it.Clone(); it.stack = 0; Sync(_c, i); }
 				int moved = before - it.stack;
 				if (it.stack <= 0) b.Bag[_slot] = new Item();
-				if (moved == 0) return Fail($"chest {_c} is full");
-				return Ok($"put {moved} {name} into chest {_c}" + (it.stack > 0 ? " (the chest is full; the rest stayed in the bag)" : ""));
+				if (moved == 0) return Fail($"{AgentBody.BankName(_c)} is full");
+				return Ok($"put {moved} {name} into {AgentBody.BankName(_c)}" + (it.stack > 0 ? " (the chest is full; the rest stayed in the bag)" : ""));
 			}
 		}
-		internal static void Sync(int chest, int slot) { if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chest, slot); }
+		internal static void Sync(int chest, int slot) { if (chest >= 0 && Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chest, slot); }
 	}
 
 	// =============================================================================================== Equip
@@ -633,13 +650,31 @@ namespace Levy.Common.Agents.Body
 					if (!SlotOk(_a) || bag[_a].IsAir) return Fail("bag slot " + _a + " is empty or does not exist");
 					bag[_a].favorited = _op == "favorite"; return Ok((_op == "favorite" ? "favourited " : "unfavourited ") + bag[_a].Name);
 				case "sort": inv.Sort(); return Ok("sorted the bag (hotbar and favourites stay)");
+				case "loadout":
+				{
+					if (_a < 0 || _a > 2) return Fail("loadouts are 0, 1 and 2");
+					if (_a == inv.Loadout) return Ok("loadout " + _a + " is already worn");
+					var g = b.Rec.Gear; var cur = inv.Loadouts[inv.Loadout]; var next = inv.Loadouts[_a];
+					for (int k = 0; k < AgentInventory.LoadoutWidth; k++)
+					{
+						int gs = AgentInventory.LoadoutSlots[k];
+						Item worn = g.Get(gs) ?? new Item();
+						cur[k] = worn.IsAir ? new Item() : worn;
+						Item put = next[k] ?? new Item();
+						g.Set(gs, put.IsAir ? new Item() : put); g.SetLocked(gs, !put.IsAir);
+						next[k] = new Item();
+					}
+					int was = inv.Loadout; inv.Loadout = _a; b.Rec.LoadoutLocked = true;
+					if (b.Npc != null) b.Npc.StatsDirty = true;
+					return Ok($"switched from loadout {was} to loadout {_a}");
+				}
 				case "move":
 					if (!SlotOk(_a) || !SlotOk(_b)) return Fail("slots must be 0..57");
 					(bag[_a], bag[_b]) = (bag[_b], bag[_a]); return Ok($"swapped bag slots {_a} and {_b}");
 				case "depositall":
 				{
-					if (b.OpenChestIndex < 0) return Fail("open a chest first (OpenChest)");
-					int moved = 0; var c = Main.chest[b.OpenChestIndex];
+					if (b.OpenChestIndex == -1) return Fail("open a chest first (OpenChest)");
+					int moved = 0; var c = b.ChestItems(b.OpenChestIndex);
 					for (int i = 10; i < AgentInventory.MainSlots; i++) { if (bag[i].IsAir || bag[i].favorited) continue; moved += IntoChest(c, b.OpenChestIndex, bag, i); }
 					return Ok($"deposited {moved} items (the hotbar, coins, ammo and favourites stay)");
 				}
@@ -656,19 +691,19 @@ namespace Levy.Common.Agents.Body
 						{
 							if (bag[i].IsAir || bag[i].favorited) continue;
 							bool has = false; foreach (var s in c.item) if (s != null && !s.IsAir && s.type == bag[i].type) { has = true; break; }
-							if (has) moved += IntoChest(c, ci, bag, i);
+							if (has) moved += IntoChest(c.item, ci, bag, i);
 						}
 					}
 					return chests == 0 ? Fail("no chest within 12 tiles") : Ok($"quick-stacked {moved} items into {chests} chests nearby");
 				}
 			}
-			return Fail("unknown inventory op '" + _op + "' (trash, favorite, unfavorite, sort, move, depositall, quickstack)");
+			return Fail("unknown inventory op '" + _op + "' (trash, favorite, unfavorite, sort, move, depositall, quickstack, loadout)");
 		}
-		private static int IntoChest(Chest c, int ci, Item[] bag, int i)
+		private static int IntoChest(Item[] c, int ci, Item[] bag, int i)
 		{
 			Item it = bag[i]; int before = it.stack;
-			for (int k = 0; k < c.item.Length && it.stack > 0; k++) { Item s = c.item[k]; if (s == null || s.IsAir || s.type != it.type || s.stack >= s.maxStack) continue; int m = Math.Min(s.maxStack - s.stack, it.stack); s.stack += m; it.stack -= m; ChestMoveAction.Sync(ci, k); }
-			for (int k = 0; k < c.item.Length && it.stack > 0; k++) if (c.item[k] == null || c.item[k].IsAir) { c.item[k] = it.Clone(); it.stack = 0; ChestMoveAction.Sync(ci, k); }
+			for (int k = 0; k < c.Length && it.stack > 0; k++) { Item s = c[k]; if (s == null || s.IsAir || s.type != it.type || s.stack >= s.maxStack) continue; int m = Math.Min(s.maxStack - s.stack, it.stack); s.stack += m; it.stack -= m; ChestMoveAction.Sync(ci, k); }
+			for (int k = 0; k < c.Length && it.stack > 0; k++) if (c[k] == null || c[k].IsAir) { c[k] = it.Clone(); it.stack = 0; ChestMoveAction.Sync(ci, k); }
 			int moved = before - it.stack; if (it.stack <= 0) bag[i] = new Item();
 			return moved;
 		}

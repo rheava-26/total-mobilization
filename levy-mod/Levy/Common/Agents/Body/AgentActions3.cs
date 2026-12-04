@@ -240,3 +240,83 @@ namespace Levy.Common.Agents.Body
 		public override void Cleanup(AgentBody b) { var n = b.Npc; if (n != null) { n.NPC.noGravity = false; n.NPC.velocity.Y = 0f; } }
 	}
 }
+
+namespace Levy.Common.Agents.Body
+{
+	// =============================================================================================== Interact with a tile (right-click)
+	/// <summary>
+	/// A player's right-click on a tile, through vanilla's own Player.TileInteractionsCheck on the dummy: doors open and shut, levers and switches fire their wires, buff stations (Crystal Ball, Ammo Box,
+	/// Sharpening Station, Bewitching Table, War Table, Slice of Cake) give their buff (carried to the body), a mod tile's RightClick runs. Walks within reach first.
+	/// </summary>
+	internal sealed class InteractAction : AgentAction
+	{
+		private readonly Point _t; private Walker _w;
+		public static long Interactions;
+		public InteractAction(Point t) { _t = t; }
+		public override string Name => "interact";
+		public override int MaxTicks => 60 * 60;
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (!WorldGen.InWorld(_t.X, _t.Y, 2)) return Fail("the tile is outside the world");
+			if (!Main.tile[_t.X, _t.Y].HasTile) return Fail($"nothing to interact with at ({_t.X},{_t.Y})");
+			if (AgentWorld.InReach(b.Npc.NPC.position, _t.X, _t.Y)) return Use(b);
+			if (!AgentWorld.StandFor(b.Npc.NPC.Bottom, _t.X, _t.Y, 0, false, out Point st)) return Fail($"no place to stand within reach of ({_t.X},{_t.Y})");
+			_w = new Walker(st, 0, 0);
+			return null;
+		}
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			var r = _w.Step(b);
+			if (r == null) { Progress = "walking within reach"; return null; }
+			if (!r.Ok) return Fail("can't get within reach: " + r.Reason);
+			return Use(b);
+		}
+		private AgentActionResult Use(AgentBody b)
+		{
+			Tile t = Main.tile[_t.X, _t.Y];
+			string what = AgentWorld.TileName(_t.X, _t.Y);
+			int type0 = t.TileType; short fx0 = t.TileFrameX, fy0 = t.TileFrameY;
+			var buffs0 = new HashSet<int>(); var n = b.Npc.NPC; for (int i = 0; i < n.buffType.Length; i++) if (n.buffType[i] > 0) buffs0.Add(n.buffType[i]);
+			var o = AgentFrame.Run(b, null, _t, 0, d =>
+			{
+				d.tileInteractAttempted = true; d.releaseUseTile = true; d.controlUseTile = true;
+				d.TileInteractionsCheck(_t.X, _t.Y);
+				d.tileInteractAttempted = false; d.controlUseTile = false;
+			});
+			if (!o.Ok) return Fail("the body's hands are busy (no free player slot); try again");
+			Interactions++;
+			if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, _t.X, _t.Y, 4);
+			var gained = new List<string>(); for (int i = 0; i < n.buffType.Length; i++) if (n.buffType[i] > 0 && !buffs0.Contains(n.buffType[i])) gained.Add(Lang.GetBuffName(n.buffType[i]));
+			Tile t2 = Main.tile[_t.X, _t.Y];
+			string changed = !t2.HasTile ? "it is gone" : t2.TileType != type0 ? "it became " + AgentWorld.TileName(_t.X, _t.Y) : (t2.TileFrameX != fx0 || t2.TileFrameY != fy0) ? "it changed state" : null;
+			return Ok($"used {what} at ({_t.X},{_t.Y})" + (changed != null ? ": " + changed : "") + (gained.Count > 0 ? "; buff " + string.Join(", ", gained) : "") + (changed == null && gained.Count == 0 ? " (nothing visible happened)" : ""));
+		}
+	}
+}
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>The housing query: vanilla's own room check (WorldGen.StartRoomCheck, RoomNeeds) on the room around a tile, with what is missing named.</summary>
+	internal sealed class HousingAction : AgentAction
+	{
+		private readonly Point _t;
+		public HousingAction(Point t) { _t = t; }
+		public override string Name => "housing_query";
+		public override AgentActionResult Tick(AgentBody b) => Ok("done");
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (!WorldGen.InWorld(_t.X, _t.Y, 12)) return Fail("the tile is outside the world");
+			bool room = WorldGen.StartRoomCheck(_t.X, _t.Y);
+			if (!room) return Fail($"not valid housing: {WorldGen.roomCheckFailureReason} (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all)");
+			bool needs = WorldGen.RoomNeeds(NPCID.Guide);
+			if (!needs)
+			{
+				var miss = new List<string>();
+				foreach (var f in new[] { ("roomChair", "a chair"), ("roomTable", "a table or other flat surface"), ("roomTorch", "a light source"), ("roomDoor", "a door") })
+					if (typeof(WorldGen).GetField(f.Item1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) is bool v && !v) miss.Add(f.Item2);
+				return Fail("the room is enclosed but is missing " + (miss.Count > 0 ? string.Join(", ", miss) : "a comfort item"));
+			}
+			return Ok($"valid housing: an enclosed room with a chair, a table, a light and a door");
+		}
+	}
+}

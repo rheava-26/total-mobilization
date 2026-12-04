@@ -429,6 +429,11 @@ namespace Levy.Common.Testing
 				Step(70);
 				Note($"armor: {R(eq)} defense {def0} -> {n.Defense}");
 				Check("it puts on a Copper Helmet from its bag (the body's defense rises)", eq.Ok && recA.Gear.Head.type == ItemID.CopperHelmet && n.Defense > def0);
+				// loadouts: loadout 1 starts empty, so switching takes the helmet off; switching back puts it on
+				var lo1 = Wait(a, ab.Inventory("loadout", 1), 5); bool off = recA.Gear.Head.IsAir;
+				var lo0 = Wait(a, ab.Inventory("loadout", 0), 5); bool on = recA.Gear.Head.type == ItemID.CopperHelmet;
+				Note($"loadouts: {R(lo1)} helmet off={off} | {R(lo0)} helmet back={on}");
+				Check("the three equipment loadouts swap its armor", lo1.Ok && lo0.Ok && off && on);
 				// the Nurse
 				int nu = NPC.NewNPC(NPC.GetSource_None(), (int)a.Position.X + 64, (int)a.Position.Y + 20, NPCID.Nurse);
 				Step(2);
@@ -445,12 +450,33 @@ namespace Levy.Common.Testing
 				var so = Wait(a, ab.Inventory("sort"), 5);
 				Note($"bag ops: favourite {R(fav)} | trash favourite {R(tr)} | trash stone {R(tr2)} | sort {R(so)}");
 				Check("bag housekeeping: a favourite is kept from the trash, other stacks can be trashed, the bag sorts", fav.Ok && !tr.Ok && tr2.Ok && so.Ok && CountType(bag, ItemID.CopperPickaxe) == 1 && CountType(bag, ItemID.StoneBlock) == 0);
+				// its own Piggy Bank: a bank of its own, kept with its record
+				bag[23] = Make(ItemID.PiggyBank);
+				var pp = Wait(a, a.Place(new Point(X0 + 42, Y0 - 1), ItemID.PiggyBank), 60 * 20);
+				int gs = Array.FindIndex(bag, it => it.type == ItemID.Wood);
+				var pb2 = gs >= 0 ? Wait(a, a.PutInChest(-2, gs), 60 * 20) : AgentActionResult.Fail("no wood");
+				var tb = Wait(a, a.TakeFromChest(-2, 0, 10), 60 * 20);
+				Note($"piggy bank: place {R(pp)} | put {R(pb2)} | take 10 back {R(tb)} | in the bank {recA.Agent.Bank[0].Name}x{recA.Agent.Bank[0].stack}");
+				Check("it keeps items in its own Piggy Bank and takes them back", pb2.Ok && tb.Ok && recA.Agent.Bank[0].type == ItemID.Wood && CountType(bag, ItemID.Wood) == 10);
+				// the housing query, and a buff station used by a right-click
+				var hq = Wait(a, ab.HousingQuery(new Point(X0 + 57, Y0 - 2)), 5);
+				Note("housing query: " + R(hq));
+				Check("the housing query says the house is valid", hq.Ok);
+				bag[22] = Make(ItemID.CrystalBall);
+				var pc = Wait(a, a.Place(new Point(X0 + 46, Y0 - 1), ItemID.CrystalBall), 60 * 20);
+				var ic = Wait(a, ab.Interact(new Point(X0 + 46, Y0 - 1)), 60 * 20);
+				Step(70);
+				Note($"crystal ball: place {R(pc)} | use {R(ic)} | buff on body={n.NPC.HasBuff(BuffID.Clairvoyance)}");
+				Check("it right-clicks a Crystal Ball and the buff lands on the body", ic.Ok && n.NPC.HasBuff(BuffID.Clairvoyance));
 				// a hammer takes down a background wall of the house
 				var gh = Wait(a, a.GoTo(new Point(X0 + 57, Y0 - 1)), 60 * 30);
 				var mw = Wait(a, a.Mine(new Point(X0 + 57, Y0 - 3), true), 60 * 30);
 				int wallItems = CountType(bag, ItemID.WoodWall);
 				Note($"wall: walk {R(gh)} | {R(mw)} wall left={Main.tile[X0 + 57, Y0 - 3].WallType} wood walls in bag {wallItems}");
 				Check("a hammer takes down a background wall", mw.Ok && Main.tile[X0 + 57, Y0 - 3].WallType == 0);
+				var hq2 = Wait(a, ab.HousingQuery(new Point(X0 + 57, Y0 - 2)), 5);
+				Note("housing query after: " + R(hq2));
+				Check("with a wall gone the housing query says why it is not housing (" + hq2.Reason + ")", !hq2.Ok);
 			}
 
 			// ---- 11. a normal levy is unchanged ----

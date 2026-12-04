@@ -112,7 +112,7 @@ namespace Levy.Common.Agents.Body
 		internal void Tick()
 		{
 			var n = Npc;
-			if (OpenChestIndex >= 0 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
+			if (OpenChestIndex != -1 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
 			if (_cur == null) return;
 			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }
 			if (!AgentSwitch.On(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
@@ -145,19 +145,43 @@ namespace Levy.Common.Agents.Body
 		public AgentActionResult BridgeTo(Point tile, int itemType = 0) => Begin(new BridgeAction(tile, itemType));
 		/// <summary>Climbs a rope or chain the body stands at, up (negative) or down (positive) by up to <paramref name="tiles"/> tiles.</summary>
 		public AgentActionResult ClimbRope(int tiles) => Begin(new ClimbRopeAction(tiles));
-		/// <summary>Inventory housekeeping without walking: "trash" (bag slot), "favorite" / "unfavorite" (bag slot), "sort", "quickstack" and "depositall" (into the open chest, or every chest within 8 tiles for quickstack).</summary>
+		/// <summary>Inventory housekeeping without walking: "trash" (bag slot), "favorite" / "unfavorite" (bag slot), "sort", "quickstack" and "depositall" (into the open chest or bank, or every chest within 12 tiles for quickstack), "loadout" (0..2 in the slot argument: the 1.4 equipment loadouts).</summary>
 		public AgentActionResult Inventory(string op, int bagSlot = -1) => Begin(new InventoryAction(op, bagSlot));
 		/// <summary>Swaps two bag slots (moving an item to the hotbar or the ammo slots).</summary>
 		public AgentActionResult MoveSlot(int fromSlot, int toSlot) => Begin(new InventoryAction("move", fromSlot, toSlot));
 		/// <summary>Sets the bed spawn point at a bed (the bed's tile), as a player's right-click on a bed does; vanilla's rule: the bed must be in valid housing.</summary>
 		public AgentActionResult SetSpawn(Point bedTile) => Begin(new SetSpawnAction(bedTile));
+		/// <summary>A player's right-click on a tile (walks within reach): a door, a lever or switch, a buff station, a mod tile's RightClick.</summary>
+		public AgentActionResult Interact(Point tile) => Begin(new InteractAction(tile));
+		/// <summary>Vanilla's housing query on the room around a tile (no walking): whether a town NPC could live there, and what is missing.</summary>
+		public AgentActionResult HousingQuery(Point tile) => Begin(new HousingAction(tile));
 		/// <summary>Talks to a town NPC for a service: "heal" (the Nurse, paid), "reforge" (the Goblin Tinkerer, a bag slot, paid).</summary>
 		public AgentActionResult Service(int npcIndex, string service, int bagSlot = -1) => Begin(new SeqAction(service, new WalkToNpcAction(npcIndex), new ServiceAction(npcIndex, service, bagSlot)));
 
 		// ---------------------------------------------------------------- chests
+		/// <summary>The tile a personal bank is opened at, as vanilla's chest indices: -2 Piggy Bank, -3 Safe, -4 Defender's Forge, -5 Void Vault.</summary>
+		internal static int BankTile(int idx) => idx switch { -2 => TileID.PiggyBank, -3 => TileID.Safes, -4 => TileID.DefendersForge, -5 => TileID.VoidVault, _ => -1 };
+		internal static string BankName(int idx) => idx switch { -2 => "Piggy Bank", -3 => "Safe", -4 => "Defender's Forge", -5 => "Void Vault", _ => "chest " + idx };
+
+		/// <summary>The items of a world chest (index 0+) or of this agent's own bank (-2..-5); null when there is none.</summary>
+		internal Item[] ChestItems(int idx)
+		{
+			if (idx >= 0) return idx < Main.maxChests && Main.chest[idx] != null ? Main.chest[idx].item : null;
+			var inv = Inv; if (inv == null) return null;
+			return idx switch { -2 => inv.Bank, -3 => inv.Bank2, -4 => inv.Bank3, -5 => inv.Bank4, _ => null };
+		}
+
 		internal static bool ChestInReach(SoldierNPC n, int chest, int slack = 0)
 		{
-			if (chest < 0 || chest >= Main.maxChests || Main.chest[chest] == null) return false;
+			if (chest < 0)
+			{
+				int type = BankTile(chest); if (type < 0) return false;
+				Point f = TileNav.FeetTile(n.NPC.Bottom);
+				for (int x = f.X - 8; x <= f.X + 8; x++) for (int y = f.Y - 8; y <= f.Y + 4; y++)
+						if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == type && AgentWorld.InReach(n.NPC.position, x, y, slack)) return true;
+				return false;
+			}
+			if (chest >= Main.maxChests || Main.chest[chest] == null) return false;
 			var c = Main.chest[chest];
 			Vector2 tl = n.NPC.position;
 			for (int dx = 0; dx < 2; dx++) for (int dy = 0; dy < 2; dy++) if (AgentWorld.InReach(tl, c.x + dx, c.y + dy, slack)) return true;

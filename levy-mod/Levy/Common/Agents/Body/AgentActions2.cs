@@ -225,7 +225,7 @@ namespace Levy.Common.Agents.Body
 				int have = 0;
 				void Count(Item[] arr, int cap) { for (int i = 0; i < cap && i < arr.Length; i++) { Item x = arr[i]; if (x == null || x.IsAir) continue; if (x.type == need.type || rec.AcceptedByItemGroups(x.type, need.type)) have += x.stack; } }
 				Count(b.Bag, 58);
-				if (b.OpenChestIndex >= 0) Count(Main.chest[b.OpenChestIndex].item, 40);
+				if (b.OpenChestIndex != -1 && b.ChestItems(b.OpenChestIndex) is Item[] ci) Count(ci, 40);
 				if (have < need.stack) parts.Add($"needs {need.stack} {need.Name}, has {have}");
 			}
 			if (parts.Count == 0) parts.Add("the recipe is not available (a mod's recipe condition)");

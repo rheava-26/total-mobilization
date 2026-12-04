@@ -452,7 +452,10 @@ namespace Levy.Common.Testing
 				Check("bag housekeeping: a favourite is kept from the trash, other stacks can be trashed, the bag sorts", fav.Ok && !tr.Ok && tr2.Ok && so.Ok && CountType(bag, ItemID.CopperPickaxe) == 1 && CountType(bag, ItemID.StoneBlock) == 0);
 				// its own Piggy Bank: a bank of its own, kept with its record
 				bag[23] = Make(ItemID.PiggyBank);
-				var pp = Wait(a, a.Place(new Point(X0 + 42, Y0 - 1), ItemID.PiggyBank), 60 * 20);
+				var pf = Wait(a, a.Place(new Point(X0 + 40, Y0 - 1), ItemID.PiggyBank), 60 * 20); // on the floor: vanilla wants it on a table
+				Note("piggy bank on the floor: " + R(pf));
+				Check("a Piggy Bank on bare floor is refused, naming the table it needs (" + pf.Reason + ")", !pf.Ok && pf.Reason.Contains("table"));
+				var pp = Wait(a, a.Place(new Point(X0 + 80, Y0 - 2), ItemID.PiggyBank), 60 * 40); // on the work bench it placed earlier
 				int gs = Array.FindIndex(bag, it => it.type == ItemID.Wood);
 				var pb2 = gs >= 0 ? Wait(a, a.PutInChest(-2, gs), 60 * 20) : AgentActionResult.Fail("no wood");
 				var tb = Wait(a, a.TakeFromChest(-2, 0, 10), 60 * 20);
@@ -474,9 +477,12 @@ namespace Levy.Common.Testing
 				int wallItems = CountType(bag, ItemID.WoodWall);
 				Note($"wall: walk {R(gh)} | {R(mw)} wall left={Main.tile[X0 + 57, Y0 - 3].WallType} wood walls in bag {wallItems}");
 				Check("a hammer takes down a background wall", mw.Ok && Main.tile[X0 + 57, Y0 - 3].WallType == 0);
+				var mc2 = Wait(a, a.Mine(new Point(X0 + 55, Y0 - 1)), 60 * 30);
+				var mb2 = Wait(a, a.Mine(new Point(X0 + 59, Y0 - 1)), 60 * 30); // a bed counts as a chair in 1.4
+				Note("bed mined: " + R(mb2));
 				var hq2 = Wait(a, ab.HousingQuery(new Point(X0 + 57, Y0 - 2)), 5);
-				Note("housing query after: " + R(hq2));
-				Check("with a wall gone the housing query says why it is not housing (" + hq2.Reason + ")", !hq2.Ok);
+				Note("chair mined: " + R(mc2) + " | housing query after: " + R(hq2));
+				Check("with the chair mined the housing query names what is missing (" + hq2.Reason + ")", mc2.Ok && !hq2.Ok && hq2.Reason.Contains("chair"));
 			}
 
 			// ---- 11. a normal levy is unchanged ----

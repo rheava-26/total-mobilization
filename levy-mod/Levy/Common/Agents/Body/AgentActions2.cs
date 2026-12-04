@@ -111,7 +111,7 @@ namespace Levy.Common.Agents.Body
 			int anim = 0, itime = 0; bool press = _ticks < 2 || (_started && _prevAnim > 0);
 			var o = AgentFrame.Run(b, aim, null, _slot, d =>
 			{
-				d.controlUseItem = press; d.controlUseTile = false; if (d.itemAnimation == 0 && press) d.releaseUseItem = true;
+				d.controlUseItem = press; d.controlUseTile = false; if (d.itemAnimation == 0 && press && !_started) d.releaseUseItem = true; // one use: no re-press once it started (vanilla re-arms only an autoReuse item, in Player.Update, which the dummy does not run)
 				d.ItemCheck();
 				anim = d.itemAnimation; itime = d.itemTime;
 			});
@@ -119,7 +119,7 @@ namespace Levy.Common.Agents.Body
 			_ticks++; ItemChecks++;
 			if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
 			if (o.NewShots != null) ShotsMade += o.NewShots.Count;
-			if (anim > 0 && _prevAnim == 0) { _uses++; _started = true; }
+			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) { _uses++; _started = true; }
 			_prevAnim = anim;
 			if (_started && anim == 0) return Ok($"used {_name}" + (o.NewShots?.Count > 0 ? $" ({o.NewShots.Count} projectile(s))" : "") + (o.Teleported ? " and was teleported" : ""));
 			if (!_started && _ticks >= 4)

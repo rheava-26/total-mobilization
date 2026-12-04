@@ -258,7 +258,7 @@ namespace Levy.Common.Agents.Body
 					int hb = d.hitTile.HitObject(_t.X, _t.Y, _wall ? 2 : 1); dmg = d.hitTile.data[hb].damage;
 				});
 				if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
-				if (anim > 0 && _prevAnim == 0) { _swings++; ItemCheckSwings++; }
+				if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) { _swings++; ItemCheckSwings++; }
 				_prevAnim = anim; _useTicks++;
 				if (Done()) return Finish(b);
 				// vanilla's use did nothing three swings running (a mod's CanUseItem, a hook that refused the dummy): strike with the tool's own power directly (pickaxes and hammers on walls)
@@ -295,7 +295,7 @@ namespace Levy.Common.Agents.Body
 	// =============================================================================================== Place
 	internal sealed class PlaceAction : AgentAction
 	{
-		private readonly Point _t; private readonly int _type; private int _slot, _countBefore, _uses, _prevAnim; private Walker _w; private bool _isWall; private string _name;
+		private readonly Point _t; private readonly int _type; private int _slot, _countBefore, _uses, _prevAnim; private Walker _w; private bool _isWall; private string _name, _anchorWhy;
 		public static long Placed;
 		public PlaceAction(Point t, int type) { _t = t; _type = type; }
 		public override string Name => "place";
@@ -328,9 +328,10 @@ namespace Levy.Common.Agents.Body
 				var data = TileObjectData.GetTileData(it.createTile, it.placeStyle);
 				if (data != null && (data.Width > 1 || data.Height > 1 || data.AnchorBottom.type != AnchorType.None || data.AnchorWall))
 				{
+					// vanilla decides at the swing (its own TileObject rules, with the body's facing); this only prepares the reason given if it refuses
 					int dir = b.Npc.NPC.direction == 0 ? 1 : b.Npc.NPC.direction;
-					if (!TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true))
-						return Fail($"vanilla won't place {_name} with its cursor at {P(_t)}: {AnchorWhy(data, x, y)}");
+					bool can = false; try { can = TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true) || TileObject.CanPlace(x, y, it.createTile, it.placeStyle, -dir, out _, onlyCheck: true); } catch (Exception) { }
+					if (!can) _anchorWhy = AnchorWhy(data, x, y);
 				}
 				else if (!rope && !AttachOk(x, y) && it.createTile != TileID.Torches)
 					return Fail($"a block at {P(_t)} needs a block or a wall next to it (or behind it) to attach to");
@@ -353,12 +354,24 @@ namespace Levy.Common.Agents.Body
 		{
 			var parts = new List<string>();
 			parts.Add($"it is {d.Width}x{d.Height} tiles and the cursor sits at its tile ({d.Origin.X},{d.Origin.Y})");
-			if (d.AnchorBottom.type != AnchorType.None) parts.Add("it needs solid ground (or a table/platform as its kind allows) under its whole width");
+			if (d.AnchorBottom.type != AnchorType.None) parts.Add("it must stand on " + AnchorKinds(d.AnchorBottom.type) + " under its whole width");
 			if (d.AnchorWall) parts.Add("it needs a background wall behind it");
-			if (d.AnchorTop.type != AnchorType.None) parts.Add("it hangs from a solid block above");
+			if (d.AnchorTop.type != AnchorType.None) parts.Add("it hangs from " + AnchorKinds(d.AnchorTop.type) + " above");
 			if (d.AnchorLeft.type != AnchorType.None || d.AnchorRight.type != AnchorType.None) parts.Add("it attaches to a block at its side");
 			parts.Add("and all its tiles must be empty");
 			return string.Join("; ", parts);
+		}
+
+		private static string AnchorKinds(AnchorType t)
+		{
+			var k = new List<string>();
+			if ((t & (AnchorType.SolidTile | AnchorType.SolidWithTop | AnchorType.SolidSide)) != 0) k.Add("solid blocks");
+			if ((t & AnchorType.Table) != 0) k.Add("a table, work bench or other flat furniture");
+			if ((t & AnchorType.Platform) != 0) k.Add("platforms");
+			if ((t & AnchorType.PlanterBox) != 0) k.Add("planter boxes");
+			if ((t & AnchorType.AlternateTile) != 0) k.Add("its own kind of base tile");
+			if ((t & AnchorType.Tree) != 0) k.Add("a tree");
+			return k.Count == 0 ? "a fitting base" : string.Join(" or ", k);
 		}
 
 		private AgentActionResult Reach(AgentBody b)
@@ -396,7 +409,7 @@ namespace Levy.Common.Agents.Body
 				anim = d.itemAnimation;
 			});
 			if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
-			if (anim > 0 && _prevAnim == 0) _uses++;
+			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) _uses++;
 			_prevAnim = anim;
 			if (b.Inv.Count(_type) < _countBefore || Present())
 			{
@@ -407,7 +420,7 @@ namespace Levy.Common.Agents.Body
 				return Ok($"placed {_name} at {P(_t)}" + extra);
 			}
 			Progress = $"using {_name} ({_uses} tries)";
-			if (_uses >= 4 && anim == 0) return Fail($"vanilla refused to place {_name} at {P(_t)} after {_uses} tries: {Diagnose(b)}");
+			if (_uses > 4) return Fail($"vanilla refused to place {_name} at {P(_t)} after {_uses} tries: {(_anchorWhy != null ? _anchorWhy : Diagnose(b))}");
 			return null;
 		}
 

@@ -16,9 +16,10 @@ namespace Levy.Common.Agents.Perception
 	public sealed class LightField
 	{
 		public int X0, Y0, W, H;
-		public float[] L;
-		public bool Lit(int x, int y) { int i = Index(x, y); return i >= 0 && L[i] >= LightModel.Seen; }
-		public float At(int x, int y) { int i = Index(x, y); return i < 0 ? 0f : L[i]; }
+		/// <summary>Light per tile, 0..255 (bytes: a screen's field stays under the large-object size, so scanning makes no gen-2 garbage).</summary>
+		public byte[] L;
+		public bool Lit(int x, int y) { int i = Index(x, y); return i >= 0 && L[i] >= LightModel.SeenByte; }
+		public float At(int x, int y) { int i = Index(x, y); return i < 0 ? 0f : L[i] / 255f; }
 		public int Index(int x, int y) { x -= X0; y -= Y0; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; }
 		public bool Contains(int x, int y) => x >= X0 && y >= Y0 && x < X0 + W && y < Y0 + H;
 	}
@@ -26,6 +27,8 @@ namespace Levy.Common.Agents.Perception
 	public static class LightModel
 	{
 		public const float Seen = 0.06f, AirDecay = 0.88f, WaterDecay = 0.80f, SolidDecay = 0.40f;
+		public const byte SeenByte = 16; // ceil(0.06 * 255)
+		private static float[] _work = new float[0];
 		/// <summary>Brightness of a body's own light (a held torch), and the radius it is drawn as a source.</summary>
 		public const float BodyLight = 1.0f;
 		private static float[] _decay = new float[0];
@@ -35,9 +38,10 @@ namespace Levy.Common.Agents.Perception
 		{
 			x0 = Math.Clamp(x0, 1, Main.maxTilesX - 2); y0 = Math.Clamp(y0, 1, Main.maxTilesY - 2);
 			w = Math.Clamp(w, 1, Main.maxTilesX - 1 - x0); h = Math.Clamp(h, 1, Main.maxTilesY - 1 - y0);
-			var f = new LightField { X0 = x0, Y0 = y0, W = w, H = h, L = new float[w * h] };
+			var f = new LightField { X0 = x0, Y0 = y0, W = w, H = h, L = new byte[w * h] };
 			if (_decay.Length < w * h) _decay = new float[w * h];
-			float[] L = f.L, D = _decay;
+			if (_work.Length < w * h) _work = new float[w * h];
+			float[] L = _work, D = _decay;
 			float sky = SkyLevel();
 			int surface = (int)Main.worldSurface, hell = Main.maxTilesY - 200;
 			for (int x = 0; x < w; x++)
@@ -81,6 +85,8 @@ namespace Levy.Common.Agents.Perception
 					for (int y = h - 2; y >= 0; y--) { int i = y * w + x; float v = L[i + w] * D[i]; if (v > L[i]) L[i] = v; }
 				}
 			}
+			byte[] B = f.L;
+			for (int i = 0; i < w * h; i++) { float v = L[i]; B[i] = v >= 1f ? (byte)255 : (byte)(v * 255f + 0.999f); }
 			return f;
 		}
 

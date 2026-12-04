@@ -75,6 +75,7 @@ namespace Levy.Common.Agents.Body
 				if (!r.AgentMode) continue;
 				var c = Controller(r.Id);
 				c.Tick();
+				try { AgentFishing.TickLine(c); AgentTown.AccrueTaxes(c); } catch (Exception) { }
 				var n = c.Npc;
 				if (n != null && n.IsAlive) { PickUp(c, n); Parity.BodyParity.Tick(n); }
 			}

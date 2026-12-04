@@ -28,6 +28,7 @@ namespace Levy.Common.Targeting
 		public static int FocusTargetFor(SoldierNPC s, float rangeTiles)
 		{
 			if (s?.Record == null || s.NPC == null || !s.NPC.active || s.Record.Kind != SoldierKind.Regular) return -1;
+			if (s.Record.TacFocusNpc >= 0 || s.Record.TacFocusType != 0) { int own = Agents.Body.AgentTactics.FocusFor(s, rangeTiles); if (own >= 0) return own; } // the levy's own focus (set per levy by its commander / agent); unset = this line never runs
 			int idx = RosterSystem.FocusTargetOf(s.Record.CommanderName);
 			if (idx < 0) return -1;
 			return LevyUtil.WithinTiles(s.NPC.Center, Main.npc[idx].Center, rangeTiles * s.BossRangeMult(Main.npc[idx]) * LevyConstants.FocusRangeMult) ? idx : -1;

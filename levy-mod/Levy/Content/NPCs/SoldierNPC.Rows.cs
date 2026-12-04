@@ -77,7 +77,7 @@ namespace Levy.Content.NPCs
 			NPC seg = Aiming.NearestSegment(bo, NPC.Center) ?? bo;
 			float tile = LevyConstants.TilePx;
 			float range = PlanningRange(bo);
-			float standoff = IsFlamethrower ? LevyConstants.FlameStandoffTiles : StandoffTiles(range);
+			float standoff = IsFlamethrower ? LevyConstants.FlameStandoffTiles : StandoffOf(range);
 			bool ignoresTiles = ShotIgnoresTiles();
 			Point feet = TileNav.FeetTile(NPC.Bottom);
 			bool onPlatform = TileNav.IsPlatform(feet.X, feet.Y + 1);

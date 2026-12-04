@@ -670,6 +670,7 @@ namespace Levy.Content.NPCs
 		/// <summary>Direction (+1 / -1) that increases the distance from a point; sticks to the previous answer when directly above or below it.</summary>
 		private float AwayDir(Vector2 from)
 		{
+			if (Record != null && Record.TacKiteDir != 0) { _retreatDir = Record.TacKiteDir > 0 ? 1 : -1; return _retreatDir; } // the commander named the way to kite (agent tactics); unset = away from the hostile as before
 			float dx = NPC.Center.X - from.X;
 			if (Math.Abs(dx) >= LevyConstants.TilePx) _retreatDir = dx > 0f ? 1 : -1;
 			else if (_retreatDir == 0) _retreatDir = NPC.direction == 0 ? 1 : -NPC.direction;
@@ -1111,6 +1112,10 @@ namespace Levy.Content.NPCs
 		private static float StandoffTiles(float range)
 			=> Math.Min(Math.Max(LevyConstants.KiteMin, range * LevyConstants.StandoffRangeFrac), range * LevyConstants.StandoffMaxRangeFrac);
 
+		/// <summary>The standoff of THIS soldier: the commander's range to keep (agent tactics, <see cref="SoldierRecord.TacKeepTiles"/>, never beyond 95% of the reach so it can still shoot) or the brain's own.</summary>
+		private float StandoffOf(float range)
+			=> Record != null && Record.TacKeepTiles > 0f ? Math.Min(Record.TacKeepTiles, range * 0.95f) : StandoffTiles(range);
+
 		/// <summary>Distance (tiles) a ranged soldier walks out to when it has to close on a target.</summary>
 		private static float HoldMaxTiles(float range, float reachMult = 1f) => Math.Min(LevyConstants.KiteMax * reachMult, range * LevyConstants.KiteMaxRangeFrac);
 
@@ -1123,7 +1128,7 @@ namespace Levy.Content.NPCs
 		{
 			bool flame = IsFlamethrower;
 			float range = PlanningRange(target); // a boss pushes reach, standoff and approach distance out together; a flamethrower plans inside its real flame reach
-			float standoff = flame ? LevyConstants.FlameStandoffTiles : Math.Min(StandoffTiles(range) * HostileStandoffMult, range * 0.95f); // a flamethrower never backs off to a gunner's standoff: it wants contact range
+			float standoff = flame ? LevyConstants.FlameStandoffTiles : Math.Min(StandoffOf(range) * HostileStandoffMult, range * 0.95f); // a flamethrower never backs off to a gunner's standoff: it wants contact range
 			NPC seg = Aiming.NearestSegment(target, NPC.Center) ?? target;
 			UpdateAltitudeIntent(seg, range, standoff, false); // independent of the horizontal plan below: climb, retreat and shoot compose
 			if (TryWormWindow(seg, range, standoff, now)) return true; // a worm head that has just passed cannot come back at once: hold the ground and shoot
@@ -2685,7 +2690,7 @@ namespace Levy.Content.NPCs
 			int leash = RoamLeashTiles;
 			float tilePx = LevyConstants.TilePx;
 			bool melee = PositionsAsMelee;
-			float standoff = melee ? LevyConstants.MeleeCautionTiles : IsFlamethrower ? LevyConstants.FlameStandoffTiles : StandoffTiles(Weapon.RangeTiles);
+			float standoff = melee ? LevyConstants.MeleeCautionTiles : IsFlamethrower ? LevyConstants.FlameStandoffTiles : StandoffOf(Weapon.RangeTiles);
 			// the hostile a roaming soldier must not walk at: any threat for ranged, only a boss / lethal-contact one for melee
 			int thIdx = melee ? _dangerIdx : _threatIdx; float thTiles = melee ? _dangerTiles : _threatTiles;
 

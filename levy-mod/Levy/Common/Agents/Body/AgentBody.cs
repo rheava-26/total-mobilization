@@ -176,6 +176,8 @@ namespace Levy.Common.Agents.Body
 		{
 			if (chest < 0)
 			{
+				var ai = n.Record?.Agent; // a Money Trough in the bag is the Piggy Bank anywhere; a Void Bag is the Void Vault anywhere
+				if (ai != null && ((chest == -2 && ai.HasMoneyTrough) || (chest == -5 && ai.HasVoidBag))) return true;
 				int type = BankTile(chest); if (type < 0) return false;
 				Point f = TileNav.FeetTile(n.NPC.Bottom);
 				for (int x = f.X - 8; x <= f.X + 8; x++) for (int y = f.Y - 8; y <= f.Y + 4; y++)

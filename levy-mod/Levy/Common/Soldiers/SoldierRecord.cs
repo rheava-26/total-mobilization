@@ -85,6 +85,10 @@ namespace Levy.Common.Soldiers
 		public bool AgentMode;
 		/// <summary>The agent's player inventory (bag, coins, ammo, vanity, banks, bed spawn). Null for every ordinary levy. Saved with the record.</summary>
 		public Agents.Body.AgentInventory Agent;
+		/// <summary>Combat tactics a commander (an agent through the link, later an order) may set per levy; each is read by the combat brain and ignored while unset, so an ordinary levy fights exactly as before. Not saved.
+		/// <see cref="TacKeepTiles"/>: tiles a ranged levy keeps from a hostile (0 = the brain's own standoff). <see cref="TacKiteDir"/>: the way it steps when a hostile gets inside that range (0 = away from the hostile, -1 west, +1 east).
+		/// <see cref="TacFocusNpc"/> (an NPC index, -1 = none) and <see cref="TacFocusType"/> (an NPC type, 0 = none): the enemy it prefers over every other target while one is in reach.</summary>
+		public float TacKeepTiles; public int TacKiteDir; public int TacFocusNpc = -1; public int TacFocusType;
 
 		// ---- runtime (never saved) ----
 		public int BodyIndex = -1;

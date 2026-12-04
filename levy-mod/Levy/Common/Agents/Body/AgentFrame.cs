@@ -18,6 +18,8 @@ namespace Levy.Common.Agents.Body
 	public static class AgentFrame
 	{
 		public static long Frames, Refused;
+		/// <summary>The levy id whose frame is open right now, or -1.</summary>
+		public static int CurrentLevy = -1;
 		private static readonly bool[] _was = new bool[Main.maxProjectiles];
 		private static readonly int[] _ident = new int[Main.maxProjectiles];
 		private static readonly bool[] _itemWas = new bool[Main.maxItems + 1];
@@ -48,7 +50,7 @@ namespace Levy.Common.Agents.Body
 			using (var f = SoldierOwner.Enter(n, new OwnerFrameOptions { Aim = aim, FullSync = false }))
 			{
 				if (!f.Ok) { Refused++; return res; }
-				Frames++;
+				Frames++; int prevLevy = CurrentLevy; CurrentLevy = b.LevyId;
 				Item[] savedInv = d.inventory; int savedSel = d.selectedItem, savedChest = d.chest;
 				Item[] b1 = d.bank.item, b2 = d.bank2.item, b3 = d.bank3.item, b4 = d.bank4.item;
 				int ttx = Player.tileTargetX, tty = Player.tileTargetY;
@@ -78,6 +80,7 @@ namespace Levy.Common.Agents.Body
 				}
 				finally
 				{
+					CurrentLevy = prevLevy;
 					if (view == null) Main.GameViewMatrix = null;
 					d.extraAccessory = false;
 					combat.To(d);
@@ -95,6 +98,7 @@ namespace Levy.Common.Agents.Body
 				Projectile p = Main.projectile[i];
 				if (!p.active || (_was[i] && _ident[i] == p.identity)) continue;
 				res.NewShots.Add(p);
+				if (p.bobber) { AgentFishing.Adopt(b, p); continue; } // a fishing line stays the body's own (its owner slot is the body's)
 				try { WeaponUse.TagSoldierProjectile(n, p, p.DamageType); } catch (Exception) { }
 				if (p.TryGetGlobalProjectile(out AgentShotTag tag)) tag.AgentLevyId = b.LevyId;
 			}

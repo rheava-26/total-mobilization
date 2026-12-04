@@ -188,14 +188,10 @@ namespace Levy.Common.Agents.Scripts
 				Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t));
 				return true;
 			}
-			int feet = by + 1;
-			for (int k = 0; k < 3; k++)
-			{
-				var p = new Point(bx + Dir, feet - 2 + k + 1);
-				if (Terrain.InWorld(p.X, p.Y) && Main.tile[p.X, p.Y].HasTile) Enqueue($"dig ({p.X},{p.Y})", b => b.Mine(p));
-			}
-			var step = new Point(bx + Dir, feet + 1);
-			Enqueue($"step down to ({step.X},{step.Y})", b => b.GoTo(step));
+			// the body digs its own body-sized passage (stairs down and sideways) with its best pickaxe
+			var dig = new Point(Math.Clamp(bx + Dir * 8, 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + 8));
+			_planKey = Key(dig.X, dig.Y);
+			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b.DigTo(dig));
 			return true;
 		}
 

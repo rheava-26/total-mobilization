@@ -303,20 +303,23 @@ namespace Levy.Common.Agents.Body
 		public HousingAction(Point t) { _t = t; }
 		public override string Name => "housing_query";
 		public override AgentActionResult Tick(AgentBody b) => Ok("done");
-		public override AgentActionResult Start(AgentBody b)
+		public override AgentActionResult Start(AgentBody b) => Query(_t);
+
+		/// <summary>The housing query itself (also the agent link's build script's final check): Ok = valid housing, Fail names what is missing.</summary>
+		public static AgentActionResult Query(Point _t)
 		{
-			if (!WorldGen.InWorld(_t.X, _t.Y, 12)) return Fail("the tile is outside the world");
+			if (!WorldGen.InWorld(_t.X, _t.Y, 12)) return AgentActionResult.Fail("the tile is outside the world");
 			bool room = WorldGen.StartRoomCheck(_t.X, _t.Y);
-			if (!room) return Fail($"not valid housing: {WorldGen.roomCheckFailureReason} (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all)");
+			if (!room) return AgentActionResult.Fail($"not valid housing: {WorldGen.roomCheckFailureReason} (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all)");
 			bool needs = WorldGen.RoomNeeds(NPCID.Guide);
 			if (!needs)
 			{
 				var miss = new List<string>();
 				foreach (var f in new[] { ("roomChair", "a chair"), ("roomTable", "a table or other flat surface"), ("roomTorch", "a light source"), ("roomDoor", "a door") })
 					if (typeof(WorldGen).GetField(f.Item1, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) is bool v && !v) miss.Add(f.Item2);
-				return Fail("the room is enclosed but is missing " + (miss.Count > 0 ? string.Join(", ", miss) : "a comfort item"));
+				return AgentActionResult.Fail("the room is enclosed but is missing " + (miss.Count > 0 ? string.Join(", ", miss) : "a comfort item"));
 			}
-			return Ok($"valid housing: an enclosed room with a chair, a table, a light and a door");
+			return AgentActionResult.Success($"valid housing: an enclosed room with a chair, a table, a light and a door");
 		}
 	}
 }

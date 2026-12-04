@@ -121,28 +121,12 @@ namespace Levy.Common.Agents.Scripts
 
 		public override string Progress() => $"{_template}: {_i}/{_todo.Count} spots done ({_placed} placed){(Refusals > 0 ? $", {Refusals} refused" : "")}";
 
-		/// <summary>The housing query a player gets from the housing menu: whether (x,y) is in a valid house, and if not, why.</summary>
+		/// <summary>The housing query a player gets from the housing menu: whether (x,y) is in a valid house, and if not, why. One implementation, the body's.</summary>
+		public static bool HousingValid(int x, int y) { try { return Body.HousingAction.Query(new Point(x, y)).Ok; } catch (Exception) { return false; } }
 		public static string HousingQuery(int x, int y)
 		{
-			try
-			{
-				if (!WorldGen.StartRoomCheck(x, y)) return "not a valid house: " + RoomFail();
-				if (!WorldGen.RoomNeeds(0)) return "not a valid house: missing " + Missing();
-				return "a valid house";
-			}
+			try { return Body.HousingAction.Query(new Point(x, y)).Reason; }
 			catch (Exception e) { return "housing check failed: " + e.Message; }
-		}
-		private static string RoomFail() => WorldGen.numRoomTiles < 60 ? "too small or not enclosed" : WorldGen.numRoomTiles > 750 ? "too large" : "not enclosed (walls, blocks or a background wall missing)";
-		private static bool Flag(string name)
-		{
-			var f = typeof(WorldGen).GetField(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-			return f == null || (bool)f.GetValue(null);
-		}
-		private static string Missing()
-		{
-			var l = new List<string>();
-			if (!Flag("roomTorch")) l.Add("a light source"); if (!Flag("roomDoor")) l.Add("a door"); if (!Flag("roomChair")) l.Add("a chair"); if (!Flag("roomTable")) l.Add("a table");
-			return l.Count > 0 ? string.Join(", ", l) : "something";
 		}
 	}
 }

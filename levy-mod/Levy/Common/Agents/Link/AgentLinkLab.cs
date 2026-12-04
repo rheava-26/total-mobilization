@@ -231,6 +231,15 @@ namespace Levy.Common.Agents.Link
 			public AgentActionResult Buy(int npcIndex, int shopSlot, int count) => AgentActionResult.Fail("stub body");
 			public AgentActionResult Sell(int npcIndex, int bagSlot) => AgentActionResult.Fail("stub body");
 			public AgentActionResult Equip(int bagSlot, int equipSlot) => AgentActionResult.Fail("stub body");
+			public AgentActionResult DigTo(Point tile) => AgentActionResult.Fail("stub body: no digging passage");
+			public AgentActionResult BridgeTo(Point tile, int itemType = 0) => AgentActionResult.Fail("stub body: no bridging");
+			public AgentActionResult ClimbRope(int tiles) => AgentActionResult.Fail("stub body: no climbing");
+			public AgentActionResult Inventory(string op, int bagSlot = -1) => AgentActionResult.Fail("stub body");
+			public AgentActionResult MoveSlot(int fromSlot, int toSlot) => AgentActionResult.Fail("stub body");
+			public AgentActionResult SetSpawn(Point bedTile) => AgentActionResult.Fail("stub body");
+			public AgentActionResult Service(int npcIndex, string service, int bagSlot = -1) => AgentActionResult.Fail("stub body");
+			public AgentActionResult Interact(Point tile) => AgentActionResult.Fail("stub body");
+			public AgentActionResult HousingQuery(Point tile) => AgentActionResult.Fail("stub body");
 			public void Cancel() { _goal = null; _onDone = null; if (_action != null) Finish(AgentActionResult.Fail("cancelled")); }
 		}
 	}

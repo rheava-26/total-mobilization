@@ -58,6 +58,8 @@ namespace Levy.Common.Testing
 		private static void KeepCommander()
 		{
 			Player p = Main.player[0];
+			// the agent link's self-stepper (agent mode on) parks a Spectator stand-in in slot 0 while the world idles; this lab's commander is a plain player
+			{ int sb = ModContent.BuffType<global::Levy.Content.Buffs.SpectatorBuff>(); if (p.HasBuff(sb)) p.ClearBuff(sb); }
 			p.active = true; p.dead = false; p.name = "AgentLabCmd"; p.difficulty = PlayerDifficultyID.SoftCore;
 			p.statLifeMax = p.statLifeMax2 = 500; p.statLife = 500;
 			p.position = _cmdAt; p.velocity = Vector2.Zero;
@@ -108,6 +110,7 @@ namespace Levy.Common.Testing
 			for (int x = X0 - 30; x <= X0 + 170; x++) for (int y = Y0 - 62; y < Y0 + 26; y++) WorldGen.SquareTileFrame(x, y, true);
 		}
 
+		private static bool Spec0() => global::Levy.Common.Potions.SpectatorPlayer.IsSpectator(Main.player[0]);
 		private static Item Make(int type, int stack = 1) { var it = new Item(); it.SetDefaults(type); it.stack = Math.Min(stack, it.maxStack); return it; }
 
 		private static SoldierRecord MakeAgent(string name, Vector2 at)
@@ -377,7 +380,7 @@ namespace Levy.Common.Testing
 				Watch = false;
 				int bricks1 = Bricks(X0 + 132, X0 + 148);
 				int life1 = recA.HasBody ? Main.npc[recA.BodyIndex].life : 0;
-				Note($"dynamite: walk {R(g)} | throw {R(r)} | dummy hits {DummyHits} damage {DummyDamage} | floor bricks near the dummy {bricks0} -> {bricks1} | damage passes {AgentBodySystem.AgentDamagePasses} with dummies {AgentBodySystem.AgentDummyPasses} dummy friendly={_dummy?.friendly} dontTakeDamage={_dummy?.dontTakeDamage} immortal={_dummy?.immortal} at ({_dummy?.Center.X / 16:0},{_dummy?.Center.Y / 16:0}) | self-hits {AgentShotTag.SelfHits - self0} (body life {life0} -> {life1}, dead={recA.Dead})");
+				Note($"dynamite: walk {R(g)} | throw {R(r)} | dummy hits {DummyHits} damage {DummyDamage} | floor bricks near the dummy {bricks0} -> {bricks1} | commander spectator={Spec0()} | damage passes {AgentBodySystem.AgentDamagePasses} with dummies {AgentBodySystem.AgentDummyPasses} dummy friendly={_dummy?.friendly} dontTakeDamage={_dummy?.dontTakeDamage} immortal={_dummy?.immortal} at ({_dummy?.Center.X / 16:0},{_dummy?.Center.Y / 16:0}) | self-hits {AgentShotTag.SelfHits - self0} (body life {life0} -> {life1}, dead={recA.Dead})");
 				// a stick dropped at its own feet: the thrower is in the blast (a player's rule)
 				for (int y = Y0 - 4; y < Y0; y++) SetTile(X0 + 123, y, TileID.Stone); // a rock face one step ahead: the stick bounces back to its feet
 				var g2 = Wait(a, a.GoTo(new Point(X0 + 120, Y0 - 1)), 60 * 30);

@@ -65,8 +65,7 @@ namespace Levy.Common.Agents.Body
 
 		public override void PostUpdateNPCs()
 		{
-			if (Main.netMode == NetmodeID.MultiplayerClient || _ctl.Count == 0 && !AnyAgent()) return;
-			if (!AgentSwitch.Master) return;
+			if (!AgentSwitch.Master || Main.netMode == NetmodeID.MultiplayerClient || _ctl.Count == 0 && !AnyAgent()) return;
 			var roster = RosterSystem.Instance; if (roster == null) return;
 			foreach (var r in roster.Regulars)
 			{

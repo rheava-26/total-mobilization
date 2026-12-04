@@ -128,7 +128,7 @@ namespace Levy.Common.Agents.Link
 			bool natural = c != _lastCount;
 			if (natural) { NaturalTicks += c - _lastCount; _standIn = false; Upkeep(); }
 			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
-			if (!natural && AgentMode.SelfStep && !ClientConnected())
+			if (!natural && AgentMode.SelfStep && !_stepping && global::Levy.Common.Testing.WorldStep.Depth == 0 && !ClientConnected())
 			{
 				if (!Paused || _stepBudget > 0)
 				{

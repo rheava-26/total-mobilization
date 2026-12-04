@@ -53,7 +53,8 @@ namespace Levy.Content.NPCs
 		private bool Agent_Hold()
 		{
 			var ctl = AgentCtl;
-			return ctl != null && ctl.KinematicTick(this);
+			if (ctl == null) return false;
+			return global::Levy.Common.Agents.Parity.ParityWall.Pull(this) || ctl.KinematicTick(this); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
 		}
 
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>

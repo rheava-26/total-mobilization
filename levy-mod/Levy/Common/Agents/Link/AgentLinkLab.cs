@@ -72,6 +72,7 @@ namespace Levy.Common.Agents.Link
 			// a lit copper vein at the room's east side, 14 tiles from the middle, under a torch
 			Copper = new Point(Cx + 14, FloorY - 1);
 			for (int k = 0; k < 6; k++) { Solid(Cx + 12 + k, FloorY, TileID.Copper); Solid(Cx + 12 + k, FloorY + 1, TileID.Copper); }
+			{ Tile w = Main.tile[Cx + 15, FloorY - 6]; w.WallType = WallID.Stone; } // a torch needs a wall behind it, or it drops
 			WorldGen.PlaceTile(Cx + 15, FloorY - 6, TileID.Torches, true, true);
 			if (!Main.tile[Cx + 15, FloorY - 6].HasTile) { Tile t = Main.tile[Cx + 15, FloorY - 6]; t.HasTile = true; t.TileType = TileID.Torches; }
 			// a chest 8 tiles west with loot

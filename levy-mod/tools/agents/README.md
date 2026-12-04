@@ -42,5 +42,5 @@ The session gets `--tools ""` (no built-in tools: no shell, no files), `--strict
 
 ## The tools an agent has
 status, look (screen PNG, minimap, inventory, map), say, read_chat, set_tactics, run_script, cancel_script, script_status,
-wait_for_event (long poll), resume, housing_query, notes, body_actions, and one `body_*` tool per body action (generated from IAgentBody and any
+wait_for_event (long poll), wake_rules (which kinds wake, periodic report events), resume, housing_query, notes, body_actions, and one `body_*` tool per body action (generated from IAgentBody and any
 further IAgent* interface the body implements, so new body actions appear by themselves).

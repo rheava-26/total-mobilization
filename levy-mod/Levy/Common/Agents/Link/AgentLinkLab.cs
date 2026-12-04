@@ -99,6 +99,13 @@ namespace Levy.Common.Agents.Link
 				if (k >= 5) { int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); } }
 				var rec = AgentAdmin.NewLevy("Pvt. Agent" + (k + 1), at, ItemID.CopperShortsword);
 				if (rec == null) throw new InvalidOperationException("levy did not spawn for " + id);
+				if (k == n - 1 && (bool?)j["real_last"] == true && AgentBodies.Get(rec.Id) != null)
+				{
+					// the last agent keeps the real body (when this build has one): the link against the body builder's actions
+					var ra = AgentRegistry.Add(id, rec.Name, rec.Id, null);
+					tokens.Add(new JObject { ["id"] = id, ["token"] = ra.Token, ["levy_id"] = rec.Id, ["real_body"] = true });
+					continue;
+				}
 				var stub = new StubBody(rec.Id, at);
 				stub.BagItems[0].SetDefaults(ItemID.Torch); stub.BagItems[0].stack = 30;
 				stub.BagItems[1].SetDefaults(ItemID.CopperPickaxe);

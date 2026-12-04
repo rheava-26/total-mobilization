@@ -70,7 +70,7 @@ def main():
         except Exception as e: code, h = 0, {"error": str(e)}
         time.sleep(0.5)
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
-    setup = admin("lab_setup", agents=10)
+    setup = admin("lab_setup", agents=10, real_last=True)
     toks = {a["id"]: a["token"] for a in setup["agents"]}
     note(f"scene {json.dumps({k: setup[k] for k in ('cx', 'floor_y', 'copper', 'chest', 'silver')})}; {len(toks)} agents")
     a1 = toks["a1"]
@@ -242,6 +242,22 @@ def main():
     over = perf["tick_ms_with_agents"] - perf["tick_ms_without"]
     check("the shared scan with 10 agents costs under 0.5 ms per tick on average and no tick over 8 ms (ticks with a garbage collection apart)", perf["scan_ms_per_tick"] < 0.5 and perf["scan_ms_max_tick"] < 8 and over < 1.5,
           f"scan {perf['scan_ms_per_tick']} ms/tick, worst tick {perf['scan_ms_max_tick']} ms ({perf.get('scan_max_tick_what')}), worst with a GC {perf.get('scan_ms_max_tick_with_gc')} ms, full pass {perf['full_pass_ms']} ms, tick +{over:.3f} ms")
+
+    # ---- the real body, when this build has one (agentbody merged): its own actions appear as tools and a body action runs
+    real = [a for a in setup["agents"] if a.get("real_body")]
+    if real:
+        rt = real[0]["token"]
+        code, tlr = call("/tools", None, rt)
+        rnames = [t["name"] for t in tlr.get("result", [])]
+        extra = [n for n in rnames if n.startswith("body_") and n not in want]
+        s0 = tool(rt, "status")["result"]["body"]
+        gr = tool(rt, "body_go_to", tile=[s0["x"] + 2, s0["y"] + 1])
+        time.sleep(4)
+        s1 = tool(rt, "status")["result"]["body"]
+        note(f"real body {real[0]['id']}: extra body tools {extra}; go_to {gr.get('result')}; x {s0['x']} -> {s1['x']}; last {s1.get('last_result')}")
+        check("with the real body, its extra actions are tools and body_go_to moves it", len(extra) > 0 and gr.get("ok") and s1["x"] != s0["x"], f"{extra} {gr} {s0['x']}->{s1['x']}")
+    else:
+        note("no real agent body in this build (the body builder's code is not merged): real-body checks skipped")
 
     # ---- recording
     mp = admin("map_snapshot", scale=4)

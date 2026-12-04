@@ -55,7 +55,11 @@ namespace Levy.Common.Agents.Perception
 			return new Rectangle(cx - ScreenW / 2, cy - ScreenH / 2, ScreenW, ScreenH);
 		}
 
-		private sealed class Cluster { public Rectangle Box; public readonly List<(Agent A, Vector2 P, Rectangle R)> Members = new(); }
+		private sealed class Cluster { public Rectangle Box; public LightField Field; public readonly List<(Agent A, Vector2 P, Rectangle R)> Members = new(); }
+		/// <summary>The cycle's work units: one agent each, in cluster order (a cluster's light is computed by its first unit and reused by the rest).</summary>
+		private static readonly List<(Cluster C, int M)> _units = new();
+		/// <summary>Extra margin of a shared light field, so bodies that move during the cycle stay inside it.</summary>
+		public const int MoveMargin = 8;
 		private static List<Cluster> _plan = new(); private static List<Vector2> _carried = new(); private static Dictionary<Agent, bool> _carries = new();
 
 		/// <summary>Groups the agents' screens into clusters (overlapping screens share one light field) and notes who carries light.</summary>
@@ -79,6 +83,7 @@ namespace Levy.Common.Agents.Perception
 						if (clusters[i].Box.Intersects(clusters[j].Box)) { clusters[i].Box = Rectangle.Union(clusters[i].Box, clusters[j].Box); clusters[i].Members.AddRange(clusters[j].Members); clusters.RemoveAt(j); merged = true; }
 			}
 			LastClusters = clusters.Count; _plan = clusters;
+			_units.Clear(); foreach (var c in clusters) for (int m = 0; m < c.Members.Count; m++) _units.Add((c, m));
 		}
 
 		private static void ScanCluster(Cluster c)
@@ -101,22 +106,32 @@ namespace Levy.Common.Agents.Perception
 			foreach (var c in _plan) ScanCluster(c);
 		}
 
-		/// <summary>The scan spread over <see cref="AgentMode.ScanEvery"/> ticks: the clusters are planned on the first tick of a cycle and one share of them is scanned
-		/// each tick, so no single tick pays for every agent. Returns the agents whose view was refreshed now.</summary>
+		/// <summary>The scan spread over <see cref="AgentMode.ScanEvery"/> ticks: the clusters are planned on the first tick of a cycle and one agent at a time is scanned
+		/// on the following ticks (the first agent of a cluster computes its light, the others reuse it), so no single tick pays for every agent. Returns the agents refreshed now.</summary>
 		public static List<Agent> Tick(List<Agent> agents)
 		{
 			int every = Math.Max(1, AgentMode.ScanEvery), phase = (int)(Main.GameUpdateCount % (uint)every);
 			if (phase == 0) { Passes++; Plan(agents); }
 			var done = new List<Agent>();
-			for (int k = phase; k < _plan.Count; k += every)
+			for (int u = phase; u < _units.Count; u += every)
 			{
-				var c = _plan[k];
-				c.Members.RemoveAll(m => !agents.Contains(m.A));
-				if (c.Members.Count == 0) continue;
-				// bodies move during the cycle: take the screen from where they stand now
-				for (int i = 0; i < c.Members.Count; i++) { var p = c.Members[i].A.Position; if (p.HasValue) { var r = ScreenOf(p.Value); c.Members[i] = (c.Members[i].A, p.Value, r); c.Box = Rectangle.Union(c.Box, r); } }
-				ScanCluster(c);
-				done.AddRange(c.Members.Select(m => m.A));
+				var (c, m) = _units[u];
+				var a = c.Members[m].A;
+				if (!agents.Contains(a)) continue;
+				var p = a.Position; if (!p.HasValue) continue;
+				var r = ScreenOf(p.Value);
+				if (c.Field == null || !c.Field.Contains(r.Left, r.Top) || !c.Field.Contains(r.Right - 1, r.Bottom - 1))
+				{
+					var box = c.Field == null ? Rectangle.Union(c.Box, r) : r;
+					int pad = LightPad + MoveMargin;
+					c.Field = LightModel.Compute(box.X - pad, box.Y - pad, box.Width + 2 * pad, box.Height + 2 * pad, _carried);
+				}
+				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = c.Field, Body = p.Value, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = HasBuff(a, BuffID.Spelunker) };
+				ScanTiles(a, v);
+				a.View = v;
+				var one = new List<Agent> { a };
+				ScanBeings(one); ScanItems(one);
+				done.Add(a);
 			}
 			return done;
 		}

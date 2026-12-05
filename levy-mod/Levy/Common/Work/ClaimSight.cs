@@ -59,6 +59,19 @@ namespace Levy.Common.Work
 			return false;
 		}
 
+		/// <summary>The claim's rules changed: everything already seen is looked at again for what is wanted now, and the bans are lifted.</summary>
+		public void Rescan()
+		{
+			Targets.Clear(); Banned.Clear();
+			for (int i = 0; i < _c.W * _c.H; i++)
+			{
+				if ((_bits[i >> 6] & (1UL << (i & 63))) == 0) continue;
+				Point p = FromIndex(i);
+				if (Wanted(_c, p.X, p.Y)) Targets.Add(i);
+			}
+			Revision++;
+		}
+
 		// ------------------------------------------------------------------ looking
 		private static readonly List<Vector2> _lights = new();
 
@@ -84,11 +97,19 @@ namespace Levy.Common.Work
 					bool spel = spelunker && t.HasTile && dx <= 40 && dy <= 40 && (TileID.Sets.Ore[t.TileType] || (_c.Take >= ClaimTake.OresGems && IsGem(t.TileType)));
 					bool lit = field.Lit(x, y) || (nightOwl && dx <= 18 && dy <= 18);
 					if (!lit && !spel) continue;
-					if (!spel && !Clear(ex, ey, x, y)) continue;
+					if (!spel && !Visible(ex, ey, x, y)) continue;
 					if (Mark(i)) { found++; if (Wanted(_c, x, y)) Targets.Add(i); }
 				}
 			if (found > 0) Revision++;
 			return found;
+		}
+
+		/// <summary>A tile is seen when a straight line reaches it, or reaches an open tile beside it (the face of a wall is seen along its length, as a player sees it).</summary>
+		private static bool Visible(int ex, int ey, int x, int y)
+		{
+			if (Clear(ex, ey, x, y)) return true;
+			if (!SolidBlock(x, y)) return false;
+			return (!SolidBlock(x - 1, y) && Clear(ex, ey, x - 1, y)) || (!SolidBlock(x + 1, y) && Clear(ex, ey, x + 1, y)) || (!SolidBlock(x, y - 1) && Clear(ex, ey, x, y - 1)) || (!SolidBlock(x, y + 1) && Clear(ex, ey, x, y + 1));
 		}
 
 		/// <summary>True when the line from tile (x0,y0) to (x1,y1) crosses no solid block before the last tile.</summary>

@@ -147,7 +147,8 @@ namespace Levy.Common.Testing
 			{
 				var n = Body(rec); var w = WorkSystem.Workers.GetValueOrDefault(rec.Id); var ctl = AgentBodySystem.Controller(rec.Id);
 				var items = new List<string>(); for (int i = 0; i < Main.maxItems; i++) { var it = Main.item[i]; if (it.active && !it.IsAir) { int tx = (int)(it.Center.X / 16), ty = (int)(it.Center.Y / 16); if (tx >= c.X0 - 8 && tx <= c.X1 + 8 && ty >= c.Y0 - 8 && ty <= c.Y1 + 8) items.Add(it.Name + "@" + (tx - c.X0) + "," + (ty - c.Y0)); } }
-				Note($"DUMP {tag}: pos=({(n != null ? (int)(n.NPC.Bottom.X / 16) - c.X0 : -1)},{(n != null ? (int)(n.NPC.Bottom.Y / 16) - c.Y0 : -1)}) hp={rec.CurrentHp}/{rec.MaxHp} doing={w?.Doing} target=({(w != null ? w.Target.X - c.X0 : 0)},{(w != null ? w.Target.Y - c.Y0 : 0)}) fails={w?.Fails} haulFails={w?.HaulFails} done={w?.Done} full={w?.Full} retreat={w?.Retreating} seen={c.Sight?.SeenCount} targets={c.Sight?.Targets.Count} banned={c.Sight?.Banned.Count} last='{ctl?.LastResult}' busy={ctl?.IsBusy} why='{w?.Why}' status='{WorkSystem.StatusOf(rec)}' items=[{string.Join(" ", items.Take(12))}] decisions={WorkSystem.Decisions} floods={WorkSystem.Floods}");
+				if (w != null) { var sb = new System.Text.StringBuilder(); for (int yy = w.Target.Y - 4; yy <= w.Target.Y + 7; yy++) { for (int xx = w.Target.X - 12; xx <= w.Target.X + 3; xx++) { var tt = Main.tile[xx, yy]; sb.Append(!tt.HasTile ? '.' : TileID.Sets.Ore[tt.TileType] ? 'o' : Main.tileSolid[tt.TileType] ? '#' : 't'); } sb.Append('/'); } Note($"MAP {tag} x{w.Target.X - 12}..{w.Target.X + 3} y{w.Target.Y - 4}..: {sb}"); }
+				Note($"DUMP {tag}: pos=({(n != null ? (int)(n.NPC.Bottom.X / 16) - c.X0 : -1)},{(n != null ? (int)(n.NPC.Bottom.Y / 16) - c.Y0 : -1)}) hp={rec.CurrentHp}/{rec.MaxHp} doing={w?.Doing} target=({(w != null ? w.Target.X - c.X0 : 0)},{(w != null ? w.Target.Y - c.Y0 : 0)}) fails={w?.Fails} haulFails={w?.HaulFails} done={w?.Done} full={w?.Full} retreat={w?.Retreating} seen={c.Sight?.SeenCount} targets={c.Sight?.Targets.Count} banned={c.Sight?.Banned.Count} last='{ctl?.LastResult}' busy={ctl?.IsBusy} why='{w?.Why}' lastFail='{w?.LastFail}' status='{WorkSystem.StatusOf(rec)}' items=[{string.Join(" ", items.Take(12))}] decisions={WorkSystem.Decisions} floods={WorkSystem.Floods}");
 			}
 			catch (Exception e) { Note("DUMP failed " + e.Message); }
 		}
@@ -208,19 +209,19 @@ namespace Levy.Common.Testing
 
 			// ---- 2. a long lit cave, ore across it: explore first
 			{
-				int ax = 1300; Fill(ax, y0 - 16, ax + 100, y0 + 6, TileID.Stone); Carve(ax + 2, y0 - 13, ax + 95, y0 - 1);
-				for (int x = ax + 14; x <= ax + 90; x += 12) Torch(x, y0 - 1);
-				for (int y = y0 - 9; y <= y0 - 5; y++) { Set(ax + 96, y, TileID.Copper); Set(ax + 97, y, TileID.Copper); }
-				Finish(ax, y0 - 16, ax + 100, y0 + 6);
+				int ax = 1300; Fill(ax, y0 - 16, ax + 112, y0 + 6, TileID.Stone); Carve(ax + 2, y0 - 13, ax + 95, y0 - 1);
+				for (int x = ax + 14; x <= ax + 94; x += 10) Torch(x, y0 - 1);
+				for (int y = y0 - 7; y <= y0 - 3; y++) { Set(ax + 96, y, TileID.Copper); Set(ax + 97, y, TileID.Copper); }
+				Finish(ax, y0 - 16, ax + 112, y0 + 6);
 				var s = Station(ax); var rec = MakeWorker(s, "Monica");
 				_cmdAt = new Vector2((ax + 4) * 16, (y0 - 3) * 16);
 				Step(10);
-				var c = NewClaim(ax + 1, y0 - 14, ax + 99, y0 + 5);
+				var c = NewClaim(ax + 1, y0 - 14, ax + 110, y0 + 5);
 				bool ok = c != null && s.Armory != null && s.Barracks != null;
 				Check("cave scene built: claim, barracks, armory, a levy", ok);
 				if (!ok) return;
-				int ore0 = CountType(ax, y0 - 16, ax + 100, y0 + 6, TileID.Copper);
-				int solid0 = CountTiles(ax + 1, y0 - 14, ax + 99, y0 + 5, t => t.HasTile && t.TileType == TileID.Stone);
+				int ore0 = CountType(ax, y0 - 16, ax + 112, y0 + 6, TileID.Copper);
+				int solid0 = CountTiles(ax + 1, y0 - 14, ax + 110, y0 + 5, t => t.HasTile && t.TileType == TileID.Stone);
 				Check("the pickaxe is in the Armory, not the levy, before work", s.Armory.Storage.Any(i => i != null && i.type == ItemID.CopperPickaxe) && (rec.Agent == null || rec.Agent.Count(ItemID.CopperPickaxe) == 0));
 				c.Workers = 1; WorkSystem.Assign(rec, c, Main.player[0]);
 				Check("a Work order sets the levy's claim and order", rec.Order == SoldierOrder.Work && rec.WorkClaim == c.Id && WorkSystem.IsWorker(rec));
@@ -230,17 +231,22 @@ namespace Levy.Common.Testing
 					Step(5); ticks += 5; n = Body(rec); if (n == null) break;
 					float x = n.NPC.Bottom.X; if (n.NPC.velocity.Y == 0) walked += Math.Abs(x - lastX) / 16f; lastX = x;
 					if (!tookPick && rec.Agent != null && rec.Agent.Count(ItemID.CopperPickaxe) > 0) tookPick = true;
-					if (CountType(ax, y0 - 16, ax + 100, y0 + 6, TileID.Copper) == 0) break;
+					if (CountType(ax, y0 - 16, ax + 112, y0 + 6, TileID.Copper) == 0) break;
 				}
-				int ore1 = CountType(ax, y0 - 16, ax + 100, y0 + 6, TileID.Copper);
-				int solid1 = CountTiles(ax + 1, y0 - 14, ax + 99, y0 + 5, t => t.HasTile && t.TileType == TileID.Stone);
+				int ore1 = CountType(ax, y0 - 16, ax + 112, y0 + 6, TileID.Copper);
+				int solid1 = CountTiles(ax + 1, y0 - 14, ax + 110, y0 + 5, t => t.HasTile && t.TileType == TileID.Stone);
 				int dug = solid0 - solid1;
 				int straight = 96 - 12;
 				Note($"cave: ticks={ticks} oreTilesMined={ore0 - ore1}/{ore0} stoneDug={dug} walkedTiles={walked:0} straightLineDigWouldBe={straight} workerMined={WorkSystem.Workers.GetValueOrDefault(rec.Id)?.Mined} planDug={WorkSystem.Workers.GetValueOrDefault(rec.Id)?.DugTiles} planWalk={WorkSystem.Workers.GetValueOrDefault(rec.Id)?.WalkedTiles}");
 				Check("the worker took the pickaxe from the Armory", tookPick);
 				Check("the worker mined the ore across the cave", ore0 - ore1 >= ore0 - 2 && ore0 - ore1 > 0);
 				Check("it explored by walking: walked far more than it dug", walked >= 60 && dug <= 14 && dug * 4 < straight);
-				if (ore1 > 0) Dump("cave", rec, c);
+				if (ore1 > 0)
+				{
+					Dump("cave", rec, c);
+					var left = new List<string>(); for (int x = ax; x <= ax + 112; x++) for (int y = y0 - 16; y <= y0 + 6; y++) if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.Copper) left.Add($"({x - c.X0},{y - c.Y0}){(c.Sight != null && c.Sight.Seen(x, y) ? "S" : "u")}{(c.Sight != null && c.Sight.IsBanned(x, y) ? "B" : "")}");
+					Note("cave ore left: " + string.Join(" ", left));
+				}
 				int copper = rec.Agent?.Count(ItemID.CopperOre) ?? 0; int onGround = 0;
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && Main.item[i].type == ItemID.CopperOre) onGround += Main.item[i].stack;
 				Note($"cave drops: copper ore in the worker's bag={copper} lying about={onGround} tiles mined={ore0 - ore1}");
@@ -308,6 +314,7 @@ namespace Levy.Common.Testing
 				Step(300);
 				int cu = rec.Agent?.Count(ItemID.CopperOre) ?? 0, gr = CountGround(ItemID.CopperOre);
 				Note($"drops: copper tiles mined {6 - CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Copper)}/6, bag copper ore={cu}, on ground={gr}, ticks={tk}");
+				if (cu + gr < 6) Dump("dropsearly", rec, c);
 				Check("drop count matches the tiles' real drops (6 copper ore)", cu + gr == 6 && cu >= 5);
 				Check("pick power: a copper pickaxe leaves the hellstone alone", CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Hellstone) == 2);
 				Check("Take = Ores leaves gems alone", CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Amethyst) == 2);
@@ -427,6 +434,7 @@ namespace Levy.Common.Testing
 				int bag = rec.Agent?.Count(ItemID.CopperOre) ?? 0, grd = CountGround(ItemID.CopperOre);
 				float dist = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && Main.item[i].type == ItemID.CopperOre) dist = Math.Max(dist, Vector2.Distance(Main.item[i].Center, p0.Center) / 16f);
 				Note($"haul to commander: tiles mined={6 - CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Copper)} commander picked up={pl1 - pl0} on ground={grd} (farthest {dist:0} tiles from the commander) worker bag={bag} ticks={tk}");
+				if (bag > 0) Dump("cmdhaul", rec, c);
 				Check("haul to the commander: the ore reaches the commander and nothing is duplicated or lost", (pl1 - pl0) + grd + bag == 6 && bag == 0 && (pl1 - pl0) + grd == 6 && dist <= 6);
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
 			}

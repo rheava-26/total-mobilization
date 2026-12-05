@@ -38,6 +38,7 @@ namespace Levy.Common.Work
 		public Point Origin; public uint Stamp; public int TerrainStamp;
 		public readonly byte[] Reach;   // 1 = a standing cell the worker can walk to
 		public int ReachCount;
+		public int Boost;       // the pick's tile-range bonus (negative for the short copper pick): the same reach the body's Mine action checks
 
 		public WorkMap(Claim c)
 		{
@@ -164,6 +165,9 @@ namespace Levy.Common.Work
 			bool good = true;
 			if (nx != x && ny < y) Add(x, y - 3, ref cost, into, ref good);       // head room for the hop up
 			Add(nx, ny - 2, ref cost, into, ref good); Add(nx, ny - 1, ref cost, into, ref good); Add(nx, ny, ref cost, into, ref good);
+			// the body is 20 px wide: a passage is two columns (the step's own and the one beyond it in the direction of travel), as wide as the body, or it cannot walk in
+			int ex = nx != x ? nx + (nx - x) : nx + 1;
+			Add(ex, ny - 2, ref cost, into, ref good); Add(ex, ny - 1, ref cost, into, ref good); Add(ex, ny, ref cost, into, ref good);
 			if (downShaft) Add(x, y + 1, ref cost, into, ref good);
 			if (!good) return false;
 			if (TileNav.HasLava(nx, ny) || TileNav.HasLava(nx, ny - 1) || TileNav.HasLava(nx, ny + 1)) return false;
@@ -220,13 +224,14 @@ namespace Levy.Common.Work
 				foreach (int oi in ores)
 				{
 					Point t = s.FromIndex(oi);
-					for (int cx = t.X - 5; cx <= t.X + 5; cx++)
-						for (int cy = t.Y - 4; cy <= t.Y + 4; cy++)
+					for (int cx = t.X - 7 - Math.Max(0, Boost); cx <= t.X + 7 + Math.Max(0, Boost); cx++)
+						for (int cy = t.Y - 7 - Math.Max(0, Boost); cy <= t.Y + 7 + Math.Max(0, Boost); cy++)
 						{
 							if (!In(cx, cy)) continue;
 							int ci = Ix(cx, cy); int dd = _dist[ci];
 							if (dd == int.MaxValue || dd >= best) continue;
-							if (!AgentWorld.InReach(AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(cx, cy)), t.X, t.Y, 0)) continue;
+							if (!AgentWorld.InReach(AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(cx, cy)), t.X, t.Y, Boost)) continue;
+							if (Reach[ci] == 0 && !TileNav.IsFloor(cx, cy + 1)) continue;   // a place to stand, never a cell in mid-air
 							if (!TileNav.IsBodyClear(cx, cy) && Dig(cx, cy, s, pick, dummy) == 0) continue;
 							best = dd; bestCell = ci; bestTarget = oi; toOre = true;
 						}

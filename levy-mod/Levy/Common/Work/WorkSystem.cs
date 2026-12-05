@@ -46,7 +46,7 @@ namespace Levy.Common.Work
 			public uint BridgeBanUntil, TunnelBanUntil;
 			public string HaulTo = "";
 			public int ReachFailsInRow;
-			public string Why = "";
+			public string Why = "", LastFail = "";
 			public readonly Dictionary<int, int> CollectTries = new();
 		}
 
@@ -126,7 +126,7 @@ namespace Levy.Common.Work
 		}
 
 		/// <summary>A claim's rules changed: every worker plans again.</summary>
-		public static void ClaimChanged(Claim c) { foreach (var w in Workers.Values) if (w.ClaimId == c.Id) { w.Map = null; w.Done = false; w.NextThink = 0; } }
+		public static void ClaimChanged(Claim c) { c.Sight?.Rescan(); foreach (var w in Workers.Values) if (w.ClaimId == c.Id) { w.Map = null; w.Done = false; w.NextThink = 0; } }
 
 		/// <summary>A claim was deleted: its workers go back to the army.</summary>
 		public static void ClaimRemoved(int id)
@@ -289,7 +289,7 @@ namespace Levy.Common.Work
 			var res = ctl.LastResult;
 			if (res != null && res != w.SeenResult)
 			{
-				w.SeenResult = res;
+				w.SeenResult = res; if (!res.Ok && w.Doing != Kind.Collect) { string lf = (w.LastFail + " ; " + $"{w.Doing}: {res.Reason} at ({w.Target.X - c.X0},{w.Target.Y - c.Y0}) feet ({feet.X - c.X0},{feet.Y - c.Y0})"); w.LastFail = lf.Length > 900 ? lf.Substring(lf.Length - 900) : lf; }
 				switch (w.Doing)
 				{
 					case Kind.Mine:
@@ -359,7 +359,7 @@ namespace Levy.Common.Work
 					return;
 				}
 			}
-			var map = w.Map;
+			var map = w.Map; { int pi = AgentWorld.BestTool(ctl.Bag, AgentWorld.ToolKind.Pick); map.Boost = pi >= 0 ? ctl.Bag[pi].tileBoost : 0; }
 			if (!c.Contains(feet.X, feet.Y) && !map.In(feet.X, feet.Y)) { Travel(w, ctl, c, s, feet, now); return; }
 			// seen ore the worker stands within reach of
 			if (TryMine(w, ctl, n, c, s, map, feet, pick, dummy, now)) return;
@@ -431,26 +431,36 @@ namespace Levy.Common.Work
 				_reserved[Key(c, idx)] = w.Id;
 				w.Doing = Kind.Mine; w.Target = t; w.TargetIndex = idx;
 				w.Status = LevyUtil.T("Work.St.Mining", WorkChat.TileName(t.X, t.Y));
-				AgentAction act = Walker.At(n, stand, 0, 0) || AgentWorld.InReach(n.NPC.position, t.X, t.Y, 0)
+				AgentAction act = Walker.At(n, stand, 0, 0) || AgentWorld.InReach(n.NPC.position, t.X, t.Y, ctl.Bag[AgentWorld.BestTool(ctl.Bag, AgentWorld.ToolKind.Pick)].tileBoost)
 					? new MineAction(t, false)
 					: new SeqAction("work_mine", new GoToAction(stand, 0), new MineAction(t, false));
 				var r = ctl.BeginWork(act);
 				if (r != null && !r.Ok) { s.Ban(t.X, t.Y, 1200); _reserved.Remove(Key(c, idx)); w.Doing = Kind.None; w.NextThink = now + 5; }
 				return true;
 			}
-			w.Why = $"cand {cand.Count} noBreak {noBreak} noCost {noCost} noStand {noStand} firstTarget ({s.FromIndex(cand[0].idx).X - c.X0},{s.FromIndex(cand[0].idx).Y - c.Y0}) feet ({feet.X - c.X0},{feet.Y - c.Y0})";
+			w.Why = $"cand {cand.Count} noBreak {noBreak} noCost {noCost} noStand {noStand} firstTarget ({s.FromIndex(cand[0].idx).X - c.X0},{s.FromIndex(cand[0].idx).Y - c.Y0}) reach {map.ReachCount} nearReach {NearReach(map, s.FromIndex(cand[0].idx))} feet ({feet.X - c.X0},{feet.Y - c.Y0})";
 			return false;
+		}
+
+		private static string NearReach(WorkMap map, Point t)
+		{
+			int bd = int.MaxValue; Point bp = default;
+			for (int x = t.X - 15; x <= t.X + 15; x++) for (int y = t.Y - 15; y <= t.Y + 15; y++) if (map.Reachable(x, y)) { int d = Math.Abs(x - t.X) + Math.Abs(y - t.Y); if (d < bd) { bd = d; bp = new Point(x, y); } }
+			if (bd == int.MaxValue) return "none";
+			var tl = AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(bp.X, bp.Y));
+			return $"({bp.X - map.C.X0},{bp.Y - map.C.Y0}) inReach={AgentWorld.InReach(tl, t.X, t.Y, 0)} covers={AgentWorld.CoversTile(tl, t.X, t.Y)} rx={Player.tileRangeX} ry={Player.tileRangeY} tl=({tl.X / 16f:0.0},{tl.Y / 16f:0.0}) t=({t.X},{t.Y})";
 		}
 
 		private static bool FindStand(WorkMap map, Point t, int boost, Point from, out Point stand)
 		{
 			stand = default; int best = int.MaxValue;
-			for (int dx = -5 - boost; dx <= 5 + boost; dx++)
-				for (int dy = -4 - boost; dy <= 4 + boost; dy++)
+			int rx = 7 + Math.Max(0, boost), ry = 7 + Math.Max(0, boost);   // the reach test below decides; the body's top is above its feet, so the box is wider than the tile range
+			for (int dx = -rx; dx <= rx; dx++)
+				for (int dy = -ry; dy <= ry; dy++)
 				{
 					int x = t.X + dx, y = t.Y + dy;
 					if (!map.Reachable(x, y)) continue;
-					if (!AgentWorld.InReach(AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(x, y)), t.X, t.Y, Math.Max(0, boost - 1))) continue;
+					if (!AgentWorld.InReach(AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(x, y)), t.X, t.Y, boost)) continue;
 					if (AgentWorld.CoversTile(AgentWorld.TopLeftFromBottom(TileNav.BottomCentre(x, y)), t.X, t.Y)) continue;
 					int d = Math.Abs(x - from.X) + Math.Abs(y - from.Y);
 					if (d < best) { best = d; stand = new Point(x, y); }
@@ -475,7 +485,11 @@ namespace Levy.Common.Work
 			}
 			if (bi < 0) return false;
 			var item = Main.item[bi];
-			if (!TileNav.NearestStandable((int)(item.Center.X / 16f), (int)(item.Center.Y / 16f), 3, out Point st)) return false;
+			// only what the worker can walk to (an item lodged in rock or lying where no path leads is left alone)
+			if (w.Map == null) return false;
+			Point st = default; int sd = int.MaxValue; int itx = (int)(item.Center.X / 16f), ity = (int)(item.Center.Y / 16f);
+			for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 3; dy++) if (w.Map.Reachable(itx + dx, ity + dy)) { int dd = Math.Abs(dx) + Math.Abs(dy); if (dd < sd) { sd = dd; st = new Point(itx + dx, ity + dy); } }
+			if (sd == int.MaxValue) { w.CollectTries[bi] = 4; return false; }
 			w.CollectTries[bi] = (w.CollectTries.TryGetValue(bi, out int tr) ? tr : 0) + 1;
 			w.Doing = Kind.Collect; w.Status = LevyUtil.T("Work.St.Collect");
 			var r = ctl.GoTo(st);
@@ -541,7 +555,7 @@ namespace Levy.Common.Work
 			// a gap in the way that a bridge crosses (only where the claim allows building)
 			if (c.Building && now >= w.BridgeBanUntil && area.Count > 0 && TryBridge(w, ctl, n, c, map, area, feet, now)) return true;
 
-			if (now < w.TunnelBanUntil) return false;
+			if (now < w.TunnelBanUntil) { w.Why += " | tunnel banned"; return false; }
 			// the veins it has seen but cannot reach
 			var ores = new List<int>();
 			foreach (int idx in s.Targets)
@@ -552,9 +566,10 @@ namespace Levy.Common.Work
 				ores.Add(idx);
 				if (ores.Count >= 60) break;
 			}
-			if (ores.Count == 0 && area.Count == 0) return false;
+			if (ores.Count == 0 && area.Count == 0) { w.Why += " | open nothing"; return false; }
 			if (c.Take == ClaimTake.Everything) ores.Clear(); // everything wanted is reachable once the open ground is dug out: the area rule below does it
 			var plan = map.Tunnel(s, pick, dummy, ores, area, n.NPC.Center, true);
+			w.Why += $" | open ores={ores.Count} area={area.Count} plan={(plan == null ? "null" : plan.Cost + "/" + plan.Steps.Count + " toOre=" + plan.ToOre + " start=(" + (plan.Start.X - c.X0) + "," + (plan.Start.Y - c.Y0) + ") to=(" + (plan.Target.X - c.X0) + "," + (plan.Target.Y - c.Y0) + ")")}";
 			if (plan == null) { w.TunnelBanUntil = now + 600; return false; }
 			Tunnels++;
 			w.Doing = Kind.Tunnel; w.Target = plan.Target; w.TargetIndex = plan.ToOre ? s.Index(plan.Target.X, plan.Target.Y) : -1;
@@ -663,6 +678,7 @@ namespace Levy.Common.Work
 			w.Status = LevyUtil.T("Work.St.HaulYou"); w.HaulTo = LevyUtil.T("Work.ToYou");
 			if (pi < 0) { w.Status = LevyUtil.T("Work.St.Stuck"); w.NextThink = now + 300; return true; }
 			var pl = Main.player[pi];
+			w.Why = $"haul to commander: me ({n.NPC.Center.X / 16f:0.0},{n.NPC.Center.Y / 16f:0.0}) you ({pl.Center.X / 16f:0.0},{pl.Center.Y / 16f:0.0}) {pl.name} active={pl.active}";
 			if (Vector2.Distance(n.NPC.Center, pl.Center) > 4 * 16f)
 			{
 				if (!TileNav.NearestStandable((int)(pl.Center.X / 16f), (int)(pl.Bottom.Y / 16f) - 1, 4, out Point st)) { w.HaulFails = 3; return true; }
@@ -675,7 +691,7 @@ namespace Levy.Common.Work
 				w.Hauled[it.type] = (w.Hauled.TryGetValue(it.type, out int h) ? h : 0) + it.stack;
 				inv.Inventory[i] = new Item();
 				int k = Item.NewItem(n.NPC.GetSource_Misc("LevyWork"), pl.Hitbox, it);
-				if (k >= 0 && k < Main.maxItems) { Main.item[k].noGrabDelay = 0; Main.item[k].velocity = Vector2.Zero; if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, k); }
+				if (k >= 0 && k < Main.maxItems) { Main.item[k].noGrabDelay = 0; Main.item[k].velocity = Vector2.Zero; AgentBodySystem.AgentThrown.Add(k); if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, k); }
 			}
 			w.NextThink = now + 10;
 			FlushReport(w, rec, now, false);

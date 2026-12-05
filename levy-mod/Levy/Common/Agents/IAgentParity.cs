@@ -34,6 +34,18 @@ namespace Levy.Common.Agents
 		[AgentDoc("List the pylons of the world (type and tile) and which of them you could reach now, with the rule that blocks the rest.")]
 		AgentActionResult PylonList();
 
+		// ---- minecarts ----
+		[AgentDoc("Lay Minecart Track from one tile to another with the Minecart Track item from the bag (one item per piece): a flat run, rising or falling one tile per tile like vanilla's ramps. Walks along placing each piece; stops and says why when it cannot place one.")]
+		AgentActionResult PlaceTrack([AgentParam("first track tile")] Point from, [AgentParam("last track tile (same row, or any row for a ramp: the track climbs one tile per tile first, then runs flat)")] Point to);
+		[AgentDoc("Ride a minecart along the track to a destination tile: walks to the nearest track piece, mounts your equipped cart (or a cart in the bag, else the default Minecart) on the track as vanilla's track mounting does, and rides by vanilla's own track physics (ramps, boosters, bumpers) until you are at the destination. Tells you where and why when the track ends first.")]
+		AgentActionResult RideTrack([AgentParam("a tile on the track (or within 3 tiles of it) to ride to")] Point destination);
+
+		// ---- gravity ----
+		[AgentDoc("Flip gravity like pressing up with a Gravitation Potion active (or a Gravity Globe worn): you fall to the ceiling and walk on it; flip again to fall back. The potion ending flips you back. While flipped, go_to is refused: use walk_ceiling to move along the ceiling.")]
+		AgentActionResult FlipGravity();
+		[AgentDoc("While gravity is flipped, walk along the ceiling to a tile column (the ceiling run must be unbroken to it; it stops at a wall or a gap).")]
+		AgentActionResult WalkCeiling([AgentParam("tile x to walk to along the ceiling")] int tileX);
+
 		// ---- trees and plants ----
 		[AgentDoc("Shake a tree: walks to its foot and shakes the trunk so it drops what a shaken tree drops by vanilla's rules (acorns, apples and other fruit, coins, critters). A shake drops something only by chance, and a tree can be shaken once a day.")]
 		AgentActionResult ShakeTree([AgentParam("a trunk tile of the tree")] Point tile);

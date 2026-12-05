@@ -174,3 +174,17 @@ namespace Levy.Common.Agents.Body
 		}
 	}
 }
+
+namespace Levy.Common.Agents.Body
+{
+	public sealed partial class AgentBody
+	{
+		// ---- gravity (Gravitation Potion / Gravity Globe): see Parity/BodyGravity.cs ----
+		public AgentActionResult FlipGravity()
+		{
+			var n = Npc; if (n == null) return AgentActionResult.Fail("no body");
+			return global::Levy.Common.Agents.Parity.BodyGravity.Flip(n);
+		}
+		public AgentActionResult WalkCeiling(int tileX) => Begin(new global::Levy.Common.Agents.Parity.CeilingWalkAction(tileX));
+	}
+}

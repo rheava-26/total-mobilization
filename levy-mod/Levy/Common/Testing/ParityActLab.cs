@@ -443,7 +443,67 @@ namespace Levy.Common.Testing
 				DelBuffA(nA, BuffID.ObsidianSkin);
 				for (int x = LX0; x <= LX1; x++) for (int y = Y0; y < Y0 + 2; y++) { var t = Main.tile[x, y]; t.LiquidAmount = 0; }
 			}
-			Infer("RideTrack (minecarts) is not built in this pass");
+			// ---- minecarts: lay track, mount, ride by vanilla's track physics ----
+			{
+				var nA = Main.npc[recA.BodyIndex];
+				void Put(int tx) { nA.Bottom = new Vector2(tx * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; nA.life = nA.lifeMax; Step(3); }
+				for (int i = 0; i < 50; i++) bag[i] = new Item();
+				for (int x = X0 - 28; x <= X0 + 34; x++) for (int y = Y0 - 8; y < Y0; y++) Main.tile[x, y].ClearTile(); // earlier sections left furniture on the strip
+				Put(X0 - 24);
+				var noItems = a.PlaceTrack(new Point(X0 - 25, Y0 - 1), new Point(X0 + 20, Y0 - 1));
+				Check("minecart: laying track without the pieces refuses and counts them", !noItems.Ok && noItems.Reason.Contains("Minecart Track"));
+				bag[30] = Make(ItemID.MinecartTrack, 999);
+				var lay = Wait(a, a.PlaceTrack(new Point(X0 - 25, Y0 - 1), new Point(X0 + 20, Y0 - 1)), 60 * 120);
+				int pieces = 0; for (int x = X0 - 25; x <= X0 + 20; x++) if (Main.tile[x, Y0 - 1].HasTile && Main.tile[x, Y0 - 1].TileType == TileID.MinecartTrack) pieces++;
+				Note($"place_track flat 46 tiles: {R(lay)}; {pieces} track pieces in the world");
+				Check("minecart: place_track lays the run piece by piece (46 tiles)", lay.Ok && pieces == 46);
+				var up = Wait(a, a.PlaceTrack(new Point(X0 + 21, Y0 - 2), new Point(X0 + 30, Y0 - 5)), 60 * 90);
+				int ramp = 0; for (int x = X0 + 21; x <= X0 + 30; x++) for (int y = Y0 - 5; y <= Y0 - 2; y++) if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.MinecartTrack) ramp++;
+				Note($"place_track ramp up 3 rows: {R(up)}; {ramp} pieces");
+				Check("minecart: a ramp is laid one tile up per tile, then flat", up.Ok && ramp == 10);
+				Put(X0 - 22); int bx0 = (int)(nA.Center.X / 16);
+				long rides0 = RideAction.Rides, mounted0 = RideAction.Mounted;
+				var far = Wait(a, a.RideTrack(new Point(X0 + 15, Y0 - 1)), 60 * 60);
+				Note($"ride_track flat to x0+15: {R(far)} | body at {a.FeetTile} (x0={X0}) mounted {RideAction.Mounted - mounted0}");
+				Check("minecart: it mounts a cart and rides the flat track to the destination", far.Ok && RideAction.Mounted > mounted0 && Math.Abs(a.FeetTile.X - (X0 + 15)) <= 2);
+				var hill = Wait(a, a.RideTrack(new Point(X0 + 30, Y0 - 5)), 60 * 60);
+				Note($"ride_track up the ramp to (x0+30, y0-5): {R(hill)} | body at {a.FeetTile} (target {X0 + 30},{Y0 - 5})");
+				Check("minecart: it rides up the ramp (vanilla's track physics) to the higher destination", hill.Ok && a.FeetTile.Y <= Y0 - 4 && Math.Abs(a.FeetTile.X - (X0 + 30)) <= 2);
+				Check("minecart: the body is back on its own physics after the ride (gravity and collision restored)", !nA.noGravity && !nA.noTileCollide);
+				// the track ends: a ride past it is refused up front when the destination is off the track
+				var offTrack = a.RideTrack(new Point(X0 + 80, Y0 - 1));
+				Check("minecart: a destination far from any track is refused", !offTrack.Ok && offTrack.Reason.Contains("track"));
+				for (int x = X0 - 26; x <= X0 + 31; x++) for (int y = Y0 - 6; y < Y0; y++) { var t = Main.tile[x, y]; if (t.HasTile && t.TileType == TileID.MinecartTrack) t.ClearTile(); }
+				Put(X0 - 5);
+			}
+			// ---- gravity: the Gravitation Potion's flip ----
+			{
+				var nA = Main.npc[recA.BodyIndex]; var sA = (SoldierNPC)nA.ModNPC;
+				for (int x = X0 - 28; x <= X0 + 14; x++) SetTile(x, Y0 - 16, TileID.GrayBrick);
+				nA.Bottom = new Vector2((X0 - 5) * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; Step(3);
+				var no = a.FlipGravity();
+				Check("gravity: flipping without the potion or a Gravity Globe refuses and names it", !no.Ok && no.Reason.Contains("Gravitation"));
+				nA.AddBuff(BuffID.Gravitation, 60 * 60); Step(70);
+				Note($"Gravitation buff: GravControl={BodyParity.Perks(recA.Id).GravControl}");
+				var flip = a.FlipGravity(); Step(90);
+				Note($"flip_gravity: {R(flip)} | body top row {(int)(nA.position.Y / 16)} (ceiling row {Y0 - 16}), on ceiling {BodyGravity.OnCeiling(nA)}, life {nA.life}");
+				Check("gravity: with the potion the body falls up to the ceiling and stays on it", flip.Ok && BodyGravity.OnCeiling(nA) && nA.position.Y / 16f < Y0 - 14);
+				var goto0 = a.GoTo(new Point(X0, Y0 - 1)); Check("gravity: floor walking is refused while flipped and says what to do", !goto0.Ok && goto0.Reason.Contains("flip_gravity"));
+				float x0c = nA.Center.X;
+				var wc = Wait(a, a.WalkCeiling(X0 + 6), 60 * 30);
+				Note($"walk_ceiling: {R(wc)} | body x {x0c / 16f:0.0} -> {nA.Center.X / 16f:0.0}");
+				Check("gravity: walk_ceiling carries the body along the ceiling", wc.Ok && nA.Center.X / 16f > X0 + 4 && BodyGravity.OnCeiling(nA));
+				var back = a.FlipGravity(); Step(150);
+				Note($"flip back: {R(back)} | body bottom row {(int)(nA.Bottom.Y / 16)} (floor row {Y0}), life {nA.life}/{nA.lifeMax}, alive {sA.IsAlive}");
+				Check("gravity: flipping back drops the body to the floor", back.Ok && Math.Abs(nA.Bottom.Y - Y0 * 16) < 20f && sA.IsAlive && !nA.noGravity);
+				// the potion running out flips it back by itself
+				nA.Bottom = new Vector2((X0 - 5) * 16 + 8, Y0 * 16); Step(3); a.FlipGravity(); Step(80);
+				DelBuffA(nA, BuffID.Gravitation); Step(80);
+				Check("gravity: when the potion ends the body is put back on normal gravity", sA.Par != null && sA.Par.GravDir > 0 && !nA.noGravity);
+				for (int x = X0 - 28; x <= X0 + 14; x++) { var t = Main.tile[x, Y0 - 16]; t.ClearTile(); }
+				nA.life = nA.lifeMax;
+			}
+
 		}
 	}
 }

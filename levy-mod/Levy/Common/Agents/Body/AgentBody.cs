@@ -75,7 +75,7 @@ namespace Levy.Common.Agents.Body
 
 		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
 		internal bool WantStill => Still;
-		internal bool KinematicTick(SoldierNPC n) => Kinematic != null && Kinematic(n);
+		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
 		private AgentActionResult Begin(AgentAction a)
 		{
@@ -84,6 +84,7 @@ namespace Levy.Common.Agents.Body
 			if (!AgentSwitch.On(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
 			var n = Npc;
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
+			if (n.Par != null && n.Par.GravDir < 0 && global::Levy.Common.Agents.Parity.BodyGravity.Refuses(a.Name)) return AgentActionResult.Fail($"{a.Name} walks on the floor and gravity is flipped: flip_gravity back first, or walk_ceiling along the ceiling");
 			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
 			LastResult = null; Hands = AgentFrame.UseState.Fresh;
 			AgentActionResult res;

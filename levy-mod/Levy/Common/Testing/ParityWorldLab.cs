@@ -439,9 +439,9 @@ namespace Levy.Common.Testing
 				if (mod.TryFind<ModBuff>("Zerg", out var zerg) || mod.TryFind<ModBuff>("ZergBuff", out zerg))
 				{
 					sa3.NPC.AddBuff(zerg.Type, 60 * 120); Step(2);
-					int zergN = SpawnPasses(N, null, uAt).Values.Sum();
+					int zergN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();   // same passes and seed as the base arm (it compared 20000 passes against 60000 before)
 					DelBuff(sa3.NPC, zerg.Type);
-					Obs($"Calamity Zerg on the body: {zergN} spawns vs {baseN} without");
+					Obs($"Calamity Zerg on the body: {zergN} spawns vs {baseN} without ({NP} paired passes)");
 					Check("G2: Calamity's Zerg raises the spawns around the body", zergN > baseN);
 				}
 				else Inf("Calamity Zerg buff not found by name; its effect is Calamity's EditSpawnRate reading the lent dummy's Calamity().zerg, not exercised");
@@ -530,6 +530,16 @@ namespace Levy.Common.Testing
 			float d1 = Vector2.Distance(sa.NPC.Center, wall.Center);
 			Obs($"body above the Underworld layer: tongued seen={tonguedSeen}, pull steps={ParityWall.Pulls - pulls0}, distance to the wall {d0:0} -> {d1:0} in {t} ticks");
 			Check("W: a Horrified body above the Underworld layer is tongued and pulled toward the wall", tonguedSeen && d1 < d0 - 200);
+			// Expert tongue drain: the tongued body loses life by lifeRegen -100 (50 a second); Normal mode does not
+			{
+				int gm0 = Main.GameMode; sa.NPC.life = sa.NPC.lifeMax;
+				void Reset() { sa.NPC.position = new Vector2(wall.Center.X + dir * 1400 - sa.NPC.width / 2f, yHigh); sa.NPC.velocity = Vector2.Zero; AgentParity.StateOf(sa).Tongued = false; sa.NPC.life = sa.NPC.lifeMax; }
+				int Drop(int mode) { Main.GameMode = mode; Reset(); Step(2, false); int l0 = sa.NPC.life; long d0 = ParityWall.Drained; int tt = 0; for (; tt < 30; tt++) Step(1, false); Main.GameMode = gm0; return l0 - sa.NPC.life; }
+				int dropExp = Drop(GameModeID.Expert); long drainedExp = ParityWall.Drained; int dropNorm = Cal ? 0 : Drop(GameModeID.Normal);   // (Calamity switches Revengeance off in a Normal game, so its half does not run the Normal arm)
+				Obs($"tongued body for 30 ticks: life lost {dropExp} in Expert (drain counter {drainedExp}), {dropNorm} in Normal");
+				Check("W: in Expert the tongue drains a tongued body's life (50 a second), in Normal it does not", dropExp >= 15 && dropExp <= 60 && dropNorm <= 2);
+				sa.NPC.life = sa.NPC.lifeMax; AgentParity.StateOf(sa).Tongued = false; Main.GameMode = gm0;
+			}
 			// far tongued body dies (distance > 3000)
 			var k1 = MakeLevy("Pvt. Agent K1", uAt, true); var sk1 = Body(k1); Step(2, false);
 			sk1.NPC.position = new Vector2(wall.Center.X + dir * 900 - sk1.NPC.width / 2f, yHigh); Pin(k1, () => new Vector2(Wall().Center.X + Wall().direction * 900, yHigh)); Step(6, false);
@@ -552,7 +562,10 @@ namespace Levy.Common.Testing
 			// Calamity: speed near vs far, enrage
 			if (Cal)
 			{
+				_god = true;   // the Wall's lasers and Hungries would kill the pinned body well before 1100 ticks of the far arm
 				CalamityWall(a, sa);
+				CalamityWallDeath(a, sa);
+				_god = false;
 			}
 			else Inf("the 640 / 960 px speed and enrage factors are Calamity's WallOfFleshAI, which reads Main.player[NPC.target]: measured only in the Calamity half of this lab");
 			_pins.Clear(); Remove(a); KillWall(); SetRevengeance(false);
@@ -594,6 +607,60 @@ namespace Levy.Common.Testing
 			Obs($"Calamity Wall enrage after the body stayed 1500 px away: {(enraged ? "enraged after " + enrageAt + " ticks" : "not enraged in 1100 ticks")}; ai[3]={wall.ai[3]}, newAI[1]={NewAI()?[1]}");
 			Check("W/Calamity: a tank body within 640 px holds the Wall slower than a body kept far away", near < far || (near > 0 && far > near * 1.05));
 			Check("W/Calamity: a body more than 960 px away long enough enrages the Wall", enraged);
+		}
+
+
+		private static bool CalDeath() => (bool)(ModLoader.GetMod("CalamityMod").Code.GetType("CalamityMod.World.CalamityWorld")?.GetField("death", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) ?? false);
+		private static bool _deathWas; private static int _modeWas2;
+		/// <summary>Death mode (CalamityWorld.death) on top of Revengeance, with the game in Master.</summary>
+		private static void SetDeath(bool on)
+		{
+			if (!Cal) return;
+			var f = ModLoader.GetMod("CalamityMod").Code.GetType("CalamityMod.World.CalamityWorld")?.GetField("death", BindingFlags.Public | BindingFlags.Static);
+			if (f == null) return;
+			if (on) { _deathWas = (bool)f.GetValue(null); _modeWas2 = Main.GameMode; Main.GameMode = GameModeID.Master; f.SetValue(null, true); } else { f.SetValue(null, _deathWas); Main.GameMode = _modeWas2; }
+		}
+
+		/// <summary>Wall of Flesh in Calamity Death mode + Master, read against Calamity's WallOfFleshAI: near speed (2 + 4 (1 - life) ) x clamp(1 + (d - 640) 0.002) x 1.1, far speed with the Death boost lerp(0, 4, (d - 640) / 960) and the
+		/// off-screen counter, enrage after 150 - 130 (1 - life) ticks (600 outside Death) at x3.25. A real player in slot 0 is not needed: the same code reads Main.player[target], which for a body is its lent dummy.</summary>
+		private static void CalamityWallDeath(SoldierRecord a, SoldierNPC sa)
+		{
+			NPC wall = Wall(); if (wall == null) return;
+			var mod = ModLoader.GetMod("CalamityMod");
+			GlobalNPC cg = null; FieldInfo newAI = null;
+			if (mod.TryFind<GlobalNPC>("CalamityGlobalNPC", out cg)) newAI = cg.GetType().GetField("newAI", BindingFlags.Public | BindingFlags.Instance);
+			float[] NewAI() => newAI == null ? null : newAI.GetValue(wall.GetGlobalNPC(cg)) as float[];
+			SetDeath(true);
+			try
+			{
+				{ var n0 = NewAI(); if (n0 != null) { n0[0] = 0; n0[1] = 0; } wall.ai[3] = 0f; }
+				Func<float, Vector2> rel = off => new Vector2(Wall().Center.X + Wall().direction * off, Wall().Center.Y);
+				float lr = Math.Clamp(wall.life / (float)wall.lifeMax, 0f, 1f);
+				Pin(a, () => rel(500)); Step(60, false);
+				double sum = 0; int n = 0;
+				for (int i = 0; i < 120; i++) { Step(1, false); sum += Math.Abs(wall.velocity.X); n++; }
+				double near = sum / n, nearWant = (2 + 4 * (1 - lr)) * Math.Clamp(1 + (500 - 640) * 0.002, 0.4, 2) * 1.1;
+				Obs($"Calamity Death+Master Wall, body 500 px ahead: {near:0.000} px/tick (Calamity's formula: {nearWant:0.000}); life ratio {lr:0.00}, GameMode {Main.GameMode}");
+				Check("W/Calamity Death: the Wall's speed with a tank body 500 px away matches WallOfFleshAI's Death formula", Math.Abs(near - nearWant) < nearWant * 0.04);
+				Pin(a, () => rel(1500));
+				float want0 = 150f - 130f * (1f - lr);
+				double boost = 4.0 * Math.Clamp((1500 - 640) / 960.0, 0, 1);
+				double preWant = (2 + boost + 4 * (1 - lr)) * Math.Clamp(1 + (1500 - 960) * 0.001, 0.4, 2) * 1.1, postWant = (2 + boost + 4 * (1 - lr)) * 3.25 * 1.1;
+				double pre = 0, post = 0; int np = 0, nq = 0, enrageAt = -1;
+				for (int i = 0; i < 700; i++)
+				{
+					Step(1, false);
+					bool en = wall.ai[3] == 1f || (NewAI() != null && NewAI()[1] == 1f);
+					if (en && enrageAt < 0) enrageAt = i;
+					if (enrageAt < 0 && i >= 5 && i < want0 - 8) { pre += Math.Abs(wall.velocity.X); np++; }
+					if (enrageAt >= 0 && i > enrageAt + 6) { post += Math.Abs(wall.velocity.X); nq++; }
+				}
+				pre = np > 0 ? pre / np : 0; post = nq > 0 ? post / nq : 0;
+				Obs($"Calamity Death+Master Wall, body 1500 px ahead: enraged after {enrageAt} ticks (formula {want0:0}; the counter starts when the wall has run its first ticks), speed before {pre:0.00} (formula {preWant:0.00}), enraged {post:0.00} (formula {postWant:0.00})");
+				Check("W/Calamity Death: the off-screen body enrages the Wall within the Death timer (150 ticks at full life, not 600)", enrageAt >= 0 && enrageAt <= want0 + 25);
+				Check("W/Calamity Death: the Wall's pre-enrage and enraged speeds match WallOfFleshAI (boost lerp, x1.54, x3.25, x1.1)", Math.Abs(pre - preWant) < preWant * 0.06 && Math.Abs(post - postWant) < postWant * 0.06);
+			}
+			finally { SetDeath(false); { var n0 = NewAI(); if (n0 != null) { n0[0] = 0; n0[1] = 0; } wall.ai[3] = 0f; } }
 		}
 
 		// ---------------------------------------------------------------- cost

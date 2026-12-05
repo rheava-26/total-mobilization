@@ -152,7 +152,19 @@ namespace Levy.Common.Agents.Parity
 					if (MathF.Sqrt(dx * dx + dy * dy) > 3000f) dead = true;
 					else if (wall.position.X < 608f || wall.position.X > (Main.maxTilesX - 38) * 16) dead = true;
 					if (dead) { Kills++; b.SimpleStrikeNPC(99999, 0, false, 0f); }
+					else if (Main.expertMode)
+					{
+						// Player.UpdateLifeRegen: tongued && expertMode -> lifeRegen -= 100 (life counts 120 per point per tick: 0.833 a tick, 50 a second, ignoring defense)
+						st.TongueDrain += 100f / 120f;
+						int take = (int)st.TongueDrain;
+						if (take > 0)
+						{
+							st.TongueDrain -= take; Drained += take;
+							if (b.life <= take) b.SimpleStrikeNPC(99999, 0, false, 0f); else b.life -= take;
+						}
+					}
 				}
+				else st.TongueDrain = 0f;
 			}
 		}
 
@@ -177,6 +189,7 @@ namespace Levy.Common.Agents.Parity
 			return true;
 		}
 
-		internal static void Reset() { _lastHurt.Clear(); Hurts = Kills = Pulls = Picks = 0; }
+		public static long Drained;
+		internal static void Reset() { _lastHurt.Clear(); Hurts = Kills = Pulls = Picks = 0; Drained = 0; }
 	}
 }

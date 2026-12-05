@@ -87,8 +87,10 @@ namespace Levy.Common.Agents.Body
 			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
 			LastResult = null; Hands = AgentFrame.UseState.Fresh;
 			AgentActionResult res;
+			int prevLava = TileNav.LavaAllow; TileNav.LavaAllow = n.Par?.LavaAllow ?? 0; // PARITY: a lava-proof body's own tile questions (stand here? route?) see lava as open
 			try { res = a.Start(this); }
 			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " threw " + e.GetType().Name + ": " + e.Message); }
+			finally { TileNav.LavaAllow = prevLava; }
 			if (res != null) { End(a, res); return res; }
 			_cur = a;
 			return AgentActionResult.Success("started " + a.Name);

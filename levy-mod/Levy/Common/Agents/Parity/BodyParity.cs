@@ -86,7 +86,7 @@ namespace Levy.Common.Agents.Parity
 		public int PreLife, PreMana;
 		public int LifeBonus, ManaBonus;
 		/// <summary>Lava rules read off the dummy after the equip pass.</summary>
-		public bool LavaImmune, FireWalk, LavaRose, LavaProtectNow; public int LavaMax; public int LavaTime = -1; public int BuffSig;
+		public int LavaAllow; public bool LavaImmune, FireWalk, LavaRose, LavaProtectNow; public int LavaMax; public int LavaTime = -1; public int BuffSig;
 		public BodyPerks Perks;
 		/// <summary>The dummy wears a Trinket of Chi (BodyCalamity).</summary>
 		public bool Chi;

@@ -11,6 +11,7 @@ using Terraria.ModLoader;
 using Levy.Common.Agents;
 using Levy.Common.Movement;
 using Levy.Common.Agents.Body;
+using Levy.Common.Agents.Parity;
 using Levy.Common.Soldiers;
 using Levy.Common.Systems;
 using Levy.Content.NPCs;
@@ -79,6 +80,7 @@ namespace Levy.Common.Testing
 			if (b.IsBusy) { string a = b.CurrentAction; b.Cancel(); return AgentActionResult.Fail("lab wait ran out after " + t + " ticks in " + a); }
 			return b.LastResult ?? AgentActionResult.Fail("no result");
 		}
+		private static void DelBuffA(NPC n, int type) { for (int i = 0; i < NPC.maxBuffs; i++) if (n.buffType[i] == type) n.DelBuff(i--); }
 		private static void SetTile(int x, int y, int type) { var t = Main.tile[x, y]; t.ClearEverything(); t.HasTile = true; t.TileType = (ushort)type; t.BlockType = BlockType.Solid; WorldGen.SquareTileFrame(x, y, true); }
 		private static Item Make(int type, int stack = 1) { var it = new Item(); it.SetDefaults(type); it.stack = Math.Min(stack, it.maxStack); return it; }
 		private static object Inv(System.Reflection.MethodInfo m, SoldierNPC sn, object[] a) => m.Invoke(m.IsStatic ? null : sn, a);
@@ -418,6 +420,28 @@ namespace Levy.Common.Testing
 				Tick15(); while (a.IsBusy) Step(1);
 				Check("potion rules: and does not drink it again while the buff lasts", Count(bag, ItemID.IronskinPotion) == 1);
 				ag.Tactics.Remove("potions"); npcA.life = npcA.lifeMax;
+			}
+			// ---- lava route planner: lava is open ground to a lava-proof body, a wall to any other ----
+			{
+				int LX0 = X0 + 138, LX1 = X0 + 149;
+				for (int x = LX0; x <= LX1; x++) for (int y = Y0; y < Y0 + 2; y++) { var t = Main.tile[x, y]; t.ClearEverything(); t.LiquidAmount = 255; t.LiquidType = LiquidID.Lava; }
+				for (int x = LX0 - 2; x <= LX1 + 2; x++) for (int y = Y0 - 3; y < Y0 + 4; y++) WorldGen.SquareTileFrame(x, y, true);
+				var nA = Main.npc[recA.BodyIndex]; var sA = (SoldierNPC)nA.ModNPC;
+				void Place(int tx) { nA.Bottom = new Vector2(tx * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; nA.life = nA.lifeMax; Step(3); }
+				Place(X0 + 134);
+				var no = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 40);
+				Note("go_to across 12 tiles of lava, no protection: " + R(no) + $" | body at {a.FeetTile}");
+				Check("lava route: without lava protection the planner refuses to cross and says lava", !no.Ok && no.Reason.IndexOf("lava", StringComparison.OrdinalIgnoreCase) >= 0 && a.FeetTile.X < LX0);
+				Place(X0 + 134); long lt0 = BodyParity.LavaTicks;
+				nA.AddBuff(BuffID.ObsidianSkin, 60 * 120); Step(65);
+				Note($"Obsidian Skin: LavaAllow={sA.Par?.LavaAllow} immune={sA.Par?.LavaImmune}");
+				var yes = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 60);
+				Note("go_to across 12 tiles of lava, Obsidian Skin: " + R(yes) + $" | body at {a.FeetTile}, life {nA.life}/{nA.lifeMax}, lava ticks +{BodyParity.LavaTicks - lt0}");
+				Check("lava route: with Obsidian Skin the planner takes the body across the lava", yes.Ok && a.FeetTile.X >= X0 + 152);
+				Check("lava route: the crossing was through lava and the body took no lava damage", BodyParity.LavaTicks - lt0 > 20 && nA.life >= nA.lifeMax * 9 / 10);
+				Check("lava route: a normal levy (agent mode off for it) has no lava allowance", (Main.npc[recA.BodyIndex].ModNPC is SoldierNPC) && TileNav.LavaAllow == 0);
+				DelBuffA(nA, BuffID.ObsidianSkin);
+				for (int x = LX0; x <= LX1; x++) for (int y = Y0; y < Y0 + 2; y++) { var t = Main.tile[x, y]; t.LiquidAmount = 0; }
 			}
 			Infer("RideTrack (minecarts) is not built in this pass");
 		}

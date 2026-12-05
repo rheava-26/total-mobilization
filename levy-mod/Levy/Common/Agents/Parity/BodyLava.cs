@@ -51,6 +51,16 @@ namespace Levy.Common.Agents.Parity
 			catch (Exception) { return false; }
 		}
 
+		/// <summary>What the route planner and the walker may do with lava for this body (TileNav.LavaAllow): int.MaxValue for permanent immunity (Obsidian Skin and the rest that set lavaImmune), a ford width in tiles for a
+		/// Lava Charm (its frames at the swim's pace of about 0.6 px a tick), 0 (lava is a wall) for a body without either. Read at every stat pass.</summary>
+		public static int AllowFor(SoldierNPC s)
+		{
+			var st = s.Par; if (st == null || !s.ParityOn) return 0;
+			if (st.LavaImmune) return int.MaxValue;
+			if (st.LavaMax >= 120) return Math.Max(1, (int)(st.LavaMax * 0.6f / 16f));
+			return 0;
+		}
+
 		/// <summary>True while the body is protected from lava this tick (decided once a tick by <see cref="Tick"/>).</summary>
 		public static bool Protected(SoldierNPC s) => s.Par != null && s.Par.LavaProtectNow;
 

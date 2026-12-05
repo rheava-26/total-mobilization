@@ -34,8 +34,9 @@ namespace Levy.Common.Agents.Link
 				Directory.CreateDirectory(Path.Combine(RunDir, "maps")); Directory.CreateDirectory(Path.Combine(RunDir, "notes"));
 				_w = new StreamWriter(Path.Combine(RunDir, "run.jsonl"), false) { AutoFlush = false };
 				TokenFile = Path.Combine(RunDir, "tokens.json");
-				Write(new JObject { ["t"] = "header", ["format"] = 1, ["world"] = Main.worldName, ["w"] = Main.maxTilesX, ["h"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["record"] = AgentMode.Record, ["record_every"] = AgentMode.RecordEvery, ["pause_on"] = new JArray(AgentMode.PauseOn), ["started"] = DateTime.Now.ToString("o") });
+				Write(new JObject { ["t"] = "header", ["format"] = 2, ["view"] = AgentMode.Record ? "view.jsonl" : null, ["world"] = Main.worldName, ["w"] = Main.maxTilesX, ["h"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["record"] = AgentMode.Record, ["record_every"] = AgentMode.RecordEvery, ["pause_on"] = new JArray(AgentMode.PauseOn), ["started"] = DateTime.Now.ToString("o") });
 				WriteTokens();
+				if (AgentMode.Record) AgentViewRecorder.Begin(RunDir);
 				_lastMap = Main.GameUpdateCount;
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] run recorder did not start: " + e.Message); _w = null; }
@@ -43,6 +44,7 @@ namespace Levy.Common.Agents.Link
 
 		public static void End()
 		{
+			AgentViewRecorder.End();
 			lock (Lock) { try { _w?.Flush(); _w?.Dispose(); } catch (Exception) { } _w = null; }
 		}
 
@@ -73,7 +75,10 @@ namespace Levy.Common.Agents.Link
 		public static void Decision(Agent a, string tool, JObject args, JObject reply)
 		{
 			var res = reply["result"]; string r = res?.ToString(Formatting.None) ?? ""; if (r.Length > 400) r = r.Substring(0, 400) + "...";
-			Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = tool, ["args"] = args, ["result"] = r });
+			JToken ja = args; string aj = args?.ToString(Formatting.None) ?? "";
+			if (aj.Length > 6000) ja = new JObject { ["_cut"] = aj.Substring(0, 6000), ["_len"] = aj.Length };
+			if (args != null) foreach (var k in new[] { "item_type", "item", "type", "recipe_item" }) if (args[k]?.Type == JTokenType.Integer) AgentViewRecorder.NoteItem((int)args[k]);
+			Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = tool, ["args"] = ja, ["result"] = r });
 		}
 
 		public static void Tactic(Agent a, string why, string item, AgentActionResult r) => Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = "tactic:" + why, ["args"] = new JObject { ["item"] = item }, ["result"] = r?.ToString() ?? "null" });
@@ -88,11 +93,18 @@ namespace Levy.Common.Agents.Link
 				foreach (var a in agents)
 				{
 					var p = a.Position; var n = a.Npc; var b = a.Body;
-					arr.Add(new JArray(a.Id, p.HasValue ? Math.Round(p.Value.X / 16, 1) : (object)null, p.HasValue ? Math.Round(p.Value.Y / 16, 1) : (object)null, n?.life ?? 0, n?.lifeMax ?? 0, a.Soldier?.State.ToString() ?? "", b?.CurrentAction ?? "", a.Script?.Name ?? "", a.Soldier?.TargetIndex ?? -1));
+					arr.Add(new JArray(a.Id, p.HasValue ? Math.Round(p.Value.X / 16, 1) : (object)null, p.HasValue ? Math.Round(p.Value.Y / 16, 1) : (object)null, n?.life ?? 0, n?.lifeMax ?? 0, a.Soldier?.State.ToString() ?? "", b?.CurrentAction ?? "", a.Script?.Name ?? "", a.Soldier?.TargetIndex ?? -1,
+						a.Record?.Mana ?? 0, a.Record?.MaxMana ?? 0, a.Soldier?.Defense ?? 0, a.Record != null && a.Record.Dead ? 1 : 0, ScriptProgress(a)));
 				}
 				Write(new JObject { ["t"] = "s", ["tick"] = now, ["day"] = Main.dayTime, ["time"] = (int)Main.time, ["a"] = arr });
 			}
-			if (AgentMode.MapEveryMin > 0 && now - _lastMap >= AgentMode.MapEveryMin * 3600) { _lastMap = now; MapSnapshot("periodic", 2, false); }
+			if (AgentViewRecorder.On) AgentViewRecorder.Tick(agents, now);
+			if (AgentMode.MapEveryMin > 0 && now - _lastMap >= AgentMode.MapEveryMin * 3600) { _lastMap = now; MapSnapshot("periodic", AgentMode.MapScale > 0 ? AgentMode.MapScale : AgentViewRecorder.On ? 4 : 2, false); }
+		}
+
+		private static string ScriptProgress(Agent a)
+		{
+			try { return a.Script == null || a.Script.Finished ? "" : (a.Script.Suspended ? "fighting; " : "") + a.Script.Progress(); } catch (Exception) { return ""; }
 		}
 
 		/// <summary>Writes a world map PNG into the run folder; returns its path.</summary>

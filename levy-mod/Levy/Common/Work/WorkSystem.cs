@@ -328,7 +328,7 @@ namespace Levy.Common.Work
 				}
 				pick = ctl.Bag[tool].pick;
 			}
-			if (c.Building) SupplyBuilding(rec);
+			SupplyBuilding(rec, c.Building);
 			var dummy = n.Dummy;
 
 			// ---- the bag
@@ -599,10 +599,13 @@ namespace Levy.Common.Work
 			return 0;
 		}
 
-		private static void SupplyBuilding(SoldierRecord rec)
+		private static void SupplyBuilding(SoldierRecord rec, bool building)
 		{
 			var inv = rec.Agent; if (inv == null) return;
-			if (inv.Count(ItemID.Torch) < 10 && rec.HomeBarracksId >= 0) Draw(rec, it => ItemID.Sets.Torches[it.type] ? 1 : 0, 20, inv);
+			// torches are the worker's light whatever the claim allows (a carried torch lights what it looks at); only a claim that allows building lets it place them
+			int torches = 0; for (int i = 0; i < AgentInventory.MainSlots; i++) { var it = inv.Inventory[i]; if (!it.IsAir && ItemID.Sets.Torches[it.type]) torches += it.stack; }
+			if (torches < 10 && rec.HomeBarracksId >= 0) Draw(rec, it => ItemID.Sets.Torches[it.type] ? 1 : 0, 20, inv);
+			if (!building) return;
 			int plat = 0; for (int i = 0; i < AgentInventory.MainSlots; i++) { var it = inv.Inventory[i]; if (!it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) plat += it.stack; }
 			if (plat < 20) Draw(rec, it => it.createTile >= 0 && TileID.Sets.Platforms[it.createTile] ? 1 : 0, 40, inv);
 		}

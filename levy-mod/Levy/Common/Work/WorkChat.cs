@@ -41,8 +41,12 @@ namespace Levy.Common.Work
 		}
 
 		/// <summary>One line from a levy, to everyone (server broadcast or local text). Lines about a levy's own commander go to the commander alone.</summary>
+		/// <summary>World checks only: sees every line before it is sent.</summary>
+		internal static Action<string> Spy;
+
 		internal static void Line(string text, Color c, Player only = null)
 		{
+			Spy?.Invoke(text);
 			if (only != null) { RosterSystem.SendToPlayer(only, text, c); return; }
 			LevyUtil.Chat(text, c);
 		}

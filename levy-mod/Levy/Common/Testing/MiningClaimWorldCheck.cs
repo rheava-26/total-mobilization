@@ -364,7 +364,9 @@ namespace Levy.Common.Testing
 				long outside1 = Hash(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y));
 				if (outside0 != outside1) Note("outside-claim first change: " + FirstDiff(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y), snap0));
 				Dump("haul", rec, c);
-				Check("nothing outside the claim was broken (every tile outside it unchanged)", outside0 == outside1);
+				// "broken": a tile that stood before is gone or became another. A cobweb or a vine the world itself grows into open air in the minutes the ship chain takes is not the worker's doing
+				int broken = 0; foreach (var kv in snap0) if (kv.Value != 0) { int bx = (int)(kv.Key >> 32), by = (int)(kv.Key & 0xffffffff); var bt = Main.tile[bx, by]; int now = bt.HasTile ? bt.TileType + 1 : 0; if (now != kv.Value) broken++; }
+				Check("nothing outside the claim was broken (every tile that stood outside it still stands)", broken == 0);
 				Check("the ore and blocks just outside the claim are still there", CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.WoodBlock) == 2 && Main.tile[ax + 41, y0].HasTile && Main.tile[ax + 42, y0].HasTile);
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
 			}

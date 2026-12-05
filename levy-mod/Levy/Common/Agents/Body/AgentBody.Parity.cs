@@ -126,7 +126,7 @@ namespace Levy.Common.Agents.Body
 			var c = PartyAction.FindCenter(FeetTile); if (c == null) return AgentActionResult.Fail("no Party Center within 100 tiles: the manual party is started at one (place one first)");
 			return Begin(new SeqAction("party", new GoToAction(c.Value, 3), new PartyAction()));
 		}
-		public AgentActionResult GuideLookup(int itemType) => Begin(new GuideAction(itemType));
+		public AgentActionResult GuideLookup(string item) => Begin(new GuideAction(item));
 
 		// ---- combat tactics (instant: they only set what the combat AI reads) ----
 		private AgentActionResult Tac(Func<Soldiers.SoldierRecord, string> f)

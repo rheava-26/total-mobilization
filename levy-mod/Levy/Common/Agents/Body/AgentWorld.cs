@@ -148,7 +148,7 @@ namespace Levy.Common.Agents.Body
 			int below = 0; while (below < 40 && TileNav.InBounds(goal.X, goal.Y + 1 + below) && !TileNav.IsFloor(goal.X, goal.Y + 1 + below)) below++;
 			if (below > 0) return $"no floor under the goal: the first ground is {below} tiles below ({goal.X},{goal.Y}); place a platform at ({goal.X},{goal.Y + 1}) or choose a tile on the ground";
 			int rise = me.Y - goal.Y;
-			if (rise > jumpTiles && !wings) return $"no path: the goal is {rise} tiles up and the body jumps {jumpTiles}; place platforms or blocks to climb up {rise - jumpTiles}+ tiles, hang a rope, or use a hook";
+			if (rise > jumpTiles && !wings) return $"no path: the goal is {rise} tiles up and the body jumps {jumpTiles}; climb with body_build_up (platforms from the bag, {rise} tiles, against a wall), body_dig_to (a staircase through the ground), a rope (body_climb_rope) or a hook";
 			// a solid wall on the straight line at body height
 			for (int x = me.X + sx; sx != 0 && x != goal.X; x += sx)
 			{
@@ -157,7 +157,7 @@ namespace Levy.Common.Agents.Body
 				if (solid >= 2)
 				{
 					int h = 0; for (int yy = y; yy > y - 60 && TileNav.InBounds(x, yy) && TileNav.IsSolid(x, yy); yy--) h++;
-					return $"no path: a wall of {TileName(x, y - 1)} at ({x},{y - 1}) is {h} tiles high and the body jumps {jumpTiles}; mine through it (Mine, or GoTo with dig), or build up";
+					return $"no path: a wall of {TileName(x, y - 1)} at ({x},{y - 1}) is {h} tiles high and the body jumps {jumpTiles}; mine through it (body_mine, body_dig_to), or climb it with body_build_up";
 				}
 				// a gap with no floor for 3+ tiles on the way
 				int gapStart = x, gap = 0;

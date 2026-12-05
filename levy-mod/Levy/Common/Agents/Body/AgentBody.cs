@@ -150,6 +150,13 @@ namespace Levy.Common.Agents.Body
 		public AgentActionResult DigTo(Point tile) => Begin(new DigToAction(tile));
 		/// <summary>Lays platforms (or another placeable, e.g. wood blocks) along the floor row toward a tile across a gap, walking onto each as it goes.</summary>
 		public AgentActionResult BridgeTo(Point tile, int itemType = 0) => Begin(new BridgeAction(tile, itemType));
+		/// <summary>Climbs by building: a platform over the head, a jump up onto it, repeated.</summary>
+		public AgentActionResult BuildUp([AgentParam("how many tiles to climb")] int tiles, [AgentParam("the platform to use, by name (e.g. 'Wood Platform'); omit for any platform in the bag")] string item = null)
+		{
+			int type = 0;
+			if (!string.IsNullOrWhiteSpace(item)) { var t = RecipeBook.Resolve(item, out string why); if (t == null) return AgentActionResult.Fail(why); type = t[0]; }
+			return Begin(new BuildUpAction(tiles, type));
+		}
 		/// <summary>Climbs a rope or chain the body stands at, up (negative) or down (positive) by up to <paramref name="tiles"/> tiles.</summary>
 		public AgentActionResult ClimbRope(int tiles) => Begin(new ClimbRopeAction(tiles));
 		/// <summary>Inventory housekeeping without walking: "trash" (bag slot), "favorite" / "unfavorite" (bag slot), "sort", "quickstack" and "depositall" (into the open chest or bank, or every chest within 12 tiles for quickstack), "loadout" (0..2 in the slot argument: the 1.4 equipment loadouts).</summary>

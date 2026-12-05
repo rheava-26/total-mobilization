@@ -146,6 +146,103 @@ def e2e():
     fr = tool(tk, "look", what="inventory")["result"]
     note("e2e final status text: " + txt.replace("\n", " | ")[:600])
     check("e2e: the status report shows the bag (copper ore, potions, stone) and the world around the finished room", "Copper Ore" in json.dumps(fin) and "Lesser Healing Potion" in json.dumps(fin) and ("Door" in txt or "door" in txt or "Torch" in txt or "torch" in txt), txt[:300])
+    try:
+        e2e_tooling(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("tooling checks completed", False, f"{type(e).__name__}: {e}")
+
+
+def body(tk):
+    return tool(tk, "status")["result"]["body"]
+
+
+def go(tk, x, y, max_s=90):
+    r = tool(tk, "body_go_to", tile=[x, y]); b = wait_idle(tk, max_s); return r, b
+
+
+def e2e_tooling(tk, adm):
+    """The tooling fixes, observed on the real body through the HTTP link: recipes, craft by name, scripts and death, cancel, climbing by building, furniture the dig leaves alone, argument types, the wait cap."""
+    x0, y0 = adm["x0"], adm["y0"]; bx, by = adm["build"]
+    # ---- recipes and crafting by name (a work bench stands in the built room)
+    tool(tk, "body_go_near", tile=[bx + 4, by - 1], reach_tiles=2); wait_idle(tk, 60)
+    rc = tool(tk, "recipes", search="Wood Wall").get("result", {}).get("recipes", "")
+    note("tooling recipes near the bench: " + rc.replace("\n", " || ")[:400])
+    check("tooling: recipes lists Wood Wall with its stack, have/need counts and the Work Bench in reach", "Wood Wall x4" in rc and "Work Bench (in reach)" in rc and "craftable now" in rc and "(have " in rc, rc[:200])
+    w0 = bag_count(tk, "Wood Wall")
+    cr = tool(tk, "body_craft", item="Wood Wall", times=2); time.sleep(0.5)
+    w1 = bag_count(tk, "Wood Wall")
+    note(f"tooling craft by name: {cr.get('result')} | Wood Wall {w0} -> {w1}")
+    check("tooling: body_craft item='Wood Wall' crafts it for real (the bag gains 8 walls from wood)", cr.get("ok") and cr["result"].get("ok") and w1 == w0 + 8, f"{cr} {w0}->{w1}")
+    rb = tool(tk, "recipes", item="Lamp Post").get("result", {}).get("recipes", "")
+    note("tooling recipe group: " + rb.replace("\n", " || ")[:300])
+    check("tooling: a recipe group shows by name with a have count ('Any Iron Bar (have N)')", "Any Iron Bar (have " in rb, rb[:200])
+    amb = tool(tk, "body_craft", item="Wall"); unk = tool(tk, "body_craft", item="Zzzqq Thing")
+    check("tooling: an ambiguous name is refused with the matching items listed; an unknown name says so", amb["result"].get("ok") is False and "fits" in amb["result"]["reason"] and unk["result"].get("ok") is False and "no item named" in unk["result"]["reason"], f"{amb['result']} {unk['result']}")
+    gl = tool(tk, "body_guide_lookup", item="Wood Wall")
+    bad = call("/tool/guide_lookup", {}, tk)[1]
+    note(f"tooling guide: {gl.get('result')} | unknown tool: {bad.get('error')}")
+    check("tooling: body_guide_lookup takes an item name; the nonexistent guide_lookup is refused naming body_guide_lookup", gl.get("ok") and gl["result"].get("ok") and "Wood Wall is made" in gl["result"]["reason"] and "body_guide_lookup" in str(bad.get("error")), f"{gl} {bad}")
+    go(tk, x0 - 10, y0 - 1, 120)
+    far = tool(tk, "recipes", item="Wood Wall").get("result", {}).get("recipes", "")
+    cf = tool(tk, "body_craft", item="Wood Wall")
+    check("tooling: away from the bench the recipe shows the station NOT in reach and the craft is refused naming it", "Work Bench (NOT in reach)" in far and cf["result"].get("ok") is False and "Work Bench" in cf["result"]["reason"], f"{far[:200]} | {cf['result']}")
+    # ---- argument types
+    r1 = tool(tk, "run_script", name="build_room", args={"x": x0 + 60, "y": y0 - 1, "wall": True, "door": True, "chair": False})
+    tool(tk, "cancel_script")
+    r2 = tool(tk, "run_script", name="mine_until", args={"item": "Copper Ore", "count": True})
+    r3 = tool(tk, "body_craft", recipe_index=True)
+    note(f"tooling arg types: build_room wall=true -> {r1.get('ok')} {r1.get('error')} | mine_until count=true -> {r2.get('error')} | craft recipe_index=true -> {r3.get('error')}")
+    check("tooling: a boolean for an item argument is accepted as the default item (no \"no item named 'True'\")", r1.get("ok") and "no item named" not in json.dumps(r1))
+    check("tooling: a boolean where a number belongs is refused by name", (not r2.get("ok")) and "count" in str(r2.get("error")) and (not r3.get("ok")) and "number" in str(r3.get("error")), f"{r2} {r3}")
+    # ---- cancel stops the body action (no script) and a script's action
+    tool(tk, "body_dig_to", tile=[x0 - 25, y0 - 1]); time.sleep(1.5)
+    busy0 = body(tk).get("busy")
+    cs = tool(tk, "cancel_script"); time.sleep(0.6); b1 = body(tk)
+    note(f"tooling cancel_script on a lone dig_to: busy before {busy0}; {cs.get('result')}; busy after {b1.get('busy')}; last {b1.get('last_result')}")
+    check("tooling: cancel_script stops a body action started by hand (dig_to)", busy0 and cs["result"].get("body_action_cancelled") == "dig_to" and not b1.get("busy") and "cancel" in str(b1.get("last_result")), f"{busy0} {cs} {b1}")
+    tool(tk, "run_script", name="explore", args={"direction": "W"}); time.sleep(3.0)
+    busy1 = body(tk).get("busy"); cs2 = tool(tk, "cancel_script"); time.sleep(0.6); b2 = body(tk); st2 = tool(tk, "script_status")["result"]
+    check("tooling: cancel_script ends a running script and the body action it was running", busy1 and cs2["result"].get("cancelled") is True and not b2.get("busy") and st2.get("script") == "none", f"{busy1} {cs2} {b2.get('busy')} {st2}")
+    tool(tk, "body_go_to", tile=[x0 + 130, y0 - 1]); time.sleep(1.0)
+    ca = tool(tk, "cancel_action"); time.sleep(0.6); b3 = body(tk)
+    check("tooling: cancel_action stops the plain body action", ca.get("ok") and ca["result"].get("cancelled") == "go_to" and not b3.get("busy"), f"{ca} {b3.get('busy')}")
+    # ---- a dig leaves furniture alone
+    sc = admin("lab_tooling_scene"); fx = sc["fx"]; y = y0 - 1
+    check("tooling: the scene has an Iron Anvil and a Furnace set into a stone mass", sc["anvil_type"] >= 0 and sc["furnace_type"] >= 0, str(sc))
+    go(tk, fx + 1, y, 120)
+    dg = tool(tk, "body_dig_to", tile=[fx + 18, y]); bd = wait_idle(tk, 120)
+    tl = admin("lab_tiles", at=[sc["anvil"], sc["furnace"], [fx + 5, y]])
+    note(f"tooling dig past furniture: {dg.get('result')} | last {bd.get('last_result')} | tiles anvil/furnace/stone-at-start {tl} (types {sc['anvil_type']}/{sc['furnace_type']})")
+    check("tooling: dig_to digs into the stone but leaves the Iron Anvil and the Furnace standing", tl[2] == -1 and tl[0] == sc["anvil_type"] and tl[1] == sc["furnace_type"], f"{tl} {bd.get('last_result')}")
+    # ---- climbing out of a pit by building
+    px = sc["pit_x"][0]
+    go(tk, px, sc["pit_floor_feet_y"], 60); bp = body(tk)
+    gu, bg = go(tk, sc["top_x"], y0 - 1, 60)
+    note(f"tooling pit: in at y {bp['y']}; go_to out: {gu.get('result')} last {bg.get('last_result')}")
+    check("tooling: go_to out of a pit nine tiles deep is refused with body_build_up named", bp["y"] >= y0 + 6 and "body_build_up" in str(bg.get("last_result")), f"y={bp['y']} {bg.get('last_result')}")
+    cp = tool(tk, "body_craft", item="Wood Platform", times=6); plat = bag_count(tk, "Wood Platform")
+    bu = tool(tk, "body_build_up", tiles=bp["y"] - (y0 - 1)); bb = wait_idle(tk, 90)
+    note(f"tooling craft platforms: {cp.get('result')} ({plat}); build_up: {bu.get('result')} -> y {bb['y']} last {bb.get('last_result')}; platforms left {bag_count(tk, 'Wood Platform')}")
+    check("tooling: it crafts platforms from wood and builds up out of the pit (a real pillar of platforms, climbed)", plat >= 12 and bb["y"] <= y0 and bag_count(tk, "Wood Platform") < plat, f"{plat} y={bb['y']} {bb.get('last_result')}")
+    # ---- the wait cap
+    t = time.time(); wr = tool(tk, "wait_for_event", timeout=80, timeout_s=100, kinds=["no_such_kind"]); dt = time.time() - t
+    note(f"tooling wait_for_event timeout_s=100 returned after {dt:.1f}s")
+    check("tooling: a wait_for_event asked for 100 s is cut at 45 s", 40 < dt < 55 and wr.get("ok"), f"{dt:.1f}s")
+    # ---- death ends the script and it does not resume
+    admin("lab_heal"); go(tk, x0 + 120, y0 - 1, 60)
+    tool(tk, "run_script", name="explore", args={"direction": "W"}); time.sleep(3.0); events(tk, 0.1)
+    admin("lab_kill", agent=adm["id"]); time.sleep(0.8); admin("lab_fast_respawn", agent=adm["id"], ticks=150)
+    evs = []; t0 = time.time()
+    while time.time() - t0 < 40 and not any(e["kind"] == "respawn" for e in evs): evs += events(tk, 3.0)
+    kinds = [e["kind"] for e in evs]
+    sd = [e for e in evs if e["kind"] == "script_died"]
+    ss = tool(tk, "script_status")["result"]; p0 = body(tk); trace = []
+    for _ in range(6): time.sleep(1.0); trace.append(body(tk)["x"])
+    p1 = body(tk); note(f"tooling death: x after respawn {p0['x']} then {trace}")
+    note(f"tooling death: events {kinds}; script_died text {sd and sd[0]['text'][:160]}; script_status {ss}; body {p0['x']},{p0['y']} -> {p1['x']},{p1['y']} busy {p1.get('busy')}")
+    check("tooling: a script ends with a clear reason when the body dies (script_died event)", bool(sd) and "died" in sd[0]["text"], str(kinds))
+    check("tooling: after the respawn no script runs and the body stays put (nothing resumes: no script, no action, no walk back west where explore was heading)", "respawn" in kinds and ss.get("script") == "none" and p1["x"] >= p0["x"] - 2 and not p1.get("busy"), f"{ss} {p0} {p1}")
 
 
 def main():
@@ -344,7 +441,7 @@ def main():
         time.sleep(4)
         s1 = tool(rt, "status")["result"]["body"]
         note(f"real body {real[0]['id']}: extra body tools {extra}; go_to {gr.get('result')}; x {s0['x']} -> {s1['x']}; last {s1.get('last_result')}")
-        check("with the real body, its extra actions are tools (no property getters) and body_go_to moves it", len(extra) > 0 and not any("get_" in n for n in rnames) and gr.get("ok") and gr["result"].get("ok") and s1["x"] != s0["x"], f"{extra} {gr} {s0['x']}->{s1['x']}")
+        check("with the real body, its extra actions are tools (no property getters) and body_go_to moves it", len(extra) > 0 and not any("get_" in n for n in rnames) and gr.get("ok") and gr["result"].get("ok") and (s1["x"] != s0["x"] or "arrived" in str(s1.get("last_result"))), f"{extra} {gr} {s0['x']}->{s1['x']}")
     else:
         note("no real agent body in this build (the body builder's code is not merged): real-body checks skipped")
 

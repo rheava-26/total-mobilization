@@ -347,8 +347,8 @@ namespace Levy.Common.Testing
 
 			// ---- town NPCs ----
 			{
-				var g = par.GuideLookup(ItemID.WoodenSword); Note("guide_lookup: " + R(g)); Check("the Guide lookup names the recipe and its station", g.Ok && g.Reason.Contains("Wood") && g.Reason.Contains("Work Bench"));
-				Check("the Guide lookup refuses an item that does not exist", !par.GuideLookup(-5).Ok);
+				var g = par.GuideLookup("Wooden Sword"); Note("guide_lookup: " + R(g)); Check("the Guide lookup names the recipe and its station", g.Ok && g.Reason.Contains("Wood") && g.Reason.Contains("Work Bench"));
+				Check("the Guide lookup refuses an item that does not exist", !par.GuideLookup("no such item xyz").Ok);
 				a.Npc.NPC.Bottom = Feet(X0 - 10); Step(5);
 				// the Angler
 				Main.anglerQuest = 0; Main.anglerQuestFinished = false; Main.anglerWhoFinishedToday.Clear();

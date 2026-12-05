@@ -32,6 +32,7 @@ namespace Levy.Common.Agents.Scripts
 			var p = A.Position ?? Vector2.Zero; Origin = new Point((int)(p.X / 16), (int)(p.Y / 16));
 			LootPots = (bool?)Args["loot_pots"] ?? true; LootChests = (bool?)Args["loot_chests"] ?? true; LootCrystals = (bool?)Args["loot_crystals"] ?? true;
 			if (Args["mine"] is JArray m) foreach (var x in m) { string s = (string)x; if (s == "all" || s == "*") AllOre = true; else OreWanted.Add(Normalize(s)); }
+			else if (Args["mine"]?.Type == JTokenType.Boolean) { AllOre = (bool)Args["mine"]; }
 			else if (Args["mine"]?.Type == JTokenType.String) { string s = (string)Args["mine"]; if (s == "all") AllOre = true; else OreWanted.Add(Normalize(s)); }
 		}
 

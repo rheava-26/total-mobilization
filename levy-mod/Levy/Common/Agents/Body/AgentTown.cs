@@ -157,32 +157,18 @@ namespace Levy.Common.Agents.Body
 		}
 	}
 
-	/// <summary>The Guide's recipe help: the recipes that make an item and the ones that use it.</summary>
+	/// <summary>The Guide's recipe help: the recipes that make an item and the ones that use it (the same book as the recipes tool).</summary>
 	internal sealed class GuideAction : AgentAction
 	{
-		private readonly int _type;
-		public GuideAction(int t) { _type = t; }
+		private readonly string _item;
+		public GuideAction(string item) { _item = item; }
 		public override string Name => "guide_lookup";
 		public override AgentActionResult Tick(AgentBody b) => Ok("done");
 		public override AgentActionResult Start(AgentBody b)
 		{
-			if (_type <= 0 || _type >= ItemLoader_Count) return Fail("no item type " + _type);
-			string nm = AgentWorld.ItemName(_type);
-			var makes = new List<string>(); var uses = new List<string>();
-			for (int i = 0; i < Recipe.numRecipes; i++)
-			{
-				var r = Main.recipe[i]; if (r.createItem == null || r.createItem.IsAir) continue;
-				string stations = r.requiredTile.Count == 0 ? "by hand" : "at " + string.Join(" + ", r.requiredTile.Select(t => TileName(t)));
-				if (r.createItem.type == _type) makes.Add($"{(r.createItem.stack > 1 ? r.createItem.stack + " " : "")}{nm} from {string.Join(", ", r.requiredItem.Select(x => x.stack + " " + (x.IsAir ? "?" : x.Name)))} {stations}");
-				else if (r.requiredItem.Any(x => !x.IsAir && x.type == _type) && uses.Count < 400) uses.Add(r.createItem.Name);
-			}
-			var useList = uses.Distinct().ToList();
-			string s1 = makes.Count == 0 ? $"{nm} has no recipe (it is found, dropped, bought or fished)" : $"{nm} is made: " + string.Join(" | ", makes.Take(6)) + (makes.Count > 6 ? $" | and {makes.Count - 6} more" : "");
-			string s2 = useList.Count == 0 ? "it is an ingredient of nothing" : $"it goes into {useList.Count} recipe(s): " + string.Join(", ", useList.Take(12)) + (useList.Count > 12 ? ", ..." : "");
-			return Ok(s1 + "; " + s2);
+			if (RecipeBook.Resolve(_item, out string why) == null) return Fail(why);
+			try { return Ok(RecipeBook.Guide(b, _item)); }
+			catch (ArgumentException e) { return Fail(e.Message); }
 		}
-		private static int ItemLoader_Count => Terraria.ModLoader.ItemLoader.ItemCount;
-		private static string TileName(int tileType) { for (int i = 1; i < Terraria.ModLoader.ItemLoader.ItemCount; i++) { var it = ContentSamplesItem(i); if (it != null && it.createTile == tileType) return it.Name; } return "tile " + tileType; }
-		private static Item ContentSamplesItem(int i) => Terraria.ID.ContentSamples.ItemsByType.TryGetValue(i, out var it) ? it : null;
 	}
 }

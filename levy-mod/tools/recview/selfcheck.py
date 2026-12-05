@@ -314,5 +314,135 @@ chk(R.category_of(rush) == "boss" and R.category_of([{"k": "hdr", "kind": "event
 chk(R.category_of([{"k": "hdr", "meta": {"pvp": "1"}}, {"k": "end"}]) == "pvp" and R.category_of([{"k": "hdr", "headless": 1}, {"k": "f", "t": 0, "b": [brow(A_, 1)]}]) == "test", "category_of: pvp and test from an older header")
 chk(R.category_of([{"k": "hdr", "category": "boss"}, {"k": "f", "t": 0, "b": []}, {"k": "end", "category": "other"}]) == "other" and R.category_of([{"k": "hdr", "meta": {"trigger": "army"}}, {"k": "f", "t": 0, "b": []}]) == "other", "category_of: the end record is final; no boss is other")
 
+
+# ---- the three replay pages (Levy/tools/fightviewer/replaypages.py): evidence rules, limits, membership
+# Rules and helpers always run. The checks on staged pages run with:
+#   python3 selfcheck.py --pages-root DIR_WITH_replays_v3_* --plan-dir replays_v3_plan --src replays_v2 replays_v2_lab replays_v2_more
+import argparse as _ap
+import re as _re
+import replaypages as RP
+ft0 = {"hdr_category": None, "headless": False, "kind": "fight", "source": "auto", "trigger": "boss", "harness": None, "who": None, "label": "", "pvp": False, "end_reason": "boss gone",
+       "frames": 900, "moved_tiles": 1500, "aimed_at_cmd": 400, "cmd_deaths": 0, "levy": "3.1.8", "date": None}
+chk(RP.classify("eve", ft0)[:2] == ("eve", "high"), "pages: a live auto-recording, commander moving, boss aimed at her: Eve, high")
+chk(RP.classify("labcompare", dict(ft0, source="", trigger=None, harness="calrev", moved_tiles=0))[:2] == ("lab", "high"), "pages: a harness header and a still commander: lab, high")
+chk(RP.classify("pvp-armies", dict(ft0, source="", trigger=None, pvp=True, moved_tiles=0, aimed_at_cmd=0))[0] == "lab", "pages: a PvP header is lab")
+chk(RP.classify("recorder-lab", dict(ft0, source="recorder3 lab", trigger=None, end_reason="lab done"))[:2] == ("lab", "high"), "pages: two lab markers beat a moving stand-in commander")
+pg = RP.classify("solar-pillar", dict(ft0, moved_tiles=0, aimed_at_cmd=0, trigger="event"))
+chk(pg[0] == "lab" and pg[1] == "medium", "pages: lab origin with a live-looking header is lab but medium (listed for a human)")
+chk(RP.classify("eve", dict(ft0, label="lab", source="recorder lab"))[0] == "lab", "pages: a lab word in the source beats the eve folder")
+chk(RP.classify("eve", dict(ft0, source="", trigger=None))[0] == "other", "pages: no lab marker and no live header: other, not Eve")
+chk(RP.classify("eve", dict(ft0, frames=9, moved_tiles=0, aimed_at_cmd=0))[1] == "medium", "pages: an Eve recording with no sign of the commander acting is medium")
+ch = RP.chunk([("a", 40), ("b", 30), ("c", 20), ("d", 70)], budget=60, maxfiles=3)
+chk([[p for p, _ in g] for g in ch] == [["a"], ["b", "c"], ["d"]], "pages: chunk keeps each call under the byte budget %s" % ch)
+big = RP.chunk([("x%d" % i, 1) for i in range(600)])
+chk(len(big) >= 3 and all(len(g) <= RP.CALL_FILES for g in big), "pages: chunk keeps each call under the file cap")
+tpl = open(os.path.join(HERE, "..", "..", "Levy", "tools", "fightviewer", "site", "index.html"), encoding="utf-8").read()
+ph = RP.page_html(tpl, "lab", {"eve": RP.MAIN_URL, "lab": "LAB_URL", "other": "OTHER_URL"})
+chk('href="OTHER_URL"' in ph and RP.MAIN_URL in ph and 'href="LAB_URL"' not in ph and "<title>Levy Lab Fights</title>" in ph, "pages: the lab index links main for real and Other by placeholder")
+pe = RP.page_html(tpl, "eve", {"eve": RP.MAIN_URL, "lab": "LAB_URL", "other": "OTHER_URL"})
+chk('href="LAB_URL"' in pe and 'href="OTHER_URL"' in pe, "pages: the Eve index carries both placeholders")
+
+_ap_ = _ap.ArgumentParser(add_help=False)
+_ap_.add_argument("--pages-root")
+_ap_.add_argument("--plan-dir")
+_ap_.add_argument("--src", nargs="*", default=[])
+_pa, _unused = _ap_.parse_known_args()
+if _pa.pages_root:
+    ROOT, PLAN = _pa.pages_root, _pa.plan_dir
+    names = {"eve": "replays_v3_eve", "lab": "replays_v3_lab", "other": "replays_v3_other"}
+    man, seen, tot = {}, {}, {}
+    for k, n in names.items():
+        d = os.path.join(ROOT, n)
+        files = []
+        for rt, _d, fs_ in os.walk(d):
+            files += [os.path.join(rt, x) for x in fs_]
+        nbytes = sum(os.path.getsize(x) for x in files)
+        tot[k] = (len(files), nbytes)
+        man[k] = json.load(open(os.path.join(d, "data", "manifest.json")))
+        chk(len(files) <= RP.PAGE_FILES, "limits: %s page has %d files (cap %d)" % (k, len(files), RP.PAGE_FILES))
+        chk(nbytes <= RP.PAGE_BYTES, "limits: %s page is %d bytes (cap %d)" % (k, nbytes, RP.PAGE_BYTES))
+        rel = {os.path.relpath(x, d).replace(os.sep, "/") for x in files}
+        refs = {"index.html", "data/manifest.json"}
+        for g in man[k]["sets"]:
+            for f in g["fights"]:
+                refs.add(f["file"])
+                seen.setdefault(f["id"], []).append(k)
+        for l in man[k]["links"]:
+            refs.add(l["href"])
+        extra = rel - refs - {x for x in rel if x.startswith("agent/")}
+        chk(not extra, "files: %s page holds only listed files (%d unlisted)" % (k, len(extra)))
+        missing = [r for r in refs if r not in rel]
+        chk(not missing, "files: %s page has every file its manifest names (%d missing)" % (k, len(missing)))
+        for l in man[k]["links"]:
+            chk(any(x.startswith("agent/%s/maps/" % l["href"].split("/")[1]) for x in rel), "agents: %s has a folder with maps for %s" % (k, l["id"]))
+    chk(all(len(v) == 1 for v in seen.values()), "membership: every fight is on exactly one page")
+    chk(tot["other"][1] + RP.AGENT_RESERVE <= RP.PAGE_BYTES, "limits: Other leaves %.0f MB for three more agent runs (uses %.1f MB)" % (RP.AGENT_RESERVE / 1e6, tot["other"][1] / 1e6))
+    chk(all(l["href"].startswith("agent/") for l in man["other"]["links"]) and bool(man["other"].get("linksFirst")), "membership: agent runs are on page 3, listed first")
+    chk(not man["eve"]["links"] and not man["lab"]["links"], "membership: no agent links on the Eve or Lab page")
+    chk(all(f["cat"] in ("boss", "event") for g in man["eve"]["sets"] for f in g["fights"]), "membership: Eve's page holds boss fights and events only")
+    chk(all(not f.get("pvp") for g in man["eve"]["sets"] for f in g["fights"]), "membership: no PvP match on Eve's page")
+    # membership by evidence, re-derived from the data on disk
+    bad = []
+    for k, n in names.items():
+        for g in man[k]["sets"]:
+            for f in g["fights"]:
+                o = json.load(open(os.path.join(ROOT, n, f["file"])))
+                ft = RP.features(o, f)
+                orig = [a for a, b in man[k]["alias"].items() if b == f["id"]]
+                pg_ = "other" if f.get("cat") == "other" else RP.classify(RP.origin_of(orig[0] if orig else f["id"]), ft)[0]
+                if pg_ != k:
+                    bad.append((f["id"], k, pg_))
+    chk(not bad, "membership: every fight sits on the page its own evidence names (%s)" % bad[:3])
+    for sp in _pa.src:
+        sm = json.load(open(os.path.join(sp, "data", "manifest.json")))
+        n_src = sum(len(g["fights"]) for g in sm["sets"])
+        seen_src = sum(1 for g in sm["sets"] for f in g["fights"] if f["id"] in seen)
+        chk(n_src == seen_src, "nothing dropped: all %d fights of %s are on a page (%d found)" % (n_src, os.path.basename(sp.rstrip("/")), seen_src))
+    # player-facing text: 1-4 short declarative sentences, no ALL CAPS, no history words
+    texts = []
+    for k in names:
+        texts.append(("page intro " + k, RP.PAGES[k]["intro"]))
+        for s_ in man[k]["sections"]:
+            texts.append(("section %s/%s" % (k, s_["id"]), s_.get("intro", "")))
+        for g in man[k]["sets"]:
+            if g.get("intro"):
+                texts.append(("group %s/%s" % (k, g["id"]), g["intro"]))
+    for l in man["other"]["links"]:
+        texts.append(("agent note " + l["id"], l.get("note", "")))
+    badtxt = []
+    for w, t in texts:
+        sents = [x for x in _re.split(r"(?<=[.!?])\s+", t.strip()) if x]
+        if not t or len(sents) > 4 or _re.search(r"\b[A-Z]{4,}\b", t) or _re.search(r"no longer|used to|instead of|\bv\d|\bnow\b|\bformerly\b|\bearlier\b", t, _re.I):
+            badtxt.append((w, len(sents)))
+    chk(not badtxt, "text: page, section and group intros are 1-4 sentences, no ALL CAPS, no history words %s" % badtxt[:4])
+    if PLAN:
+        steps = [x for x in sorted(os.listdir(PLAN)) if x.startswith("step_") and x.endswith(".json")]
+        nulled_at, copied_at, up_main = {}, {}, set()
+        for n_, nm in enumerate(steps):
+            st = json.load(open(os.path.join(PLAN, nm)))
+            up, nf = os.path.getsize(st["file_path"]), len(st["files"]) + 1
+            for path_, v in st["files"].items():
+                if isinstance(v, str):
+                    up += os.path.getsize(os.path.join(st["root"], v))
+                    if st.get("url") == RP.MAIN_URL:
+                        up_main.add(path_)
+                elif isinstance(v, dict) and "from" in v:
+                    up += os.path.getsize(v["from"])
+                elif isinstance(v, dict) and v.get("artifact") == RP.MAIN_URL:
+                    copied_at.setdefault(path_, n_)
+                elif v is None:
+                    nulled_at.setdefault(path_, n_)
+            chk(up <= RP.CALL_BYTES and nf <= RP.CALL_FILES, "calls: %s uploads %.1f MB in %d files (cap 64 MB, 255 files)" % (nm, up / 1e6, nf))
+            chk(os.path.exists(st["file_path"]) and st["file_path"].startswith(st["root"]), "calls: %s page file exists under its root" % nm)
+        late = [p for p, i in copied_at.items() if p in nulled_at and nulled_at[p] < i]
+        chk(not late, "order: nothing is copied from main after main removed it (%s)" % late[:2])
+        chk(all(p in nulled_at for p in copied_at), "order: every path copied to a new page is removed from main in the end")
+        pl = os.path.join(os.path.dirname(PLAN.rstrip("/")), "organize_plan.json")
+        if os.path.exists(pl):
+            plan_ = json.load(open(pl))
+            live = set(plan_["kept"]) | set(plan_["patched"])
+            eve_files = {f["file"] for g in man["eve"]["sets"] for f in g["fights"]}
+            chk(all(p in live or p in up_main for p in eve_files), "order: every Eve data file is live already or uploaded by a main step")
+
 print("fail=%d" % fails)
 sys.exit(1 if fails else 0)

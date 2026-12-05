@@ -60,9 +60,13 @@ namespace Levy.Common.Testing
 			public long NewOnly, NewMissed, NewSlotMult;
 			/// <summary>earlier rule: the same two counts</summary>
 			public long OldOnly, OldMissed;
+			/// <summary>vanilla's second strike (the earlier rule) hit and the army's rule does not: where a player would not be hit (right) / where a player would (a lost hit: must be 0)</summary>
+			public long LostRight, LostWrong;
+			/// <summary>the player rule hurt but the broad-phase cull of the contact loops (HostileContact.InBroadPhase) dropped it before the rule ran (must be 0)</summary>
+			public long BroadLost;
 			public int Errors; public string FirstError;
-			public void Add(Tally o) { Positions += o.Positions; PlayerHurt += o.PlayerHurt; NewOnly += o.NewOnly; NewMissed += o.NewMissed; NewSlotMult += o.NewSlotMult; OldOnly += o.OldOnly; OldMissed += o.OldMissed; Errors += o.Errors; FirstError ??= o.FirstError; }
-			public long NewMismatch => NewOnly + NewMissed + NewSlotMult;
+			public void Add(Tally o) { Positions += o.Positions; PlayerHurt += o.PlayerHurt; NewOnly += o.NewOnly; NewMissed += o.NewMissed; NewSlotMult += o.NewSlotMult; OldOnly += o.OldOnly; OldMissed += o.OldMissed; LostRight += o.LostRight; LostWrong += o.LostWrong; BroadLost += o.BroadLost; Errors += o.Errors; FirstError ??= o.FirstError; }
+			public long NewMismatch => NewOnly + NewMissed + NewSlotMult + LostWrong + BroadLost;
 		}
 
 		/// <summary>Player.Update_NPCCollision's decision for a real Player standing at <paramref name="victim"/>, hooks and all (CombinedHooks), without the hurt.</summary>
@@ -102,13 +106,17 @@ namespace Levy.Common.Testing
 					try
 					{
 						pl = PlayerHurts(a, idx, v, refPlayer, out sp, out mp);
+						bool broad = HostileContact.InBroadPhase(a, v);
 						nw = HostileContact.Hits(a, idx, v, who, body, out sn, out mn);
+						if (nw && !broad && pl) t.BroadLost++;
+						nw &= broad; // the loops cull by the broad phase first: what they decide is the rule AND the cull
 						ol = HostileContact.LegacyHits(a, idx, v, body, out so, out mo);
 					}
 					catch (Exception e) { t.Errors++; t.FirstError ??= a.TypeName + ": " + e.GetType().Name + " " + e.Message; continue; }
 					t.Positions++; if (pl) t.PlayerHurt++;
 					if (nw && !pl) t.NewOnly++; else if (pl && !nw) t.NewMissed++; else if (pl && nw && (sn != sp || Math.Abs(mn - mp) > 1e-4f)) t.NewSlotMult++;
 					if (ol && !pl) t.OldOnly++; else if (pl && !ol) t.OldMissed++;
+					if (ol && !nw) { if (pl) t.LostWrong++; else t.LostRight++; }
 				}
 			}
 			finally { who.position = keep; }
@@ -185,17 +193,30 @@ namespace Levy.Common.Testing
 			foreach (int t in VanillaTypes) targets.Add((NPCID.Search.TryGetName(t, out string nm) ? nm : "npc" + t, t));
 			if (ModLoader.TryGetMod("CalamityMod", out Mod cal))
 				foreach (string n in CalamityNames) { if (cal.TryFind<ModNPC>(n, out ModNPC mn)) targets.Add(("Cal." + n, mn.Type)); else { skipped++; Note("calamity npc not found: " + n); } }
+			bool all = Environment.GetEnvironmentVariable("LEVY_HITPARITY_ALL") == "1"; var classOf = new Dictionary<string, Tally>(); var allRows = new List<string>(); int allCount = 0;
+			if (all)
+			{
+				var have = new HashSet<int>(targets.Select(t => t.type));
+				for (int t = 1; t < NPCLoader.NPCCount; t++)
+				{
+					if (have.Contains(t)) continue;
+					try { var sc = new NPC(); sc.SetDefaults(t); if (sc.damage <= 0 || sc.friendly || sc.townNPC || sc.type != t && sc.netID != t) continue; targets.Add((sc.FullName + "#" + t, t)); allCount++; } catch (Exception) { }
+				}
+				Note($"all-types sweep: {allCount} more NPC types with contact damage added to the {targets.Count - allCount} listed bosses");
+			}
 			int budgetMs = int.TryParse(Environment.GetEnvironmentVariable("LEVY_HITPARITY_MS"), out int bm) && bm > 0 ? bm : 60000;
 			var levi = new Tally(); string leviLabel = "Cal.Leviathan";
 			foreach (var (label, type) in targets)
 			{
 				if (sw.ElapsedMilliseconds > budgetMs) { Note("time box reached before " + label); break; }
 				var tally = new Tally(); int poses = 0; string err = null;
+				int poseNo = 0; string kind = "other";
 				foreach (var (pname, pose) in Poses())
 				{
+					if (all && label.Contains('#') && poseNo++ % 6 != 0) continue; // the sweep's own types run a spread of 4 of the 19 poses; the listed bosses keep all of them
 					ClearHostile();
 					NPC a = null;
-					try { a = SpawnAt(type, at); if (a == null) { err = "did not spawn"; break; } pose(a); a.damage = Math.Max(a.damage, 30); a.friendly = false; a.active = true; }
+					try { a = SpawnAt(type, at); if (a == null) { err = "did not spawn"; break; } pose(a); a.damage = Math.Max(a.damage, 30); a.friendly = false; a.active = true; kind = a.boss ? "boss" : (a.aiStyle == 6 || a.aiStyle == 37 || label.Contains("Body") || label.Contains("Tail") || label.Contains("Segment") ? "worm / segment" : a.noTileCollide && a.noGravity ? "flier / ghost" : "other"); }
 					catch (Exception e) { err = "spawn threw " + e.GetType().Name; break; }
 					Matrix(a, refP, who, body, tally);
 					a.active = false; poses++;
@@ -203,12 +224,15 @@ namespace Levy.Common.Testing
 				ClearHostile();
 				if (poses == 0) { Note($"{label}: skipped ({err})"); skipped++; continue; }
 				total.Add(tally); if (label == leviLabel) levi.Add(tally);
-				rows.Add($"{label,-34} poses={poses,2} positions={tally.Positions,6} playerHurts={tally.PlayerHurt,6} | NOW levy-only={tally.NewOnly} player-only={tally.NewMissed} slot/mult={tally.NewSlotMult} | BEFORE levy-only={tally.OldOnly} player-only={tally.OldMissed}{(tally.Errors > 0 ? " errors=" + tally.Errors + " (" + tally.FirstError + ")" : "")}");
-				Check($"{label}: a levy is hurt exactly where a player is ({tally.Positions} sampled positions, mismatches {tally.NewMismatch})", tally.NewMismatch == 0 && tally.Errors == 0);
+				if (!classOf.TryGetValue(kind, out var ct)) classOf[kind] = ct = new Tally(); ct.Add(tally);
+				if (all && label.Contains('#') && tally.NewMismatch == 0 && tally.Errors == 0) continue; // a clean sweep type: counted in its class only
+				rows.Add($"{label,-34} poses={poses,2} positions={tally.Positions,6} playerHurts={tally.PlayerHurt,6} | NOW levy-only={tally.NewOnly} player-only={tally.NewMissed} slot/mult={tally.NewSlotMult} | vanilla strike where a player is not hit={tally.OldOnly} (dropped rightly {tally.LostRight}, dropped wrongly {tally.LostWrong}, dropped by the broad phase {tally.BroadLost}) | vanilla strike misses where a player is hit={tally.OldMissed}{(tally.Errors > 0 ? " errors=" + tally.Errors + " (" + tally.FirstError + ")" : "")}");
+				if (!all || !label.Contains('#') || tally.NewMismatch != 0 || tally.Errors != 0) Check($"{label}: a levy is hurt exactly where a player is ({tally.Positions} sampled positions, mismatches {tally.NewMismatch})", tally.NewMismatch == 0 && tally.Errors == 0);
 			}
 			foreach (string r in rows) Note(r);
+			foreach (var kv in classOf.OrderBy(k => k.Key)) Note($"CLASS {kv.Key,-16} positions={kv.Value.Positions,8} playerHurts={kv.Value.PlayerHurt,8} | levy-only={kv.Value.NewOnly} player-only={kv.Value.NewMissed} slot/mult={kv.Value.NewSlotMult} | vanilla strike where a player is not hit={kv.Value.OldOnly} dropped rightly={kv.Value.LostRight} dropped wrongly={kv.Value.LostWrong} broad-phase lost={kv.Value.BroadLost} | vanilla strike misses where a player is hit={kv.Value.OldMissed}");
 			Note($"TOTAL {targets.Count - skipped} npcs, {total.Positions} sampled positions, playerHurts={total.PlayerHurt}: NOW levy-hurt-where-player-is-not={total.NewOnly} player-hurt-where-levy-is-not={total.NewMissed} slot/mult={total.NewSlotMult}; BEFORE levy-only={total.OldOnly} player-only={total.OldMissed}; {sw.ElapsedMilliseconds} ms");
-			Check($"all sampled positions: current rule mismatches {total.NewMismatch} of {total.Positions}", total.NewMismatch == 0 && total.Positions > 1000);
+			Check($"all sampled positions ({targets.Count - skipped} NPC types): current rule mismatches {total.NewMismatch} of {total.Positions}", total.NewMismatch == 0 && total.Positions > 1000);
 			if (cal != null) Check($"the check has teeth: the earlier rule hurt a levy where a player is not hurt around the Leviathan ({levi.OldOnly} of {levi.Positions} positions)", levi.Positions == 0 || levi.OldOnly > 0);
 			Oracle(at);
 			Production(levy, body, at);

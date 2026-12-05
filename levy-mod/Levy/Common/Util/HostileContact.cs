@@ -49,12 +49,36 @@ namespace Levy.Common.Util
 		/// <summary>The effective immunity slot for a hit: -1 is the general window (slot 2 is the general window in vanilla's Player.Hurt, and every slot folds into it with slots off).</summary>
 		public static int EffectiveSlot(int slot) => Slots && slot >= 0 && slot < SlotCount && slot != ImmunityCooldownID.DD2OgreKnockback ? slot : -1;
 
+		/// <summary>
+		/// Vanilla strikes a FRIENDLY NPC itself (NPC.GetHurtByOtherNPCs: any hostile with damage whose rectangle touches it, once per 30 ticks) while the army's bodies already take the same touch by the player's
+		/// rules in their own ContactDamage, so a body that left it on took every touch twice. A body's CanBeHitByNPC (soldier, summoned unit, conjured creature) answers through here: it refuses vanilla's strike,
+		/// except for a hostile soldier body (the enemy side's own), while <c>LEVY_NPCSTRIKE=1</c> (A/B in the contact probe) leaves vanilla's strike on and <see cref="LegacyHits"/> asks past the refusal.
+		/// </summary>
+		public static bool AllowsVanillaStrike(bool bodyIsHostile) => bodyIsHostile || VanillaStrike || LegacyProbing;
+		/// <summary>Harness switch (LEVY_NPCSTRIKE=1): vanilla's own NPC-versus-NPC strike stays on for the army's bodies, as before it was refused.</summary>
+		public static readonly bool VanillaStrike = Environment.GetEnvironmentVariable("LEVY_NPCSTRIKE") == "1";
+		[ThreadStatic] private static bool _legacyProbing;
+		/// <summary>True while <see cref="LegacyHits"/> asks the NPC-versus-NPC hooks (so a body's own refusal of vanilla's strike does not answer for the old rectangle rule).</summary>
+		public static bool LegacyProbing => _legacyProbing;
+
+		/// <summary>Cheap culling for the army's contact loops: can <paramref name="a"/>'s hitbox possibly touch a body whose hitbox is <paramref name="victim"/>? Padded by <see cref="LevyConstants.ContactBroadPhasePx"/> so a rectangle grown by its collision data still reaches.</summary>
+		public static bool InBroadPhase(NPC a, Rectangle victim)
+		{
+			float halfW = victim.Width * 0.5f + LevyConstants.ContactBroadPhasePx, halfH = victim.Height * 0.5f + LevyConstants.ContactBroadPhasePx;
+			return Math.Abs(a.Center.X - (victim.X + victim.Width * 0.5f)) <= a.width * 0.5f + halfW && Math.Abs(a.Center.Y - (victim.Y + victim.Height * 0.5f)) <= a.height * 0.5f + halfH;
+		}
+
 		/// <summary>The rectangle-only decision the army used before (kept for the A/B switch and for the parity check's "before" column).</summary>
 		public static bool LegacyHits(NPC a, int index, Rectangle victim, NPC victimNpc, out int slot, out float mult)
 		{
 			slot = -1; mult = 1f;
 			if (a.type == NPCID.HallowBoss && (a.ai[0] == 0f || a.ai[0] == 10f)) return false;
-			if (victimNpc != null && !NPCLoader.CanHitNPC(a, victimNpc)) return false;
+			if (victimNpc != null)
+			{
+				bool was = _legacyProbing; _legacyProbing = true;
+				try { if (!NPCLoader.CanHitNPC(a, victimNpc)) return false; }
+				finally { _legacyProbing = was; }
+			}
 			Rectangle rect = a.Hitbox;
 			NPC.GetMeleeCollisionData(victim, index, ref slot, ref mult, ref rect);
 			return victim.Intersects(rect);

@@ -255,21 +255,26 @@ namespace Levy.Content.NPCs
 			if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncNPC, -1, -1, null, NPC.whoAmI);
 		}
 
+		/// <summary>Harness telemetry: contact strikes this unit type has taken by the player's rules (the contact probe counts them against the damage it saw).</summary>
+		internal static long ContactStrikes;
+		/// <summary>Vanilla's own NPC-vs-friendly-NPC strike (NPC.GetHurtByOtherNPCs) would hit the unit again for the touch ContactDamage already took: refused (see HostileContact.AllowsVanillaStrike).</summary>
+		public override bool CanBeHitByNPC(NPC attacker) => global::Levy.Common.Util.HostileContact.AllowsVanillaStrike(false);
+
 		/// <summary>Takes contact damage from an overlapping hostile (vanilla applies no NPC-vs-NPC contact, so the unit applies it itself, as a soldier does). One hit per immune window.</summary>
 		private void ContactDamage()
 		{
 			Rectangle mine = NPC.Hitbox;
-			float cx = NPC.Center.X, cy = NPC.Center.Y;
-			float halfW = NPC.width * 0.5f + LevyConstants.ContactBroadPhasePx, halfH = NPC.height * 0.5f + LevyConstants.ContactBroadPhasePx;
+			float cx = NPC.Center.X;
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC a = Main.npc[i];
 				if (!a.active || a.friendly || a.damage <= 0 || i == NPC.whoAmI) continue; // friendly skips our own side (soldiers, avatars, other units)
-				if (Math.Abs(a.Center.X - cx) > a.width * 0.5f + halfW || Math.Abs(a.Center.Y - cy) > a.height * 0.5f + halfH) continue;
+				if (!global::Levy.Common.Util.HostileContact.InBroadPhase(a, mine)) continue;
 				if (!global::Levy.Common.Util.HostileContact.Hits(a, i, mine, global::Levy.Common.Util.HostileContact.Stand, NPC, out _, out float mult)) continue; // the player's own hit rules (SoldierNPC.Damage.cs); one window for every immunity slot
 
 				int dir = a.Center.X < cx ? 1 : -1;
 				int raw = Math.Max(1, (int)Math.Round(Main.DamageVar(a.damage * mult) * global::Levy.Common.Util.BannerBuffs.Defense(CommanderIndex, a))); // the commander's banner for this attacker
+				ContactStrikes++;
 				NPC.SimpleStrikeNPC(raw, dir, false, 0f, null, false, 0f, true); // ModifyIncomingHit applies the player-defense formula; the server broadcasts the strike
 				_immuneTime = LevyConstants.ImmuneTicksOnHit;
 				if (NPC.active && NPC.life > 0) NPC.netUpdate = true;

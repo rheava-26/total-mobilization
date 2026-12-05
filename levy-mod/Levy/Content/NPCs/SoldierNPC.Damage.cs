@@ -77,13 +77,12 @@ namespace Levy.Content.NPCs
 		{
 			if (AllImmune > 0 && HostileContact.Parity && HostileContact.Slots) return; // an all-types window closes the general window and every slot
 			Rectangle mine = NPC.Hitbox;
-			float cx = NPC.Center.X, cy = NPC.Center.Y;
-			float halfW = NPC.width * 0.5f + LevyConstants.ContactBroadPhasePx, halfH = NPC.height * 0.5f + LevyConstants.ContactBroadPhasePx;
+			float cx = NPC.Center.X;
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC a = Main.npc[i];
 				if (!a.active || a.friendly || a.damage <= 0 || i == NPC.whoAmI) continue;
-				if (Math.Abs(a.Center.X - cx) > a.width * 0.5f + halfW || Math.Abs(a.Center.Y - cy) > a.height * 0.5f + halfH) continue;
+				if (!HostileContact.InBroadPhase(a, mine)) continue;
 				if (!HostileContact.Hits(a, i, mine, Dummy ?? HostileContact.Stand, NPC, out int rawSlot, out float mult)) continue; // the player's own rules: the boss's CanHitPlayer, its collision data, then the rectangle
 				int slot = HostileContact.EffectiveSlot(rawSlot);
 				if (slot < 0 ? ImmuneTime > 0 : SlotImmune[slot] > 0) continue; // Player.Update_NPCCollision: a general hit waits on the general window, a slot hit on its own slot

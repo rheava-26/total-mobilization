@@ -128,6 +128,7 @@ namespace Levy.Common.Testing
 			if (b >= 0 && rec.HasBody) Main.npc[b].Bottom = at;
 			return rec;
 		}
+		private static NPC MakeFoe(int type, out NPC foe) { int i = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent("lab"), X0 * 16, (Y0 - 6) * 16, type); foe = Main.npc[i]; return foe; }
 		private static SoldierNPC Body(SoldierRecord r) => (SoldierNPC)Main.npc[r.BodyIndex].ModNPC;
 		private static Vector2 Feet(int x) => new Vector2(x * 16 + 8, Y0 * 16);
 		private static string R(AgentActionResult r) => r == null ? "null" : r.ToString();
@@ -199,6 +200,8 @@ namespace Levy.Common.Testing
 			PinFeet(n.NPC, Feet(X0 + 2));
 
 			G16Contact(rec, n, cal, "at the start");
+			G16Others(rec, cal);
+			if (Environment.GetEnvironmentVariable("LEVY_PARITYBODY_PART") == "contact") return; // LEVY_PARITYBODY_PART=contact: only the contact checks (the before/after A/B)
 			G6Potions(a, rec, n, bag, cal);
 			G5Lava(a, rec, n, bag, cal);
 			G8Slots(a, rec, n, bag);
@@ -218,6 +221,81 @@ namespace Levy.Common.Testing
 			_foe = null;
 			Note($"G16 contact damage {when} ({(cal ? "Calamity" : "Classic")}, GameMode {Main.GameMode}, expertMode {Main.expertMode}, masterMode {Main.masterMode}, defense effectiveness {(global::Levy.Common.Util.LevyUtil.ModeDefenseEffectiveness())}, body defense {n.Defense} NPC.defense {n.NPC.defense} dummy statDefense {n.Dummy?.statDefense}): " + ContactDamageProbe.Describe(rs));
 			Check($"G16 {when}: the body takes what a vanilla player with the same defense takes from slimes, zombies and demon eyes{(cal ? " with Calamity loaded" : "")} ({rs.Count(r => r.Within)} of {rs.Count} types in range)", rs.Count >= 5 && rs.All(r => r.Within));
+		}
+
+		/// <summary>OBSERVED: the army's other bodies take a touch once, by the player's rules, as the agent body does: a plain soldier, a summoned unit and a conjured creature, against slimes, a zombie and (Calamity) a Calamity enemy. A second vanilla strike shows as double damage.</summary>
+		private static void G16Others(SoldierRecord agentRec, bool cal)
+		{
+			var made = new List<NPC>(); var recs = new List<SoldierRecord>(); NPC town = null;
+			try
+			{
+				// the owner of a summoned unit and a conjured creature is an officer's avatar: a real commission (a Merchant, enrolled to the lab's commander)
+				int ti = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent("lab"), (X0 + 60) * 16, Y0 * 16 - 40, NPCID.Merchant);
+				town = ti >= 0 && ti < Main.maxNPCs ? Main.npc[ti] : null;
+				var og = town == null ? null : global::Levy.Common.Officers.OfficerSystem.Data(town);
+				if (og == null) { Note("G16 other bodies: no officer could be commissioned"); return; }
+				og.Enrolled = true; og.Commander = "ParityLabCmd"; og.Slot = 0; og.DaysUnpaid = 0; og.ResetRuntime(); town.netAlways = true; town.netUpdate = true;
+				SoldierNPC owner = null;
+				for (int k = 0; k < 180 && owner == null; k++) { Step(1); owner = global::Levy.Common.Officers.OfficerSystem.Instance.AvatarOf(town); }
+				if (owner == null) { Note("G16 other bodies: the commissioned officer never fielded an avatar"); return; }
+				Heal(owner); PinFeet(owner.NPC, Feet(X0 + 60)); made.Add(owner.NPC);
+				var plainRec = MakeLevy("Pvt. Plain", Feet(X0 + 30), false); recs.Add(plainRec); Step(6);
+				SoldierNPC plain = Body(plainRec); PinFeet(plain.NPC, Feet(X0 + 30));
+				int ui = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent("lab"), (X0 + 45) * 16, Y0 * 16 - 40, ModContent.NPCType<SummonedUnitNPC>());
+				NPC unit = ui >= 0 && ui < Main.maxNPCs ? Main.npc[ui] : null;
+				if (unit?.ModNPC is SummonedUnitNPC su) { su.Init(SummonKinds.PirateCrew, owner.NPC.whoAmI, 0); unit.Bottom = Feet(X0 + 45); Pin(unit, unit.position); made.Add(unit); }
+				int ci = ConjuredGlobalNPC.Conjure(owner.NPC, 0, NPCID.BlueSlime);
+				NPC creature = ci >= 0 ? Main.npc[ci] : null;
+				if (creature != null) { creature.Bottom = Feet(X0 + 52); Pin(creature, creature.position); made.Add(creature); }
+				Step(10);
+				Note($"G16 other bodies: owner officer {owner.OfficerMode} life {owner.NPC.life}; plain soldier at {plain.NPC.Center.X / 16f:0},{plain.NPC.Center.Y / 16f:0}; summoned unit {(unit == null ? "not spawned" : unit.active ? "alive life " + unit.life + "/" + unit.lifeMax + " defense " + unit.defense : "despawned")}; conjured creature {(creature == null ? "not conjured (" + ConjuredGlobalNPC.LastFail + ")" : creature.active ? "alive life " + creature.life + "/" + creature.lifeMax + " defense " + creature.defense : "gone")}");
+				var foes = new List<int> { NPCID.BlueSlime, NPCID.Zombie };
+				var names = new List<string> { "Blue Slime", "Zombie" };
+				if (cal) foreach (string cn in new[] { "AeroSlime", "CrimulanBlightSlime", "BucketZombie" }) if (ModLoader.TryGetMod("CalamityMod", out Mod cm) && cm.TryFind<ModNPC>(cn, out ModNPC mn)) foes.Add(mn.Type);
+				float eff = global::Levy.Common.Util.LevyUtil.ModeDefenseEffectiveness();
+				var bodies = new List<(string label, NPC npc)> { ("plain soldier", plain.NPC) };
+				if (unit?.ModNPC is SummonedUnitNPC) bodies.Add(("summoned unit", unit));
+				if (creature != null) bodies.Add(("conjured creature (Blue Slime)", creature));
+				bodies.Insert(0, ("agent soldier", agentRec.HasBody ? Main.npc[agentRec.BodyIndex] : null));
+				foreach (var (label, npc) in bodies)
+				{
+					if (npc == null) continue;
+					if (label == "agent soldier") { PinFeet(npc, Feet(X0 + 2)); Step(4); }
+					var rs = ContactDamageProbe.Run(Step, npc.whoAmI, foes.ToArray(), eff, f => _foe = f);
+					_foe = null;
+					Note($"G16 contact damage, {label} ({(cal ? "Calamity" : "Classic")}, vanilla strike {(global::Levy.Common.Util.HostileContact.VanillaStrike ? "ON (LEVY_NPCSTRIKE=1, the earlier behaviour)" : "refused")}): " + ContactDamageProbe.Describe(rs));
+					var hit = rs.Where(r => r.Hits > 0).ToList(); // a foe whose own AI zeroes its damage (Calamity slimes after a touch) leaves fewer samples; one that never hit measures nothing
+					Check($"G16 the {label} takes what a vanilla player with the same defense takes, once per touch ({hit.Count(r => r.Within)} of {hit.Count} measurable foe types in range; {rs.Count - hit.Count} foes landed no hit)", hit.Count >= 2 && hit.All(r => r.Within));
+				}
+				// ---- the commander's banner for the attacker still cuts the touch on the remaining (player-rule) path, for every body type ----
+				int bn = global::Levy.Common.Util.BannerBuffs.BannerOf(MakeFoe(NPCID.BlueSlime, out NPC bfoe)); bfoe.active = false;
+				int bitem = Item.BannerToItem(bn);
+				if (bn > 0 && ItemID.Sets.BannerStrength.IndexInRange(bitem) && ItemID.Sets.BannerStrength[bitem].Enabled)
+				{
+					float m = Main.expertMode ? ItemID.Sets.BannerStrength[bitem].ExpertDamageReceived : ItemID.Sets.BannerStrength[bitem].NormalDamageReceived;
+					int bx = (int)(_cmdAt.X / 16f) + 6, by = (int)(_cmdAt.Y / 16f) - 8;
+					var bt = Main.tile[bx, by]; bt.ClearEverything(); bt.HasTile = true; bt.TileType = TileID.Banners; bt.TileFrameX = (short)(((bn % 111) + 21) * 18); bt.TileFrameY = (short)((bn / 111) * 54);
+					Step(40); // the commander's banner scan runs at most twice a second
+					foreach (var (label, npc) in bodies)
+					{
+						if (npc == null) continue;
+						var rs = ContactDamageProbe.Run(Step, npc.whoAmI, new int[] { NPCID.BlueSlime }, eff, f => _foe = f, 700, 8, m);
+						_foe = null;
+						Note($"G16 banner, {label}: the commander stands near a Blue Slime banner (damage taken x{m}): " + ContactDamageProbe.Describe(rs));
+						Check($"G16 the commander's Blue Slime banner cuts the touch the {label} takes to x{m} ({rs.Count(r => r.Hits > 0 && r.Within)} of {rs.Count} in range)", rs.Count == 1 && rs[0].Hits > 0 && rs[0].Within && (m >= 1f || rs[0].Mean < (rs[0].NpcDamage - rs[0].Defense * eff) * (m + 1f) / 2f));
+					}
+					bt = Main.tile[bx, by]; bt.ClearEverything();
+				}
+				else Note($"G16 banner: Blue Slime banner {bn} has no strength entry here (item {bitem}); skipped");
+			}
+			finally
+			{
+				_foe = null;
+				foreach (NPC m in made) { Unpin(m); m.active = false; }
+				foreach (var r in recs) Retire(r);
+				if (town != null) { try { global::Levy.Common.Officers.OfficerSystem.Instance.Dismiss(Main.player[0], town); } catch (Exception) { } Step(6); town.active = false; }
+				Step(4);
+			}
 		}
 
 		// ---------------------------------------------------------------------------------------------- G6

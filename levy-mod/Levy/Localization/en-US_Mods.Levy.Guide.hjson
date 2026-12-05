@@ -542,6 +542,18 @@ Pages: {
 			'''
 	}
 
+	MiningClaims: {
+		Title: Mining claims
+		Body:
+			'''
+			The Mining Claim marks a rectangle for a work detail. Left click two corners, right click the claim for its rules, and right click a levy to put it to work.
+			A worker takes the best pickaxe in its Armory and digs only what it has seen. Light, line of sight and the Spelunker, Shine and Night Owl buffs decide what it can see.
+			It explores open ground first and tunnels only to a seen vein or to open ground it cannot walk to. Real drops go into its own bag.
+			The rules choose ores, ores and gems or everything, whether workers may build, a chest or you to haul to, and how many workers.
+			Any other order takes a worker back to the army. Ask a levy how many of an item it carries by typing its name and an item.
+			'''
+	}
+
 	Settings: {
 		Title: Settings and /levysetup
 		Body:

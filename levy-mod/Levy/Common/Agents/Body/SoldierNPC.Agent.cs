@@ -22,7 +22,7 @@ namespace Levy.Content.NPCs
 		private long _agentGoalKey = long.MinValue;
 
 		/// <summary>The agent controller of this body, or null when it is not an agent body.</summary>
-		internal AgentBody AgentCtl => Record != null && Record.AgentMode && AgentSwitch.Master ? AgentBodySystem.Controller(Record.Id) : null;
+		internal AgentBody AgentCtl => Record != null && AgentSwitch.Body(Record) ? AgentBodySystem.Controller(Record.Id) : null;
 
 		/// <summary>Brain hook (top of ThinkOrder). True when the agent action set the goal this think (the brain stops here).</summary>
 		internal bool Agent_Think(int now)
@@ -33,7 +33,8 @@ namespace Levy.Content.NPCs
 			{
 				long key = ((long)(int)goal.X << 32) ^ (uint)(int)goal.Y;
 				if (key != _agentGoalKey) { _agentGoalKey = key; RouteReset(); }
-				HoldPosition = false;
+				HoldPosition = Record.Order == SoldierOrder.Work; // a worker keeps its leash while it walks (it defends itself, it does not chase)
+				if (HoldPosition) Record.HoldPos = NPC.Center;
 				SetState(SoldierState.Follow);
 				if (RouteLeg(now, goal, out Vector2 leg)) { SetGoal(leg); return true; }
 				SetGoal(MapOrder.LegGoal(NPC.Center, NPC.Bottom, goal));
@@ -54,7 +55,7 @@ namespace Levy.Content.NPCs
 		{
 			var ctl = AgentCtl;
 			if (ctl == null) return false;
-			return global::Levy.Common.Agents.Parity.ParityWall.Pull(this) || ctl.KinematicTick(this); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
+			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
 		}
 
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>

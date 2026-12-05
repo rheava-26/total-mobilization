@@ -106,6 +106,9 @@ namespace Levy.Common.Net
 		ArmorySellMark, // client -> server: int armoryId, string item key (ArmoryRules.KeyOf), bool on, int keep - mark an item type for autosell; the server checks the sender is near, applies and re-syncs the tile entity
 		ActiveArmy, // client -> server: int size - the sender's active army size (0: no limit); RosterSystem.ActiveArmy.cs. Appended so no existing value moves
 		SetAbilityFx, // server -> clients: short npcIndex, byte kind (0 a God Slayer dash starts, 1 its first strike): the dash's dust and sounds at that levy (SoldierNPC.SetDash.cs)
+		ClaimOp, // client -> server: a Mining Claim edit: byte op(0 create,1 rules,2 delete,3 send workers,4 send squad), then the layout in Common/Work/ClaimSystem.cs; appended so no existing value moves
+		ClaimList, // server -> clients: every Mining Claim (ClaimSystem.WriteAll)
+		WorkAssign, // client -> server: int soldierId, int claimId (-1 releases the levy back to the army): one levy takes or leaves a claim
 	}
 
 	public static class LevyPackets

@@ -69,6 +69,8 @@ namespace Levy.Common.Soldiers
 		/// <summary>Kit stripped by hand: the Armory issues this levy nothing until he is issued a kit again or loadouts are reset. Saved and synced; off for old saves.</summary>
 		public bool Disarmed;
 		public Vector2 HoldPos;
+		/// <summary>Id of the Mining Claim this levy works while its order is Work (Common/Work), else -1. Saved and synced.</summary>
+		public int WorkClaim = -1;
 		public Point16 PatrolA = Point16.NegativeOne, PatrolB = Point16.NegativeOne;
 
 		// ---- looks (rolled at enlistment) ----
@@ -185,6 +187,7 @@ namespace Levy.Common.Soldiers
 			w.Write(CloseUp); // appended last so the earlier layout is unchanged
 			w.Write(Deaths);
 			w.Write(Disarmed);
+			w.Write(WorkClaim);
 		}
 
 		public static SoldierRecord ReadSnapshot(System.IO.BinaryReader r)
@@ -201,6 +204,7 @@ namespace Levy.Common.Soldiers
 			s.CloseUp = r.ReadBoolean();
 			s.Deaths = r.ReadInt32();
 			s.Disarmed = r.ReadBoolean();
+			s.WorkClaim = r.ReadInt32();
 			return s;
 		}
 
@@ -219,6 +223,7 @@ namespace Levy.Common.Soldiers
 				["ext"] = SaveExt(),
 				["cHair"] = HairColor, ["cSkin"] = SkinColor, ["cEye"] = EyeColor, ["cShirt"] = ShirtColor, ["cUnder"] = UnderShirtColor, ["cPants"] = PantsColor, ["cShoe"] = ShoeColor,
 			};
+			if (WorkClaim >= 0) tag["workClaim"] = WorkClaim;   // only a working levy carries this key
 			if (AgentMode) tag["agentMode"] = true;            // only agent records carry these keys: an ordinary record saves exactly as before
 			if (Agent != null) tag["agent"] = Agent.Save();
 			return tag;
@@ -248,6 +253,7 @@ namespace Levy.Common.Soldiers
 			};
 			if (t.ContainsKey("cHair")) { r.HairColor = t.Get<Color>("cHair"); r.SkinColor = t.Get<Color>("cSkin"); r.EyeColor = t.Get<Color>("cEye"); r.ShirtColor = t.Get<Color>("cShirt"); r.UnderShirtColor = t.Get<Color>("cUnder"); r.PantsColor = t.Get<Color>("cPants"); r.ShoeColor = t.Get<Color>("cShoe"); }
 			if (t.ContainsKey("ext")) { foreach (var kv in t.GetCompound("ext")) if (kv.Value is int v) r.Ext[kv.Key] = v; }
+			if (t.ContainsKey("workClaim")) r.WorkClaim = t.GetInt("workClaim");
 			if (t.ContainsKey("agentMode")) r.AgentMode = t.GetBool("agentMode");
 			if (t.ContainsKey("agent")) r.Agent = Agents.Body.AgentInventory.Load(t.GetCompound("agent"));
 			if (r.CurrentHp <= 0) r.CurrentHp = r.MaxHp;

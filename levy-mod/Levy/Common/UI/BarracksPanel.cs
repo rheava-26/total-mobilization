@@ -804,6 +804,13 @@ namespace Levy.Common.UI
 			{
 				base.DrawSelf(spriteBatch);
 				if (LevyConstants.UI.CardPortraitWidth > 0) DrawPortrait(spriteBatch, PortraitArea);
+				if (global::Levy.Common.Work.WorkSystem.IsWorker(Rec))
+				{
+					// a worker on a Mining Claim carries a small pickaxe by its grade
+					var tex = TextureAssets.Item[ItemID.CopperPickaxe].Value; var gd = _grade.GetDimensions();
+					float sc = 16f / Math.Max(tex.Width, tex.Height);
+					spriteBatch.Draw(tex, new Vector2(gd.X - 20f, gd.Y - 1f), null, Color.White, 0f, Vector2.Zero, sc, SpriteEffects.None, 0f);
+				}
 			}
 
 			public void Refresh()

@@ -10,12 +10,11 @@ namespace Levy.Common
 		public const int HornHintCooldownTicks = 60 * 5;
 
 		// ---------- Recipes (Work Bench) ----------
-		public const int BarracksRecipeWood = 30, BarracksRecipeIron = 10, BarracksRecipeBanners = 1;
+		public const int BarracksRecipeWood = 20, BarracksRecipeIron = 5;
 		public const int ArmoryRecipeIron = 20, ArmoryRecipeChests = 1;
 		public const int RecruitmentOfficeRecipeWood = 20, RecruitmentOfficeRecipeIron = 8, RecruitmentOfficeRecipeSilk = 6;
 		public const int PatrolBannerRecipeWood = 2, PatrolBannerRecipeSilk = 1;
 		public const int WarHornRecipeWood = 5, WarHornRecipeIron = 1;
-		public const string RecipeGroupAnyBanner = "Levy:AnyBanner";
 		public const string RecipeGroupAnyChest = "Levy:AnyChest";
 		public const string RecipeGroupAnyCopperBar = "Levy:AnyCopperBar";
 

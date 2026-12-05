@@ -28,6 +28,10 @@ namespace Levy.Common.Soldiers
 		public int CurrentHp = LevyConstants.BaseHp;
 		public int Mana = LevyConstants.BaseMana;
 		public int Kills, BossFightsSurvived;
+		/// <summary>Kills by NPC type (a boss counts by its own type). Saved by NPC name so a changed mod list cannot shift it; not sent to clients.</summary>
+		public Dictionary<int, int> KillsByType = new();
+		/// <summary>One more kill of this NPC type; returns the count of that type.</summary>
+		public int AddKill(int npcType) { KillsByType.TryGetValue(npcType, out int n); KillsByType[npcType] = ++n; return n; }
 		/// <summary>Times this soldier has fallen in battle (never reset; saved and synced). Feeds the roster-aware chatter.</summary>
 		public int Deaths;
 
@@ -219,9 +223,35 @@ namespace Levy.Common.Soldiers
 				["ext"] = SaveExt(),
 				["cHair"] = HairColor, ["cSkin"] = SkinColor, ["cEye"] = EyeColor, ["cShirt"] = ShirtColor, ["cUnder"] = UnderShirtColor, ["cPants"] = PantsColor, ["cShoe"] = ShoeColor,
 			};
+			if (KillsByType.Count > 0) tag["killsByType"] = SaveKillsByType();
 			if (AgentMode) tag["agentMode"] = true;            // only agent records carry these keys: an ordinary record saves exactly as before
 			if (Agent != null) tag["agent"] = Agent.Save();
 			return tag;
+		}
+
+		private TagCompound SaveKillsByType()
+		{
+			var tag = new TagCompound();
+			foreach (var kv in KillsByType)
+			{
+				if (kv.Value <= 0) continue;
+				string key = kv.Key < Terraria.ID.NPCID.Count ? kv.Key.ToString() : Terraria.ModLoader.NPCLoader.GetNPC(kv.Key)?.FullName;
+				if (key != null) tag[key] = kv.Value;
+			}
+			return tag;
+		}
+
+		private static void LoadKillsByType(SoldierRecord r, TagCompound tag)
+		{
+			foreach (var kv in tag)
+			{
+				if (kv.Value is not int v || v <= 0) continue;
+				int type;
+				if (int.TryParse(kv.Key, out int vt)) type = vt;
+				else if (Terraria.ModLoader.ModContent.TryFind<Terraria.ModLoader.ModNPC>(kv.Key, out var mn)) type = mn.Type;
+				else continue; // the mod is gone
+				r.KillsByType[type] = v;
+			}
 		}
 
 		private TagCompound SaveExt()
@@ -248,6 +278,7 @@ namespace Levy.Common.Soldiers
 			};
 			if (t.ContainsKey("cHair")) { r.HairColor = t.Get<Color>("cHair"); r.SkinColor = t.Get<Color>("cSkin"); r.EyeColor = t.Get<Color>("cEye"); r.ShirtColor = t.Get<Color>("cShirt"); r.UnderShirtColor = t.Get<Color>("cUnder"); r.PantsColor = t.Get<Color>("cPants"); r.ShoeColor = t.Get<Color>("cShoe"); }
 			if (t.ContainsKey("ext")) { foreach (var kv in t.GetCompound("ext")) if (kv.Value is int v) r.Ext[kv.Key] = v; }
+			if (t.ContainsKey("killsByType")) LoadKillsByType(r, t.GetCompound("killsByType"));
 			if (t.ContainsKey("agentMode")) r.AgentMode = t.GetBool("agentMode");
 			if (t.ContainsKey("agent")) r.Agent = Agents.Body.AgentInventory.Load(t.GetCompound("agent"));
 			if (r.CurrentHp <= 0) r.CurrentHp = r.MaxHp;

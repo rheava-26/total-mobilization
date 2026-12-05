@@ -1072,7 +1072,7 @@ namespace Levy.Common.Systems
 				NoteOpening(rec, npc.Bottom, killerNpcType); // an active army size: the next soldier waiting takes his place this tick
 				if (hardcore && Regulars.Remove(rec)) Memorial.Add(rec);
 				PostDeathLine(body, rec, ctx, LevyConfig.Get.RegularDeathMessages);
-				if (hardcore) LevyUtil.Chat(LevyUtil.T("Roster.Memorial", rec.Name));
+				if (hardcore) LevyUtil.Chat(LevyUtil.T("Roster.Memorial", Common.Chat.LevyChatTags.NameTag(rec)));
 			}
 			else
 			{
@@ -1098,8 +1098,21 @@ namespace Levy.Common.Systems
 			switch (Common.Death.LevyDeathPost.Decide(custom != null, nox, cfg.CustomDeathMessagePercent, Main.rand.NextFloat(), genericOn))
 			{
 				case Common.Death.LevyDeathPost.Verdict.Custom: Common.Death.LevyDeathPost.Note(custom); LevyUtil.Chat(custom, new Microsoft.Xna.Framework.Color(225, 25, 25)); break;
-				case Common.Death.LevyDeathPost.Verdict.Themed: DialogueSystem.ChatLog(DialogueTrigger.DEATH_MESSAGE, rec, ctx, force: true); break;
+				case Common.Death.LevyDeathPost.Verdict.Themed:
+				{
+					// the chat line: the levy's name in its color, the killer with a sprite (the tombstone keeps the plain context)
+					var rich = new DialogueContext { Killer = ctx.Killer, Wage = ctx.Wage, Player = ctx.Player, Town = ctx.Town, Rich = true, KillerRich = RichKiller(body, ctx.Killer) };
+					DialogueSystem.ChatLog(DialogueTrigger.DEATH_MESSAGE, rec, rich, force: true);
+					break;
+				}
 			}
+		}
+
+		/// <summary>The killer as a sprite tag and name: its NPC, else the projectile; the plain text for lava, falls and the like.</summary>
+		private static string RichKiller(SoldierNPC body, string plain)
+		{
+			int proj = body.LastAttackerProjType > 0 && body.LastAttackerType <= 0 && body.LastAttackerName == body.LastAttackerProjName ? body.LastAttackerProjType : -1;
+			return Common.Chat.LevyChatTags.KillerTag(body.LastAttackerType, proj, plain);
 		}
 
 		private static string KillerText(int killerNpcType, string killerName)

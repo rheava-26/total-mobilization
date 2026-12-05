@@ -12,7 +12,7 @@ using Levy.Content.TileEntities;
 
 namespace Levy.Content.Items
 {
-	/// <summary>Left-click: mobilize / stand down the nearest settlement. Right-click: orders radial. OWNED BY THE ITEMS AGENT (UI agent owns the radial).</summary>
+	/// <summary>Left-click: the orders radial. Right-click: mobilize / stand down the nearest settlement. OWNED BY THE ITEMS AGENT (UI agent owns the radial).</summary>
 	public class WarHorn : ModItem
 	{
 		/// <summary>A deep, long horn: the vanilla roar dropped well below its normal pitch, layered with a higher second voice for a brass chord.</summary>
@@ -33,7 +33,8 @@ namespace Levy.Content.Items
 
 		public override bool CanUseItem(Player player)
 		{
-			if (player.altFunctionUse == 2) return true;
+			if (ClickMap.For(player) == ItemClick.Menu) return true;
+			if (player.whoAmI == Main.myPlayer && Main.netMode != NetmodeID.Server && UISystem.Instance != null && UISystem.Instance.RadialOpen) return false; // a right-click that closes the open radial does not also call the militia
 			if (Nearest(player) != null) return true;
 			// No settlement in reach: a short hint for the local player, at most once per 5 s.
 			if (player.whoAmI == Main.myPlayer && Main.netMode != NetmodeID.Server && (!_hinted || Main.GameUpdateCount - _lastHintTick > (uint)LevyConstants.HornHintCooldownTicks)) {
@@ -45,8 +46,9 @@ namespace Levy.Content.Items
 
 		public override bool? UseItem(Player player)
 		{
-			// Right-click: the orders radial, local client only, no muster.
-			if (player.altFunctionUse == 2) {
+			// Left-click: the orders radial, local client only, no muster.
+			ClickMap.LastClick = ClickMap.For(player);
+			if (ClickMap.LastClick == ItemClick.Menu) {
 				if (player.whoAmI == Main.myPlayer && Main.netMode != NetmodeID.Server) UISystem.Instance?.ToggleRadial();
 				return true;
 			}

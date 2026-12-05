@@ -41,6 +41,9 @@ namespace Levy.Common.Testing
 			return line;
 		}
 
+		/// <summary>A chat line with its color tags removed ("[c/RRGGBB:Name]" becomes "Name"), to compare with the game's own death text.</summary>
+		private static string StripTags(string line) => line == null ? null : System.Text.RegularExpressions.Regex.Replace(line, @"\[c/[0-9A-Fa-f]{6}:(.*?)\]", "$1");
+
 		private static void DeathPart()
 		{
 			Arena(FloorY, Half); PlaceCommander(-150);
@@ -75,7 +78,7 @@ namespace Levy.Common.Testing
 						for (int i = 1; i <= 4; i++) { string lk = "Mods.CalamityMod.Status.Death." + key + i; if (Language.Exists(lk)) want.Add(Language.GetTextValue(lk, "Pvt. Custom")); }
 						string line = KillByBuff(mb.Type, "Pvt. Custom", out bool died);
 						Note($"death text: {buffName} -> \"{line}\" (one of {want.Count} Calamity lines)");
-						Check($"death text: a levy killed by {buffName} posts Calamity's own death line with its name, with death messages off", died && want.Contains(line));
+						Check($"death text: a levy killed by {buffName} posts Calamity's own death line with its name, with death messages off", died && want.Contains(StripTags(line)));
 					}
 					// the same levy with the chance at 0 stays silent
 					cfg.CustomDeathMessagePercent = 0;
@@ -86,7 +89,7 @@ namespace Levy.Common.Testing
 					{
 						var want = new List<string>(); for (int i = 1; i <= 4; i++) { string lk = "Mods.CalamityMod.Status.Death.BrimstoneFlames" + i; if (Language.Exists(lk)) want.Add(Language.GetTextValue(lk, "Pvt. Noxus")); }
 						string nline = KillByBuff(b3.Type, "Pvt. Noxus", out bool d3);
-						Check($"death text: in a Noxus fight a levy dying to brimstone fire posts the custom line at 0% ({nline})", d3 && want.Contains(nline));
+						Check($"death text: in a Noxus fight a levy dying to brimstone fire posts the custom line at 0% ({nline})", d3 && want.Contains(StripTags(nline)));
 					}
 				}
 				else Note("death text: Calamity is not loaded; the debuff text cases are the Calamity half's");

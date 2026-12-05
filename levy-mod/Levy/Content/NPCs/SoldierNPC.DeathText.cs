@@ -52,13 +52,13 @@ namespace Levy.Content.NPCs
 				Array.Clear(s.buffType); Array.Clear(s.buffTime);
 				int k = 0;
 				for (int i = 0; i < NPC.maxBuffs && k < s.buffType.Length; i++) if (NPC.buffType[i] > 0 && NPC.buffTime[i] > 0 && Main.debuff[NPC.buffType[i]]) { s.buffType[k] = NPC.buffType[i]; s.buffTime[k] = NPC.buffTime[i]; k++; }
-				s.name = Record.Name; s.statLifeMax = s.statLifeMax2 = Math.Max(1, NPC.lifeMax); s.statLife = 0; s.dead = false;
+				s.name = global::Levy.Common.Chat.LevyChatTags.NameTag(Record); s.statLifeMax = s.statLifeMax2 = Math.Max(1, NPC.lifeMax); s.statLife = 0; s.dead = false;
 				s.position = NPC.position; s.width = NPC.width; s.height = NPC.height;
 				if (k > 0) s.UpdateBuffs(Main.maxPlayers); // the mods' debuff flags (ModBuff.Update) are what their PreKill reads
 				bool playSound = false, genGore = false;
 				bool pk = PlayerLoader.PreKill(s, damage, dir, false, ref playSound, ref genGore, ref reason);
 				if (DeathDebug) Levy.Instance?.Logger.Info($"[DeathText] debuffs {k} dot {dot} damage {damage} dir {dir} other {reason.SourceOtherIndex} custom {IsCustomReason(reason)} prekill {pk} text '{reason.GetDeathText(Record.Name)}'");
-				if (IsCustomReason(reason)) { text = reason.GetDeathText(Record.Name).ToString(); DeathTexts++; }
+				if (IsCustomReason(reason)) { text = reason.GetDeathText(global::Levy.Common.Chat.LevyChatTags.NameTag(Record)).ToString(); DeathTexts++; }
 			}
 			catch (Exception e) { if (GearUpkeep.WarnOnce(e)) Levy.Instance?.Logger.Warn("Levy: the custom death text step threw (once per kind): " + e); text = null; }
 			finally

@@ -15,7 +15,7 @@ DOTNET10=$U/dotnet10                   # .NET 10 SDK + the .NET 8 runtime (cspro
 TML08="${TML08:-$U/tml-bin/tml}"                   # tModLoader v2026.08.3.0 (shipping toolchain)
 TML10="${TML10:-$U/tml-bin/tml-2026.10}"           # tModLoader v2026.10.2.3 (Calamity toolchain)
 SAVE08="${SAVE08:-$HOME/.local/share/Terraria/tModLoader}"   # default save dir of TML08 builds (Mods/, ModSources/)
-SAVE10=$U/tml-save-2026.10             # save dir of TML10 builds (Mods/, ModSources/ with Calamity sources)
+SAVE10="${SAVE10:-$U/tml-save-2026.10}"             # save dir of TML10 builds (Mods/, ModSources/ with Calamity sources)
 MODCACHE=$U/mods-cache                 # drop ThoriumMod.tmod here (not open source; see setup_toolchain.sh)
 
 # PRIVATE ship installs: a copy of tML + its own save dir. tML writes its log into the INSTALL dir

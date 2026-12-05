@@ -67,6 +67,8 @@ def fix_boss(name, src, kind):
 
 
 def category(f, setid):
+    if f.get("cat") in ("pvp", "event", "other") and setid != "eve":      # a page built after the recorder wrote categories says what each fight is
+        return f["cat"]
     if f.get("pvp"):
         return "pvp"
     if f.get("kind") == "event":

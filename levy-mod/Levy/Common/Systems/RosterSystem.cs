@@ -979,6 +979,12 @@ namespace Levy.Common.Systems
 				if (rec.RespawnTimer > 0) { rec.RespawnTimer -= ticks; if (rec.RespawnTimer > 0) continue; rec.RespawnTimer = 0; }
 				if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentBodySystem.TryRespawnAtBed(this, rec)) { changed = true; continue; } // an agent body with a bed spawn wakes at its bed
 				var home = HomeOf(rec);
+				if (home == null && rec.AgentMode) // an agent body has no barracks: with no valid bed it wakes at the world spawn, as a player does (found in the first agent run: it never respawned)
+				{
+					rec.Dead = false; rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana; rec.Fear = 0f;
+					if (SpawnBody(rec, new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16)) < 0) rec.Dead = true; else changed = true;
+					continue;
+				}
 				if (home == null) { TryRebase(rec, null); home = HomeOf(rec); if (home == null) continue; }
 				if (home.Manpower <= 0) continue; // keep waiting; re-checked every deploy tick
 				rec.Dead = false; rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana; rec.Fear = 0f;
@@ -1226,13 +1232,13 @@ namespace Levy.Common.Systems
 				}
 				SyncBarracks(te);
 			}
-			foreach (var r in orphans) r.DaysUnpaid++; // nobody can pay a homeless regular whose commander is away
+			foreach (var r in orphans) if (!r.AgentMode) r.DaysUnpaid++; // nobody can pay a homeless regular whose commander is away (an agent body is on no payroll: in the first agent run Pvt. Ada deserted on day 3)
 
 			// desertion rolls
 			for (int i = Regulars.Count - 1; i >= 0; i--)
 			{
 				var r = Regulars[i];
-				if (r.Reserve || r.DaysUnpaid < 2 || (mutiny && r.Mutinous)) continue; // a mutineer stays and fights for his pay instead of deserting; a soldier in reserve is not on the payroll to desert from
+				if (r.Reserve || r.AgentMode || r.DaysUnpaid < 2 || (mutiny && r.Mutinous)) continue; // a mutineer stays and fights for his pay instead of deserting; a soldier in reserve is not on the payroll to desert from
 				float chance = LevyConstants.DesertionChanceByDaysUnpaid[Math.Min(r.DaysUnpaid, LevyConstants.DesertionChanceByDaysUnpaid.Length - 1)];
 				if (chance <= 0f || Main.rand.NextFloat() >= chance) continue;
 				Desert(r);

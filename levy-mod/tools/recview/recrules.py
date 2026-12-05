@@ -161,14 +161,51 @@ def episode_spans(rows, grace=AUTO_GRACE):
     return out
 
 
+SEQ_TOUCH = 12                    # ticks: a boss that appears this soon after the last of the previous bosses is gone still follows them (frame sampling slack)
+
+
+def sequence_spans(rows, grace=AUTO_GRACE):
+    """Like episode_spans, but a run of frames is cut again where the fight's bosses are ALL gone and a different main boss appears (the live recorder's
+    encounter rule: a boss that appears once the fight's bosses are gone is the next fight). A boss that appears while one stands joins it; the same boss
+    type coming back stays one fight. Boss-rush recordings (several bosses killed back to back) come out as one span per boss group."""
+    fr = _frames(rows)
+    if not fr:
+        return []
+    first, last = {}, {}
+    for f in fr:
+        for b in f.get("b", []):
+            if b[13] == 0 and not is_event_npc(b[0]):
+                first.setdefault(b[0], f["t"])
+                last[b[0]] = f["t"]
+    groups = []                                   # [start, end, {types}]
+    for ty in sorted(first, key=lambda k: first[k]):
+        a, b = first[ty], last[ty]
+        if groups and a <= groups[-1][1] + SEQ_TOUCH:
+            groups[-1][1] = max(groups[-1][1], b)
+            groups[-1][2].add(ty)
+        else:
+            groups.append([a, b, {ty}])
+    last_t = fr[-1]["t"]
+    out, prev_end = [], -1
+    for n, (a, b, _t) in enumerate(groups):
+        s = max(fr[0]["t"], a - LEAD, prev_end + 1)
+        nxt = groups[n + 1][0] - LEAD if n + 1 < len(groups) else last_t
+        e = min(last_t, b + grace, max(b, nxt - 1))
+        out.append((s, e))
+        prev_end = e
+    return out
+
+
 def episodes(rows, force=False):
     """Split a recording into its fights. Only a recording that contains event NPCs (pillars and the like) is split; any other comes back whole as one
     episode (rows untouched, end.result re-read by the rule). Each episode is a dict(rows, name, result, ...) whose rows form a complete recording of
     its own (ticks re-based to 0, one synthesized end record carrying the result, hdr.split saying where it came from)."""
     hdr = next((r for r in rows if r.get("k") == "hdr"), {})
-    if not (force or has_event_npcs(rows)) or (hdr.get("split") and not force):   # an episode already cut out stays whole
+    if hdr.get("split") and not force:   # an episode already cut out stays whole
         return [{"rows": rows, "whole": True, **classify(rows)}]
-    spans = episode_spans(rows)
+    spans = sequence_spans(rows)
+    if not (force or has_event_npcs(rows) or len(spans) > 1):   # one fight and no event NPCs: the recording is already one fight
+        return [{"rows": rows, "whole": True, **classify(rows)}]
     if not spans:
         return [{"rows": rows, "whole": True, **classify(rows)}]
     out = []

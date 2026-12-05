@@ -511,6 +511,7 @@ namespace Levy.Common.Testing
 				Note($"death: coins {before} -> {recB.Agent.CoinValue()}, dropped {AgentBodySystem.DeathDrops - drops0}");
 				Check("a softcore agent death drops half its coins where it fell", recB.Agent.CoinValue() == before / 2 && AgentBodySystem.DeathDrops - drops0 == before / 2);
 			}
+			Tooling2(a, recA, bag); // last: its scenes rebuild the ground east of the arena
 			Note("use trace: " + string.Join(" | ", UseItemAction.Trace));
 			Note("history A: " + string.Join(" || ", ((AgentBody)a).History));
 		}

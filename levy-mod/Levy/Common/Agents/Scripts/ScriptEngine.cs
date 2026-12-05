@@ -135,18 +135,27 @@ namespace Levy.Common.Agents.Scripts
 			return h;
 		}
 
+		/// <summary>A fight the body can know about: the hostile is on the agent's screen (lit and in line of sight), or it is close enough to be touching it. A monster behind rock the body cannot see does not stop a script.</summary>
+		private bool Perceived(int npcIndex, NPC t, NPC body)
+		{
+			if (t.Distance(body.Center) < 5 * 16) return true;
+			var v = A.View; if (v == null) return true;
+			foreach (var b in v.Beings) if (b.Who == npcIndex && b.Visible) return true;
+			return false;
+		}
+
 		public bool InFight()
 		{
 			var s = A.Soldier; var n = A.Npc; if (n == null) return false;
 			if (s != null && s.TargetIndex >= 0 && s.TargetIndex < Main.maxNPCs)
 			{
 				var t = Main.npc[s.TargetIndex];
-				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2) return true;
+				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n)) return true;
 			}
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				var t = Main.npc[i];
-				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16) return true;
+				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n)) return true;
 			}
 			return false;
 		}

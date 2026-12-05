@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -29,13 +30,29 @@ namespace Levy.Common.Agents.Body
 
 		private static bool Blocks(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Tile t = Main.tile[x, y]; return t.HasTile && Main.tileSolid[t.TileType] && !Main.tileSolidTop[t.TileType]; }
 
-		/// <summary>A tile that is placed furniture or a station (a furnace, an anvil, a closed door, a chest, a bed, a table...): objects with a frame, not ground. A dig never breaks them; Mine does when told to.</summary>
+		/// <summary>
+		/// Natural, ambient breakables a dig goes straight through, as a player's pickaxe does: stalactites and stalagmites, pots, rock piles and rubble, cobwebs, plants, vines and mushrooms, crystal shards and cave gems, boulders, a larva.
+		/// Not tested by "has a frame": every object (a chest, a bed, a lamp, a sign) has one.
+		/// </summary>
+		internal static bool IsAmbient(ushort ty)
+		{
+			if (Main.tileCut[ty] || TileID.Sets.BreakableWhenPlacing[ty]) return true; // grass, plants, flowers, vines, cobwebs, mushrooms...
+			switch (ty)
+			{
+				case TileID.Stalactite: case TileID.Pots: case TileID.SmallPiles: case TileID.LargePiles: case TileID.LargePiles2: case TileID.Cobweb: case TileID.Boulder:
+				case TileID.ExposedGems: case TileID.Larva: case TileID.ShadowOrbs: case TileID.Cactus: case TileID.Crystals:
+					return true;
+			}
+			return false;
+		}
+
+		/// <summary>A tile that is placed furniture or a station (a furnace, an anvil, a closed door, a chest, a bed, a table, a lamp...): player objects, not ground and not the cave's own clutter. A dig never breaks them; Mine does when told to.</summary>
 		internal static bool IsFurniture(int x, int y)
 		{
 			if (!TileNav.InBounds(x, y)) return false;
 			Tile t = Main.tile[x, y]; if (!t.HasTile) return false;
 			ushort ty = t.TileType;
-			return Main.tileFrameImportant[ty] && !Main.tileSolidTop[ty] && !Main.tileCut[ty] && !Main.tileRope[ty] && !Main.tileAxe[ty] && ty != TileID.Pots && ty != TileID.Torches;
+			return Main.tileFrameImportant[ty] && !TileID.Sets.Platforms[ty] && !Main.tileRope[ty] && !Main.tileAxe[ty] && ty != TileID.Torches && !IsAmbient(ty);
 		}
 
 		/// <summary>A tile a dig must not break: furniture itself, the block furniture stands on, or the block it hangs from (breaking either drops it).</summary>
@@ -209,23 +226,30 @@ namespace Levy.Common.Agents.Body
 
 	// =============================================================================================== BuildUp
 	/// <summary>
-	/// Climbs by building, as a player does with platforms: it puts one platform just over its head (a platform cannot be placed on the body), jumps up through it and lands on top, and repeats, three tiles a piece.
-	/// The pieces go in the body's own column against whatever wall stands beside it (a platform needs a block or wall next to it), so it climbs out of a one-wide shaft or up a cliff face. Every piece is a real
-	/// <see cref="PlaceAction"/> from the bag; every jump is the body's own walk.
+	/// Climbs the way a player does in a cave or a self-dug shaft, a few tiles a cycle:
+	///  1. a platform (or block) already overhead or a ledge within a jump is a STEP: the body walks/jumps onto it, nothing is built;
+	///  2. a block in the way overhead (a cave roof, the dirt that sealed the shaft) is MINED with the bag's pickaxe (never a chest, a door or a station);
+	///  3. a platform goes just over the head (a platform cannot be placed on the body) where it has something to attach to: a block beside it, or a background wall behind it (the shaft's own side blocks and the cave's walls count);
+	///     in open air with neither, a column of platforms is stacked on the floor beside the body first and the step attaches to that;
+	///  4. the body jumps up through the platform and lands on it.
+	/// Every swing, placement and jump is the body's own mine / place / walk (real <see cref="MineAction"/> and <see cref="PlaceAction"/> from the bag).
 	/// </summary>
 	internal sealed class BuildUpAction : AgentAction
 	{
-		private readonly int _tiles; private int _type, _startY, _goalY, _laid; private PlaceAction _place; private Walker _walk; private Point _stand;
+		private readonly int _tiles; private int _type, _startY, _goalY, _laid, _mined, _stepped, _airTicks; private AgentAction _child; private string _childWhat; private Walker _walk; private string _walkWhat;
+		private bool _wantJump, _jumping; private int _jumpTiles, _jumpFrom, _jumpNeed;
+		private int _pillarRow = -1, _pillarCol, _pillarFrom, _pillarTicks, _pillars; private bool _pillarPlaced;
+		private readonly HashSet<long> _badStep = new(); private int _cycleFails; private string _lastWalkWhy = "";
 		public BuildUpAction(int tiles, int type) { _tiles = tiles; _type = type; }
 		public override string Name => "build_up";
-		public override int MaxTicks => 60 * 180;
+		public override int MaxTicks => 60 * (60 + 8 * Math.Max(1, _tiles));
 
 		private static bool IsPlatformItem(Item it) => it.createTile >= 0 && TileID.Sets.Platforms[it.createTile];
+		private static long K(int x, int y) => ((long)x << 32) | (uint)y;
 
 		public override AgentActionResult Start(AgentBody b)
 		{
-			if (_tiles < 1 || _tiles > 80) return Fail("build_up climbs 1 to 80 tiles");
-			if (b.Npc.NPC.velocity.Y != 0f) return Fail("the body is in the air; build_up starts from where it stands");
+			if (_tiles < 1 || _tiles > 400) return Fail("build_up climbs 1 to 400 tiles");
 			if (_type <= 0)
 			{
 				for (int i = 0; i < AgentInventory.CursorSlot && _type <= 0; i++) { Item it = b.Bag[i]; if (!it.IsAir && IsPlatformItem(it)) _type = it.type; }
@@ -242,42 +266,194 @@ namespace Levy.Common.Agents.Body
 		}
 
 		private static bool Open(int x, int y) => TileNav.InBounds(x, y) && !TileNav.IsSolid(x, y);
-		private string Hint(string why) => why.Contains("attach") ? ". A platform needs a wall or block beside it: build_up climbs a shaft or a cliff face, not open air" : "";
+		private static bool IsPlatformAt(int x, int y) => TileNav.InBounds(x, y) && Main.tile[x, y].HasTile && TileID.Sets.Platforms[Main.tile[x, y].TileType];
+		/// <summary>A platform placed at (x,y) would attach: a tile or a wall beside / above / below it, or a wall behind it (the same rule the place action uses).</summary>
+		private static bool Anchored(int x, int y)
+		{
+			if (Main.tile[x, y].WallType > 0) return true;
+			int[] dx = { -1, 1, 0, 0 }, dy = { 0, 0, -1, 1 };
+			for (int k = 0; k < 4; k++) { Tile u = Main.tile[x + dx[k], y + dy[k]]; if (u.HasTile || u.WallType > 0) return true; }
+			return false;
+		}
+		private string Done(AgentBody b) => $"climbed {_startY - b.FeetTile.Y} tiles ({_laid} platforms of {AgentWorld.ItemName(_type)} placed, {_mined} blocks mined, {_stepped} existing steps used, {_pillars} pillar jumps)";
+		private string Where(AgentBody b) => $"{_startY - b.FeetTile.Y} tiles up so far";
+
+		/// <summary>Starts a child action; null while it runs, else its result.</summary>
+		private AgentActionResult Begin(AgentBody b, AgentAction a, string what)
+		{
+			var r = a.Start(b);
+			if (r == null) { _child = a; _childWhat = what; return null; }
+			if (!r.Ok) return Fail($"build_up stopped ({Where(b)}) while {what}: {r.Reason}" + Hint(r.Reason));
+			if (a is MineAction) _mined++; else if (a is PlaceAction) _laid++;
+			return null;
+		}
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
-			if (_place != null)
+			if (_child != null)
 			{
-				_place.Age++;
-				var r = _place.Tick(b);
-				if (r == null) { Progress = "placing: " + _place.Progress; return null; }
-				_place = null;
-				if (!r.Ok) return Fail($"build_up stopped after {_laid} pieces ({_startY - b.FeetTile.Y} tiles up): {r.Reason}" + Hint(r.Reason));
-				_laid++;
-				_walk = new Walker(_stand, 1, 1);
+				_child.Age++;
+				var r = _child.Tick(b);
+				if (r == null && _child.Age > _child.MaxTicks) r = Fail(_child.Name + " timed out");
+				if (r == null) { Progress = _childWhat + ": " + _child.Progress; return null; }
+				var c = _child; _child = null;
+				if (!r.Ok && c is PlaceAction && r.Reason.Contains("stands in the tile") && _cycleFails <= 6)
+				{ _cycleFails++; _lastWalkWhy = r.Reason; _hop = null; return null; } // the body drifted onto the tile it was placing into: plan again from where it stands now
+				if (!r.Ok) return Fail($"build_up stopped ({Where(b)}) while {_childWhat}: {r.Reason}" + Hint(r.Reason));
+				if (c is MineAction) _mined++; else if (c is PlaceAction) { _laid++; if (_pillarRow >= 0) _pillarPlaced = true; else AfterPlace(b); }
 			}
 			if (_walk != null)
 			{
 				var r = _walk.Step(b);
-				if (r == null && _walk.Ticks < 240) { Progress = $"jumping up ({_laid} pieces laid)"; return null; }
+				if (r == null && _walk.Ticks < 300) { Progress = _walkWhat; return null; }
 				_walk = null; b.Goal = null;
-				if (r != null && !r.Ok) return Fail($"build_up stopped after {_laid} pieces ({_startY - b.FeetTile.Y} tiles up): can't get onto the new platform: {r.Reason}");
+				if (r != null && !r.Ok) { _cycleFails++; _lastWalkWhy = r.Reason; }
 			}
 			var n = b.Npc.NPC;
-			if (n.velocity.Y != 0f) return null; // let the jump finish
+			if (_pillarRow >= 0)
+			{
+				// a pillar jump: leap, and put a platform into the tile the feet just left, as a player does under a roof he cannot reach
+				_pillarTicks++;
+				b.Still = true; b.Goal = null;
+				if (_child == null && !_pillarPlaced && n.Bottom.Y <= _pillarRow * 16 - 2)
+				{
+					var pa = new PlaceAction(new Point(_pillarCol, _pillarRow), _type);
+					var r = pa.Start(b);
+					if (r == null) { _child = pa; _childWhat = $"placing a platform under the feet at ({_pillarCol},{_pillarRow})"; return null; }
+					if (r.Ok) { _laid++; _pillarPlaced = true; } else { _pillarPlaced = true; _lastWalkWhy = r.Reason; _cycleFails++; }
+				}
+				if (n.velocity.Y == 0f && _pillarTicks > 4)
+				{
+					int fy = TileNav.FeetTile(n.Bottom).Y; bool ok = fy <= _pillarFrom - 1; _pillarRow = -1;
+					if (ok) { _pillars++; _cycleFails = 0; } else { _cycleFails++; if (_lastWalkWhy == "") _lastWalkWhy = "the pillar jump did not land on the new platform"; }
+				}
+				else if (_pillarTicks > 240) return Fail($"build_up: the pillar jump never landed ({Where(b)})");
+				return null;
+			}
+			if (n.velocity.Y != 0f) { if (++_airTicks > 240) return Fail($"build_up: the body stays in the air ({Where(b)})"); return null; } // let a jump or a fall finish
+			_airTicks = 0;
+			Point fe = TileNav.FeetTile(n.Bottom);
+			if (_jumping)
+			{
+				_jumping = false;
+				if (fe.Y > _jumpFrom - _jumpNeed) { _cycleFails++; _lastWalkWhy = $"a jump from ({fe.X},{_jumpFrom}) reached only {_jumpFrom - fe.Y} tiles up"; } else _cycleFails = 0;
+			}
+			if (_wantJump)
+			{
+				_wantJump = false; b.Still = true; b.Goal = null;
+				if (b.Npc.AgentJump(_jumpTiles)) { _jumping = true; _jumpFrom = fe.Y; _airTicks = 0; Progress = "jumping up"; return null; }
+				_cycleFails++; _lastWalkWhy = "the body could not start a jump";
+			}
+			return Next(b);
+		}
+
+		private string Hint(string why) => why.Contains("attach") ? ". A platform needs a block or a wall beside it" : "";
+
+		private AgentActionResult Next(AgentBody b)
+		{
+			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
-			if (f.Y <= _goalY + 1) return Ok($"climbed {_startY - f.Y} tiles by building ({_laid} platforms of {AgentWorld.ItemName(_type)})");
-			if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} pieces ({_startY - f.Y} of {_tiles} tiles up)");
-			for (int k = 1; k <= 6; k++) if (!Open(f.X, f.Y - k)) return Fail($"{AgentWorld.TileName(f.X, f.Y - k)} at ({f.X},{f.Y - k}) is overhead: build_up needs 6 open tiles above the body; mine it (body_mine) or climb elsewhere ({_startY - f.Y} tiles up so far)");
-			_stand = new Point(f.X, f.Y - 4);
-			_place = new PlaceAction(new Point(f.X, f.Y - 3), _type);
-			var pr = _place.Start(b);
-			if (pr == null) return null;
-			_place = null;
-			if (!pr.Ok) return Fail($"build_up stopped after {_laid} pieces ({_startY - f.Y} tiles up): {pr.Reason}" + Hint(pr.Reason));
-			_laid++; _walk = new Walker(_stand, 1, 1);
+			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
+			if (f.Y <= _goalY + 1) return Ok(Done(b));
+			if (!TileNav.InBounds(f.X, f.Y - 8)) return Fail("build_up reached the top edge of the world");
+			if (_cycleFails > 6) return Fail($"build_up made no headway ({Where(b)}): can't get up onto the steps it builds: {_lastWalkWhy}");
+
+			// 1. a step already there: a platform overhead, a ledge, the edge of a roof hole within a jump
+			int jump = Math.Min(4, b.Npc.AgentAbilities?.JumpTiles ?? 3);
+			Point best = default; bool found = false;
+			for (int sy = f.Y - 1; sy >= f.Y - jump && !found; sy--)
+				for (int dx = 0; dx <= 3 && !found; dx++)
+					foreach (int sx in dx == 0 ? new[] { f.X } : new[] { f.X - dx, f.X + dx })
+					{
+						if (_badStep.Contains(K(sx, sy)) || !TileNav.IsStandable(sx, sy)) continue;
+						best = new Point(sx, sy); found = true; break;
+					}
+			if (found)
+			{
+				_badStep.Add(K(best.X, best.Y)); _stepped++; Tr(b, $"use step {best}");
+				if (Math.Abs(best.X - f.X) <= 1 && f.Y - best.Y >= 1) { _wantJump = true; _jumpTiles = f.Y - best.Y + 1; _jumpNeed = f.Y - best.Y - 1 > 0 ? f.Y - best.Y - 1 : 1; Progress = $"jumping up onto the step at ({best.X},{best.Y})"; return null; }
+				_walk = new Walker(best, 1, 1); _walkWhat = $"stepping up onto ({best.X},{best.Y})";
+				return null;
+			}
+
+			// 2. the head room the next platform and the body on it need: rows f-3 (the platform) to f-6 (the head), both body columns
+			int pick = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
+			for (int dy = 3; dy <= 6; dy++)
+				for (int x = lx; x <= rx; x++)
+				{
+					int y = f.Y - dy;
+					if (!TileNav.InBounds(x, y)) return Fail("build_up reached the top edge of the world");
+					if (TileNav.IsSolid(x, y) || (Main.tile[x, y].HasTile && !Main.tile[x, y].HasUnactuatedTile))
+					{
+						if (pick < 0) return Fail($"{AgentWorld.TileName(x, y)} at ({x},{y}) is overhead ({Where(b)}); build_up mines it with a pickaxe or drill, and the bag has none: bring one, or climb elsewhere");
+						if (DigToAction.Protects(x, y, out int pfx, out int pfy)) return Fail($"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or against the block overhead at ({x},{y}) and build_up does not break furniture; climb beside it ({Where(b)})");
+						if (TileNav.HasLava(x, y) || TileNav.HasLava(x, y - 1)) return Fail($"lava at ({x},{y}) just above the climb; stopped ({Where(b)}); block it off or drink Obsidian Skin");
+						if (!AgentWorld.InReach(n.position, x, y, b.Bag[pick].tileBoost))
+						{
+							// the roof is thicker than the arm reaches: rise one tile at a time, a platform into the tile the feet leave (the rows nearer the head were mined first, so the head has room to jump)
+							if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} platforms ({Where(b)} of {_tiles})");
+							if (!Open(f.X, f.Y - 3) || !Open(f.X, f.Y - 4)) return Fail($"build_up at ({f.X},{f.Y}): {AgentWorld.TileName(x, y)} at ({x},{y}) is out of the arm's reach and the rows over the head are not clear ({Where(b)})");
+							StartPillar(b, f, lx, rx);
+							return null;
+						}
+						return Begin(b, new MineAction(new Point(x, y), false), $"mining the {AgentWorld.TileName(x, y)} overhead at ({x},{y})");
+					}
+				}
+			// something standing in the platform's spot that is not a platform (a stalactite, a vine, a pot): clear it
+			for (int x = lx; x <= rx; x++)
+			{
+				int y = f.Y - 3; Tile t = Main.tile[x, y];
+				if (t.HasTile && !IsPlatformAt(x, y) && !Main.tileCut[t.TileType] && !TileID.Sets.BreakableWhenPlacing[t.TileType] && pick >= 0 && !DigToAction.IsFurniture(x, y))
+					return Begin(b, new MineAction(new Point(x, y), false), $"clearing {AgentWorld.TileName(x, y)} at ({x},{y})");
+			}
+			if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} platforms ({Where(b)} of {_tiles})");
+
+			// 3. a platform just over the head, where it attaches
+			int py = f.Y - 3;
+			var cols = new List<int> { f.X }; for (int x = lx; x <= rx; x++) if (x != f.X) cols.Add(x);
+			foreach (int x in cols)
+			{
+				if (Main.tile[x, py].HasTile && !Main.tileCut[Main.tile[x, py].TileType]) continue;
+				if (!Anchored(x, py)) continue;
+				_stand = new Point(x, f.Y - 4);
+				return Place(b, new Point(x, py));
+			}
+			// open air with nothing to attach to: rise the way a player does on a pillar of platforms (jump, and put a platform into the tile the feet left, which the floor or the platform below holds)
+			if (Open(f.X, f.Y - 3) && Open(f.X, f.Y - 4) && StartPillar(b, f, lx, rx)) return null;
+			return Fail($"build_up at ({f.X},{f.Y}) ({Where(b)}): nothing to attach a platform to above the body, and no floor beside it to stack a column of platforms on. A player would place a block or platform on the floor beside the body first (body_place), then retry");
+		}
+
+		private Point _stand;
+		/// <summary>A pillar jump: leap, and place a platform into the tile the feet left (held by the floor or platform below, or a wall or block beside it).</summary>
+		private bool StartPillar(AgentBody b, Point f, int lx, int rx)
+		{
+			int col = -1;
+			for (int pcx = lx; pcx <= rx; pcx++)
+				if (Anchored(pcx, f.Y) && (!Main.tile[pcx, f.Y].HasTile || Main.tileCut[Main.tile[pcx, f.Y].TileType])) { col = pcx; if (pcx == f.X) break; }
+			if (col < 0) return false;
+			_pillarCol = col; _pillarRow = f.Y; _pillarFrom = f.Y; _pillarTicks = 0; _pillarPlaced = false; _lastWalkWhy = "";
+			Tr(b, $"pillar jump at ({col},{f.Y})");
+			if (!b.Npc.AgentJump(2)) { _pillarRow = -1; _cycleFails++; _lastWalkWhy = "the body could not start a jump"; }
+			return true;
+		}
+
+		/// <summary>The last decisions of the newest climb (read by the lab when a climb fails).</summary>
+		internal static readonly List<string> LastTrace = new();
+		private static void Tr(AgentBody b, string what) { var n = b.Npc.NPC; LastTrace.Add($"px={n.position.X / 16f:0.00},py={n.position.Y / 16f:0.00}: {what}"); if (LastTrace.Count > 40) LastTrace.RemoveAt(0); }
+		private AgentActionResult Place(AgentBody b, Point at, bool anchorColumn = false)
+		{
+			Tr(b, (anchorColumn ? "anchor " : "step ") + at);
+			var pa = new PlaceAction(at, _type);
+			var r = pa.Start(b);
+			if (r == null) { _child = pa; _childWhat = anchorColumn ? $"stacking an anchor platform at ({at.X},{at.Y})" : $"placing a platform at ({at.X},{at.Y})"; _hop = anchorColumn ? null : _stand; if (_hop.HasValue) _badStep.Add(K(_hop.Value.X, _hop.Value.Y)); return null; }
+			if (!r.Ok) return Fail($"build_up stopped ({_startY - b.FeetTile.Y} tiles up so far): {r.Reason}" + Hint(r.Reason));
+			_laid++; if (!anchorColumn) { _wantJump = true; _jumpTiles = 5; _jumpNeed = 3; }
 			return null;
 		}
+		private Point? _hop;
+
+		// after a placed step platform the body jumps up onto it (set by Tick when the place child ends)
+		private void AfterPlace(AgentBody b) { if (_hop.HasValue) { _wantJump = true; _jumpTiles = 5; _jumpNeed = 3; _hop = null; } }
 	}
 
 	// =============================================================================================== ClimbRope
@@ -396,12 +572,46 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b) => Ok("done");
 		public override AgentActionResult Start(AgentBody b) => Query(_t);
 
+		/// <summary>The exact tiles behind a failed room check: a gap in the frame (open tiles with no house wall that touch the walled room), tiles with no house wall behind them, or too few tiles. Reads the world as the housing menu does.</summary>
+		private static string Locate(Point start)
+		{
+			try
+			{
+				static bool Blocks(int x, int y) { if (!WorldGen.InWorld(x, y, 1)) return true; Tile t = Main.tile[x, y]; return t.HasTile && !t.IsActuated && Main.tileSolid[t.TileType]; }
+				static bool HouseWall(int x, int y) { int w = Main.tile[x, y].WallType; return w > 0 && w < Main.wallHouse.Length && Main.wallHouse[w]; }
+				if (Blocks(start.X, start.Y)) return $"; the query tile ({start.X},{start.Y}) is inside {AgentWorld.TileName(start.X, start.Y)}: query a tile inside the room";
+				const int Cap = 900;
+				var seen = new HashSet<long> { ((long)start.X << 32) | (uint)start.Y }; var q = new Queue<Point>(); q.Enqueue(start); var region = new List<Point>();
+				while (q.Count > 0 && region.Count < Cap)
+				{
+					var p = q.Dequeue(); region.Add(p);
+					foreach (var d in new[] { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) })
+					{
+						int nx = p.X + d.X, ny = p.Y + d.Y; if (Blocks(nx, ny)) continue;
+						if (seen.Add(((long)nx << 32) | (uint)ny)) q.Enqueue(new Point(nx, ny));
+					}
+				}
+				bool leaked = region.Count >= Cap || q.Count > 0;
+				var noWall = region.Where(p => !HouseWall(p.X, p.Y)).ToList();
+				string tiles(IEnumerable<Point> l) { var a = l.OrderBy(p => Math.Abs(p.X - start.X) + Math.Abs(p.Y - start.Y)).Take(6).ToList(); return string.Join(", ", a.Select(p => $"({p.X},{p.Y})")); }
+				if (leaked)
+				{
+					var gap = noWall.Where(p => new[] { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) }.Any(d => seen.Contains((((long)(p.X + d.X)) << 32) | (uint)(p.Y + d.Y)) && HouseWall(p.X + d.X, p.Y + d.Y))).ToList();
+					return gap.Count > 0 ? $"; open at {tiles(gap)} (a missing block, platform or door in the frame, or a missing wall behind an open tile: place it there)" : "; the room is open to the outside and no walled part was found: build a closed frame around the query tile";
+				}
+				if (noWall.Count > 0) return $"; {noWall.Count} of the room's {region.Count} tiles have no house wall behind them, e.g. {tiles(noWall)} (place a wall there)";
+				if (region.Count < 60) return $"; the room has only {region.Count} open tiles, 60 are needed";
+			}
+			catch (Exception) { }
+			return "";
+		}
+
 		/// <summary>The housing query itself (also the agent link's build script's final check): Ok = valid housing, Fail names what is missing.</summary>
 		public static AgentActionResult Query(Point _t)
 		{
 			if (!WorldGen.InWorld(_t.X, _t.Y, 12)) return AgentActionResult.Fail("the tile is outside the world");
 			bool room = WorldGen.StartRoomCheck(_t.X, _t.Y);
-			if (!room) return AgentActionResult.Fail($"not valid housing: {WorldGen.roomCheckFailureReason} (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all)");
+			if (!room) return AgentActionResult.Fail($"not valid housing: {WorldGen.roomCheckFailureReason}{Locate(_t)} (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all)");
 			bool needs = WorldGen.RoomNeeds(NPCID.Guide);
 			if (!needs)
 			{

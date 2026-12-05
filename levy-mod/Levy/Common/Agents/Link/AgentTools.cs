@@ -263,7 +263,7 @@ namespace Levy.Common.Agents.Link
 			["GoNear"] = "Walk until a tile is within reach.", ["CloseChest"] = "Close the open chest.",
 			["DigTo"] = "Walk toward a tile digging a body-sized passage (stairs up, a shaft down) with the best pickaxe in the bag.",
 			["BridgeTo"] = "Lay platforms (or the named block item) along the floor row toward a tile across a gap, walking onto each. Starts from where you stand, on the ground.",
-			["BuildUp"] = "Climb by building, from the bag: it places a platform just over its head, jumps up onto it, and repeats (3 tiles a platform), against the wall of a shaft or cliff. Needs platforms in the bag (Wood Platform: by hand, 1 wood makes 2). tiles is how far up; item names the platform. Use it when go_to refuses a climb.",
+			["BuildUp"] = "Climb like a player in a cave or a shaft you dug. It steps onto platforms and ledges already there, mines the blocks overhead with the pickaxe in the bag, places a platform over its head where a block or wall holds it, and jumps up. In open air it jumps and puts a platform under its feet. Needs platforms in the bag (Wood Platform: by hand, 1 wood makes 2). tiles is how far up; item names the platform. It stops and says what is missing when a player could not go on (no pickaxe, furniture or lava in the way, no platforms left).",
 			["ClimbRope"] = "Climb the rope or chain at your body: negative tiles up, positive down.",
 			["Inventory"] = "Bag housekeeping. op: trash | favorite | unfavorite (bag_slot), sort, quickstack, depositall, loadout (0-2 in bag_slot).",
 			["MoveSlot"] = "Swap two bag slots.", ["SetSpawn"] = "Set your bed spawn at a bed tile (the bed must be in valid housing).",

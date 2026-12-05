@@ -70,6 +70,8 @@ namespace Levy.Content.NPCs
 		internal bool AgentRouteFailed => (_rt != null && _rt.State == Route.S.Failed) || RouteExhausted || RouteEndedShort;
 		internal bool AgentRouteSearching => _rt != null && _rt.State == Route.S.Pending;
 		internal MovementAbilities AgentAbilities => Abilities;
+		/// <summary>A player's jump from the ground (the body's own jump arc, <paramref name="tiles"/> tiles high): used by a climb that places its own platforms, which the route planner does not plan a hop through in a shaft two tiles wide.</summary>
+		internal bool AgentJump(int tiles) => NPC.velocity.Y == 0f && TryJump(tiles);
 
 		/// <summary>Drinks a potion from the agent's own bag the way the body drinks one from the Armory: heal (with sickness), mana, and the buff on the body, where the stat pass reads it.</summary>
 		internal string AgentDrink(Item potion)

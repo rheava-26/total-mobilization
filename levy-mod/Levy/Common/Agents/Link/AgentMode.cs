@@ -39,6 +39,9 @@ namespace Levy.Common.Agents.Link
 		/// <summary>Seconds a freeze-frame waits for the agent before the world resumes on its own (0 = forever).</summary>
 		public static int PauseTimeoutSec = 120;
 		public static bool SelfStep = true;
+		/// <summary>The world does not self-step while no agent session is polling (no tool call for <see cref="UnattendedSec"/> seconds): a run whose agent died or is thinking does not play on by itself.</summary>
+		public static bool PauseUnattended;
+		public static int UnattendedSec = 20;
 		public static bool Record;
 		/// <summary>Ticks between shared world scans (perception).</summary>
 		public static int ScanEvery = 20;
@@ -71,6 +74,8 @@ namespace Levy.Common.Agents.Link
 			PauseOn = pause.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 			PauseTimeoutSec = Int(Env("LEVY_AGENT_PAUSE_TIMEOUT") ?? (string)File?["pauseTimeoutSec"], 120);
 			SelfStep = (Env("LEVY_AGENT_SELFSTEP") ?? (string)File?["selfStep"] ?? "1") != "0";
+			PauseUnattended = (Env("LEVY_AGENT_PAUSE_UNATTENDED") ?? (string)File?["pauseUnattended"] ?? "0") == "1";
+			UnattendedSec = Math.Clamp(Int(Env("LEVY_AGENT_UNATTENDED_SEC") ?? (string)File?["unattendedSec"], 20), 1, 3600);
 			Record = (Env("LEVY_AGENT_RECORD") ?? (string)File?["record"] ?? "0") == "1";
 			ScanEvery = Math.Clamp(Int(Env("LEVY_AGENT_SCAN_EVERY") ?? (string)File?["scanEvery"], 20), 1, 600);
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);

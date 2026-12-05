@@ -46,6 +46,43 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_kill"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); n.StrikeInstantKill(); return true; };
 			AgentAdmin.Extra["lab_fast_respawn"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.Dead) rec.RespawnTimer = Math.Min(rec.RespawnTimer, (int?)j["ticks"] ?? 120); return new JObject { ["dead"] = rec.Dead, ["timer"] = rec.RespawnTimer }; };
 			AgentAdmin.Extra["lab_tooling_scene"] = ToolingScene;
+			// the lab's stand-ins for what happens to a built house in a real run: a part is gone, a town NPC stands in a tile, the agent stops calling
+			AgentAdmin.Extra["lab_break"] = j =>
+			{
+				int n = 0;
+				foreach (var p in (JArray)j["tiles"])
+				{
+					int x = (int)p[0], y = (int)p[1]; bool wall = (string)p[2] == "w";
+					if (wall) { if (Main.tile[x, y].WallType > 0) { WorldGen.KillWall(x, y); n++; } }
+					else if (Main.tile[x, y].HasTile) { WorldGen.KillTile(x, y, false, false, true); n++; }
+					NetMessage.SendTileSquare(-1, x, y, 3);
+				}
+				return n;
+			};
+			AgentAdmin.Extra["lab_hold_npc"] = j =>
+			{
+				int type = (int?)j["type"] ?? NPCID.Guide; int x = (int)j["x"], y = (int)j["y"];
+				int i = NPC.NewNPC(new EntitySource_WorldEvent(), x * 16 + 8, y * 16 + 8, type);
+				var m = Main.npc[i]; m.homeless = false; m.aiStyle = -1; m.velocity = Vector2.Zero; m.noGravity = true; m.noTileCollide = true; m.knockBackResist = 0f; m.Center = new Vector2(x * 16 + 8, y * 16 + 8); m.netUpdate = true;
+				return new JObject { ["who"] = i, ["name"] = m.GivenOrTypeName, ["hitbox"] = $"{m.Hitbox.X / 16}..{(m.Hitbox.Right - 1) / 16} x {m.Hitbox.Y / 16}..{(m.Hitbox.Bottom - 1) / 16}" };
+			};
+			AgentAdmin.Extra["lab_set_item"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var ab = a?.Body as Body.AgentBody ?? throw new ArgumentException("no real body");
+				int item = (int)j["item"], count = (int)j["count"];
+				for (int i = 0; i < ab.Bag.Length; i++) if (!ab.Bag[i].IsAir && ab.Bag[i].type == item) ab.Bag[i].TurnToAir();
+				if (count > 0) { var it = new Item(); it.SetDefaults(item); it.stack = count; ab.Inv.AddToBag(it); }
+				return count;
+			};
+			AgentAdmin.Extra["lab_sky_island"] = j =>
+			{
+				int X0 = ArenaX0, Y0 = ArenaY0, cx = X0 + 94;
+				for (int x = cx - 6; x <= cx + 6; x++) for (int y = Y0 - 48; y <= Y0 - 44; y++) Solid(x, y, TileID.Stone);
+				for (int x = X0 + 60; x <= X0 + 140; x++) for (int y = Y0 + 4; y < Y0 + 70; y++) Solid(x, y, TileID.Stone); // the ground goes on deep under the strip, as ground does
+				return new JObject { ["x"] = cx, ["island_y"] = Y0 - 48, ["ground_y"] = Y0 - 1, ["surface"] = Scripts.BodyScript.SurfaceAt(cx), ["surface_clear_column"] = Scripts.BodyScript.SurfaceAt(X0 + 125) };
+			};
+			AgentAdmin.Extra["lab_release_npc"] = j => { var m = Main.npc[(int)j["who"]]; m.active = false; m.netUpdate = true; return true; };
+			AgentAdmin.Extra["lab_unattended"] = j => { AgentMode.PauseUnattended = (bool?)j["on"] ?? true; AgentMode.UnattendedSec = (int?)j["sec"] ?? 20; AgentWorldDriver.LabAge((int?)j["age_ms"] ?? 0); return new JObject { ["on"] = AgentMode.PauseUnattended, ["sec"] = AgentMode.UnattendedSec }; };
 			AgentAdmin.Extra["lab_tiles"] = j => new JArray(((JArray)j["at"]).Select(p => { var t = Main.tile[(int)p[0], (int)p[1]]; return (JToken)(t.HasTile ? (int)t.TileType : -1); }));
 			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
 			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };

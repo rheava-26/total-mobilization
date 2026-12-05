@@ -71,7 +71,7 @@ namespace Levy.Common.Agents.Link
 						if (!string.IsNullOrWhiteSpace(body)) args = JObject.Parse(body);
 					}
 					if (!AgentMode.On || !AgentWorldDriver.WorldUp) { code = 503; reply = Err("no world loaded"); }
-					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused };
+					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused, ["attended"] = AgentWorldDriver.Attended, ["ticks"] = (long)Terraria.Main.GameUpdateCount };
 					else if (path.StartsWith("admin/"))
 					{
 						if (token.Length == 0 || token != AgentMode.AdminToken) { code = 401; reply = Err("admin token required"); }
@@ -81,8 +81,12 @@ namespace Levy.Common.Agents.Link
 					{
 						var a = AgentRegistry.ByToken(token);
 						if (a == null) { code = 401; reply = Err("unknown agent token"); }
-						else if (path == "tools") reply = new JObject { ["ok"] = true, ["result"] = AgentTools.Describe(a) };
-						else reply = await AgentTools.Call(a, path.Substring(5), args);
+						else
+						{
+							AgentWorldDriver.AgentCallBegin();
+							try { reply = path == "tools" ? new JObject { ["ok"] = true, ["result"] = AgentTools.Describe(a) } : await AgentTools.Call(a, path.Substring(5), args); }
+							finally { AgentWorldDriver.AgentCallEnd(); }
+						}
 					}
 					else { code = 404; reply = Err("no such endpoint: /" + path); }
 				}

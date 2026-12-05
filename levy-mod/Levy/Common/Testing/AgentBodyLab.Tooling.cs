@@ -88,7 +88,10 @@ namespace Levy.Common.Testing
 				var gf = Wait(a, a.GoTo(new Point(X0 + 140, Y0 - 1)), 60 * 60);
 				var air = Wait(a, ab.BuildUp(4), 60 * 30);
 				Note($"open air: {R(air)}");
-				Check("in open air build_up stops at once and says a platform needs a wall beside it", !air.Ok && air.Reason.Contains("wall or block beside it"));
+				Check("in open air build_up stacks a platform column to attach to (climbs) or says what a player would still need", air.Ok || air.Reason.Contains("body_place"));
+				// the lab's stand-in cleanup: the platform column the climb left in the arena comes down and the body goes back to the ground for the scenes after this one
+				for (int cxx = X0 + 134; cxx <= X0 + 146; cxx++) for (int cyy = Y0 - 20; cyy < Y0; cyy++) if (Main.tile[cxx, cyy].HasTile && TileID.Sets.Platforms[Main.tile[cxx, cyy].TileType]) WorldGen.KillTile(cxx, cyy, false, false, true);
+				Put(recA, (X0 + 140) * 16, Y0 - 1); Step(10);
 				var none = Wait(a, ab.BuildUp(3, "Wood"), 10);
 				Check("build_up refuses an item that is not a platform (" + none.Reason + ")", !none.Ok);
 			}

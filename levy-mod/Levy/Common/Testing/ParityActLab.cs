@@ -208,7 +208,7 @@ namespace Levy.Common.Testing
 				var go = Wait(a, par.UsePylon(new Point(dst.PositionInTiles.X, dst.PositionInTiles.Y)), 60 * 90);
 				Note($"use_pylon: {R(go)} | body at {a.FeetTile}");
 				Check("it walks to the pylon and teleports to the other one by vanilla's rules", go.Ok && Math.Abs(a.FeetTile.X - (X0 + 170)) < 8);
-				Check("the pylon teleport ran headless without vanilla's local-player block (ParityTeleport; the log is checked for 0 exceptions)", global::Levy.Common.Agents.Parity.ParityTeleport.Guarded >= 1);
+				Check("the pylon teleport ran headless without vanilla's local-player block (ParityTeleport; the server log stays clean)", global::Levy.Common.Agents.Parity.ParityTeleport.Guarded >= 1);
 				// danger blocks it
 				var boss = Main.npc[Main.maxNPCs - 10]; boss.SetDefaults(NPCID.KingSlime); boss.active = true; boss.timeLeft = 1000000; boss.position = new Vector2((X0 + 100) * 16, (Y0 - 40) * 16); _pinned.Add(boss);
 				var back = Wait(a, par.UsePylon(new Point(X0 + 131, Y0 - 3)), 60 * 90);
@@ -393,6 +393,31 @@ namespace Levy.Common.Testing
 					Check("a valid house takes the NPC in", good.Ok && !Main.npc[gi].homeless && Main.npc[gi].homeTileX >= L && Main.npc[gi].homeTileX <= Rr);
 					Main.npc[gi].active = false;
 				}
+			}
+			// ---- potion rules (set_tactics "potions"): the body drinks from its own bag by the real item use ----
+			{
+				var ag = global::Levy.Common.Agents.Link.AgentRegistry.Add("pt1", recA.Name, recA.Id, null);
+				var pr = global::Levy.Common.Agents.Scripts.PotionRules.Parse("healing below 40%; mana below 25%; keep ironskin up during fights");
+				Check("potion rules: a text list parses into heal, mana and keep rules", pr.Count == 3 && pr[0].K == global::Levy.Common.Agents.Scripts.PotionRules.Kind.Heal && pr[0].Below == 40 && pr[2].Key == "ironskin" && pr[2].During == "fight");
+				var pj = global::Levy.Common.Agents.Scripts.PotionRules.Parse("[{\"drink\":\"healing\",\"below\":55},{\"keep\":\"regeneration\",\"during\":\"boss\"}]");
+				Check("potion rules: a JSON list parses too", pj.Count == 2 && pj[0].Below == 55 && pj[1].Key == "regeneration" && pj[1].During == "boss");
+				global::Levy.Common.Agents.Scripts.PotionRules.Parse("drink whatever"); Check("potion rules: nonsense is named, not guessed", global::Levy.Common.Agents.Scripts.PotionRules.LastError != null);
+				for (int i = 0; i < 58; i++) if (i < 50) bag[i] = new Item();
+				bag[20] = Make(ItemID.LesserHealingPotion, 3); bag[21] = Make(ItemID.IronskinPotion, 2);
+				var npcA = Main.npc[recA.BodyIndex]; var snA = (SoldierNPC)npcA.ModNPC; snA.PotionSickness = 0; npcA.life = npcA.lifeMax * 3 / 10; int lifeBefore = npcA.life;
+				ag.Tactics["potions"] = "healing below 50%; keep ironskin up always";
+				void Tick15() { while (Main.GameUpdateCount % 15 != 0) Step(1); global::Levy.Common.Agents.Scripts.TacticsRunner.Tick(ag); }
+				Tick15(); while (a.IsBusy) Step(1);
+				Note($"potion rule heal: life {lifeBefore} -> {npcA.life}/{npcA.lifeMax}, potions left {Count(bag, ItemID.LesserHealingPotion)}, sickness {snA.PotionSickness}; last {R(a.LastResult)}");
+				Check("potion rules: below the percent the body drinks its healing potion (real use)", Count(bag, ItemID.LesserHealingPotion) == 2 && npcA.life > lifeBefore && snA.PotionSickness > 0);
+				npcA.life = npcA.lifeMax * 3 / 10; int left = Count(bag, ItemID.LesserHealingPotion);
+				Step(1); Tick15(); while (a.IsBusy) Step(1);
+				Check("potion rules: Potion Sickness holds the second healing potion back", Count(bag, ItemID.LesserHealingPotion) == left);
+				Tick15(); while (a.IsBusy) Step(1); Step(2);
+				Check("potion rules: 'keep ironskin up' drinks Ironskin when the buff is missing", Count(bag, ItemID.IronskinPotion) == 1 && global::Levy.Common.Agents.Scripts.PotionRules.BuffLeft(npcA, BuffID.Ironskin) > 300);
+				Tick15(); while (a.IsBusy) Step(1);
+				Check("potion rules: and does not drink it again while the buff lasts", Count(bag, ItemID.IronskinPotion) == 1);
+				ag.Tactics.Remove("potions"); npcA.life = npcA.lifeMax;
 			}
 			Infer("RideTrack (minecarts) is not built in this pass");
 		}

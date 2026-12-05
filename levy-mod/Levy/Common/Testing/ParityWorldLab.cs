@@ -320,15 +320,21 @@ namespace Levy.Common.Testing
 		}
 
 		// ---------------------------------------------------------------- G2
-		private static Dictionary<int, int> SpawnPasses(int passes, Action each = null, Vector2? focus = null)
+		/// <summary>One tally of natural spawns over <paramref name="passes"/> spawn passes. With <paramref name="seed"/> >= 0 the random stream is re-seeded identically before pass i in every call (common random numbers):
+		/// the first spawn gate is a nested roll (Next(spawnRate) == 0), so a rate buffer that lowers the rate can only remove spawns from the same passes and a raising one can only add them. Two arms run with the same seed
+		/// differ only by what the buff changes, and the comparison no longer rests on Poisson noise (counts near 50 made a Calm-vs-none check about one-in-ten flaky).</summary>
+		private static Dictionary<int, int> SpawnPasses(int passes, Action each = null, Vector2? focus = null, int seed = -1)
 		{
 			var tally = new Dictionary<int, int>();
+			var keepRand = Main.rand;
 			for (int i = 0; i < passes; i++)
 			{
+				if (seed >= 0) Main.rand = new Terraria.Utilities.UnifiedRandom(seed + i);
 				Main.player[0].nearbyActiveNPCs = 0; Main.player[0].townNPCs = 0;
 				Purge(); each?.Invoke(); NPC.SpawnNPC();
 				for (int k = 0; k < Main.maxNPCs; k++) { NPC m = Main.npc[k]; if (m.active && !Protected(m) && WorldStep.IsNaturalHostile(m)) { if (focus == null || Vector2.Distance(m.Center, focus.Value) < 3000f) tally[m.type] = tally.GetValueOrDefault(m.type) + 1; m.active = false; } }
 			}
+			if (seed >= 0) Main.rand = keepRand;
 			return tally;
 		}
 		private static string Top(Dictionary<int, int> t) => string.Join(", ", t.OrderByDescending(k => k.Value).Take(5).Select(k => $"{Lang.GetNPCNameValue(k.Key)} x{k.Value}"));
@@ -376,13 +382,14 @@ namespace Levy.Common.Testing
 			Remove(nl);
 			// spawn-rate buffs: Battle potion on the body raises spawns (enemySpawns), Calm lowers them
 			var a3 = MakeLevy("Pvt. Agent G", uAt, true); Pin(a3, () => uAt); Step(5); var sa3 = Body(a3);
-			int baseN = SpawnPasses(N, null, uAt).Values.Sum();
+			const int NP = N * 3, SEED = 424200;   // the three arms re-seed the same stream per pass (see SpawnPasses): a paired comparison
+			int baseN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			sa3.NPC.AddBuff(BuffID.Battle, 60 * 120); Step(2);
-			int battleN = SpawnPasses(N, null, uAt).Values.Sum();
+			int battleN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			DelBuff(sa3.NPC, BuffID.Battle); sa3.NPC.AddBuff(BuffID.Calm, 60 * 120); Step(2);
-			int calmN = SpawnPasses(N, null, uAt).Values.Sum();
+			int calmN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			DelBuff(sa3.NPC, BuffID.Calm);
-			Obs($"spawn rate buffs on the body in the Underworld ({N} passes): none {baseN}, Battle {battleN}, Calm {calmN}");
+			Obs($"spawn rate buffs on the body in the Underworld ({NP} paired passes): none {baseN}, Battle {battleN}, Calm {calmN}");
 			Check("G2: Battle raises and Calm lowers the spawns around the body", battleN > baseN && calmN < baseN);
 			if (Cal)
 			{

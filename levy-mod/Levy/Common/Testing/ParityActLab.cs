@@ -504,6 +504,39 @@ namespace Levy.Common.Testing
 				nA.life = nA.lifeMax;
 			}
 
+			// ---- perception perks: Spelunker, Hunter, Dangersense and NightOwl widen what the Link scan shows, by a player's rules ----
+			{
+				var ag = global::Levy.Common.Agents.Link.AgentRegistry.Add("pp1", recA.Name, recA.Id, null);
+				var nA = Main.npc[recA.BodyIndex];
+				int CX = X0 + 190, CY = Y0;
+				for (int x = CX - 45; x <= CX + 45; x++) for (int y = CY - 32; y <= CY + 32; y++)
+				{ Tile t = Main.tile[x, y]; t.HasTile = true; t.TileType = TileID.Stone; t.WallType = WallID.Stone; t.LiquidAmount = 0; t.TileFrameX = 0; t.TileFrameY = 0; }
+				for (int x = CX - 3; x <= CX + 30; x++) for (int y = CY - 3; y <= CY; y++) { Tile t = Main.tile[x, y]; t.HasTile = false; }
+				{ Tile t = Main.tile[CX + 30, CY - 1]; t.HasTile = true; t.TileType = TileID.Torches; }
+				{ Tile t = Main.tile[CX - 12, CY - 12]; t.TileType = TileID.Copper; }
+				{ Tile t = Main.tile[CX - 6, CY - 9]; t.TileType = TileID.Traps; }
+				for (int i = 0; i < 58 && i < bag.Length; i++) bag[i] = new Item();
+				nA.Bottom = new Vector2((CX - 2) * 16 + 8, (CY + 1) * 16); nA.velocity = Vector2.Zero;
+				int zi = NPC.NewNPC(nA.GetSource_FromThis(), (CX + 10) * 16, (CY - 10) * 16, NPCID.Zombie); var z = Main.npc[zi]; z.noGravity = true; z.noTileCollide = true; z.velocity = Vector2.Zero;
+				global::Levy.Common.Agents.Perception.AgentView V() { global::Levy.Common.Agents.Perception.WorldScan.Pass(new List<global::Levy.Common.Agents.Link.Agent> { ag }); return ag.View; }
+				bool Ore(global::Levy.Common.Agents.Perception.AgentView v) => v.Things.Any(t => t.Kind == "ore" && t.X == CX - 12 && t.Y == CY - 12);
+				bool Trap(global::Levy.Common.Agents.Perception.AgentView v) => v.Things.Any(t => t.Kind == "hazard" && t.X == CX - 6 && t.Y == CY - 9);
+				bool Zom(global::Levy.Common.Agents.Perception.AgentView v) => v.Beings.Any(b => b.Who == zi && b.Visible);
+				var v0 = V();
+				Note($"perception baseline: carries light {v0.CarriesLight}; ore {Ore(v0)} trap {Trap(v0)} zombie {Zom(v0)}; probe lit {v0.IsLit(CX + 6, CY - 1)}");
+				Check("perception: in a dark rock room with no light, no ore, trap or enemy is shown", !v0.CarriesLight && !Ore(v0) && !Trap(v0) && !Zom(v0) && !v0.IsLit(CX + 6, CY - 1));
+				nA.AddBuff(BuffID.Spelunker, 600); var v1 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Spelunker));
+				Check("perception: Spelunker shows the ore in the rock but not the enemy or trap", Ore(v1) && !Zom(v1));
+				nA.AddBuff(BuffID.Hunter, 600); var v2 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Hunter));
+				Check("perception: Hunter shows the enemy through rock and darkness", Zom(v2) && !Ore(v2));
+				nA.AddBuff(BuffID.Dangersense, 600); var v3 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Dangersense));
+				Check("perception: Dangersense shows the trap in the rock", Trap(v3) && !Zom(v3));
+				nA.AddBuff(BuffID.NightOwl, 600); var v4 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.NightOwl));
+				Note($"night owl: probe 24 tiles from the torch lit {v4.IsLit(CX + 6, CY - 1)} (without: {v0.IsLit(CX + 6, CY - 1)}); lit tiles {v0.LitTiles} -> {v4.LitTiles}");
+				Check("perception: NightOwl lights a tile the plain eye cannot see (lit reaches further)", v4.IsLit(CX + 6, CY - 1) && !v0.IsLit(CX + 6, CY - 1) && v4.LitTiles > v0.LitTiles);
+				z.active = false; ag.View = null;
+			}
+
 		}
 	}
 }

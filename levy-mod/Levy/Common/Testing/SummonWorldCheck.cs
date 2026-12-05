@@ -132,6 +132,8 @@ namespace Levy.Common.Testing
 			try { LevyRulesCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[LevyRules] check threw " + e.GetType().Name + ": " + e.Message); }
 			try { ArmoryRulesWorldCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[ArmoryRulesWorld] check threw " + e.GetType().Name + ": " + e.Message); }
 			try { AllyTagsWorldCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[AllyTags] check threw " + e.GetType().Name + ": " + e.Message); }
+			// mining claims: real workers on a Work order (explore first, sight, drops, haul, chat, building)
+			try { MiningClaimWorldCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[MiningClaim] check threw " + e.GetType().Name + ": " + e.Message); }
 			try { SidearmWorldCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[SidearmWorld] check threw " + e.GetType().Name + ": " + e.Message); }
 			try { ArmorClassWorldCheck.RunIfArmed(); } catch (Exception e) { _mod.Logger.Warn("[ArmorClassWorld] check threw " + e.GetType().Name + ": " + e.Message); }
 			// one class per levy: primary, sidearm, armor and class accessories (Eve's post-Yharon army and stock, and a vanilla equivalent)

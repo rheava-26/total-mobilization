@@ -2,8 +2,8 @@
 CopperOrTin: Copper or Tin Bar
 TooSmall: A claim must be at least {0} tiles on each side.
 TooMany: The world already has the most claims it can hold.
-Made: {0} marked, {1} by {2} tiles.
-Full: {0} already has its {1} workers.
+Made: "{0} marked, {1} by {2} tiles."
+Full: "{0} already has its {1} workers."
 NoneFree: No free levy is in earshot.
 Assigned: Off to work {0}.
 NeedPick: Needs a pickaxe in the armory.
@@ -14,7 +14,7 @@ Empty: nothing
 CornerOne: First corner marked. Left-click the opposite corner.
 NoClaims: Mark a claim first.
 NoChest: That is not a chest.
-ChestLinked: {0} hauls to that chest.
+ChestLinked: "{0} hauls to that chest."
 LinkHint: Left-click a chest to haul to it.
 Send: Send workers
 SendHint: Sends your nearest free levies, up to the worker count.
@@ -22,7 +22,7 @@ Squad: Send squad
 SquadHint: Sends every levy your orders reach, up to the worker count.
 Delete: Delete claim
 DeleteHint: Removes the claim. Its workers go back to the army.
-Info: {0} by {1} tiles. Workers now: {2}.
+Info: "{0} by {1} tiles. Workers now: {2}."
 Take: {
 	Ores: Takes ores only
 	OresGems: Takes ores and gems

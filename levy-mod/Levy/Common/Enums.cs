@@ -57,6 +57,9 @@ namespace Levy.Common
 		public string Player, Comrade, Boss, Killer, Town, Wage;
 		/// <summary>Internal boss name for BOSS_x lookups (e.g. "EyeOfCthulhu").</summary>
 		public string BossKey;
+		/// <summary>A chat-log line: the levy's name is drawn in its color and the killer carries a sprite tag (<see cref="KillerRich"/>).</summary>
+		public bool Rich;
+		public string KillerRich;
 		/// <summary>An explicit pool key (an officer's own OFFICER_&lt;Key&gt;_MARCH) the line is drawn from instead of the trigger's pool, when the table has that pool.</summary>
 		public string PoolKey;
 	}

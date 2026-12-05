@@ -416,10 +416,10 @@ namespace Levy.Common.Dialogue
 					{
 						case PlaceholderKind.Literal: Scratch.Append(p.Literal); break;
 						case PlaceholderKind.Player: Scratch.Append(Player()); break;
-						case PlaceholderKind.Name: Scratch.Append(Value(LineNeeds.Name)); break;
+						case PlaceholderKind.Name: Scratch.Append(_ctx != null && _ctx.Rich && _rec != null ? global::Levy.Common.Chat.LevyChatTags.NameTag(_rec) : Value(LineNeeds.Name)); break;
 						case PlaceholderKind.Comrade: Scratch.Append(Value(LineNeeds.Comrade)); break;
 						case PlaceholderKind.Boss: Scratch.Append(Value(LineNeeds.Boss)); break;
-						case PlaceholderKind.Killer: Scratch.Append(Value(LineNeeds.Killer)); break;
+						case PlaceholderKind.Killer: Scratch.Append(_ctx != null && _ctx.Rich && !string.IsNullOrEmpty(_ctx.KillerRich) ? _ctx.KillerRich : Value(LineNeeds.Killer)); break;
 						case PlaceholderKind.Town: Scratch.Append(Value(LineNeeds.Town)); break;
 						case PlaceholderKind.Wage: Scratch.Append(Value(LineNeeds.Wage)); break;
 						case PlaceholderKind.Tank: Scratch.Append(Value(LineNeeds.Tank)); break;

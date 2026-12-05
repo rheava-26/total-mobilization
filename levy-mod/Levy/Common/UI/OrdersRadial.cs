@@ -14,7 +14,7 @@ namespace Levy.Common.UI
 	/// Fourteen buttons on an ellipse around the cursor, clockwise from the top: Follow / Hold / Return / Search &amp; destroy (orders),
 	/// Hold fire–Fire at will / Spread out–Close up / Focus attack (combat), Mobilize–Stand down / Rally / Re-arm / Nameplates (muster), Send to map point and Hold the banners.
 	/// The ellipse is grown at start-up until no two buttons touch, so it stays readable for any button count.
-	/// Opened by the War Horn right-click or the soldier chat button; closes after a click, on Escape or on right-click.
+	/// Opened by the War Horn left-click or the soldier chat button; closes after a click, on Escape or on right-click.
 	/// </summary>
 	public class OrdersRadial : UIState
 	{

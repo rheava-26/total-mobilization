@@ -72,6 +72,8 @@ namespace Levy.Content.NPCs
 		private bool _potionNetSeen;
 		public int LastAttackerIndex = -1, LastAttackerType = -1;
 		public string LastAttackerName = "";
+		/// <summary>The hostile projectile type of the last hit by a projectile whose NPC is unknown, with the name it was recorded under (the death line shows its sprite only while LastAttackerName still equals it).</summary>
+		public int LastAttackerProjType = -1; public string LastAttackerProjName = "";
 		private bool _deathHandled;
 
 		// ---- stats (RefreshStats) ----

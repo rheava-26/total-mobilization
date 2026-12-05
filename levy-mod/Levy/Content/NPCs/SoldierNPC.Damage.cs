@@ -252,6 +252,7 @@ namespace Levy.Content.NPCs
 			else
 			{
 				LastAttackerIndex = -1; LastAttackerType = -1; LastAttackerName = projectile.Name;
+				LastAttackerProjType = projectile.type; LastAttackerProjName = LastAttackerName;
 			}
 		}
 

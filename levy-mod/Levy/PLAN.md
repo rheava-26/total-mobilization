@@ -138,9 +138,7 @@ a family the soldier can use. Barracks links to the nearest armory within 20 til
 
 ### 5.1 Tiles / tile entities / items
 Barracks 3×3 (`TileObjectData.Style3x3`, solid-top? no: furniture-like, `LavaDeath=false`), Armory 2×3, Patrol Banner 1×3
-hanging banner (anchor top). Recipes at Work Bench: Barracks 30 wood (any wood via `RecipeGroupID.Wood`), 10 iron/lead (`IronBar` recipe group), 1
-banner of any kind (`RecipeGroup` built from all `Item.makeNPC == 0 && ItemID.Sets` banner items — simplest: items whose
-`createTile == TileID.Banners`); Armory 20 iron/lead + 1 chest. War Horn: 5 any wood + 1 iron/lead at Work Bench. Patrol Banner: 1 silk + 2 wood.
+hanging banner (anchor top). Recipes at Work Bench: Barracks 20 wood (any wood via `RecipeGroupID.Wood`), 5 iron/lead (`IronBar` recipe group); Armory 20 iron/lead + 1 chest. War Horn: 5 any wood + 1 iron/lead at Work Bench. Patrol Banner: 1 silk + 2 wood.
 Event books: `consumable`, once per world; drops added in `LevyGlobalNPC.ModifyNPCLoot` with `Conditions` for the event (1/50 from
 event enemies: Blood Moon, Goblin Army, Pirates, Old One's Army, Eclipse).
 Right-click on the Barracks tile opens `UISystem.OpenBarracks`; on the Armory opens `UISystem.OpenArmory`. Both TEs save/load

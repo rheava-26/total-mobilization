@@ -11,9 +11,9 @@ Useful while testing: `tModLoader-Logs/client.log` (look for lines starting with
 Configuration → Levy, and `EventBookDropDenominator` in `Common/LevyConstants.cs` (set to 1 to test drops).
 
 ## M0 — "a levy with a Musket kills a zombie and gets paid"
-1. Work Bench recipes exist: Barracks (30 wood, 10 iron/lead, any banner — a Red Banner or an enemy banner both count),
-   Armory (20 iron/lead + any chest), Patrol Banner (2 wood + 1 silk), War Horn (5 wood + 1 iron/lead). The group tooltips
-   read "Any Banner" / "Any Chest".
+1. Work Bench recipes exist: Barracks (20 wood, 5 iron/lead),
+   Armory (20 iron/lead + any chest), Patrol Banner (2 wood + 1 silk), War Horn (5 wood + 1 iron/lead). The group tooltip
+   reads "Any Chest".
 2. Place the Barracks on a 3-wide floor near at least two housed town NPCs. First right-click prints the one-time tip and
    opens the panel; hovering shows the item icon; smart cursor ignores it; mining drops exactly one Barracks.
 3. Place the Armory within 20 tiles. Right-click: 120-slot grid plus issue rows. Put a Musket in weapon slot 1 and Musket
@@ -37,7 +37,7 @@ Configuration → Levy, and `EventBookDropDenominator` in `Common/LevyConstants.
 ## M1 — militia and manpower: "a Blood Moon defended by townsfolk, with the pool visibly draining"
 1. Panel shows Manpower = 3 × housed NPCs within 120×70 tiles (5 with A Guide to Conscription). Move a house out of range:
    the cap drops within a second and the pool clamps. Two barracks 100 tiles apart: an NPC between counts for the nearer.
-2. War Horn left-click (or a Blood Moon / invasion with Auto-muster on): purple "The militia of <Town> has been called up!";
+2. War Horn right-click (or a Blood Moon / invasion with Auto-muster on): purple "The militia of <Town> has been called up!";
    bodies leave the muster point every 15–30 ticks until the count equals the pool; they wear issue gear, patrol ±60 tiles,
    and the treasury drops L/5 per head (it still musters when broke).
 3. Lower RenderCap to 5 with manpower 10: kill one body, the sixth walks out two seconds later. Manpower 0: "<Town> has no
@@ -127,7 +127,7 @@ Configuration → Levy, and `EventBookDropDenominator` in `Common/LevyConstants.
    Patrol Banners within 60 tiles) / Rebase. Closes on Esc, on walking more than 10 tiles away, and when the tile is gone.
 2. Armory panel: drag, shift-click and right-click in the grid; issue rows refuse non-matching items; "Deposit junk";
    "Loot all" empties storage only.
-3. War Horn right-click or a soldier's "Orders" chat button opens the radial around the cursor; six wedges; closes on click,
+3. War Horn left-click or a soldier's "Orders" chat button opens the radial around the cursor; six wedges; closes on click,
    Esc or right-click. Hotkeys Y follow, U hold, I return, O hold fire, P mobilize (chat line when no barracks within 120
    tiles), K rally, N army strip.
 4. Nameplates: name, gold chevrons per grade, HP bar, orange "!" growing with fear, red "!!" when routed; militia show name

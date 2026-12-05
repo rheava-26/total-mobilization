@@ -169,6 +169,7 @@ namespace Levy.Common.Testing
 			if (W("sets")) { try { SetsPart(); } finally { Cleanup(); } }
 			if (W("acc")) { try { AccessoriesPart(); } finally { Cleanup(); } }
 			if (W("death")) { try { DeathPart(); } finally { Cleanup(); } }
+			if (W("quick")) { try { QuickWinsPart(); } finally { Cleanup(); } }
 		}
 
 		// =====================================================================================================

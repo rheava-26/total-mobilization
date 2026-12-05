@@ -139,6 +139,7 @@ namespace Levy.Common.Config
 		[DefaultValue(true)] public bool AllyNameTags;
 		[DefaultValue(MilitiaDeathMessageMode.Count)] [DrawTicks] public MilitiaDeathMessageMode MilitiaDeathMessages;
 		[DefaultValue(true)] public bool RegularDeathMessages;
+		[DefaultValue(true)] public bool KillMilestones;
 		[Range(0, 100)] [DefaultValue(30)] public int CustomDeathMessagePercent;
 		/// <summary>Calamity boss lines that assume a lone hero are swapped for versions that fit an army, while an army is on the field (Common/Compat/Calamity/BossLines.cs).</summary>
 		[DefaultValue(true)] public bool BossLinesFitArmy;

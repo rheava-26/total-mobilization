@@ -10,8 +10,8 @@ Legend: [ ] to tick. Priority tags: (M0) = the core gate, do first. (MP) = multi
 
 ## 1. Crafting and setup (M0)
 - [ ] Craft a Field Manual (5 wood at a Work Bench), right-click it → the full how-to prints to chat; the item is kept.
-- [ ] Craft Barracks (30 wood, 10 iron/lead, any banner), Armory (20 iron/lead, any chest), War Horn (5 wood, 1 iron/lead),
-      Patrol Banner (2 wood, 1 silk). Recipe groups show "Any Banner" / "Any Chest".
+- [ ] Craft Barracks (20 wood, 5 iron/lead), Armory (20 iron/lead, any chest), War Horn (5 wood, 1 iron/lead),
+      Patrol Banner (2 wood, 1 silk). The Armory recipe group shows "Any Chest".
 - [ ] Place the Barracks on a 3-wide floor → first right-click shows the one-time tip, opens the panel; smart cursor skips it;
       hovering shows its icon; mining it drops exactly one Barracks (no duplicate).
 - [ ] Place the Armory (2x3) within 20 tiles; mine it with items inside → every stored item spills and one Armory drops.
@@ -91,7 +91,7 @@ Legend: [ ] to tick. Priority tags: (M0) = the core gate, do first. (MP) = multi
 
 ## 10. Orders and UI (M7)
 - [ ] Hotkeys: Y follow, U hold, I return, O hold fire, P mobilize, K rally, N army overview — each does what it says.
-- [ ] War Horn right-click (or the soldier "Orders" chat button) → the radial opens at the cursor; closes on click/Esc/right-click.
+- [ ] War Horn left-click (or the soldier "Orders" chat button) → the radial opens at the cursor; closes on click/Esc/right-click.
 - [ ] Hold here → a soldier won't wander more than ~15 tiles from its hold spot even while kiting.
 - [ ] Hold fire → soldiers stop shooting instantly and stop hauling.
 - [ ] Assign patrol → place two Patrol Banners, assign a Regular → it paces between them, pausing ~2 s at each end.
@@ -119,7 +119,7 @@ Legend: [ ] to tick. Priority tags: (M0) = the core gate, do first. (MP) = multi
 - [ ] A Regular that survives 3 main-boss fights → "Sgt." rename + "<name> is now a veteran." (max 25% of your roster).
 
 ## 13. Militia and invasions (M1)
-- [ ] War Horn left-click near a town → purple "The militia of <Town> has been called up!"; bodies stream out every 15-30 ticks
+- [ ] War Horn right-click near a town → purple "The militia of <Town> has been called up!"; bodies stream out every 15-30 ticks
       until the pool is spent; they patrol ±60 tiles; treasury drops L/5 per head (still musters when broke).
 - [ ] Lower RenderCap to 5 with manpower 10 → the 6th walks out ~2 s after one dies. Manpower 0 → "has no one left to send." once.
 - [ ] Stand down (horn again or event end) → bodies walk home and vanish, gear returns to the Armory; a stuck one vanishes after 30 s.

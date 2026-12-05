@@ -50,7 +50,7 @@ case " $HALVES " in *" wot "*) WR=$(prep wot "$TML10" "$WOTG_HOME/save/Mods");; 
 
 run_half() { # $1 = run dir, $2 = port, $3 = mod list
   "$SHIP_DIR/tmlboot.sh" -i "$1/tml" -s "$1/save" -m "$3" -w "$1/ShipWorld.wld" -p "$2" \
-      -e "LEVY_SELFCHECK_WORLD=1 LEVY_MECHWORLD_EXIT=1 LEVY_SUMMONAB=${SHIPWORLD_SUMMONAB:-1}" -x '\[MechWorld\] self-check pass=' -q "$SETTLE" -t "$TMO" > "$1/half.out" 2>&1
+      -e "LEVY_SELFCHECK_WORLD=1 LEVY_MECHWORLD_EXIT=1 LEVY_SUMMONAB=${SHIPWORLD_SUMMONAB:-1} ${SHIPWORLD_EXTRA_ENV:-}" -x '\[MechWorld\] self-check pass=' -q "$SETTLE" -t "$TMO" > "$1/half.out" 2>&1
   echo $? > "$1/half.rc"
 }
 echo "== booting ShipWorld: halves [$HALVES] ($PORT_WVAN vanilla, $PORT_WCAL Calamity), $([ "${SHIPWORLD_SERIAL:-0}" = 1 ] && echo one after another || echo in parallel) =="
@@ -149,6 +149,10 @@ report() { # $1 = label, $2 = run dir
   grep -F "[AvatarBehave] self-check pass=" "$L" | sed 's/^/  /'
   grep -F '[AvatarBehave] OBSERVED' "$L" | sed -E 's/^\[[^]]*\] \[[^]]*\] //' | cut -c1-900 | sed 's/^/  /'
   grep -F '[AvatarBehave] FAIL' "$L" | head -10 | cut -c1-300 | sed 's/^/  /'
+  echo "QuickWins (the cheaper Barracks recipe, the swapped War Horn and Command Radio clicks, colored death lines with a killer sprite, kill milestones and their rate limit): PASS=$(grep -c -F '[QuickWins] PASS ' "$L") FAIL=$(grep -c -F '[QuickWins] FAIL ' "$L")"
+  grep -F "[QuickWins] self-check pass=" "$L" | sed 's/^/  /'
+  grep -F '[QuickWins] OBSERVED' "$L" | sed -E 's/^\[[^]]*\] \[[^]]*\] //' | cut -c1-400 | sed 's/^/  /'
+  grep -F '[QuickWins] FAIL' "$L" | head -12 | cut -c1-300 | sed 's/^/  /'
   echo "LevyRules: PASS=$(grep -c -F '[LevyRules] PASS ' "$L") FAIL=$(grep -c -F '[LevyRules] FAIL ' "$L")"
   grep -F "[LevyRules] self-check pass=" "$L" | sed 's/^/  /'
   grep -F '[LevyRules] FAIL' "$L" | head -10 | cut -c1-260 | sed 's/^/  /'

@@ -111,6 +111,7 @@ NeedTwoBanners: Place two Patrol Banners within 60 tiles of the barracks.
 PatrolHint: Walk between the two nearest Patrol Banners.
 PromoteMax: Highest grade
 NoBarracksNearby: No barracks within 120 tiles.
+NoBarracksAnywhere: No Barracks in the world.
 MobilizeHint: Call up the militia of the nearest settlement.
 StandDownHint: Send the militia home.
 StandDownAllHint: Every Regular goes to the reserve. No body in the field, no wage, no command points.

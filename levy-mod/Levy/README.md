@@ -20,12 +20,12 @@ A built **`Levy.tmod`** sits one folder up (in `levy-mod/`). Drop it into your t
 **Levy** in the in-game **Mods** menu and Reload. See `levy-mod/README.md` for step-by-step.
 
 ## First steps in game
-* Work Bench: **Barracks** (30 wood, 10 iron/lead bars, 1 banner), **Armory** (20 iron/lead bars, 1 chest), **War Horn**
+* Work Bench: **Barracks** (20 wood, 5 iron/lead bars), **Armory** (20 iron/lead bars, 1 chest), **War Horn**
   (5 wood, 1 iron/lead bar), **Patrol Banner** (2 wood, 1 silk).
 * Place the Barracks inside your town (town NPCs within 120×70 tiles belong to it) and the Armory within 20 tiles.
 * Right-click the Armory: **Deposit junk**. Put the weapons you want issued first in the issue rows.
 * Right-click the Barracks: deposit coins, **Enlist** a Levy. They walk out, arm themselves and follow you.
-* Horn: left-click calls up / stands down the militia; right-click opens the orders radial. Hotkeys: Y follow, U hold,
+* Horn: left-click opens the orders radial; right-click calls up / stands down the militia. Hotkeys: Y follow, U hold,
   I return, O hold fire, P mobilize, K rally, N army overview.
 * **New to it?** Craft a **Field Manual** at a Work Bench (5 wood) and right-click it — the full how-to prints to chat.
 * You do **not** house the soldiers. House your ordinary town NPCs near the Barracks as usual; each one adds manpower, and the soldiers live at the Barracks.

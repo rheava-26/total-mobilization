@@ -22,7 +22,6 @@ namespace Levy.Content.Items.Placeables
 			CreateRecipe()
 				.AddRecipeGroup(RecipeGroupID.Wood, LevyConstants.BarracksRecipeWood)
 				.AddRecipeGroup(RecipeGroupID.IronBar, LevyConstants.BarracksRecipeIron)
-				.AddRecipeGroup(LevyConstants.RecipeGroupAnyBanner, LevyConstants.BarracksRecipeBanners)
 				.AddTile(TileID.WorkBenches)
 				.Register();
 		}

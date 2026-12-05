@@ -1,14 +1,16 @@
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Levy.Common;
 using Levy.Common.UI;
+using Levy.Common.Util;
 
 namespace Levy.Content.Items
 {
 	/// <summary>
 	/// Craftable remote command set. Carrying one anywhere in the inventory makes every order from the orders radial go out
-	/// map-wide (atBarracks: true) instead of being limited to soldiers within <c>OrderRadius</c>. Using it (left or right click)
-	/// opens the radial from anywhere; the War Horn is untouched.
+	/// map-wide (atBarracks: true) instead of being limited to soldiers within <c>OrderRadius</c>. Left-click opens the radial from anywhere; right-click calls up or stands down the militia
+	/// of the nearest barracks in the world.
 	/// </summary>
 	public class CommandRadio : ModItem
 	{
@@ -23,10 +25,23 @@ namespace Levy.Content.Items
 
 		public override bool AltFunctionUse(Player player) => true;
 
+		public override bool CanUseItem(Player player)
+		{
+			// a right-click that closes the open radial does not also call the militia
+			if (ClickMap.For(player) == ItemClick.Muster && player.whoAmI == Main.myPlayer && Main.netMode != NetmodeID.Server && UISystem.Instance != null && UISystem.Instance.RadialOpen) return false;
+			return true;
+		}
+
 		public override bool? UseItem(Player player)
 		{
-			// Local client only; the radial itself sends the (map-wide) order packets.
-			if (player.whoAmI == Main.myPlayer && Main.netMode != NetmodeID.Server) UISystem.Instance?.ToggleRadial();
+			ClickMap.LastClick = ClickMap.For(player);
+			if (player.whoAmI != Main.myPlayer || Main.netMode == NetmodeID.Server) return true;
+			// Left-click: local client only; the radial itself sends the (map-wide) order packets.
+			if (ClickMap.LastClick == ItemClick.Menu) { UISystem.Instance?.ToggleRadial(); return true; }
+			// Right-click: the militia of the nearest barracks anywhere.
+			var te = UIActions.NearestBarracks(player.Center, float.MaxValue);
+			if (te == null) Main.NewText(LevyUtil.T("UI2.NoBarracksAnywhere"), 200, 160, 120);
+			else UIActions.ToggleMobilize(te);
 			return true;
 		}
 

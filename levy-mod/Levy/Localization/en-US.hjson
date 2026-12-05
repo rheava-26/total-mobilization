@@ -50,8 +50,8 @@ Mods: {
 				DisplayName: War Horn
 				Tooltip:
 					'''
-					Left click to call up or stand down the militia
-					Right click to give orders to your Regulars
+					Left click to open the orders radial
+					Right click to call up or stand down the militia
 					'''
 			}
 
@@ -70,7 +70,8 @@ Mods: {
 				Tooltip:
 					'''
 					Orders and Rally reach every levy in the world
-					Click to open the command radial
+					Left click to open the command radial
+					Right click to call up or stand down the militia
 					Double-click the map to send the army there
 					'''
 			}
@@ -777,6 +778,11 @@ Mods: {
 				RegularDeathMessages: {
 					Label: Regular death messages
 					Tooltip: A chat line when a Regular dies.
+				}
+
+				KillMilestones: {
+					Label: Kill milestones in chat
+					Tooltip: A chat line when a Regular reaches their 10th, 50th, 100th, 250th or 500th kill of one enemy, then every 500. At most one line every 10 seconds.
 				}
 
 				BossLinesFitArmy: {

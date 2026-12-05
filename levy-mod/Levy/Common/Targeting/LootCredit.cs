@@ -60,6 +60,7 @@ namespace Levy.Common.Targeting
 			if (root.life <= 0 || target.life <= 0)
 			{
 				body.Record.Kills++;
+				global::Levy.Common.Chat.KillMilestones.Note(body.Record, root.type);
 				DialogueSystem.Bark(body, DialogueTrigger.KILL);
 			}
 		}

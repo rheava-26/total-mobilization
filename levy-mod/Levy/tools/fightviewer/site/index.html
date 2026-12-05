@@ -217,13 +217,29 @@ body.big #strip,body.big .legend{display:none}
 #buffs h3{margin:0 0 3px;font-size:11.5px;color:var(--dim);font-weight:600}
 #buffs .b{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
 #buffs .b i{font-style:normal;color:var(--dim)}
+.res.test{color:var(--dim)}
+h2.sec{font-size:13px;margin:14px 2px 4px;color:var(--grn);letter-spacing:.06em;text-transform:uppercase;font-weight:650}
+h2.sec:first-child{margin-top:2px}
+p.secintro{color:var(--dim);font-size:12px;margin:0 2px 6px}
+#homeLink{color:var(--cyan);font-size:13px;white-space:nowrap}
+#app.home #main,#app.home #listBtn,#app.home #homeLink{display:none}
+#app.home #body{grid-template-columns:minmax(0,1fr)}
+#app.home #list{display:block;max-height:none}
+#app.home .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px}
+#app.home .cards .grph{grid-column:1/-1}
+.tally{color:var(--dim);text-transform:none;letter-spacing:0;font-size:12px}
+#app.agent #stage,#app.agent #controls,#app.agent #info,#app.agent #fightHead,#app.agent #callBar{display:none!important}
+#agentCard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;max-width:640px}
+#agentCard h2{margin:0 0 6px;font-size:18px}
+#agentCard a.go{display:inline-block;margin-top:10px;padding:10px 16px;border:1px solid var(--on-line);background:var(--on-bg);border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600}
 </style>
 <div id="app">
   <div id="top" role="banner">
     <h1>LEVY FIGHT REPLAYS</h1>
     <span id="meta"></span>
+    <a id="homeLink" href="#">&larr; All fights</a>
   </div>
-  <p id="intro">Curated fights. Each fight shows the Levy version it was recorded on; outdated fights are marked.</p>
+  <p id="intro">Every recording is its own page, with its own link. Pick one. Each shows the Levy version it was recorded on.</p>
   <button id="listBtn" aria-expanded="false">Fights <span id="listBtnSub"></span></button>
   <noscript><p class="warn">This page needs JavaScript to draw the replays.</p></noscript>
   <div id="body">
@@ -492,7 +508,7 @@ function callReveal(){
   callHide(); callUI(); head(curFight,curFight.boss,summary(D)); renderList(); if(D){draw();drawStrip();renderInfo();}
 }
 function callNext(){
-  const pool=fights.filter(f=>f.id!==curId&&shownFight(f)); if(!pool.length) return;
+  const pool=fights.filter(f=>f.id!==curId&&shownFight(f)&&f.cat!=="test"); if(!pool.length) return;
   call.pick=null; call.revealed=false; callHide(); callUI();
   openFight(pool[Math.floor(Math.random()*pool.length)].id);
 }
@@ -513,7 +529,7 @@ function showMsg(text,kind,retry){
 function hideMsg(){$("msg").className="";}
 
 // ================================================================ loading
-const resLabel={win:"win",loss:"loss",timeout:"timeout",fled:"fled",despawn:"boss left",ended:"ended",survived:"survived",interrupted:"interrupted"};
+const resLabel={win:"win",loss:"loss",timeout:"timeout",fled:"fled",despawn:"boss left",ended:"ended",survived:"survived",interrupted:"interrupted",test:"test"};
 function setRec(R,name,f){
   D=build(R); D.fight=f||null;
   const h=D.hdr||{},m=h.meta||{},s=summary(D);
@@ -581,11 +597,12 @@ window.addEventListener("dragover",e=>e.preventDefault()); window.addEventListen
 // ---- hosted fights: manifest + one lazily fetched JSON per fight
 const cache=new Map();   // id -> built recording (small LRU)
 function remember(id,R){cache.delete(id);cache.set(id,R);while(cache.size>4)cache.delete(cache.keys().next().value);}
-function setTitleOf(f){for(const s of manifest.sets)if(s.id===f.set)return s.title;return "";}
+const secTitle=id=>{const s=(manifest.sections||[]).find(x=>x.id===id);return s?s.title:"";};
+function setTitleOf(f){for(const s of manifest.sets)if(s.id===f.set)return (s.section&&s.section!=="boss"?secTitle(s.section)+" \u00b7 ":"")+s.title;return "";}
 async function openFight(id){
   const f=fights.find(x=>x.id===id); if(!f) return;
   const seq=++loadSeq; curId=id; curFight=f;
-  try{history.replaceState(null,"","#f="+encodeURIComponent(id));}catch(e){}
+  $("app").classList.remove("home"); $("app").classList.add("view"); hideAgent();
   document.querySelectorAll(".card").forEach(c=>c.classList.toggle("sel",c.dataset.id===id));
   $("listBtnSub").textContent="· "+f.boss+" · "+f.mode;
   $("app").classList.remove("showlist"); $("listBtn").setAttribute("aria-expanded","false");
@@ -605,37 +622,85 @@ async function openFight(id){
     showMsg("Could not load this fight: "+e.message+".","err",()=>openFight(id));
   }
 }
+const dateText=f=>f&&f.date?String(f.date).slice(0,16).replace("T"," ")+" &middot; ":"";
+const openGroups=new Set();
+function tallyText(list){const w=list.filter(f=>f.result==="win").length,l=list.filter(f=>f.result==="loss").length,o=list.length-w-l;return [w?w+" won":"",l?l+" lost":"",o?o+" other":""].filter(Boolean).join(", ");}
+function cardFor(f){
+  const b=document.createElement("button"); b.className="card"+(f.id===curId?" sel":""); b.dataset.id=f.id;
+  b.onclick=()=>go(f.id);
+  if(f.kind==="event"){b.innerHTML=evCard(f)+(f.lab?'<div class="badges" style="margin-top:2px"><span class="bd">lab run</span></div>':"");return b;}
+  if(f.pvp){
+    b.innerHTML=`<div class="ct"><b>${esc(f.boss)}</b>${resChip(f)}</div>`+
+      `<div class="sub">${dateText(f)}${f.levies} levies &middot; ${esc(f.arena)} &middot; ${f.dur.toFixed(0)} s${f.seed?" &middot; seed "+esc(f.seed):""}</div>`+
+      `<div class="badges">${verBadges(f)}<span class="bd" style="color:var(--team-a)" title="levies left standing at the end">${esc(prettyTeam(f.pvp.a))} ${f.pvp.aliveA} left</span><span class="bd" style="color:var(--team-b)" title="levies left standing at the end">${esc(prettyTeam(f.pvp.b))} ${f.pvp.aliveB} left</span><span class="bd d">${f.deaths} deaths</span></div>`+(f.note?`<div class="note">${esc(f.note)}</div>`:"");
+    return b;
+  }
+  b.innerHTML=`<div class="ct"><b>${esc(f.boss)}</b><span class="res ${f.result}">${resLabel[f.result]||f.result}</span></div>`+
+    `<div class="sub">${dateText(f)}${esc(f.mode)} &middot; ${f.levies} levies &middot; ${esc(f.arena)} &middot; ${f.dur.toFixed(0)} s</div>`+
+    `<div class="badges">${verBadges(f)}${f.lab?'<span class="bd">lab run</span>':""}${f.hasT?`<span class="bd l" title="share of the fight the boss was aimed at a levy">boss on levies ${f.pl.toFixed(0)}%</span>${f.ps>=1?`<span class="bd h" title="the boss rule redirected its shots and dashes at a levy">spite (redirected shots) ${f.ps.toFixed(0)}%</span>`:""}`:`<span class="bd">no target data</span>`}<span class="bd h">${f.hits} hits</span><span class="bd d">${f.deaths} deaths</span></div>`+
+    (f.note?`<div class="note">${esc(f.note)}</div>`:"");
+  return b;
+}
 function renderList(){
   const bs=$("fBoss").value, rs=$("fRes").value, box=$("groups"); box.innerHTML="";
-  let shown=0, hid=0;
+  let shown=0, hid=0, lastSec=null;
+  const heading=sid=>{const sc=(manifest.sections||[]).find(x=>x.id===sid)||{title:sid};const h=document.createElement("h2");h.className="sec";h.id="sec-"+sid;h.textContent=sc.title;box.appendChild(h);if(sc.intro){const p=document.createElement("p");p.className="secintro";p.textContent=sc.intro;box.appendChild(p);}};
   for(const s of manifest.sets){
     const match=s.fights.filter(f=>(!bs||f.boss===bs)&&(!rs||f.result===rs)), list=match.filter(shownFight); hid+=match.length-list.length;
     if(!list.length) continue; shown+=list.length;
-    const d=document.createElement("details"); d.className="grp"; d.open=true;
-    d.innerHTML=`<summary>${esc(s.title)} (${list.length})</summary>`+(s.intro?`<p class="setintro">${esc(s.intro)}</p>`:"")+`<div class="cards"></div>`;
-    const cards=d.querySelector(".cards"); let lastG=null;
-    for(const f of list){
-      const g=s.groupBy==="day"?String(f.date||"").slice(0,10):s.groupBy==="boss"?f.boss:null;
-      if(g!==null&&g!==lastG){lastG=g;const h=document.createElement("div");h.className="grph";const gn=s.groupBy==="boss"&&s.groupNotes&&s.groupNotes[g];h.innerHTML=esc(g||"Undated")+(gn?`<span class="small">${esc(gn)}</span>`:"");cards.appendChild(h);}
-      const b=document.createElement("button"); b.className="card"+(f.id===curId?" sel":""); b.dataset.id=f.id;
-      if(f.kind==="event"){b.innerHTML=evCard(f);b.onclick=()=>openFight(f.id);cards.appendChild(b);continue;}
-      if(f.pvp){
-        b.innerHTML=`<div class="ct"><b>${esc(f.boss)}</b>${resChip(f)}</div>`+
-          `<div class="sub">${esc(f.mode)} &middot; ${f.levies} levies &middot; ${esc(f.arena)} &middot; ${f.dur.toFixed(0)} s</div>`+
-          `<div class="badges">${verBadges(f)}<span class="bd" style="color:var(--team-a)" title="levies left standing at the end">${esc(prettyTeam(f.pvp.a))} ${f.pvp.aliveA} left</span><span class="bd" style="color:var(--team-b)" title="levies left standing at the end">${esc(prettyTeam(f.pvp.b))} ${f.pvp.aliveB} left</span><span class="bd d">${f.deaths} deaths</span></div>`+(f.note?`<div class="note">${esc(f.note)}</div>`:"");
-        b.onclick=()=>openFight(f.id); cards.appendChild(b); continue;
-      }
-      b.innerHTML=`<div class="ct"><b>${esc(f.boss)}</b><span class="res ${f.result}">${resLabel[f.result]||f.result}</span></div>`+
-        `<div class="sub">${esc(f.mode)} &middot; ${f.levies} levies &middot; ${esc(f.arena)} &middot; ${f.dur.toFixed(0)} s</div>`+
-        `<div class="badges">${verBadges(f)}${f.hasT?`<span class="bd l" title="share of the fight the boss was aimed at a levy">boss on levies ${f.pl.toFixed(0)}%</span>${f.ps>=1?`<span class="bd h" title="the boss rule redirected its shots and dashes at a levy">spite (redirected shots) ${f.ps.toFixed(0)}%</span>`:""}`:`<span class="bd">no target data</span>`}<span class="bd h">${f.hits} hits</span><span class="bd d">${f.deaths} deaths</span></div>`+
-        (f.note?`<div class="note">${esc(f.note)}</div>`:"");
-      b.onclick=()=>openFight(f.id); cards.appendChild(b);
+    if(s.section!==lastSec){lastSec=s.section;heading(s.section);}
+    const d=document.createElement("details"); d.className="grp"; d.dataset.gid=s.id;
+    d.open=openGroups.has(s.id)||!!(curId&&list.some(f=>f.id===curId))||!!(bs||rs);
+    const ty=s.section==="boss"?tallyText(list):"";
+    d.innerHTML=`<summary>${esc(s.title)} (${list.length})${ty?` <span class="tally">&middot; ${esc(ty)}</span>`:""}</summary>`+(s.intro?`<p class="setintro">${esc(s.intro)}</p>`:"")+`<div class="cards"></div>`;
+    d.addEventListener("toggle",()=>{if(d.open)openGroups.add(s.id);else openGroups.delete(s.id);});
+    const cards=d.querySelector(".cards");
+    for(const f of list) cards.appendChild(cardFor(f));
+    box.appendChild(d);
+  }
+  if(!bs&&!rs&&(manifest.links||[]).length){
+    heading("agent");
+    const d=document.createElement("div"); d.className="cards"; d.style.marginBottom="8px";
+    for(const l of manifest.links){
+      const b=document.createElement("button"); b.className="card"+(l.id===curId?" sel":""); b.dataset.id=l.id;
+      b.innerHTML=`<div class="ct"><b>${esc(l.title)}</b><span class="res ended">agent run</span></div><div class="sub">${l.ver?"Levy "+esc(l.ver):""}</div><div class="note">${esc(l.note||"")}</div>`;
+      b.onclick=()=>go(l.id); d.appendChild(b);
     }
     box.appendChild(d);
   }
   const all=fights.filter(f=>f._hide).length;
   $("hideCount").textContent=hideOn?(all?"("+all+" hidden"+(hid!==all?", "+hid+" in this view":"")+")":"(none hidden)"):(all?"("+all+" shown, marked)":"(none)");
-  if(!shown) box.innerHTML='<p class="small">No fights match these filters.'+(hid?" "+hid+" "+(hid===1?"is":"are")+" hidden as broken or very old.":"")+'</p>';
+  if(!shown) box.insertAdjacentHTML("afterbegin",'<p class="small">No fights match these filters.'+(hid?" "+hid+" "+(hid===1?"is":"are")+" hidden as broken or very old.":"")+'</p>');
+}
+// ---- routes: #<slug> is one fight (or one agent run), no hash is the list. #f=<old id> still works through manifest.alias.
+function go(id){try{history.pushState(null,"",id?"#"+id:location.pathname+location.search);}catch(e){location.hash=id||"";}route();}
+function hideAgent(){const c=$("agentCard");if(c)c.remove();$("app").classList.remove("agent");}
+function showAgent(l){
+  loadSeq++; setPlaying(false); curId=l.id; curFight=null; D=null;
+  $("app").classList.remove("home"); $("app").classList.add("view"); $("app").classList.remove("showlist");
+  $("app").classList.add("agent");
+  let c=$("agentCard"); if(c) c.remove();
+  c=document.createElement("div"); c.id="agentCard";
+  c.innerHTML=`<h2>${esc(l.title)}</h2><p class="small">${l.ver?"Levy "+esc(l.ver)+" &middot; ":""}agent run</p><p>${esc(l.note||"")}</p><a class="go" href="${esc(l.href)}">Open this run</a>`;
+  $("main").prepend(c);
+  $("meta").textContent=l.title; $("listBtnSub").textContent="· "+l.title; document.title=l.title+" - Levy Fight Replays";
+  renderList();
+}
+function showHome(){
+  loadSeq++; setPlaying(false); curId=null; curFight=null; hideAgent();
+  $("app").classList.add("home"); $("app").classList.remove("view"); document.title="Levy Fight Replays";
+  renderList(); window.scrollTo(0,0);
+}
+let lastRoute=null;
+function route(){
+  if(!manifest) return;
+  let h=decodeURIComponent((location.hash||"").replace(/^#/,"")), m=/^f=(.+)$/.exec(h); if(m) h=(manifest.alias||{})[m[1]]||m[1];
+  if(m&&h){try{history.replaceState(null,"","#"+h);}catch(e){}}
+  if(h===lastRoute) return; lastRoute=h;
+  const l=(manifest.links||[]).find(x=>x.id===h);
+  if(l){showAgent(l);return;}
+  if(h&&fights.some(f=>f.id===h)){curId=h; hideAgent(); renderList(); const c=document.querySelector(".card.sel"); if(c&&window.innerWidth>820) c.scrollIntoView({block:"nearest"}); openFight(h); return;}
+  showHome();
 }
 async function init(){
   showMsg("Loading the fight list ...");
@@ -653,12 +718,10 @@ async function init(){
   sel.innerHTML='<option value="">All bosses</option>'+bosses.map(b=>`<option>${esc(b)}</option>`).join("");
   sel.onchange=renderList; $("fRes").onchange=renderList;
   $("listBtn").onclick=()=>{const on=$("app").classList.toggle("showlist");$("listBtn").setAttribute("aria-expanded",on?"true":"false");};
+  $("homeLink").onclick=e=>{e.preventDefault();go("");};
   $("listBtnSub").textContent="· "+fights.length+" recorded";
-  const m=/[#&]f=([^&]+)/.exec(location.hash); let id=m?decodeURIComponent(m[1]):null;
-  if(!fights.some(f=>f.id===id)){const vis=fights.filter(shownFight),pool=vis.length?vis:fights; id=manifest.default&&pool.some(f=>f.id===manifest.default)?manifest.default:pool[0].id;}
-  curId=id; renderList();
-  const c=document.querySelector(".card.sel"); if(c&&window.innerWidth>820) c.scrollIntoView({block:"nearest"});
-  openFight(id);
+  window.addEventListener("hashchange",route); window.addEventListener("popstate",route);
+  hideMsg(); route();
 }
 
 // ================================================================ events (format 12): one wide recording of a whole event
@@ -758,7 +821,7 @@ function drawEvStrip(){
 }
 function evCard(f){
   return `<div class="ct"><b>${esc(f.boss)}</b><span class="res ${f.result}">${resLabel[f.result]||f.result}</span></div>`+
-    `<div class="sub">${fmtClock((f.dur||0)*TPS)} &middot; ${f.levies} levies${f.waveMax?" &middot; wave "+f.waveMax:""}${f.arena&&f.arena!==f.boss?" &middot; "+esc(f.arena):""}</div>`+
+    `<div class="sub">${esc(dateText(f))}${fmtClock((f.dur||0)*TPS)} &middot; ${f.levies} levies${f.waveMax?" &middot; wave "+f.waveMax:""}${f.arena&&f.arena!==f.boss?" &middot; "+esc(f.arena):""}</div>`+
     `<div class="badges">${verBadges(f)}<span class="bd l">${f.kills} kills</span><span class="bd h">${f.miniKills} miniboss kills</span><span class="bd d">${f.deaths} levy deaths</span></div>`+(f.note?`<div class="note">${esc(f.note)}</div>`:"");
 }
 function evHead(f,el){

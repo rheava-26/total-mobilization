@@ -315,6 +315,35 @@ namespace Levy.Common.Recording
 				if (FightRecorder.On) FightRecorder.Stop("self-check next");
 				Main.npc[boss2].active = false; Step(3, p, null);
 
+				// ---------- 1a. ONE FIGHT PER FILE on a player's own game (no spawn serials): a boss of a type that is not in the fight, standing once every boss of the fight is gone, is the next fight and gets its own file at once (FightRecorder._fightTypes).
+				// Before: the Eye's file ran on into King Slime's fight, and a boss rush was one file.
+				{
+					FightRecAuto.TestMode = FightRecMode.BossFights; FightRecAuto.ClearCooldown(); Step(3, p, null);
+					var had = new HashSet<string>(Directory.GetFiles(good, "*.levyrec"));
+					int rushA = SpawnBoss(cx); Step(60, p, rushA);
+					Chk(FightRecorder.On && FightRecorder.Auto == 1, "1a: the first boss of a rush starts a recording");
+					FightRecorder.NoteBossKill(Main.npc[rushA]); Main.npc[rushA].life = 0; Main.npc[rushA].active = false;
+					int rushB = SpawnBoss(cx, NPCID.KingSlime); Step(40, p, rushB);
+					Chk(FightRecorder.On && FightRecorder.Auto == 1, "1a: the boss that follows has a recording of its own running within 40 ticks, with no pause");
+					int rushJoin = SpawnBoss(cx, NPCID.EyeofCthulhu); Step(30, p, rushB);      // a boss that appears while King Slime stands joins his fight
+					Chk(FightRecorder.On, "1a: a boss of another type that appears while one of the fight stands joins the fight, no new file");
+					Main.npc[rushJoin].active = false; FightRecorder.NoteBossKill(Main.npc[rushB]); Main.npc[rushB].life = 0; Main.npc[rushB].active = false;
+					StepUntilStopped(p, -1, 1500);
+					var made = new List<string>(); foreach (string f in Directory.GetFiles(good, "*.levyrec")) if (!had.Contains(f)) made.Add(f);
+					Chk(made.Count == 2, "1a: a boss followed by another is two files, not one (" + made.Count + ")");
+					made.Sort(StringComparer.Ordinal);
+					string eyeFile = made.Find(m => Path.GetFileName(m).Contains("Eye_of_Cthulhu")), ksFile = made.Find(m => Path.GetFileName(m).Contains("King_Slime"));
+					Chk(eyeFile != null && ksFile != null, "1a: one file is named for each boss (" + string.Join(", ", made.ConvertAll(m => Path.GetFileName(m))) + ")");
+					if (eyeFile != null)
+					{
+						var el = ReadLines(eyeFile, true, out string ee); string end = el.Count > 0 ? el[el.Count - 1] : "", hd = el.Count > 0 ? el[0] : "";
+						Chk(ee == null && end.Contains("\"reason\":\"next fight started\"") && end.Contains("\"result\":\"won\""), "1a: the first file ends as 'next fight started' and won (" + (ee ?? end.Substring(0, Math.Min(120, end.Length))) + ")");
+						Chk(hd.Contains("\"category\":\"boss\"") && end.Contains("\"category\":\"boss\""), "1a: a boss fight says category boss in the header and the end record");
+					}
+					if (ksFile != null) { var kl = ReadLines(ksFile, true, out string ke); Chk(ke == null && kl.Count > 0 && kl[kl.Count - 1].Contains("\"reason\":\"boss gone\""), "1a: the second file ends when its boss is gone"); }
+					Main.npc[rushB].active = false; Step(3, p, null);
+				}
+
 				// ---------- 1b. several main bosses are one fight with all of their names; spite is its own target kind (format 9)
 				FightRecAuto.TestMode = FightRecMode.BossFights; FightRecAuto.ClearCooldown(); Step(3, p, null);
 				TwinsAndSpite(p, cx, spawned);

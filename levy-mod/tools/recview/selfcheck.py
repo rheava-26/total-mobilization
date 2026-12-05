@@ -111,11 +111,12 @@ chk(ms.main_boss(frame(0, [brow(SOLAR, 115), brow(EOC, 7)]))[0] == EOC and ms.ma
 s2 = ms.summarize(rec(fr_alive, ev_fled))
 chk(s2["result"] == "fled", "make_site: boss left, commander alive: fled (%s)" % s2["result"])
 cfr = [frame(t, [brow(EOC, 7)], c=[[85, 1000.4 + t, 480.6, 12.34, -1.0, 16, 16], [85, 1100, 400, 0, 0, 16, 16]]) for t in range(0, 40, 2)]
-blob = json.loads(ms.dump(ms.convert(rec(cfr, []), 1)))
+import compact as _compact
+blob = json.loads(ms.dump(ms.convert(rec(cfr, []), 1))); _compact.expand(blob)      # the page data is format v5 (compact); the check reads it expanded
 c0 = blob["frames"][3].get("c")
 chk(c0 is not None and len(c0) == 2 and all(isinstance(v, int) for v in (c0[0][0], c0[0][1], c0[0][2], c0[0][5], c0[0][6])) and c0[0][3] == 12.3, "make_site keeps the commander projectiles as compact rows (%s)" % (c0,))
 ms.MAX_C_ROWS = 1
-blob1 = json.loads(ms.dump(ms.convert(rec(cfr, []), 1)))
+blob1 = json.loads(ms.dump(ms.convert(rec(cfr, []), 1))); _compact.expand(blob1)
 chk(len(blob1["frames"][3]["c"]) == 1, "make_site thins to --cmd-cap rows per sample")
 ms.MAX_C_ROWS = 0
 blob0 = json.loads(ms.dump(ms.convert(rec(cfr, []), 1)))
@@ -295,6 +296,23 @@ with tempfile.TemporaryDirectory() as td:
     ip = os.path.join(td, "index.txt")
     open(ip, "w").write("a--b_s1_win.levyrec\n    Won in 5 s.\n")
     chk((ms.parse_index(ip).get("a--b_s1_win.levyrec") or {}).get("note") == "Won in 5 s.", "make_site: index.txt notes work for .levyrec names")
+
+# ---- one fight per file: a boss rush is cut where every boss of a fight is gone and a different boss appears
+A_, B_, C_ = 4, 50, 113     # Eye of Cthulhu, Skeletron, Queen Bee (any non-event types)
+rush = rec([frame(t, ([brow(A_, 1)] if t < 1000 else [brow(B_, 2)] if t < 2000 else [brow(C_, 3)] if t < 3000 else [])) for t in range(0, 3400, 20)], [])
+sp3 = R.sequence_spans(rush)
+chk(len(sp3) == 3 and sp3[0][1] < sp3[1][0] and sp3[1][1] < sp3[2][0], "sequence_spans: three bosses killed back to back are three fights (%s)" % sp3)
+eps3 = R.episodes(rush)
+chk(len(eps3) == 3 and all(not e.get("whole") for e in eps3) and [e["rows"][0]["split"]["episode"] for e in eps3] == [1, 2, 3], "episodes: a boss rush with no event NPCs is cut into one recording per boss")
+twins = rec([frame(t, [brow(A_, 1)] + ([brow(B_, 2)] if t < 1500 else [])) for t in range(0, 2400, 20)], [])
+chk(len(R.sequence_spans(twins)) == 1, "sequence_spans: a boss that dies while another stands is one fight (the Twins)")
+again_ = rec([frame(t, [brow(A_, 1)] if t < 800 or 900 <= t < 2000 else []) for t in range(0, 2400, 20)], [])
+chk(len(R.sequence_spans(again_)) == 1, "sequence_spans: the same boss back after a gap is the same fight")
+late = rec([frame(t, [brow(A_, 1)] if t < 800 else [brow(B_, 2)] if 800 + 20 < t < 1800 else []) for t in range(0, 2400, 20)], [])
+chk(len(R.sequence_spans(late)) == 2, "sequence_spans: a different boss right after the first is gone is a second fight")
+chk(R.category_of(rush) == "boss" and R.category_of([{"k": "hdr", "kind": "event"}]) == "event", "category_of: boss and event")
+chk(R.category_of([{"k": "hdr", "meta": {"pvp": "1"}}, {"k": "end"}]) == "pvp" and R.category_of([{"k": "hdr", "headless": 1}, {"k": "f", "t": 0, "b": [brow(A_, 1)]}]) == "test", "category_of: pvp and test from an older header")
+chk(R.category_of([{"k": "hdr", "category": "boss"}, {"k": "f", "t": 0, "b": []}, {"k": "end", "category": "other"}]) == "other" and R.category_of([{"k": "hdr", "meta": {"trigger": "army"}}, {"k": "f", "t": 0, "b": []}]) == "other", "category_of: the end record is final; no boss is other")
 
 print("fail=%d" % fails)
 sys.exit(1 if fails else 0)

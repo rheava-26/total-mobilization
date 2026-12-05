@@ -364,6 +364,7 @@ def summarize(rows):
         boss = pretty_team(pvp["a"]) + " vs " + pretty_team(pvp["b"])
     return {
         "pvp": pvp,
+        "cat": ("pvp" if pvp else recrules.category_of(rows)) if recrules is not None else None,   # boss | pvp | test | event | other (the recorder's hdr/end category, or read from an older file)
         "ver": ver, "verAbout": about, "date": hdr.get("date"),
         "boss": boss, "mode": mode, "arena": arena, "levies": max(n_levies, len(ids)), "result": result,
         "pl": round(100.0 * tally[2] / n, 1), "pp": round(100.0 * tally[1] / n, 1), "ps": round(100.0 * tally[3] / n, 1),

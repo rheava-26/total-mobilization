@@ -101,7 +101,7 @@ namespace Levy.Common.Recording
 		/// <summary>The recorder stopped: a pause before the next automatic start, so a leftover add or the next wave of the same fight does not open a file at once.</summary>
 		public static void RecorderStopped(string reason)
 		{
-			int pause = reason == "stopped by command" ? 1800 : reason == "write error" || reason == "size limit" ? 3600 : reason == "boss gone" && FightRecorder.Auto == 1 ? BossGoneCooldownTicks : CooldownTicks;
+			int pause = reason == "stopped by command" ? 1800 : reason == "next fight started" ? 0 : reason == "write error" || reason == "size limit" ? 3600 : reason == "boss gone" && FightRecorder.Auto == 1 ? BossGoneCooldownTicks : CooldownTicks;
 			if (!Headless) _cooldownUntil = (int)Main.GameUpdateCount + pause;
 			_quiet = 0;
 		}

@@ -13,7 +13,7 @@ namespace Levy.Common.UI
 	public static class GuidePages
 	{
 		/// <summary>How many pages the book has. GuideCheck fails the boot if the table and this number disagree.</summary>
-		public const int ExpectedCount = 44;
+		public const int ExpectedCount = 45;
 
 		public readonly struct Page
 		{
@@ -86,6 +86,7 @@ namespace Levy.Common.UI
 			P("EventBooks", "Levy/GuideToConscription"),
 			P("ProgressionGuides", "Levy/GuideToFirepower"),
 			P("ProgressionCalamity", "Levy/SuperpoweredMagnet"),
+			P("MiningClaims", "Levy/MiningClaimItem"),
 			V("Settings", ItemID.Wrench),
 		};
 	}

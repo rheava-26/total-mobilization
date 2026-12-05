@@ -95,7 +95,7 @@ namespace Levy.Common.Agents.Body
 		public const float GrabRange = 5f * 16f;
 
 		/// <summary>Picks up the world items in grab range into the bag, the way a player walking over them does (hearts and stars heal instead).</summary>
-		private static void PickUp(AgentBody c, SoldierNPC n)
+		internal static void PickUp(AgentBody c, SoldierNPC n)
 		{
 			var inv = c.Inv; if (inv == null) return;
 			Vector2 me = n.NPC.Center;

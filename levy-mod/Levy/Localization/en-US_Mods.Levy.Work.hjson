@@ -1,0 +1,74 @@
+# Mining Claim and work detail strings. Keys are relative to Mods.Levy.Work.
+CopperOrTin: Copper or Tin Bar
+TooSmall: A claim must be at least {0} tiles on each side.
+TooMany: The world already has the most claims it can hold.
+Made: "{0} marked, {1} by {2} tiles."
+Full: "{0} already has {1} workers."
+NoneFree: No free levy is in earshot.
+Assigned: Off to work {0}.
+NeedPick: Needs a pickaxe in the armory.
+Hauled: hauled
+ToChest: to the chest
+ToYou: to you
+Empty: nothing
+CornerOne: First corner marked. Left-click the opposite corner.
+NoClaims: Mark a claim first.
+NoChest: That is not a chest.
+ChestLinked: "{0} hauls to that chest."
+LinkHint: Left-click a chest to haul to it.
+Send: Send workers
+SendHint: Sends your nearest free levies, up to the worker count.
+Squad: Send squad
+SquadHint: Sends every levy your orders reach, up to the worker count.
+Delete: Delete claim
+DeleteHint: Removes the claim. The workers go back to the army.
+Info: "{0} by {1} tiles. Workers now: {2}."
+
+Take: {
+	Ores: Takes ores only
+	OresGems: Takes ores and gems
+	Everything: Takes everything
+}
+
+TakeHint: Click to change what workers dig out.
+BuildOn: Building allowed
+BuildOff: Building not allowed
+BuildHint: Workers may lay platforms and torches and bridge gaps with blocks they carry.
+
+Haul: {
+	Commander: Hauls back to you
+	Chest: Hauls to a chest
+	Keep: Keeps what they dig
+}
+
+HaulHint: Click to change where a full bag goes.
+ChestSet: Chest linked. Click to pick another.
+ChestPick: Click, then left-click a chest.
+ChestHint: The chest workers haul to.
+Workers: Workers: {0}
+Status: Working {0}: {1}
+StatusPlain: Working {0}
+
+St: {
+	Down: down
+	Retreat: pulling back to recover
+	NeedPick: waiting for a pickaxe
+	Full: bag full
+	Done: nothing left to take
+	NoWay: no way into the claim
+	Travel: going to the claim
+	Mining: mining {0}
+	Collect: picking up drops
+	Explore: exploring
+	TunnelOre: digging to ore
+	TunnelOpen: digging to open ground
+	Bridge: bridging a gap
+	Torch: lighting the way
+	Stuck: cannot deliver
+	HaulChest: hauling to the chest
+	HaulYou: hauling to you
+}
+
+Order: Work claim
+OrderHint: Your nearest free levies in earshot work the nearest claim.
+OrderHintRadio: Your nearest free levies, anywhere, work the nearest claim.

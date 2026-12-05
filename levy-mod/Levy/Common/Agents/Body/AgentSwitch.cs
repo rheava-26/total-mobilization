@@ -14,5 +14,11 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>True when this record's body is an agent body right now.</summary>
 		public static bool On(SoldierRecord r) => r != null && r.AgentMode && Master;
+
+		/// <summary>
+		/// True when this record has a body the body actions (<see cref="AgentBody"/>) may drive: an agent body, or a levy on a Work order (a mining-claim worker, Common/Work). A worker does NOT turn agent mode on:
+		/// no agent link, no parity layer, no agent perception; it only borrows the walker, the route planner, Mine / DigTo / BridgeTo / Place and its own carried inventory.
+		/// </summary>
+		public static bool Body(SoldierRecord r) => r != null && (On(r) || (r.Order == SoldierOrder.Work && r.WorkClaim >= 0));
 	}
 }

@@ -187,7 +187,7 @@ namespace Levy.Content.NPCs
 			NPC.GivenName = record.Name;
 			ThinkOffset = NPC.whoAmI % LevyConstants.ThinkIntervalTicks;
 			State = SoldierState.Idle; StateTimer = 0; TargetIndex = -1; HasMoveGoal = false; _deathHandled = false; DiedOfDot = false;
-			HoldPosition = record.Order == SoldierOrder.Hold || record.Order == SoldierOrder.HoldBanners;
+			HoldPosition = record.Order == SoldierOrder.Hold || record.Order == SoldierOrder.HoldBanners || record.Order == SoldierOrder.Work;
 			EnsureDummy();
 			ApplyLooks();
 			StatsDirty = true;
@@ -657,8 +657,8 @@ namespace Levy.Content.NPCs
 		{
 			if (Record == null) return;
 			if (MutinySystem.IsMutinous(Record)) return; // a mutineer refuses every order until he is paid
-			Record.Order = order; HoldPosition = order == SoldierOrder.Hold;
-			if (order == SoldierOrder.Hold) Record.HoldPos = NPC.Center;
+			Record.Order = order; HoldPosition = order == SoldierOrder.Hold || order == SoldierOrder.Work;
+			if (order == SoldierOrder.Hold || order == SoldierOrder.Work) Record.HoldPos = NPC.Center;
 			Brain_OnOrder(order);
 			NPC.netUpdate = true;
 		}

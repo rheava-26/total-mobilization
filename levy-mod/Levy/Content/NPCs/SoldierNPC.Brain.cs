@@ -171,6 +171,7 @@ namespace Levy.Content.NPCs
 					case SoldierOrder.Follow: State = SoldierState.Follow; break;
 					case SoldierOrder.Hold: HoldPosition = true; State = SoldierState.Idle; break;
 					case SoldierOrder.HoldBanners: HoldPosition = true; State = SoldierState.Idle; break;
+					case SoldierOrder.Work: HoldPosition = true; State = SoldierState.Idle; break;
 					case SoldierOrder.Patrol: State = SoldierState.Patrol; break;
 					case SoldierOrder.ReturnToBarracks: State = SoldierState.ReturnHome; break;
 					case SoldierOrder.SearchDestroy: State = SoldierState.SearchDestroy; break;
@@ -215,6 +216,7 @@ namespace Levy.Content.NPCs
 				case SoldierOrder.ReturnToBarracks: HoldPosition = false; SetState(SoldierState.ReturnHome); break;
 				case SoldierOrder.SearchDestroy: HoldPosition = false; SetState(SoldierState.SearchDestroy); break;
 				case SoldierOrder.FreeRein: HoldPosition = false; SetState(SoldierState.FreeRein); break;
+				case SoldierOrder.Work: HoldPosition = true; Record.HoldPos = NPC.Center; SetState(SoldierState.Idle); break; // works its claim from the next think (Common/Work)
 				case SoldierOrder.Regroup: HoldPosition = false; SetState(EffOrder == SoldierOrder.FreeRein ? SoldierState.FreeRein : SoldierState.SearchDestroy); break;
 			}
 			_lastSeenState = State;
@@ -552,6 +554,7 @@ namespace Levy.Content.NPCs
 				}
 				case SoldierOrder.Hold: return SoldierState.Idle;
 				case SoldierOrder.HoldBanners: return SoldierState.Idle;
+				case SoldierOrder.Work: return SoldierState.Idle;
 				case SoldierOrder.Patrol: return SoldierState.Patrol;
 				case SoldierOrder.SearchDestroy: return SoldierState.SearchDestroy;
 				case SoldierOrder.FreeRein: return SoldierState.FreeRein;
@@ -2194,7 +2197,7 @@ namespace Levy.Content.NPCs
 		private void ThinkOrder(int now, float nearestHostileTiles)
 		{
 			HangWatch.Brain(NPC.whoAmI, 8);
-			if (Record.AgentMode && Agent_Think(now)) return; // an agent body's action steers it (Common/Agents/Body/SoldierNPC.Agent.cs); inert for every other levy
+			if ((Record.AgentMode || Record.Order == SoldierOrder.Work) && Agent_Think(now)) return; // an agent body's action steers it (Common/Agents/Body/SoldierNPC.Agent.cs); inert for every other levy
 			if (Record.Order == SoldierOrder.GoTo && ThinkMapOrder(now)) return; // map-point march (Common/Observe/SoldierNPC.Observe.cs)
 			if (Record.Order == SoldierOrder.HoldBanners && ThinkBannerOrder(now)) return; // walk to the banner stand and stay (SoldierNPC.Banner.cs)
 			if (State == SoldierState.Haul) { ThinkHaul(now, nearestHostileTiles); return; }

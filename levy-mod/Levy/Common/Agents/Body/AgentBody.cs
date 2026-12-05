@@ -81,7 +81,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var r = Rec;
 			if (r == null) return AgentActionResult.Fail("no levy with id " + LevyId);
-			if (!AgentSwitch.On(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
+			if (!AgentSwitch.Body(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
 			var n = Npc;
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
@@ -116,13 +116,16 @@ namespace Levy.Common.Agents.Body
 			if (OpenChestIndex != -1 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
 			if (_cur == null) return;
 			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }
-			if (!AgentSwitch.On(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
+			if (!AgentSwitch.Body(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
 			AgentActionResult res;
 			try { _cur.Age++; res = _cur.Tick(this); }
 			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
 			if (res == null && _cur != null && _cur.Age > _cur.MaxTicks) res = AgentActionResult.Fail(_cur.Name + " timed out after " + _cur.MaxTicks / 60 + " s" + (_cur.Progress != null ? " (" + _cur.Progress + ")" : ""));
 			if (res != null && _cur != null) End(_cur, res);
 		}
+
+		/// <summary>Starts an action built outside this folder (the mining-claim workers' tunnel, Common/Work); the same refusals as every other call.</summary>
+		internal AgentActionResult BeginWork(AgentAction a) => Begin(a);
 
 		// ---------------------------------------------------------------- the interface
 		public AgentActionResult GoTo(Point tile) => Begin(new GoToAction(tile, 0));

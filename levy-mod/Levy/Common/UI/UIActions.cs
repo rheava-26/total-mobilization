@@ -575,6 +575,7 @@ namespace Levy.Common.UI
 		{
 			if (rec == null) return "";
 			if (rec.Reserve) return LevyUtil.T("UI2.InReserve");
+			if (global::Levy.Common.Work.WorkSystem.IsWorker(rec) && !rec.Dead) return global::Levy.Common.Work.WorkSystem.StatusOf(rec);
 			var body = BodyOf(rec);
 			if (body != null) return LevyUtil.T("UI2.State." + body.State);
 			if (rec.Dead) return LevyUtil.T("UI2.DeadRespawn", System.Math.Max(0, rec.RespawnTimer) / 60);

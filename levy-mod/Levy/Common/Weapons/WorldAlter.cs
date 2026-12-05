@@ -150,7 +150,7 @@ namespace Levy.Common.Weapons
 		/// The one exception to "the army never alters the world": an AGENT body (Common/Agents/Body, agent mode on for that levy) may use a tool or a world-altering item from its own bag by its own action
 		/// (Mine, Place, UseItem), as a player does. Never through the Armory or a weapon slot: every pick path above still refuses these for every levy, agents included.
 		/// </summary>
-		public static bool AgentMayUse(global::Levy.Common.Soldiers.SoldierRecord r, Item it) => it != null && !it.IsAir && global::Levy.Common.Agents.Body.AgentSwitch.On(r);
+		public static bool AgentMayUse(global::Levy.Common.Soldiers.SoldierRecord r, Item it) => it != null && !it.IsAir && global::Levy.Common.Agents.Body.AgentSwitch.Body(r);
 
 		/// <summary>True when the scanner flags this item and the player has not confirmed the block-breaking warning for it: the one question the warning window asks. A tool is never offered (a levy has no use for one).</summary>
 		public static bool NeedsConsent(Item it) => Hard(KindOf(it)) != Kind.None && !IsTool(it) && !WorldAlterConsent.Has(it.type);

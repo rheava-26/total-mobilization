@@ -1232,13 +1232,13 @@ namespace Levy.Common.Systems
 				}
 				SyncBarracks(te);
 			}
-			foreach (var r in orphans) r.DaysUnpaid++; // nobody can pay a homeless regular whose commander is away
+			foreach (var r in orphans) if (!r.AgentMode) r.DaysUnpaid++; // nobody can pay a homeless regular whose commander is away (an agent body is on no payroll: in the first agent run Pvt. Ada deserted on day 3)
 
 			// desertion rolls
 			for (int i = Regulars.Count - 1; i >= 0; i--)
 			{
 				var r = Regulars[i];
-				if (r.Reserve || r.DaysUnpaid < 2 || (mutiny && r.Mutinous)) continue; // a mutineer stays and fights for his pay instead of deserting; a soldier in reserve is not on the payroll to desert from
+				if (r.Reserve || r.AgentMode || r.DaysUnpaid < 2 || (mutiny && r.Mutinous)) continue; // a mutineer stays and fights for his pay instead of deserting; a soldier in reserve is not on the payroll to desert from
 				float chance = LevyConstants.DesertionChanceByDaysUnpaid[Math.Min(r.DaysUnpaid, LevyConstants.DesertionChanceByDaysUnpaid.Length - 1)];
 				if (chance <= 0f || Main.rand.NextFloat() >= chance) continue;
 				Desert(r);

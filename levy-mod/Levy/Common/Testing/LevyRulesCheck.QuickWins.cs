@@ -11,6 +11,7 @@ using Levy.Common.Chat;
 using Levy.Common.Config;
 using Levy.Common.Death;
 using Levy.Common.Globals;
+using Levy.Common.Systems;
 using Levy.Common.Soldiers;
 using Levy.Content.Items;
 using Levy.Content.Items.Placeables;
@@ -30,10 +31,12 @@ namespace Levy.Common.Testing
 		private static void QuickWinsPart()
 		{
 			_qPass = _qFail = 0;
+			int nextId = RosterSystem.Instance.NextId; // the throwaway levies below are all removed: give their ids back so a later check meets the roster it always has
 			try { QuickRecipe(); } catch (Exception e) { Q("recipe threw " + e.GetType().Name + ": " + e.Message, false); }
 			try { QuickClicks(); } catch (Exception e) { Q("clicks threw " + e.GetType().Name + ": " + e.Message, false); }
 			try { QuickDeaths(); } catch (Exception e) { Q("deaths threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim(), false); }
 			try { QuickMilestones(); } catch (Exception e) { Q("milestones threw " + e.GetType().Name + ": " + e.Message, false); }
+			RosterSystem.Instance.NextId = nextId;
 			_mod.Logger.Info($"[QuickWins] self-check pass={_qPass} fail={_qFail}");
 		}
 

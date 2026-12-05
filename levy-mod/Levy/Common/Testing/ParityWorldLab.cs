@@ -315,7 +315,49 @@ namespace Levy.Common.Testing
 			for (int k = 0; k < Main.maxNPCs; k++) if (Main.npc[k].type == NPCID.DungeonGuardian) Main.npc[k].active = false;
 			NPC.downedBoss3 = wasDown;
 			Clear(dx - 130, dy - 60, 260, 80);
-			Inf("not bridged (no Main.player loop of ours reaches them): NPC.AnyoneNearCultists (cultist gathering), NPC.GetActivePlayerCount (boss HP scaling, owned by G9), NPC.DropItemInstanced / loot-per-player, Player.FindClosest users (Retinazer/Spazmatism-style direct reads are served by the existing target swap)");
+			// ---- G7 bridges: the Lunatic Cultist gathering, per-player instanced loot, event projectile aim ----
+			{
+				Remove(a); var g7 = MakeLevy("Pvt. Agent G", dg, true); Step(5);   // the Dungeon Guardian above killed the first body
+				Pin(g7, () => dg); Step(3);
+				int ci = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 600, (int)dg.Y - 100, NPCID.CultistTablet); _keep.Add(ci);
+				bool nearBody = NPC.AnyoneNearCultists();
+				Pin(g7, () => far); Step(3);
+				bool farAll = NPC.AnyoneNearCultists();
+				Obs($"AnyoneNearCultists with the cultist beside the body (commander {Vector2.Distance(Main.player[0].Center, Main.npc[ci].Center) / 16:0} tiles away): {nearBody}; with the body moved away too: {farAll}");
+				Check("G7: the Lunatic Cultist ritual counts an agent body standing near the cultist (and not when nobody is)", nearBody && !farAll);
+				Main.npc[ci].active = false; _keep.Remove(ci);
+				// instanced loot: a boss's per-player drop reaches each body that fought it, once; its bag is left to the bag path
+				int wasMode = Main.GameMode; Main.GameMode = GameModeID.Expert;
+				Pin(g7, () => dg); Step(3);
+				int ki = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 200, (int)dg.Y - 100, NPCID.KingSlime); _keep.Add(ki); var king = Main.npc[ki];
+				var bagInv = g7.Agent.Inventory; int T0 = 0, K0 = 0; foreach (var it in bagInv) { if (it != null && it.type == ItemID.Torch) T0 += it.stack; if (it != null && it.type == ItemID.KingSlimeBossBag) K0 += it.stack; }
+				long g0 = ParityLootSystem.Given;
+				bool gAm = global::Levy.Common.Agents.Link.AgentMode.On, gMs = global::Levy.Common.Agents.Body.AgentSwitch.Master, gSw = global::Levy.Common.Agents.Body.AgentSwitch.On(g7);
+				Obs($"loot gates: agent mode {gAm}, expert {Main.expertMode}, master switch {gMs}, king boss {king.boss}/{king.active}, body alive {g7.HasBody && (Body(g7)?.IsAlive ?? false)}, switch on {gSw}, dist {Vector2.Distance((g7.HasBody ? Main.npc[g7.BodyIndex].Center : Vector2.Zero), king.Center) / 16:0}");
+				king.DropItemInstanced(king.position, king.Size, ItemID.Torch, 3, false);
+				king.DropItemInstanced(king.position, king.Size, ItemID.KingSlimeBossBag, 1, false);
+				int T1 = 0, K1 = 0; foreach (var it in bagInv) { if (it != null && it.type == ItemID.Torch) T1 += it.stack; if (it != null && it.type == ItemID.KingSlimeBossBag) K1 += it.stack; }
+				Obs($"DropItemInstanced by a boss with the body beside it: torches {T0} -> {T1}, boss bags {K0} -> {K1}, given {ParityLootSystem.Given - g0}");
+				Check("G7: an instanced boss drop reaches the body that fought the boss, once, and the bag has its own path (no double)", T1 - T0 == 3 && K1 == K0);
+				king.active = false; _keep.Remove(ki); Main.GameMode = wasMode;
+				// event projectile aim: the Vortex Pillar's lightning, fired near the body with the commander far away, is re-aimed at the body
+				Pin(g7, () => dg); Step(3);
+				int pi = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 900, (int)dg.Y - 400, NPCID.LunarTowerVortex); _keep.Add(pi); var pillar = Main.npc[pi];
+				int pj = Projectile.NewProjectile(pillar.GetSource_FromAI(), dg + new Vector2(-300, -250), Vector2.Zero, ProjectileID.VortexVortexLightning, 10, 0f, Main.myPlayer, 0f, 0f);
+				float aimed = float.NaN, toBody = 0, toCmd = 0;
+				if (pj >= 0 && pj < Main.maxProjectiles)
+				{
+					var pr = Main.projectile[pj]; pr.hostile = true; pr.friendly = false;
+					toBody = (dg - pr.Center).ToRotation(); toCmd = (Main.player[0].Center - pr.Center).ToRotation();
+					for (int k = 0; k < 4 && pr.active; k++) { Step(1); if (pr.active && pr.localAI[0] == 1f) { aimed = pr.ai[1]; break; } }
+				}
+				float Diff(float x, float y) { float d = Math.Abs(Terraria.Utils.AngleTowards(x, y, 10f) - x); return Math.Abs(MathHelper.WrapAngle(x - y)); }
+				Obs($"Vortex lightning aim: fixed at {aimed:0.00} rad; toward the body {toBody:0.00}, toward the commander {toCmd:0.00}");
+				Check("G7: the Vortex Pillar's lightning is re-aimed at the nearer agent body instead of the far commander", !float.IsNaN(aimed) && Diff(aimed, toBody) < 0.35f && Diff(aimed, toCmd) > 0.5f);
+				if (pj >= 0 && pj < Main.maxProjectiles) Main.projectile[pj].active = false; pillar.active = false; _keep.Remove(pi);
+				Remove(g7);
+			}
+			Inf("not bridged: boss health scaling is owned by G9 (config AgentBossHpPlayers); Player.FindClosest users other than the swap's own");
 			Remove(a); _cmdLife = 500; KeepCommander(); Step(2);
 		}
 

@@ -38,6 +38,7 @@ namespace Levy.Common.Agents.Parity
 			On_NPC.SpawnAllowed_Nurse += ParityLend.Nurse;
 			On_NPC.SpawnAllowed_Merchant += ParityLend.Merchant;
 			On_NPC.SpawnWOF += ParityLend.SpawnWOF;
+			On_NPC.AnyoneNearCultists += ParityLend.NearCultists;
 			On_NPC.TargetClosest_WOF += ParityWall.TargetClosestWof;
 		}
 
@@ -55,6 +56,7 @@ namespace Levy.Common.Agents.Parity
 			On_NPC.SpawnAllowed_Nurse -= ParityLend.Nurse;
 			On_NPC.SpawnAllowed_Merchant -= ParityLend.Merchant;
 			On_NPC.SpawnWOF -= ParityLend.SpawnWOF;
+			On_NPC.AnyoneNearCultists -= ParityLend.NearCultists;
 			On_NPC.TargetClosest_WOF -= ParityWall.TargetClosestWof;
 			AgentParity.Reset(); ParityBiomes.Reset(); ParityLend.EndAll();
 		}
@@ -216,6 +218,8 @@ namespace Levy.Common.Agents.Parity
 		public static bool ArmsDealer(On_NPC.orig_SpawnAllowed_ArmsDealer orig) => Lent(() => orig());
 		public static bool DyeTrader(On_NPC.orig_SpawnAllowed_DyeTrader orig) => Lent(() => orig());
 		public static bool Nurse(On_NPC.orig_SpawnAllowed_Nurse orig) => Lent(() => orig());
+		/// <summary>The Lunatic Cultist ritual's "is any player within a screen of the cultist" (NPC.AnyoneNearCultists) reads Main.player[0..254]; a body near the cultist now counts.</summary>
+		public static bool NearCultists(On_NPC.orig_AnyoneNearCultists orig) => Lent(() => orig());
 		public static bool Merchant(On_NPC.orig_SpawnAllowed_Merchant orig) => Lent(() => orig());
 		public static void SpawnWOF(On_NPC.orig_SpawnWOF orig, Vector2 pos) => Lent(() => { orig(pos); return 0; });
 	}

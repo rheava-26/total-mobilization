@@ -227,18 +227,26 @@ namespace Levy.Common.Agents.Body
 			_lastKill[npc.whoAmI] = Main.GameUpdateCount;
 			int bag = BagFor(npc.type);
 			if (bag <= 0) return;
-			var roster = RosterSystem.Instance; if (roster == null) return;
+			Give(npc, bag, 1);
+		}
+
+		/// <summary>Hands <paramref name="stack"/> of an item to every living agent body that fought this boss (the engaged list or within 150 tiles), into its bag (at its feet when full). Returns how many bodies got it.</summary>
+		public static int Give(NPC npc, int itemType, int stack)
+		{
+			var roster = RosterSystem.Instance; if (roster == null) return 0;
+			int n = 0;
 			foreach (var r in roster.Regulars)
 			{
 				if (!AgentSwitch.On(r) || !r.HasBody || Main.npc[r.BodyIndex].ModNPC is not SoldierNPC s || !s.IsAlive) continue;
 				bool fought = r.EngagedBosses.Contains(npc.whoAmI) || Vector2.Distance(s.NPC.Center, npc.Center) < 150f * 16f;
 				if (!fought) continue;
-				var it = new Item(); it.SetDefaults(bag);
+				var it = new Item(); it.SetDefaults(itemType); it.stack = Math.Max(1, stack);
 				r.Agent ??= new AgentInventory();
 				Item left = r.Agent.AddToBag(it);
 				if (!left.IsAir) { int k = Item.NewItem(s.NPC.GetSource_Loot(), s.NPC.Hitbox, left); if (k >= 0 && k < Main.maxItems) Main.item[k].noGrabDelay = 0; }
-				Given++;
+				Given++; n++;
 			}
+			return n;
 		}
 
 		/// <summary>The boss bag in an NPC's own loot rules (ItemDropRule.BossBag and its kin), or 0.</summary>

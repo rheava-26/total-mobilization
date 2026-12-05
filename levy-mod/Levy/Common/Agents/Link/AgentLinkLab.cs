@@ -43,6 +43,10 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_heal"] = j => { foreach (var a in AgentRegistry.Snapshot()) { var n = a.Npc; if (n != null) n.life = n.lifeMax; } return true; };
 			AgentAdmin.Extra["lab_perf"] = Perf;
 			AgentAdmin.Extra["lab_real_setup"] = RealSetup;
+			AgentAdmin.Extra["lab_kill"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); n.StrikeInstantKill(); return true; };
+			AgentAdmin.Extra["lab_fast_respawn"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.Dead) rec.RespawnTimer = Math.Min(rec.RespawnTimer, (int?)j["ticks"] ?? 120); return new JObject { ["dead"] = rec.Dead, ["timer"] = rec.RespawnTimer }; };
+			AgentAdmin.Extra["lab_tooling_scene"] = ToolingScene;
+			AgentAdmin.Extra["lab_tiles"] = j => new JArray(((JArray)j["at"]).Select(p => { var t = Main.tile[(int)p[0], (int)p[1]]; return (JToken)(t.HasTile ? (int)t.TileType : -1); }));
 			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
 			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };
 			Mod.Logger.Info("[AgentLink] lab ready");
@@ -163,6 +167,23 @@ namespace Levy.Common.Agents.Link
 			WorldScan.Pass(AgentRegistry.Snapshot());
 			foreach (var ag in AgentRegistry.Snapshot()) AgentWatch.AfterScan(ag);
 			return new JObject { ["token"] = a.Token, ["id"] = a.Id, ["levy_id"] = rec.Id, ["x0"] = X0, ["y0"] = Y0, ["ore"] = new JArray(X0 + 20, Y0 - 2), ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["chest"] = new JArray(chestAt.X, chestAt.Y, ci), ["chest_at"] = ci >= 0 && Main.chest[ci] != null ? new JArray(Main.chest[ci].x, Main.chest[ci].y) : null, ["build"] = new JArray(X0 + 60, Y0 - 1) };
+		}
+
+		/// <summary>The tooling checks' scene beside the real-body strip: a stone mass with an Iron Anvil and a Furnace set into it (a dig must not break them), and a 2-wide pit nine deep with a floor (a climb needs building).</summary>
+		private static object ToolingScene(JObject j)
+		{
+			int X0 = ArenaX0, Y0 = ArenaY0, FX = X0 + 100;
+			for (int x = FX + 4; x <= FX + 16; x++) for (int y = Y0 - 6; y < Y0; y++) Solid(x, y, TileID.Stone);
+			for (int x = FX + 7; x <= FX + 13; x++) for (int y = Y0 - 3; y < Y0; y++) Air(x, y);
+			WorldGen.PlaceTile(FX + 8, Y0 - 1, TileID.Anvils, true, true);
+			WorldGen.PlaceTile(FX + 11, Y0 - 1, TileID.Furnaces, true, true);
+			for (int x = FX + 3; x <= FX + 17; x++) for (int y = Y0 - 7; y < Y0 + 1; y++) WorldGen.SquareTileFrame(x, y, false);
+			int PX = X0 + 124;
+			for (int x = PX; x <= PX + 9; x++) for (int y = Y0; y <= Y0 + 12; y++) Solid(x, y, TileID.Stone);
+			for (int x = PX + 4; x <= PX + 5; x++) for (int y = Y0; y <= Y0 + 8; y++) Air(x, y);
+			for (int x = PX - 1; x <= PX + 10; x++) for (int y = Y0 - 1; y <= Y0 + 13; y++) WorldGen.SquareTileFrame(x, y, false);
+			var anvil = Main.tile[FX + 8, Y0 - 1]; var furn = Main.tile[FX + 11, Y0 - 1];
+			return new JObject { ["fx"] = FX, ["anvil"] = new JArray(FX + 8, Y0 - 1), ["furnace"] = new JArray(FX + 11, Y0 - 1), ["anvil_type"] = anvil.HasTile ? (int)anvil.TileType : -1, ["furnace_type"] = furn.HasTile ? (int)furn.TileType : -1, ["pit_x"] = new JArray(PX + 4, PX + 5), ["pit_floor_feet_y"] = Y0 + 8, ["top_x"] = PX + 1 };
 		}
 
 		/// <summary>World ticks timed with the agents' upkeep (real) against the same ticks with the agents detached; the upkeep share is also read directly.</summary>

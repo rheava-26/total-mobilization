@@ -64,20 +64,22 @@ namespace Levy.Common.Agents.Scripts
 		private void Room()
 		{
 			int w = (int?)Args["w"] ?? 16, h = (int?)Args["h"] ?? 4; // 16 x 4 inside: 64 tiles, and the ceiling is within a standing body's reach (a taller room needs scaffolding the script does not build)
-			int block = ItemOf(Args["block"] ?? "Wood"), wall = ItemOf(Args["wall"] ?? "Wood Wall"), door = ItemOf(Args["door"] ?? "Wooden Door");
-			int chair = ItemOf(Args["chair"] ?? "Wooden Chair"), table = ItemOf(Args["table"] ?? "Work Bench"), torch = ItemOf(Args["torch"] ?? "Torch");
+			int block = Arg("block", "Wood"), wall = Arg("wall", "Wood Wall"), door = Arg("door", "Wooden Door");
+			int chair = Arg("chair", "Wooden Chair"), table = Arg("table", "Work Bench"), torch = Arg("torch", "Torch");
 			int x0 = _origin.X, yF = _origin.Y, x1 = x0 + w + 1, yC = yF - h - 1; // outer frame: floor row yF, ceiling row yC, side columns x0 and x1
 			// every block goes next to one already placed (the game refuses a floating block): floor, right wall up, ceiling across, then the left wall DOWN from the ceiling, leaving a 3-tall door gap at the floor
 			for (int x = x0; x <= x1; x++) { Add(x, yF, block); }
 			for (int y = yF - 1; y > yC; y--) Add(x1, y, block);
 			for (int x = x1; x >= x0; x--) Add(x, yC, block);
 			for (int y = yC + 1; y < yF - 3; y++) Add(x0, y, block);
-			for (int x = x0 + 1; x < x1; x++) for (int y = yC + 1; y < yF; y++) _todo.Add((new Point(x, y), wall, true));
-			_todo.Add((new Point(x0, yF - 2), door, false));     // a door's middle tile
-			_todo.Add((new Point(x0 + 2, yF - 1), chair, false));
-			_todo.Add((new Point(x0 + 4, yF - 1), table, false));
-			_todo.Add((new Point(x1 - 2, yC + 2), torch, false));
+			if (wall > 0) for (int x = x0 + 1; x < x1; x++) for (int y = yC + 1; y < yF; y++) _todo.Add((new Point(x, y), wall, true));
+			if (door > 0) _todo.Add((new Point(x0, yF - 2), door, false));     // a door's middle tile
+			if (chair > 0) _todo.Add((new Point(x0 + 2, yF - 1), chair, false));
+			if (table > 0) _todo.Add((new Point(x0 + 4, yF - 1), table, false));
+			if (torch > 0) _todo.Add((new Point(x1 - 2, yC + 2), torch, false));
 		}
+		/// <summary>An item argument: absent or true = the default, false = leave it out (0), else a name or id.</summary>
+		private int Arg(string key, string dflt) { var t = Args[key]; if (t == null || t.Type == JTokenType.Null || (t.Type == JTokenType.Boolean && (bool)t)) return ItemOf(dflt); if (t.Type == JTokenType.Boolean) return 0; return ItemOf(t); }
 		private void Row(int y, int len) { int it = ItemOf(Args["item"] ?? "Wood Platform"); for (int x = _origin.X; x < _origin.X + len; x++) Add(x, y, it); }
 		private void Extras(int y, int len)
 		{
@@ -94,6 +96,7 @@ namespace Levy.Common.Agents.Scripts
 		{
 			if (t == null) return 0;
 			if (t.Type == JTokenType.Integer) return (int)t;
+			if (t.Type != JTokenType.String) throw new ArgumentException($"an item must be a name or an id, got {t.Type.ToString().ToLowerInvariant()} {t}");
 			string s = ((string)t).Trim();
 			if (int.TryParse(s, out int id)) return id;
 			foreach (var kv in ContentSamples.ItemsByType) if (string.Equals(kv.Value.Name, s, StringComparison.OrdinalIgnoreCase)) return kv.Key;

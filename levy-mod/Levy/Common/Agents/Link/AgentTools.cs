@@ -25,6 +25,9 @@ namespace Levy.Common.Agents.Link
 	/// </summary>
 	public static class AgentTools
 	{
+		/// <summary>The longest a wait_for_event holds the call: the Claude Code client abandons an MCP tool call after 60 s.</summary>
+		public const double MaxWaitS = 45;
+		private static string StrArg(JObject j, string k) { var t = j[k]; if (t == null || t.Type == JTokenType.Null) return null; if (t.Type != JTokenType.String && t.Type != JTokenType.Integer) throw new ArgumentException($"{k} must be text, got {t.Type.ToString().ToLowerInvariant()} {t}"); return (string)t; }
 		private sealed class Spec { public string Name, Desc; public JObject Schema; public bool MainThread = true; public Func<Agent, JObject, object> Run; public Func<Agent, JObject, Task<object>> RunAsync; public bool Answers = true; }
 		private static Dictionary<string, Spec> _specs;
 
@@ -55,9 +58,11 @@ namespace Levy.Common.Agents.Link
 			Add(new Spec { Name = "read_chat", Answers = false, Desc = "Chat lines since you last read (or the last n).", Schema = Schema(("last", "integer", "return the last n lines instead", false)), Run = ReadChat });
 			Add(new Spec { Name = "set_tactics", Desc = "Combat and standing tactics for Levy's AI fighting for you: stance (aggressive|normal|defensive|passive = hold fire), order (follow|hold|free|search), spread (true = keep apart), retreat_hp (percent; also your hp_low wake threshold), plus your own rules for range, potions, explosives and sentries kept as notes the scripts honour.", Schema = Schema(("stance", "string", "aggressive | normal | defensive | passive", false), ("order", "string", "follow | hold | free | search", false), ("retreat_hp", "integer", "HP percent", false), ("spread", "boolean", "", false), ("range", "string", "distance to keep from enemies: close | mid | far | tiles | default", false), ("kite", "string", "away | west | east: which way to step back", false), ("weapon", "integer", "bag slot of the weapon to fight with", false), ("ammo", "integer", "bag slot of the ammo", false), ("potions", "string", "standing potion rules, joined with ';': 'healing below 40%', 'mana below 25%', 'keep ironskin up during fights' (fights | bosses | always). Drunk from your bag through the real item use, Potion Sickness included", false), ("explosives", "string", "boss | crowd:N | never: throw a carried explosive at the nearest enemy", false), ("sentries", "string", "fight | boss | never: place a carried sentry", false), ("focus", "string", "enemy to focus: its name, an npc index, or none", false), ("heal_below", "integer", "drink the best healing potion carried below this HP percent", false), ("buff_potions", "string", "fight | boss | never: drink carried buff potions when a fight / boss starts", false), ("flee", "boolean", "below retreat_hp: stop the script and go home", false), ("summon", "string", "fight | boss | never: use a carried minion staff", false)), Run = (a, j) => { string r = ApplyTactics(a, j); return new JObject { ["tactics"] = JObject.FromObject(a.Tactics), ["note"] = r }; } });
 			Add(new Spec { Name = "run_script", Desc = "Start a goal script that runs on its own (replacing any running script) until done, stuck, or a stop condition. It pauses while you fight and resumes after. Scripts: explore {direction: W|E|surface|cave|down, loot_pots, loot_chests, mine:[ore names]|'all'}; mine_until {item, count}; gather {what: wood|stars|herbs, count}; go_to {place: 'x,y' | home | <agent id> | <remembered kind/name>}; return_home {}; guard {x, y, radius, time_s}; build_room {x, y, w, h, block, wall, door, chair, table, torch}; build {template: room|bridge|arena|tiles, x, y, length, rows, spacing, item, campfire_every, lantern_every, tiles:[[dx,dy,item]]}; farm {x, y, radius, time_s}; stance {same as set_tactics}. stop: {items:{name:n}, time_s, hp_below_pct, inventory_full, enemy_seen: true|[names], boss, night, day, event, stuck}.", Schema = Schema(("name", "string", "script name", true), ("args", "object", "script arguments", false), ("stop", "object", "stop conditions", false)), Run = RunScript });
-			Add(new Spec { Name = "cancel_script", Desc = "Stop the running script.", Schema = Schema(), Run = (a, j) => new JObject { ["cancelled"] = ScriptEngine.Cancel(a, "cancelled by the agent") } });
+			Add(new Spec { Name = "cancel_script", Desc = "Stop the running script and the body action it is running (a dig_to, a walk). Also stops a body action started by hand when no script runs.", Schema = Schema(), Run = (a, j) => { string act = a.Body?.IsBusy == true ? a.Body.CurrentAction : null; bool script = ScriptEngine.Cancel(a, "cancelled by the agent"); return new JObject { ["cancelled"] = script, ["body_action_cancelled"] = act, ["note"] = script ? (act != null ? "script and " + act + " stopped" : "script stopped") : act != null ? "no script was running; " + act + " stopped" : "nothing was running" }; } });
+			Add(new Spec { Name = "cancel_action", Desc = "Stop the body action now running (a dig_to, go_to, mine, craft...) without touching a running script (a script starts its next step on its own; use cancel_script to stop both).", Schema = Schema(), Run = (a, j) => { var b = a.Body ?? throw new ArgumentException("no body attached to this agent"); string act = b.IsBusy ? b.CurrentAction : null; if (act != null) b.Cancel(); return new JObject { ["cancelled"] = act, ["note"] = act != null ? act + " stopped" : "no body action was running" }; } });
+			Add(new Spec { Name = "recipes", Answers = false, Desc = "The crafting menu and the Guide's recipe book. No arguments: what you can craft now with the bag and the stations in reach. item='Wood Wall': every recipe that makes it (mode makes) or, with mode='uses', every recipe that takes it. Each recipe shows its index, result and stack, ingredients with have/need counts (groups show as 'Any Wood'), and its stations with whether each is in reach. Then craft with body_craft item=... or recipe_index=...", Schema = Schema(("mode", "string", "craftable (default with no item) | makes (default with an item) | uses", false), ("item", "string", "item name (any case, a unique part is enough) or item id", false), ("search", "string", "keep only recipes whose result name contains this", false), ("limit", "integer", "recipes to list (default 25, max 100)", false)), Run = (a, j) => new JObject { ["recipes"] = RecipeBook.Query(a.Body as AgentBody ?? throw new ArgumentException("this body has no crafting menu"), (string)j["mode"], StrArg(j, "item"), StrArg(j, "search"), (int?)j["limit"] ?? 0) } });
 			Add(new Spec { Name = "script_status", Answers = false, Desc = "The running script's progress.", Schema = Schema(), Run = (a, j) => a.Script?.Describe() ?? new JObject { ["script"] = "none" } });
-			Add(new Spec { Name = "wait_for_event", Answers = false, MainThread = false, Desc = "Sleep until something happens to you (hit, hp_low, death, respawn, enemy_seen, boss_seen, script_progress/done/stuck, chest_found, crystal_found, chat addressed to you, nightfall, daybreak, event_start/end) or the timeout. Returns the events, oldest first. world_paused=true on an event means the world is frozen until you act or call resume.", Schema = Schema(("timeout_s", "number", "max seconds to wait (default 60, max 600)", false), ("kinds", "string[]", "only wake for these kinds (others are still returned)", false)), RunAsync = Wait });
+			Add(new Spec { Name = "wait_for_event", Answers = false, MainThread = false, Desc = "Sleep until something happens to you (hit, hp_low, death, respawn, enemy_seen, boss_seen, script_progress/done/stuck, chest_found, crystal_found, chat addressed to you, nightfall, daybreak, event_start/end) or the timeout. Returns the events, oldest first. world_paused=true on an event means the world is frozen until you act or call resume.", Schema = Schema(("timeout_s", "number", "max seconds to wait (default 30, max 45: longer waits are cut at 45 s because the client gives up on a tool call after 60 s; call again to keep waiting)", false), ("kinds", "string[]", "only wake for these kinds (others are still returned)", false)), RunAsync = Wait });
 			Add(new Spec { Name = "wake_rules", Desc = "Which event kinds wake you from wait_for_event (others still queue and are returned with the next wake), and an optional periodic 'report' event with your status every report_min minutes of game time (0 = off). No arguments: show the current rules.", Schema = Schema(("kinds", "string[]", "kinds that wake you; empty or omitted = all", false), ("report_min", "number", "minutes between report events, 0 = off", false)), Run = (a, j) =>
 			{
 				if (j["kinds"] is JArray k) a.WakeOn = k.Count == 0 ? null : new HashSet<string>(k.Select(x => (string)x));
@@ -69,6 +74,20 @@ namespace Levy.Common.Agents.Link
 			Add(new Spec { Name = "notes", Answers = false, Desc = "Your own notes, kept across deaths and context resets. With 'set' replaces them, with 'append' adds a line; always returns them.", Schema = Schema(("set", "string", "", false), ("append", "string", "", false)), Run = Notes });
 			Add(new Spec { Name = "body_actions", Answers = false, Desc = "Lists every body action (body_* tools) with its parameters.", Schema = Schema(), Run = (a, j) => new JArray(BodyMethods(a).Select(m => m.Name)) });
 			foreach (var m in BodyMethods(null)) Add(BodySpec(m));
+			Add(new Spec { Name = "body_craft", Desc = "Craft at the stations within reach (4 tiles across, 3 up or down), from the bag and the open chest, as the crafting menu does. Give item (a name such as 'Wood Wall'; a unique part of a name is enough) or recipe_index from the recipes tool. When several recipes make the item, the first craftable one is used and the others are named. Body action: starts now and finishes at once with the result.", Schema = Schema(("item", "string", "item name, e.g. 'Wood Wall' or 'Wooden Door'", false), ("recipe_index", "integer", "a recipe index from the recipes tool", false), ("times", "integer", "how many times to craft (default 1)", false)),
+				Run = (a, j) =>
+				{
+					var body = a.Body ?? throw new ArgumentException("no body attached to this agent");
+					int times = Math.Max(1, (int?)j["times"] ?? 1);
+					var ri = j["recipe_index"] ?? j["recipeIndex"] ?? j["recipe"];
+					string item = StrArg(j, "item");
+					if (item == null && ri != null && ri.Type == JTokenType.String && !int.TryParse((string)ri, out _)) item = (string)ri;
+					AgentActionResult r;
+					if (item != null) r = body is AgentBody ab ? RecipeBook.CraftItem(ab, item, times) : AgentActionResult.Fail("this body cannot craft by name; give recipe_index");
+					else if (ri != null) { if (ri.Type == JTokenType.Boolean) throw new ArgumentException("recipe_index must be a number, got " + ri); r = body.Craft((int)ri, times); }
+					else throw new ArgumentException("body_craft needs item (a name) or recipe_index; the recipes tool lists what you can craft");
+					return new JObject { ["ok"] = r?.Ok ?? false, ["reason"] = r?.Reason ?? "null" };
+				} });
 			return _specs = d;
 		}
 
@@ -87,7 +106,7 @@ namespace Levy.Common.Agents.Link
 			if (!specs.TryGetValue(tool, out var s))
 			{
 				var m = BodyMethods(a).FirstOrDefault(x => "body_" + Snake(x.Name) == tool);
-				if (m == null) return AgentHttpServer.Err("unknown tool '" + tool + "'");
+				if (m == null) { bool alias = specs.ContainsKey("body_" + tool) || BodyMethods(a).Any(x => "body_" + Snake(x.Name) == "body_" + tool); return AgentHttpServer.Err("unknown tool '" + tool + "'" + (alias ? "; did you mean 'body_" + tool + "'?" : "; body_actions lists every body_* tool")); }
 				s = BodySpec(m);
 			}
 			long t0 = Stopwatch.GetTimestamp();
@@ -190,7 +209,7 @@ namespace Levy.Common.Agents.Link
 
 		private static async Task<object> Wait(Agent a, JObject j)
 		{
-			double t = Math.Clamp((double?)j["timeout_s"] ?? 60, 0, 600);
+			double t = Math.Clamp((double?)j["timeout_s"] ?? 30, 0, MaxWaitS);
 			HashSet<string> kinds = j["kinds"] is JArray k ? new HashSet<string>(k.Select(x => (string)x)) : a.WakeOn;
 			var evs = await AgentRegistry.WaitAsync(a, (int)(t * 1000), kinds);
 			return new JObject { ["events"] = new JArray(evs.Select(e => e.ToJson())), ["world_paused"] = AgentWorldDriver.Paused, ["tick"] = Main.GameUpdateCount };
@@ -244,6 +263,7 @@ namespace Levy.Common.Agents.Link
 			["GoNear"] = "Walk until a tile is within reach.", ["CloseChest"] = "Close the open chest.",
 			["DigTo"] = "Walk toward a tile digging a body-sized passage (stairs up, a shaft down) with the best pickaxe in the bag.",
 			["BridgeTo"] = "Lay platforms (or the named block item) along the floor row toward a tile across a gap, walking onto each. Starts from where you stand, on the ground.",
+			["BuildUp"] = "Climb by building, from the bag: it places a platform just over its head, jumps up onto it, and repeats (3 tiles a platform), against the wall of a shaft or cliff. Needs platforms in the bag (Wood Platform: by hand, 1 wood makes 2). tiles is how far up; item names the platform. Use it when go_to refuses a climb.",
 			["ClimbRope"] = "Climb the rope or chain at your body: negative tiles up, positive down.",
 			["Inventory"] = "Bag housekeeping. op: trash | favorite | unfavorite (bag_slot), sort, quickstack, depositall, loadout (0-2 in bag_slot).",
 			["MoveSlot"] = "Swap two bag slots.", ["SetSpawn"] = "Set your bed spawn at a bed tile (the bed must be in valid housing).",
@@ -306,7 +326,13 @@ namespace Levy.Common.Agents.Link
 			if (p.Name == "targetAgentLevyId" && v.Type == JTokenType.String) { var other = AgentRegistry.ById((string)v); if (other == null) throw new ArgumentException("no agent " + v); return other.LevyId; }
 			if (tt == typeof(Point)) { var (x, y) = XY(v); return new Point((int)x, (int)y); }
 			if (tt == typeof(Vector2)) { var (x, y) = XY(v); return new Vector2((float)x * 16f + 8f, (float)y * 16f + 8f); }
-			return v.ToObject(tt);
+			string nm = Snake(p.Name);
+			bool numeric = tt == typeof(int) || tt == typeof(long) || tt == typeof(short) || tt == typeof(float) || tt == typeof(double);
+			if (numeric && v.Type == JTokenType.Boolean) throw new ArgumentException($"{nm} must be a number, got {v.ToString().ToLowerInvariant()}");
+			if (tt == typeof(bool) && v.Type == JTokenType.String) { string sv = ((string)v).Trim().ToLowerInvariant(); if (sv == "true") return true; if (sv == "false") return false; throw new ArgumentException($"{nm} must be true or false, got \"{sv}\""); }
+			if (tt == typeof(bool) && v.Type != JTokenType.Boolean) throw new ArgumentException($"{nm} must be true or false, got {v}");
+			if (tt == typeof(string) && v.Type != JTokenType.String) throw new ArgumentException($"{nm} must be text, got {v.Type.ToString().ToLowerInvariant()} {v}");
+			try { return v.ToObject(tt); } catch (Exception) { throw new ArgumentException($"{nm} must be {ParamType(tt)}, got {v}"); }
 		}
 		private static (double, double) XY(JToken v)
 		{

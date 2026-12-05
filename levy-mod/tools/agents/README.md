@@ -39,9 +39,10 @@ POST /admin/pause | resume | step {"n": 60} | state | perf | map_snapshot {"scal
 tools/agents/run_agent.sh <run folder>/tokens.json a1
 ```
 The session gets `--tools ""` (no built-in tools: no shell, no files), `--strict-mcp-config` with only the levy server, and starts in an empty folder.
-`WIKI=1` adds WebFetch and WebSearch (the wiki-allowed variant of a run).
+`WIKI=1` adds WebFetch and WebSearch to `--tools` and to `--allowedTools` (headless `-p` has nobody to approve a prompt, so a tool that is not allowed never runs; observed 2026-12-05: with the allow list the wiki page was fetched, without it the call was denied).
+`MCP_TOOL_TIMEOUT` (ms) is exported as 120000 unless set: Claude Code's MCP client gives up on a tool call after 60 s (observed: a 75 s tool timed out with the default and returned with 120000). The game also cuts every `wait_for_event` at 45 s, so no wait reaches the limit.
 
 ## The tools an agent has
-status, look (screen PNG, minimap, inventory, map), say, read_chat, set_tactics, run_script, cancel_script, script_status,
-wait_for_event (long poll), wake_rules (which kinds wake, periodic report events), resume, housing_query, notes, body_actions, and one `body_*` tool per body action (generated from IAgentBody and any
+status, look (screen PNG, minimap, inventory, map), say, read_chat, set_tactics, run_script, cancel_script (ends the script and the body action it was running), cancel_action (stops a body action started by hand), script_status, recipes (the crafting menu: `mode` craftable|makes|uses, `item`, `search`; shows have/need counts, stations and whether each is in reach), `body_craft` (by `item` name or `recipe_index`), `body_build_up` (climb out of a pit or up a cliff face with platforms from the bag),
+wait_for_event (long poll, at most 45 s per call), wake_rules (which kinds wake, periodic report events), resume, housing_query, notes, body_actions, and one `body_*` tool per body action (generated from IAgentBody and any
 further IAgent* interface the body implements, so new body actions appear by themselves).

@@ -15,6 +15,7 @@ import json, os, sys, urllib.error, urllib.request
 
 URL = os.environ.get("LEVY_AGENT_URL", "http://127.0.0.1:9330").rstrip("/")
 TOKEN = os.environ.get("LEVY_AGENT_TOKEN", "")
+MAX_WAIT_S = 45.0
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 
@@ -48,7 +49,12 @@ def tools():
 
 def call_tool(name, args):
     timeout = 30
-    if name == "wait_for_event": timeout = float(args.get("timeout_s", 60)) + 30
+    if name == "wait_for_event":
+        # the Claude Code client abandons an MCP tool call after 60 s: a wait is cut at MAX_WAIT_S (the game clamps the same)
+        try: t = float(args.get("timeout_s", 30))
+        except (TypeError, ValueError): t = 30.0
+        args["timeout_s"] = max(0.0, min(t, MAX_WAIT_S))
+        timeout = args["timeout_s"] + 15
     want_json = bool(args.pop("json", False)) if name == "status" else False
     r = http("/tool/" + name, args, timeout=timeout)
     if not r.get("ok"):

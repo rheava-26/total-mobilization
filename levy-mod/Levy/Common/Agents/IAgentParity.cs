@@ -73,8 +73,8 @@ namespace Levy.Common.Agents
 		AgentActionResult CollectTaxes([AgentParam("the Tax Collector's NPC index")] int npcIndex);
 		[AgentDoc("Use the nearest Party Center (within 100 tiles) to start the world's party, or end it; walks to it first. Refuses when there is none.")]
 		AgentActionResult StartParty();
-		[AgentDoc("The Guide's recipe help: what an item is made of, at which stations, and what it goes into. No walking.")]
-		AgentActionResult GuideLookup([AgentParam("item type id")] int itemType);
+		[AgentDoc("The Guide's recipe help in one line: what an item is made of, at which stations, and what it goes into. No walking. The recipes tool lists them fully with have/need counts.")]
+		AgentActionResult GuideLookup([AgentParam("item name (any case) or item id")] string item);
 
 		// ---- combat tactics (act at once, even while another action runs) ----
 		[AgentDoc("The range to keep from enemies, in tiles: a ranged body backs off when an enemy is closer. 0 gives it back to the combat AI's own.")]

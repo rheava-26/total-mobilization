@@ -20,8 +20,12 @@ HOME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/levy-agent-$ID.XXXXXX")
 cat > "$HOME_DIR/mcp.json" <<EOF
 {"mcpServers": {"levy": {"command": "python3", "args": ["-I", "$HERE/levy_agent_mcp.py"], "env": {"LEVY_AGENT_URL": "$URL", "LEVY_AGENT_TOKEN": "$TOKEN"}}}}
 EOF
-TOOLS=""; [ "${WIKI:-0}" = 1 ] && TOOLS="WebFetch,WebSearch"
-ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "mcp__levy" --setting-sources "")
+# --tools picks which built-in tools exist; --allowedTools is what runs without a permission prompt (headless -p has nobody to ask, so a tool that is not allowed never runs)
+TOOLS=""; ALLOWED="mcp__levy"
+if [ "${WIKI:-0}" = 1 ]; then TOOLS="WebFetch,WebSearch"; ALLOWED="mcp__levy,WebFetch,WebSearch"; fi
+# the client's MCP tool-call timeout (MCP_TOOL_TIMEOUT, ms; Claude Code's documented env var); the game caps a wait_for_event at 45 s, so 60 s would do, this leaves margin
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
+ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. Keep notes with the notes tool.}"
 cd "$HOME_DIR"

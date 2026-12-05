@@ -23,7 +23,7 @@ namespace Levy.Common.Testing
 	/// own coins; drinks an Ironskin Potion; drinks a Wormhole Potion to a second agent levy; throws Dynamite at a Target Dummy; fails on Hellstone with a copper pickaxe naming the pick power; and a normal levy
 	/// still refuses a pickaxe. Each result line is the action's own Reason (what an agent reads).
 	/// </summary>
-	public class AgentBodyLab : ModSystem
+	public partial class AgentBodyLab : ModSystem
 	{
 		private static bool _armed, _done; private static int _calls, _pass, _fail; private static Mod _mod;
 		private const int X0 = 2200, Y0 = 330;
@@ -356,6 +356,8 @@ namespace Levy.Common.Testing
 				Note("hellstone: " + R(r));
 				Check("mining Hellstone with a copper pickaxe fails naming the pick power needed (" + r.Reason + ")", !r.Ok && r.Reason.Contains("65") && Main.tile[X0 + 110, Y0 - 1].HasTile);
 			}
+
+			Tooling(a, recA, bag);
 
 			// ---- 10. Dynamite at a Target Dummy ----
 			{

@@ -70,7 +70,14 @@ namespace Levy.Common.Agents.Scripts
 		/// <summary>One step (body idle or busy); return a non-null reason to finish successfully.</summary>
 		public abstract string Step(IAgentBody body);
 		public abstract string Progress();
-		public virtual void OnDeath() { Note = "died; resumes after respawn"; }
+		/// <summary>A script never outlives the body that was running it: it ends at the death, and nothing resumes after the respawn.</summary>
+		public virtual void OnDeath() => Died();
+		private void Died()
+		{
+			if (Finished) return;
+			try { if (A.Body != null && A.Body.IsBusy) A.Body.Cancel(); } catch (Exception) { }
+			Finish("died", "the body died; the script ended and will not resume after the respawn. Look around, then start a script again");
+		}
 
 		/// <summary>Records forward progress (resets the stuck clock).</summary>
 		protected void Progressed() => LastProgressTick = Main.GameUpdateCount;
@@ -97,7 +104,7 @@ namespace Levy.Common.Agents.Scripts
 			var body = A.Body;
 			if (body == null) { Finish("stuck", "this agent has no body (agent mode body not attached)"); return; }
 			var rec = A.Record;
-			if (rec != null && rec.Dead) { Suspended = true; return; }
+			if (rec != null && rec.Dead) { Died(); return; }
 			// fights belong to Levy's AI
 			if (InFight())
 			{
@@ -168,6 +175,7 @@ namespace Levy.Common.Agents.Scripts
 		/// <summary>Starts a script (replacing any running one, which is cancelled). Throws ArgumentException for a bad name or args.</summary>
 		public static ScriptRun Start(Agent a, string name, JObject args, JObject stop)
 		{
+			ScriptArgs.Check(name, args, stop);
 			ScriptRun r = name switch
 			{
 				"explore" => new ExploreScript(),
@@ -192,9 +200,65 @@ namespace Levy.Common.Agents.Scripts
 
 		public static bool Cancel(Agent a, string why)
 		{
+			try { if (a.Body != null && a.Body.IsBusy) a.Body.Cancel(); } catch (Exception) { } // the running body action stops with the script (and without one)
 			var r = a.Script; if (r == null) return false;
-			try { if (a.Body != null && a.Body.IsBusy) a.Body.Cancel(); } catch (Exception) { }
 			r.Finish("cancelled", why); a.Script = null; return true;
+		}
+	}
+}
+
+namespace Levy.Common.Agents.Scripts
+{
+	/// <summary>Type checks of run_script arguments, so a wrong type is refused by name instead of turning into a text like "True".</summary>
+	internal static class ScriptArgs
+	{
+		private const string I = "int", B = "bool", S = "str", N = "num", L = "list", It = "item", Any = "any";
+		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B };
+		private static readonly Dictionary<string, Dictionary<string, string>> PerScript = new()
+		{
+			["explore"] = new() { ["direction"] = S, ["mode"] = S, ["mine"] = Any },
+			["mine_until"] = new() { ["item"] = S, ["count"] = I },
+			["gather"] = new() { ["what"] = S, ["count"] = I, ["direction"] = S, ["any_herb"] = B },
+			["go_to"] = new() { ["place"] = Any, ["to"] = Any },
+			["guard"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
+			["farm"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
+			["build_room"] = Build(), ["build"] = Build(),
+		};
+		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,
+			["block"] = It, ["wall"] = It, ["door"] = It, ["chair"] = It, ["table"] = It, ["torch"] = It, ["item"] = It };
+		private static readonly Dictionary<string, string> StopTypes = new() { ["items"] = "obj", ["time_s"] = N, ["hp_below_pct"] = N, ["inventory_full"] = B, ["enemy_seen"] = Any, ["boss"] = B, ["night"] = B, ["day"] = B, ["event"] = B, ["stuck"] = B };
+
+		public static void Check(string script, JObject args, JObject stop)
+		{
+			if (args != null && PerScript.TryGetValue(script, out var spec))
+				foreach (var p in args.Properties())
+				{
+					if (!spec.TryGetValue(p.Name, out string t) && !Common.TryGetValue(p.Name, out t)) continue;
+					string bad = Mismatch(t, p.Value); if (bad != null) throw new ArgumentException($"run_script {script}: argument '{p.Name}' {bad}");
+				}
+			if (stop != null)
+				foreach (var p in stop.Properties())
+				{
+					if (!StopTypes.TryGetValue(p.Name, out string t)) throw new ArgumentException($"run_script: unknown stop condition '{p.Name}'; known: {string.Join(", ", StopTypes.Keys)}");
+					string bad = Mismatch(t, p.Value); if (bad != null) throw new ArgumentException($"run_script: stop condition '{p.Name}' {bad}");
+				}
+		}
+
+		private static string Mismatch(string t, JToken v)
+		{
+			var k = v.Type; string got = $"got {(k == JTokenType.Boolean ? v.ToString().ToLowerInvariant() : k.ToString().ToLowerInvariant() + " " + v)}";
+			if (k == JTokenType.Null) return null;
+			switch (t)
+			{
+				case I: if (k == JTokenType.Integer || (k == JTokenType.Float && Math.Abs((double)v - Math.Round((double)v)) < 1e-9)) return null; if (k == JTokenType.String && int.TryParse((string)v, out _)) return null; return "must be a whole number, " + got;
+				case N: if (k == JTokenType.Integer || k == JTokenType.Float) return null; return "must be a number, " + got;
+				case B: if (k == JTokenType.Boolean) return null; return "must be true or false, " + got;
+				case S: if (k == JTokenType.String) return null; return "must be text, " + got;
+				case L: if (k == JTokenType.Array) return null; return "must be a list, " + got;
+				case "obj": if (k == JTokenType.Object) return null; return "must be an object, " + got;
+				case It: if (k == JTokenType.String || k == JTokenType.Integer || k == JTokenType.Boolean) return null; return "must be an item name or id (true = the default item, false = leave it out), " + got;
+				default: return null;
+			}
 		}
 	}
 }

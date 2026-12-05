@@ -14,7 +14,8 @@ Labs that want an empty bag turn the kit off: `LEVY_AGENT_STARTKIT=0`, `"startKi
 - `Levy/Common/Agents/Scripts/` goal scripts with stop conditions (explore, mine_until, gather, go_to, return_home, guard, build_room / build, farm, stance).
 - `levy_agent_mcp.py` the MCP (stdio) wrapper a Claude Code session loads. Standard library only.
 - `run_agent.sh` starts one agent session with the game tools and nothing else.
-- `runview.py` highlights and a replay page from a run folder.
+- `runview.py` builds the replay viewer (`view.html`, `data/`, `maps/`) from a run folder: `python3 runview.py RUN_DIR --out DIR [--stream agent.stdout]`. The viewer lives in `viewer/viewer.html`, the recorded data format is in `viewer/FORMAT.md`. To publish: `replaypages.py add-agent --run RUN_DIR ...` (in `Levy/tools/fightviewer/`) builds it and writes the publish steps.
+- `viewlab.sh` + `viewlab_drive.py` a short scripted session on a private server (ports 9410/9411) that records a run for the viewer: `bash viewlab.sh -m 10`.
 - `agentlink_lab.sh` + `agentlink_test.py` the [AgentLink] lab check.
 
 ## Running a world for agents
@@ -25,6 +26,7 @@ Options (environment or the same keys in AgentMode.json): `LEVY_AGENT_PORT`, `LE
 `LEVY_AGENT_PAUSE_ON` (`pauseOn`, comma list of event kinds that freeze the world until the agent answers, `*` = all),
 `LEVY_AGENT_PAUSE_TIMEOUT` (s, default 120), `LEVY_AGENT_SELFSTEP` (default 1), `LEVY_AGENT_RECORD`, `LEVY_AGENT_MAP_MIN`, `LEVY_AGENT_REPORT_MIN`,
 `LEVY_AGENT_SCAN_EVERY` (ticks, default 20), `LEVY_AGENT_DIR` (run folders), `LEVY_AGENT_STARTKIT` (`startKit`, default 1: the new-player start kit).
+With `LEVY_AGENT_RECORD=1` the run also writes `view.jsonl` (what the agent saw: tile crop, light, nearby things, inventory): `LEVY_AGENT_VIEW_EVERY` (ticks between tile records, default 60, 0 = off), `LEVY_AGENT_VIEW_RADIUS` (crop half-size in tiles, default `48x28`), `LEVY_AGENT_MAP_SCALE` (`mapScale`, tiles per pixel of the periodic world map, default 4 with the view record, else 2). `/admin/names` lists item, npc, projectile and buff names (`vanilla_only`) for the viewer's name table.
 `LEVY_AGENT_PAUSE_UNATTENDED=1` (`pauseUnattended`) makes the world wait while no agent session is polling: it does not self-step when no tool call is running and none has run for `LEVY_AGENT_UNATTENDED_SEC` (`unattendedSec`, default 20) seconds. The next call resumes it. `/health` reports `attended` and the tick count; the server log says when the world waits and when it runs again.
 
 A vanilla dedicated server does not update a world with no client connected. In agent mode the mod steps the world itself

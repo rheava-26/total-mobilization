@@ -34,6 +34,7 @@ namespace Levy.Common.Agents.Link
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
 				"map_snapshot" => () => new JObject { ["path"] = AgentRunRecorder.MapSnapshot("request", (int?)j["scale"] ?? 2, (bool?)j["explored_only"] ?? false) },
 				"perf" => () => Perf(),
+				"names" => () => AgentViewRecorder.AllNames((bool?)j["vanilla_only"] ?? false),
 				"give" => () => Give(j),
 				"log" => () => { ModContent.GetInstance<global::Levy.Levy>().Logger.Info((string)j["line"] ?? ""); return true; },
 				"emit" => () => { var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); return AgentRegistry.Emit(a, (string)j["kind"] ?? "test", (string)j["text"] ?? "")?.ToJson(); },

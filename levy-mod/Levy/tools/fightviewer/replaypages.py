@@ -13,7 +13,7 @@ Every call is graded high / medium; a medium one is listed in the report (classi
 
   python3 replaypages.py build  --v2 DIR --lab DIR --more DIR --agent DIR --plan organize_plan.json --out-root DIR --plan-dir DIR [--main-url URL]
   python3 replaypages.py steps  --out-root DIR --plan-dir DIR --plan organize_plan.json --main-url URL
-  python3 replaypages.py add-agent --page DIR --name ada-3 --from DIR --title "Pvt. Ada, third run" --ver 3.1.20 [--note TEXT] --plan-dir DIR
+  python3 replaypages.py add-agent --page DIR --name ada-3 (--from DIR | --run RUN_DIR [--stream agent.stdout]) --title "Pvt. Ada, third run" --ver 3.1.20 [--note TEXT] --plan-dir DIR
 
 Inputs of build are the three staged v2 sites (data/manifest.json + data/*.json) and the agent dir (agent/<run>/view.html + maps/).
 Outputs are OUT_ROOT/replays_v3_eve, replays_v3_lab, replays_v3_other. A staged dir is exactly the set of files that page publishes.
@@ -423,6 +423,13 @@ def cmd_add_agent(a):
     name = a.name
     assert re.match(r"^[A-Za-z0-9._-]+$", name), "run name: letters, digits, dot, dash, underscore"
     dst = os.path.join(page, "agent", name)
+    if a.run:  # build the replay viewer from a raw run folder (run.jsonl, view.jsonl, maps/) first
+        import tempfile
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tools", "agents"))
+        import runview
+        a.from_dir = tempfile.mkdtemp(prefix="agentview_")
+        runview.build(a.run, a.from_dir, stream=a.stream)
+    assert a.from_dir, "give --from DIR (a built viewer) or --run RUN_DIR (a raw run folder)"
     assert os.path.exists(os.path.join(a.from_dir, "view.html")), "%s has no view.html" % a.from_dir
     assert not any(l["id"] == "agent-" + slug(name) for l in man["links"]), "run %s is already listed" % name
     if os.path.abspath(a.from_dir) != os.path.abspath(dst):
@@ -474,7 +481,9 @@ def main():
     g = sub.add_parser("add-agent")
     g.add_argument("--page", required=True)
     g.add_argument("--name", required=True)
-    g.add_argument("--from", dest="from_dir", required=True)
+    g.add_argument("--from", dest="from_dir", help="a folder that already holds view.html")
+    g.add_argument("--run", help="a raw run folder (run.jsonl, view.jsonl, maps/); the viewer is built from it")
+    g.add_argument("--stream", help="agent.stdout for the thought bubbles (found next to the run when omitted)")
     g.add_argument("--title")
     g.add_argument("--ver")
     g.add_argument("--note")

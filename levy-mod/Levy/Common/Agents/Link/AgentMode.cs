@@ -51,6 +51,8 @@ namespace Levy.Common.Agents.Link
 		public static double ReportEveryMin = 2, MapEveryMin = 5;
 		/// <summary>Agent-run recording: ticks between body samples.</summary>
 		public static int RecordEvery = 30;
+		/// <summary>Tiles per pixel of the periodic world map (LEVY_AGENT_MAP_SCALE; 0 = 4 when the close-up view record is on, else 2).</summary>
+		public static int MapScale;
 		public static string OutDir;
 		public static JObject File;
 
@@ -83,6 +85,7 @@ namespace Levy.Common.Agents.Link
 			ScanEvery = Math.Clamp(Int(Env("LEVY_AGENT_SCAN_EVERY") ?? (string)File?["scanEvery"], 20), 1, 600);
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);
 			MapEveryMin = Dbl(Env("LEVY_AGENT_MAP_MIN") ?? (string)File?["mapEveryMin"], 5);
+			MapScale = Math.Clamp(Int(Env("LEVY_AGENT_MAP_SCALE") ?? (string)File?["mapScale"], 0), 0, 16);
 			OutDir = Env("LEVY_AGENT_DIR") ?? (string)File?["outDir"] ?? Path.Combine(Main.SavePath, "Levy", "AgentRuns");
 		}
 

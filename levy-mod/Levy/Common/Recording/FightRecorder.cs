@@ -105,6 +105,29 @@ namespace Levy.Common.Recording
 		/// newer-serial boss in the world ended the file as "next fight started", which cut Leviathan and Anahita at Anahita's death.
 		/// </summary>
 		private static readonly HashSet<int> _fightSerials = new();
+		/// <summary>
+		/// ONE FIGHT PER FILE for an automatic recording on a player's own game, where no spawn serials exist (the serial tag runs only in harness and self-check worlds): the boss TYPES of this fight. A boss of a type not seen yet that
+		/// stands while a boss of the fight stands joins it (the Exo Mechs calling each other in, Anahita's Leviathan); one that stands once every boss of the fight is gone is the next fight, and the file ends as "next fight started" at
+		/// once instead of waiting out the grace, so a boss rush (several bosses killed back to back) is one file per boss. A manual recording (/levyrec) is the player's choice and is never cut.
+		/// </summary>
+		private static readonly HashSet<int> _fightTypes = new();
+		private static bool TypeRule => _auto != 0 && !Headless;
+		private static int _nextFightTicks;
+		private static bool IsNewFightType(NPC n) => !_fightTypes.Contains(n.type);
+		/// <summary>What this recording is (hdr.category, final in end.category): boss (a boss fight), pvp (levy against levy), test (a harness or lab run), event (EventRecorder), other (no boss: an army skirmish, a manual recording with no boss in it).</summary>
+		private static string _category = "boss";
+		internal static string StartCategory(Dictionary<string, string> meta)
+		{
+			string v = null;
+			if (meta != null && meta.TryGetValue("category", out v) && !string.IsNullOrEmpty(v)) return v;
+			if (meta != null && meta.TryGetValue("pvp", out v) && v == "1") return "pvp";
+			if (Headless) return "test";
+			if (meta != null && meta.TryGetValue("source", out v) && v != null && (v.Contains("lab") || v.Contains("harness") || v.Contains("check"))) return "test";
+			if (meta != null && meta.TryGetValue("trigger", out v) && v == "army") return "other";
+			return "boss";
+		}
+		/// <summary>The category the end record carries: a recording that never met a boss is "other" whatever it was started as, except pvp, test and event, which say what they are.</summary>
+		internal static string EndCategory() => _category == "boss" && _bossesSeen == 0 ? "other" : _category;
 		private static bool IsNewFightSerial(NPC n) { int sr = FightRecSpawnTag.SerialOf(n); return sr > _startMaxSerial && !_fightSerials.Contains(sr); }
 		/// <summary>The fight's last boss is gone, but a no-damage projectile one of its bosses made is still out (Anahita's LeviathanSpawner calls the Leviathan 405 ticks after she makes it): the end waits for it, at most this long.</summary>
 		public const int SpawnerHoldTicks = 600;
@@ -518,7 +541,7 @@ namespace Levy.Common.Recording
 				_startWall = DateTime.Now; _profWindows = 0; _cmdDeaths = 0; _pDead = false; _lastDeathTick = -1; _endTick = -1; _endDead = false; _dmg.Clear(); _dmgBoss = _dmgAll = 0; _lastDmgFlush = 0; LastResult = null; global::Levy.Common.Boss.BossRule.ResetFightScale();
 				_cmd = cmd; _lastState = null; _sampTicks = 0; _sampMax = 0; _sampN = 0; _frames = 0; _events = 0; _bossSeen = false; _bossesSeen = 0; _bossIdsSeen.Clear(); _hbDef.Clear(); _lastBossSeen = 0;
 				_nonWeapons.Clear(); _items.Clear(); _npcs.Clear(); _projs.Clear(); _buffs.Clear(); _soldiers.Clear(); _pXJump.Clear();
-				_meta = meta; _fileBase = fileBase; _bossGoneTick = 0; _fightSerials.Clear(); _aimWho = -1; _parts = 1; _hitQ.Clear(); _tkNone = _tkPlayer = _tkLevy = _tkSpite = 0; _lastTk = -1; _lastTl = int.MinValue; _levyHits = _levyDeaths = 0;
+				_meta = meta; _fileBase = fileBase; _bossGoneTick = 0; _fightSerials.Clear(); _fightTypes.Clear(); _nextFightTicks = 0; _category = StartCategory(meta); _aimWho = -1; _parts = 1; _hitQ.Clear(); _tkNone = _tkPlayer = _tkLevy = _tkSpite = 0; _lastTk = -1; _lastTl = int.MinValue; _levyHits = _levyDeaths = 0;
 				_lt.Clear(); _deadNoted.Clear(); _bossTypes.Clear(); _projHit.Clear();
 				_lbuf.Clear(); _lgear.Clear(); _prefixes.Clear(); _cmdGear = int.MinValue; _bt.Clear(); _bhook.Clear(); _bkilled.Clear(); _bkillOwner.Clear(); _bpend.Clear(); _bAlive = false; _outcome = "none"; _hasCover = false; _chunks = 0; _camName = null; _camId = -1; _farCells.Clear(); _farQ.Clear(); _ntSeen.Clear(); _farCentres.Clear(); _moveCells.Clear();
 				_startTick = (int)Main.GameUpdateCount; _calOn = ModLoader.HasMod("CalamityMod") && global::Levy.Common.Testing.HarnessCalamityProbe.Available; _killTick = -100000;
@@ -550,7 +573,7 @@ namespace Levy.Common.Recording
 				string mods = ModList(out string mode);
 				string ver = Levy.Instance?.Version?.ToString() ?? "?";
 				string metaJson = FightRecFormat.MetaJson(meta);
-				string hdr = ("{\"k\":\"hdr\",\"format\":" + FightRecFormat.Version + ",\"kind\":\"fight\",\"meta\":" + metaJson + ",\"headless\":" + (Headless ? "1" : "0") + ",\"levy\":" + FightRecFormat.Esc(ver) + ",\"mods\":" + mods + ",\"mode\":" + FightRecFormat.Esc(mode)
+				string hdr = ("{\"k\":\"hdr\",\"format\":" + FightRecFormat.Version + ",\"kind\":\"fight\",\"category\":" + FightRecFormat.Esc(_category) + ",\"meta\":" + metaJson + ",\"headless\":" + (Headless ? "1" : "0") + ",\"levy\":" + FightRecFormat.Esc(ver) + ",\"mods\":" + mods + ",\"mode\":" + FightRecFormat.Esc(mode)
 					+ ",\"boss\":" + FightRecFormat.Esc(_boss) + ",\"player\":" + FightRecFormat.Esc(cmd.name) + ",\"startTick\":" + _startTick + ",\"hz\":" + (60 / SampleEvery)
 					+ ",\"world\":" + FightRecFormat.Esc(Main.worldName) + ",\"date\":" + FightRecFormat.Esc(DateTime.Now.ToString("s"))
 					+ ",\"stateNames\":" + FightRecFormat.Esc(string.Join(",", Enum.GetNames(typeof(SoldierState))))
@@ -595,7 +618,7 @@ namespace Levy.Common.Recording
 		}
 
 		/// <summary>What the file is named for: the first boss seen, else the label the automatic recorder gave the fight (an invasion, "Fight").</summary>
-		private static string FileLabel() => _bossNameSeen ?? (_boss != "none" ? _boss : FightLabel ?? "Fight");
+		private static string FileLabel() => _category == "pvp" ? "PvP" : _bossNameSeen ?? (_boss != "none" ? _boss : FightLabel ?? "Fight");
 		/// <summary>Set by the automatic recorder for a fight with no boss.</summary>
 		public static string FightLabel;
 
@@ -621,7 +644,7 @@ namespace Levy.Common.Recording
 				double secs = Elapsed / 60.0;
 				w.WriteLine("{\"k\":\"end\",\"reason\":" + FightRecFormat.Esc(reason) + ",\"ticks\":" + Elapsed + ",\"frames\":" + _frames + ",\"events\":" + _events
 					+ ",\"target\":{\"none\":" + _tkNone + ",\"player\":" + _tkPlayer + ",\"levy\":" + _tkLevy + ",\"spite\":" + _tkSpite + "},\"levyHits\":" + _levyHits + ",\"levyDeaths\":" + _levyDeaths + ",\"outcome\":" + FightRecFormat.Esc(_outcome) + ",\"arenaChunks\":" + _chunks
-					+ ",\"result\":" + FightRecFormat.Esc(result) + ",\"durationSec\":" + FightRecFormat.N(secs) + ",\"bossName\":" + FightRecFormat.Esc(_bossNameSeen ?? _boss) + ",\"bosses\":" + _bossesSeen + ",\"cmdDeaths\":" + _cmdDeaths
+					+ ",\"result\":" + FightRecFormat.Esc(result) + ",\"category\":" + FightRecFormat.Esc(EndCategory()) + ",\"durationSec\":" + FightRecFormat.N(secs) + ",\"bossName\":" + FightRecFormat.Esc(_bossNameSeen ?? _boss) + ",\"bosses\":" + _bossesSeen + ",\"cmdDeaths\":" + _cmdDeaths
 					+ ",\"armyAlive\":" + alive + ",\"armyTotal\":" + total + ",\"hpScalePct\":" + global::Levy.Common.Boss.BossRule.FightScalePct + ",\"hpScaleSoldiers\":" + global::Levy.Common.Boss.BossRule.FightScaleSoldiers + ",\"hpScaleStrength\":" + FightRecFormat.N(global::Levy.Common.Boss.BossRule.FightScaleStrength100 / 100.0) + ",\"dmgBoss\":" + _dmgBoss + ",\"dmgAll\":" + _dmgAll + ",\"sampleUs\":" + FightRecFormat.N(SampleMeanUs) + ",\"sampleMaxUs\":" + FightRecFormat.N(SampleMaxUs) + ",\"profiled\":" + (_profWindows > 0 ? "1" : "0") + ",\"dropped\":" + w.Dropped + ",\"capped\":" + (w.Full ? "1" : "0") + ",\"writeError\":" + FightRecFormat.Esc(w.Error) + "}", true);
 				_w = null;
 				if (!_gzip)
@@ -999,13 +1022,35 @@ namespace Levy.Common.Recording
 						Levy.Instance?.Logger.Info("[FightRec] " + NpcName(n) + " joins the fight (spawned while a boss of it stands)");
 					}
 			}
+			else if (TypeRule && _bossSeen)
+			{
+				// the same rule by boss type (see _fightTypes): a boss of a new type with no boss of the fight standing is the next fight, one that stands beside a boss of the fight joins it
+				bool member = false, stranger = false;
+				for (int i = 0; i < Main.maxNPCs; i++)
+				{
+					NPC n = Main.npc[i];
+					if (!n.active || n.friendly || n.townNPC || n.ModNPC is SoldierNPC || !IsFightBoss(n)) continue;
+					if (IsNewFightType(n)) stranger = true; else member = true;
+				}
+				// the file ends on the tick AFTER the last boss of the fight is seen gone, so the boss tracking below has written that boss's death (and its kill) first
+				if (stranger && !member) { if (_nextFightTicks++ >= 1) { Stop("next fight started"); return; } } else _nextFightTicks = 0;
+				if (stranger && member)
+					for (int i = 0; i < Main.maxNPCs; i++)
+					{
+						NPC n = Main.npc[i];
+						if (!n.active || n.friendly || n.townNPC || n.ModNPC is SoldierNPC || !IsFightBoss(n) || !IsNewFightType(n)) continue;
+						_fightTypes.Add(n.type);
+						Levy.Instance?.Logger.Info("[FightRec] " + NpcName(n) + " joins the fight (appeared while a boss of it stands)");
+					}
+			}
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC n = Main.npc[i];
 				if (!n.active || n.friendly || n.townNPC || n.ModNPC is SoldierNPC) continue;
 				if (!IsBossOrPart(n)) continue;
 				bool isBoss = IsFightBoss(n);
-				if (isBoss) { anyBoss = true; if (_bossSeen && IsNewFightSerial(n)) otherSerial = true; else if (Headless) _fightSerials.Add(FightRecSpawnTag.SerialOf(n)); }
+				if (isBoss && TypeRule && _nextFightTicks > 0 && IsNewFightType(n)) continue;   // the next fight's boss is not recorded into this file
+				if (isBoss) { anyBoss = true; if (_bossSeen && (Headless ? IsNewFightSerial(n) : TypeRule && IsNewFightType(n))) otherSerial = true; else if (Headless) _fightSerials.Add(FightRecSpawnTag.SerialOf(n)); else if (TypeRule) _fightTypes.Add(n.type); }
 				bool part = !isBoss;
 				SeeEntity(n.Center.X, n.Center.Y);
 				if (isBoss) _anch.Add((n.Center.X, n.Center.Y, false)); // and wherever the boss goes
@@ -1033,7 +1078,7 @@ namespace Levy.Common.Recording
 			int grace = Headless ? HeadlessGraceTicks : _auto != 0 ? AutoGraceTicks : GraceTicks;
 			if (anyBoss)
 			{
-				if (Headless && _bossGoneTick > 0)
+				if ((Headless || TypeRule) && _bossGoneTick > 0)
 				{
 					// the boss slot filled again after a gap: a new trial (a different spawn serial) gets its own file. The same serial is the same fight (Eater of Worlds: when its head dies a body segment becomes the head a few ticks later).
 					if (otherSerial) { Stop("next fight started"); return; }
@@ -1353,7 +1398,7 @@ namespace Levy.Common.Recording
 				}
 				t.Life = n.life; t.Max = n.lifeMax; t.X = n.Center.X; t.Y = n.Center.Y; t.Seen = true; t.Owner = n.realLife >= 0 && n.realLife < Main.maxNPCs ? n.realLife : i;
 				if (i == _aimWho && t.Max > 0 && n.life > 0) BossMilestones(t, n);
-				if (!(Headless && IsNewFightSerial(n))) alive = true;
+				if (!((Headless && IsNewFightSerial(n)) || (TypeRule && _bossSeen && IsFightBoss(n) && IsNewFightType(n)))) alive = true;
 			}
 			_bgone.Clear();
 			foreach (var kv in _bt) if (!kv.Value.Seen) _bgone.Add(kv.Key);

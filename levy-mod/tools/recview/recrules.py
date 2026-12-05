@@ -161,6 +161,31 @@ def episode_spans(rows, grace=AUTO_GRACE):
     return out
 
 
+def category_of(rows):
+    """What a recording is: boss, pvp, test, event or other (FightRecorder hdr.category / end.category). Older files carry neither: event from hdr.kind, pvp and
+    test from the header's meta and headless flag, boss when a main boss was met, otherwise other."""
+    hdr = next((r for r in rows if r.get("k") == "hdr"), {})
+    end = next((r for r in reversed(rows) if r.get("k") == "end"), {})
+    meta = hdr.get("meta") or {}
+    if hdr.get("kind") == "event":
+        return "event"
+    for c in (end.get("category"), hdr.get("category")):
+        if c in ("boss", "pvp", "test", "event", "other"):
+            if c == "boss" and end.get("category") is None and not has_main_boss(rows):
+                return "other"
+            return c
+    if hdr.get("pvp") or meta.get("pvp") == "1":
+        return "pvp"
+    src = str(meta.get("source", ""))
+    if hdr.get("headless") or any(w in src for w in ("lab", "harness", "check")):
+        return "test"
+    return "boss" if has_main_boss(rows) else "other"
+
+
+def has_main_boss(rows):
+    return any(_present(f) for f in _frames(rows)) or any(e.get("e") == "boss" and not is_event_npc(e.get("npc", -1)) for e in _events(rows))
+
+
 SEQ_TOUCH = 12                    # ticks: a boss that appears this soon after the last of the previous bosses is gone still follows them (frame sampling slack)
 
 

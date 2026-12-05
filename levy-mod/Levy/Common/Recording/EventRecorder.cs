@@ -303,7 +303,7 @@ namespace Levy.Common.Recording
 				}
 				roster.Append('}');
 				var meta = new Dictionary<string, string> { ["source"] = "auto", ["trigger"] = "event", ["setting"] = "RecordEvents", ["event"] = eventId, ["eventName"] = DisplayName(eventId) };
-				string hdr = "{\"k\":\"hdr\",\"format\":" + FightRecFormat.Version + ",\"kind\":\"event\",\"event\":" + FightRecFormat.Esc(eventId) + ",\"eventName\":" + FightRecFormat.Esc(DisplayName(eventId))
+				string hdr = "{\"k\":\"hdr\",\"format\":" + FightRecFormat.Version + ",\"kind\":\"event\",\"category\":\"event\",\"event\":" + FightRecFormat.Esc(eventId) + ",\"eventName\":" + FightRecFormat.Esc(DisplayName(eventId))
 					+ ",\"events\":[" + string.Join(",", _active.ConvertAll(FightRecFormat.Esc)) + "],\"meta\":" + FightRecFormat.MetaJson(meta) + ",\"headless\":0,\"levy\":" + FightRecFormat.Esc(ver) + ",\"mods\":" + mods + ",\"mode\":" + FightRecFormat.Esc(mode)
 					+ ",\"boss\":" + FightRecFormat.Esc(FightRecFolder.SafeName(DisplayName(eventId), "Event")) + ",\"player\":" + FightRecFormat.Esc(cmd.name) + ",\"startTick\":" + _startTick + ",\"hz\":" + (60 / SampleEvery)
 					+ ",\"world\":" + FightRecFormat.Esc(Main.worldName) + ",\"worldW\":" + Main.maxTilesX + ",\"worldH\":" + Main.maxTilesY + ",\"date\":" + FightRecFormat.Esc(DateTime.Now.ToString("s"))
@@ -484,7 +484,7 @@ namespace Levy.Common.Recording
 				double f = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 				LastMeanUs = _costN > 0 ? _costTicks * f * 1000.0 / _costN : 0; LastMaxMs = _costMax * f; LastSampleUs = _costSamples > 0 ? _sampleTicks * f * 1000.0 / _costSamples : 0;
 				LastHist = (int[])_hist.Clone();
-				w.WriteLine("{\"k\":\"end\",\"kind\":\"event\",\"reason\":" + FightRecFormat.Esc(reason) + ",\"ticks\":" + Elapsed + ",\"frames\":" + _frames + ",\"events\":" + _events + ",\"result\":" + FightRecFormat.Esc(result)
+				w.WriteLine("{\"k\":\"end\",\"kind\":\"event\",\"category\":\"event\",\"reason\":" + FightRecFormat.Esc(reason) + ",\"ticks\":" + Elapsed + ",\"frames\":" + _frames + ",\"events\":" + _events + ",\"result\":" + FightRecFormat.Esc(result)
 					+ ",\"durationSec\":" + FightRecFormat.N(Elapsed / 60.0) + ",\"event\":" + FightRecFormat.Esc(_mainId) + ",\"eventName\":" + FightRecFormat.Esc(DisplayName(_mainId)) + ",\"bossName\":" + FightRecFormat.Esc(DisplayName(_mainId))
 					+ ",\"eventsSeen\":[" + string.Join(",", _seen.ConvertAll(FightRecFormat.Esc)) + "],\"results\":" + res + ",\"waveMax\":" + _waveMax + ",\"kills\":" + _kills + ",\"minibossKills\":" + _miniKills + ",\"bossKills\":" + _bossKills
 					+ ",\"levyHits\":" + _levyHits + ",\"levyDeaths\":" + _levyDeaths + ",\"cmdDeaths\":" + _cmdDeaths + ",\"armyPeak\":" + _armyPeak + ",\"armyAlive\":" + _armyNow + ",\"armyTotal\":" + total + ",\"arenaChunks\":" + _chunks + ",\"dmgAll\":" + _dmgAll

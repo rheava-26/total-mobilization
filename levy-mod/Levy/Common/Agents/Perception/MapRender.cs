@@ -12,7 +12,7 @@ using Levy.Common.Agents.Link;
 namespace Levy.Common.Agents.Perception
 {
 	/// <summary>
-	/// Tile renders as PNG without a graphics device (the server has none): the agent's screen ("look") and world map snapshots for a recorded run.
+	/// Tile renders as PNG without a graphics device (the server has none): world map snapshots (the agent's screen picture is <see cref="LookGrid"/>) for a recorded run.
 	/// Colours are Terraria's map colours (<see cref="MapHelper"/>), initialised here if the server never did; a tile type it cannot colour falls back to a fixed palette.
 	/// </summary>
 	public static class MapRender
@@ -62,6 +62,16 @@ namespace Levy.Common.Agents.Perception
 				LastLookupError = $"tile type {type}: {(e is System.Reflection.TargetInvocationException ti && ti.InnerException != null ? ti.InnerException.GetType().Name : e.GetType().Name)}";
 				return -1;
 			}
+		}
+
+		private static readonly Dictionary<int, string> _mapNames = new();
+		/// <summary>The name the game's own map legend gives a tile type ("Dirt", "Grass", "Tree", "Copper Ore"), or null when its tables do not cover the type or name it.</summary>
+		public static string MapName(int type)
+		{
+			if (_mapNames.TryGetValue(type, out var n)) return n;
+			n = null;
+			try { if (EnsureMap()) { int li = Lookup(type); if (li >= 0) { string s = Terraria.Lang.GetMapObjectName(li); if (!string.IsNullOrWhiteSpace(s)) n = s; } } } catch (Exception) { }
+			_mapNames[type] = n; return n;
 		}
 
 		/// <summary>Whether the real map lookup answers for this tile type (the lab).</summary>
@@ -116,34 +126,6 @@ namespace Levy.Common.Agents.Perception
 			return y < Main.worldSurface ? new Color(132, 170, 248) : y < Main.maxTilesY - 200 ? new Color(40, 30, 25) : new Color(60, 20, 10);
 		}
 
-		/// <summary>The agent's screen: lit tiles in map colour scaled by their light, unlit black; the body, allies and enemies drawn as marks. <paramref name="px"/> pixels per tile.</summary>
-		public static byte[] Look(Agent a, int px = 4)
-		{
-			var v = a.View; if (v == null) return null;
-			var r = v.Rect; int W = r.Width * px, H = r.Height * px;
-			var img = new byte[W * H * 3];
-			for (int ty = 0; ty < r.Height; ty++)
-				for (int tx = 0; tx < r.Width; tx++)
-				{
-					int x = r.X + tx, y = r.Y + ty; Color c = Color.Black;
-					if (x > 0 && y > 0 && x < Main.maxTilesX - 1 && y < Main.maxTilesY - 1)
-					{
-						float l = v.Light.At(x, y);
-						if (l >= LightModel.Seen) { c = TileColor(x, y); float k = Math.Min(1f, 0.25f + l); c = new Color((int)(c.R * k), (int)(c.G * k), (int)(c.B * k)); }
-					}
-					Fill(img, W, tx * px, ty * px, px, px, c);
-				}
-			void Mark(float wx, float wy, Color c, int size)
-			{
-				int x = (int)((wx / 16f - r.X) * px), y = (int)((wy / 16f - r.Y) * px);
-				Fill(img, W, x - size / 2, y - size, size, size * 2, c, H);
-			}
-			foreach (var t in v.Things) if (t.Kind == "chest" || t.Kind == "life_crystal" || t.Kind == "altar" || t.Kind == "orb") Outline(img, W, H, (t.X - r.X) * px, (t.Y - r.Y) * px, 2 * px, 2 * px, new Color(255, 255, 255));
-			foreach (var b in v.Beings) if (b.Visible) Mark(b.X, b.Y, b.Kind == "enemy" ? new Color(255, 40, 40) : b.Kind == "boss" ? new Color(255, 0, 255) : b.Kind == "town" ? new Color(60, 255, 60) : new Color(60, 160, 255), Math.Max(3, px + 1));
-			Mark(v.Body.X, v.Body.Y, new Color(255, 255, 255), Math.Max(4, px + 2));
-			return Png(W, H, img);
-		}
-
 		/// <summary>A world map snapshot: one pixel per <paramref name="scale"/> tiles, every tile (the operator's view, for replays); agent positions and tracks marked.</summary>
 		public static byte[] WorldMap(List<Agent> agents, int scale = 2, bool exploredOnly = false)
 		{
@@ -173,13 +155,9 @@ namespace Levy.Common.Agents.Perception
 			for (int y = Math.Max(0, y0); y < Math.Min(H, y0 + h); y++)
 				for (int x = Math.Max(0, x0); x < Math.Min(W, x0 + w); x++) { int i = (y * W + x) * 3; img[i] = c.R; img[i + 1] = c.G; img[i + 2] = c.B; }
 		}
-		private static void Outline(byte[] img, int W, int H, int x0, int y0, int w, int h, Color c)
-		{
-			Fill(img, W, x0, y0, w, 1, c, H); Fill(img, W, x0, y0 + h - 1, w, 1, c, H); Fill(img, W, x0, y0, 1, h, c, H); Fill(img, W, x0 + w - 1, y0, 1, h, c, H);
-		}
-
 		// ------------------------------------------------------------------------------------------------ PNG (RGB8, zlib)
-		public static byte[] Png(int w, int h, byte[] rgb)
+		public static byte[] Png(int w, int h, byte[] rgb) => Png(w, h, rgb, CompressionLevel.Fastest);
+		public static byte[] Png(int w, int h, byte[] rgb, CompressionLevel level)
 		{
 			using var ms = new MemoryStream();
 			ms.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
@@ -188,7 +166,7 @@ namespace Levy.Common.Agents.Perception
 			Chunk(ms, "IHDR", ihdr);
 			using (var raw = new MemoryStream())
 			{
-				using (var z = new ZLibStream(raw, CompressionLevel.Fastest, true))
+				using (var z = new ZLibStream(raw, level, true))
 				{
 					for (int y = 0; y < h; y++) { z.WriteByte(0); z.Write(rgb, y * w * 3, w * 3); }
 				}

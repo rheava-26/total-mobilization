@@ -50,6 +50,16 @@ namespace Levy.Content.NPCs
 			return false;
 		}
 
+		/// <summary>An agent body falls and jumps under a player's gravity (0.4 a tick), not an NPC's (0.3, added by vanilla after the AI): the missing 0.1 is added at the end of the AI while the body is in the air and not in a liquid. Ordinary levies keep 0.3.</summary>
+		internal void Agent_ExtraGravity()
+		{
+			if (global::Levy.Common.Util.LevyUtil.IsClient || Record == null || !global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) return;
+			var n = NPC;
+			if (n.noGravity || n.wet || n.honeyWet || n.lavaWet || n.velocity.Y == 0f) return;
+			float extra = Player.defaultGravity - 0.3f;
+			if (n.velocity.Y < 10f) n.velocity.Y = Math.Min(10f, n.velocity.Y + extra);
+		}
+
 		/// <summary>Movement seam: true while an action moves the body itself this tick (Movement_Update is skipped).</summary>
 		private bool Agent_Hold()
 		{
@@ -89,6 +99,7 @@ namespace Levy.Content.NPCs
 		internal void AgentTeleport(Vector2 bottom)
 		{
 			NPC.Bottom = bottom; NPC.velocity = Vector2.Zero; NPC.oldPosition = NPC.position;
+			_fallImmuneTicks = LevyConstants.Movement.TeleportFallImmunityTicks; _fallStartRow = int.MinValue; // a jump in place is not a fall from where the body was
 			RouteReset(); ClearGoal(); _agentGoalKey = long.MinValue;
 			if (Record != null && Record.Order == SoldierOrder.Hold) Record.HoldPos = NPC.Center;
 			NPC.netUpdate = true;

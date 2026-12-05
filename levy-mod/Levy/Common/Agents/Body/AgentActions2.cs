@@ -33,7 +33,7 @@ namespace Levy.Common.Agents.Body
 		{
 			if (_slot < 0 || _slot >= AgentInventory.CursorSlot) return Fail($"bag slot {_slot} does not exist (0..57)");
 			Item it = b.Bag[_slot];
-			if (it == null || it.IsAir) return Fail($"bag slot {_slot} is empty");
+			if (it == null || it.IsAir) return Fail($"bag slot {_slot} is empty: look with what=inventory lists the slots and what is in them");
 			_type = it.type; _name = it.Name;
 			var n = b.Npc; var rec = b.Rec;
 			if (!WorldAlter.AgentMayUse(rec, it)) return Fail("agent mode is off");

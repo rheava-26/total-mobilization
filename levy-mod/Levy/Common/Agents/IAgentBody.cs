@@ -19,7 +19,7 @@ namespace Levy.Common.Agents
 		AgentActionResult OpenChest(int chestIndex);
 		AgentActionResult TakeFromChest(int chestIndex, int slot, int count);
 		AgentActionResult PutInChest(int chestIndex, int bagSlot);
-		AgentActionResult UseItem(int bagSlot, Vector2? target = null, int? targetAgentLevyId = null);
+		AgentActionResult UseItem(int bagSlot = -1, Vector2? target = null, int? targetAgentLevyId = null);
 		AgentActionResult Craft(int recipeIndex, int times);
 		AgentActionResult Buy(int npcIndex, int shopSlot, int count);
 		AgentActionResult Sell(int npcIndex, int bagSlot);

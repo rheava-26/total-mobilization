@@ -1,0 +1,134 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Levy.Common.Movement;
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>
+	/// The body's fine controls, the keys a player presses: walk a number of tiles, hold left or right for some ticks, jump (with a hold time), wait, pick a bag slot, face a point. They go through the same movement
+	/// and item-use code as every other action (the route steering, the body's own jump arc, vanilla's ItemCheck on the dummy), so nothing teleports. They are body_* tools and queue steps.
+	/// </summary>
+	public sealed partial class AgentBody
+	{
+		/// <summary>The bag slot select picked (-1 none): use_item without a bag_slot uses it, the way a player uses the hotbar slot held.</summary>
+		internal int SelectedSlot = -1;
+		/// <summary>The point face last aimed at (world pixels): use_item without a target uses it.</summary>
+		internal Vector2? AimPoint;
+
+		[AgentDoc("Walk along the ground this many tiles, left (negative) or right, taking steps up and hops over gaps the way a player running does. Starts now and ends where you stand.")]
+		public AgentActionResult Walk([AgentParam("tiles to walk; negative is left")] int tiles)
+		{
+			if (tiles == 0) return AgentActionResult.Fail("walk by a non-zero number of tiles (negative is left)");
+			var n = Npc; if (n == null) return Begin(new WaitAction(1)); // Begin names why there is no body
+			tiles = Math.Clamp(tiles, -300, 300);
+			var f = FeetTile;
+			return Begin(new GoToAction(new Point(f.X + tiles, f.Y), 0));
+		}
+
+		[AgentDoc("Hold left or right for a number of ticks (60 ticks are one second), as a player holds the key: the body speeds up as a player does and stops at a wall. It ends after the ticks.")]
+		public AgentActionResult Hold([AgentParam("left | right")] string direction, [AgentParam("how many ticks to hold, 1 to 1800")] int ticks) => Begin(new HoldAction(direction, ticks));
+
+		[AgentDoc("Jump from the ground, as a player holds the jump key. A longer hold goes higher, up to the body's full jump at 15 ticks; give a direction to move through the air, or leave it empty to jump straight up. It ends when you land.")]
+		public AgentActionResult Jump([AgentParam("ticks the jump key is held, 1 to 15 (default 15)")] int holdTicks = 15, [AgentParam("left | right | empty for straight up")] string direction = "") => Begin(new JumpAction(holdTicks, direction));
+
+		[AgentDoc("Stand still for a number of ticks (60 ticks are one second).")]
+		public AgentActionResult Wait([AgentParam("ticks to wait, 1 to 3600")] int ticks) => Begin(new WaitAction(ticks));
+
+		[AgentDoc("Pick a bag slot as the one in hand. use_item without a bag_slot then uses it. Ends at once.")]
+		public AgentActionResult Select([AgentParam("bag slot 0..49")] int bagSlot)
+		{
+			if (bagSlot < 0 || bagSlot >= 50) return AgentActionResult.Fail($"bag slot {bagSlot} does not exist; slots 0 to 49 are the bag");
+			SelectedSlot = bagSlot;
+			var it = Bag[bagSlot];
+			return AgentActionResult.Success(it == null || it.IsAir ? $"slot {bagSlot} selected (it is empty)" : $"slot {bagSlot} selected: {it.Name}");
+		}
+
+		[AgentDoc("Turn to face a tile and aim at it: use_item without a target then fires or throws toward it. The aim stays until you face another tile. Ends at once.")]
+		public AgentActionResult Face([AgentParam("the tile to aim at [x, y]")] Point tile)
+		{
+			if (!TileNav.InBounds(tile.X, tile.Y)) return AgentActionResult.Fail($"the tile ({tile.X},{tile.Y}) is outside the world");
+			var n = Npc; if (n == null) return AgentActionResult.Fail("the body is not in the world");
+			AimPoint = new Vector2(tile.X * 16f + 8f, tile.Y * 16f + 8f);
+			int dir = AimPoint.Value.X >= n.NPC.Center.X ? 1 : -1;
+			n.NPC.direction = dir; n.NPC.spriteDirection = dir;
+			return AgentActionResult.Success($"facing {(dir > 0 ? "right" : "left")}, aiming at ({tile.X},{tile.Y})");
+		}
+	}
+
+	/// <summary>Holds a direction for some ticks: the body is asked to go on toward a point far along that side, so the levy's own steering (acceleration, steps, wall stops) moves it.</summary>
+	internal sealed class HoldAction : AgentAction
+	{
+		private readonly string _dirText; private readonly int _ticks; private int _dir;
+		public HoldAction(string direction, int ticks) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; }
+		public override string Name => "hold";
+		public override int MaxTicks => 1800 + 60;
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_dirText == "left") _dir = -1; else if (_dirText == "right") _dir = 1; else return Fail($"direction must be left or right, got '{_dirText}'");
+			if (_ticks < 1 || _ticks > 1800) return Fail("ticks must be 1 to 1800 (60 ticks are one second)");
+			return null;
+		}
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			var n = b.Npc.NPC;
+			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false;
+			Progress = $"holding {_dirText}, {_ticks - Age} ticks left";
+			if (Age >= _ticks) return Ok($"held {_dirText} for {_ticks} ticks, now at ({TileNav.FeetTile(n.Bottom).X},{TileNav.FeetTile(n.Bottom).Y})");
+			return null;
+		}
+	}
+
+	/// <summary>A jump from the ground by the body's own arc; the hold time picks the height.</summary>
+	internal sealed class JumpAction : AgentAction
+	{
+		private readonly int _hold; private readonly string _dirText; private int _dir; private float _y0;
+		public JumpAction(int hold, string direction) { _hold = hold; _dirText = (direction ?? "").Trim().ToLowerInvariant(); }
+		public override string Name => "jump";
+		public override int MaxTicks => 60 * 8;
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_dirText == "left") _dir = -1; else if (_dirText == "right") _dir = 1; else if (_dirText == "" || _dirText == "up" || _dirText == "none") _dir = 0; else return Fail($"direction must be left, right or empty, got '{_dirText}'");
+			if (_hold < 1 || _hold > 15) return Fail("hold_ticks must be 1 to 15 (a player's jump key counts 15 ticks of lift)");
+			var s = b.Npc; var n = s.NPC;
+			if (n.velocity.Y != 0f) return Fail("you are in the air: jump from the ground");
+			int full = Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3);
+			int tiles = Math.Clamp((int)Math.Ceiling(full * _hold / 15f), 1, full);
+			if (!s.AgentJump(tiles)) return Fail("the jump did not start: something overhead is in the way or you are not standing on the ground");
+			_y0 = n.Bottom.Y;
+			return null;
+		}
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			var n = b.Npc.NPC;
+			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; } else { b.Goal = null; b.Still = true; }
+			Progress = "in the air";
+			if (Age > 3 && n.velocity.Y == 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
+			{
+				var f = TileNav.FeetTile(n.Bottom);
+				return Ok($"jumped and landed at ({f.X},{f.Y})");
+			}
+			return null;
+		}
+	}
+
+	/// <summary>Stands still for some ticks.</summary>
+	internal sealed class WaitAction : AgentAction
+	{
+		private readonly int _ticks;
+		public WaitAction(int ticks) { _ticks = ticks; }
+		public override string Name => "wait";
+		public override int MaxTicks => 3600 + 60;
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_ticks < 1 || _ticks > 3600) return Fail("ticks must be 1 to 3600 (60 ticks are one second)");
+			return null;
+		}
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			b.Still = true; b.Goal = null;
+			Progress = $"{_ticks - Age} ticks left";
+			return Age >= _ticks ? Ok($"waited {_ticks} ticks") : null;
+		}
+	}
+}

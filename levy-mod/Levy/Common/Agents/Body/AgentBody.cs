@@ -138,7 +138,16 @@ namespace Levy.Common.Agents.Body
 		public AgentActionResult OpenChest(int chestIndex) => Begin(new OpenChestAction(chestIndex));
 		public AgentActionResult TakeFromChest(int chestIndex, int slot, int count) => Begin(new SeqAction("take", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, slot, count, true)));
 		public AgentActionResult PutInChest(int chestIndex, int bagSlot) => Begin(new SeqAction("put", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, bagSlot, -1, false)));
-		public AgentActionResult UseItem(int bagSlot, Vector2? target = null, int? targetAgentLevyId = null) => Begin(new UseItemAction(bagSlot, target, targetAgentLevyId));
+		public AgentActionResult UseItem(int bagSlot = -1, Vector2? target = null, int? targetAgentLevyId = null)
+		{
+			if (bagSlot < 0)
+			{
+				if (SelectedSlot < 0) return AgentActionResult.Fail("no bag slot given and none selected: give bag_slot (see status for the bag), or select a slot first");
+				bagSlot = SelectedSlot;
+			}
+			if (!target.HasValue && AimPoint.HasValue) target = AimPoint;
+			return Begin(new UseItemAction(bagSlot, target, targetAgentLevyId));
+		}
 		public AgentActionResult Craft(int recipeIndex, int times) => Begin(new CraftAction(recipeIndex, times));
 		public AgentActionResult Buy(int npcIndex, int shopSlot, int count) => Begin(new SeqAction("buy", new WalkToNpcAction(npcIndex), new ShopAction(npcIndex, shopSlot, count, true)));
 		public AgentActionResult Sell(int npcIndex, int bagSlot) => Begin(new SeqAction("sell", new WalkToNpcAction(npcIndex), new ShopAction(npcIndex, bagSlot, -1, false)));

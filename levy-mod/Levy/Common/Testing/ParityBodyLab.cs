@@ -21,7 +21,7 @@ namespace Levy.Common.Testing
 	/// G6 potions: each potion is DRUNK through the body's real UseItem, then the body's dummy is compared, stat by stat, with a fresh vanilla Player given the same buff and run through Player.UpdateBuffs.
 	/// G5 lava and fire, G8 slots (against a real Player), G9 boss HP option, G11 body mana, G14 summoner penalty held item, G15 Calamity systems, and the perf of 10 bodies x 10 buffs.
 	/// </summary>
-	public class ParityBodyLab : ModSystem
+	public partial class ParityBodyLab : ModSystem
 	{
 		private static bool _armed, _done, _perfOff; private static int _calls, _pass, _fail; private static Mod _mod;
 		private const int X0 = 2200, Y0 = 330;
@@ -199,6 +199,7 @@ namespace Levy.Common.Testing
 			SoldierNPC n = Body(rec); var bag = BagOf(a);
 			PinFeet(n.NPC, Feet(X0 + 2));
 
+			if (Environment.GetEnvironmentVariable("LEVY_PARITYBODY_PART") == "move") { G17Move(a, rec, n, cal); G18Kit(cal); return; } // LEVY_PARITYBODY_PART=move: only the movement measurement
 			G16Contact(rec, n, cal, "at the start");
 			G16Others(rec, cal);
 			if (Environment.GetEnvironmentVariable("LEVY_PARITYBODY_PART") == "contact") return; // LEVY_PARITYBODY_PART=contact: only the contact checks (the before/after A/B)
@@ -209,6 +210,8 @@ namespace Levy.Common.Testing
 			G11Mana(a, rec, n, cal);
 			G16Contact(rec, n, cal, "after G11");
 			if (cal) { G14Summon(a, rec, n, bag); G15Calamity(a, rec, n, bag); }
+			G17Move(a, rec, n, cal);
+			G18Kit(cal);
 			Perf(rec);
 		}
 

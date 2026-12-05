@@ -533,7 +533,7 @@ namespace Levy.Content.NPCs
 		}
 
 		/// <summary>Vanilla's own NPC-vs-friendly-NPC contact (NPC.GetHurtByOtherNPCs) would strike the body a second time for the same touch: ContactDamage already takes it by the player's rules. A hostile body is still hurt by the friendly side.</summary>
-		public override bool CanBeHitByNPC(NPC attacker) => Hostile;
+		public override bool CanBeHitByNPC(NPC attacker) => global::Levy.Common.Util.HostileContact.AllowsVanillaStrike(Hostile);
 		public override void ModifyIncomingHit(ref NPC.HitModifiers modifiers)
 		{
 			PinLifeMax(); // the hit lands on the record's maximum, whatever ran since the last pin

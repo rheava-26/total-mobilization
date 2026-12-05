@@ -60,7 +60,7 @@ namespace Levy.Common.Agents.Scripts
 		public const int FightTiles = 14, StuckTicks = 60 * 40;
 		public Agent A; public string Name; public JObject Args; public StopConditions Stop;
 		public uint Started, LastReport, LastProgressTick, FightTicks; public bool StartedDay, Suspended, Finished;
-		public string Status = "running", Note = "";
+		public string Status = "running", Note = "", FinalReason = "";
 		private Vector2 _anchor; private int _bagSig;
 		public int Actions, ActionsFailed;
 
@@ -163,7 +163,7 @@ namespace Levy.Common.Agents.Scripts
 		public void Finish(string status, string why)
 		{
 			if (Finished) return;
-			Finished = true; Status = status;
+			Finished = true; Status = status; FinalReason = why ?? "";
 			var d = Describe(); d["reason"] = why;
 			AgentRegistry.Emit(A, status == "done" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
 		}
@@ -234,7 +234,7 @@ namespace Levy.Common.Agents.Scripts
 			["build_room"] = Build(), ["build"] = Build(),
 		};
 		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,
-			["block"] = It, ["wall"] = It, ["door"] = It, ["chair"] = It, ["table"] = It, ["torch"] = It, ["item"] = It };
+			["block"] = It, ["wall"] = It, ["door"] = It, ["chair"] = It, ["table"] = It, ["torch"] = It, ["item"] = It, ["door_side"] = S };
 		private static readonly Dictionary<string, string> StopTypes = new() { ["items"] = "obj", ["time_s"] = N, ["hp_below_pct"] = N, ["inventory_full"] = B, ["enemy_seen"] = Any, ["boss"] = B, ["night"] = B, ["day"] = B, ["event"] = B, ["stuck"] = B };
 
 		public static void Check(string script, JObject args, JObject stop)

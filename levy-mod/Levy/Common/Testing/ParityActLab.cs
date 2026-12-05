@@ -428,6 +428,11 @@ namespace Levy.Common.Testing
 				for (int x = LX0 - 2; x <= LX1 + 2; x++) for (int y = Y0 - 3; y < Y0 + 4; y++) WorldGen.SquareTileFrame(x, y, true);
 				var nA = Main.npc[recA.BodyIndex]; var sA = (SoldierNPC)nA.ModNPC;
 				void Place(int tx) { nA.Bottom = new Vector2(tx * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; nA.life = nA.lifeMax; Step(3); }
+				// the tactics section above left this body on Search & Destroy: with no enemy it falls in behind the commander, and a body 150 tiles from him is brought to him (CatchUpTeleport) the moment its cooldown allows.
+				// That is what made this section flake (the body ended at X:2167 beside the commander and the route was planned from there). A body that is being measured holds the spot it is put on.
+				Place(X0 + 134); sA.ReceiveOrder(SoldierOrder.Hold); Step(200);
+				Note($"lava section: the body holds where it is put under a Hold order (200 idle ticks: {a.FeetTile})");
+				Check("lava section: the body stays on the spot the lab put it on (Hold order), so the route is planned from there", Math.Abs(a.FeetTile.X - (X0 + 134)) <= 2);
 				Place(X0 + 134);
 				var no = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 40);
 				Note("go_to across 12 tiles of lava, no protection: " + R(no) + $" | body at {a.FeetTile}");

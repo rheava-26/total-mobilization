@@ -154,7 +154,7 @@ namespace Levy.Common.Util
 		}
 	}
 
-	/// <summary>Offense: every hit the army's projectiles land on an enemy is scaled by the commander's banner for that enemy (see <see cref="BannerBuffs"/>); melee swings and summoned blows apply the same number where they strike. Defense: vanilla's own enemy-vs-friendly-NPC contact (NPC.BeHurtByOtherNPC) is scaled by the banner of the attacker; SoldierNPC's own contact and projectile paths apply it themselves.</summary>
+	/// <summary>Offense: every hit the army's projectiles land on an enemy is scaled by the commander's banner for that enemy (see <see cref="BannerBuffs"/>); melee swings and summoned blows apply the same number where they strike. Defense: the touch an enemy lands on a soldier, summoned unit or conjured creature is the army's own player-rule contact (HostileContact), which scales it by the banner of the attacker where it strikes; vanilla's second enemy-vs-friendly-NPC strike (NPC.BeHurtByOtherNPC) is turned away for those bodies (CanBeHitByNPC), so the touch lands once. SoldierNPC's own projectile paths apply the banner themselves.</summary>
 	public class BannerGlobalNPC : GlobalNPC
 	{
 		public override void ModifyHitByProjectile(NPC npc, Projectile projectile, ref NPC.HitModifiers modifiers)
@@ -167,7 +167,7 @@ namespace Levy.Common.Util
 			if (m != 1f) modifiers.TargetDamageMultiplier *= m;
 		}
 
-		/// <summary>Vanilla's enemy-vs-friendly-NPC contact (NPC.BeHurtByOtherNPC) reaches here for a soldier or summoned unit: the commander's banner for the attacker cuts it.</summary>
+		/// <summary>A strike another NPC (or a mod) lands on a soldier, summoned unit or conjured creature through NPC.StrikeNPC / BeHurtByOtherNPC still reaches here (a mutinous soldier that is hostile to the army keeps vanilla's strike): the commander's banner for the attacker cuts it. The ordinary touch of an enemy takes the army's own contact path, which applies the same banner.</summary>
 		public override void ModifyHitNPC(NPC npc, NPC target, ref NPC.HitModifiers modifiers)
 		{
 			if (npc.friendly) return;

@@ -453,20 +453,25 @@ namespace Levy.Content.NPCs
 			}
 		}
 
+		/// <summary>Harness telemetry: contact strikes conjured creatures have taken by the player's rules (the contact probe counts them against the damage it saw).</summary>
+		internal static long ContactStrikes;
+		/// <summary>Vanilla's own NPC-vs-friendly-NPC strike (NPC.GetHurtByOtherNPCs) would hit the creature again for the touch ContactDamage already took: refused (see HostileContact.AllowsVanillaStrike).</summary>
+		public override bool CanBeHitByNPC(NPC npc, NPC attacker) => !Active || global::Levy.Common.Util.HostileContact.AllowsVanillaStrike(false);
+
 		/// <summary>An overlapping hostile hurts the creature (vanilla applies no NPC-vs-NPC contact for it). One hit per immune window.</summary>
 		private void ContactDamage()
 		{
 			Rectangle mine = _npc.Hitbox;
-			float cx = _npc.Center.X, cy = _npc.Center.Y;
-			float halfW = _npc.width * 0.5f + LevyConstants.ContactBroadPhasePx, halfH = _npc.height * 0.5f + LevyConstants.ContactBroadPhasePx;
+			float cx = _npc.Center.X;
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC a = Main.npc[i];
 				if (!a.active || a.friendly || a.damage <= 0 || i == _npc.whoAmI) continue;
-				if (Math.Abs(a.Center.X - cx) > a.width * 0.5f + halfW || Math.Abs(a.Center.Y - cy) > a.height * 0.5f + halfH) continue;
+				if (!global::Levy.Common.Util.HostileContact.InBroadPhase(a, mine)) continue;
 				if (!global::Levy.Common.Util.HostileContact.Hits(a, i, mine, global::Levy.Common.Util.HostileContact.Stand, _npc, out _, out float mult)) continue; // the player's own hit rules (SoldierNPC.Damage.cs); one window for every immunity slot
 				int dir = a.Center.X < cx ? 1 : -1;
 				int raw = Math.Max(1, (int)Math.Round(Main.DamageVar(a.damage * mult) * BannerBuffs.Defense(CommanderIndex, a)));
+				ContactStrikes++;
 				_npc.SimpleStrikeNPC(raw, dir, false, 0f, null, false, 0f, true);
 				_immuneTime = LevyConstants.ImmuneTicksOnHit;
 				if (_npc.active && _npc.life > 0) _npc.netUpdate = true;

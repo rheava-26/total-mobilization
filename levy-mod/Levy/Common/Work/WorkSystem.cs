@@ -46,6 +46,8 @@ namespace Levy.Common.Work
 			public uint BridgeBanUntil, TunnelBanUntil;
 			public string HaulTo = "";
 			public int ReachFailsInRow;
+			public string Why = "";
+			public readonly Dictionary<int, int> CollectTries = new();
 		}
 
 		internal static readonly Dictionary<int, Worker> Workers = new();
@@ -291,7 +293,7 @@ namespace Levy.Common.Work
 				switch (w.Doing)
 				{
 					case Kind.Mine:
-						if (!res.Ok) { s.Ban(w.Target.X, w.Target.Y, 1800); _reserved.Remove(Key(c, s.Index(w.Target.X, w.Target.Y))); w.Fails++; } else { w.Mined++; w.Fails = 0; }
+						if (!res.Ok) { s.Ban(w.Target.X, w.Target.Y, 1800); _reserved.Remove(Key(c, s.Index(w.Target.X, w.Target.Y))); w.Fails++; } else { w.Mined++; w.Fails = 0; w.CollectTries.Clear(); }
 						break;
 					case Kind.Explore: s.Visit(w.Target.X, w.Target.Y); if (!res.Ok) s.Ban(w.Target.X, w.Target.Y, 2400); break;
 					case Kind.Tunnel: w.Map = null; if (!res.Ok) { w.TunnelBanUntil = now + 900; if (w.TargetIndex >= 0) s.Ban(w.Target.X, w.Target.Y, 1800); } else w.Done = false; break;
@@ -415,17 +417,17 @@ namespace Levy.Common.Work
 				cand.Add((d, idx));
 			}
 			if (stale != null) foreach (int i in stale) s.Targets.Remove(i);
-			if (cand.Count == 0) return false;
+			if (cand.Count == 0) { w.Why = "targets " + s.Targets.Count + " but none free"; return false; }
 			cand.Sort((a, b) => a.d.CompareTo(b.d));
-			int tried = 0;
+			int tried = 0, noBreak = 0, noCost = 0, noStand = 0;
 			foreach (var (d, idx) in cand)
 			{
 				if (tried++ >= 24) break;
 				Point t = s.FromIndex(idx);
-				if (!WorkMap.CanBreak(t.X, t.Y, pick, dummy)) { s.Ban(t.X, t.Y, 3600); continue; }
-				if (WorkMap.Cost(t.X, t.Y, pick, dummy) == int.MaxValue) { s.Ban(t.X, t.Y, 1200); continue; }
+				if (!WorkMap.CanBreak(t.X, t.Y, pick, dummy)) { noBreak++; s.Ban(t.X, t.Y, 3600); continue; }
+				if (WorkMap.Cost(t.X, t.Y, pick, dummy) == int.MaxValue) { noCost++; s.Ban(t.X, t.Y, 1200); continue; }
 				if (c.Take == ClaimTake.Everything && t.Y == feet.Y + 1 && Math.Abs(t.X - feet.X) <= 1) continue; // not the floor under the feet
-				if (!FindStand(map, t, ctl.Bag[AgentWorld.BestTool(ctl.Bag, AgentWorld.ToolKind.Pick)].tileBoost, feet, out Point stand)) continue;
+				if (!FindStand(map, t, ctl.Bag[AgentWorld.BestTool(ctl.Bag, AgentWorld.ToolKind.Pick)].tileBoost, feet, out Point stand)) { noStand++; continue; }
 				_reserved[Key(c, idx)] = w.Id;
 				w.Doing = Kind.Mine; w.Target = t; w.TargetIndex = idx;
 				w.Status = LevyUtil.T("Work.St.Mining", WorkChat.TileName(t.X, t.Y));
@@ -436,6 +438,7 @@ namespace Levy.Common.Work
 				if (r != null && !r.Ok) { s.Ban(t.X, t.Y, 1200); _reserved.Remove(Key(c, idx)); w.Doing = Kind.None; w.NextThink = now + 5; }
 				return true;
 			}
+			w.Why = $"cand {cand.Count} noBreak {noBreak} noCost {noCost} noStand {noStand} firstTarget ({s.FromIndex(cand[0].idx).X - c.X0},{s.FromIndex(cand[0].idx).Y - c.Y0}) feet ({feet.X - c.X0},{feet.Y - c.Y0})";
 			return false;
 		}
 
@@ -462,6 +465,7 @@ namespace Levy.Common.Work
 			{
 				var it = Main.item[i];
 				if (!it.active || it.IsAir || it.noGrabDelay > 0 || AgentBodySystem.AgentThrown.Contains(i)) continue;
+				if (w.CollectTries.TryGetValue(i, out int tries) && tries >= 4) continue;
 				if (it.type == ItemID.Heart || it.type == ItemID.Star || ItemID.Sets.IsAPickup[it.type]) continue;
 				float d = Vector2.Distance(it.Center, me);
 				if (d < AgentBodySystem.GrabRange - 8f || d > 20 * 16f) continue;
@@ -472,6 +476,7 @@ namespace Levy.Common.Work
 			if (bi < 0) return false;
 			var item = Main.item[bi];
 			if (!TileNav.NearestStandable((int)(item.Center.X / 16f), (int)(item.Center.Y / 16f), 3, out Point st)) return false;
+			w.CollectTries[bi] = (w.CollectTries.TryGetValue(bi, out int tr) ? tr : 0) + 1;
 			w.Doing = Kind.Collect; w.Status = LevyUtil.T("Work.St.Collect");
 			var r = ctl.GoTo(st);
 			if (r != null && !r.Ok) { w.Doing = Kind.None; return false; }

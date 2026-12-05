@@ -141,6 +141,27 @@ namespace Levy.Common.Testing
 			return ClaimSystem.Create(p, x0, y0, x1, y1);
 		}
 
+		private static void Dump(string tag, SoldierRecord rec, Claim c)
+		{
+			try
+			{
+				var n = Body(rec); var w = WorkSystem.Workers.GetValueOrDefault(rec.Id); var ctl = AgentBodySystem.Controller(rec.Id);
+				var items = new List<string>(); for (int i = 0; i < Main.maxItems; i++) { var it = Main.item[i]; if (it.active && !it.IsAir) { int tx = (int)(it.Center.X / 16), ty = (int)(it.Center.Y / 16); if (tx >= c.X0 - 8 && tx <= c.X1 + 8 && ty >= c.Y0 - 8 && ty <= c.Y1 + 8) items.Add(it.Name + "@" + (tx - c.X0) + "," + (ty - c.Y0)); } }
+				Note($"DUMP {tag}: pos=({(n != null ? (int)(n.NPC.Bottom.X / 16) - c.X0 : -1)},{(n != null ? (int)(n.NPC.Bottom.Y / 16) - c.Y0 : -1)}) hp={rec.CurrentHp}/{rec.MaxHp} doing={w?.Doing} target=({(w != null ? w.Target.X - c.X0 : 0)},{(w != null ? w.Target.Y - c.Y0 : 0)}) fails={w?.Fails} haulFails={w?.HaulFails} done={w?.Done} full={w?.Full} retreat={w?.Retreating} seen={c.Sight?.SeenCount} targets={c.Sight?.Targets.Count} banned={c.Sight?.Banned.Count} last='{ctl?.LastResult}' busy={ctl?.IsBusy} why='{w?.Why}' status='{WorkSystem.StatusOf(rec)}' items=[{string.Join(" ", items.Take(12))}] decisions={WorkSystem.Decisions} floods={WorkSystem.Floods}");
+			}
+			catch (Exception e) { Note("DUMP failed " + e.Message); }
+		}
+		private static string FirstDiff(int x0, int y0, int x1, int y1, Func<int, int, bool> skip, Dictionary<long, int> before)
+		{
+			for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) { if (skip(x, y)) continue; var t = Main.tile[x, y]; int v = t.HasTile ? t.TileType + 1 : 0; if (before.TryGetValue(((long)x << 32) | (uint)y, out int b) && b != v) return $"({x - x0},{y - y0}) {b - 1}->{v - 1}"; }
+			return "none";
+		}
+		private static Dictionary<long, int> Snap(int x0, int y0, int x1, int y1, Func<int, int, bool> skip)
+		{
+			var d = new Dictionary<long, int>(); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) { if (skip(x, y)) continue; var t = Main.tile[x, y]; d[((long)x << 32) | (uint)y] = t.HasTile ? t.TileType + 1 : 0; }
+			return d;
+		}
+
 		private static bool Until(Func<bool> cond, int max, out int ticks)
 		{
 			ticks = 0; while (ticks < max && !cond()) { Step(10); ticks += 10; }
@@ -219,6 +240,7 @@ namespace Levy.Common.Testing
 				Check("the worker took the pickaxe from the Armory", tookPick);
 				Check("the worker mined the ore across the cave", ore0 - ore1 >= ore0 - 2 && ore0 - ore1 > 0);
 				Check("it explored by walking: walked far more than it dug", walked >= 60 && dug <= 14 && dug * 4 < straight);
+				if (ore1 > 0) Dump("cave", rec, c);
 				int copper = rec.Agent?.Count(ItemID.CopperOre) ?? 0; int onGround = 0;
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && Main.item[i].type == ItemID.CopperOre) onGround += Main.item[i].stack;
 				Note($"cave drops: copper ore in the worker's bag={copper} lying about={onGround} tiles mined={ore0 - ore1}");
@@ -266,6 +288,7 @@ namespace Levy.Common.Testing
 				bool got = Until(() => CountType(ax, y0 - 12, ax + 60, y0 + 6, TileID.Copper) <= ore0 - 3, 6000, out int tk);
 				int ore2 = CountType(ax, y0 - 12, ax + 60, y0 + 6, TileID.Copper);
 				Note($"spelunker: ore {ore1}->{ore2} after {tk} ticks, dug={rock1 - CountTiles(ax + 1, y0 - 10, ax + 45, y0 + 4, t => t.HasTile)} tunnelPlanDug={WorkSystem.Workers.GetValueOrDefault(rec.Id)?.DugTiles}");
+				if (ore2 >= ore1) Dump("spelunker", rec, c);
 				Check("a Spelunker buff reveals the vein and the worker tunnels to it", ore2 < ore1 && (rec.Agent?.Count(ItemID.CopperOre) ?? 0) + CountGround(ItemID.CopperOre) >= ore1 - ore2 - 1);
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
 			}
@@ -295,6 +318,7 @@ namespace Levy.Common.Testing
 				Note($"gems: amethyst tiles left={CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Amethyst)} bag amethyst={am} hellstone left={CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Hellstone)}");
 				Check("Take = Ores and gems mines the gems and gets the gems", am + CountGround(ItemID.Amethyst) == 2 && am >= 1);
 				Check("still no hellstone with a copper pickaxe", CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Hellstone) == 2);
+				Dump("drops", rec, c);
 				string st = WorkSystem.StatusOf(rec); Note("status in the levy panel: " + st);
 				Check("the order shows a status for the levy panel", !string.IsNullOrEmpty(st));
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
@@ -316,7 +340,7 @@ namespace Levy.Common.Testing
 				var c = NewClaim(ax + 1, y0 - 8, ax + 36, y0 + 4); if (c == null || s.Armory == null || ci < 0) { Check("haul scene built (claim, armory, chest)", false); return; }
 				c.Workers = 1; c.Haul = ClaimHaul.Chest; c.ChestX = Main.chest[ci].x; c.ChestY = Main.chest[ci].y; WorkSystem.Assign(rec, c, Main.player[0]);
 				Check("the chest link is valid", ClaimSystem.ValidChest(c));
-				long outside0 = Hash(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y));
+				long outside0 = Hash(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y)); var snap0 = Snap(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y));
 				int ore0 = CountType(ax + 2, y0 - 8, ax + 36, y0 + 4, TileID.Copper);
 				Check("the wood and platform blocks beside the claim exist", CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.WoodBlock) == 2);
 				var lines = new List<string>(); WorkChat.Spy = l => lines.Add(l);
@@ -330,6 +354,8 @@ namespace Levy.Common.Testing
 				Check("no duplication or loss: chest + bag + ground equals the tiles mined", inChest + inBag + grd == mined && mined > 0);
 				Check("a haul report line was said", lines.Any(l => l.Contains("hauled") || l.Contains("Hale")));
 				long outside1 = Hash(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y));
+				if (outside0 != outside1) Note("outside-claim first change: " + FirstDiff(ax - 3, y0 - 14, ax + 73, y0 + 8, (x, y) => c.Contains(x, y), snap0));
+				Dump("haul", rec, c);
 				Check("nothing outside the claim was broken (every tile outside it unchanged)", outside0 == outside1);
 				Check("the ore and blocks just outside the claim are still there", CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.WoodBlock) == 2 && Main.tile[ax + 41, y0].HasTile && Main.tile[ax + 42, y0].HasTile);
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
@@ -358,6 +384,50 @@ namespace Levy.Common.Testing
 				int plat2 = CountType(ax, y0 - 12, ax + 70, y0 + 32, TileID.Platforms), ore2 = CountType(ax, y0 - 12, ax + 70, y0 + 32, TileID.Copper);
 				Note($"gap, building on: platforms {plat1}->{plat2} ore {ore1}->{ore2} ticks={tk} status='{WorkSystem.StatusOf(rec)}'");
 				Check("building on: the worker lays platforms across the gap and reaches the ore", plat2 > plat1 && ore2 < ore1);
+				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
+			}
+			Cleanup();
+
+			// ---- 6b. lighting reveals ore: a dark cave far from any light, then a torch
+			{
+				int ax = 1440; Fill(ax, y0 - 12, ax + 70, y0 + 6, TileID.Stone); Carve(ax + 2, y0 - 6, ax + 16, y0 - 1); Torch(ax + 14, y0 - 1);
+				Carve(ax + 17, y0 - 4, ax + 46, y0 - 1); Carve(ax + 47, y0 - 6, ax + 62, y0 - 1);
+				for (int y = y0 - 5; y <= y0 - 2; y++) Set(ax + 63, y, TileID.Copper);
+				Finish(ax, y0 - 12, ax + 70, y0 + 6);
+				var s = Station(ax); var rec = MakeWorker(s, "Isla"); _cmdAt = new Vector2((ax + 4) * 16, (y0 - 3) * 16); Step(10);
+				var c = NewClaim(ax + 1, y0 - 10, ax + 66, y0 + 4); if (c == null || s.Armory == null) { Check("lighting scene built", false); return; }
+				c.Workers = 1; c.Haul = ClaimHaul.Keep; WorkSystem.Assign(rec, c, Main.player[0]);
+				Step(2400);
+				int ore0 = CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.Copper); var n = Body(rec);
+				bool seen = false; for (int y = y0 - 5; y <= y0 - 2; y++) seen |= c.Sight != null && c.Sight.Seen(ax + 63, y);
+				float wx = n != null ? n.NPC.Bottom.X / 16f - ax : -1;
+				Note($"dark cave, no light: ore {ore0}/4 left, oreSeen={seen}, workerX={wx:0} (cave starts at 47)");
+				Check("ore in an open but dark cave is not seen and not mined", ore0 == 4 && !seen);
+				Torch(ax + 56, y0 - 1); WorldGen.SquareTileFrame(ax + 56, y0 - 1, true);
+				bool got = Until(() => CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.Copper) == 0, 7200, out int tk);
+				Note($"torch placed in the cave: ore left={CountType(ax, y0 - 12, ax + 70, y0 + 6, TileID.Copper)} after {tk} ticks, bag copper ore={(rec.Agent?.Count(ItemID.CopperOre) ?? 0)}");
+				Check("a torch lights the ore, the worker sees it and mines it", got && (rec.Agent?.Count(ItemID.CopperOre) ?? 0) + CountGround(ItemID.CopperOre) >= 3);
+				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
+			}
+			Cleanup();
+
+			// ---- 6c. haul to the commander
+			{
+				int ax = 1580; Fill(ax, y0 - 12, ax + 50, y0 + 6, TileID.Stone); Carve(ax + 2, y0 - 6, ax + 34, y0 - 1);
+				foreach (int x in new[] { ax + 11, ax + 23, ax + 31 }) Torch(x, y0 - 1);
+				for (int y = y0 - 6; y <= y0 - 1; y++) Set(ax + 35, y, TileID.Copper);
+				Finish(ax, y0 - 12, ax + 50, y0 + 6);
+				var s = Station(ax); var rec = MakeWorker(s, "Rue"); _cmdAt = new Vector2((ax + 4) * 16, (y0 - 3) * 16); Step(10);
+				var c = NewClaim(ax + 1, y0 - 8, ax + 45, y0 + 4); if (c == null || s.Armory == null) { Check("commander haul scene built", false); return; }
+				c.Workers = 1; c.Haul = ClaimHaul.Commander; WorkSystem.Assign(rec, c, Main.player[0]);
+				var p0 = Main.player[0]; int pl0 = 0; foreach (var it in p0.inventory) if (it != null && it.type == ItemID.CopperOre) pl0 += it.stack;
+				Until(() => CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Copper) == 0 && (rec.Agent?.Count(ItemID.CopperOre) ?? 0) == 0, 9000, out int tk);
+				Step(300);
+				int pl1 = 0; foreach (var it in p0.inventory) if (it != null && it.type == ItemID.CopperOre) pl1 += it.stack;
+				int bag = rec.Agent?.Count(ItemID.CopperOre) ?? 0, grd = CountGround(ItemID.CopperOre);
+				float dist = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && Main.item[i].type == ItemID.CopperOre) dist = Math.Max(dist, Vector2.Distance(Main.item[i].Center, p0.Center) / 16f);
+				Note($"haul to commander: tiles mined={6 - CountType(ax, y0 - 12, ax + 50, y0 + 6, TileID.Copper)} commander picked up={pl1 - pl0} on ground={grd} (farthest {dist:0} tiles from the commander) worker bag={bag} ticks={tk}");
+				Check("haul to the commander: the ore reaches the commander and nothing is duplicated or lost", (pl1 - pl0) + grd + bag == 6 && bag == 0 && (pl1 - pl0) + grd == 6 && dist <= 6);
 				WorkSystem.ReleaseToArmy(rec, SoldierOrder.Follow);
 			}
 			Cleanup();

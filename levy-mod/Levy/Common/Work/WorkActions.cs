@@ -25,7 +25,7 @@ namespace Levy.Common.Work
 
 		public override AgentActionResult Start(AgentBody b)
 		{
-			if (_p.Steps.Count == 0) return Ok("nothing to dig");
+			if (_p.Steps.Count == 0) return AgentActionResult.Fail("nothing to dig");
 			var st = _p.Start;
 			if (!Walker.At(b.Npc, st, 1, 1)) _walk = new Walker(st, 1, 1);
 			return null;

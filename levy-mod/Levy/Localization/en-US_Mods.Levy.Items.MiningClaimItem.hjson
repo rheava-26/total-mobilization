@@ -2,7 +2,7 @@ DisplayName: Mining Claim
 Tooltip:
 	'''
 	Left click two corners to mark a claim
-	Right click a claim for its rules, or right click a levy to send it to work
+	Right click a claim for its rules, or right click a levy to send them to work
 	Workers dig ores they have seen, explore open ground first and tunnel only when nothing open is left
 	Workers use the best pickaxe in the Armory
 	'''

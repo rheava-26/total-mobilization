@@ -3,7 +3,7 @@ CopperOrTin: Copper or Tin Bar
 TooSmall: A claim must be at least {0} tiles on each side.
 TooMany: The world already has the most claims it can hold.
 Made: "{0} marked, {1} by {2} tiles."
-Full: "{0} already has its {1} workers."
+Full: "{0} already has {1} workers."
 NoneFree: No free levy is in earshot.
 Assigned: Off to work {0}.
 NeedPick: Needs a pickaxe in the armory.
@@ -21,22 +21,26 @@ SendHint: Sends your nearest free levies, up to the worker count.
 Squad: Send squad
 SquadHint: Sends every levy your orders reach, up to the worker count.
 Delete: Delete claim
-DeleteHint: Removes the claim. Its workers go back to the army.
+DeleteHint: Removes the claim. The workers go back to the army.
 Info: "{0} by {1} tiles. Workers now: {2}."
+
 Take: {
 	Ores: Takes ores only
 	OresGems: Takes ores and gems
 	Everything: Takes everything
 }
+
 TakeHint: Click to change what workers dig out.
 BuildOn: Building allowed
 BuildOff: Building not allowed
 BuildHint: Workers may lay platforms and torches and bridge gaps with blocks they carry.
+
 Haul: {
 	Commander: Hauls back to you
 	Chest: Hauls to a chest
 	Keep: Keeps what they dig
 }
+
 HaulHint: Click to change where a full bag goes.
 ChestSet: Chest linked. Click to pick another.
 ChestPick: Click, then left-click a chest.
@@ -44,6 +48,7 @@ ChestHint: The chest workers haul to.
 Workers: Workers: {0}
 Status: Working {0}: {1}
 StatusPlain: Working {0}
+
 St: {
 	Down: down
 	Retreat: pulling back to recover
@@ -63,6 +68,7 @@ St: {
 	HaulChest: hauling to the chest
 	HaulYou: hauling to you
 }
+
 Order: Work claim
 OrderHint: Your nearest free levies in earshot work the nearest claim.
 OrderHintRadio: Your nearest free levies, anywhere, work the nearest claim.

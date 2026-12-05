@@ -11,6 +11,7 @@ using Terraria.ModLoader;
 using Levy.Common.Agents;
 using Levy.Common.Movement;
 using Levy.Common.Agents.Body;
+using Levy.Common.Agents.Parity;
 using Levy.Common.Soldiers;
 using Levy.Common.Systems;
 using Levy.Content.NPCs;
@@ -79,6 +80,7 @@ namespace Levy.Common.Testing
 			if (b.IsBusy) { string a = b.CurrentAction; b.Cancel(); return AgentActionResult.Fail("lab wait ran out after " + t + " ticks in " + a); }
 			return b.LastResult ?? AgentActionResult.Fail("no result");
 		}
+		private static void DelBuffA(NPC n, int type) { for (int i = 0; i < NPC.maxBuffs; i++) if (n.buffType[i] == type) n.DelBuff(i--); }
 		private static void SetTile(int x, int y, int type) { var t = Main.tile[x, y]; t.ClearEverything(); t.HasTile = true; t.TileType = (ushort)type; t.BlockType = BlockType.Solid; WorldGen.SquareTileFrame(x, y, true); }
 		private static Item Make(int type, int stack = 1) { var it = new Item(); it.SetDefaults(type); it.stack = Math.Min(stack, it.maxStack); return it; }
 		private static object Inv(System.Reflection.MethodInfo m, SoldierNPC sn, object[] a) => m.Invoke(m.IsStatic ? null : sn, a);
@@ -208,6 +210,7 @@ namespace Levy.Common.Testing
 				var go = Wait(a, par.UsePylon(new Point(dst.PositionInTiles.X, dst.PositionInTiles.Y)), 60 * 90);
 				Note($"use_pylon: {R(go)} | body at {a.FeetTile}");
 				Check("it walks to the pylon and teleports to the other one by vanilla's rules", go.Ok && Math.Abs(a.FeetTile.X - (X0 + 170)) < 8);
+				Check("the pylon teleport ran headless without vanilla's local-player block (ParityTeleport; the server log stays clean)", global::Levy.Common.Agents.Parity.ParityTeleport.Guarded >= 1);
 				// danger blocks it
 				var boss = Main.npc[Main.maxNPCs - 10]; boss.SetDefaults(NPCID.KingSlime); boss.active = true; boss.timeLeft = 1000000; boss.position = new Vector2((X0 + 100) * 16, (Y0 - 40) * 16); _pinned.Add(boss);
 				var back = Wait(a, par.UsePylon(new Point(X0 + 131, Y0 - 3)), 60 * 90);
@@ -393,7 +396,147 @@ namespace Levy.Common.Testing
 					Main.npc[gi].active = false;
 				}
 			}
-			Infer("RideTrack (minecarts) is not built in this pass");
+			// ---- potion rules (set_tactics "potions"): the body drinks from its own bag by the real item use ----
+			{
+				var ag = global::Levy.Common.Agents.Link.AgentRegistry.Add("pt1", recA.Name, recA.Id, null);
+				var pr = global::Levy.Common.Agents.Scripts.PotionRules.Parse("healing below 40%; mana below 25%; keep ironskin up during fights");
+				Check("potion rules: a text list parses into heal, mana and keep rules", pr.Count == 3 && pr[0].K == global::Levy.Common.Agents.Scripts.PotionRules.Kind.Heal && pr[0].Below == 40 && pr[2].Key == "ironskin" && pr[2].During == "fight");
+				var pj = global::Levy.Common.Agents.Scripts.PotionRules.Parse("[{\"drink\":\"healing\",\"below\":55},{\"keep\":\"regeneration\",\"during\":\"boss\"}]");
+				Check("potion rules: a JSON list parses too", pj.Count == 2 && pj[0].Below == 55 && pj[1].Key == "regeneration" && pj[1].During == "boss");
+				global::Levy.Common.Agents.Scripts.PotionRules.Parse("drink whatever"); Check("potion rules: nonsense is named, not guessed", global::Levy.Common.Agents.Scripts.PotionRules.LastError != null);
+				for (int i = 0; i < 58; i++) if (i < 50) bag[i] = new Item();
+				bag[20] = Make(ItemID.LesserHealingPotion, 3); bag[21] = Make(ItemID.IronskinPotion, 2);
+				var npcA = Main.npc[recA.BodyIndex]; var snA = (SoldierNPC)npcA.ModNPC; snA.PotionSickness = 0; npcA.life = npcA.lifeMax * 3 / 10; int lifeBefore = npcA.life;
+				ag.Tactics["potions"] = "healing below 50%; keep ironskin up always";
+				void Tick15() { while (Main.GameUpdateCount % 15 != 0) Step(1); global::Levy.Common.Agents.Scripts.TacticsRunner.Tick(ag); }
+				Tick15(); while (a.IsBusy) Step(1);
+				Note($"potion rule heal: life {lifeBefore} -> {npcA.life}/{npcA.lifeMax}, potions left {Count(bag, ItemID.LesserHealingPotion)}, sickness {snA.PotionSickness}; last {R(a.LastResult)}");
+				Check("potion rules: below the percent the body drinks its healing potion (real use)", Count(bag, ItemID.LesserHealingPotion) == 2 && npcA.life > lifeBefore && snA.PotionSickness > 0);
+				npcA.life = npcA.lifeMax * 3 / 10; int left = Count(bag, ItemID.LesserHealingPotion);
+				Step(1); Tick15(); while (a.IsBusy) Step(1);
+				Check("potion rules: Potion Sickness holds the second healing potion back", Count(bag, ItemID.LesserHealingPotion) == left);
+				Tick15(); while (a.IsBusy) Step(1); Step(2);
+				Check("potion rules: 'keep ironskin up' drinks Ironskin when the buff is missing", Count(bag, ItemID.IronskinPotion) == 1 && global::Levy.Common.Agents.Scripts.PotionRules.BuffLeft(npcA, BuffID.Ironskin) > 300);
+				Tick15(); while (a.IsBusy) Step(1);
+				Check("potion rules: and does not drink it again while the buff lasts", Count(bag, ItemID.IronskinPotion) == 1);
+				ag.Tactics.Remove("potions"); npcA.life = npcA.lifeMax;
+			}
+			// ---- lava route planner: lava is open ground to a lava-proof body, a wall to any other ----
+			{
+				int LX0 = X0 + 138, LX1 = X0 + 149;
+				for (int x = LX0; x <= LX1; x++) for (int y = Y0; y < Y0 + 2; y++) { var t = Main.tile[x, y]; t.ClearEverything(); t.LiquidAmount = 255; t.LiquidType = LiquidID.Lava; }
+				for (int x = LX0 - 2; x <= LX1 + 2; x++) for (int y = Y0 - 3; y < Y0 + 4; y++) WorldGen.SquareTileFrame(x, y, true);
+				var nA = Main.npc[recA.BodyIndex]; var sA = (SoldierNPC)nA.ModNPC;
+				void Place(int tx) { nA.Bottom = new Vector2(tx * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; nA.life = nA.lifeMax; Step(3); }
+				Place(X0 + 134);
+				var no = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 40);
+				Note("go_to across 12 tiles of lava, no protection: " + R(no) + $" | body at {a.FeetTile}");
+				Check("lava route: without lava protection the planner refuses to cross and says lava", !no.Ok && no.Reason.IndexOf("lava", StringComparison.OrdinalIgnoreCase) >= 0 && a.FeetTile.X < LX0);
+				Place(X0 + 134); long lt0 = BodyParity.LavaTicks;
+				nA.AddBuff(BuffID.ObsidianSkin, 60 * 120); Step(65);
+				Note($"Obsidian Skin: LavaAllow={sA.Par?.LavaAllow} immune={sA.Par?.LavaImmune}");
+				var yes = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 60);
+				Note("go_to across 12 tiles of lava, Obsidian Skin: " + R(yes) + $" | body at {a.FeetTile}, life {nA.life}/{nA.lifeMax}, lava ticks +{BodyParity.LavaTicks - lt0}");
+				Check("lava route: with Obsidian Skin the planner takes the body across the lava", yes.Ok && a.FeetTile.X >= X0 + 152);
+				Check("lava route: the crossing was through lava and the body took no lava damage", BodyParity.LavaTicks - lt0 > 20 && nA.life >= nA.lifeMax * 9 / 10);
+				Check("lava route: a normal levy (agent mode off for it) has no lava allowance", (Main.npc[recA.BodyIndex].ModNPC is SoldierNPC) && TileNav.LavaAllow == 0);
+				DelBuffA(nA, BuffID.ObsidianSkin);
+				for (int x = LX0; x <= LX1; x++) for (int y = Y0; y < Y0 + 2; y++) { var t = Main.tile[x, y]; t.LiquidAmount = 0; }
+			}
+			// ---- minecarts: lay track, mount, ride by vanilla's track physics ----
+			{
+				var nA = Main.npc[recA.BodyIndex];
+				void Put(int tx) { nA.Bottom = new Vector2(tx * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; nA.life = nA.lifeMax; Step(3); }
+				for (int i = 0; i < 50; i++) bag[i] = new Item();
+				for (int x = X0 - 28; x <= X0 + 34; x++) for (int y = Y0 - 8; y < Y0; y++) Main.tile[x, y].ClearTile(); // earlier sections left furniture on the strip
+				Put(X0 - 24);
+				var noItems = a.PlaceTrack(new Point(X0 - 25, Y0 - 1), new Point(X0 + 20, Y0 - 1));
+				Check("minecart: laying track without the pieces refuses and counts them", !noItems.Ok && noItems.Reason.Contains("Minecart Track"));
+				bag[30] = Make(ItemID.MinecartTrack, 999);
+				var lay = Wait(a, a.PlaceTrack(new Point(X0 - 25, Y0 - 1), new Point(X0 + 20, Y0 - 1)), 60 * 120);
+				int pieces = 0; for (int x = X0 - 25; x <= X0 + 20; x++) if (Main.tile[x, Y0 - 1].HasTile && Main.tile[x, Y0 - 1].TileType == TileID.MinecartTrack) pieces++;
+				Note($"place_track flat 46 tiles: {R(lay)}; {pieces} track pieces in the world");
+				Check("minecart: place_track lays the run piece by piece (46 tiles)", lay.Ok && pieces == 46);
+				var up = Wait(a, a.PlaceTrack(new Point(X0 + 21, Y0 - 2), new Point(X0 + 30, Y0 - 5)), 60 * 90);
+				int ramp = 0; for (int x = X0 + 21; x <= X0 + 30; x++) for (int y = Y0 - 5; y <= Y0 - 2; y++) if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.MinecartTrack) ramp++;
+				Note($"place_track ramp up 3 rows: {R(up)}; {ramp} pieces");
+				Check("minecart: a ramp is laid one tile up per tile, then flat", up.Ok && ramp == 10);
+				Put(X0 - 22); int bx0 = (int)(nA.Center.X / 16);
+				long rides0 = RideAction.Rides, mounted0 = RideAction.Mounted;
+				var far = Wait(a, a.RideTrack(new Point(X0 + 15, Y0 - 1)), 60 * 60);
+				Note($"ride_track flat to x0+15: {R(far)} | body at {a.FeetTile} (x0={X0}) mounted {RideAction.Mounted - mounted0}");
+				Check("minecart: it mounts a cart and rides the flat track to the destination", far.Ok && RideAction.Mounted > mounted0 && Math.Abs(a.FeetTile.X - (X0 + 15)) <= 2);
+				var hill = Wait(a, a.RideTrack(new Point(X0 + 30, Y0 - 5)), 60 * 60);
+				Note($"ride_track up the ramp to (x0+30, y0-5): {R(hill)} | body at {a.FeetTile} (target {X0 + 30},{Y0 - 5})");
+				Check("minecart: it rides up the ramp (vanilla's track physics) to the higher destination", hill.Ok && a.FeetTile.Y <= Y0 - 4 && Math.Abs(a.FeetTile.X - (X0 + 30)) <= 2);
+				Check("minecart: the body is back on its own physics after the ride (gravity and collision restored)", !nA.noGravity && !nA.noTileCollide);
+				// the track ends: a ride past it is refused up front when the destination is off the track
+				var offTrack = a.RideTrack(new Point(X0 + 80, Y0 - 1));
+				Check("minecart: a destination far from any track is refused", !offTrack.Ok && offTrack.Reason.Contains("track"));
+				for (int x = X0 - 26; x <= X0 + 31; x++) for (int y = Y0 - 6; y < Y0; y++) { var t = Main.tile[x, y]; if (t.HasTile && t.TileType == TileID.MinecartTrack) t.ClearTile(); }
+				Put(X0 - 5);
+			}
+			// ---- gravity: the Gravitation Potion's flip ----
+			{
+				var nA = Main.npc[recA.BodyIndex]; var sA = (SoldierNPC)nA.ModNPC;
+				for (int x = X0 - 28; x <= X0 + 14; x++) SetTile(x, Y0 - 16, TileID.GrayBrick);
+				nA.Bottom = new Vector2((X0 - 5) * 16 + 8, Y0 * 16); nA.velocity = Vector2.Zero; Step(3);
+				var no = a.FlipGravity();
+				Check("gravity: flipping without the potion or a Gravity Globe refuses and names it", !no.Ok && no.Reason.Contains("Gravitation"));
+				nA.AddBuff(BuffID.Gravitation, 60 * 60); Step(70);
+				Note($"Gravitation buff: GravControl={BodyParity.Perks(recA.Id).GravControl}");
+				var flip = a.FlipGravity(); Step(90);
+				Note($"flip_gravity: {R(flip)} | body top row {(int)(nA.position.Y / 16)} (ceiling row {Y0 - 16}), on ceiling {BodyGravity.OnCeiling(nA)}, life {nA.life}");
+				Check("gravity: with the potion the body falls up to the ceiling and stays on it", flip.Ok && BodyGravity.OnCeiling(nA) && nA.position.Y / 16f < Y0 - 14);
+				var goto0 = a.GoTo(new Point(X0, Y0 - 1)); Check("gravity: floor walking is refused while flipped and says what to do", !goto0.Ok && goto0.Reason.Contains("flip_gravity"));
+				float x0c = nA.Center.X;
+				var wc = Wait(a, a.WalkCeiling(X0 + 6), 60 * 30);
+				Note($"walk_ceiling: {R(wc)} | body x {x0c / 16f:0.0} -> {nA.Center.X / 16f:0.0}");
+				Check("gravity: walk_ceiling carries the body along the ceiling", wc.Ok && nA.Center.X / 16f > X0 + 4 && BodyGravity.OnCeiling(nA));
+				var back = a.FlipGravity(); Step(150);
+				Note($"flip back: {R(back)} | body bottom row {(int)(nA.Bottom.Y / 16)} (floor row {Y0}), life {nA.life}/{nA.lifeMax}, alive {sA.IsAlive}");
+				Check("gravity: flipping back drops the body to the floor", back.Ok && Math.Abs(nA.Bottom.Y - Y0 * 16) < 20f && sA.IsAlive && !nA.noGravity);
+				// the potion running out flips it back by itself
+				nA.Bottom = new Vector2((X0 - 5) * 16 + 8, Y0 * 16); Step(3); a.FlipGravity(); Step(80);
+				DelBuffA(nA, BuffID.Gravitation); Step(80);
+				Check("gravity: when the potion ends the body is put back on normal gravity", sA.Par != null && sA.Par.GravDir > 0 && !nA.noGravity);
+				for (int x = X0 - 28; x <= X0 + 14; x++) { var t = Main.tile[x, Y0 - 16]; t.ClearTile(); }
+				nA.life = nA.lifeMax;
+			}
+
+			// ---- perception perks: Spelunker, Hunter, Dangersense and NightOwl widen what the Link scan shows, by a player's rules ----
+			{
+				var ag = global::Levy.Common.Agents.Link.AgentRegistry.Add("pp1", recA.Name, recA.Id, null);
+				var nA = Main.npc[recA.BodyIndex];
+				int CX = X0 + 190, CY = Y0;
+				for (int x = CX - 45; x <= CX + 45; x++) for (int y = CY - 32; y <= CY + 32; y++)
+				{ Tile t = Main.tile[x, y]; t.HasTile = true; t.TileType = TileID.Stone; t.WallType = WallID.Stone; t.LiquidAmount = 0; t.TileFrameX = 0; t.TileFrameY = 0; }
+				for (int x = CX - 3; x <= CX + 30; x++) for (int y = CY - 3; y <= CY; y++) { Tile t = Main.tile[x, y]; t.HasTile = false; }
+				{ Tile t = Main.tile[CX + 30, CY - 1]; t.HasTile = true; t.TileType = TileID.Torches; }
+				{ Tile t = Main.tile[CX - 12, CY - 12]; t.TileType = TileID.Copper; }
+				{ Tile t = Main.tile[CX - 6, CY - 9]; t.TileType = TileID.Traps; }
+				for (int i = 0; i < 58 && i < bag.Length; i++) bag[i] = new Item();
+				nA.Bottom = new Vector2((CX - 2) * 16 + 8, (CY + 1) * 16); nA.velocity = Vector2.Zero;
+				int zi = NPC.NewNPC(nA.GetSource_FromThis(), (CX + 10) * 16, (CY - 10) * 16, NPCID.Zombie); var z = Main.npc[zi]; z.noGravity = true; z.noTileCollide = true; z.velocity = Vector2.Zero;
+				global::Levy.Common.Agents.Perception.AgentView V() { global::Levy.Common.Agents.Perception.WorldScan.Pass(new List<global::Levy.Common.Agents.Link.Agent> { ag }); return ag.View; }
+				bool Ore(global::Levy.Common.Agents.Perception.AgentView v) => v.Things.Any(t => t.Kind == "ore" && t.X == CX - 12 && t.Y == CY - 12);
+				bool Trap(global::Levy.Common.Agents.Perception.AgentView v) => v.Things.Any(t => t.Kind == "hazard" && t.X == CX - 6 && t.Y == CY - 9);
+				bool Zom(global::Levy.Common.Agents.Perception.AgentView v) => v.Beings.Any(b => b.Who == zi && b.Visible);
+				var v0 = V();
+				Note($"perception baseline: carries light {v0.CarriesLight}; ore {Ore(v0)} trap {Trap(v0)} zombie {Zom(v0)}; probe lit {v0.IsLit(CX + 6, CY - 1)}");
+				Check("perception: in a dark rock room with no light, no ore, trap or enemy is shown", !v0.CarriesLight && !Ore(v0) && !Trap(v0) && !Zom(v0) && !v0.IsLit(CX + 6, CY - 1));
+				nA.AddBuff(BuffID.Spelunker, 600); var v1 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Spelunker));
+				Check("perception: Spelunker shows the ore in the rock but not the enemy or trap", Ore(v1) && !Zom(v1));
+				nA.AddBuff(BuffID.Hunter, 600); var v2 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Hunter));
+				Check("perception: Hunter shows the enemy through rock and darkness", Zom(v2) && !Ore(v2));
+				nA.AddBuff(BuffID.Dangersense, 600); var v3 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.Dangersense));
+				Check("perception: Dangersense shows the trap in the rock", Trap(v3) && !Zom(v3));
+				nA.AddBuff(BuffID.NightOwl, 600); var v4 = V(); nA.DelBuff(nA.FindBuffIndex(BuffID.NightOwl));
+				Note($"night owl: probe 24 tiles from the torch lit {v4.IsLit(CX + 6, CY - 1)} (without: {v0.IsLit(CX + 6, CY - 1)}); lit tiles {v0.LitTiles} -> {v4.LitTiles}");
+				Check("perception: NightOwl lights a tile the plain eye cannot see (lit reaches further)", v4.IsLit(CX + 6, CY - 1) && !v0.IsLit(CX + 6, CY - 1) && v4.LitTiles > v0.LitTiles);
+				z.active = false; ag.View = null;
+			}
+
 		}
 	}
 }

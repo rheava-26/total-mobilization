@@ -36,6 +36,7 @@ namespace Levy.Common.Agents.Parity
 			int sig = BodyBuffs.Signature(s.NPC);
 			if (sig != st.BuffSig) { st.BuffSig = sig; s.StatsDirty = true; }
 			BodyLava.Tick(s);
+			BodyGravity.Tick(s, st);
 			BodyCalamity.Tick(s, st);
 			// Featherfall / slowFall (Player.Update: a falling player with slowFall is held to maxFallSpeed / 3): the NPC body has its own fall, capped here
 			if (st.Perks.SlowFall && s.Dummy != null) { float cap = s.Dummy.maxFallSpeed / 3f; if (s.NPC.velocity.Y > cap && !s.NPC.wet) s.NPC.velocity.Y = cap; }
@@ -86,7 +87,7 @@ namespace Levy.Common.Agents.Parity
 		public int PreLife, PreMana;
 		public int LifeBonus, ManaBonus;
 		/// <summary>Lava rules read off the dummy after the equip pass.</summary>
-		public bool LavaImmune, FireWalk, LavaRose, LavaProtectNow; public int LavaMax; public int LavaTime = -1; public int BuffSig;
+		public int GravDir = 1; public int CeilGoal = -1; public int LavaAllow; public bool LavaImmune, FireWalk, LavaRose, LavaProtectNow; public int LavaMax; public int LavaTime = -1; public int BuffSig;
 		public BodyPerks Perks;
 		/// <summary>The dummy wears a Trinket of Chi (BodyCalamity).</summary>
 		public bool Chi;

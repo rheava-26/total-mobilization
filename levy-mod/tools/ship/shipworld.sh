@@ -10,7 +10,7 @@
 #   SHIPWORLD_SUMMONAB=0 skips the summon A/B (a player and a levy with the same staves, and three levies with one: about 15 to 40 seconds a half; =all runs the whole catalogue and takes minutes).
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-TMO=${SHIPWORLD_TIMEOUT:-480}; SETTLE=${SHIPWORLD_SETTLE:-25}
+TMO=${SHIPWORLD_TIMEOUT:-1200}; SETTLE=${SHIPWORLD_SETTLE:-25}
 VAN_MODS=${VAN_MODS:-Levy,Mechanization,Warbands}
 CAL_MODS=${CAL_MODS:-CalamityModMusic,CalamityMod,Levy,Mechanization,Warbands}
 WOT_MODS=${WOT_MODS:-CalamityModMusic,CalamityMod,Daybreak,Luminance,SubworldLibrary,NoxusBoss,Fargowiltas,miningcracks_take_on_luiafk,Levy,Mechanization,Warbands}   # optional "wot" half (shipwotg.sh --world, SHIPWORLD_HALVES=wot)

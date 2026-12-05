@@ -103,6 +103,8 @@ namespace Levy.Common.Agents.Parity
 		/// <summary>Wall of Flesh: Horrified (Player.gross) and tongued (Player.tongued) as vanilla's WOFTongue sets them for a player.</summary>
 		public bool Gross, Tongued;
 		public int GrossTicks, TonguedTicks;
+		/// <summary>Fractional life taken by the Expert tongue drain (Player.UpdateLifeRegen: tongued in Expert is lifeRegen -100, 50 life a second, no regeneration).</summary>
+		public float TongueDrain;
 		/// <summary>Counters a lab reads.</summary>
 		public long Scans, Lends;
 	}

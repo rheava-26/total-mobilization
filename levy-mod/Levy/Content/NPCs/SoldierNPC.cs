@@ -387,6 +387,7 @@ namespace Levy.Content.NPCs
 					Defense = Dummy.statDefense;
 					MoveSpeedMult = Math.Max(0.5f, Dummy.moveSpeed);
 					Abilities = Common.Movement.MovementAbilities.FromDummy(Dummy);
+					if (Par != null) { Par.LavaAllow = Abilities.LavaAllow = Common.Agents.Parity.BodyLava.AllowFor(this); } // PARITY: lava-proof gear opens lava to the planner
 					Aggro = Dummy.aggro; // taunt/stealth gear (Flesh Knuckles +400, Putrid Scent -400, etc.) — EnemyTargeting weighs this exactly like a player's aggro
 					ok = true;
 				}
@@ -454,7 +455,8 @@ namespace Levy.Content.NPCs
 			long pt = global::Levy.Common.Util.LevyProf.Begin();
 			bool prevSide = Common.Targeting.HostileSide.Active; Common.Targeting.HostileSide.Active = Hostile; // HOSTILE SEAM: a hostile body asks every "who is my enemy" question for the other side (SoldierNPC.Hostile.cs)
 			if (Hostile) global::Levy.Common.Movement.ThreatField.HostileSeen = Main.GameUpdateCount;
-			try { AIBody(); } finally { Common.Targeting.HostileSide.Active = prevSide; global::Levy.Common.Util.LevyProf.End(global::Levy.Common.Util.LevyProf.AI, pt); }
+			int prevLava = Common.Movement.TileNav.LavaAllow; if (Par != null) Common.Movement.TileNav.LavaAllow = Par.LavaAllow; // PARITY (agent bodies only): a lava-proof body walks lava as open ground (BodyLava.AllowFor)
+			try { AIBody(); } finally { Common.Movement.TileNav.LavaAllow = prevLava; Common.Targeting.HostileSide.Active = prevSide; global::Levy.Common.Util.LevyProf.End(global::Levy.Common.Util.LevyProf.AI, pt); }
 		}
 
 		private void AIBody()

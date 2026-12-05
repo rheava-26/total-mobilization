@@ -55,11 +55,25 @@ namespace Levy.Common.Movement
 			return t.HasUnactuatedTile && Main.tileSolidTop[t.TileType];
 		}
 
+		/// <summary>PARITY (agent body, lava-immune): while a lava-proof body is being planned or walked, lava is not a wall. 0 = lava blocks (every normal levy, always); int.MaxValue = Obsidian Skin / Lava Waders (any lava); a smaller
+		/// number = a Lava Charm (lava only where it is at most that many tiles across in its row, a ford the charm's time covers). Set by RoutePlanner / Pathfinder from MovementAbilities.LavaAllow and by SoldierNPC.AI for that body; always restored.</summary>
+		public static int LavaAllow;
+
 		public static bool HasLava(int x, int y)
 		{
 			if (!InBounds(x, y)) return false;
 			Tile t = Main.tile[x, y];
-			return t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava;
+			if (!(t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava)) return false;
+			return LavaAllow == 0 || (LavaAllow != int.MaxValue && LavaRun(x, y) > LavaAllow);
+		}
+
+		/// <summary>Tiles of lava in row y through x (both ways, capped), for the Lava Charm's ford rule.</summary>
+		private static int LavaRun(int x, int y)
+		{
+			int n = 1;
+			for (int d = 1; d <= 40 && InBounds(x - d, y); d++) { Tile t = Main.tile[x - d, y]; if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) n++; else break; }
+			for (int d = 1; d <= 40 && InBounds(x + d, y); d++) { Tile t = Main.tile[x + d, y]; if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) n++; else break; }
+			return n;
 		}
 
 		public static bool HasLiquid(int x, int y)
@@ -84,7 +98,7 @@ namespace Levy.Common.Movement
 			{
 				if (!InBounds(x, r)) return r;
 				Tile t = Main.tile[x, r];
-				if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) { lava = true; return r; }
+				if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava && (LavaAllow == 0 || HasLava(x, r))) { lava = true; return r; }
 				if (t.HasUnactuatedTile)
 				{
 					ushort type = t.TileType;

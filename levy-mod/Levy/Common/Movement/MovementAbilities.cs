@@ -16,6 +16,8 @@ namespace Levy.Common.Movement
 		public int JumpTiles = 3;          // vertical reach in tiles
 		public int ExtraJumps;             // enabled tModLoader extra jumps (bottles, jars, mounts)
 		public bool HasWings; public int WingTimeMax; public bool CanGlide;
+		/// <summary>PARITY (agent bodies only, 0 for every normal levy): lava is open ground for this body. int.MaxValue = immune (Obsidian Skin, Lava Waders); a smaller number = a Lava Charm's ford width in tiles. See TileNav.LavaAllow.</summary>
+		public int LavaAllow;
 		/// <summary>The wings hold a hover (down + jump), as only some do for a player: vanilla's hover wings (Hoverboard, Vortex Booster, Nebula Mantle, Betsy's Wings, the Fishron and Empress sets and the like) and any modded wings that declare a down-hover in their WingStats (Calamity: Hadarian Wings, Tired Tail).</summary>
 		public bool CanHover;
 		/// <summary>Player rules: any equipped wings, or a fall-damage immunity (Lucky Horseshoe family), and the extra tiles of fall a soldier gets free (Frog Leg, balloons).</summary>

@@ -59,6 +59,7 @@ namespace Levy.Common.Movement
 			int banHash = 0; if ((hookTiles > 0 || climb) && hookBan != null) foreach (long b in hookBan) banHash = banHash * 31 + (int)(b ^ (b >> 29));
 			int wingKey = ab.HasWings ? 1 + Math.Min(7, ab.WingTimeMax / 35) + (ab.MaxRunSpeed > 4.5f ? 8 : 0) : 0;   // the wing tank and the run speed set how far an arc reaches
 			long key = Key(t, s, ab.JumpTiles, wingKey, variant, hookTiles, banHash & 0xFFFF, climb);
+			if (ab.LavaAllow != 0) key = key * 1000003 + ab.LavaAllow; // PARITY: a lava-proof body plans over lava, so its routes are not shared with a body that cannot
 			uint now = Main.GameUpdateCount;
 			if (_routes.TryGetValue(key, out var r))
 			{
@@ -94,6 +95,12 @@ namespace Levy.Common.Movement
 		{
 			if (LevyUtil.IsClient) return;
 			if (_active == null && _queue.Count == 0) return;
+			int prevLava = TileNav.LavaAllow;   // PARITY: the slice plans for the route's own body (lava open to a lava-proof one), never leaks out
+			try { PlanSlice(); } finally { TileNav.LavaAllow = prevLava; }
+		}
+
+		private void PlanSlice()
+		{
 			long t0 = Stopwatch.GetTimestamp();
 			_big ??= new PathSearch(RouteWindowW, RouteWindowH, RouteWindowCells);
 			if (_active == null)
@@ -105,13 +112,14 @@ namespace Levy.Common.Movement
 					Vector2 from = _pendingFrom[r], to = _pendingTo[r];
 					_pendingAbilities.Remove(r); _pendingFrom.Remove(r); _pendingTo.Remove(r);
 					_pendingBan.TryGetValue(r, out var ban); _pendingBan.Remove(r);
+					TileNav.LavaAllow = ab.LavaAllow;
 					if (_big.Begin(from, to, ab, centred: false, hWeight: RouteHWeight, hookBan: ban, allowHooks: false)) { _active = r; _hookBase = 0; _aFrom = from; _aTo = to; _aAb = ab; _aBan = ban; r.NodesUsed = 0; r.Ms = 0; Planned++; }
 					else { r.State = Route.S.Failed; PlannedFailed++; Planned++; }
 				}
 			}
 			if (_active != null)
 			{
-				var r = _active;
+				var r = _active; TileNav.LavaAllow = _aAb?.LavaAllow ?? 0;
 				// a slice is RouteNodesPerTick nodes at most, and at most RouteSliceMs of time: a hook-carrying search spends far longer on a node at a wall or an edge (the anchor fan), so the node budget alone would spike
 				var st = PathSearch.State.Running; int spent = 0;   // (an arc node and a hook-edge node scan hundreds of tiles: the clock is looked at every other node for them)
 				while (st == PathSearch.State.Running && spent < RouteNodesPerTick && (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency < RouteSliceMs) { int chunk = _aAb != null && (_aAb.HasWings || (PathSearch.Travel8On && r.HookPass)) ? 2 : RouteChunkNodes; st = _big.Step(chunk); spent += chunk; }   // an arc node scans hundreds of tiles: check the clock more often

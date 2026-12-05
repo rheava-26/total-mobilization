@@ -19,6 +19,7 @@ namespace Levy.Common.Agents.Perception
 		/// <summary>Light per tile, 0..255 (bytes: a screen's field stays under the large-object size, so scanning makes no gen-2 garbage).</summary>
 		public byte[] L;
 		public bool Lit(int x, int y) { int i = Index(x, y); return i >= 0 && L[i] >= LightModel.SeenByte; }
+		public bool LitAt(int x, int y, byte seen) { int i = Index(x, y); return i >= 0 && L[i] >= seen; }
 		public float At(int x, int y) { int i = Index(x, y); return i < 0 ? 0f : L[i] / 255f; }
 		public int Index(int x, int y) { x -= X0; y -= Y0; return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x; }
 		public bool Contains(int x, int y) => x >= X0 && y >= Y0 && x < X0 + W && y < Y0 + H;

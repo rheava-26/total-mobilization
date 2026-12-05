@@ -47,6 +47,17 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (hp > Int(a, "retreat_hp", 25) + 20) a.Fleeing = false;
 			// fight edges
+			// potion rules (set_tactics "potions"): healing / mana below a percent, keep a buff up in fights (PotionRules)
+			var prules = PotionRules.RulesOf(a);
+			if (prules != null && prules.Count > 0)
+			{
+				bool pf = false, pb = false;
+				if (a.View != null) foreach (var b in a.View.Beings) if (b.Visible && (b.Kind == "enemy" || b.Kind == "boss")) { if (b.Dist < 20) pf = true; if (b.Boss && b.Dist < 40) pb = true; }
+				int manaPct = a.Record != null ? 100 * a.Record.Mana / Math.Max(1, a.Record.MaxMana) : 100;
+				var (ps, pwhy) = PotionRules.Decide(prules, bag, (int)hp, manaPct, WorldScan.HasBuff(a, BuffID.PotionSickness) || (a.Soldier != null && a.Soldier.PotionSickness > 0), pf, pb, t => PotionRules.BuffLeft(n, t));
+				bool drinking = body.IsBusy && body.CurrentAction == "use_item";
+				if (ps >= 0 && !drinking && (pwhy == "heal" || !body.IsBusy)) { if (pwhy == "heal" && body.IsBusy) body.Cancel(); Use(a, body, ps, null, "potion:" + pwhy); return; }
+			}
 			var v = a.View; if (v == null || body.IsBusy) return;
 			var foes = v.Beings.Where(b => b.Visible && (b.Kind == "enemy" || b.Kind == "boss")).ToList();
 			bool fight = foes.Any(b => b.Dist < 20); bool boss = foes.Any(b => b.Boss && b.Dist < 40);

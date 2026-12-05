@@ -25,12 +25,17 @@ namespace Levy.Common.Movement
 			long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
 			path.Clear();
 			bool ok = false; int expanded = 0;
-			if (_local.Begin(fromWorld, toWorld, abilities, centred: true, hWeight: 1f))
+			int prevLava = TileNav.LavaAllow; if (abilities != null && abilities.LavaAllow != 0) TileNav.LavaAllow = abilities.LavaAllow;   // PARITY: a lava-proof body plans over lava
+			try
 			{
-				_local.Step(maxNodes);
-				expanded = _local.Expanded;
-				ok = _local.Status == PathSearch.State.Found && _local.BuildPath(path);
+				if (_local.Begin(fromWorld, toWorld, abilities, centred: true, hWeight: 1f))
+				{
+					_local.Step(maxNodes);
+					expanded = _local.Expanded;
+					ok = _local.Status == PathSearch.State.Found && _local.BuildPath(path);
+				}
 			}
+			finally { TileNav.LavaAllow = prevLava; }
 			StatCalls++; StatTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; StatNodes += expanded; if (expanded > StatMaxNodes) StatMaxNodes = expanded; if (!ok) StatFails++;
 			return ok;
 		}

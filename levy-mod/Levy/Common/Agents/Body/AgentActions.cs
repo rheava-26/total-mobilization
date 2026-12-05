@@ -336,7 +336,7 @@ namespace Levy.Common.Agents.Body
 					bool can = false; try { can = TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true) || TileObject.CanPlace(x, y, it.createTile, it.placeStyle, -dir, out _, onlyCheck: true); } catch (Exception) { }
 					if (!can) _anchorWhy = AnchorWhy(data, x, y);
 				}
-				else if (!rope && !AttachOk(x, y) && it.createTile != TileID.Torches)
+				else if (!rope && !AttachOk(x, y) && it.createTile != TileID.Torches && it.createTile != TileID.MinecartTrack) // (a minecart track hangs in the air and joins diagonally)
 					return Fail($"a block at {P(_t)} needs a block or a wall next to it (or behind it) to attach to");
 			}
 			_countBefore = b.Inv.Count(_type);

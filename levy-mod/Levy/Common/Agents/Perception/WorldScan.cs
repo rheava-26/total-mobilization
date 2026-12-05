@@ -33,6 +33,9 @@ namespace Levy.Common.Agents.Perception
 		public readonly Dictionary<string, int> Counts = new(); // biome tiles, liquids, air
 		public int LitTiles, Tiles;
 		public bool CarriesLight; public bool Spelunker;
+		/// <summary>Perception perks, as a player's buffs/flags give them: Hunter (enemies through darkness and walls, over the screen), Dangersense (traps, over the screen), NightOwl (lit reaches further: the seen-light threshold is lower).</summary>
+		public bool Hunter, Danger, NightOwl; public byte SeenByte = LightModel.SeenByte;
+		public bool IsLit(int x, int y) => Light.LitAt(x, y, SeenByte);
 	}
 
 	/// <summary>
@@ -91,7 +94,8 @@ namespace Levy.Common.Agents.Perception
 			var f = LightModel.Compute(c.Box.X - LightPad, c.Box.Y - LightPad, c.Box.Width + 2 * LightPad, c.Box.Height + 2 * LightPad, _carried);
 			foreach (var (a, p, r) in c.Members)
 			{
-				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = f, Body = p, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = HasBuff(a, BuffID.Spelunker) };
+				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = f, Body = p, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = Perk(a, BuffID.Spelunker, d => d.findTreasure) };
+				Perks(a, v);
 				ScanTiles(a, v);
 				a.View = v;
 			}
@@ -126,7 +130,8 @@ namespace Levy.Common.Agents.Perception
 					int pad = LightPad + MoveMargin;
 					c.Field = LightModel.Compute(box.X - pad, box.Y - pad, box.Width + 2 * pad, box.Height + 2 * pad, _carried);
 				}
-				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = c.Field, Body = p.Value, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = HasBuff(a, BuffID.Spelunker) };
+				var v = new AgentView { Tick = Main.GameUpdateCount, Rect = r, Light = c.Field, Body = p.Value, CarriesLight = _carries.TryGetValue(a, out bool cl) && cl, Spelunker = Perk(a, BuffID.Spelunker, d => d.findTreasure) };
+				Perks(a, v);
 				ScanTiles(a, v);
 				a.View = v;
 				var one = new List<Agent> { a };
@@ -148,9 +153,10 @@ namespace Levy.Common.Agents.Perception
 				{
 					v.Tiles++;
 					Tile t = Main.tile[x, y];
-					bool lit = f.Lit(x, y);
+					bool lit = v.IsLit(x, y);
+					bool dang = !lit && v.Danger && t.HasTile && IsTrap(t.TileType) && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles;
 					bool spel = !lit && v.Spelunker && t.HasTile && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles && (TileID.Sets.Ore[t.TileType] || t.TileType == TileID.Heart || t.TileType == TileID.Pots || TileID.Sets.BasicChest[t.TileType] || t.TileType == TileID.LifeFruit);
-					if (!lit && !spel) continue;
+					if (!lit && !spel && !dang) continue;
 					if (lit)
 					{
 						v.LitTiles++;
@@ -248,6 +254,10 @@ namespace Levy.Common.Agents.Perception
 				case TileID.HangingLanterns when t.TileFrameY / 36 == 9: return Once(t, x, y, "station", "Heart Lantern");
 				case TileID.Explosives: return new SeenThing { Kind = "hazard", Name = "Explosives", X = x, Y = y, Type = ty };
 				case TileID.Spikes: case TileID.WoodenSpikes: return Once(t, x, y, "hazard", "Spikes");
+				case TileID.Traps: return Once(t, x, y, "hazard", t.TileFrameY / 18 == 0 ? "Dart Trap" : "Trap");
+				case TileID.LandMine: return Once(t, x, y, "hazard", "Land Mine");
+				case TileID.PressurePlates: return Once(t, x, y, "hazard", "Pressure Plate");
+				case TileID.GeyserTrap: return Once(t, x, y, "hazard", "Geyser Trap");
 				case TileID.Hellstone: return new SeenThing { Kind = "ore", Name = "Hellstone", X = x, Y = y, Type = ty };
 				case TileID.Obsidian: return null;
 				case TileID.Sunflower: return Once(t, x, y, "plant", "Sunflower");
@@ -288,7 +298,9 @@ namespace Levy.Common.Agents.Perception
 					float d = Vector2.Distance(n.Center, v.Body) / 16f;
 					int tx = (int)(n.Center.X / 16f), ty = (int)(n.Center.Y / 16f);
 					bool onScreen = v.Rect.Contains(tx, ty);
-					bool visible = onScreen && (v.Light.Lit(tx, ty) || n.boss || d < 3f || Glows(n));
+					bool visible = onScreen && (v.IsLit(tx, ty) || n.boss || d < 3f || Glows(n));
+					string kind0 = n.townNPC ? "town" : n.friendly || n.CountsAsACritter || n.lifeMax <= 5 ? "critter" : "enemy";
+					if (!visible && onScreen && v.Hunter && kind0 == "enemy") visible = true;   // Hunter: hostile creatures shown through darkness and walls
 					string kind = n.ModNPC is SoldierNPC sn2 ? (AgentRegistry.ByLevy(sn2.Record?.Id ?? -1) != null ? "agent" : "levy") : n.townNPC ? "town" : n.boss ? "boss" : n.friendly || n.CountsAsACritter || n.lifeMax <= 5 ? "critter" : "enemy";
 					if (visible)
 						v.Beings.Add(new SeenBeing { Kind = kind, Name = BeingName(n), Who = i, X = n.Center.X, Y = n.Center.Y, Dist = d, Life = n.life, LifeMax = n.lifeMax, Visible = true, Type = n.type, Boss = n.boss });
@@ -307,7 +319,7 @@ namespace Levy.Common.Agents.Perception
 				{
 					var v = a.View; if (v == null) continue;
 					int tx = (int)(pl.Center.X / 16f), ty = (int)(pl.Center.Y / 16f);
-					if (v.Rect.Contains(tx, ty) && (v.Light.Lit(tx, ty)))
+					if (v.Rect.Contains(tx, ty) && (v.IsLit(tx, ty)))
 						v.Beings.Add(new SeenBeing { Kind = "player", Name = pl.name, Who = p, X = pl.Center.X, Y = pl.Center.Y, Dist = Vector2.Distance(pl.Center, v.Body) / 16f, Life = pl.statLife, LifeMax = pl.statLifeMax2, Visible = true });
 				}
 			}
@@ -334,7 +346,7 @@ namespace Levy.Common.Agents.Perception
 				{
 					var v = a.View; if (v == null || !v.Rect.Contains(tx, ty)) continue;
 					bool star = it.type == ItemID.FallenStar;
-					if (!star && !v.Light.Lit(tx, ty)) continue;
+					if (!star && !v.IsLit(tx, ty)) continue;
 					v.Things.Add(new SeenThing { Kind = star ? "fallen_star" : "item", Name = it.Name, X = tx, Y = ty, Type = it.type, Stack = it.stack, Chest = i, Dist = Vector2.Distance(it.Center, v.Body) / 16f });
 				}
 			}
@@ -364,6 +376,22 @@ namespace Levy.Common.Agents.Perception
 			}
 			return false;
 		}
+
+		/// <summary>True when the buff is up OR the body's dummy player has the matching flag (potions and gear both set it for a real player).</summary>
+		public static bool Perk(Agent a, int buff, Func<Player, bool> flag)
+		{
+			if (HasBuff(a, buff)) return true;
+			var d = a.Soldier?.Dummy; try { return d != null && flag(d); } catch (Exception) { return false; }
+		}
+		private static void Perks(Agent a, AgentView v)
+		{
+			v.Hunter = Perk(a, BuffID.Hunter, d => d.detectCreature);
+			v.Danger = Perk(a, BuffID.Dangersense, d => d.dangerSense);
+			v.NightOwl = Perk(a, BuffID.NightOwl, d => d.nightVision);
+			if (v.NightOwl) v.SeenByte = 8;   // lit reaches ~5 tiles further from a torch (threshold halved); INFERRED widening, vanilla scales brightness
+		}
+		/// <summary>Tiles Dangersense outlines: traps, mines, pressure plates, spikes, explosives.</summary>
+		public static bool IsTrap(int ty) => ty == TileID.Traps || ty == TileID.LandMine || ty == TileID.PressurePlates || ty == TileID.GeyserTrap || ty == TileID.Spikes || ty == TileID.WoodenSpikes || ty == TileID.Explosives || ty == TileID.Boulder;
 
 		public static bool HasBuff(Agent a, int buff)
 		{

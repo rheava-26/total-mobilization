@@ -315,20 +315,68 @@ namespace Levy.Common.Testing
 			for (int k = 0; k < Main.maxNPCs; k++) if (Main.npc[k].type == NPCID.DungeonGuardian) Main.npc[k].active = false;
 			NPC.downedBoss3 = wasDown;
 			Clear(dx - 130, dy - 60, 260, 80);
-			Inf("not bridged (no Main.player loop of ours reaches them): NPC.AnyoneNearCultists (cultist gathering), NPC.GetActivePlayerCount (boss HP scaling, owned by G9), NPC.DropItemInstanced / loot-per-player, Player.FindClosest users (Retinazer/Spazmatism-style direct reads are served by the existing target swap)");
+			// ---- G7 bridges: the Lunatic Cultist gathering, per-player instanced loot, event projectile aim ----
+			{
+				Remove(a); var g7 = MakeLevy("Pvt. Agent G", dg, true); Step(5);   // the Dungeon Guardian above killed the first body
+				Pin(g7, () => dg); Step(3);
+				int ci = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 600, (int)dg.Y - 100, NPCID.CultistTablet); _keep.Add(ci);
+				bool nearBody = NPC.AnyoneNearCultists();
+				Pin(g7, () => far); Step(3);
+				bool farAll = NPC.AnyoneNearCultists();
+				Obs($"AnyoneNearCultists with the cultist beside the body (commander {Vector2.Distance(Main.player[0].Center, Main.npc[ci].Center) / 16:0} tiles away): {nearBody}; with the body moved away too: {farAll}");
+				Check("G7: the Lunatic Cultist ritual counts an agent body standing near the cultist (and not when nobody is)", nearBody && !farAll);
+				Main.npc[ci].active = false; _keep.Remove(ci);
+				// instanced loot: a boss's per-player drop reaches each body that fought it, once; its bag is left to the bag path
+				int wasMode = Main.GameMode; Main.GameMode = GameModeID.Expert;
+				Pin(g7, () => dg); Step(3);
+				int ki = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 200, (int)dg.Y - 100, NPCID.KingSlime); _keep.Add(ki); var king = Main.npc[ki];
+				var bagInv = g7.Agent.Inventory; int T0 = 0, K0 = 0; foreach (var it in bagInv) { if (it != null && it.type == ItemID.Torch) T0 += it.stack; if (it != null && it.type == ItemID.KingSlimeBossBag) K0 += it.stack; }
+				long g0 = ParityLootSystem.Given;
+				bool gAm = global::Levy.Common.Agents.Link.AgentMode.On, gMs = global::Levy.Common.Agents.Body.AgentSwitch.Master, gSw = global::Levy.Common.Agents.Body.AgentSwitch.On(g7);
+				Obs($"loot gates: agent mode {gAm}, expert {Main.expertMode}, master switch {gMs}, king boss {king.boss}/{king.active}, body alive {g7.HasBody && (Body(g7)?.IsAlive ?? false)}, switch on {gSw}, dist {Vector2.Distance((g7.HasBody ? Main.npc[g7.BodyIndex].Center : Vector2.Zero), king.Center) / 16:0}");
+				king.DropItemInstanced(king.position, king.Size, ItemID.Torch, 3, false);
+				king.DropItemInstanced(king.position, king.Size, ItemID.KingSlimeBossBag, 1, false);
+				int T1 = 0, K1 = 0; foreach (var it in bagInv) { if (it != null && it.type == ItemID.Torch) T1 += it.stack; if (it != null && it.type == ItemID.KingSlimeBossBag) K1 += it.stack; }
+				Obs($"DropItemInstanced by a boss with the body beside it: torches {T0} -> {T1}, boss bags {K0} -> {K1}, given {ParityLootSystem.Given - g0}");
+				Check("G7: an instanced boss drop reaches the body that fought the boss, once, and the bag has its own path (no double)", T1 - T0 == 3 && K1 == K0);
+				king.active = false; _keep.Remove(ki); Main.GameMode = wasMode;
+				// event projectile aim: the Vortex Pillar's lightning, fired near the body with the commander far away, is re-aimed at the body
+				Pin(g7, () => dg); Step(3);
+				int pi = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand("lab"), (int)dg.X + 900, (int)dg.Y - 400, NPCID.LunarTowerVortex); _keep.Add(pi); var pillar = Main.npc[pi];
+				int pj = Projectile.NewProjectile(pillar.GetSource_FromAI(), dg + new Vector2(-300, -250), Vector2.Zero, ProjectileID.VortexVortexLightning, 10, 0f, Main.myPlayer, 0f, 0f);
+				float aimed = float.NaN, toBody = 0, toCmd = 0;
+				if (pj >= 0 && pj < Main.maxProjectiles)
+				{
+					var pr = Main.projectile[pj]; pr.hostile = true; pr.friendly = false;
+					toBody = (dg - pr.Center).ToRotation(); toCmd = (Main.player[0].Center - pr.Center).ToRotation();
+					for (int k = 0; k < 4 && pr.active; k++) { Step(1); if (pr.active && pr.localAI[0] == 1f) { aimed = pr.ai[1]; break; } }
+				}
+				float Diff(float x, float y) { float d = Math.Abs(Terraria.Utils.AngleTowards(x, y, 10f) - x); return Math.Abs(MathHelper.WrapAngle(x - y)); }
+				Obs($"Vortex lightning aim: fixed at {aimed:0.00} rad; toward the body {toBody:0.00}, toward the commander {toCmd:0.00}");
+				Check("G7: the Vortex Pillar's lightning is re-aimed at the nearer agent body instead of the far commander", !float.IsNaN(aimed) && Diff(aimed, toBody) < 0.35f && Diff(aimed, toCmd) > 0.5f);
+				if (pj >= 0 && pj < Main.maxProjectiles) Main.projectile[pj].active = false; pillar.active = false; _keep.Remove(pi);
+				Remove(g7);
+			}
+			Inf("not bridged: boss health scaling is owned by G9 (config AgentBossHpPlayers); Player.FindClosest users other than the swap's own");
 			Remove(a); _cmdLife = 500; KeepCommander(); Step(2);
 		}
 
 		// ---------------------------------------------------------------- G2
-		private static Dictionary<int, int> SpawnPasses(int passes, Action each = null, Vector2? focus = null)
+		/// <summary>One tally of natural spawns over <paramref name="passes"/> spawn passes. With <paramref name="seed"/> >= 0 the random stream is re-seeded identically before pass i in every call (common random numbers):
+		/// the first spawn gate is a nested roll (Next(spawnRate) == 0), so a rate buffer that lowers the rate can only remove spawns from the same passes and a raising one can only add them. Two arms run with the same seed
+		/// differ only by what the buff changes, and the comparison no longer rests on Poisson noise (counts near 50 made a Calm-vs-none check about one-in-ten flaky).</summary>
+		private static Dictionary<int, int> SpawnPasses(int passes, Action each = null, Vector2? focus = null, int seed = -1)
 		{
 			var tally = new Dictionary<int, int>();
+			var keepRand = Main.rand;
 			for (int i = 0; i < passes; i++)
 			{
+				if (seed >= 0) Main.rand = new Terraria.Utilities.UnifiedRandom(seed + i);
 				Main.player[0].nearbyActiveNPCs = 0; Main.player[0].townNPCs = 0;
 				Purge(); each?.Invoke(); NPC.SpawnNPC();
 				for (int k = 0; k < Main.maxNPCs; k++) { NPC m = Main.npc[k]; if (m.active && !Protected(m) && WorldStep.IsNaturalHostile(m)) { if (focus == null || Vector2.Distance(m.Center, focus.Value) < 3000f) tally[m.type] = tally.GetValueOrDefault(m.type) + 1; m.active = false; } }
 			}
+			if (seed >= 0) Main.rand = keepRand;
 			return tally;
 		}
 		private static string Top(Dictionary<int, int> t) => string.Join(", ", t.OrderByDescending(k => k.Value).Take(5).Select(k => $"{Lang.GetNPCNameValue(k.Key)} x{k.Value}"));
@@ -376,13 +424,14 @@ namespace Levy.Common.Testing
 			Remove(nl);
 			// spawn-rate buffs: Battle potion on the body raises spawns (enemySpawns), Calm lowers them
 			var a3 = MakeLevy("Pvt. Agent G", uAt, true); Pin(a3, () => uAt); Step(5); var sa3 = Body(a3);
-			int baseN = SpawnPasses(N, null, uAt).Values.Sum();
+			const int NP = N * 3, SEED = 424200;   // the three arms re-seed the same stream per pass (see SpawnPasses): a paired comparison
+			int baseN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			sa3.NPC.AddBuff(BuffID.Battle, 60 * 120); Step(2);
-			int battleN = SpawnPasses(N, null, uAt).Values.Sum();
+			int battleN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			DelBuff(sa3.NPC, BuffID.Battle); sa3.NPC.AddBuff(BuffID.Calm, 60 * 120); Step(2);
-			int calmN = SpawnPasses(N, null, uAt).Values.Sum();
+			int calmN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();
 			DelBuff(sa3.NPC, BuffID.Calm);
-			Obs($"spawn rate buffs on the body in the Underworld ({N} passes): none {baseN}, Battle {battleN}, Calm {calmN}");
+			Obs($"spawn rate buffs on the body in the Underworld ({NP} paired passes): none {baseN}, Battle {battleN}, Calm {calmN}");
 			Check("G2: Battle raises and Calm lowers the spawns around the body", battleN > baseN && calmN < baseN);
 			if (Cal)
 			{
@@ -390,9 +439,9 @@ namespace Levy.Common.Testing
 				if (mod.TryFind<ModBuff>("Zerg", out var zerg) || mod.TryFind<ModBuff>("ZergBuff", out zerg))
 				{
 					sa3.NPC.AddBuff(zerg.Type, 60 * 120); Step(2);
-					int zergN = SpawnPasses(N, null, uAt).Values.Sum();
+					int zergN = SpawnPasses(NP, null, uAt, SEED).Values.Sum();   // same passes and seed as the base arm (it compared 20000 passes against 60000 before)
 					DelBuff(sa3.NPC, zerg.Type);
-					Obs($"Calamity Zerg on the body: {zergN} spawns vs {baseN} without");
+					Obs($"Calamity Zerg on the body: {zergN} spawns vs {baseN} without ({NP} paired passes)");
 					Check("G2: Calamity's Zerg raises the spawns around the body", zergN > baseN);
 				}
 				else Inf("Calamity Zerg buff not found by name; its effect is Calamity's EditSpawnRate reading the lent dummy's Calamity().zerg, not exercised");
@@ -481,6 +530,16 @@ namespace Levy.Common.Testing
 			float d1 = Vector2.Distance(sa.NPC.Center, wall.Center);
 			Obs($"body above the Underworld layer: tongued seen={tonguedSeen}, pull steps={ParityWall.Pulls - pulls0}, distance to the wall {d0:0} -> {d1:0} in {t} ticks");
 			Check("W: a Horrified body above the Underworld layer is tongued and pulled toward the wall", tonguedSeen && d1 < d0 - 200);
+			// Expert tongue drain: the tongued body loses life by lifeRegen -100 (50 a second); Normal mode does not
+			{
+				int gm0 = Main.GameMode; sa.NPC.life = sa.NPC.lifeMax;
+				void Reset() { sa.NPC.position = new Vector2(wall.Center.X + dir * 1400 - sa.NPC.width / 2f, yHigh); sa.NPC.velocity = Vector2.Zero; AgentParity.StateOf(sa).Tongued = false; sa.NPC.life = sa.NPC.lifeMax; }
+				int Drop(int mode) { Main.GameMode = mode; Reset(); Step(2, false); int l0 = sa.NPC.life; long d0 = ParityWall.Drained; int tt = 0; for (; tt < 30; tt++) Step(1, false); Main.GameMode = gm0; return l0 - sa.NPC.life; }
+				int dropExp = Drop(GameModeID.Expert); long drainedExp = ParityWall.Drained; int dropNorm = Cal ? 0 : Drop(GameModeID.Normal);   // (Calamity switches Revengeance off in a Normal game, so its half does not run the Normal arm)
+				Obs($"tongued body for 30 ticks: life lost {dropExp} in Expert (drain counter {drainedExp}), {dropNorm} in Normal");
+				Check("W: in Expert the tongue drains a tongued body's life (50 a second), in Normal it does not", dropExp >= 15 && dropExp <= 60 && dropNorm <= 2);
+				sa.NPC.life = sa.NPC.lifeMax; AgentParity.StateOf(sa).Tongued = false; Main.GameMode = gm0;
+			}
 			// far tongued body dies (distance > 3000)
 			var k1 = MakeLevy("Pvt. Agent K1", uAt, true); var sk1 = Body(k1); Step(2, false);
 			sk1.NPC.position = new Vector2(wall.Center.X + dir * 900 - sk1.NPC.width / 2f, yHigh); Pin(k1, () => new Vector2(Wall().Center.X + Wall().direction * 900, yHigh)); Step(6, false);
@@ -503,7 +562,10 @@ namespace Levy.Common.Testing
 			// Calamity: speed near vs far, enrage
 			if (Cal)
 			{
+				_god = true;   // the Wall's lasers and Hungries would kill the pinned body well before 1100 ticks of the far arm
 				CalamityWall(a, sa);
+				CalamityWallDeath(a, sa);
+				_god = false;
 			}
 			else Inf("the 640 / 960 px speed and enrage factors are Calamity's WallOfFleshAI, which reads Main.player[NPC.target]: measured only in the Calamity half of this lab");
 			_pins.Clear(); Remove(a); KillWall(); SetRevengeance(false);
@@ -545,6 +607,60 @@ namespace Levy.Common.Testing
 			Obs($"Calamity Wall enrage after the body stayed 1500 px away: {(enraged ? "enraged after " + enrageAt + " ticks" : "not enraged in 1100 ticks")}; ai[3]={wall.ai[3]}, newAI[1]={NewAI()?[1]}");
 			Check("W/Calamity: a tank body within 640 px holds the Wall slower than a body kept far away", near < far || (near > 0 && far > near * 1.05));
 			Check("W/Calamity: a body more than 960 px away long enough enrages the Wall", enraged);
+		}
+
+
+		private static bool CalDeath() => (bool)(ModLoader.GetMod("CalamityMod").Code.GetType("CalamityMod.World.CalamityWorld")?.GetField("death", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) ?? false);
+		private static bool _deathWas; private static int _modeWas2;
+		/// <summary>Death mode (CalamityWorld.death) on top of Revengeance, with the game in Master.</summary>
+		private static void SetDeath(bool on)
+		{
+			if (!Cal) return;
+			var f = ModLoader.GetMod("CalamityMod").Code.GetType("CalamityMod.World.CalamityWorld")?.GetField("death", BindingFlags.Public | BindingFlags.Static);
+			if (f == null) return;
+			if (on) { _deathWas = (bool)f.GetValue(null); _modeWas2 = Main.GameMode; Main.GameMode = GameModeID.Master; f.SetValue(null, true); } else { f.SetValue(null, _deathWas); Main.GameMode = _modeWas2; }
+		}
+
+		/// <summary>Wall of Flesh in Calamity Death mode + Master, read against Calamity's WallOfFleshAI: near speed (2 + 4 (1 - life) ) x clamp(1 + (d - 640) 0.002) x 1.1, far speed with the Death boost lerp(0, 4, (d - 640) / 960) and the
+		/// off-screen counter, enrage after 150 - 130 (1 - life) ticks (600 outside Death) at x3.25. A real player in slot 0 is not needed: the same code reads Main.player[target], which for a body is its lent dummy.</summary>
+		private static void CalamityWallDeath(SoldierRecord a, SoldierNPC sa)
+		{
+			NPC wall = Wall(); if (wall == null) return;
+			var mod = ModLoader.GetMod("CalamityMod");
+			GlobalNPC cg = null; FieldInfo newAI = null;
+			if (mod.TryFind<GlobalNPC>("CalamityGlobalNPC", out cg)) newAI = cg.GetType().GetField("newAI", BindingFlags.Public | BindingFlags.Instance);
+			float[] NewAI() => newAI == null ? null : newAI.GetValue(wall.GetGlobalNPC(cg)) as float[];
+			SetDeath(true);
+			try
+			{
+				{ var n0 = NewAI(); if (n0 != null) { n0[0] = 0; n0[1] = 0; } wall.ai[3] = 0f; }
+				Func<float, Vector2> rel = off => new Vector2(Wall().Center.X + Wall().direction * off, Wall().Center.Y);
+				float lr = Math.Clamp(wall.life / (float)wall.lifeMax, 0f, 1f);
+				Pin(a, () => rel(500)); Step(60, false);
+				double sum = 0; int n = 0;
+				for (int i = 0; i < 120; i++) { Step(1, false); sum += Math.Abs(wall.velocity.X); n++; }
+				double near = sum / n, nearWant = (2 + 4 * (1 - lr)) * Math.Clamp(1 + (500 - 640) * 0.002, 0.4, 2) * 1.1;
+				Obs($"Calamity Death+Master Wall, body 500 px ahead: {near:0.000} px/tick (Calamity's formula: {nearWant:0.000}); life ratio {lr:0.00}, GameMode {Main.GameMode}");
+				Check("W/Calamity Death: the Wall's speed with a tank body 500 px away matches WallOfFleshAI's Death formula", Math.Abs(near - nearWant) < nearWant * 0.04);
+				Pin(a, () => rel(1500));
+				float want0 = 150f - 130f * (1f - lr);
+				double boost = 4.0 * Math.Clamp((1500 - 640) / 960.0, 0, 1);
+				double preWant = (2 + boost + 4 * (1 - lr)) * Math.Clamp(1 + (1500 - 960) * 0.001, 0.4, 2) * 1.1, postWant = (2 + boost + 4 * (1 - lr)) * 3.25 * 1.1;
+				double pre = 0, post = 0; int np = 0, nq = 0, enrageAt = -1;
+				for (int i = 0; i < 700; i++)
+				{
+					Step(1, false);
+					bool en = wall.ai[3] == 1f || (NewAI() != null && NewAI()[1] == 1f);
+					if (en && enrageAt < 0) enrageAt = i;
+					if (enrageAt < 0 && i >= 5 && i < want0 - 8) { pre += Math.Abs(wall.velocity.X); np++; }
+					if (enrageAt >= 0 && i > enrageAt + 6) { post += Math.Abs(wall.velocity.X); nq++; }
+				}
+				pre = np > 0 ? pre / np : 0; post = nq > 0 ? post / nq : 0;
+				Obs($"Calamity Death+Master Wall, body 1500 px ahead: enraged after {enrageAt} ticks (formula {want0:0}; the counter starts when the wall has run its first ticks), speed before {pre:0.00} (formula {preWant:0.00}), enraged {post:0.00} (formula {postWant:0.00})");
+				Check("W/Calamity Death: the off-screen body enrages the Wall within the Death timer (150 ticks at full life, not 600)", enrageAt >= 0 && enrageAt <= want0 + 25);
+				Check("W/Calamity Death: the Wall's pre-enrage and enraged speeds match WallOfFleshAI (boost lerp, x1.54, x3.25, x1.1)", Math.Abs(pre - preWant) < preWant * 0.06 && Math.Abs(post - postWant) < postWant * 0.06);
+			}
+			finally { SetDeath(false); { var n0 = NewAI(); if (n0 != null) { n0[0] = 0; n0[1] = 0; } wall.ai[3] = 0f; } }
 		}
 
 		// ---------------------------------------------------------------- cost

@@ -441,7 +441,14 @@ namespace Levy.Common.Agents.Body
 			if (!_isWall && t.HasTile) return "the tile now holds " + AgentWorld.TileName(_t.X, _t.Y);
 			Rectangle r = new Rectangle(_t.X * 16, _t.Y * 16, 16, 16);
 			for (int i = 0; i < Main.maxPlayers; i++) if (Main.player[i].active && Main.player[i].Hitbox.Intersects(r)) return "a player stands in the tile";
-			for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && Main.npc[i].ModNPC is SoldierNPC && Main.npc[i].Hitbox.Intersects(r)) return "a levy stands in the tile";
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC m = Main.npc[i];
+				if (!m.active || m.life <= 0 || !m.Hitbox.Intersects(r)) continue;
+				bool self = b.Npc != null && m.whoAmI == b.Npc.NPC.whoAmI;
+				string who = self ? "the body itself" : (m.ModNPC is SoldierNPC ? "a levy (" + m.GivenOrTypeName + ")" : m.friendly || m.townNPC ? m.GivenOrTypeName + " (an NPC)" : m.GivenOrTypeName);
+				return $"{who} stands in the tile (it covers x {m.Hitbox.X / 16}..{(m.Hitbox.Right - 1) / 16}, y {m.Hitbox.Y / 16}..{(m.Hitbox.Bottom - 1) / 16}); wait for it to move or place elsewhere";
+			}
 			return "the placement rules refused it here (anchor, overlap or a mod's CanPlace); try a neighbouring tile";
 		}
 	}

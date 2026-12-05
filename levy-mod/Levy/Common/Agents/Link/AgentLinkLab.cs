@@ -63,7 +63,7 @@ namespace Levy.Common.Agents.Link
 			{
 				int type = (int?)j["type"] ?? NPCID.Guide; int x = (int)j["x"], y = (int)j["y"];
 				int i = NPC.NewNPC(new EntitySource_WorldEvent(), x * 16 + 8, y * 16 + 8, type);
-				var m = Main.npc[i]; m.homeless = false; m.aiStyle = -1; m.velocity = Vector2.Zero; m.noGravity = true; m.noTileCollide = true; m.knockBackResist = 0f; m.Center = new Vector2(x * 16 + 8, y * 16 + 8); m.netUpdate = true;
+				var m = Main.npc[i]; m.homeless = false; m.aiStyle = -1; m.velocity = Vector2.Zero; m.noGravity = true; m.noTileCollide = true; m.knockBackResist = 0f; m.Center = new Vector2(x * 16 + 8, y * 16 + 8); m.SpawnedFromStatue = true; m.timeLeft = 100000000; m.netUpdate = true; // a held NPC does not despawn
 				return new JObject { ["who"] = i, ["name"] = m.GivenOrTypeName, ["hitbox"] = $"{m.Hitbox.X / 16}..{(m.Hitbox.Right - 1) / 16} x {m.Hitbox.Y / 16}..{(m.Hitbox.Bottom - 1) / 16}" };
 			};
 			AgentAdmin.Extra["lab_set_item"] = j =>
@@ -80,6 +80,24 @@ namespace Levy.Common.Agents.Link
 				for (int x = cx - 6; x <= cx + 6; x++) for (int y = Y0 - 48; y <= Y0 - 44; y++) Solid(x, y, TileID.Stone);
 				for (int x = X0 + 60; x <= X0 + 140; x++) for (int y = Y0 + 4; y < Y0 + 70; y++) Solid(x, y, TileID.Stone); // the ground goes on deep under the strip, as ground does
 				return new JObject { ["x"] = cx, ["island_y"] = Y0 - 48, ["ground_y"] = Y0 - 1, ["surface"] = Scripts.BodyScript.SurfaceAt(cx), ["surface_clear_column"] = Scripts.BodyScript.SurfaceAt(X0 + 125) };
+			};
+			AgentAdmin.Extra["lab_set_tiles"] = j =>
+			{
+				int n = 0;
+				foreach (var p in (JArray)j["tiles"]) { int x = (int)p[0], y = (int)p[1], t = (int)p[2]; if (t < 0) Air(x, y); else Solid(x, y, (ushort)t); n++; }
+				foreach (var p in (JArray)j["tiles"]) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) WorldGen.SquareTileFrame((int)p[0] + dx, (int)p[1] + dy, false);
+				return n;
+			};
+			AgentAdmin.Extra["lab_teleport"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc");
+				s.AgentTeleport(new Vector2((int)j["x"] * 16 + 8, (int)j["y"] * 16 + 16)); return true;
+			};
+			AgentAdmin.Extra["lab_npc"] = j =>
+			{
+				var m = Main.npc[(int)j["who"]];
+				if (j["life"] != null) { m.lifeMax = m.life = (int)j["life"]; }
+				return new JObject { ["active"] = m.active, ["life"] = m.life, ["life_max"] = m.lifeMax, ["x"] = (int)(m.Center.X / 16f), ["y"] = (int)(m.Center.Y / 16f) };
 			};
 			AgentAdmin.Extra["lab_release_npc"] = j => { var m = Main.npc[(int)j["who"]]; m.active = false; m.netUpdate = true; return true; };
 			AgentAdmin.Extra["lab_unattended"] = j => { AgentMode.PauseUnattended = (bool?)j["on"] ?? true; AgentMode.UnattendedSec = (int?)j["sec"] ?? 20; AgentWorldDriver.LabAge((int?)j["age_ms"] ?? 0); return new JObject { ["on"] = AgentMode.PauseUnattended, ["sec"] = AgentMode.UnattendedSec }; };
@@ -99,7 +117,7 @@ namespace Levy.Common.Agents.Link
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC n = Main.npc[i];
-				if (WorldStep.IsNaturalHostile(n) && (Math.Abs(n.Center.X / 16 - Cx) < 160 && Math.Abs(n.Center.Y / 16 - FloorY) < 100 || ArenaOn && Math.Abs(n.Center.X / 16 - (ArenaX0 + 70)) < 120 && Math.Abs(n.Center.Y / 16 - ArenaY0) < 80)) n.active = false;
+				if (WorldStep.IsNaturalHostile(n) && !n.SpawnedFromStatue && (Math.Abs(n.Center.X / 16 - Cx) < 160 && Math.Abs(n.Center.Y / 16 - FloorY) < 100 || ArenaOn && Math.Abs(n.Center.X / 16 - (ArenaX0 + 70)) < 120 && Math.Abs(n.Center.Y / 16 - ArenaY0) < 80)) n.active = false;
 			}
 		}
 

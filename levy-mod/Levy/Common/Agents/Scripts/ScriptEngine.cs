@@ -60,11 +60,13 @@ namespace Levy.Common.Agents.Scripts
 		public const int FightTiles = 14, StuckTicks = 60 * 40;
 		public Agent A; public string Name; public JObject Args; public StopConditions Stop;
 		public uint Started, LastReport, LastProgressTick, FightTicks; public bool StartedDay, Suspended, Finished;
+		/// <summary>How many times a fight has suspended this script (a script that started a body action reads it to tell a fight's cancel from a failure).</summary>
+		public int Suspensions;
 		public string Status = "running", Note = "", FinalReason = "";
 		private Vector2 _anchor; private int _bagSig;
 		public int Actions, ActionsFailed;
 
-		public JObject Describe() => new JObject { ["name"] = Name, ["status"] = Suspended ? "suspended (fighting)" : Status, ["running_s"] = (int)((Main.GameUpdateCount - Started) / 60), ["progress"] = Progress(), ["note"] = Note, ["args"] = Args };
+		public virtual JObject Describe() => new JObject { ["name"] = Name, ["status"] = Suspended ? "suspended (fighting)" : Status, ["running_s"] = (int)((Main.GameUpdateCount - Started) / 60), ["progress"] = Progress(), ["note"] = Note, ["args"] = Args };
 
 		public virtual void Begin() { }
 		/// <summary>One step (body idle or busy); return a non-null reason to finish successfully.</summary>
@@ -108,7 +110,7 @@ namespace Levy.Common.Agents.Scripts
 			// fights belong to Levy's AI
 			if (InFight())
 			{
-				if (!Suspended) { Suspended = true; if (body.IsBusy) body.Cancel(); }
+				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
 			}
 			if (Suspended) { Suspended = false; Progressed(); }
@@ -122,6 +124,7 @@ namespace Levy.Common.Agents.Scripts
 			if (Vector2.Distance(p, _anchor) > 3 * 16) { _anchor = p; Progressed(); }
 			int sig = BagSig(body); if (sig != _bagSig) { _bagSig = sig; Progressed(); }
 			string done = Step(body);
+			if (Finished) return;
 			if (done != null) { Finish("done", done); return; }
 			if (Stop.Stuck && Main.GameUpdateCount - LastProgressTick > StuckTicks) { if (body.IsBusy) body.Cancel(); Finish("stuck", $"no progress for {StuckTicks / 60} s" + (Note != "" ? "; last: " + Note : "")); return; }
 			double every = AgentMode.ReportEveryMin * 3600;
@@ -164,14 +167,14 @@ namespace Levy.Common.Agents.Scripts
 		{
 			if (Finished) return;
 			Finished = true; Status = status; FinalReason = why ?? "";
-			var d = Describe(); d["reason"] = why;
+			var d = Describe(); d["reason"] = why; A.LastScript = (JObject)d.DeepClone();
 			AgentRegistry.Emit(A, status == "done" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
 		}
 	}
 
 	public static class ScriptEngine
 	{
-		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance" };
+		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue" };
 
 		public static void Tick(Agent a)
 		{
@@ -197,12 +200,13 @@ namespace Levy.Common.Agents.Scripts
 				"build" => new BuildScript(),
 				"farm" => new FarmScript(),
 				"stance" => new StanceScript(),
+				"queue" => new QueueScript(),
 				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
 			};
-			if (a.Script != null && !a.Script.Finished) { try { a.Body?.Cancel(); } catch (Exception) { } a.Script.Finish("cancelled", "replaced by " + name); }
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
 			r.Started = r.LastReport = r.LastProgressTick = Main.GameUpdateCount; r.StartedDay = Main.dayTime;
-			r.Begin();
+			r.Begin(); // a script that refuses its arguments (a bad queue step) throws here, before the running one is touched
+			if (a.Script != null && !a.Script.Finished) { try { a.Body?.Cancel(); } catch (Exception) { } a.Script.Finish("cancelled", "replaced by " + name); }
 			a.Script = r;
 			return r;
 		}
@@ -231,6 +235,7 @@ namespace Levy.Common.Agents.Scripts
 			["go_to"] = new() { ["place"] = Any, ["to"] = Any },
 			["guard"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
 			["farm"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
+			["queue"] = new() { ["steps"] = L },
 			["build_room"] = Build(), ["build"] = Build(),
 		};
 		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,

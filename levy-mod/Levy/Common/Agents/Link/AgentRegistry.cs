@@ -43,6 +43,8 @@ namespace Levy.Common.Agents.Link
 		public readonly Dictionary<string, string> Tactics = new() { ["stance"] = "normal", ["retreat_hp"] = "25" };
 		public readonly ExploredMap Explored = new();
 		public ScriptRun Script;
+		/// <summary>What the last script (or queue) that ended reported, so script_status can still say how it ended and which queue steps did not run.</summary>
+		public JObject LastScript;
 		/// <summary>Latest perception (from the shared scan), null until the first scan.</summary>
 		public AgentView View;
 		// detection state (main thread)

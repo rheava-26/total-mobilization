@@ -14,6 +14,8 @@ namespace Levy.Common.Movement
 		public float WalkSpeed = 1f;       // multiplier on town-NPC walk speed (Player.moveSpeed)
 		public float MaxRunSpeed = 3f;     // px/tick (a player runs 3, 6 with Hermes Boots)
 		public int JumpTiles = 3;          // vertical reach in tiles
+		/// <summary>An agent body only: how far up a player's held jump with this gear really goes (px), from the game's own Player.UpdateJumpHeight numbers (so a mod that raises the jump, Calamity, counts). 0 = not set (ordinary levies keep the tile model).</summary>
+		public float PlayerRisePx;
 		public int ExtraJumps;             // enabled tModLoader extra jumps (bottles, jars, mounts)
 		public bool HasWings; public int WingTimeMax; public bool CanGlide;
 		/// <summary>PARITY (agent bodies only, 0 for every normal levy): lava is open ground for this body. int.MaxValue = immune (Obsidian Skin, Lava Waders); a smaller number = a Lava Charm's ford width in tiles. See TileNav.LavaAllow.</summary>
@@ -160,6 +162,25 @@ namespace Levy.Common.Movement
 		/// Reads the dummy's stats. Balloons add to jumpSpeedBoost in UpdateEquips; Frog Leg, Empress Brooch and Moon Lord
 		/// Legs only add theirs in Player.UpdateJumpHeight (not run for the dummy), so their flags are added here.
 		/// </summary>
+		/// <summary>
+		/// An agent body jumps as a player does: the rise of a held jump is read from the same numbers Player.Update uses, by running Player.UpdateJumpHeight on the dummy (it sets the jump hold time and speed from the gear and from every mod's
+		/// hooks and IL edits: Calamity raises the base jump speed). The rise is hold-time x speed, then the coast under the player's gravity. Ordinary levies are not touched.
+		/// </summary>
+		public void ApplyPlayerJump(Player dummy)
+		{
+			if (dummy == null) return;
+			try
+			{
+				var m = typeof(Player).GetMethod("UpdateJumpHeight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+				if (m == null) return;
+				float s0 = Player.jumpSpeed; int h0 = Player.jumpHeight;
+				try { m.Invoke(dummy, null); float v = Player.jumpSpeed; int h = Player.jumpHeight; PlayerRisePx = h * v + v * v / (2f * Player.defaultGravity); }
+				finally { Player.jumpSpeed = s0; Player.jumpHeight = h0; }
+				if (PlayerRisePx > 0f) JumpTiles = Math.Clamp((int)(PlayerRisePx / 16f), 1, LevyConstants.Movement.MaxJumpTiles);
+			}
+			catch (Exception) { PlayerRisePx = 0f; }
+		}
+
 		public static MovementAbilities FromDummy(Player dummy)
 		{
 			var a = new MovementAbilities();

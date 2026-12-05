@@ -163,6 +163,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("explore checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_queue(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("queue checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_unattended(tk)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -285,9 +290,13 @@ def e2e_tooling(tk, adm):
     cs = tool(tk, "cancel_script"); time.sleep(0.6); b1 = body(tk)
     note(f"tooling cancel_script on a lone dig_to: busy before {busy0}; {cs.get('result')}; busy after {b1.get('busy')}; last {b1.get('last_result')}")
     check("tooling: cancel_script stops a body action started by hand (dig_to)", busy0 and cs["result"].get("body_action_cancelled") == "dig_to" and not b1.get("busy") and "cancel" in str(b1.get("last_result")), f"{busy0} {cs} {b1}")
-    tool(tk, "run_script", name="explore", args={"direction": "W"}); time.sleep(3.0)
-    busy1 = body(tk).get("busy"); cs2 = tool(tk, "cancel_script"); time.sleep(0.6); b2 = body(tk); st2 = tool(tk, "script_status")["result"]
-    check("tooling: cancel_script ends a running script and the body action it was running", busy1 and cs2["result"].get("cancelled") is True and not b2.get("busy") and st2.get("script") == "none", f"{busy1} {cs2} {b2.get('busy')} {st2}")
+    tool(tk, "run_script", name="explore", args={"direction": "W"}); time.sleep(1.5)
+    busy1 = body(tk).get("busy")
+    for _ in range(12):
+        if busy1: break
+        time.sleep(0.5); busy1 = body(tk).get("busy")
+    cs2 = tool(tk, "cancel_script"); time.sleep(0.6); b2 = body(tk); st2 = tool(tk, "script_status")["result"]
+    check("tooling: cancel_script ends a running script and the body action it was running", busy1 and cs2["result"].get("cancelled") is True and not b2.get("busy") and (st2.get("script") == "none" or st2.get("status") == "cancelled"), f"{busy1} {cs2} {b2.get('busy')} {st2}")
     tool(tk, "body_go_to", tile=[x0 + 130, y0 - 1]); time.sleep(1.0)
     ca = tool(tk, "cancel_action"); time.sleep(0.6); b3 = body(tk)
     check("tooling: cancel_action stops the plain body action", ca.get("ok") and ca["result"].get("cancelled") == "go_to" and not b3.get("busy"), f"{ca} {b3.get('busy')}")
@@ -327,6 +336,131 @@ def e2e_tooling(tk, adm):
     note(f"tooling death: events {kinds}; script_died text {sd and sd[0]['text'][:160]}; script_status {ss}; body {p0['x']},{p0['y']} -> {p1['x']},{p1['y']} busy {p1.get('busy')}")
     check("tooling: a script ends with a clear reason when the body dies (script_died event)", bool(sd) and "died" in sd[0]["text"], str(kinds))
     check("tooling: after the respawn no script runs and the body stays put (nothing resumes: no script, no action, no walk back west where explore was heading)", "respawn" in kinds and ss.get("script") == "none" and p1["x"] >= p0["x"] - 2 and not p1.get("busy"), f"{ss} {p0} {p1}")
+
+
+def qwait(tk, max_s=90):
+    """Polls script_status until the queue (or script) has ended; returns the last status object."""
+    t0 = time.time(); st = {}
+    while time.time() - t0 < max_s:
+        time.sleep(0.4)
+        st = tool(tk, "script_status")["result"]
+        if st.get("status") not in ("running", "suspended (fighting)"): return st
+    return st
+
+
+def tiles_at(pts):
+    return admin("lab_tiles", at=[list(p) for p in pts])
+
+
+def e2e_queue(tk, adm):
+    """The queue: fine movement, guards, saved routines, aim-and-fire, refusals, override, items by name. Everything runs on the real body through the same actions as the body_* tools."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; S = x0 + 40
+    aid = adm["id"]
+    # an earlier section may have left the body dead (its position then reads 0): bring it back first
+    tool(tk, "cancel_script")
+    t0 = time.time()
+    while time.time() - t0 < 90:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    time.sleep(1.5)
+    note(f"queue sandbox start: body {json.dumps(body(tk))[:200]}")
+    # a clear sandbox on the floor (the lab's torches stand every 6 tiles)
+    admin("lab_set_tiles", tiles=[[x, f, -1] for x in range(S - 2, S + 36)] + [[x, f - 1, -1] for x in range(S - 2, S + 36)])
+    for it, n in (("Stone Block", 40), ("Rope", 20), ("Handgun", 1), ("Musket Ball", 200), ("Lesser Healing Potion", 2)): admin("give", agent=aid, item=it, count=n)
+    tl = call("/tools", None, tk)[1]["result"]
+    names = [t["name"] for t in tl]
+    new = [n for n in ("queue", "routine_save", "routines", "body_walk", "body_hold", "body_jump", "body_wait", "body_select", "body_face") if n in names]
+    check("queue: the queue, routine and fine-control tools are listed", len(new) == 9, str(new))
+    qd = next(t["description"] for t in tl if t["name"] == "queue")
+    check("queue: the tool says routine work runs best as a script, and that it stops at the first refusal; the vocabulary is in the schema", "run_script does routine work best" in qd and "first refusal" in qd and "hp_pct" in json.dumps(next(t for t in tl if t["name"] == "queue")), qd[:160])
+    # ---- an item by name in a single body action
+    note(f"queue before teleport: body {json.dumps(body(tk))[:160]}")
+    admin("lab_teleport", agent=aid, x=S + 1, y=f); time.sleep(1.0)
+    note(f"queue after teleport: body {json.dumps(body(tk))[:200]} events {[e['kind'] for e in events(tk, 0.1)]}")
+    r1 = tool(tk, "body_place", tile=[S - 1, f], item_type="Stone Block"); wait_idle(tk, 20)
+    bad = tool(tk, "body_place", tile=[S - 1, f - 1], item_type="Wall")
+    t = tiles_at([(S - 1, f)])
+    note(f"queue item by name: place Stone Block -> {r1.get('result')} tile {t}; 'Wall' -> {bad.get('error') or bad.get('result')}")
+    check("queue: body_place takes an item by name ('Stone Block'), and an ambiguous name is refused with the matches listed", r1["result"].get("ok") and t == [1] and "fits" in json.dumps(bad), f"{r1} {t} {bad}")
+    # ---- a 3-block wall from walk + place steps
+    time.sleep(0.8); b = body(tk); bx = b["x"]
+    steps = [{"action": "walk", "tiles": 1}, {"action": "place", "tile": [bx, f], "item": "Stone Block"}, {"action": "walk", "tiles": 1}, {"action": "place", "tile": [bx + 1, f], "item": "Stone Block"},
+             {"action": "walk", "tiles": 1}, {"action": "place", "tile": [bx + 2, f], "item": "Stone Block"}]
+    st0 = tool(tk, "queue", steps=steps); st = qwait(tk, 90); wall = tiles_at([(bx, f), (bx + 1, f), (bx + 2, f)]); b2 = body(tk)
+    note(f"queue wall: start {json.dumps(st0.get('result'))[:200]} | end {st.get('status')} {st.get('progress')} {st.get('note')} | tiles {wall} body x {bx}->{b2['x']}")
+    check("queue: a 3-block wall built with walk and place steps stands (three stone blocks in a row)", st.get("status") == "done" and wall == [1, 1, 1], f"{st} {wall} x={b2['x']} want {bx + 3}")
+    # ---- an until guard stops the repeated step
+    b = body(tk); gx = b["x"] + 6
+    st0 = tool(tk, "queue", steps=[{"action": "hold", "direction": "right", "ticks": 20, "until": f"x == {gx}", "max": 40}]); st = qwait(tk, 90); b2 = body(tk)
+    note(f"queue until: goal x {gx}; end {st.get('status')} {st.get('last_step')} body x {b['x']}->{b2['x']}")
+    check("queue: 'hold right until x == N' stops on the tile (the step repeated and stopped when the condition held)", st.get("status") == "done" and gx <= b2["x"] <= gx + 1 and "held" in st.get("last_step", ""), f"{st} x={b2['x']} want {gx}")
+    tool(tk, "queue", steps=[{"action": "walk", "tiles": 3, "until": f"x >= {gx - 2}"}]); st = qwait(tk, 30)
+    check("queue: an 'until' that already holds skips the step and says so", st.get("status") == "done" and "skipped" in json.dumps(st), json.dumps(st)[:300])
+    tool(tk, "queue", steps=[{"action": "wait", "ticks": 5, "until": "x == 1", "max": 3}]); st = qwait(tk, 30)
+    check("queue: an 'until' that never holds stops at 'max' runs with the current value in the reason", st.get("status") == "stuck" and "still false after 3 runs" in json.dumps(st) and "x is" in json.dumps(st), json.dumps(st)[:300])
+    # ---- a saved routine: a rope column, run again with other parameters
+    for ax in (S + 9, S + 12): admin("lab_set_tiles", tiles=[[ax, f - 6, 1]])
+    sv = tool(tk, "routine_save", name="rope_column", steps=[{"action": "place", "tile": ["$x", "$y"], "item": "Rope"}, {"action": "place", "tile": ["$x", "$y+1"], "item": "Rope"}, {"action": "place", "tile": ["$x", "$y+2"], "item": "Rope"}], note="three ropes down from y")
+    note(f"queue routine_save: {sv.get('result') or sv.get('error')}")
+    check("queue: routine_save keeps a named routine and reports its $parameters", sv.get("ok") and sv["result"]["params"] == ["x", "y"], str(sv))
+    badsave = tool(tk, "routine_save", name="bad one", steps=[{"action": "walk", "tiles": 1}])
+    nosuch = tool(tk, "routine_save", name="oops", steps=[{"action": "dance"}])
+    check("queue: a bad routine name or an unknown action is refused with what to use", not badsave.get("ok") and "letters" in json.dumps(badsave) and not nosuch.get("ok") and "no body action 'dance'" in json.dumps(nosuch), f"{badsave} {nosuch}")
+    miss = tool(tk, "queue", routine="rope_column", args={"x": S + 16})
+    check("queue: running a routine without a parameter is refused naming it", not miss.get("ok") and "'y'" in json.dumps(miss), str(miss))
+    tool(tk, "queue", routine="rope_column", args={"x": S + 9, "y": f - 5}); st = qwait(tk, 90)
+    r1t = tiles_at([(S + 9, f - 5), (S + 9, f - 4), (S + 9, f - 3)])
+    tool(tk, "queue", routine="rope_column", args={"x": S + 12, "y": f - 5}); st2 = qwait(tk, 90)
+    r2t = tiles_at([(S + 12, f - 5), (S + 12, f - 4), (S + 12, f - 3)])
+    note(f"queue rope column: first {st.get('status')} tiles {r1t}; second {st2.get('status')} tiles {r2t}; routine field {st2.get('routine')}")
+    check("queue: the rope_column routine builds a column of rope, and runs again at other coordinates", st.get("status") == "done" and all(v > 0 for v in r1t) and st2.get("status") == "done" and all(v > 0 for v in r2t) and st2.get("routine") == "rope_column", f"{st} {r1t} {st2} {r2t}")
+    lst = tool(tk, "routines")["result"]["routines"]
+    persisted = os.path.exists(os.path.join(A.out, "out", "routines", aid + ".json"))
+    check("queue: the routines tool lists it with its steps, and it is written to the agent's own file", "rope_column" in lst and lst["rope_column"]["params"] == ["x", "y"] and persisted, f"{list(lst)} file={persisted}")
+    # ---- aim and fire at a target dummy
+    bag = tool(tk, "look", what="inventory")["result"]["bag"]
+    slot = next(int(l.split(": ", 1)[0]) for l in bag if l.split(": ", 1)[1].startswith("Handgun"))
+    dx = S + 16
+    dm = admin("lab_hold_npc", type=3, x=dx, y=f - 1); who = dm["who"]; admin("lab_npc", who=who, life=100000)
+    b = body(tk)
+    note(f"queue dummy: npc {who} {dm.get('name')} at {dx},{f - 1}; body at {b['x']},{b['y']}")
+    tool(tk, "queue", steps=[{"action": "select", "bag_slot": slot}, {"action": "face", "tile": [dx, f - 1]}, {"action": "use_item"}, {"action": "wait", "ticks": 20}, {"action": "use_item"}, {"action": "wait", "ticks": 20}, {"action": "use_item"}])
+    st = qwait(tk, 12); d1 = admin("lab_npc", who=who)
+    note(f"queue aim and fire: {st.get('status')} {st.get('last_step')} | dummy life {d1['life']}/{d1['life_max']}")
+    check("queue: select + face + use_item fires the held gun at a target and the dummy loses life", d1["life"] < 100000, f"{st} {d1}")
+    tool(tk, "cancel_script")  # a hostile in sight can suspend the queue while the body fights it; the shots are what this check is about
+    admin("lab_release_npc", who=who)
+    # ---- an if guard that does not fire, and one that does
+    pslot = next(int(l.split(": ", 1)[0]) for l in tool(tk, "look", what="inventory")["result"]["bag"] if "Lesser Healing Potion" in l.split(": ", 1)[1])
+    h0 = body(tk); admin("lab_hurt", agent=aid, damage=h0["hp"] - h0["hp_max"])  # full life (the fight above may have cost some)
+    c0 = bag_count(tk, "Lesser Healing Potion")
+    tool(tk, "queue", steps=[{"action": "use_item", "bag_slot": pslot, "if": "hp < 40%"}]); st = qwait(tk, 20)
+    c1 = bag_count(tk, "Lesser Healing Potion")
+    check("queue: an 'if hp < 40%' step is skipped at full life (no potion drunk) and the skip is reported", st.get("status") == "done" and c1 == c0 and "skipped" in json.dumps(st), f"{st} {c0}->{c1}")
+    hb = body(tk); admin("lab_hurt", agent=aid, damage=int(hb["hp"] * 0.75)); hb2 = body(tk)
+    tool(tk, "queue", steps=[{"action": "use_item", "bag_slot": pslot, "if": "hp < 40%"}]); st = qwait(tk, 20)
+    c2 = bag_count(tk, "Lesser Healing Potion"); hb3 = body(tk)
+    note(f"queue if: hp {hb['hp']} -> {hb2['hp']} -> {hb3['hp']}, potions {c1}->{c2}")
+    check("queue: the same step fires when life is under 40% (the potion is drunk through the real item use and life rises)", st.get("status") == "done" and c2 == c1 - 1 and hb3["hp"] > hb2["hp"], f"{st} potions {c1}->{c2} hp {hb2['hp']}->{hb3['hp']}")
+    # ---- a refusal stops the queue and reports the rest
+    tool(tk, "queue", steps=[{"action": "walk", "tiles": -1}, {"action": "place", "tile": [S + 8, f], "item": "Gold Bar"}, {"action": "walk", "tiles": 1}, {"action": "wait", "ticks": 5}])
+    st = qwait(tk, 30)
+    note(f"queue refusal: {st.get('status')} step {st.get('failed_step')} reason {st.get('failed_reason')} not_run {st.get('steps_not_run')} remaining {json.dumps(st.get('remaining'))[:200]}")
+    check("queue: a refused step ends the queue with that step's reason, and the steps that did not run are listed", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and len(st.get("remaining", [])) == 3 and st.get("failed_reason"), json.dumps(st)[:400])
+    # ---- a bad step refuses the call and leaves a running queue alone
+    tool(tk, "queue", steps=[{"action": "wait", "ticks": 300}]); time.sleep(0.5)
+    badq = tool(tk, "queue", steps=[{"action": "walk", "tiles": 1}, {"action": "teleport", "tile": [1, 1]}]); live = tool(tk, "script_status")["result"]
+    check("queue: a queue with a bad step is refused before anything runs, naming the step, and the running queue is untouched", not badq.get("ok") and "queue step 2" in json.dumps(badq) and live.get("status") == "running", f"{badq} {live.get('status')}")
+    # ---- a hand-started body action takes the body from a running queue, and says so
+    hj = tool(tk, "body_jump", hold_ticks=15); time.sleep(0.5); live = tool(tk, "script_status")["result"]
+    note(f"queue override: {hj.get('result')} | script_status {live.get('status')} {live.get('note') or live.get('progress')}")
+    check("queue: calling body_jump by hand cancels the running queue and the result reports which step and how many did not run", hj.get("ok") and hj["result"].get("ok") and hj["result"].get("overrode_queue", {}).get("steps_not_run", 0) >= 1, f"{hj} {live.get('status')}")
+    wait_idle(tk, 20)
+    # ---- a jump with a hold and a direction
+    y_before = body(tk)["y"]; jr = tool(tk, "body_jump", hold_ticks=8, direction="right"); b = wait_idle(tk, 20)
+    check("queue: body_jump with a hold and a direction jumps, moves and lands (a real jump through the body's own arc)", jr["result"].get("ok") and abs(b["y"] - y_before) <= 1 and "landed" in str(b.get("last_result")), f"{jr} {b.get('last_result')}")
+    bad2 = tool(tk, "body_hold", direction="up", ticks=5)
+    check("queue: a bad direction is refused saying what is allowed", "left or right" in json.dumps(bad2), str(bad2))
 
 
 def main():
@@ -369,6 +503,17 @@ def main():
     png = base64.b64decode(lk.get("png_base64", "")) if lk.get("png_base64") else b""
     if png: open(os.path.join(A.out, "look_a1.png"), "wb").write(png)
     check("look returns a PNG of the screen", png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 200, f"{len(png)} bytes")
+    # ---- look: the coordinate grid (default view, a zoomed spot, a bad pairing)
+    me = lk.get("you") or [0, 0]
+    check("look grid: the default view names the origin, your tile, the pixels per tile, a legend of tile types and a text for it", isinstance(lk.get("origin"), list) and lk.get("px_per_tile", 0) >= 8 and isinstance(lk.get("tiles"), list) and len(lk["tiles"]) > 0 and bool(lk.get("text")), f"origin {lk.get('origin')} you {lk.get('you')} px {lk.get('px_per_tile')} kinds {lk.get('kinds_in_view')}")
+    check("look grid: the image is a sane size (under 150 KB and 2000 px a side)", 0 < lk.get("png_bytes", 0) < 150000 and max(lk.get("image_px", [9999, 9999])) <= 2000, f"{lk.get('png_bytes')} bytes {lk.get('image_px')}")
+    zm = tool(a1, "look", x=me[0], y=me[1], w=24, h=14).get("result", {})
+    zpng = base64.b64decode(zm.get("png_base64", "")) if zm.get("png_base64") else b""
+    if zpng: open(os.path.join(A.out, "look_a1_zoom.png"), "wb").write(zpng)
+    check("look grid: x, y, w, h look at one spot (24 x 14 tiles centred on x,y, larger pixels per tile)", zm.get("width_tiles") == 24 and zm.get("height_tiles") == 14 and zm.get("origin") == [me[0] - 12, me[1] - 7] and zm.get("px_per_tile", 0) > lk.get("px_per_tile", 99), f"{zm.get('origin')} {zm.get('width_tiles')}x{zm.get('height_tiles')} px {zm.get('px_per_tile')} bytes {len(zpng)}")
+    note(f"look sizes: default {lk.get('png_bytes')} bytes {lk.get('image_px')} at {lk.get('px_per_tile')} px/tile; zoom {len(zpng)} bytes {zm.get('image_px')} at {zm.get('px_per_tile')} px/tile; legend {[t['name'] for t in lk.get('tiles', [])][:8]}")
+    badlk = tool(a1, "look", x=5)
+    check("look grid: x without y is refused saying to give both", "both x and y" in json.dumps(badlk), str(badlk)[:200])
     mm = tool(a1, "look", what="minimap").get("result", {}).get("minimap", "")
     check("look minimap is a character map with the body", "@" in mm and "#" in mm, mm[:80])
 

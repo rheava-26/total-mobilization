@@ -63,7 +63,7 @@ namespace Levy.Common.Agents.Link
 		{
 			string id = (string)j["id"] ?? throw new ArgumentException("id"); int levy = (int?)j["levy_id"] ?? throw new ArgumentException("levy_id");
 			var rec = RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == levy);
-			if (rec != null && (bool?)j["make_body"] != false) MakeAgentBody(rec);
+			if (rec != null && (bool?)j["make_body"] != false) MakeAgentBody(rec, (bool?)j["start_kit"]);
 			var a = AgentRegistry.Add(id, (string)j["name"] ?? rec?.Name ?? id, levy, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name };
@@ -75,22 +75,22 @@ namespace Levy.Common.Agents.Link
 			string id = (string)j["id"] ?? throw new ArgumentException("id");
 			string name = (string)j["name"] ?? ("Pvt. " + char.ToUpperInvariant(id[0]) + id.Substring(1));
 			var at = new Vector2(((int?)j["x"] ?? Main.spawnTileX) * 16f + 8f, ((int?)j["y"] ?? Main.spawnTileY) * 16f);
-			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword);
+			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword, (bool?)j["start_kit"]);
 			if (rec == null) throw new InvalidOperationException("the levy body did not spawn");
 			var a = AgentRegistry.Add(id, name, rec.Id, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = rec.Id, ["name"] = name, ["body_index"] = rec.BodyIndex };
 		}
 
-		/// <summary>Marks a levy as an agent body (the body implementation's <see cref="Body.AgentBodySystem.MakeAgent"/>) and, for a new agent, gives it a fresh player's tools. False when there was no record.</summary>
-		public static bool MakeAgentBody(SoldierRecord rec)
+		/// <summary>Marks a levy as an agent body (the body implementation's <see cref="Body.AgentBodySystem.MakeAgent"/>) and, for a new agent, gives it what a new player character starts with (<see cref="Body.AgentStartKit"/>; off with start_kit false or <see cref="AgentMode.StartKit"/>). False when there was no record.</summary>
+		public static bool MakeAgentBody(SoldierRecord rec, bool? startKit = null)
 		{
 			if (rec == null) return false;
 			try
 			{
 				bool fresh = !rec.AgentMode;
 				Body.AgentBodySystem.MakeAgent(rec);
-				if (fresh && rec.Agent != null && rec.Agent.Inventory.All(i => i.IsAir)) foreach (int t in new[] { ItemID.CopperPickaxe, ItemID.CopperAxe }) { var it = new Item(); it.SetDefaults(t); rec.Agent.AddToBag(it); }
+				if (fresh && rec.Agent != null && (startKit ?? AgentMode.StartKit) && rec.Agent.Inventory.All(i => i.IsAir)) Body.AgentStartKit.Grant(rec);
 				return true;
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] MakeAgent failed: " + e.Message); return false; }
@@ -109,7 +109,7 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["gave"] = n - left, ["item"] = proto.Name };
 		}
 
-		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon)
+		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null)
 		{
 			var rec = new SoldierRecord
 			{
@@ -120,7 +120,7 @@ namespace Levy.Common.Agents.Link
 			var w = new Item(); w.SetDefaults(weapon); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);
 			rec.Order = SoldierOrder.Hold; rec.HoldPos = at; rec.LoadoutLocked = true;
 			RosterSystem.Instance.Regulars.Add(rec);
-			MakeAgentBody(rec);
+			MakeAgentBody(rec, startKit);
 			int body = RosterSystem.Instance.SpawnBody(rec, at);
 			if (body < 0 || !rec.HasBody) return null;
 			Main.npc[body].Bottom = at;

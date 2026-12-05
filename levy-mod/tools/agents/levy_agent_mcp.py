@@ -65,8 +65,9 @@ def call_tool(name, args):
     if name == "status" and not want_json and isinstance(res, dict) and "text" in res:
         return {"content": [{"type": "text", "text": res["text"]}]}
     if name == "look" and isinstance(res, dict) and res.get("png_base64"):
-        meta = {k: v for k, v in res.items() if k != "png_base64"}
-        return {"content": [{"type": "image", "data": res["png_base64"], "mimeType": "image/png"}, {"type": "text", "text": json.dumps(meta)}]}
+        meta = {k: v for k, v in res.items() if k not in ("png_base64", "text")}
+        text = res.get("text") or json.dumps(meta)
+        return {"content": [{"type": "image", "data": res["png_base64"], "mimeType": "image/png"}, {"type": "text", "text": text}]}
     if isinstance(res, dict) and len(res) == 1 and isinstance(next(iter(res.values())), str):
         return {"content": [{"type": "text", "text": next(iter(res.values()))}]}
     return {"content": [{"type": "text", "text": json.dumps(res, indent=None, separators=(",", ":"))}]}

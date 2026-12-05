@@ -310,7 +310,7 @@ namespace Levy.Common.Agents.Body
 			if (!WorldGen.InWorld(x, y, 2)) return Fail("the tile " + P(_t) + " is outside the world");
 			_slot = b.Inv.Find(_type);
 			_name = AgentWorld.ItemName(_type);
-			if (_slot < 0 || _slot >= AgentInventory.CursorSlot) return Fail($"no {_name} in the bag");
+			if (_slot < 0 || _slot >= AgentInventory.CursorSlot) return Fail($"no {_name} in the bag: look with what=inventory lists what you carry; craft it (recipes) or take it from a chest first");
 			Item it = b.Bag[_slot];
 			if (it.createTile < 0 && it.createWall <= 0) return Fail($"{_name} is not placeable (not a block, wall, platform or furniture)");
 			_isWall = it.createTile < 0 && it.createWall > 0;

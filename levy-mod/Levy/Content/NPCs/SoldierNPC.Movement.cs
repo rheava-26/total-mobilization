@@ -162,18 +162,20 @@ namespace Levy.Content.NPCs
 			int dir = dx >= 0f ? 1 : -1;
 			bool reversing = _reverseTicks > 0;
 			if (reversing) { _reverseTicks--; dir = -dir; }
-			float maxSpeed = 0f, accel = 0f;
+			float maxSpeed = 0f, accel = 0f; bool agentAccel = false;
 			if (horizontal)
 			{
 				int face = FacingWhileMoving(dir);
 				npc.direction = face; npc.spriteDirection = face;
 				bool close = Math.Abs(_pathFromRoute && !TravelLegacy.On && HasMoveGoal ? MoveGoal.X - npc.Center.X : dx) < WalkWithinTiles * 16 && !Retreating && !_blastFlee; // a retreat always runs, however short the step; on a planned route the waypoints are close together, the leg end is what counts
-				bool walk = !_blastFlee && (reversing || (close && !(PathSearch.Travel6On && _pathFromRoute && RouteFlying && !grounded)) || State == SoldierState.Idle || State == SoldierState.Patrol);   // (a glide to a landing does not slow to a stroll for its last six tiles)
+				bool agentRun = global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this); // an agent body moves as a player does: one run speed, no stroll near a goal, the player's own acceleration
+				bool walk = !_blastFlee && (reversing || (close && !agentRun && !(PathSearch.Travel6On && _pathFromRoute && RouteFlying && !grounded)) || State == SoldierState.Idle || State == SoldierState.Patrol);   // (a glide to a landing does not slow to a stroll for its last six tiles)
 				maxSpeed = walk ? WalkSpeedPx * Abilities.WalkSpeed : Abilities.MaxRunSpeed; // MaxRunSpeed already carries moveSpeed the way Player.Update applies it (not on the sprint)
 				float floorAccel = 1f;
 				if (!walk && grounded && _floorKind != TileRun.Floor.Plain && TileRun.On) { TileRun.Resolve(Abilities, _floorKind, out maxSpeed, out floorAccel, out _); FloorTicks++; FloorTop = maxSpeed; } // asphalt, honey, ice: what the floor does to a run (SoldierNPC.TileRun in Common/Movement)
 				if (State == SoldierState.Routed && !walk) maxSpeed *= LevyConstants.RoutedSpeedMult;
 				accel = (walk ? WalkAccel : RunAccel) * floorAccel;
+				if (agentRun && !walk) { agentAccel = true; accel = Math.Max(0.01f, Abilities.RunAcceleration) * floorAccel; } // Player.runAcceleration (after moveSpeed and the mods' run-speed hooks) instead of the levy's 0.2
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
 				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
@@ -220,7 +222,7 @@ namespace Levy.Content.NPCs
 				{
 					if (_blocked) { npc.velocity.X *= BlockedDecel; _dbgKind = 1; }
 					else if (MobilityMode >= 1 && LavaAhead(dir)) { npc.velocity.X *= 0.5f; _dbgKind = 2; }   // never run or drift toward lava, on the ground or in the air
-					else { Accelerate(dir, maxSpeed, accel); _dbgKind = 3; _dbgDir = dir; _dbgMax = maxSpeed; _dbgVx = npc.velocity.X; }
+					else { if (agentAccel) AccelerateAsPlayer(dir, maxSpeed, accel); else Accelerate(dir, maxSpeed, accel); _dbgKind = 3; _dbgDir = dir; _dbgMax = maxSpeed; _dbgVx = npc.velocity.X; }
 				}
 				else Decelerate();
 				DbgJump = jumpTiles * 10 + (horizontal ? 1 : 0) + (grounded ? 2 : 0) + (_blocked ? 4 : 0);
@@ -629,6 +631,7 @@ namespace Levy.Content.NPCs
 
 		private float Gravity()
 		{
+			if (global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) return Player.defaultGravity; // an agent body is under a player's gravity (see Agent_ExtraGravity)
 			float g = NPC.gravity;
 			return g > 0f ? g : DefaultGravity;
 		}
@@ -660,6 +663,24 @@ namespace Levy.Content.NPCs
 			NPC.velocity.X = v;
 		}
 
+		/// <summary>Player.HorizontalMovement on the ground: speed rises by the run acceleration each tick up to the cap; turning round also takes off the braking (runSlowdown) first; above the cap it is not pushed further.</summary>
+		private void AccelerateAsPlayer(int dir, float maxSpeed, float accel)
+		{
+			float v = NPC.velocity.X;
+			float brake = Math.Max(0f, Abilities.RunSlowdown);
+			if (dir > 0)
+			{
+				if (v < maxSpeed) { if (v < -brake) v += brake; v += accel; if (v > maxSpeed) v = maxSpeed; }
+				else if (v > maxSpeed) v = Math.Max(maxSpeed, v - brake);
+			}
+			else
+			{
+				if (v > -maxSpeed) { if (v > brake) v -= brake; v -= accel; if (v < -maxSpeed) v = -maxSpeed; }
+				else if (v < -maxSpeed) v = Math.Min(-maxSpeed, v + brake);
+			}
+			NPC.velocity.X = v;
+		}
+
 		private void Decelerate()
 		{
 			// the floor's braking: asphalt and honey brake twice as hard, ice and frozen slime hold the speed (the factor is on the 0.2 that StopDecel takes off a tick)
@@ -669,7 +690,11 @@ namespace Levy.Content.NPCs
 
 		/// <summary>v = sqrt(2 g h); the small offset keeps the arc from passing through exactly 0 (the grounded test).</summary>
 		private float JumpSpeedFor(int tiles)
-			=> MathHelper.Clamp((float)Math.Sqrt(2f * Gravity() * (tiles * 16 + JumpClearancePx)) + JumpSpeedOffset, MinJumpSpeed, MaxJumpSpeed);
+		{
+			float rise = tiles * 16 + JumpClearancePx;
+			if (Abilities != null && Abilities.PlayerRisePx > 0f && tiles >= Abilities.JumpTiles && global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) rise = Abilities.PlayerRisePx; // an agent's biggest jump rises exactly what a player's held jump does
+			return MathHelper.Clamp((float)Math.Sqrt(2f * Gravity() * rise) + JumpSpeedOffset, MinJumpSpeed, MaxJumpSpeed);
+		}
 
 		/// <summary>Jumps from the ground, or spends an extra jump near the top of the arc. Returns true if a jump started.</summary>
 		private bool TryJump(int tiles)

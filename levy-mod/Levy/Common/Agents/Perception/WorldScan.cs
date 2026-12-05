@@ -155,7 +155,7 @@ namespace Levy.Common.Agents.Perception
 					Tile t = Main.tile[x, y];
 					bool lit = v.IsLit(x, y);
 					bool dang = !lit && v.Danger && t.HasTile && IsTrap(t.TileType) && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles;
-					bool spel = !lit && v.Spelunker && t.HasTile && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles && (TileID.Sets.Ore[t.TileType] || t.TileType == TileID.Heart || t.TileType == TileID.Pots || TileID.Sets.BasicChest[t.TileType] || t.TileType == TileID.LifeFruit);
+					bool spel = !lit && v.Spelunker && t.HasTile && Math.Abs(x - bx) <= SpelunkerTiles && Math.Abs(y - by) <= SpelunkerTiles && SpelunkerSees(t.TileType);
 					if (!lit && !spel && !dang) continue;
 					if (lit)
 					{
@@ -390,6 +390,8 @@ namespace Levy.Common.Agents.Perception
 			v.NightOwl = Perk(a, BuffID.NightOwl, d => d.nightVision);
 			if (v.NightOwl) v.SeenByte = 8;   // lit reaches ~5 tiles further from a torch (threshold halved); INFERRED widening, vanilla scales brightness
 		}
+		/// <summary>Tiles a Spelunker potion shows through the dark: ore, life crystals, pots, chests, life fruit.</summary>
+		public static bool SpelunkerSees(int ty) => TileID.Sets.Ore[ty] || ty == TileID.Heart || ty == TileID.Pots || TileID.Sets.BasicChest[ty] || ty == TileID.LifeFruit;
 		/// <summary>Tiles Dangersense outlines: traps, mines, pressure plates, spikes, explosives.</summary>
 		public static bool IsTrap(int ty) => ty == TileID.Traps || ty == TileID.LandMine || ty == TileID.PressurePlates || ty == TileID.GeyserTrap || ty == TileID.Spikes || ty == TileID.WoodenSpikes || ty == TileID.Explosives || ty == TileID.Boulder;
 

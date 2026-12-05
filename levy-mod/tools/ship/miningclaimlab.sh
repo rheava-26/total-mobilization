@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The [MiningClaim] lab: real worker levies (agent mode OFF) on a Work order in rock slabs of a fresh ShipWorld copy.
 #   miningclaimlab.sh [vanilla|cal]   (needs a built Levy.tmod: vanilla $SAVE08/Mods/Levy.tmod, cal $SAVE10/Mods/Levy.tmod)
-# Overrides: MCLAB_DIR (private root, default /home/user/lab/miningclaim), MCLAB_PORT (default 9230), MCLAB_TIMEOUT (s, default 1500), EXTRA_ENV.
+# Overrides: MCLAB_SAVE10 (the save dir holding the Calamity-toolchain Levy.tmod, default $SAVE10 of env.sh), MCLAB_DIR (private root, default /home/user/lab/miningclaim), MCLAB_PORT (default 9230), MCLAB_TIMEOUT (s, default 1500), EXTRA_ENV.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MODE=${1:-vanilla}
+SAVE10=${MCLAB_SAVE10:-$SAVE10}   # env.sh sets SAVE10 outright (the shared dir); a builder with a private one names it here
 L=${MCLAB_DIR:-/home/user/lab/miningclaim}-$MODE
 mkdir -p "$L/run/save/Mods"
 if [ "$MODE" = cal ]; then

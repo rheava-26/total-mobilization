@@ -39,7 +39,7 @@ namespace Levy.Common.Testing
 			bool ship = Environment.GetEnvironmentVariable("LEVY_SELFCHECK_WORLD") == "1" && Environment.GetEnvironmentVariable("LEVY_MININGCLAIM") != "0";
 			if (!lab && !ship) return;
 			_mod = Mod; _armed = true; _done = false; _calls = 0; _pass = _fail = 0;
-			if (lab) Main.OnTickForThirdPartySoftwareOnly += Drive;
+			if (lab) { Main.OnTickForThirdPartySoftwareOnly += Drive; Mod.Logger.Info("[MiningClaim] lab armed"); }
 		}
 		public override void OnWorldUnload() { try { Main.OnTickForThirdPartySoftwareOnly -= Drive; } catch { } _armed = false; }
 		public override void PostUpdatePlayers() { if (_running && Main.player[0] != null) Main.player[0].active = true; }
@@ -49,7 +49,8 @@ namespace Levy.Common.Testing
 		private static void Drive()
 		{
 			if (!_armed || _done || !Main.dedServ) return;
-			if (++_calls < 6) return;
+			if (++_calls == 1) _mod.Logger.Info("[MiningClaim] lab ticking");
+			if (_calls < 6) return;
 			RunIfArmed();
 			if (_done && Environment.GetEnvironmentVariable("LEVY_MECHWORLD_EXIT") == "1") Environment.Exit(0);
 		}

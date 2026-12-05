@@ -140,6 +140,12 @@ def e2e():
     note(f"e2e housing: tool {hq.get('result')}; body action {hb.get('result')} then last {sh.get('last_result')}")
     check("e2e: build makes a room and the housing query (tool and body action) says it is valid housing", ev is not None and ev["kind"] == "script_done" and hq.get("ok") and hq["result"].get("valid") is True, f"{ev and ev['text'][:200]} | {hq}")
 
+    try:
+        e2e_rebuild(tk, adm, bx, by)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("rebuild checks completed", False, f"{type(e).__name__}: {e}")
+
     # 5. the status / perception report reflects it all
     fin = tool(tk, "status", verbose=True)["result"]
     txt = fin.get("text", "")
@@ -151,6 +157,84 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("tooling checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_explore(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("explore checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_unattended(tk)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("unattended pause checks completed", False, f"{type(e).__name__}: {e}")
+
+
+def e2e_rebuild(tk, adm, bx, by):
+    """build_room on a house that lost parts (run 2's state): it asks the bag only for the rest, waits out a town NPC standing in a tile, and says which tile and why when it cannot finish."""
+    inner = lambda: tool(tk, "housing_query", x=bx + 3, y=by - 2).get("result", {})
+    # the house loses a floor tile, two ceiling tiles and three wall tiles; a Guide stands in the floor tile
+    brk = admin("lab_break", tiles=[[bx + 8, by, "t"], [bx + 5, by - 5, "t"], [bx + 6, by - 5, "t"], [bx + 9, by - 2, "w"], [bx + 9, by - 3, "w"], [bx + 10, by - 3, "w"]])
+    hold = admin("lab_hold_npc", type=22, x=bx + 8, y=by)
+    h0 = inner()
+    note(f"rebuild: {brk} pieces removed, {hold['name']} holds the floor tile (covers {hold['hitbox']}); housing now: {json.dumps(h0)[:400]}")
+    check("rebuild: housing_query names the exact open tiles of the damaged house", h0.get("valid") is False and ("(" + str(bx + 5) + "," + str(by - 5) + ")") in json.dumps(h0), json.dumps(h0)[:300])
+    agent = adm.get("agent", "r1")
+    admin("lab_set_item", agent=agent, item=9, count=4); admin("lab_set_item", agent=agent, item=93, count=4)  # exactly the wood and walls the damage needs: the rest of the house stands
+    # A. the Guide never moves: the script says which tile and who
+    ev, r = run_to_end(tk, "build", {"template": "room", "x": bx, "y": by}, {"time_s": 300}, wait_s=300)
+    txt = (ev or {}).get("text", "")
+    note(f"rebuild with the Guide held: {ev and ev['kind']} {txt[:700]}")
+    check("rebuild: with the bag holding only the missing pieces the script does not demand the whole house's materials", ev is not None and "needs" not in txt[:80], txt[:200])
+    check("rebuild: a town NPC in the tile ends the run naming the tile, the NPC and why", ev is not None and ("(" + str(bx + 8) + "," + str(by) + ")") in txt and hold["name"] in txt and "stands in the tile" in txt, txt[:500])
+    # B. the Guide leaves while the script waits: the same run finishes the house
+    tool(tk, "run_script", name="build", args={"template": "room", "x": bx, "y": by}, stop={"time_s": 300})
+    time.sleep(6.0)
+    admin("lab_release_npc", who=hold["who"])
+    ev2 = None; t0 = time.time()
+    while time.time() - t0 < 200 and ev2 is None:
+        for e in events(tk, 5.0):
+            if e["kind"] in ("script_done", "script_stuck", "script_cancelled"): ev2 = e
+    t2 = (ev2 or {}).get("text", "")
+    h1 = inner()
+    note(f"rebuild after the Guide left: {ev2 and ev2['kind']} {t2[:500]} | housing {json.dumps(h1)[:300]}")
+    check("rebuild: rerunning build_room after the NPC left finishes a valid house", h1.get("valid") is True, f"{t2[:300]} | {h1}")
+    admin("lab_set_item", agent=agent, item=9, count=200); admin("lab_set_item", agent=agent, item=93, count=100)  # the bag as the later checks expect it
+
+
+def e2e_explore(tk, adm):
+    """explore picks reachable ground (not a sky island hundreds of tiles up), and a hostile the body cannot see does not freeze a script."""
+    x0, y0 = adm["x0"], adm["y0"]
+    si = admin("lab_sky_island")
+    note(f"explore: sky island over x {si['x']} at y {si['island_y']}, ground at y {si['ground_y']}; the script's surface scan says {si['surface']} there and {si['surface_clear_column']} over a clear column")
+    check("explore: the surface scan skips a floating island and finds the ground under it", abs(si["surface"] - si["ground_y"]) <= 2 and abs(si["surface_clear_column"] - si["ground_y"]) <= 2, str(si))
+    go(tk, x0 + 30, y0 - 1, 120)
+    hold = admin("lab_hold_npc", type=3, x=x0 + 16, y=y0 - 4)  # a zombie inside the rock face, ten tiles from the body: not on its screen
+    b0 = body(tk)
+    tool(tk, "run_script", name="explore", args={"direction": "E"}, stop={"time_s": 60})
+    time.sleep(5.0)
+    st = tool(tk, "script_status")["result"]; b1 = body(tk)
+    note(f"explore with a hostile hidden in rock: status {st.get('status')} | note {st.get('note')} | body x {b0['x']} -> {b1['x']}")
+    check("explore: a hostile the body cannot see (inside rock) does not suspend the script as 'fighting'", "fighting" not in str(st.get("status")), json.dumps(st)[:300])
+    time.sleep(12.0)
+    st2 = tool(tk, "script_status")["result"]; b2 = body(tk)
+    note(f"explore E after 17 s: x {b0['x']} -> {b2['x']}, y {b0['y']} -> {b2['y']} | {st2.get('progress')} | note {st2.get('note')}")
+    check("explore: heading east it walks along the ground (x grows, y stays at the ground)", b2["x"] > b0["x"] + 5 and abs(b2["y"] - b0["y"]) < 20, f"{b0} {b2}")
+    tool(tk, "cancel_script"); admin("lab_release_npc", who=hold["who"])
+
+
+def e2e_unattended(tk):
+    """LEVY_AGENT_PAUSE_UNATTENDED: the world waits while no agent call runs, and resumes on the next call."""
+    admin("lab_unattended", on=True, sec=3, age_ms=0)
+    time.sleep(1.0); h = call("/health")[1]; t_a = h["ticks"]
+    time.sleep(1.5); h = call("/health")[1]; t_b = h["ticks"]
+    check("unattended: with agent calls recent the world still runs", t_b - t_a > 30, f"{t_a} -> {t_b}")
+    time.sleep(4.0); h = call("/health")[1]; t_c = h["ticks"]; att = h["attended"]
+    time.sleep(3.0); h2 = call("/health")[1]; t_d = h2["ticks"]
+    note(f"unattended: ticks {t_a} -> {t_b} (called) -> {t_c} (4 s idle) -> {t_d} (3 s more); attended {att}/{h2['attended']}")
+    check("unattended: with no agent call for the set seconds the world does not advance", att is False and t_d - t_c <= 2, f"{t_c} -> {t_d}")
+    tool(tk, "status"); time.sleep(1.0); h3 = call("/health")[1]; t_e = h3["ticks"]
+    check("unattended: the next agent call resumes the world", t_e - t_d > 20 and h3["attended"] is True, f"{t_d} -> {t_e}")
+    admin("lab_unattended", on=False, sec=20)
 
 
 def body(tk):

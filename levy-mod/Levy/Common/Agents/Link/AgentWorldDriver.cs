@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Terraria;
@@ -112,6 +113,17 @@ namespace Levy.Common.Agents.Link
 			if (Paused && _pauseTimed && !AgentRegistry.Snapshot().Any(x => x.HoldingWorld)) Resume("agent " + a.Id + " answered");
 		}
 
+		// ---------------------------------------------------------------- unattended pause
+		private static long _lastCallMs = Environment.TickCount64; private static int _inFlight; private static bool _unattendedLogged;
+		/// <summary>Lab: pretend the last agent call was this long ago.</summary>
+		public static void LabAge(int ms) => Interlocked.Exchange(ref _lastCallMs, Environment.TickCount64 - ms);
+		/// <summary>An agent tool call started (a call can run for minutes; the world is attended throughout).</summary>
+		public static void AgentCallBegin() { Interlocked.Increment(ref _inFlight); Interlocked.Exchange(ref _lastCallMs, Environment.TickCount64); }
+		public static void AgentCallEnd() { Interlocked.Decrement(ref _inFlight); Interlocked.Exchange(ref _lastCallMs, Environment.TickCount64); }
+		/// <summary>False when LEVY_AGENT_PAUSE_UNATTENDED is on and no agent call is running or has run in the last UnattendedSec seconds.</summary>
+		public static bool Attended => !AgentMode.PauseUnattended || Volatile.Read(ref _inFlight) > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastCallMs) < AgentMode.UnattendedSec * 1000L;
+		public static long UnattendedPasses;
+
 		private static bool ClientConnected()
 		{
 			for (int i = 0; i < Main.maxPlayers; i++) { var c = Netplay.Clients[i]; if (c != null && c.IsActive) return true; }
@@ -128,7 +140,10 @@ namespace Levy.Common.Agents.Link
 			bool natural = c != _lastCount;
 			if (natural) { NaturalTicks += c - _lastCount; _standIn = false; Upkeep(); }
 			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
-			if (!natural && AgentMode.SelfStep && !_stepping && global::Levy.Common.Testing.WorldStep.Depth == 0 && !ClientConnected())
+			bool attended = Attended;
+			if (attended != !_unattendedLogged) { _unattendedLogged = !attended; Log(attended ? "an agent called again: the world runs" : $"no agent call for {AgentMode.UnattendedSec} s: the world waits (LEVY_AGENT_PAUSE_UNATTENDED)"); }
+			if (!attended && !natural && AgentMode.SelfStep) { UnattendedPasses++; Thread.Sleep(1); }
+			else if (!natural && AgentMode.SelfStep && !_stepping && global::Levy.Common.Testing.WorldStep.Depth == 0 && !ClientConnected())
 			{
 				if (!Paused || _stepBudget > 0)
 				{

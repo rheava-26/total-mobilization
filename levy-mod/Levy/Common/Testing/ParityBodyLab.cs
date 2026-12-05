@@ -203,8 +203,20 @@ namespace Levy.Common.Testing
 			G8Slots(a, rec, n, bag);
 			G9Boss(rec);
 			G11Mana(a, rec, n, cal);
+			G16Contact(rec, n, cal);
 			if (cal) { G14Summon(a, rec, n, bag); G15Calamity(a, rec, n, bag); }
 			Perf(rec);
+		}
+
+		// ---------------------------------------------------------------------------------------------- G16
+		/// <summary>OBSERVED: the same hostile types touch the body, and every hit is set against the vanilla player formula for the body's defense (Calamity loaded or not; Calamity's own hit hooks run on the body's dummy).</summary>
+		private static void G16Contact(SoldierRecord rec, SoldierNPC n, bool cal)
+		{
+			PinFeet(n.NPC, Feet(X0 + 2)); Step(20);
+			var rs = ContactDamageProbe.Run(Step, rec.BodyIndex, new int[] { NPCID.BlueSlime, NPCID.GreenSlime, NPCID.YellowSlime, NPCID.RedSlime, NPCID.Zombie, NPCID.DemonEye }, global::Levy.Common.Util.LevyUtil.ModeDefenseEffectiveness(), f => _foe = f);
+			_foe = null;
+			Note($"G16 contact damage ({(cal ? "Calamity" : "Classic")}, difficulty {Main.GameMode}): " + ContactDamageProbe.Describe(rs));
+			Check($"G16 the body takes what a vanilla player with the same defense takes from slimes, zombies and demon eyes{(cal ? " with Calamity loaded" : "")} ({rs.Count(r => r.Within)} of {rs.Count} types in range)", rs.Count >= 5 && rs.All(r => r.Within));
 		}
 
 		// ---------------------------------------------------------------------------------------------- G6

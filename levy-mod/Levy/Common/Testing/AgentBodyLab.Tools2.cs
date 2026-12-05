@@ -140,6 +140,33 @@ namespace Levy.Common.Testing
 					Check($"dig_to digs down through the floor under a {names[i]} (feet y {a.FeetTile.Y})", r.Ok && a.FeetTile.Y >= Y0 + 8);
 				}
 			}
+
+			// ---- contact damage against the agent body vs the vanilla player formula for the same defense ----
+			{
+				int cx = SX + 155;
+				ClearBox(cx - 6, cx + 6, Y0 - 12, Y0 + 3); Fill(cx - 6, cx + 6, Y0, Y0 + 3, TileID.Stone); Frame(cx - 7, cx + 7, Y0 - 13, Y0 + 4);
+				Put(recA, cx * 16, Y0 - 1); Step(20);
+				var rs = ContactDamageProbe.Run(Step, recA.BodyIndex, new int[] { NPCID.BlueSlime, NPCID.GreenSlime, NPCID.YellowSlime, NPCID.RedSlime, NPCID.Zombie, NPCID.DemonEye }, global::Levy.Common.Util.LevyUtil.ModeDefenseEffectiveness());
+				Note("contact damage, Classic: " + ContactDamageProbe.Describe(rs));
+				Check($"the agent body takes what a vanilla player with the same defense takes from slimes, zombies and demon eyes ({rs.Count(r => r.Within)} of {rs.Count} types in range)", rs.Count >= 5 && rs.All(r => r.Within));
+			}
+
+			// ---- the map snapshot's colour lookup: a tile type the game's tables do not cover must not switch the real palette off for the rest ----
+			{
+				int total = Terraria.ModLoader.TileLoader.TileCount, bad = 0; var badNames = new List<string>(); int x = SX + 140, y = Y0 + 2;
+				int errs0 = global::Levy.Common.Agents.Perception.MapRender.LookupErrors, thrown = 0;
+				for (int ty = 0; ty < total; ty++)
+				{
+					Main.tile[x, y].ClearEverything(); var tt = Main.tile[x, y]; tt.HasTile = true; tt.TileType = (ushort)ty;
+					try { global::Levy.Common.Agents.Perception.MapRender.TileColor(x, y); } catch (Exception) { thrown++; }
+					if (!global::Levy.Common.Agents.Perception.MapRender.LookupCovers(ty)) { bad++; if (badNames.Count < 6) badNames.Add(ty + ":" + (ty < TileID.Count ? "vanilla" : "modded")); }
+				}
+				Main.tile[x, y].ClearEverything();
+				Note("diag MapHelper arrays: " + string.Join(", ", typeof(Terraria.Map.MapHelper).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Where(f => f.FieldType.IsArray).Select(f => f.Name + "[" + ((Array)f.GetValue(null))?.Length + "]")));
+				bool stoneReal = global::Levy.Common.Agents.Perception.MapRender.LookupCovers(TileID.Stone);
+				Note($"map lookup over {total} tile types: {bad} not covered by the game's tables [{string.Join(", ", badNames)}], {(global::Levy.Common.Agents.Perception.MapRender.LookupErrors - errs0)} lookups threw ({(global::Levy.Common.Agents.Perception.MapRender.LastLookupError)}), TileColor threw {thrown}x, real palette still on after them: {stoneReal}");
+				Check("the map colour lookup keeps the real palette after tile types it cannot colour, and never throws out of TileColor", thrown == 0 && stoneReal && (global::Levy.Common.Agents.Perception.MapRender.LookupErrors - errs0) == 0);
+			}
 		}
 
 	}

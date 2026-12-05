@@ -187,17 +187,21 @@ namespace Levy.Common.Agents.Scripts
 				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
 				return true;
 			}
-			// nothing open: W/E/surface keep walking that way; cave/down dig a staircase
+			// nothing open: W/E/surface keep walking that way along the ground the body can reach from where it stands (never toward a distant sky island); cave/down dig a staircase
 			if (Mode == "W" || Mode == "E" || Mode == "surface")
 			{
-				var t = new Point(Math.Clamp(bx + Dir * 30, 50, Main.maxTilesX - 50), SurfaceAt(bx + Dir * 30) - 2);
-				if (Bad.Contains(Key(t.X, t.Y))) { Dir = -Dir; return false; }
-				_planKey = Key(t.X, t.Y); Bad.Add(_planKey);
-				Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t));
-				return true;
+				var g = GroundAhead(bx, by, Dir) ?? (GroundAhead(bx, by, -Dir) is Point back ? (Point?)back : null);
+				if (g != null)
+				{
+					var t = g.Value; if (Math.Sign(t.X - bx) != Dir) Dir = -Dir;
+					_planKey = Key(t.X, t.Y); Bad.Add(_planKey);
+					Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t));
+					return true;
+				}
+				// no standing ground to either side within reach: dig sideways like a cave explorer
 			}
 			// the body digs its own body-sized passage (stairs down and sideways) with its best pickaxe
-			var dig = new Point(Math.Clamp(bx + Dir * 8, 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + 8));
+			bool side = Mode == "W" || Mode == "E" || Mode == "surface"; var dig = new Point(Math.Clamp(bx + Dir * (side ? 12 : 8), 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + (side ? 0 : 8)));
 			_planKey = Key(dig.X, dig.Y);
 			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b.DigTo(dig));
 			return true;
@@ -218,11 +222,39 @@ namespace Levy.Common.Agents.Scripts
 			return g.HasTile && (Main.tileSolid[g.TileType] || Main.tileSolidTop[g.TileType]) && !g.IsActuated;
 		}
 
+		/// <summary>The first ground in a column, skipping floating islands: a land mass under 30 tiles thick with 14 open tiles beneath it hangs in the sky, it is not the ground.</summary>
 		public static int SurfaceAt(int x)
 		{
 			x = Math.Clamp(x, 2, Main.maxTilesX - 3);
-			for (int y = 40; y < Main.maxTilesY - 2; y++) { Tile t = Main.tile[x, y]; if (Terrain.Solid(t) || (t.HasTile && Main.tileSolidTop[t.TileType])) return y - 1; if (t.LiquidAmount > 0) return y - 1; }
+			for (int y = 40; y < Main.maxTilesY - 2; y++)
+			{
+				Tile t = Main.tile[x, y];
+				if (t.LiquidAmount > 0 && !Terrain.Solid(t)) return y - 1;
+				if (!(Terrain.Solid(t) || (t.HasTile && Main.tileSolidTop[t.TileType]))) continue;
+				// a land mass: follow it down; a thin one with 14 open tiles in a row under it is a sky island
+				int open = 0, yy = y, solid = 0;
+				for (; yy < Main.maxTilesY - 2 && open < 14; yy++)
+				{
+					Tile u = Main.tile[x, yy];
+					if (Terrain.Solid(u) || (u.HasTile && Main.tileSolidTop[u.TileType]) || u.LiquidAmount > 0) { open = 0; solid++; } else open++;
+				}
+				if (open < 14 || solid >= 30) return y - 1; // it goes on to the world's depths, or it is deep rock with a cave below: this is the ground
+				y = yy; // an island: carry on below it
+			}
 			return (int)Main.worldSurface;
+		}
+
+		/// <summary>The farthest standable ground along the body's own level in direction dir (within 8..60 tiles, no more than 25 tiles above or below the feet), or null.</summary>
+		protected Point? GroundAhead(int bx, int by, int dir)
+		{
+			for (int k = 60; k >= 8; k -= 4)
+			{
+				int x = Math.Clamp(bx + dir * k, 20, Main.maxTilesX - 20);
+				for (int dy = 0; dy <= 25; dy++)
+					foreach (int y in dy == 0 ? new[] { by } : new[] { by + dy, by - dy })
+						if (Standable(x, y) && !Bad.Contains(Key(x, y))) return new Point(x, y);
+			}
+			return null;
 		}
 
 		protected string LootSummary() => $"{Pots} pots, {Chests} chests ({ChestItems} stacks taken), {Crystals} crystals, {OreMined} ore tiles";

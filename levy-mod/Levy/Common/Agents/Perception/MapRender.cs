@@ -19,7 +19,7 @@ namespace Levy.Common.Agents.Perception
 	{
 		private static bool _mapReady, _mapTried;
 		private static Color[] _colors; private static ushort[] _wallLookup; private static int _sky, _dirt, _rock, _hell, _liquid;
-		private static System.Reflection.MethodInfo _tileToLookup;
+		private static System.Reflection.MethodInfo _tileToLookup; private static int _covered = int.MaxValue;
 
 		/// <summary>Terraria's map colour table, read from <see cref="MapHelper"/> (initialised here when the server never did). MapHelper.CreateMapTile needs the client's map, so the lookup is done directly.</summary>
 		private static bool EnsureMap()
@@ -34,6 +34,7 @@ namespace Levy.Common.Agents.Perception
 				_colors = Get();
 				if (_colors == null || _colors.Length == 0) { MapHelper.Initialize(); _colors = Get(); }
 				_wallLookup = t.GetField("wallLookup", F)?.GetValue(null) as ushort[];
+				_covered = Math.Min(((t.GetField("tileLookup", F)?.GetValue(null) as Array)?.Length) ?? int.MaxValue, ((t.GetField("tileOptionCounts", F)?.GetValue(null) as Array)?.Length) ?? int.MaxValue); // the game's tables hold the vanilla tile types only: a modded type has no map entry on a server
 				int I(string n) { var f = t.GetField(n, F); return f == null ? -1 : System.Convert.ToInt32(f.GetValue(null)); }
 				_sky = I("skyPosition"); _dirt = I("dirtPosition"); _rock = I("rockPosition"); _hell = I("hellPosition"); _liquid = I("liquidPosition");
 				_tileToLookup = t.GetMethod("TileToLookup", F, null, new[] { typeof(int), typeof(int) }, null);
@@ -45,6 +46,27 @@ namespace Levy.Common.Agents.Perception
 
 		private static Color At(int i) => i >= 0 && i < _colors.Length ? _colors[i] : Color.Transparent;
 
+		/// <summary>Tile types the game's own map lookup throws for (a type its tables do not cover); they take the fixed palette, and every other tile keeps the real map colours.</summary>
+		private static readonly HashSet<int> _noLookup = new();
+		/// <summary>How many lookups threw (the lab reads it): one bad tile type must never switch the real palette off for all the others.</summary>
+		internal static int LookupErrors; internal static string LastLookupError;
+
+		/// <summary>The game's map-colour index for a tile type, or -1 when its tables do not cover the type.</summary>
+		private static int Lookup(int type)
+		{
+			if (type < 0 || type >= _covered || _noLookup.Contains(type)) return -1;
+			try { return System.Convert.ToInt32(_tileToLookup.Invoke(null, new object[] { type, 0 })); }
+			catch (Exception e)
+			{
+				_noLookup.Add(type); LookupErrors++;
+				LastLookupError = $"tile type {type}: {(e is System.Reflection.TargetInvocationException ti && ti.InnerException != null ? ti.InnerException.GetType().Name : e.GetType().Name)}";
+				return -1;
+			}
+		}
+
+		/// <summary>Whether the real map lookup answers for this tile type (the lab).</summary>
+		internal static bool LookupCovers(int type) => EnsureMap() && Lookup(type) >= 0;
+
 		/// <summary>The map colour of a tile at full light (sky / background for empty tiles).</summary>
 		public static Color TileColor(int x, int y)
 		{
@@ -54,13 +76,13 @@ namespace Levy.Common.Agents.Perception
 				try
 				{
 					Color c = Color.Transparent;
-					if (t.HasTile) c = At(System.Convert.ToInt32(_tileToLookup.Invoke(null, new object[] { (int)t.TileType, 0 })));
+					if (t.HasTile) { int li = Lookup(t.TileType); if (li >= 0) c = At(li); }
 					else if (t.LiquidAmount > 32 && _liquid >= 0) c = At(_liquid + t.LiquidType);
 					else if (t.WallType > 0 && _wallLookup != null && t.WallType < _wallLookup.Length) c = At(_wallLookup[t.WallType]);
 					else c = At(y < Main.worldSurface ? _sky : y < Main.rockLayer ? _dirt : y < Main.maxTilesY - 200 ? _rock : _hell);
 					if (c.A > 0 && (c.R | c.G | c.B) != 0) return c;
 				}
-				catch (Exception) { _mapReady = false; }
+				catch (Exception) { }
 			}
 			return Fallback(t, y);
 		}

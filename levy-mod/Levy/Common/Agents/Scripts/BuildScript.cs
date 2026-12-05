@@ -21,7 +21,8 @@ namespace Levy.Common.Agents.Scripts
 	public sealed class BuildScript : BodyScript
 	{
 		public string DefaultTemplate = "room";
-		private readonly List<(Point P, int Item, bool Wall)> _todo = new();
+		private List<(Point P, int Item, bool Wall)> _todo = new();
+		private readonly Dictionary<long, string> _why = new(); private int _lastSpot = -1, _round; private long _waitUntil;
 		private int _placed, _skipped, _i; private string _template; private Point _origin; private string _missing;
 
 		public override void Begin()
@@ -50,8 +51,8 @@ namespace Levy.Common.Agents.Scripts
 					break;
 				default: throw new ArgumentException("build: unknown template '" + _template + "' (room, bridge, arena, tiles)");
 			}
-			// the bag must hold what the plan uses
-			var need = _todo.GroupBy(t => t.Item).Select(g => (Item: g.Key, N: g.Count())).ToList();
+			// the bag must hold what the plan still uses: what is already standing counts as built, so a rerun asks only for the rest
+			var need = _todo.Where(t => !Built(t.P, t.Item, t.Wall)).GroupBy(t => t.Item).Select(g => (Item: g.Key, N: g.Count())).ToList();
 			var lack = new List<string>();
 			foreach (var (it, n) in need)
 			{
@@ -60,6 +61,15 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (lack.Count > 0) _missing = "needs " + string.Join(", ", lack);
 		}
+
+		private static bool Built(Point p, int it, bool wall)
+		{
+			if (!Terraria.WorldGen.InWorld(p.X, p.Y, 1)) return false;
+			Tile t = Main.tile[p.X, p.Y]; var ex = Sample(it);
+			return wall ? t.WallType != 0 && ex != null && t.WallType == ex.createWall : t.HasTile && ex != null && t.TileType == ex.createTile;
+		}
+
+		private static string SpotName(Point p, int it) => $"{Lang.GetItemNameValue(it)} at ({p.X},{p.Y})";
 
 		private void Room()
 		{
@@ -107,21 +117,50 @@ namespace Levy.Common.Agents.Scripts
 		{
 			if (_missing != null) { string m = _missing; _missing = null; Finish("stuck", "the bag " + m + " for the " + _template); return null; }
 			if (RunPlan(body)) return null;
-			while (_i < _todo.Count)
+			// the spot just worked on: if it is still not built, remember why (the body's own refusal, or what stands in the tile)
+			if (_lastSpot >= 0 && _lastSpot < _todo.Count)
 			{
-				var (p, it, wall) = _todo[_i++];
-				Tile t = Main.tile[p.X, p.Y];
-				var ex = Sample(it);
-				bool already = wall ? t.WallType != 0 && ex != null && t.WallType == ex.createWall : t.HasTile && ex != null && t.TileType == ex.createTile;
-				if (already) { _skipped++; continue; }
-				var pt = p; int item = it;
-				Enqueue($"go near ({pt.X},{pt.Y})", b => Vector2.Distance(b.Position / 16f, pt.ToVector2()) <= 5 ? AgentActionResult.Success("in reach") : b.GoNear(pt, 4));
-				Enqueue($"place {Lang.GetItemNameValue(item)} at ({pt.X},{pt.Y})", b => { var r = b.Place(pt, item); if (r.Ok) { _placed++; Progressed(); } return r; });
-				return null;
+				var (lp, li, lw) = _todo[_lastSpot];
+				if (!Built(lp, li, lw)) _why[Key(lp.X, lp.Y) ^ li] = Why(body, lp);
+				_lastSpot = -1;
+			}
+			for (;;)
+			{
+				while (_i < _todo.Count)
+				{
+					var (p, it, wall) = _todo[_i]; _lastSpot = _i; _i++;
+					if (Built(p, it, wall)) { _skipped++; _lastSpot = -1; _why.Remove(Key(p.X, p.Y) ^ it); continue; }
+					var pt = p; int item = it;
+					Enqueue($"go near ({pt.X},{pt.Y})", b => Vector2.Distance(b.Position / 16f, pt.ToVector2()) <= 5 ? AgentActionResult.Success("in reach") : b.GoNear(pt, 4));
+					Enqueue($"place {Lang.GetItemNameValue(item)} at ({pt.X},{pt.Y})", b => { var r = b.Place(pt, item); if (r.Ok) { _placed++; Progressed(); } return r; });
+					return null;
+				}
+				// a pass is done: what is still open (a town NPC in the tile, a drop on it, a late refusal) is retried after a short wait, a few times
+				var open = _spotsAll().Where(t => !Built(t.P, t.Item, t.Wall)).ToList();
+				if (open.Count == 0 || _round >= 4) break;
+				if (_waitUntil == 0) { _waitUntil = Main.GameUpdateCount + 120; }
+				if (Main.GameUpdateCount < _waitUntil) return null;
+				_waitUntil = 0; _round++;
+				_todo = open; _i = 0; Note = $"retrying {open.Count} open spots (round {_round})";
 			}
 			string house = "";
 			if (_template == "room" || _template == "house") house = "; housing: " + HousingQuery(_origin.X + 3, _origin.Y - 2);
-			return $"{_template} built at ({_origin.X},{_origin.Y}): {_placed} placed, {_skipped} already there" + house + RefusalSummary();
+			var left = _spotsAll().Where(t => !Built(t.P, t.Item, t.Wall)).ToList();
+			string still = left.Count == 0 ? "" : $"; {left.Count} spots still open: " + string.Join(" | ", left.Take(6).Select(t => SpotName(t.P, t.Item) + " (" + (_why.TryGetValue(Key(t.P.X, t.P.Y) ^ t.Item, out var w) ? w : "not tried") + ")")) + (left.Count > 6 ? " | ..." : "");
+			return $"{_template} built at ({_origin.X},{_origin.Y}): {_placed} placed, {_skipped} already there" + still + house + RefusalSummary();
+		}
+
+		private List<(Point P, int Item, bool Wall)> _all;
+		private List<(Point P, int Item, bool Wall)> _spotsAll() => _all ??= new List<(Point P, int Item, bool Wall)>(_todo);
+
+		/// <summary>Why a spot is not built: the body's last refusal, plus any creature standing in the tile.</summary>
+		private static string Why(IAgentBody body, Point p)
+		{
+			string r = body.LastResult != null && !body.LastResult.Ok ? body.LastResult.Reason : "";
+			var rect = new Rectangle(p.X * 16, p.Y * 16, 16, 16);
+			for (int i = 0; i < Main.maxNPCs; i++) { var m = Main.npc[i]; if (m.active && m.life > 0 && m.Hitbox.Intersects(rect)) return $"{m.GivenOrTypeName} stands in the tile" + (r.Length > 0 ? "; " + r : ""); }
+			for (int i = 0; i < Main.maxPlayers; i++) if (Main.player[i].active && Main.player[i].Hitbox.Intersects(rect)) return "a player stands in the tile";
+			return r.Length > 0 ? (r.Length > 160 ? r.Substring(0, 160) : r) : "the placement did not take";
 		}
 
 		public override string Progress() => $"{_template}: {_i}/{_todo.Count} spots done ({_placed} placed){(Refusals > 0 ? $", {Refusals} refused" : "")}{RefusalSummary()}";

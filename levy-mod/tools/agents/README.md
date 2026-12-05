@@ -21,6 +21,7 @@ Options (environment or the same keys in AgentMode.json): `LEVY_AGENT_PORT`, `LE
 `LEVY_AGENT_PAUSE_ON` (`pauseOn`, comma list of event kinds that freeze the world until the agent answers, `*` = all),
 `LEVY_AGENT_PAUSE_TIMEOUT` (s, default 120), `LEVY_AGENT_SELFSTEP` (default 1), `LEVY_AGENT_RECORD`, `LEVY_AGENT_MAP_MIN`, `LEVY_AGENT_REPORT_MIN`,
 `LEVY_AGENT_SCAN_EVERY` (ticks, default 20), `LEVY_AGENT_DIR` (run folders).
+`LEVY_AGENT_PAUSE_UNATTENDED=1` (`pauseUnattended`) makes the world wait while no agent session is polling: it does not self-step when no tool call is running and none has run for `LEVY_AGENT_UNATTENDED_SEC` (`unattendedSec`, default 20) seconds. The next call resumes it. `/health` reports `attended` and the tick count; the server log says when the world waits and when it runs again.
 
 A vanilla dedicated server does not update a world with no client connected. In agent mode the mod steps the world itself
 (one Main.Update per server-loop pass, the same in-process step the world checks use) with a stand-in commander in slot 0 as the levies' owner.
@@ -40,6 +41,7 @@ tools/agents/run_agent.sh <run folder>/tokens.json a1
 ```
 The session gets `--tools ""` (no built-in tools: no shell, no files), `--strict-mcp-config` with only the levy server, and starts in an empty folder.
 `WIKI=1` adds WebFetch and WebSearch to `--tools` and to `--allowedTools` (headless `-p` has nobody to approve a prompt, so a tool that is not allowed never runs; observed 2026-12-05: with the allow list the wiki page was fetched, without it the call was denied).
+`SUPERVISE=1` relaunches the session when it exits before the wall limit, with the prompt "You are continuing as <name>; your body and notes persist: start with status and your notes". `WALL_S` (default 3600 when supervising) is the total wall time for all sessions together, `MAX_RELAUNCH` (5) caps the relaunches, `RELAUNCH_WAIT` (5 s) is the pause before one; every launch, exit and relaunch is logged to `supervisor.log` in the session's private folder. `WALL_S` also ends an unsupervised session. With `WIKI=1` the default prompt tells the agent it may use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg. Pair a supervised run with `LEVY_AGENT_PAUSE_UNATTENDED=1` on the server so the world waits while a session is down.
 `MCP_TOOL_TIMEOUT` (ms) is exported as 120000 unless set: Claude Code's MCP client gives up on a tool call after 60 s (observed: a 75 s tool timed out with the default and returned with 120000). The game also cuts every `wait_for_event` at 45 s, so no wait reaches the limit.
 
 ## The tools an agent has

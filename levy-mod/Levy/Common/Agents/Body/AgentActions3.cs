@@ -593,11 +593,11 @@ namespace Levy.Common.Agents.Body
 				}
 				bool leaked = region.Count >= Cap || q.Count > 0;
 				var noWall = region.Where(p => !HouseWall(p.X, p.Y)).ToList();
-				string tiles(IEnumerable<Point> l) { var a = l.OrderBy(p => Math.Abs(p.X - start.X) + Math.Abs(p.Y - start.Y)).Take(4).ToList(); return string.Join(", ", a.Select(p => $"({p.X},{p.Y})")); }
+				string tiles(IEnumerable<Point> l) { var a = l.OrderBy(p => Math.Abs(p.X - start.X) + Math.Abs(p.Y - start.Y)).Take(6).ToList(); return string.Join(", ", a.Select(p => $"({p.X},{p.Y})")); }
 				if (leaked)
 				{
 					var gap = noWall.Where(p => new[] { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) }.Any(d => seen.Contains((((long)(p.X + d.X)) << 32) | (uint)(p.Y + d.Y)) && HouseWall(p.X + d.X, p.Y + d.Y))).ToList();
-					return gap.Count > 0 ? $"; the frame is open at {tiles(gap)} (place a block, platform or door there)" : "; the room is open to the outside and no walled part was found: build a closed frame around the query tile";
+					return gap.Count > 0 ? $"; open at {tiles(gap)} (a missing block, platform or door in the frame, or a missing wall behind an open tile: place it there)" : "; the room is open to the outside and no walled part was found: build a closed frame around the query tile";
 				}
 				if (noWall.Count > 0) return $"; {noWall.Count} of the room's {region.Count} tiles have no house wall behind them, e.g. {tiles(noWall)} (place a wall there)";
 				if (region.Count < 60) return $"; the room has only {region.Count} open tiles, 60 are needed";

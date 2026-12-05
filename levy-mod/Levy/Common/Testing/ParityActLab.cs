@@ -208,6 +208,7 @@ namespace Levy.Common.Testing
 				var go = Wait(a, par.UsePylon(new Point(dst.PositionInTiles.X, dst.PositionInTiles.Y)), 60 * 90);
 				Note($"use_pylon: {R(go)} | body at {a.FeetTile}");
 				Check("it walks to the pylon and teleports to the other one by vanilla's rules", go.Ok && Math.Abs(a.FeetTile.X - (X0 + 170)) < 8);
+				Check("the pylon teleport ran headless without vanilla's local-player block (ParityTeleport; the log is checked for 0 exceptions)", global::Levy.Common.Agents.Parity.ParityTeleport.Guarded >= 1);
 				// danger blocks it
 				var boss = Main.npc[Main.maxNPCs - 10]; boss.SetDefaults(NPCID.KingSlime); boss.active = true; boss.timeLeft = 1000000; boss.position = new Vector2((X0 + 100) * 16, (Y0 - 40) * 16); _pinned.Add(boss);
 				var back = Wait(a, par.UsePylon(new Point(X0 + 131, Y0 - 3)), 60 * 90);

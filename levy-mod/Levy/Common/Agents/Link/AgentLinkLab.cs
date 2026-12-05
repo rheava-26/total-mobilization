@@ -78,8 +78,8 @@ namespace Levy.Common.Agents.Link
 			{
 				int X0 = ArenaX0, Y0 = ArenaY0, cx = X0 + 94;
 				for (int x = cx - 6; x <= cx + 6; x++) for (int y = Y0 - 48; y <= Y0 - 44; y++) Solid(x, y, TileID.Stone);
-				for (int x = X0 + 60; x <= X0 + 110; x++) for (int y = Y0 + 4; y < Y0 + 70; y++) Solid(x, y, TileID.Stone); // the ground goes on deep under the strip, as ground does
-				return new JObject { ["x"] = cx, ["island_y"] = Y0 - 48, ["ground_y"] = Y0 - 1, ["surface"] = Scripts.BodyScript.SurfaceAt(cx), ["surface_clear_column"] = Scripts.BodyScript.SurfaceAt(X0 + 105) };
+				for (int x = X0 + 60; x <= X0 + 140; x++) for (int y = Y0 + 4; y < Y0 + 70; y++) Solid(x, y, TileID.Stone); // the ground goes on deep under the strip, as ground does
+				return new JObject { ["x"] = cx, ["island_y"] = Y0 - 48, ["ground_y"] = Y0 - 1, ["surface"] = Scripts.BodyScript.SurfaceAt(cx), ["surface_clear_column"] = Scripts.BodyScript.SurfaceAt(X0 + 125) };
 			};
 			AgentAdmin.Extra["lab_release_npc"] = j => { var m = Main.npc[(int)j["who"]]; m.active = false; m.netUpdate = true; return true; };
 			AgentAdmin.Extra["lab_unattended"] = j => { AgentMode.PauseUnattended = (bool?)j["on"] ?? true; AgentMode.UnattendedSec = (int?)j["sec"] ?? 20; AgentWorldDriver.LabAge((int?)j["age_ms"] ?? 0); return new JObject { ["on"] = AgentMode.PauseUnattended, ["sec"] = AgentMode.UnattendedSec }; };

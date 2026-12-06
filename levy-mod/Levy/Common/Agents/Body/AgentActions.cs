@@ -331,10 +331,10 @@ namespace Levy.Common.Agents.Body
 				var data = TileObjectData.GetTileData(it.createTile, it.placeStyle);
 				if (data != null && (data.Width > 1 || data.Height > 1 || data.AnchorBottom.type != AnchorType.None || data.AnchorWall))
 				{
-					// vanilla decides at the swing (its own TileObject rules, with the body's facing); this only prepares the reason given if it refuses
+					// the game's own placement rule (TileObject.CanPlace, either facing) is asked up front: what vanilla would refuse is refused here with the reason, not started
 					int dir = b.Npc.NPC.direction == 0 ? 1 : b.Npc.NPC.direction;
-					bool can = false; try { can = TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true) || TileObject.CanPlace(x, y, it.createTile, it.placeStyle, -dir, out _, onlyCheck: true); } catch (Exception) { }
-					if (!can) _anchorWhy = AnchorWhy(data, x, y);
+					bool can = true; try { can = TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true) || TileObject.CanPlace(x, y, it.createTile, it.placeStyle, -dir, out _, onlyCheck: true); } catch (Exception) { }
+					if (!can) return Fail($"{_name} can't be placed at {P(_t)}: {FootprintWhy(data, x, y)}. Pick another spot, or clear and flatten the ground first (mine the bumps, place blocks in the dips)");
 				}
 				else if (!rope && !AttachOk(x, y) && it.createTile != TileID.Torches && it.createTile != TileID.MinecartTrack) // (a minecart track hangs in the air and joins diagonally)
 					return Fail($"a block at {P(_t)} needs a block or a wall next to it (or behind it) to attach to");
@@ -351,6 +351,33 @@ namespace Levy.Common.Agents.Body
 			int[] dx = { -1, 1, 0, 0 }, dy = { 0, 0, -1, 1 };
 			for (int k = 0; k < 4; k++) { Tile u = Main.tile[x + dx[k], y + dy[k]]; if (u.HasTile || u.WallType > 0 || u.LiquidAmount > 0) return true; }
 			return false;
+		}
+
+		/// <summary>What stops a multi-tile object at the cursor tile: footprint tiles that are not empty, tiles under it that are not flat solid ground (a slope or a half block does not count), and the other anchor rules.</summary>
+		private static string FootprintWhy(TileObjectData d, int x, int y)
+		{
+			var bad = new List<string>();
+			try
+			{
+				int x0 = x - d.Origin.X, y0 = y - d.Origin.Y;
+				for (int i = 0; i < d.Width && bad.Count < 4; i++)
+					for (int j = 0; j < d.Height && bad.Count < 4; j++)
+					{
+						int tx = x0 + i, ty = y0 + j; Tile t = Main.tile[tx, ty];
+						if (t.HasTile && !Main.tileCut[t.TileType] && !TileID.Sets.BreakableWhenPlacing[t.TileType]) bad.Add($"{AgentWorld.TileName(tx, ty)} fills ({tx},{ty})");
+					}
+				if (d.AnchorBottom.type != AnchorType.None)
+					for (int i = 0; i < d.Width && bad.Count < 6; i++)
+					{
+						int tx = x0 + i, ty = y0 + d.Height; Tile t = Main.tile[tx, ty];
+						if (!t.HasTile || !(Main.tileSolid[t.TileType] || Main.tileSolidTop[t.TileType])) bad.Add($"nothing solid under ({tx},{ty})");
+						else if (t.IsHalfBlock || t.Slope != SlopeType.Solid) bad.Add($"the ground at ({tx},{ty}) is sloped");
+					}
+			}
+			catch (Exception) { }
+			if (bad.Count == 0) return AnchorWhy(d, x, y);
+			string rule = d.AnchorBottom.type != AnchorType.None ? $"it is {d.Width} tiles wide and {d.Height} high and needs {d.Width} flat solid tiles under it" : $"it is {d.Width}x{d.Height} tiles";
+			return rule + "; " + string.Join(", ", bad);
 		}
 
 		private static string AnchorWhy(TileObjectData d, int x, int y)

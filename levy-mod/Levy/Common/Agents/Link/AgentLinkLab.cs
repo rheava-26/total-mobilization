@@ -137,6 +137,57 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_pause_defaults"] = j => new JObject { ["default"] = AgentMode.DefaultPauseOn, ["unset"] = new JArray(AgentMode.ParsePauseOn(null)), ["none"] = new JArray(AgentMode.ParsePauseOn("none")), ["star"] = new JArray(AgentMode.ParsePauseOn("*")), ["custom"] = new JArray(AgentMode.ParsePauseOn("hp_low, death")) };
 			AgentAdmin.Extra["lab_fix_scene"] = FixScene;
 			AgentAdmin.Extra["lab_holdfire"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); return new JObject { ["hold_fire"] = rec.HoldFire }; };
+			// the body's movement state: why it stands still (the brain branch, the movement branch, why a step was refused), its speed, and where it stands (lab checks read it)
+			AgentAdmin.Extra["lab_body_debug"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc"); var n = s.NPC;
+				return new JObject { ["px"] = Math.Round(n.Bottom.X, 1), ["py"] = Math.Round(n.Bottom.Y, 1), ["vx"] = Math.Round(n.velocity.X, 2), ["vy"] = Math.Round(n.velocity.Y, 2), ["whyB"] = (int)s.WhyB, ["whyM"] = (int)s.WhyM, ["blockWhy"] = (int)s.BlockWhy, ["blocked"] = s.MoveBlocked, ["wet"] = n.wet, ["route"] = s.DebugRoute(), ["state"] = s.State.ToString() };
+			};
+			// the agentfix2 scenes: a saved agent levy with no body (a server restarted under a run), chests to loot or leave, background walls for a room
+			AgentAdmin.Extra["lab_orphan_levy"] = j =>
+			{
+				var rec = new global::Levy.Common.Soldiers.SoldierRecord { Id = global::Levy.Common.Systems.RosterSystem.Instance.NextId++, Kind = global::Levy.Common.SoldierKind.Regular, Grade = global::Levy.Common.Grade.Levy, Temperament = global::Levy.Common.Temperament.Sellsword, Male = true, Name = (string)j["name"] ?? "Pvt. Orphan", CommanderName = AgentWorldDriver.CommanderName, CommanderIndex = 0, HomeBarracksId = -1 };
+				rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana;
+				global::Levy.Common.Systems.RosterSystem.Instance.Regulars.Add(rec);
+				AgentAdmin.MakeAgentBody(rec, false);
+				return new JObject { ["levy_id"] = rec.Id, ["has_body"] = rec.HasBody };
+			};
+			AgentAdmin.Extra["lab_chest_make"] = j =>
+			{
+				int x = (int)j["x"], y = (int)j["y"];
+				for (int dx = 0; dx < 2; dx++) { for (int dy = -1; dy <= 0; dy++) { Tile a = Main.tile[x + dx, y + dy]; a.ClearTile(); } Tile f = Main.tile[x + dx, y + 1]; f.HasTile = true; f.TileType = TileID.Dirt; f.IsHalfBlock = false; f.Slope = 0; } // a clear 2x2 on flat solid ground
+				int ci = WorldGen.PlaceChest(x, y, TileID.Containers, false, 0);
+				if (ci < 0) throw new InvalidOperationException("the chest could not be placed");
+				var c = Main.chest[ci]; c.item[0].SetDefaults((int?)j["item"] ?? ItemID.GoldCoin); c.item[0].stack = (int?)j["count"] ?? 5;
+				return new JObject { ["chest"] = ci, ["x"] = c.x, ["y"] = c.y };
+			};
+			AgentAdmin.Extra["lab_chest_count"] = j => { var c = Main.chest[(int)j["chest"]]; int n = 0; foreach (var it in c.item) if (it != null && !it.IsAir) n += it.stack; return n; };
+			AgentAdmin.Extra["lab_chest_at"] = j =>
+			{
+				for (int x = (int)j["x0"]; x <= (int)j["x1"]; x++) for (int y = (int)j["y0"]; y <= (int)j["y1"]; y++)
+				{ int ci = Chest.FindChest(x, y); if (ci >= 0) return new JObject { ["chest"] = ci, ["x"] = Main.chest[ci].x, ["y"] = Main.chest[ci].y }; }
+				return new JObject { ["chest"] = -1 };
+			};
+			AgentAdmin.Extra["lab_chest_put"] = j =>
+			{
+				var c = Main.chest[(int)j["chest"]]; c.item[1].SetDefaults((int?)j["item"] ?? ItemID.GoldCoin); c.item[1].stack = (int?)j["count"] ?? 5;
+				return 1;
+			};
+			AgentAdmin.Extra["lab_set_walls"] = j =>
+			{
+				int n = 0; ushort w = (ushort)((int?)j["wall"] ?? WallID.Wood);
+				for (int x = (int)j["x0"]; x <= (int)j["x1"]; x++) for (int y = (int)j["y0"]; y <= (int)j["y1"]; y++) { Tile t = Main.tile[x, y]; t.WallType = w; n++; }
+				return n;
+			};
+			// vanilla's own answer to "is this herb in bloom now": IsHarvestableHerbWithSeed(type, style) for each herb style at the current time of day (reflection: the name is the game's)
+			AgentAdmin.Extra["lab_herb_rule"] = j =>
+			{
+				var m = typeof(WorldGen).GetMethod("IsHarvestableHerbWithSeed", new[] { typeof(int), typeof(int) });
+				var o = new JObject { ["day"] = Main.dayTime, ["raining"] = Main.raining, ["found"] = m != null };
+				if (m != null) for (int st = 0; st < 7; st++) o["mature_" + st] = (bool)m.Invoke(null, new object[] { (int)TileID.MatureHerbs, st }) ? 1 : 0;
+				if (m != null) for (int st = 0; st < 7; st++) o["bloom_" + st] = (bool)m.Invoke(null, new object[] { (int)TileID.BloomingHerbs, st }) ? 1 : 0;
+				return o;
+			};
 			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };
 			Mod.Logger.Info("[AgentLink] lab ready");
 		}

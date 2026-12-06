@@ -31,7 +31,7 @@ button:disabled{opacity:.45;cursor:default}
 #hud .scr{margin-top:3px;border-top:1px solid rgba(255,255,255,.14);padding-top:3px}
 #mini{position:absolute;right:8px;bottom:8px;width:230px;height:66px;border:1px solid rgba(255,255,255,.35);border-radius:4px;background:#000;cursor:crosshair}
 #bub{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.bubble{position:absolute;max-width:min(300px,64%);pointer-events:auto;cursor:pointer;font-size:13px;line-height:1.3;padding:6px 10px;border-radius:12px;color:#14181f;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45);transform:translate(-50%,-100%);word-wrap:break-word}
+.bubble{position:absolute;width:max-content;max-width:min(300px,64%);pointer-events:auto;cursor:pointer;font-size:13px;line-height:1.3;padding:6px 10px;border-radius:12px;color:#14181f;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45);transform:translate(-50%,-100%);word-wrap:break-word}
 .bubble .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
 .bubble.open .tx,.bubble:hover .tx{display:block;max-height:240px;overflow:auto}
 .bubble.say::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
@@ -289,7 +289,8 @@ function clockAt(tk){
   const time=c[2]+(tk-c[0]);const day=c[1]?1:0;
   let h=day?4.5+Math.min(time,54000)/54000*15:19.5+Math.min(time,32400)/32400*9;h=h%24;
   let n=1;for(let k=1;k<=i;k++)if(clock[k][1]&&!clock[k-1][1])n++;
-  return {h,day,n};
+  const base=M&&M.world&&typeof M.world.day0==="number"?M.world.day0:null; // the world's own day count when the recording has it
+  return {h,day,n,label:base!==null?"Day "+(base+n-1):"Day "+n+" of this recording"};
 }
 const fmtH=h=>String(Math.floor(h)).padStart(2,"0")+":"+String(Math.floor(h%1*60)).padStart(2,"0");
 const ACT={mine:"Mining",goto:"Walking",go_to:"Walking",dig_to:"Digging",place:"Placing a block",craft:"Crafting",open_chest:"Opening a chest",take_from_chest:"Taking from a chest",build_up:"Building up",climb_rope:"Climbing",equip:"Equipping",use_item:"Using an item",go_near:"Walking"};
@@ -391,14 +392,14 @@ function draw(dt){
   entDraw=[];
   let ada=null;
   if(viewOn)drawClose(s);else drawCoarse(s);
-  drawBubbles(s);
-  drawHud(s);drawMini(s);drawTimeline();
+  drawHud(s);drawBubbles(s);
+  drawMini(s);drawTimeline();
   if(paneDirty||(performance.now()-hudT>250)){hudT=performance.now();updPanes();paneDirty=false}
   $("clock").textContent=clockText();
   if(performance.now()-lastHash>1500){lastHash=performance.now();try{history.replaceState(null,"","#t="+Math.floor(t))}catch(e){}}
 }
 let lastHash=0;
-function clockText(){const c=clockAt(t);return "Day "+c.n+", "+fmtH(c.h)+" ("+(c.day?"daytime":"night")+") · "+fmtT(t)+" of "+fmtT(tEnd)+(playing&&(hi||combatOnly)&&!inWindow(t)?" · skipping ahead":"")}
+function clockText(){const c=clockAt(t);return c.label+", "+fmtH(c.h)+" ("+(c.day?"daytime":"night")+") · "+fmtT(t)+" of "+fmtT(tEnd)+(playing&&(hi||combatOnly)&&!inWindow(t)?" · skipping ahead":"")}
 
 // ---- close-up
 let vals=new Uint16Array(0),lq=new Uint8Array(0),img=null,bright=new Uint8Array(0);
@@ -527,7 +528,12 @@ function drawBubbles(s){
     let el=bubEls.get(b);
     if(!el){el=document.createElement("div");el.className="bubble "+b.k;const first=b.x.split("\n")[0];el.innerHTML='<div class="who">'+(b.k==="say"?"says":"thinks")+'</div><div class="tx">'+esc(b.x)+'</div>';el.title=b.x;el.onclick=()=>{b.pin=!b.pin;el.classList.toggle("pin",b.pin);el.classList.toggle("open",b.pin)};host.appendChild(el);bubEls.set(b,el)}
     const w=el.offsetWidth;const x=Math.max(w/2+4,Math.min(CW-w/2-4,baseX+(b.k==="think"?-w*0.25:w*0.1)));
-    el.style.left=x+"px";el.style.top=(baseY-yoff)+"px";yoff+=el.offsetHeight+(b.k==="think"?22:12);
+    let ex=x,ey=baseY-yoff;const h=el.offsetHeight;
+    const hd=$("hud");if(hd&&hd.offsetWidth){ // keep the bubble off the HUD box: slide it right of the box, else drop it below the box
+      const hr=hd.offsetLeft+hd.offsetWidth+6,hb=hd.offsetTop+hd.offsetHeight+6;
+      if(ex-w/2<hr&&ey-h<hb&&ey>hd.offsetTop){ex=Math.min(CW-w/2-4,hr+w/2);if(ex-w/2<hr)ey=hb+h}
+    }
+    el.style.left=ex+"px";el.style.top=ey+"px";yoff+=h+(b.k==="think"?22:12);
   };
   say.forEach(place);think.forEach(place);
   for(const b of act){if(!say.includes(b)&&!think.includes(b)){const el=bubEls.get(b);if(el){el.remove();bubEls.delete(b)}}}
@@ -548,7 +554,7 @@ function drawHud(s){
    '<div>Doing: '+esc(taskText(r))+'</div>'+
    (r[11]?'<div class="dim hide-s">Defense '+r[11]+'</div>':'')+
    '<div class="scr">'+(scr?'Script: <b>'+esc(scr)+'</b>'+(prog?'<div class="dim hide-s">'+esc(prog.length>90?prog.slice(0,88)+"…":prog)+'</div>':''):'<span class="dim">No script running</span>')+'</div>'+
-   '<div class="scr row"><span>'+(c.day?"☀ ":"☾ ")+"Day "+c.n+", "+fmtH(c.h)+'</span><span>Deaths '+deaths+'</span></div>'+
+   '<div class="scr row"><span>'+(c.day?"☀ ":"☾ ")+c.label+", "+fmtH(c.h)+'</span><span>Deaths '+deaths+'</span></div>'+
    '<div class="dim hide-s">at '+Math.round(s.x)+', '+Math.round(s.y)+'</div>';
 }
 

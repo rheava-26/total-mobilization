@@ -23,6 +23,24 @@ namespace Levy.Common.Agents.Perception
 	{
 		private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+		/// <summary>One line: whether the body stands inside a closed room that is valid housing (the game's own room check, run on the tile at its middle), and the room's span; else that it is outside.</summary>
+		private static string HousingLine(Vector2 pos)
+		{
+			try
+			{
+				int x = (int)(pos.X / 16f), y = (int)(pos.Y / 16f);
+				if (!WorldGen.InWorld(x, y, 12)) return null;
+				bool room = WorldGen.StartRoomCheck(x, y);
+				if (!room) return "Housing: outside; not inside a closed room (" + WorldGen.roomCheckFailureReason.ToString() + ").";
+				bool valid = WorldGen.RoomNeeds(Terraria.ID.NPCID.Guide);
+				int Fld(string n) { var f = typeof(WorldGen).GetField(n, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static); return f != null ? (int)f.GetValue(null) : int.MinValue; }
+				int x1 = Fld("roomX1"), x2 = Fld("roomX2"), y1 = Fld("roomY1"), y2 = Fld("roomY2");
+				string span = x1 != int.MinValue && x2 != int.MinValue && y1 != int.MinValue && y2 != int.MinValue ? $" (x {x1} to {x2}, y {y1} to {y2})" : "";
+				return valid ? "Housing: inside a valid house room" + span + "." : "Housing: inside a closed room" + span + " that is not yet valid housing (it needs a chair, a table, a light and a door).";
+			}
+			catch (Exception) { return null; }
+		}
+
 		public static JObject Build(Agent a, bool verbose = false)
 		{
 			var o = new JObject();
@@ -87,6 +105,8 @@ namespace Levy.Common.Agents.Perception
 			}
 			o["world"] = jw;
 			txt.Append($"{jw["time"]}, {(Main.dayTime ? "day" : "night")}, {jw["moon"]}{(ev.Count > 0 ? ", " + string.Join(", ", ev) : "")}{(bosses.Count > 0 ? " | BOSS: " + string.Join(", ", bosses.Distinct()) : "")} | {jw["layer"]}{(jw["biome"] != null ? ", " + jw["biome"] : "")}{(jw["depth"] != null ? ", " + jw["depth"] : "")}{(jw["position"] != null ? ", " + jw["position"] : "")}\n");
+			// ---- housing: is the body inside a closed room that counts as housing, and where
+			if (pos.HasValue) { string hz = HousingLine(pos.Value); if (hz != null) { o["housing"] = hz; txt.Append(hz + "\n"); } }
 			// ---- screen
 			if (v != null && pos.HasValue)
 			{

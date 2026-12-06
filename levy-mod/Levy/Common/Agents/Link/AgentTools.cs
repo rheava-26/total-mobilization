@@ -101,7 +101,7 @@ namespace Levy.Common.Agents.Link
 					var r = ScriptEngine.Start(a, "queue", new JObject { ["steps"] = steps, ["routine"] = rname }, j["stop"] as JObject);
 					return r.Describe();
 				} });
-			Add(new Spec { Name = "routine_save", Desc = "Save a list of queue steps under a name, to run again with queue {routine, args}. Routines are your own and are kept for later runs. Write $name where a value changes between runs, for example tile:['$x','$y'] or '$y-1' for one tile up; the steps and their if and until are as in queue.", Schema = Schema(("name", "string", "letters, digits, _ or -, such as rope_column", true), ("steps", "object[]", "the steps, as for queue", true), ("note", "string", "what it does", false)), Run = (a, j) =>
+			Add(new Spec { Name = "routine_save", Desc = "Save a list of queue steps under a name, to run again with queue {routine, args}. Routines are your own and are kept for later runs. Write $name where a value changes between runs, for example tile:['$x','$y'] or '$y-1' for one tile up. A whole number can be added or taken off a parameter ($x+1, $y-2) or another parameter ($a+$b), also inside a longer text such as if: 'tile($x+1,$y) != air'. The steps and their if and until are as in queue.", Schema = Schema(("name", "string", "letters, digits, _ or -, such as rope_column", true), ("steps", "object[]", "the steps, as for queue", true), ("note", "string", "what it does", false)), Run = (a, j) =>
 				{
 					string name = Routines.CleanName(StrArg(j, "name"));
 					var steps = j["steps"] as JArray ?? throw new ArgumentException("routine_save needs steps: a list of {action, ...arguments}");
@@ -154,7 +154,7 @@ namespace Levy.Common.Agents.Link
 				}
 			}
 			catch (ArgumentException e) { return AgentHttpServer.Err(e.Message); }
-			catch (Exception e) { return AgentHttpServer.Err(e.GetType().Name + ": " + e.Message); }
+			catch (Exception e) { return AgentHttpServer.Err(AgentHttpServer.Plain(e)); }
 			double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 			var reply = new JObject { ["ok"] = true, ["result"] = res is JToken jt ? jt : res == null ? JValue.CreateNull() : JToken.FromObject(res) };
 			if (tool != "wait_for_event" && tool != "status" && tool != "look" && tool != "read_chat") AgentRunRecorder.Decision(a, tool, args, reply);

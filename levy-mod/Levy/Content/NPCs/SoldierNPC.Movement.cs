@@ -350,7 +350,7 @@ namespace Levy.Content.NPCs
 			if (h == 1) return; // a single step: Collision.StepUp carries the body over it
 
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)
-			if (grounded && !TileNav.IsFloor(ax, fy + 1))
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && !AgentKeyDrop) // (an agent holding a direction key walks off a ledge as a player does: see SoldierNPC.Agent.cs)
 			{
 				int depth = TileNav.DropDepth(ax, fy);
 				if (depth < 0 && !TravelLegacy.On && _pathFromRoute && !Abilities.HasWings && TileNav.IsFloor(ax, fy + FallScanTiles + 1) && !TileNav.HasLava(ax, fy + FallScanTiles + 1)) depth = FallScanTiles;   // the route search takes a fall of exactly FallScanTiles; the scan above stops one row short

@@ -78,7 +78,10 @@ d = {"session": int(n), "model_requested": req or None, "model_init": init_model
 if res is not None:
     d["result"] = {k: res.get(k) for k in ("subtype", "is_error", "duration_ms", "num_turns", "total_cost_usd", "usage", "modelUsage", "session_id", "result")}
 else:
-    d["result"] = None; d["note"] = "no result event: the session was cut (wall limit or crash); token sums are those of its messages"; d["message_token_sums"] = sums
+    d["result"] = None; d["note"] = "no result event: the session was cut (wall limit or crash); token sums are those of its messages, cost is not known"; d["message_token_sums"] = sums
+# top-level fields that are always there: the cost (null when the CLI gave none) and the token counts with where they came from
+d["cost_usd"] = (res or {}).get("total_cost_usd")
+d["tokens"] = dict((res or {}).get("usage") or sums); d["tokens_source"] = "result event" if (res or {}).get("usage") else "sum of the session's messages"
 json.dump(d, open(out, "w"), indent=1)
 print(json.dumps({"model": init_model or (list(models) or [None])[0], "cost": (res or {}).get("total_cost_usd"), "tokens": (res or {}).get("usage") or sums}))
 EOF
@@ -102,7 +105,7 @@ while :; do
   S0=$(date +%s)
   set +e; run_once "$CUR" "$LEFT"; RC=$?; set -e
   DUR=$(( $(date +%s) - S0 ))
-  if [ -f "$HOME_DIR/session-$SESSION_NO.result.json" ]; then slog "session $SESSION_NO result: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); r=d.get("result") or {}; print("model", d.get("model_init") or list(d.get("models_seen") or {}), "cost", r.get("total_cost_usd"), "turns", r.get("num_turns"), "wall_s", d.get("wall_s"))' "$HOME_DIR/session-$SESSION_NO.result.json" 2>/dev/null)"; fi
+  if [ -f "$HOME_DIR/session-$SESSION_NO.result.json" ]; then slog "session $SESSION_NO result: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); r=d.get("result") or {}; t=d.get("tokens") or {}; print("model", d.get("model_init") or list(d.get("models_seen") or {}), "cost", r.get("total_cost_usd") if r.get("total_cost_usd") is not None else "n/a (session cut)", "tokens in", t.get("input_tokens"), "out", t.get("output_tokens"), "cache_write", t.get("cache_creation_input_tokens"), "cache_read", t.get("cache_read_input_tokens"), "(" + str(d.get("tokens_source")) + ")", "turns", r.get("num_turns"), "wall_s", d.get("wall_s"))' "$HOME_DIR/session-$SESSION_NO.result.json" 2>/dev/null)"; fi
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
   if [ "$RC" = 124 ] || [ "$RC" = 137 ] || [ "$LEFT" -le 5 ]; then slog "session $SESSION_NO ended at the wall limit (rc=$RC)"; break; fi
   slog "session $SESSION_NO exited early (rc=$RC, ${DUR}s) with ${LEFT}s left"

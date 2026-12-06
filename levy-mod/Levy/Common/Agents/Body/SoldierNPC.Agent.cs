@@ -24,6 +24,9 @@ namespace Levy.Content.NPCs
 		/// <summary>The agent controller of this body, or null when it is not an agent body.</summary>
 		internal AgentBody AgentCtl => Record != null && AgentSwitch.Body(Record) ? AgentBodySystem.Controller(Record.Id) : null;
 
+		/// <summary>An agent body whose hold (or a jump with a direction) is pressing a direction key walks off a ledge instead of refusing it, as a player holding the key does; every other route to the same ground keeps the ledge refusals. Always false for an ordinary levy.</summary>
+		internal bool AgentKeyDrop { get { var c = AgentCtl; return c != null && c.KeyDrop; } }
+
 		/// <summary>Brain hook (top of ThinkOrder). True when the agent action set the goal this think (the brain stops here).</summary>
 		internal bool Agent_Think(int now)
 		{

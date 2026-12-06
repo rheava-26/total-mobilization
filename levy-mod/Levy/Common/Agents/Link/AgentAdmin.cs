@@ -65,9 +65,28 @@ namespace Levy.Common.Agents.Link
 			string id = (string)j["id"] ?? throw new ArgumentException("id"); int levy = (int?)j["levy_id"] ?? throw new ArgumentException("levy_id");
 			var rec = RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == levy);
 			if (rec != null && (bool?)j["make_body"] != false) MakeAgentBody(rec, (bool?)j["start_kit"]);
+			// a saved levy whose body is not in the world (the server was restarted) comes in the way a player rejoining appears: at its bed, else at the world spawn. It is not dead, so no "death" event and no pause.
+			bool rejoined = false; string where = null;
+			if (rec != null && !rec.Dead && !rec.HasBody && (bool?)j["make_body"] != false) rejoined = RejoinBody(rec, out where);
 			var a = AgentRegistry.Add(id, (string)j["name"] ?? rec?.Name ?? id, levy, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
-			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name };
+			if (rejoined) AgentRegistry.Emit(a, "rejoined", a.Name + " rejoined the world " + where + ".");
+			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name, ["rejoined"] = rejoined };
+		}
+
+		/// <summary>Brings a saved agent levy that has no body into the world: at its bed when the bed is still valid, else at the world spawn. Full health if the record was saved at zero.</summary>
+		private static bool RejoinBody(SoldierRecord rec, out string where)
+		{
+			where = null;
+			try
+			{
+				if (rec.CurrentHp <= 0) rec.CurrentHp = rec.MaxHp;
+				int x = Main.spawnTileX, y = Main.spawnTileY; where = "at the world spawn";
+				if (rec.Agent != null && rec.Agent.SpawnX >= 0 && WorldGen.InWorld(rec.Agent.SpawnX, rec.Agent.SpawnY, 2) && Player.CheckSpawn(rec.Agent.SpawnX, rec.Agent.SpawnY)) { x = rec.Agent.SpawnX; y = rec.Agent.SpawnY; where = "at its bed"; }
+				int b = RosterSystem.Instance.SpawnBody(rec, new Vector2(x * 16 + 8, y * 16));
+				return b >= 0 && rec.HasBody;
+			}
+			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] rejoin failed: " + e.Message); return false; }
 		}
 
 		/// <summary>Creates a levy record under the stand-in commander and its body (at x,y in tiles or at spawn), and binds an agent to it.</summary>

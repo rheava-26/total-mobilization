@@ -41,9 +41,10 @@ export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
 ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
 [ -n "${EFFORT:-}" ] && ARGS+=(--effort "$EFFORT")
-PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. Keep notes with the notes tool. Notes are for lessons with their context: what happened, where, and with what gear. A danger is a cost to weigh again as your gear improves, not a place to avoid forever. Underground play is the same by day and night. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck.}"
+GUIDE="Keep notes with the notes tool. Notes are for lessons with their context: what happened, where, and with what gear. A danger is a cost to weigh again as your gear improves, not a place to avoid forever. Underground play is the same by day and night. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck."
+[ -n "${TEAM:-}" ] && GUIDE="$GUIDE Your squad: $TEAM. Talk to them with say and @id."
+PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. $GUIDE}"
 if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
-if [ $# -eq 0 ] && [ -n "${TEAM:-}" ]; then PROMPT="$PROMPT Your squad: $TEAM. Talk to them with say and @id."; fi
 if [ $# -eq 0 ] && [ "${WIKI:-0}" = 1 ]; then PROMPT="$PROMPT You can use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg to look things up."; fi
 cd "$HOME_DIR"
 SESSION_NO=0
@@ -100,7 +101,7 @@ fi
 WALL_S=${WALL_S:-3600}; MAX_RELAUNCH=${MAX_RELAUNCH:-100}; RELAUNCH_WAIT=${RELAUNCH_WAIT:-5}; MIN_SESSION_S=${MIN_SESSION_S:-60}; CRASH_CAP=${CRASH_CAP:-8}
 SLOG="$HOME_DIR/supervisor.log"; T0=$(date +%s); N=0; SHORT=0; CRASH=0
 slog() { echo "[supervisor $(date +%H:%M:%S) +$(( $(date +%s) - T0 ))s] $*" | tee -a "$SLOG" >&2; }
-cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run keeps going until the wall clock ends (about $(( $1 / 60 )) minutes left), whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing, and write what you learn in notes."; }
+cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run keeps going until the wall clock ends (about $(( $1 / 60 )) minutes left), whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing. $GUIDE"; }
 CUR="$PROMPT"
 while :; do
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))

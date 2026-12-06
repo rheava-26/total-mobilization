@@ -19,6 +19,17 @@ namespace Levy.Common.Agents.Body
 	/// </summary>
 	public sealed class AgentInventory
 	{
+		/// <summary>Furniture and stations this agent placed with its own hands (tile and type): a dig goes through them, since the agent put them there (the newest 64).</summary>
+		private readonly List<(int X, int Y, int Type)> _ownPlaced = new();
+		public void NotePlaced(int x, int y, int type) { _ownPlaced.Add((x, y, type)); if (_ownPlaced.Count > 64) _ownPlaced.RemoveAt(0); }
+		/// <summary>The tile at (x,y) is part of something this agent placed (the placement tile is its origin; objects are up to 6 wide and 6 tall).</summary>
+		public bool IsOwnPlaced(int x, int y)
+		{
+			if (!WorldGen.InWorld(x, y, 1) || !Main.tile[x, y].HasTile) return false;
+			int ty = Main.tile[x, y].TileType;
+			foreach (var p in _ownPlaced) if (p.Type == ty && Math.Abs(p.X - x) <= 6 && Math.Abs(p.Y - y) <= 6) return true;
+			return false;
+		}
 		public const int Slots = 59, MainSlots = 50, CoinStart = 50, AmmoStart = 54, CursorSlot = 58, BankSlots = 40;
 		public Item[] Inventory = Blank(Slots);
 		public Item[] Vanity = Blank(10);

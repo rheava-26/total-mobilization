@@ -152,9 +152,25 @@ namespace Levy.Common.Agents.Perception
 			// ---- pending events
 			int pending = a.Inbox.Count; if (pending > 0) { o["pending_events"] = pending; txt.Append($"{pending} event(s) waiting (wait_for_event)\n"); }
 			if (AgentWorldDriver.Paused) txt.Append("WORLD PAUSED: " + AgentWorldDriver.PauseReason + "\n");
+			var wr = WakeRules(a); o["wake_rules"] = wr;
+			txt.Append("Wake rules: wakes on " + (string)wr["wake_on_text"] + "; the world freezes on " + (string)wr["pause_on_text"] + (AgentMode.PauseOn.Length > 0 ? " until you make any call or resume" : "") + "; change the wake kinds with wake_rules.\n");
 			o["text"] = txt.ToString();
 			a.LastStatusTick = Main.GameUpdateCount;
 			return o;
+		}
+
+		/// <summary>What wakes this agent and what freezes the world for it (the run's pause_on, narrowed by the agent's own wake kinds).</summary>
+		public static JObject WakeRules(Agent a)
+		{
+			var pauses = AgentMode.PauseOn.Contains("*") ? new[] { "every event" } : AgentMode.PauseOn.Where(k => a.WakeOn == null || a.WakeOn.Contains(k)).ToArray();
+			return new JObject
+			{
+				["wake_on"] = a.WakeOn == null ? (JToken)"all" : new JArray(a.WakeOn.OrderBy(x => x)),
+				["wake_on_text"] = a.WakeOn == null ? "every event kind" : string.Join(", ", a.WakeOn.OrderBy(x => x)),
+				["pause_on"] = new JArray(pauses), ["pause_on_text"] = pauses.Length == 0 ? "nothing (the world runs while you think)" : string.Join(", ", pauses),
+				["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["report_min"] = a.ReportEveryTicks / 3600.0,
+				["note"] = "resume is only needed to let a frozen world run without acting; any tool call that acts also resumes it",
+			};
 		}
 
 		/// <summary>The minimap: rows of characters around the body at 2 tiles per character, from tiles this agent has seen ('#' block, ' ' open, '~' water, '!' lava, '=' platform, '?' never seen, '@' the body, 'e' enemy, 'a' ally).</summary>

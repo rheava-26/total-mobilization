@@ -24,6 +24,23 @@ namespace Levy.Common.Agents.Scripts
 		protected bool LootPots = true, LootChests = true, LootCrystals = true;
 		protected HashSet<string> OreWanted = new(StringComparer.OrdinalIgnoreCase); protected bool AllOre;
 		protected Point Origin;
+		/// <summary>explore only: never plan a hop into the Crimson, the Corruption or the Hallow (<see cref="HostileBiomeAt"/>); <see cref="BlockedBiome"/> names the one that stopped it.</summary>
+		protected bool AvoidHostile; protected string BlockedBiome, StopReason;
+
+		/// <summary>The evil (or Hardmode Hallow) biome around a tile, from the tiles themselves (17 x 17 sampled every 2 tiles; 6 hits), or null.</summary>
+		public static string HostileBiomeAt(int x, int y)
+		{
+			int cor = 0, cri = 0, hal = 0;
+			for (int dx = -8; dx <= 8; dx += 2)
+				for (int dy = -8; dy <= 8; dy += 2)
+				{
+					int tx = x + dx, ty = y + dy; if (!Terrain.InWorld(tx, ty)) continue;
+					Tile t = Main.tile[tx, ty]; if (!t.HasTile) continue;
+					ushort ty2 = t.TileType;
+					if (TileID.Sets.Crimson[ty2]) cri++; else if (TileID.Sets.Corrupt[ty2]) cor++; else if (TileID.Sets.Hallow[ty2]) hal++;
+				}
+			return cri >= 6 ? "Crimson" : cor >= 6 ? "Corruption" : hal >= 6 && Main.hardMode ? "Hallow" : null;
+		}
 
 		protected static long Key(int x, int y) => ((long)x << 32) | (uint)y;
 
@@ -155,7 +172,7 @@ namespace Levy.Common.Agents.Scripts
 			var f = v.Light; int bx = (int)(v.Body.X / 16), by = (int)(v.Body.Y / 16);
 			Visited.Add(Key(bx / 8, by / 8));
 			if (Dir == 0) Dir = Mode == "W" ? -1 : Mode == "E" ? 1 : (bx < Main.maxTilesX / 2 ? 1 : -1);
-			Point best = Point.Zero; double bestS = double.MinValue;
+			Point best = Point.Zero; double bestS = double.MinValue; bool blockedAhead = false;
 			for (int x = v.Rect.Left + 1; x < v.Rect.Right - 1; x += 2)
 				for (int y = v.Rect.Top + 2; y < v.Rect.Bottom - 2; y++)
 				{
@@ -179,8 +196,18 @@ namespace Levy.Common.Agents.Scripts
 							if (by < Main.worldSurface) s += Dir * dx * 0.6;
 							break;
 					}
-					if (s > bestS) { bestS = s; best = new Point(x, y); }
+					if (s > bestS)
+					{
+						if (AvoidHostile && (HostileBiomeAt(x, y) ?? HostileBiomeAt((x + bx) / 2, (y + by) / 2)) is string hb) { BlockedBiome = hb; if (Dir * dx > 0) blockedAhead = true; Bad.Add(Key(x, y)); continue; }
+						bestS = s; best = new Point(x, y);
+					}
 				}
+			// a W / E / surface run that was blocked by a hostile biome ahead does not turn round and wander back: it stops at the edge
+			if (blockedAhead && (Mode == "W" || Mode == "E" || Mode == "surface") && (bestS == double.MinValue || Dir * (best.X - bx) <= 0))
+			{
+				StopReason = $"the way {(Dir < 0 ? "west" : "east")} runs into the {BlockedBiome}; explore stops at its edge (a hostile biome kills a body with this gear). Go back, explore another direction, or pass avoid_hostile_biomes:false";
+				return false;
+			}
 			if (bestS > double.MinValue)
 			{
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
@@ -191,6 +218,7 @@ namespace Levy.Common.Agents.Scripts
 			if (Mode == "W" || Mode == "E" || Mode == "surface")
 			{
 				var g = GroundAhead(bx, by, Dir) ?? (GroundAhead(bx, by, -Dir) is Point back ? (Point?)back : null);
+				if (g != null && AvoidHostile && HostileBiomeAt(g.Value.X, g.Value.Y) is string hb2) { BlockedBiome = hb2; StopReason = $"the way {(g.Value.X < bx ? "west" : "east")} runs into the {hb2} near ({g.Value.X},{g.Value.Y}); explore stops at its edge (a hostile biome kills a body with this gear). Go back, explore another direction, or pass avoid_hostile_biomes:false"; return false; }
 				if (g != null)
 				{
 					var t = g.Value; if (Math.Sign(t.X - bx) != Dir) Dir = -Dir;
@@ -202,6 +230,7 @@ namespace Levy.Common.Agents.Scripts
 			}
 			// the body digs its own body-sized passage (stairs down and sideways) with its best pickaxe
 			bool side = Mode == "W" || Mode == "E" || Mode == "surface"; var dig = new Point(Math.Clamp(bx + Dir * (side ? 12 : 8), 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + (side ? 0 : 8)));
+			if (AvoidHostile && HostileBiomeAt(dig.X, dig.Y) is string hb3) { BlockedBiome = hb3; StopReason = $"every way on leads into the {hb3} (the next dig would go toward ({dig.X},{dig.Y})); explore stops here. Explore another direction, or pass avoid_hostile_biomes:false"; return false; }
 			_planKey = Key(dig.X, dig.Y);
 			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b.DigTo(dig));
 			return true;
@@ -263,18 +292,24 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>explore(direction: W|E|surface|cave|down, loot_pots, loot_chests, loot_crystals, mine: [ore names] | "all").</summary>
 	public sealed class ExploreScript : BodyScript
 	{
-		private int _moves;
+		private int _moves; private bool _stopAtNight = true;
 		public override void Begin()
 		{
 			base.Begin();
 			string d = ((string)Args["direction"] ?? (string)Args["mode"] ?? "cave").Trim();
 			Mode = d.ToUpperInvariant() switch { "W" or "WEST" or "LEFT" => "W", "E" or "EAST" or "RIGHT" => "E", "SURFACE" => "surface", "DOWN" => "down", _ => "cave" };
+			_stopAtNight = (bool?)Args["stop_at_night"] ?? true; AvoidHostile = (bool?)Args["avoid_hostile_biomes"] ?? true;
+			var f = A.Body?.FeetTile ?? Point.Zero;
+			if (_stopAtNight && !Main.dayTime && f.Y < Main.worldSurface) throw new ArgumentException("explore: it is night and you are on the surface, where zombies, demon eyes and worse spawn: build or enter shelter and wait for day, or dig down. To explore anyway pass stop_at_night:false");
+			if (AvoidHostile && HostileBiomeAt(f.X, f.Y) is string here) { AvoidHostile = false; Note = $"started inside the {here}: avoid_hostile_biomes is off for this run (you are already in it)"; }
 		}
 		public override string Step(IAgentBody body)
 		{
+			if (_stopAtNight && !Main.dayTime && StartedDay && body.FeetTile.Y < Main.worldSurface) return $"night fell: explore stopped at ({body.FeetTile.X},{body.FeetTile.Y}) on the surface. Shelter or go home (return_home), or explore again with stop_at_night:false";
 			if (RunPlan(body)) return null;
 			if (PlanLoot(body)) return null;
 			if (PlanExplore(body)) { _moves++; return null; }
+			if (StopReason != null) return StopReason;
 			return null;
 		}
 		public override string Progress()
@@ -358,9 +393,13 @@ namespace Levy.Common.Agents.Scripts
 	public sealed class GoToScript : BodyScript
 	{
 		public bool Home; private Point _target; private string _label; private bool _sent, _mirrored;
+		private bool _travel = true; private Climber _climber; private int _climbs;
+		/// <summary>go_to and return_home are trips: the body holds its fire and walks past hostiles while it is healthy (travel: false hands the road back to the combat AI).</summary>
+		public override bool Travelling => _travel;
 		public override void Begin()
 		{
 			base.Begin();
+			_travel = (bool?)Args["travel"] ?? true;
 			var place = Args["place"] ?? Args["to"];
 			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = HomeTile(out _label); Home = true; return; }
 			if (place is JArray arr && arr.Count >= 2) { _target = new Point((int)arr[0], (int)arr[1]); _label = $"({_target.X},{_target.Y})"; return; }
@@ -384,6 +423,15 @@ namespace Levy.Common.Agents.Scripts
 		public override string Step(IAgentBody body)
 		{
 			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;
+			if (_climber != null)
+			{
+				switch (_climber.Step(body))
+				{
+					case Climber.R.Running: Note = "climbing toward " + _label + ": " + _climber.Describe(body); return null;
+					case Climber.R.Failed: Finish("stuck", $"cannot reach {_label}: it is {Math.Max(0, body.FeetTile.Y - _target.Y)} tiles up and the climb failed: {_climber.Why}"); return null;
+					default: Note = "climbed out (" + _climber.Status + "); walking on"; _climber = null; _sent = false; Refusals = 0; Progressed(); return null;
+				}
+			}
 			if (body.IsBusy) return null;
 			if (Home && !_mirrored)
 			{
@@ -393,7 +441,17 @@ namespace Levy.Common.Agents.Scripts
 					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
 					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
 			}
-			if (_sent && body.LastResult != null && !body.LastResult.Ok) { Refusals++; Note = "go_to refused: " + body.LastResult.Reason; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + body.LastResult.Reason); } }
+			if (_sent && body.LastResult != null && !body.LastResult.Ok)
+			{
+				var f = body.FeetTile; string why = body.LastResult.Reason;
+				// the way is more than a jump up (a shaft, a cliff): climb with platforms and stairs, then walk on
+				if (f.Y - _target.Y > 4 && _climbs < 5 && body is Body.AgentBody)
+				{
+					int goalY = Math.Max(_target.Y, Climber.SurfaceRow(f.X));
+					if (f.Y > goalY + 1) { _climbs++; _climber = new Climber(this); _climber.Begin(body, goalY); Note = $"{why} -> climbing {f.Y - goalY} tiles first"; _sent = false; return null; }
+				}
+				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
+			}
 			_sent = Do("go to " + _label, () => body.GoTo(_target));
 			return null;
 		}

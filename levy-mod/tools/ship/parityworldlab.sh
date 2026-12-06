@@ -7,8 +7,8 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MODE=${1:-van}; RUN=${PW_RUN:-/home/user/pw/run}-$MODE; PORT=${PW_PORT:-9250}
 case $MODE in
-  van|off) INS=${PW_TML08:-/home/user/pw/tml08}; SAVE=${PW_SAVE08:-/home/user/pw/save08}; MODS=Levy; ENVS="LEVY_PARITYWORLD_LAB=$([ $MODE = off ] && echo off || echo 1)"; [ $MODE = van ] && ENVS="$ENVS LEVY_AGENTMODE=1";;
-  cal) INS=${PW_TML10:-/home/user/pw/tml10}; SAVE=${PW_SAVE10:-/home/user/pw/save10}; MODS=CalamityModMusic,CalamityMod,Levy; ENVS="LEVY_PARITYWORLD_LAB=1 LEVY_AGENTMODE=1";;
+  van|off) INS=${PW_TML08:-/home/user/pw/tml08}; SAVE=${PW_SAVE08:-/home/user/pw/save08}; MODS=Levy; ENVS="LEVY_PARITYWORLD_LAB=$([ $MODE = off ] && echo off || echo 1)"; [ $MODE = van ] && ENVS="$ENVS LEVY_AGENTMODE=1 LEVY_AGENT_PAUSE_ON=none";;
+  cal) INS=${PW_TML10:-/home/user/pw/tml10}; SAVE=${PW_SAVE10:-/home/user/pw/save10}; MODS=CalamityModMusic,CalamityMod,Levy; ENVS="LEVY_PARITYWORLD_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PAUSE_ON=none";;
   *) echo "usage: $0 van|cal|off"; exit 64;;
 esac
 [ -f "$LAB/world/ShipWorld.wld" ] || { echo "no ShipWorld at $LAB/world"; exit 1; }

@@ -10,7 +10,7 @@ namespace Levy.Common.Agents.Link
 	/// THE agent mode switch (the only one: <see cref="Body.AgentSwitch.Master"/> reads this too) and run options. OFF unless one of three is set:
 	/// env LEVY_AGENTMODE=1, the server config toggle (LevyConfig.AgentMode), or the run file &lt;save&gt;/Levy/AgentMode.json with "enabled": true.
 	/// The run file is the "agent-mode config": it is read by the dedicated server only, never by an agent (agents have game tools and nothing else).
-	/// Environment overrides: LEVY_AGENT_PORT (HTTP port, default 9330), LEVY_AGENT_ADMIN_TOKEN, LEVY_AGENT_PAUSE_ON (comma list of event kinds that freeze the world until the agent answers),
+	/// Environment overrides: LEVY_AGENT_PORT (HTTP port, default 9330), LEVY_AGENT_ADMIN_TOKEN, LEVY_AGENT_PAUSE_ON (comma list of event kinds that freeze the world until the agent answers; default death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat; none = never; * = all),
 	/// LEVY_AGENT_SELFSTEP (1 = the mod steps the world itself when no client is connected; default on in agent mode), LEVY_AGENT_RECORD (1 = record the run), LEVY_AGENT_DIR (output folder).
 	/// </summary>
 	public static class AgentMode
@@ -36,6 +36,8 @@ namespace Levy.Common.Agents.Link
 		public static string AdminToken;
 		/// <summary>Event kinds that pause the world while the agent handles them (freeze-frame). Empty = real time.</summary>
 		public static string[] PauseOn = Array.Empty<string>();
+		/// <summary>The freeze-frame kinds when the run sets none: the moments a player would stop and look (a death, low HP, a boss, a script that ended, nightfall, someone talking to the agent), not every sighting or hit. "none" turns it off, "*" freezes on everything.</summary>
+		public const string DefaultPauseOn = "death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat";
 		/// <summary>Seconds a freeze-frame waits for the agent before the world resumes on its own (0 = forever).</summary>
 		public static int PauseTimeoutSec = 120;
 		public static bool SelfStep = true;
@@ -74,8 +76,7 @@ namespace Levy.Common.Agents.Link
 			FileSwitch(); // the run file also carries the options
 			Port = Int(Env("LEVY_AGENT_PORT") ?? (string)File?["port"], 9330);
 			AdminToken = Env("LEVY_AGENT_ADMIN_TOKEN") ?? (string)File?["adminToken"] ?? NewToken();
-			string pause = Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"] ?? "";
-			PauseOn = pause.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+			PauseOn = ParsePauseOn(Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"]);
 			PauseTimeoutSec = Int(Env("LEVY_AGENT_PAUSE_TIMEOUT") ?? (string)File?["pauseTimeoutSec"], 120);
 			SelfStep = (Env("LEVY_AGENT_SELFSTEP") ?? (string)File?["selfStep"] ?? "1") != "0";
 			PauseUnattended = (Env("LEVY_AGENT_PAUSE_UNATTENDED") ?? (string)File?["pauseUnattended"] ?? "0") == "1";
@@ -104,6 +105,13 @@ namespace Levy.Common.Agents.Link
 		{
 			var b = new byte[16]; System.Security.Cryptography.RandomNumberGenerator.Fill(b);
 			return Convert.ToHexString(b).ToLowerInvariant();
+		}
+
+		/// <summary>The freeze-frame kinds for a setting: unset = <see cref="DefaultPauseOn"/>, "none" = never, otherwise the comma list ("*" = every kind).</summary>
+		public static string[] ParsePauseOn(string setting)
+		{
+			string pause = string.IsNullOrWhiteSpace(setting) ? DefaultPauseOn : setting;
+			return pause.Trim().Equals("none", StringComparison.OrdinalIgnoreCase) ? Array.Empty<string>() : pause.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		}
 
 		public static bool PausesOn(string kind) { foreach (var k in PauseOn) if (k == kind || k == "*") return true; return false; }

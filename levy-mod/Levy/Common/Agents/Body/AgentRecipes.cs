@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -20,7 +21,7 @@ namespace Levy.Common.Agents.Body
 		{
 			public int Index, ResultType, Stack; public string Result;
 			public List<Ing> Ingredients = new();
-			public List<(string Name, bool InReach)> Stations = new();
+			public List<(string Name, bool InReach)> Stations = new(); public List<int> StationTypes = new();
 			public List<(string Text, bool Met)> Conditions = new();
 			public bool Craftable; public int MaxTimes;
 			public override string ToString()
@@ -108,7 +109,7 @@ namespace Levy.Common.Agents.Body
 							max = Math.Min(max, have / Math.Max(1, need.stack));
 						}
 						e.MaxTimes = e.Craftable ? (max == int.MaxValue ? 1 : Math.Max(1, max)) : 0;
-						foreach (int t in rec.requiredTile) if (t >= 0) e.Stations.Add((AgentWorld.TileName(t), t < d.adjTile.Length && d.adjTile[t]));
+						foreach (int t in rec.requiredTile) if (t >= 0) { e.Stations.Add((AgentWorld.TileName(t), t < d.adjTile.Length && d.adjTile[t])); e.StationTypes.Add(t); }
 						foreach (var c in rec.Conditions) { bool met = false; string txt = "needs a condition"; try { met = c.IsMet(); txt = "needs " + c.Description.Value; } catch (Exception) { } e.Conditions.Add((txt, met)); }
 						res.Add(e);
 					}
@@ -181,6 +182,61 @@ namespace Levy.Common.Agents.Body
 			return s1 + "; " + s2 + ". The recipes tool lists them with have/need counts.";
 		}
 
+		// ------------------------------------------------------------------------------------------------ the station out of reach
+		/// <summary>How far from the body (tiles across, and up or down) a placed station is looked for: the agent's base.</summary>
+		public const int StationSearchX = 60, StationSearchY = 30;
+
+		/// <summary>The nearest placed tile that counts as a station (the tile itself, or any table for a Tables station), within the search box; null when none.</summary>
+		internal static Point? NearestStation(AgentBody b, int tileType)
+		{
+			Point f = b.FeetTile; Point? best = null; int bd = int.MaxValue;
+			for (int x = Math.Max(2, f.X - StationSearchX); x <= Math.Min(Main.maxTilesX - 3, f.X + StationSearchX); x++)
+				for (int y = Math.Max(2, f.Y - StationSearchY); y <= Math.Min(Main.maxTilesY - 3, f.Y + StationSearchY); y++)
+				{
+					Tile t = Main.tile[x, y]; if (!t.HasTile) continue;
+					bool hit = t.TileType == tileType || (tileType == TileID.Tables && Main.tileTable[t.TileType]);
+					if (!hit) continue;
+					int d = Math.Abs(x - f.X) + Math.Abs(y - f.Y); if (d < bd) { bd = d; best = new Point(x, y); }
+				}
+			return best;
+		}
+
+		/// <summary>The crafts that fail only because a station is out of reach: walk to the nearest placed one and craft there, or say which station to place from the bag. Null when the failure is something else (materials, a condition).</summary>
+		private static AgentActionResult WalkToStation(AgentBody b, List<Entry> es, string nm, int times)
+		{
+			// a recipe whose materials and conditions are in hand, and only a station is out of reach
+			var cand = es.Where(e => e.Ingredients.All(i => i.Have >= i.Need) && e.Conditions.All(c => c.Met) && e.StationTypes.Count > 0 && e.Stations.Any(s => !s.InReach)).ToList();
+			if (cand.Count == 0) return null;
+			string lastWhy = null;
+			foreach (var e in cand)
+			{
+				var missing = new List<(string Name, int Type)>();
+				for (int i = 0; i < e.StationTypes.Count; i++) if (!e.Stations[i].InReach) missing.Add((e.Stations[i].Name, e.StationTypes[i]));
+				var found = new List<(string Name, Point At)>(); string none = null;
+				foreach (var m in missing)
+				{
+					var at = NearestStation(b, m.Type);
+					if (at == null)
+					{
+						bool carried = false; if (b.Bag != null) for (int k = 0; k < AgentInventory.CursorSlot && k < b.Bag.Length; k++) { var it = b.Bag[k]; if (it != null && !it.IsAir && it.createTile == m.Type) carried = true; }
+						Point f = b.FeetTile;
+						none = carried ? $"no {m.Name} is placed within {StationSearchX} tiles of you; you carry one: place it from your bag first, e.g. body_place item='{m.Name}' tile=[{f.X + 2},{f.Y}], then craft {nm} again"
+							: $"no {m.Name} is placed within {StationSearchX} tiles of you and none is in the bag: craft or place one first (recipes item='{m.Name}'), then craft {nm} again";
+						break;
+					}
+					found.Add((m.Name, at.Value));
+				}
+				if (none != null) { lastWhy = none; continue; }
+				var first = found[0]; Point st = first.At;
+				int dist = (int)Vector2.Distance(b.Position / 16f, st.ToVector2());
+				var r = b.BeginWork(new SeqAction("craft", new GoToAction(st, 2), new CraftAction(e.Index, times)));
+				if (!r.Ok) return AgentActionResult.Fail($"{nm} needs the {first.Name} at {P(st)}, {dist} tiles away: could not start walking there: {r.Reason}");
+				return AgentActionResult.Success($"walking to the {first.Name} at {P(st)} ({dist} tiles away), then crafting {times} x {nm}; the body is busy until it is done (status shows the result)");
+			}
+			return AgentActionResult.Fail($"can't craft {nm}: " + lastWhy);
+		}
+		private static string P(Point p) => "(" + p.X + "," + p.Y + ")";
+
 		// ------------------------------------------------------------------------------------------------ craft by name
 		/// <summary>body_craft with an item name: one recipe makes it, or one of several is craftable now (the first of them is used and the others named), else a refusal that lists them.</summary>
 		public static AgentActionResult CraftItem(AgentBody b, string item, int times)
@@ -194,6 +250,7 @@ namespace Levy.Common.Agents.Body
 			var ok = es.Where(e => e.Craftable).ToList();
 			if (ok.Count == 0)
 			{
+				var walk = WalkToStation(b, es, nm, times); if (walk != null) return walk;
 				string list = string.Join("\n", es.Take(8).Select(e => e.ToString()));
 				return AgentActionResult.Fail($"can't craft {nm} now; {es.Count} recipe(s) make it:\n{list}" + (es.Count > 8 ? $"\n... and {es.Count - 8} more (recipes tool, item={nm})" : ""));
 			}

@@ -103,6 +103,40 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_unattended"] = j => { AgentMode.PauseUnattended = (bool?)j["on"] ?? true; AgentMode.UnattendedSec = (int?)j["sec"] ?? 20; AgentWorldDriver.LabAge((int?)j["age_ms"] ?? 0); return new JObject { ["on"] = AgentMode.PauseUnattended, ["sec"] = AgentMode.UnattendedSec }; };
 			AgentAdmin.Extra["lab_tiles"] = j => new JArray(((JArray)j["at"]).Select(p => { var t = Main.tile[(int)p[0], (int)p[1]]; return (JToken)(t.HasTile ? (int)t.TileType : -1); }));
 			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
+			// ---- the agentfix scenes (climb out of a shaft, travel past a slime, craft at a bench, hostile biomes, night, decor under a dig)
+			AgentAdmin.Extra["lab_set_spawn"] = j => { Main.spawnTileX = (int)j["x"]; Main.spawnTileY = (int)j["y"]; return new JObject { ["x"] = Main.spawnTileX, ["y"] = Main.spawnTileY }; };
+			// every hostile that is not a held lab NPC (aiStyle -1) is removed: the night's zombies and demon eyes, the road's slimes
+			AgentAdmin.Extra["lab_clear_hostiles"] = j =>
+			{
+				int n = 0;
+				for (int i = 0; i < Main.maxNPCs; i++) { var m = Main.npc[i]; if (m.active && !m.friendly && !m.townNPC && m.damage > 0 && m.aiStyle != -1) { m.active = false; m.netUpdate = true; n++; } }
+				return n;
+			};
+			AgentAdmin.Extra["lab_set_time"] = j => { if (j["day"] != null) { bool day = (bool)j["day"]; Main.dayTime = day; Main.time = j["time"] != null ? (double)j["time"] : day ? 8000 : 4000; } return new JObject { ["day"] = Main.dayTime, ["time"] = Main.time }; }; // no arguments: just reports the clock
+			AgentAdmin.Extra["lab_spawn_enemy"] = j =>
+			{
+				int type = (int?)j["type"] ?? NPCID.GreenSlime; int x = (int)j["x"], y = (int)j["y"];
+				int i = NPC.NewNPC(new EntitySource_WorldEvent(), x * 16 + 8, y * 16, type);
+				if (i < 0 || i >= Main.maxNPCs) throw new InvalidOperationException("no free NPC slot");
+				var m = Main.npc[i]; m.SpawnedFromStatue = true; m.timeLeft = 100000000; m.netUpdate = true;
+				return new JObject { ["who"] = i, ["name"] = m.TypeName, ["life"] = m.life };
+			};
+			AgentAdmin.Extra["lab_enemy_pos"] = j => { var m = Main.npc[(int)j["who"]]; return new JObject { ["active"] = m.active, ["x"] = (int)(m.Center.X / 16f), ["y"] = (int)(m.Center.Y / 16f), ["life"] = m.life }; };
+			AgentAdmin.Extra["lab_find_tile"] = j =>
+			{
+				int type = (int)j["type"]; var hits = new JArray();
+				for (int x = (int)j["x0"]; x <= (int)j["x1"]; x++) for (int y = (int)j["y0"]; y <= (int)j["y1"]; y++) if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == type) hits.Add(new JArray(x, y));
+				return hits;
+			};
+			AgentAdmin.Extra["lab_raw_tiles"] = j =>
+			{
+				int n = 0;
+				foreach (var p in (JArray)j["tiles"]) { int x = (int)p[0], y = (int)p[1], t = (int)p[2]; Tile tl = Main.tile[x, y]; tl.ClearEverything(); tl.HasTile = true; tl.TileType = (ushort)t; n++; }
+				return n;
+			};
+			AgentAdmin.Extra["lab_pause_defaults"] = j => new JObject { ["default"] = AgentMode.DefaultPauseOn, ["unset"] = new JArray(AgentMode.ParsePauseOn(null)), ["none"] = new JArray(AgentMode.ParsePauseOn("none")), ["star"] = new JArray(AgentMode.ParsePauseOn("*")), ["custom"] = new JArray(AgentMode.ParsePauseOn("hp_low, death")) };
+			AgentAdmin.Extra["lab_fix_scene"] = FixScene;
+			AgentAdmin.Extra["lab_holdfire"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); return new JObject { ["hold_fire"] = rec.HoldFire }; };
 			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };
 			Mod.Logger.Info("[AgentLink] lab ready");
 		}
@@ -239,6 +273,43 @@ namespace Levy.Common.Agents.Link
 			for (int x = PX - 1; x <= PX + 10; x++) for (int y = Y0 - 1; y <= Y0 + 13; y++) WorldGen.SquareTileFrame(x, y, false);
 			var anvil = Main.tile[FX + 8, Y0 - 1]; var furn = Main.tile[FX + 11, Y0 - 1];
 			return new JObject { ["fx"] = FX, ["anvil"] = new JArray(FX + 8, Y0 - 1), ["furnace"] = new JArray(FX + 11, Y0 - 1), ["anvil_type"] = anvil.HasTile ? (int)anvil.TileType : -1, ["furnace_type"] = furn.HasTile ? (int)furn.TileType : -1, ["pit_x"] = new JArray(PX + 4, PX + 5), ["pit_floor_feet_y"] = Y0 + 8, ["top_x"] = PX + 1 };
+		}
+
+		/// <summary>kind "fill_shaft": the shaft is filled again; kind "shaft": a stone block with a brick surface far east (x0+340..x0+425, 41 deep) with a 2-wide shaft 30 deep at x0+363..364 (the body climbs out of it); kind "strip": the strip carried 180 tiles further east (a long flat road).</summary>
+		private static object FixScene(JObject j)
+		{
+			int X0 = ArenaX0, Y0 = ArenaY0; string kind = (string)j["kind"];
+			// the shaft block stands far east of everything else the lab uses (x0+340..x0+425): open sky over a brick surface, stone under it, a 2-wide shaft 30 deep at x0+363..364
+			const int SB0 = 340, SB1 = 425, SX = 363;
+			if (kind == "shaft")
+			{
+				for (int x = X0 + SB0; x <= X0 + SB1; x++)
+				{
+					for (int y = Y0 - 60; y < Y0; y++) { Air(x, y); Tile w = Main.tile[x, y]; w.WallType = 0; }
+					for (int y = Y0; y < Y0 + 4; y++) Solid(x, y, TileID.GrayBrick);
+					for (int y = Y0 + 4; y <= Y0 + 44; y++) Solid(x, y, TileID.Stone);
+				}
+				for (int x = X0 + SX; x <= X0 + SX + 1; x++) for (int y = Y0; y <= Y0 + 29; y++) Air(x, y);
+				for (int x = X0 + SB0 - 2; x <= X0 + SB1 + 2; x++) for (int y = Y0 - 62; y <= Y0 + 46; y++) WorldGen.SquareTileFrame(x, y, false);
+				return new JObject { ["world_surface"] = (int)Main.worldSurface, ["shaft_x"] = new JArray(X0 + SX, X0 + SX + 1), ["top_feet_y"] = Y0 - 1, ["floor_feet_y"] = Y0 + 29, ["depth"] = 30, ["home_x"] = X0 + 380, ["dig_x"] = X0 + 395 };
+			}
+			if (kind == "fill_shaft")
+			{
+				for (int x = X0 + SX; x <= X0 + SX + 1; x++) for (int y = Y0; y <= Y0 + 29; y++) Solid(x, y, y < Y0 + 4 ? TileID.GrayBrick : TileID.Stone);
+				for (int x = X0 + SX - 3; x <= X0 + SX + 4; x++) for (int y = Y0 - 2; y <= Y0 + 31; y++) WorldGen.SquareTileFrame(x, y, false);
+				return new JObject { ["filled"] = true };
+			}
+			if (kind == "strip")
+			{
+				for (int x = X0 + 151; x <= X0 + 330; x++)
+				{
+					for (int y = Y0 - 60; y < Y0; y++) { Air(x, y); Tile w = Main.tile[x, y]; w.WallType = 0; }
+					for (int y = Y0; y < Y0 + 4; y++) Solid(x, y, TileID.GrayBrick);
+				}
+				for (int x = X0 + 150; x <= X0 + 331; x++) for (int y = Y0 - 62; y < Y0 + 6; y++) WorldGen.SquareTileFrame(x, y, false);
+				return new JObject { ["east_end_x"] = X0 + 330 };
+			}
+			throw new ArgumentException("lab_fix_scene: kind is shaft or strip");
 		}
 
 		/// <summary>World ticks timed with the agents' upkeep (real) against the same ticks with the agents detached; the upkeep share is also read directly.</summary>

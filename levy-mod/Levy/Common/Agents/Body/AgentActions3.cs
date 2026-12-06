@@ -55,11 +55,28 @@ namespace Levy.Common.Agents.Body
 			return Main.tileFrameImportant[ty] && !TileID.Sets.Platforms[ty] && !Main.tileRope[ty] && !Main.tileAxe[ty] && ty != TileID.Torches && !IsAmbient(ty);
 		}
 
-		/// <summary>A tile a dig must not break: furniture itself, the block furniture stands on, or the block it hangs from (breaking either drops it).</summary>
-		internal static bool Protects(int x, int y, out int fx, out int fy)
+		/// <summary>Decor that costs nothing to lose and that a dig goes through, as a pickaxe does: sunflowers, chandeliers, lanterns, banners, paintings, candles, lamps, statues, and the like.</summary>
+		internal static bool IsDecor(ushort ty)
+		{
+			switch (ty)
+			{
+				case TileID.Sunflower: case TileID.Chandeliers: case TileID.HangingLanterns: case TileID.Banners: case TileID.Candles: case TileID.Candelabras: case TileID.Lamps: case TileID.Statues:
+				case TileID.Painting2X3: case TileID.Painting3X2: case TileID.Painting3X3: case TileID.Painting4X3: case TileID.Painting6X4: case TileID.ChineseLanterns: case TileID.Mannequin: case TileID.WeaponsRack:
+				case TileID.Fireplace: case TileID.Campfire: case TileID.Bookcases:
+					return true;
+			}
+			return false;
+		}
+
+		/// <summary>A tile a dig must not break: furniture itself, the block furniture stands on, or the block it hangs from (breaking either drops it). Decor, and furniture or stations the agent placed itself (<paramref name="own"/>), do not protect: the dig goes through them and the pieces drop to be picked up.</summary>
+		internal static bool Protects(int x, int y, out int fx, out int fy, AgentInventory own = null)
 		{
 			foreach (var (dx, dy) in new[] { (0, 0), (0, -1), (0, 1) })
-				if (IsFurniture(x + dx, y + dy)) { fx = x + dx; fy = y + dy; return true; }
+				if (IsFurniture(x + dx, y + dy))
+				{
+					if (IsDecor(Main.tile[x + dx, y + dy].TileType) || (own != null && own.IsOwnPlaced(x + dx, y + dy))) continue;
+					fx = x + dx; fy = y + dy; return true;
+				}
 			fx = fy = 0; return false;
 		}
 
@@ -101,7 +118,7 @@ namespace Levy.Common.Agents.Body
 					next = new Point(cx, f.Y);
 				}
 			}
-			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig does not break furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
+			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
 			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
 			_walk = null; _mine = null;
@@ -386,7 +403,7 @@ namespace Levy.Common.Agents.Body
 					if (TileNav.IsSolid(x, y) || (Main.tile[x, y].HasTile && !Main.tile[x, y].HasUnactuatedTile))
 					{
 						if (pick < 0) return Fail($"{AgentWorld.TileName(x, y)} at ({x},{y}) is overhead ({Where(b)}); build_up mines it with a pickaxe or drill, and the bag has none: bring one, or climb elsewhere");
-						if (DigToAction.Protects(x, y, out int pfx, out int pfy)) return Fail($"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or against the block overhead at ({x},{y}) and build_up does not break furniture; climb beside it ({Where(b)})");
+						if (DigToAction.Protects(x, y, out int pfx, out int pfy, b.Inv)) return Fail($"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or against the block overhead at ({x},{y}) and build_up does not break furniture; climb beside it ({Where(b)})");
 						if (TileNav.HasLava(x, y) || TileNav.HasLava(x, y - 1)) return Fail($"lava at ({x},{y}) just above the climb; stopped ({Where(b)}); block it off or drink Obsidian Skin");
 						if (!AgentWorld.InReach(n.position, x, y, b.Bag[pick].tileBoost))
 						{

@@ -231,12 +231,15 @@ namespace Levy.Common.Agents.Link
 			_upkeepN++; UpkeepMsMean += (LastUpkeepMs - UpkeepMsMean) / Math.Min(_upkeepN, 600);
 		}
 
+		/// <summary>True while the agent's body stands above the world's surface line (the game's own layer test: tile y against Main.worldSurface). Night only changes spawns there.</summary>
+		public static bool OnSurface(Agent a) { var b = a?.Body; return b != null && b.FeetTile.Y < Main.worldSurface; }
+
 		private static void WorldEdges(List<Agent> agents)
 		{
 			if (Main.dayTime != _wasDay)
 			{
 				_wasDay = Main.dayTime;
-				foreach (var a in agents) AgentRegistry.Emit(a, Main.dayTime ? "daybreak" : "nightfall", Main.dayTime ? "The sun is up." : "Night has fallen. More and stronger enemies roam.");
+				foreach (var a in agents) AgentRegistry.Emit(a, Main.dayTime ? "daybreak" : "nightfall", Main.dayTime ? "The sun is up." : (a.Body == null || OnSurface(a)) ? "Night has fallen. On the surface, zombies and Demon Eyes come out until dawn." : "Night has fallen on the surface. Underground, nothing changes.");
 			}
 			Edge(ref _wasBlood, Main.bloodMoon, "Blood Moon", agents);
 			Edge(ref _wasEclipse, Main.eclipse, "Solar Eclipse", agents);

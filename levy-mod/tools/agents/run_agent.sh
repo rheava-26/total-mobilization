@@ -23,6 +23,9 @@
 set -eu
 TOK=${1:?tokens.json}; ID=${2:?agent id}; shift 2
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Native Windows (Git Bash / MSYS): claude.exe starts the MCP bridge itself, so it needs a Windows path and a Windows Python ("py -3"), not a bash shim
+PYCMD='"python3", "args": ["-I"'; MCPPY="$HERE/levy_agent_mcp.py"
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) MCPPY="$(cd "$HERE" && pwd -W)/levy_agent_mcp.py"; PYCMD='"py", "args": ["-3", "-I"' ;; esac
 read -r URL TOKEN NAME < <(python3 -I - "$TOK" "$ID" <<'EOF'
 import json, sys
 d = json.load(open(sys.argv[1])); a = next(x for x in d["agents"] if x["id"] == sys.argv[2])
@@ -31,7 +34,7 @@ EOF
 )
 HOME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/levy-agent-$ID.XXXXXX")
 cat > "$HOME_DIR/mcp.json" <<EOF
-{"mcpServers": {"levy": {"command": "python3", "args": ["-I", "$HERE/levy_agent_mcp.py"], "env": {"LEVY_AGENT_URL": "$URL", "LEVY_AGENT_TOKEN": "$TOKEN"}}}}
+{"mcpServers": {"levy": {"command": $PYCMD, "$MCPPY"], "env": {"LEVY_AGENT_URL": "$URL", "LEVY_AGENT_TOKEN": "$TOKEN"}}}}
 EOF
 # --tools picks which built-in tools exist; --allowedTools is what runs without a permission prompt (headless -p has nobody to ask, so a tool that is not allowed never runs)
 TOOLS=""; ALLOWED="mcp__levy"

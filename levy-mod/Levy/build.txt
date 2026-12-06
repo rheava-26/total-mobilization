@@ -1,6 +1,6 @@
 displayName = Levy
 author = Eve
-version = 3.1.22
+version = 3.1.23
 homepage =
 side = Both
 hideCode = false

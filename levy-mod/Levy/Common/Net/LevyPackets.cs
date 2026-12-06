@@ -109,6 +109,7 @@ namespace Levy.Common.Net
 		ClaimOp, // client -> server: a Mining Claim edit: byte op(0 create,1 rules,2 delete,3 send workers,4 send squad), then the layout in Common/Work/ClaimSystem.cs; appended so no existing value moves
 		ClaimList, // server -> clients: every Mining Claim (ClaimSystem.WriteAll)
 		WorkAssign, // client -> server: int soldierId, int claimId (-1 releases the levy back to the army): one levy takes or leaves a claim
+		AgentRoster, // server -> one client: int count, then count x int levy id - the levies that are agent bodies (agent mode only; the client's right-click on one opens chat). Appended so no existing value moves
 	}
 
 	public static class LevyPackets

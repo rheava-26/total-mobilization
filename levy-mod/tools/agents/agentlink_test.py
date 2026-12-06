@@ -899,7 +899,7 @@ def coop():
     # the state of a server that never self-stepped (Host & Play: the host's client is in before the first tick): the network pass runs in full
     if not noself: admin("lab_world_hold", on=False)   # a self-step sets it again, so this is only the latch case's start
     # ordinary levies (no agent mode on them) spawn with the client connected
-    r = admin("lab_coop_levy", body=True, n=3, name="Coop Levy")
+    r = admin("lab_coop_levy", body=True, n=3, name="Coop Levy"); r_ord = r["levy_ids"]
     adv = advance(300)
     s1 = admin("lab_coop_state")
     check("coop: ordinary levy bodies spawn with a client connected and 300 ticks pass", adv >= 300 and s1["bodies"] >= 3, f"advanced {adv}, {s1}")
@@ -922,12 +922,150 @@ def coop():
     check("coop: dummies lent into free player slots survive a 300 ms lend (the network pass does not clear them)", hold["lent"] >= 1 and hold["still_active"] == hold["lent"], str(hold))
     check("coop: the client is still connected and the stand-in has not come back", s2["client_active"] >= 1 and not s2["standin"], str(s2))
     note(f"coop final: {s2}; state {st2}")
+    try: coopux(ad, r_ord)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coopux checks completed", False, f"{type(e).__name__}: {e}")
     sock.close()
     for _ in range(40):   # the server notices a closed socket on its next read: seconds on a loaded world
         time.sleep(0.5); st3 = admin("lab_coop_state")
         if st3["client_sockets"] == 0: break
     time.sleep(1.0); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
     if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
+# ====================================================================================================== the co-op chat and commander checks (coopux)
+def chat_events(tok, secs=6.0):
+    """chat events an agent receives within secs"""
+    out = []; t = time.time()
+    while time.time() - t < secs:
+        out += [e for e in events(tok, 0.5) if e["kind"] == "chat"]
+        if out and time.time() - t > secs * 0.6: break
+    return out
+
+
+def drain(*toks):
+    for t in toks: events(t, 0.2)
+
+
+def last_raw(n=1):
+    r = admin("lab_chat_raw", last=n)
+    return r[-1] if n == 1 and r else r
+
+
+def coopux(ad1, ordinary):
+    """What a player sees and does beside agents: chat while dead, name colours, the overhead words, who a human's line wakes, High Command, whose levies the agents are, and what an agent is told about time."""
+    import re, subprocess, stat
+    a1 = ad1["token"]
+    r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Zed"); lid2 = r["levy_ids"][0]
+    ad2 = admin("add_agent", id="zed", levy_id=lid2); a2 = ad2["token"]
+    advance(120); drain(a1, a2)
+    # ---- 1. say while dead
+    admin("lab_kill", agent="coop1")
+    dead = False
+    for _ in range(40):
+        b = tool(a1, "status").get("result", {}).get("body", {})
+        if b.get("dead"): dead = True; break
+        time.sleep(0.25)
+    note(f"coopux: coop1 dead={dead}")
+    f0 = admin("lab_floating")
+    rs = tool(a1, "say", text="Still here while dead")
+    rawd = last_raw()
+    rc = tool(a1, "read_chat", last=3).get("result", {}).get("lines", [])
+    check("coopux 1: say works while the body is dead (the call is answered and the line is in chat)", dead and rs.get("ok") is True and any("Still here while dead" in l for l in rc) and "Still here while dead" in rawd["text"], f"dead={dead} {rs} raw={rawd['text']}")
+    check("coopux 3: a dead agent's words show no bubble (no body to speak from)", admin("lab_floating") == f0, f"floating {f0}->{admin('lab_floating')}")
+    st_dead = tool(a1, "status").get("result", {}).get("text", "")
+    check("coopux 1: status says say works while dead", "work while dead" in st_dead, st_dead.split("\n")[0][:200])
+    admin("lab_fast_respawn", agent="coop1", ticks=60)
+    for _ in range(80):
+        b = tool(a1, "status").get("result", {}).get("body", {})
+        if b and not b.get("dead"): break
+        time.sleep(0.5)
+    advance(60); drain(a1, a2)
+
+    # ---- 2. name colours, plain white text
+    tool(a1, "say", text="plain words here"); raw1 = last_raw()
+    m1 = re.match(r"^\[c/([0-9A-F]{6}):Pvt\. Coop\]: plain words here$", raw1["text"])
+    check("coopux 2: an agent's chat line is a coloured name tag then plain text, line colour white", bool(m1) and (raw1["r"], raw1["g"], raw1["b"]) == (255, 255, 255), f"{raw1}")
+    tool(a2, "say", text="plain words too"); raw2 = last_raw()
+    m2 = re.match(r"^\[c/([0-9A-F]{6}):Pvt\. Zed\]: plain words too$", raw2["text"])
+    tool(a1, "say", text="and once more"); raw3 = last_raw()
+    m3 = re.match(r"^\[c/([0-9A-F]{6}):", raw3["text"])
+    check("coopux 2: two agent levies have different name colours and each keeps its own", bool(m1 and m2 and m3) and m1.group(1) != m2.group(1) and m1.group(1) == m3.group(1), f"{raw1['text']} | {raw2['text']} | {raw3['text']}")
+
+    # ---- 3. the overhead bubble
+    f0 = admin("lab_floating"); tool(a1, "say", text="Short and sweet"); f1 = admin("lab_floating")
+    check("coopux 3: an agent's say puts its words over its levy (one floating line)", f1 == f0 + 1, f"floating {f0}->{f1}")
+    longtxt = ("I am going down the shaft to look for iron and a place to build, keep the torches coming and tell me when the sun is up. " * 3).strip()
+    bub = admin("lab_bubble", text=longtxt); tool(a1, "say", text=longtxt); rawl = last_raw()
+    check("coopux 3: a long line is trimmed for the bubble at a word with '...' and the chat line carries the full text", bub is not None and len(bub) <= 140 and bub.endswith("...") and "iron" in bub and longtxt[:250] in rawl["text"], f"bubble={bub!r} chatlen={len(rawl['text'])}")
+    ag = admin("lab_bark", levy_id=ad1.get("levy_id", None) or admin("lab_agent_info", agent="coop1")["levy_id"])
+    od = admin("lab_bark", levy_id=ordinary[0])
+    check("coopux 3: an agent levy plays none of the generic lines; an ordinary levy still does", ag["floating"] == 0 and od["floating"] >= 1, f"agent {ag} ordinary {od}")
+
+    # ---- 4/6. a human player joins
+    admin("lab_fake_human", slot=9, name="Eve", on=True); time.sleep(2.0)
+    drain(a1, a2)
+    admin("lab_human_say", slot=9, text="Anyone have spare torches?")
+    e1 = chat_events(a1); e2 = chat_events(a2)
+    check("coopux 4: a human's line with no name wakes every agent", len(e1) == 1 and len(e2) == 1 and "torches" in (e1 + e2)[0]["text"], f"a1 {[e['text'] for e in e1]} zed {[e['text'] for e in e2]}")
+    admin("lab_human_say", slot=9, text="@zed come over here"); e1 = chat_events(a1, 4); e2 = chat_events(a2)
+    check("coopux 4: a line naming one agent (@id) wakes that agent only", len(e1) == 0 and len(e2) == 1, f"a1 {[e['text'] for e in e1]} zed {[e['text'] for e in e2]}")
+    admin("lab_human_say", slot=9, text="Pvt. Zed, hold the bridge"); e1 = chat_events(a1, 4); e2 = chat_events(a2)
+    check("coopux 4: a line naming the levy's name wakes that agent only", len(e1) == 0 and len(e2) == 1, f"a1 {[e['text'] for e in e1]} zed {[e['text'] for e in e2]}")
+    admin("lab_human_say", slot=9, text="@zed scout the east side"); time.sleep(0.3); admin("lab_human_say", slot=9, text="and bring torches back"); e1 = chat_events(a1, 4); e2 = chat_events(a2)
+    check("coopux 4: a quick run of lines from one player arrives as one chat event with the whole text", len(e2) == 1 and "scout the east side" in e2[0]["text"] and "bring torches back" in e2[0]["text"] and len(e1) == 0, f"a1 {[e['text'] for e in e1]} zed {[e['text'] for e in e2]}")
+    tool(a1, "say", text="hello team, nothing for anyone"); e2 = chat_events(a2, 3)
+    check("coopux 4: an agent's line that addresses nobody wakes no other agent", len(e2) == 0, f"zed {[e['text'] for e in e2]}")
+    tool(a1, "say", text="@zed over here"); e2 = chat_events(a2, 4); e1 = chat_events(a1, 1)
+    check("coopux 4: an agent's line that addresses another agent with @ wakes it (and not the speaker)", len(e2) == 1 and len(e1) == 0, f"zed {[e['text'] for e in e2]} a1 {[e['text'] for e in e1]}")
+
+    # ---- 6. whose levies the agents are
+    drain(a1, a2)
+    i1 = admin("lab_agent_info", agent="coop1"); i2 = admin("lab_agent_info", agent="zed"); io = admin("lab_agent_info", levy_id=ordinary[0]); stt = admin("state")
+    note(f"coopux attach: coop1 {i1} zed {i2} ordinary {io} state humans={stt.get('humans')} attached_to={stt.get('attached_to')}")
+    check("coopux 6: with a human player in the world the agent levies belong to that player", i1["commander"] == "Eve" and i2["commander"] == "Eve", f"{i1['commander']} {i2['commander']}")
+    check("coopux 6: the player's slot is their commander index", i1["commander_index"] == 9, f"index {i1['commander_index']}")
+    check("coopux 6: an ordinary levy keeps its commander", io["commander"] == "AgentCommander" and io["agent"] is False, str(io))
+    admin("lab_fake_human", slot=10, name="Zoe", on=True); time.sleep(2.0)
+    i1 = admin("lab_agent_info", agent="coop1")
+    check("coopux 6: with two players the first who joined is the commander", i1["commander"] == "Eve", i1["commander"])
+    admin("lab_fake_human", slot=9, on=False); time.sleep(2.0)
+    i1 = admin("lab_agent_info", agent="coop1")
+    check("coopux 6: when the first player leaves the next one is the commander", i1["commander"] == "Zoe", i1["commander"])
+    admin("lab_fake_human", slot=10, on=False); time.sleep(2.0)
+    i1 = admin("lab_agent_info", agent="coop1"); i2 = admin("lab_agent_info", agent="zed")
+    check("coopux 6: when the last player leaves the agent levies go back to AgentCommander", i1["commander"] == "AgentCommander" and i2["commander"] == "AgentCommander", f"{i1['commander']} {i2['commander']}")
+
+    # ---- 7. High Command
+    drain(a1, a2)
+    try: hc = admin("say", text="Hold the line until dawn")
+    except Exception as e: hc = None; note(f"admin say failed: {e}")
+    e1 = chat_events(a1, 4) if hc else []; e2 = chat_events(a2, 4) if hc else []
+    rawh = last_raw()
+    rc = tool(a1, "read_chat", last=3).get("result", {}).get("lines", [])
+    check("coopux 7: admin say posts 'High Command' to chat in its own colour with white text", hc is not None and re.match(r"^\[c/FF3B3B:High Command\]: Hold the line until dawn$", rawh["text"]) is not None and (rawh["r"], rawh["g"], rawh["b"]) == (255, 255, 255) and any("High Command" in l and "Hold the line" in l for l in rc), f"{hc} raw={rawh['text']} chat={rc[-1:]}")
+    check("coopux 7: admin say wakes every agent with a chat event from High Command", len(e1) == 1 and len(e2) == 1 and e1[0].get("data", {}).get("from") == "High Command" and "Hold the line" in e1[0]["text"], f"a1 {[e['text'] for e in e1]} zed {[e['text'] for e in e2]}")
+
+    # ---- 8. what the agent is told about time
+    old = admin("lab_set_pause_on", setting="none")
+    try:
+        txt = tool(a1, "status").get("result", {}).get("text", "")
+        tl = [l for l in txt.split("\n") if l.startswith("Time:")]
+        code, h = call("/health")
+        check("coopux 8: with pauseOn none status says the world never pauses for the agent and a human sees real time", bool(tl) and "never pauses" in tl[0] and "human player" in tl[0] and "real time" in tl[0], f"{tl}")
+        check("coopux 8: /health carries the same live time note", "never pauses" in str(h.get("time_note", "")) and h.get("pause_on") == [], f"{h}")
+        toks = None
+        for root, _, files in os.walk(os.path.join(A.out, "out")):
+            if "tokens.json" in files: toks = os.path.join(root, "tokens.json")
+        stub = os.path.join(A.out, "stub"); os.makedirs(stub, exist_ok=True)
+        open(os.path.join(stub, "claude"), "w").write('#!/bin/sh\nprintf "%s\\n" "$@"\n'); os.chmod(os.path.join(stub, "claude"), 0o755)
+        env = dict(os.environ, PATH=stub + os.pathsep + os.environ["PATH"], TMPDIR=A.out)
+        out = subprocess.run(["bash", os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_agent.sh"), toks, "coop1"], capture_output=True, text=True, env=env, timeout=60).stdout if toks else ""
+        check("coopux 8: the agent's prompt carries the live time rule (never pauses, human sees real time)", "never pauses" in out and "human player" in out, out[-400:].replace("\n", " "))
+        admin("lab_set_pause_on", setting="death,hp_low")
+        txt = tool(a1, "status").get("result", {}).get("text", ""); tl = [l for l in txt.split("\n") if l.startswith("Time:")]
+        check("coopux 8: with freeze kinds set status lists them", bool(tl) and "freezes on death, hp_low" in tl[0] and "human player" in tl[0], f"{tl}")
+    finally:
+        admin("lab_set_pause_on", setting=",".join(old) if old else "none")
 # ====================================================================================================== the agentinput checks: held jump, Smart Cursor digging, drop and give
 def box_tiles(x0, x1, y0, y1, t):
     return [[x, y, t] for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]

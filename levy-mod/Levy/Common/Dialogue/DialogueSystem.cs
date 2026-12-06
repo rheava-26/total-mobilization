@@ -33,7 +33,7 @@ namespace Levy.Common.Dialogue
 		/// <summary>Deliver a line for a trigger through its default channel, subject to the squad budget.</summary>
 		public static void Bark(SoldierNPC s, DialogueTrigger trigger, DialogueContext ctx = null)
 		{
-			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile) return; // a hostile body speaks through its band, not the levy table
+			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile || AgentVoice(s)) return; // a hostile body speaks through its band, not the levy table; an agent levy speaks only its own words (AgentSay)
 			if (LevyUtil.IsClient) return; // the server decides and tells the clients
 			if (global::Levy.Common.Death.NoxusFights.Hush && ChannelOf(trigger, out _) != DialogueChannel.ChatLog && !global::Levy.Common.Compat.Wotg.AoeVoice.Allows(trigger)) { global::Levy.Common.Death.NoxusFights.HushDropped++; return; } // silent through the fight, but for the plain combat callouts while the Avatar of Emptiness is up (Compat/Wotg/AoeVoice.cs)
 			SoldierRecord rec = s.Record;
@@ -164,7 +164,7 @@ namespace Levy.Common.Dialogue
 		/// </summary>
 		public static bool React(SoldierNPC s, DialogueTrigger trigger, DialogueContext ctx = null)
 		{
-			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile || LevyUtil.IsClient) return false;
+			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile || AgentVoice(s) || LevyUtil.IsClient) return false;
 			if (global::Levy.Common.Death.NoxusFights.Hush) { global::Levy.Common.Death.NoxusFights.HushDropped++; return false; }
 			string line = Pick(trigger, s.Record, ctx, s, false, -1, out _);
 			if (string.IsNullOrEmpty(line)) return false;
@@ -197,7 +197,7 @@ namespace Levy.Common.Dialogue
 		/// <summary>Show an emote bubble over a soldier (server / single player; NewBubble synchronises itself to clients). No budget.</summary>
 		public static void Emote(SoldierNPC s, int emoteId)
 		{
-			if (s == null || s.NPC == null || !s.NPC.active) return;
+			if (s == null || s.NPC == null || !s.NPC.active || AgentVoice(s)) return;
 			if (global::Levy.Common.Death.NoxusFights.Hush) { global::Levy.Common.Death.NoxusFights.HushDropped++; return; }
 			if (Main.netMode == NetmodeID.MultiplayerClient) return; // EmoteBubble.NewBubble does nothing on a client
 			if (RiftMood.Hushed) return;
@@ -205,11 +205,11 @@ namespace Levy.Common.Dialogue
 		}
 
 		/// <summary>Show floating text over a soldier: in single player directly, on a server through the Bark packet. No budget.</summary>
-		public static void FloatingText(SoldierNPC s, string text) { if (HushHolds()) return; DeliverFloating(s, text, byte.MaxValue); }
+		public static void FloatingText(SoldierNPC s, string text) { if (AgentVoice(s) || HushHolds()) return; DeliverFloating(s, text, byte.MaxValue); }
 		private static bool HushHolds() { if (!global::Levy.Common.Death.NoxusFights.Hush) return false; global::Levy.Common.Death.NoxusFights.HushDropped++; return true; }
 
 		/// <summary>As <see cref="FloatingText(SoldierNPC, string)"/>, coloured for the trigger that produced the line.</summary>
-		public static void FloatingText(SoldierNPC s, string text, DialogueTrigger trigger) { if (HushHolds()) return; DeliverFloating(s, text, (byte)trigger); }
+		public static void FloatingText(SoldierNPC s, string text, DialogueTrigger trigger) { if (AgentVoice(s) || HushHolds()) return; DeliverFloating(s, text, (byte)trigger); }
 
 		/// <summary>
 		/// A scripted reaction in a Wrath of the Gods fight (<see cref="WotgScenes"/>): a line from a SCENE_ pool over the levy, delivered like any floating line (a Bark packet to the clients in reach).
@@ -217,13 +217,19 @@ namespace Levy.Common.Dialogue
 		/// </summary>
 		internal static string SayScene(SoldierNPC s, string pool, DialogueContext ctx)
 		{
-			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile || LevyUtil.IsClient) return null;
+			if (s == null || s.Record == null || s.NPC == null || !s.NPC.active || s.Hostile || AgentVoice(s) || LevyUtil.IsClient) return null;
 			var lines = DialogueTable.Get(pool);
 			string text = PickFromPool(lines, s.Record, ctx, s, false, -1, out _, true, true) ?? PickFromPool(lines, s.Record, ctx, s, true, -1, out _, true, true);
 			if (string.IsNullOrEmpty(text)) return null;
 			DeliverFloating(s, text, (byte)DialogueTrigger.BOSS_SCENE);
 			return text;
 		}
+
+		/// <summary>True for a levy an agent controls (agent mode on, the record is an agent body): it plays none of the generic lines.</summary>
+		internal static bool AgentVoice(SoldierNPC s) => s?.Record != null && s.Record.AgentMode && global::Levy.Common.Agents.Link.AgentMode.On;
+
+		/// <summary>An agent's own words over its levy (server and single player: a Bark packet to the clients in reach). The text is already short enough for a bar; no squad budget.</summary>
+		internal static void AgentSay(SoldierNPC s, string text) => DeliverFloating(s, text, byte.MaxValue);
 
 		/// <summary>Random soldier name from vanilla town-NPC name lists.</summary>
 		public static string RandomSoldierName(bool male) => DialogueNames.RandomSoldierName(male);

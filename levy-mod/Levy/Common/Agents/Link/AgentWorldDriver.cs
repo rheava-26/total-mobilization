@@ -53,7 +53,7 @@ namespace Levy.Common.Agents.Link
 		public override void OnWorldLoad()
 		{
 			if (!Main.dedServ || !AgentMode.On) return;
-			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear();
+			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); AgentChat.Clear(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
 			_lastCount = Main.GameUpdateCount;
 			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
 			_wasDay = Main.dayTime; _wasBlood = Main.bloodMoon; _wasEclipse = Main.eclipse; _wasInvasion = Main.invasionType;
@@ -151,6 +151,7 @@ namespace Levy.Common.Agents.Link
 			bool natural = c != _lastCount;
 			if (natural) { NaturalTicks += c - _lastCount; _standIn = false; Upkeep(); }
 			if (_commander != null && ClientConnected()) RetireStandIn();
+			try { AgentChat.Flush(); if ((LoopPasses & 15) == 0) AttachTick(); } catch (Exception e) { Log("chat/attach threw " + e.GetType().Name + ": " + e.Message); }
 			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
 			bool attended = Attended;
 			if (attended != !_unattendedLogged) { _unattendedLogged = !attended; Log(attended ? "an agent called again: the world runs" : $"no agent call for {AgentMode.UnattendedSec} s: the world waits (LEVY_AGENT_PAUSE_UNATTENDED)"); }
@@ -272,28 +273,115 @@ namespace Levy.Common.Agents.Link
 		public static string InvasionName(int t) => t switch { 1 => "Goblin Army", 2 => "Frost Legion", 3 => "Pirate Invasion", 4 => "Martian Madness", _ => t == 0 ? "none" : "Invasion " + t };
 
 		// ---------------------------------------------------------------- chat capture
+		/// <summary>Set (on the calling thread only) while an agent's say or High Command's line is being broadcast, so the chat spy knows the line's speaker and its plain text.</summary>
+		[ThreadStatic] public static Agent SayingAs;
+		[ThreadStatic] public static string SayingPlain;
+		[ThreadStatic] public static bool SayingHighCommand;
+
+		// ChatHelper.BroadcastChatMessage is a one-line forward to BroadcastChatMessageAs(255, ...) that the JIT may inline into its callers, so the "As" hook is the one that always runs;
+		// when the outer hook does run, it handles the line and the inner one stands aside (_outer), so a line is never recorded twice.
+		[ThreadStatic] private static int _outer;
 		private static void SpyChat(On_ChatHelper.orig_BroadcastChatMessage orig, NetworkText text, Color color, int excludedPlayer)
 		{
-			orig(text, color, excludedPlayer);
-			if (AgentMode.On) Heard(null, text?.ToString());
+			_outer++;
+			try { orig(text, color, excludedPlayer); } finally { _outer--; }
+			if (AgentMode.On) HeardServerLine(text?.ToString());
 		}
 		private static void SpyChatAs(On_ChatHelper.orig_BroadcastChatMessageAs orig, byte author, NetworkText text, Color color, int excludedPlayer)
 		{
 			orig(author, text, color, excludedPlayer);
-			if (AgentMode.On) Heard(author < Main.maxPlayers ? Main.player[author]?.name : null, text?.ToString());
+			if (!AgentMode.On || _outer > 0) return;
+			Player who = author < Main.maxPlayers ? Main.player[author] : null;
+			if (who == null) { HeardServerLine(text?.ToString()); return; }
+			bool human = !string.IsNullOrEmpty(who.name) && who.name != CommanderName && !ReferenceEquals(who, _commander);
+			Heard(who.name, text?.ToString(), human ? ChatSource.Human : ChatSource.System);
 		}
-		/// <summary>Records a chat line and wakes any agent it names (@id, @name or the levy's name).</summary>
-		public static void Heard(string from, string text)
+		/// <summary>A line with no player behind it: an agent's say or High Command's line (flagged by the caller on this thread), else the game's own text.</summary>
+		private static void HeardServerLine(string text)
+		{
+			if (SayingAs != null) Heard(SayingAs.Name, SayingPlain, ChatSource.Agent, SayingAs);
+			else if (SayingHighCommand) Heard(AgentChat.HighCommandName, SayingPlain, ChatSource.HighCommand);
+			else Heard(null, text);
+		}
+
+		/// <summary>Records a chat line (message text without the speaker) and wakes agents by its source: a human's line (joined with the same player's quick follow-ups) wakes the agents it names, else all of them; an agent's line wakes only the agents it addresses with @; High Command wakes all; the game's own lines wake an agent they name.</summary>
+		public static void Heard(string from, string text, ChatSource src = ChatSource.System, Agent speaker = null)
 		{
 			if (string.IsNullOrEmpty(text)) return;
-			lock (Chat) { Chat.Add((Main.GameUpdateCount, from ?? "", text)); if (Chat.Count > 2000) Chat.RemoveRange(0, 500); }
+			string shown = string.IsNullOrEmpty(from) ? text : "<" + from + "> " + text;
+			lock (Chat) { Chat.Add((Main.GameUpdateCount, from ?? "", shown)); if (Chat.Count > 2000) Chat.RemoveRange(0, 500); }
 			AgentRunRecorder.ChatLine(from, text);
-			foreach (var a in AgentRegistry.Snapshot())
+			switch (src)
 			{
-				if (from == a.Name) continue;
-				string low = text.ToLowerInvariant();
-				if (low.Contains("@" + a.Id.ToLowerInvariant()) || (!string.IsNullOrEmpty(a.Name) && low.Contains(a.Name.ToLowerInvariant())) || low.Contains("@all"))
-					AgentRegistry.Emit(a, "chat", (string.IsNullOrEmpty(from) ? "" : "<" + from + "> ") + text, new JObject { ["from"] = from ?? "" });
+				case ChatSource.Human: AgentChat.HumanLine(from, text); break;
+				case ChatSource.Agent: AgentChat.AgentLine(speaker, text); break;
+				case ChatSource.HighCommand: AgentChat.HighCommand(text); break;
+				default: AgentChat.SystemLine(text); break;
+			}
+		}
+
+		// ---------------------------------------------------------------- human players: who is in the world, and whose levies the agents are
+		private static readonly List<(int Slot, string Name)> _humans = new();
+		/// <summary>Lab: player slots that count as a human player with no client behind them (the co-op scene's stand-in for a joined player).</summary>
+		public static readonly HashSet<int> FakeHumanSlots = new();
+		private static string _attachedTo = CommanderName;
+		public static long AttachFlips;
+		public static string AttachedTo => _attachedTo;
+		private static string _rosterSig = "";
+
+		private static bool IsHumanSlot(int i)
+		{
+			Player p = Main.player[i];
+			if (p == null || !p.active || string.IsNullOrEmpty(p.name) || p.name == CommanderName || ReferenceEquals(p, _commander)) return false;
+			if (FakeHumanSlots.Contains(i)) return true;
+			var c = i < Netplay.Clients.Length ? Netplay.Clients[i] : null;
+			return c != null && c.State == 10; // in the world, not still joining
+		}
+
+		/// <summary>Player names in the order they joined (a name stays where it first appeared while it stays in the world).</summary>
+		public static List<string> HumanNames() { lock (_humans) return _humans.Select(h => h.Name).ToList(); }
+
+		private static void TrackHumans()
+		{
+			lock (_humans)
+			{
+				for (int k = _humans.Count - 1; k >= 0; k--) { var h = _humans[k]; if (!IsHumanSlot(h.Slot) || Main.player[h.Slot].name != h.Name) _humans.RemoveAt(k); }
+				for (int i = 0; i < Main.maxPlayers; i++) if (IsHumanSlot(i) && !_humans.Any(h => h.Slot == i)) _humans.Add((i, Main.player[i].name));
+			}
+		}
+
+		/// <summary>While a human player is in the world (the first who joined), the agent levies are that player's levies: Levy's follow, banner and order systems find them by commander name. When the player leaves they go back to the stand-in's name.</summary>
+		private static void AttachTick()
+		{
+			TrackHumans();
+			string want = CommanderName; int slot = -1;
+			if (AgentMode.AttachCommander) lock (_humans) if (_humans.Count > 0) { want = _humans[0].Name; slot = _humans[0].Slot; }
+			var roster = global::Levy.Common.Systems.RosterSystem.Instance; if (roster == null) return;
+			int n = 0;
+			foreach (var rec in roster.Regulars)
+			{
+				if (!rec.AgentMode || rec.CommanderName == want) continue;
+				rec.CommanderName = want; rec.CommanderIndex = slot; n++;
+				if (rec.HasBody && rec.BodyIndex >= 0 && rec.BodyIndex < Main.maxNPCs) Main.npc[rec.BodyIndex].netUpdate = true; // clients read the commander's name from the body
+			}
+			if (want != _attachedTo) { Log($"agent levies now belong to {want} ({n} changed)"); _attachedTo = want; AttachFlips++; }
+			SendAgentRoster();
+		}
+
+		/// <summary>Tells each connected client which levy ids are agent levies (the client's right-click on one opens chat). Sent when the set or the clients change.</summary>
+		private static void SendAgentRoster()
+		{
+			var roster = global::Levy.Common.Systems.RosterSystem.Instance; if (roster == null) return;
+			var ids = roster.Regulars.Where(r => r.AgentMode).Select(r => r.Id).OrderBy(x => x).ToList();
+			var to = new List<int>(); for (int i = 0; i < Main.maxPlayers && i < Netplay.Clients.Length; i++) { var c = Netplay.Clients[i]; if (c != null && c.IsConnected() && c.State == 10) to.Add(i); }
+			string sig = string.Join(",", ids) + "|" + string.Join(",", to);
+			if (sig == _rosterSig) return;
+			_rosterSig = sig;
+			foreach (int i in to)
+			{
+				var p = global::Levy.Common.Net.LevyPackets.New(global::Levy.Common.Net.LevyPacket.AgentRoster);
+				p.Write(ids.Count); foreach (int id in ids) p.Write(id);
+				p.Send(toClient: i);
 			}
 		}
 

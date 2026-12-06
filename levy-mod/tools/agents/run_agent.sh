@@ -46,6 +46,19 @@ ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --a
 [ -n "${EFFORT:-}" ] && ARGS+=(--effort "$EFFORT")
 GUIDE="Keep notes with the notes tool. Notes are for lessons with their context: what happened, where, and with what gear. A danger is a cost to weigh again as your gear improves, not a place to avoid forever. Underground play is the same by day and night. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck."
 [ -n "${TEAM:-}" ] && GUIDE="$GUIDE Your squad: $TEAM. Talk to them with say and @id."
+# the live truth about time, read from the running server (/health): whether the world ever freezes for the agent (AgentMode.PauseOn), and that a human player sees everything in real time. status repeats it.
+time_note() {
+  python3 -I - "$URL" <<'EOF' 2>/dev/null || true
+import json, sys, urllib.request
+try:
+    d = json.load(urllib.request.urlopen(sys.argv[1].rstrip("/") + "/health", timeout=5))
+    print(d.get("time_note") or "")
+except Exception:
+    print("")
+EOF
+}
+GUIDE="$GUIDE $(time_note) Say works even while you are dead; status shows the same time rule."
+GUIDE="$(echo "$GUIDE" | tr -s ' ')"
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. $GUIDE}"
 if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
 if [ $# -eq 0 ] && [ "${WIKI:-0}" = 1 ]; then PROMPT="$PROMPT You can use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg to look things up."; fi

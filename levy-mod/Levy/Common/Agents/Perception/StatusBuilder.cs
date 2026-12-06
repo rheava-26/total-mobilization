@@ -74,7 +74,7 @@ namespace Levy.Common.Agents.Perception
 			if (jb["mana_max"] != null && (int)jb["mana_max"] > 0) txt.Append($" MP {jb["mana"]}/{jb["mana_max"]}");
 			if (jb["defense"] != null) txt.Append($" DEF {jb["defense"]}");
 			if (pos.HasValue) txt.Append($" at ({jb["x"]},{jb["y"]})");
-			if (rec != null && rec.Dead) txt.Append(" DEAD");
+			if (rec != null && rec.Dead) txt.Append($" DEAD (respawns in about {Math.Max(1, rec.RespawnTimer / 60)} s; say, read_chat, notes and wait_for_event work while dead)");
 			if (buffs.Count > 0) txt.Append(" buffs: " + string.Join(", ", buffs));
 			if (jb["weapon"] != null) txt.Append($" | weapon {jb["weapon"]}");
 			if (body?.CurrentAction != null) txt.Append($" | doing {body.CurrentAction}");
@@ -174,6 +174,9 @@ namespace Levy.Common.Agents.Perception
 			if (AgentWorldDriver.Paused) txt.Append("WORLD PAUSED: " + AgentWorldDriver.PauseReason + "\n");
 			var wr = WakeRules(a); o["wake_rules"] = wr;
 			txt.Append("Wake rules: wakes on " + (string)wr["wake_on_text"] + "; the world freezes on " + (string)wr["pause_on_text"] + (AgentMode.PauseOn.Length > 0 ? " until you make any call or resume" : "") + "; change the wake kinds with wake_rules.\n");
+			var humans = AgentWorldDriver.HumanNames();
+			o["time"] = new JObject { ["world_pauses_for_you"] = AgentMode.PauseOn.Length > 0, ["pause_on"] = new JArray(AgentMode.PauseOn), ["humans"] = new JArray(humans), ["note"] = AgentMode.TimeNote() };
+			txt.Append(AgentMode.TimeNote() + (humans.Count > 0 ? " Human players here now: " + string.Join(", ", humans) + "." : "") + "\n");
 			o["text"] = txt.ToString();
 			a.LastStatusTick = Main.GameUpdateCount;
 			return o;

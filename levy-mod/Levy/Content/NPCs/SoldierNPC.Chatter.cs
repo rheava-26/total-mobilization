@@ -46,7 +46,7 @@ namespace Levy.Content.NPCs
 		/// <summary>The brain's idle branch: maybe say a line to a comrade.</summary>
 		private void Chatter_Think(int now, float nearestHostileTiles)
 		{
-			if (!ChatterEnabled || !IsRegular || OfficerMode || Record == null || LevyUtil.IsClient) return;
+			if (!ChatterEnabled || !IsRegular || OfficerMode || Record == null || LevyUtil.IsClient || DialogueSystem.AgentVoice(this)) return; // an agent levy speaks only its own words
 			if (_sitMode != 0) return; // a seated or seat-walking levy chats through Sit_Chat
 			if (_chatterAt < 0) { _chatterAt = now + Main.rand.Next(LevyConstants.ChatterFirstMinTicks, LevyConstants.ChatterFirstMaxTicks); return; }
 			bool loud = RiftMood.PanicLoud; // the first minute after the sun is covered: everyone shouts over each other

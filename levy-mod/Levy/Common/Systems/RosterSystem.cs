@@ -1209,6 +1209,7 @@ namespace Levy.Common.Systems
 				}
 				// Wage Mutiny: a mutineer is not on the daily payroll; his debt grows until he loots it or the treasury clears it (MutinySystem.Tick)
 				if (mutiny && MutinySystem.IsMutinous(rec)) { rec.WageOwed += EconomySystem.WagePerDay(rec.Grade, rec.StoodDown); rec.DaysUnpaid++; continue; }
+				if (rec.AgentMode && global::Levy.Common.Agents.Link.AgentMode.On) continue; // an agent body is on no payroll, also while a player is its commander (no wage, no unpaid day, no mutiny)
 				var te = PayingBarracks(rec);
 				if (te == null) { orphans.Add(rec); continue; }
 				if (!payers.ContainsKey(te.ID)) { payers[te.ID] = te; wages[te.ID] = 0; members[te.ID] = new List<SoldierRecord>(); }

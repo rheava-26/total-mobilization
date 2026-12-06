@@ -47,6 +47,10 @@ namespace Levy.Common.Agents.Link
 		public static bool PauseUnattended;
 		public static int UnattendedSec = 20;
 		public static bool Record;
+		/// <summary>Seconds of quiet that close a human's burst of chat lines into one chat event (LEVY_AGENT_CHAT_BURST, "chatBurstSec"; default 5).</summary>
+		public static double ChatBurstSec = 5;
+		/// <summary>While a human player is in the world the agent levies count as that player's levies (LEVY_AGENT_ATTACH=0, "attachCommander": false or the server config AgentCommanderAttach turn it off).</summary>
+		public static bool AttachCommander = true;
 		/// <summary>Ticks between shared world scans (perception).</summary>
 		public static int ScanEvery = 20;
 		/// <summary>Minutes between progress reports of a running script, and between map snapshots of a recorded run.</summary>
@@ -82,6 +86,8 @@ namespace Levy.Common.Agents.Link
 			PauseUnattended = (Env("LEVY_AGENT_PAUSE_UNATTENDED") ?? (string)File?["pauseUnattended"] ?? "0") == "1";
 			UnattendedSec = Math.Clamp(Int(Env("LEVY_AGENT_UNATTENDED_SEC") ?? (string)File?["unattendedSec"], 20), 1, 3600);
 			StartKit = (Env("LEVY_AGENT_STARTKIT") ?? File?["startKit"]?.ToString().ToLowerInvariant() ?? "1") is not ("0" or "false");
+			ChatBurstSec = Math.Clamp(Dbl(Env("LEVY_AGENT_CHAT_BURST") ?? (string)File?["chatBurstSec"], 5), 0.2, 60);
+			AttachCommander = (Env("LEVY_AGENT_ATTACH") ?? File?["attachCommander"]?.ToString().ToLowerInvariant() ?? (ConfigAttach() ? "1" : "0")) is not ("0" or "false");
 			Record = (Env("LEVY_AGENT_RECORD") ?? (string)File?["record"] ?? "0") == "1";
 			ScanEvery = Math.Clamp(Int(Env("LEVY_AGENT_SCAN_EVERY") ?? (string)File?["scanEvery"], 20), 1, 600);
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);
@@ -95,6 +101,22 @@ namespace Levy.Common.Agents.Link
 		{
 			try { return global::Levy.Common.Config.LevyConfig.Get?.AgentMode == true; }
 			catch (Exception) { return false; }
+		}
+
+		private static bool ConfigAttach()
+		{
+			try { return global::Levy.Common.Config.LevyConfig.Get?.AgentCommanderAttach ?? true; }
+			catch (Exception) { return true; }
+		}
+
+		/// <summary>The live truth about time for an agent: whether the world freezes for it (never, or on which event kinds) and that a human player sees everything as it happens. Shown in status and by /health.</summary>
+		public static string TimeNote(string[] narrowedTo = null)
+		{
+			var kinds = narrowedTo ?? PauseOn;
+			string human = " A human player in the world sees everything in real time.";
+			if (kinds.Length == 0) return "Time: the world never pauses for you. It keeps running in real time while you think." + human;
+			string list = Array.IndexOf(kinds, "*") >= 0 ? "every event" : string.Join(", ", kinds);
+			return $"Time: the world runs in real time except that it freezes on {list} until your next call (at most {(PauseTimeoutSec > 0 ? PauseTimeoutSec + " s" : "until you answer")})." + human;
 		}
 
 		private static string Env(string k) { string v = Environment.GetEnvironmentVariable(k); return string.IsNullOrEmpty(v) ? null : v; }

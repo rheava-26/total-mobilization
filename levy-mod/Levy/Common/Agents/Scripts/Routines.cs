@@ -69,6 +69,29 @@ namespace Levy.Common.Agents.Scripts
 			return (JArray)Sub(steps, args);
 		}
 
+		/// <summary>A parameter, with an optional whole-number sum: $x, $x+1, $x-2, $a+$b, $a-$b (the second term is a whole number or another parameter that holds a number).</summary>
+		private const string Expr = @"\$([A-Za-z_][A-Za-z0-9_]*)(?:([+-])(\d+|\$[A-Za-z_][A-Za-z0-9_]*))?";
+		private static readonly Regex Expr_Rx = new(Expr);
+
+		private static double Num(JToken v, string what)
+		{
+			if (v == null) throw new ArgumentException($"{what} uses a parameter that has no value in args");
+			if (v.Type != JTokenType.Integer && v.Type != JTokenType.Float) throw new ArgumentException($"{what} needs a number, got {v}");
+			return (double)v;
+		}
+
+		/// <summary>The value of one matched expression: the parameter itself (as given) with no sum, else the number after adding or subtracting.</summary>
+		private static object Eval(Match m, JObject args, string text, out bool isInt)
+		{
+			var v = args[m.Groups[1].Value]; isInt = v != null && v.Type == JTokenType.Integer;
+			if (!m.Groups[2].Success) return v == null ? new JValue(m.Value) : v.DeepClone();
+			double a = Num(v, $"parameter '{m.Groups[1].Value}' in {text}"), b;
+			string rhs = m.Groups[3].Value;
+			if (rhs.StartsWith("$")) { var w = args[rhs.Substring(1)]; b = Num(w, $"parameter '{rhs.Substring(1)}' in {text}"); isInt &= w.Type == JTokenType.Integer; }
+			else b = int.Parse(rhs);
+			return a + (m.Groups[2].Value == "+" ? b : -b);
+		}
+
 		private static JToken Sub(JToken t, JObject args)
 		{
 			switch (t.Type)
@@ -76,19 +99,19 @@ namespace Levy.Common.Agents.Scripts
 				case JTokenType.String:
 				{
 					string s = (string)t;
-					var whole = Regex.Match(s, @"^\$([A-Za-z_][A-Za-z0-9_]*)(?:([+-])(\d+))?$");
+					var whole = Regex.Match(s, @"^" + Expr + "$");
 					if (whole.Success)
 					{
-						var v = args[whole.Groups[1].Value];
-						if (whole.Groups[2].Success)
-						{
-							if (v.Type != JTokenType.Integer && v.Type != JTokenType.Float) throw new ArgumentException($"parameter '{whole.Groups[1].Value}' is used as {s} and needs a number, got {v}");
-							double d = (double)v + (whole.Groups[2].Value == "+" ? 1 : -1) * int.Parse(whole.Groups[3].Value);
-							return v.Type == JTokenType.Integer ? new JValue((long)d) : new JValue(d);
-						}
-						return v.DeepClone();
+						var v = Eval(whole, args, s, out bool isInt);
+						return v is double d ? (isInt ? new JValue((long)d) : new JValue(d)) : (JToken)v;
 					}
-					return new JValue(Ph.Replace(s, m => { var v = args[m.Groups[1].Value]; return v == null ? m.Value : (v.Type == JTokenType.String ? (string)v : v.ToString(Newtonsoft.Json.Formatting.None)); }));
+					return new JValue(Expr_Rx.Replace(s, m =>
+					{
+						if (args[m.Groups[1].Value] == null) return m.Value;
+						var v = Eval(m, args, m.Value, out bool isInt);
+						if (v is double d) return isInt ? ((long)d).ToString() : d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+						var tk = (JToken)v; return tk.Type == JTokenType.String ? (string)tk : tk.ToString(Newtonsoft.Json.Formatting.None);
+					}));
 				}
 				case JTokenType.Array: return new JArray(((JArray)t).Select(c => Sub(c, args)));
 				case JTokenType.Object: { var o = new JObject(); foreach (var p in ((JObject)t).Properties()) o[p.Name] = Sub(p.Value, args); return o; }

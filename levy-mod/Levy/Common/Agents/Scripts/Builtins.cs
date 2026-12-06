@@ -122,6 +122,7 @@ namespace Levy.Common.Agents.Scripts
 				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && LootCrystals) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
 				if (t.Kind == "chest" && LootChests && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
 				{
+					if (body is Body.AgentBody mine && mine.Inv.IsOwnChest(t.X, t.Y)) { Looted.Add(k); continue; } // a chest the agent placed is its own store, not loot
 					_planKey = k; Looted.Add(k); int ci = t.Chest;
 					Enqueue($"go to chest #{ci}", b => b.GoNear(pt, 3));
 					Enqueue($"open chest #{ci}", b => b.OpenChest(ci));

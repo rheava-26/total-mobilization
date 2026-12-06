@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -21,7 +22,16 @@ namespace Levy.Common.Agents.Body
 	{
 		/// <summary>Furniture and stations this agent placed with its own hands (tile and type): a dig goes through them, since the agent put them there (the newest 64).</summary>
 		private readonly List<(int X, int Y, int Type)> _ownPlaced = new();
-		public void NotePlaced(int x, int y, int type) { _ownPlaced.Add((x, y, type)); if (_ownPlaced.Count > 64) _ownPlaced.RemoveAt(0); }
+		public void NotePlaced(int x, int y, int type)
+		{
+			if (type >= 0 && type < TileID.Sets.BasicChest.Length && TileID.Sets.BasicChest[type]) { NoteOwnChest(x, y); return; } // a chest stays this agent's for good (the list below keeps only the newest 64 and is not saved)
+			_ownPlaced.Add((x, y, type)); if (_ownPlaced.Count > 64) _ownPlaced.RemoveAt(0);
+		}
+		/// <summary>Chests this agent placed (the tile it placed into), saved with the body: a script that loots chests leaves these alone.</summary>
+		public readonly List<(int X, int Y)> OwnChests = new();
+		public void NoteOwnChest(int x, int y) { if (!OwnChests.Contains((x, y))) { OwnChests.Add((x, y)); if (OwnChests.Count > 256) OwnChests.RemoveAt(0); } }
+		/// <summary>The chest whose top-left tile is (cx,cy) is one this agent placed (a chest is 2x2: the placement tile is within one tile of its origin).</summary>
+		public bool IsOwnChest(int cx, int cy) { foreach (var p in OwnChests) if (Math.Abs(p.X - cx) <= 1 && Math.Abs(p.Y - cy) <= 1) return true; return false; }
 		/// <summary>The tile at (x,y) is part of something this agent placed (the placement tile is its origin; objects are up to 6 wide and 6 tall).</summary>
 		public bool IsOwnPlaced(int x, int y)
 		{
@@ -188,6 +198,7 @@ namespace Levy.Common.Agents.Body
 			};
 			if (AnglerQuests > 0) tag["angler"] = AnglerQuests;
 			if (TaxMoney > 0) tag["tax"] = TaxMoney;
+			if (OwnChests.Count > 0) tag["ownCh"] = OwnChests.SelectMany(c => new[] { c.X, c.Y }).ToList();
 			return tag;
 		}
 
@@ -203,6 +214,7 @@ namespace Levy.Common.Agents.Body
 			a.SpawnX = t.ContainsKey("spX") ? t.GetInt("spX") : -1; a.SpawnY = t.ContainsKey("spY") ? t.GetInt("spY") : -1;
 			if (t.ContainsKey("angler")) a.AnglerQuests = t.GetInt("angler");
 			if (t.ContainsKey("tax")) a.TaxMoney = t.GetInt("tax");
+			if (t.ContainsKey("ownCh")) { var l = t.GetList<int>("ownCh"); for (int i = 0; i + 1 < l.Count; i += 2) a.OwnChests.Add((l[i], l[i + 1])); }
 			return a;
 		}
 

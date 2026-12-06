@@ -384,7 +384,8 @@ def build(run, out=None, stream=None, names_path=None, quiet=False, max_map_mb=6
         if k == "chat":
             chats.append({"tick": t, "text": txt, "from": ""}); continue
         log.append({"t": t, "k": "e", "s": short(strip_tags(txt), 200), "ek": k, "a": e.get("agent")})
-        if k == "death": deaths.append(t); moment(t, "death", "Ada died" if len(agents) == 1 else f"{e.get('agent')} died", end=t + 600, combat=True, prio=5, agent=e.get("agent"))
+        if k == "death" and t <= 1 and not any(h.get("kind") == "hit" and h.get("tick", 0) < t for h in ev): pass  # a death logged at tick 1 with no hit before it is a body that was not in the world yet, not a death
+        elif k == "death": deaths.append(t); moment(t, "death", "Ada died" if len(agents) == 1 else f"{e.get('agent')} died", end=t + 600, combat=True, prio=5, agent=e.get("agent"))
         elif k == "respawn": moment(t, "respawn", "Respawned", prio=1, agent=e.get("agent"))
         elif k == "chest_found": moment(t, "chest", "Found " + (e.get("data", {}).get("name") or "a chest"), prio=3, agent=e.get("agent"))
         elif k in ("crystal_found", "altar_found", "orb_found"): moment(t, "chest", short(txt, 60), prio=3, agent=e.get("agent"))
@@ -461,7 +462,7 @@ def build(run, out=None, stream=None, names_path=None, quiet=False, max_map_mb=6
     kept = pick_maps(run, out, maps, max_map_mb, map_gap_min, quiet)
 
     meta = {
-        "v": 2, "title": os.path.basename(run), "world": {k: hdr.get(k) for k in ("world", "w", "h", "surface", "rock", "spawn")}, "started": hdr.get("started"),
+        "v": 2, "title": os.path.basename(run), "world": {k: hdr.get(k) for k in ("world", "w", "h", "surface", "rock", "spawn", "day0") if hdr.get(k) is not None}, "started": hdr.get("started"),
         "format": hdr.get("format", 1), "agents": list(agents.values()), "end": end_tick, "hasView": bool(view_lines), "maps": kept, "moments": moments, "log": log, "bubbles": bubbles,
         "notes": notes_v, "deaths": deaths, "recon": [[k, v] for k, v in inv_recon.items()], "hasStream": bool(thoughts), "pool": pool,
     }

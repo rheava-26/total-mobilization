@@ -175,6 +175,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_agentfix2(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("agentfix2 checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_unattended(tk)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -232,6 +237,138 @@ def e2e_explore(tk, adm):
     note(f"explore E after 17 s: x {b0['x']} -> {b2['x']}, y {b0['y']} -> {b2['y']} | {st2.get('progress')} | note {st2.get('note')}")
     check("explore: heading east it walks along the ground (x grows, y stays at the ground)", b2["x"] > b0["x"] + 5 and abs(b2["y"] - b0["y"]) < 20, f"{b0} {b2}")
     tool(tk, "cancel_script"); admin("lab_release_npc", who=hold["who"])
+
+
+
+# ====================================================================================================== the agentfix2 checks (the long run's reports)
+FURNACE, CHEST_ITEM = 33, 48
+
+
+def e2e_agentfix2(tk, adm):
+    """Ada's 5-hour run: a body that held a key on a platform island and did not move, a rebind of a saved levy with no body, a station that never landed, the chest she placed looted by her own script,
+    the housing line in status, plain error text, and routine arithmetic inside a condition."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]
+    admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    # ---------------------------------------------------------------- 1. a body on a platform island in a shaft: a held key walks off the ledge
+    sc = admin("lab_fix_scene", kind="shaft"); SB = x0 + 400
+    tl = []
+    for x in range(SB - 4, SB + 12):
+        for y in range(y0 + 4, y0 + 40): tl.append([x, y, 1])
+    admin("lab_set_tiles", tiles=tl)
+    tl = []
+    for x in range(SB, SB + 3):
+        for y in range(y0 + 4, y0 + 32): tl.append([x, y, -1])      # a 3-wide shaft 28 deep
+    for y in range(y0 + 20, y0 + 24): tl.append([SB, y, 19])       # a pillar of platforms in its left column: an island, the floor far below on the right
+    admin("lab_set_tiles", tiles=tl)
+    tp(adm, SB, y0 + 19); time.sleep(0.8); b0 = body(tk)
+    note(f"agentfix2 island: body at ({b0['x']},{b0['y']}) on the platform pillar at x={SB}, y={y0 + 20}; shaft columns {SB}..{SB + 2}, floor at y={y0 + 32}")
+    r = tool(tk, "body_hold", direction="right", ticks=60); b1 = wait_idle(tk, 20)
+    note(f"agentfix2 hold right on the island: {r.get('result')} | {b1.get('last_result')} | x {b0['x']} -> {b1['x']}, y {b0['y']} -> {b1['y']}")
+    check("agentfix2: holding right on a platform island walks off its edge (the body moves, as a player holding the key)", b1["x"] > b0["x"] or b1["y"] > b0["y"] + 2, f"{b0['x']},{b0['y']} -> {b1['x']},{b1['y']} {b1.get('last_result')}")
+    # a wall beside the body: the held key stops and says why
+    tp(adm, SB + 2, y0 + 31); time.sleep(0.5)
+    r = tool(tk, "body_hold", direction="right", ticks=40); b3 = wait_idle(tk, 20)
+    lr = str(b3.get("last_result"))
+    note(f"agentfix2 hold into a wall: {lr}")
+    check("agentfix2: holding a key against a wall ends with the reason it did not move (a wall, in plain words)", "did not move" in lr and "wall" in lr and "Exception" not in lr, lr[:240])
+    tp(adm, x0 + 30, y0 - 1)
+
+    # ---------------------------------------------------------------- 2. rebind: a saved levy with no body comes in at the spawn as a rejoin, not a death
+    orph = admin("lab_orphan_levy", name="Pvt. Rebind")
+    note(f"agentfix2 orphan levy {orph}")
+    r = admin("add_agent", id="rb1", levy_id=orph["levy_id"], name="Pvt. Rebind")
+    time.sleep(1.5)
+    rt = r["token"]; evs = events(rt, 0.5); kinds = [e["kind"] for e in evs]
+    stt = tool(rt, "status")["result"]["body"]; ph = admin("state")
+    note(f"agentfix2 rebind: add_agent {r} | events {kinds} {[e['text'] for e in evs][:2]} | body ({stt.get('x')},{stt.get('y')}) dead={stt.get('dead')} | world paused {ph.get('paused')}")
+    check("agentfix2: add_agent on a saved levy with no body brings the body in (a position, not (0,0)), emits rejoined (no death), and the world is not paused",
+          r.get("rejoined") is True and "rejoined" in kinds and "death" not in kinds and stt.get("x", 0) > 10 and stt.get("dead") is False and not ph.get("paused"), f"{r} {kinds} {stt.get('x')},{stt.get('y')} paused={ph.get('paused')}")
+
+    # ---------------------------------------------------------------- 3. stations: the game's own placement rule, up front
+    FX = x0 + 410
+    tl = []
+    for x in range(FX - 4, FX + 14):
+        for y in range(y0 - 6, y0): tl.append([x, y, -1])
+        tl.append([x, y0, 1])
+    admin("lab_set_tiles", tiles=tl)
+    setitem(adm, FURNACE, 2)
+    tp(adm, FX - 2, y0 - 1); time.sleep(0.5)
+    # a bump under the middle of the 3 tiles under the furnace: the floor is not flat (the furnace stands 3 wide, 2 high: tile (FX+1, y0-1) is its bottom middle)
+    admin("lab_set_tiles", tiles=[[FX + 1, y0, -1]])
+    r1 = tool(tk, "body_place", item_type="Furnace", tile=[FX + 1, y0 - 1]); lr1 = json.dumps(r1.get("result"))
+    wait_idle(tk, 10)
+    note(f"agentfix2 furnace with a hole under its middle: {lr1[:320]}")
+    check("agentfix2: placing a Furnace where the game would refuse it is refused up front with the reason (flat solid tiles), not 'started'", r1.get("result", {}).get("ok") is False and ("flat" in lr1 or "solid" in lr1) and "started" not in lr1, lr1[:240])
+    admin("lab_set_tiles", tiles=[[FX + 1, y0, 1]])
+    r2 = tool(tk, "body_place", item_type="Furnace", tile=[FX + 1, y0 - 1]); wait_idle(tk, 30)
+    furn = admin("lab_find_tile", type=17, x0=FX - 4, x1=FX + 14, y0=y0 - 8, y1=y0)
+    note(f"agentfix2 furnace on flat ground: {r2.get('result')} | furnace tiles {furn[:3]}")
+    check("agentfix2: a Furnace on flat ground is accepted and lands (a Furnace tile is there afterwards)", r2.get("result", {}).get("ok") is True and len(furn) > 0, f"{r2.get('result')} {furn[:3]}")
+
+    # ---------------------------------------------------------------- 4. a chest the agent placed is not looted by explore { loot_chests: true }; one it did not place is
+    CX = x0 + 150
+    admin("lab_set_tiles", tiles=[[CX + k, y0 - dy, (1 if dy == 0 else -1)] for k in range(-30, 14) for dy in range(0, 6)])
+    tp(adm, CX, y0 - 1); setitem(adm, CHEST_ITEM, 1); time.sleep(0.5)
+    r = tool(tk, "body_place", item_type="Chest", tile=[CX - 3, y0 - 1]); wait_idle(tk, 30)
+    foreign = admin("lab_chest_make", x=CX - 14, y=y0 - 1, item=73, count=7)
+    ownc = admin("lab_chest_at", x0=CX - 6, x1=CX, y0=y0 - 3, y1=y0)
+    if ownc.get("chest", -1) >= 0: admin("lab_chest_put", chest=ownc["chest"], item=73, count=9)
+    note(f"agentfix2 chests: own placed {r.get('result')} -> {ownc}; foreign {foreign}")
+    admin("lab_heal"); admin("lab_clear_hostiles")
+    r = tool(tk, "run_script", name="explore", args={"direction": "W", "loot_chests": True, "loot_pots": False, "stop_at_night": False}, stop={"time_s": 60})
+    ev, smp = poll_script(tk, 120)
+    cnt_own = admin("lab_chest_count", chest=ownc["chest"]) if ownc.get("chest", -1) >= 0 else -1; cnt_for = admin("lab_chest_count", chest=foreign["chest"])
+    note(f"agentfix2 explore loot_chests: event {ev and ev['kind']} {ev and ev['text'][:160]} | own chest holds {cnt_own} (put 9), foreign chest holds {cnt_for} (put 7)")
+    check("agentfix2: explore with loot_chests leaves the chest the agent placed full and empties a chest it did not place", cnt_own == 9 and cnt_for == 0, f"own {cnt_own} foreign {cnt_for}")
+    settle(tk)
+
+    # ---------------------------------------------------------------- 5. status says whether the body stands inside a valid house room
+    HX = x0 + 440
+    tl = []
+    for x in range(HX - 10, HX + 16):
+        for y in range(y0 - 12, y0): tl.append([x, y, -1])
+        tl.append([x, y0, 1])
+    for y in range(y0 - 8, y0):
+        tl.append([HX, y, 30]); tl.append([HX + 13, y, 30])
+    for x in range(HX, HX + 14): tl.append([x, y0 - 8, 30])
+    admin("lab_set_tiles", tiles=tl)
+    admin("lab_set_walls", x0=HX + 1, x1=HX + 12, y0=y0 - 7, y1=y0 - 1, wall=4)
+    tp(adm, HX + 6, y0 - 1); time.sleep(0.8)
+    st = tool(tk, "status")["result"]; htxt = st.get("housing", ""); txt = st.get("text", "")
+    note(f"agentfix2 status inside a closed room: {htxt}")
+    check("agentfix2: status has a Housing line that says the body is inside a closed room (not valid housing yet: no chair, table, light, door)", "Housing: inside a closed room" in txt or "Housing: inside a valid house room" in txt, htxt[:200])
+    tp(adm, HX - 7, y0 - 1); time.sleep(0.8)
+    st = tool(tk, "status")["result"]; htxt2 = st.get("housing", "")
+    note(f"agentfix2 status outside: {htxt2}")
+    check("agentfix2: standing outside the room, status says Housing: outside", htxt2.startswith("Housing: outside") and "Housing: outside" in st.get("text", ""), htxt2[:200])
+
+    # ---------------------------------------------------------------- 6. agent-facing text carries no C#
+    tp(adm, x0 + 30, y0 - 1)
+    tool(tk, "body_wait", ticks=300); time.sleep(0.3)
+    rb = tool(tk, "body_hold", direction="left", ticks=10)
+    msg = json.dumps(rb)
+    note(f"agentfix2 busy refusal: {msg[:300]}")
+    check("agentfix2: a call made while the body is busy says to wait or call cancel_action (no IsBusy / Cancel() in the text)", "IsBusy" not in msg and "Cancel()" not in msg and "cancel_action" in msg, msg[:240])
+    tool(tk, "cancel_action")
+    bad = tool(tk, "run_script", name="no_such_script_x"); msg = json.dumps(bad)
+    note(f"agentfix2 unknown script: {msg[:240]}")
+    check("agentfix2: a refused argument names no exception class (no 'Exception' in the error)", "Exception" not in msg, msg[:240])
+
+    # ---------------------------------------------------------------- 7. routines: $x+1 and $a+$b inside a condition and as a value
+    settle(tk)
+    bb = body(tk); px, py = bb["x"], bb["y"]
+    rs = tool(tk, "routine_save", name="addtest", steps=[{"action": "mine", "tile": ["$x+1", "$y-3"], "if": "tile($x+1,$y-3) != air"}, {"action": "mine", "tile": ["$a+$b", "$y-3"], "if": "tile($a+$b,$y-3) != air"}], note="arithmetic inside text")
+    note(f"agentfix2 routine_save: {rs.get('result')}")
+    rq = tool(tk, "queue", routine="addtest", args={"x": px + 2, "y": py, "a": px, "b": 4})
+    time.sleep(1.5)
+    ss = tool(tk, "script_status")["result"]; txt = json.dumps(ss)
+    note(f"agentfix2 routine run: {json.dumps(rq)[:200]} | {txt[:500]}")
+    check("agentfix2: a routine's condition text takes $x+1 and $a+$b (the step that ran shows the resolved numbers)", f"tile({px + 3},{py - 3})" in txt and f"tile({px + 4},{py - 3})" in txt, txt[:300])
+    settle(tk)
+    try:
+        hr = admin("lab_herb_rule"); note(f"agentfix2 herb rule (vanilla IsHarvestableHerbWithSeed): {hr}")
+    except Exception as e:
+        note(f"agentfix2 herb rule not available: {e}")
 
 
 def e2e_unattended(tk):

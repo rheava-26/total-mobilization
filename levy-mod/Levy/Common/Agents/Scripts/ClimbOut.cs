@@ -23,7 +23,7 @@ namespace Levy.Common.Agents.Scripts
 		private readonly ScriptRun _o;
 		public string Why = "", Status = "";
 		private int _goalY, _dir = 1, _stall, _lastY, _buildFails, _cycles, _startY, _craftedPlatforms, _builds, _digs, _crafts;
-		private bool _issued, _lastWasBuild, _noBuild;
+		private bool _issued, _lastWasBuild, _noBuild; private int _markX = int.MinValue, _markY;
 		private string _last = "";
 		public Climber(ScriptRun owner) { _o = owner; }
 
@@ -60,6 +60,8 @@ namespace Levy.Common.Agents.Scripts
 		{
 			var ab = body as AgentBody;
 			if (ab == null) { Why = "this body cannot climb"; return R.Failed; }
+			// a stair dig or a platform climb that is moving the body is progress even before the row changes: the script's no-progress clock restarts whenever the body is 3 tiles from where it last counted
+			{ var pf = body.FeetTile; if (_markX == int.MinValue || Math.Abs(pf.X - _markX) + Math.Abs(pf.Y - _markY) >= 3) { _markX = pf.X; _markY = pf.Y; _o.NoteProgress(); } }
 			if (body.IsBusy) return R.Running;
 			Point f = body.FeetTile;
 			if (f.Y <= _goalY + 1) { Status = "climbed " + Describe(body); return R.Done; }

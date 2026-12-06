@@ -75,6 +75,8 @@ namespace Levy.Common.Agents.Body
 
 		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
 		internal bool WantStill => Still;
+		/// <summary>The running action is a held direction key (hold, or a jump with a direction): the body may step off a ledge (see SoldierNPC.AgentKeyDrop).</summary>
+		internal bool KeyDrop;
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
 		private AgentActionResult Begin(AgentAction a)
@@ -85,12 +87,12 @@ namespace Levy.Common.Agents.Body
 			var n = Npc;
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (n.Par != null && n.Par.GravDir < 0 && global::Levy.Common.Agents.Parity.BodyGravity.Refuses(a.Name)) return AgentActionResult.Fail($"{a.Name} walks on the floor and gravity is flipped: flip_gravity back first, or walk_ceiling along the ceiling");
-			if (_cur != null) return AgentActionResult.Fail($"busy with {_cur.Name}; wait until IsBusy is false or call Cancel()");
+			if (_cur != null) return AgentActionResult.Fail($"the body is busy with {_cur.Name}: wait for it to end (script_status shows how far it is), or call cancel_action to stop it");
 			LastResult = null; Hands = AgentFrame.UseState.Fresh;
 			AgentActionResult res;
 			int prevLava = TileNav.LavaAllow; TileNav.LavaAllow = n.Par?.LavaAllow ?? 0; // PARITY: a lava-proof body's own tile questions (stand here? route?) see lava as open
 			try { res = a.Start(this); }
-			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " threw " + e.GetType().Name + ": " + e.Message); }
+			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
 			finally { TileNav.LavaAllow = prevLava; }
 			if (res != null) { End(a, res); return res; }
 			_cur = a;
@@ -99,7 +101,7 @@ namespace Levy.Common.Agents.Body
 
 		private void End(AgentAction a, AgentActionResult res)
 		{
-			_cur = null; Goal = null; Still = false; Kinematic = null;
+			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDrop = false;
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }
@@ -122,7 +124,7 @@ namespace Levy.Common.Agents.Body
 			if (!AgentSwitch.Body(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
 			AgentActionResult res;
 			try { _cur.Age++; res = _cur.Tick(this); }
-			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
 			if (res == null && _cur != null && _cur.Age > _cur.MaxTicks) res = AgentActionResult.Fail(_cur.Name + " timed out after " + _cur.MaxTicks / 60 + " s" + (_cur.Progress != null ? " (" + _cur.Progress + ")" : ""));
 			if (res != null && _cur != null) End(_cur, res);
 		}

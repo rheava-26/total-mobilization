@@ -59,9 +59,26 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Holds a direction for some ticks: the body is asked to go on toward a point far along that side, so the levy's own steering (acceleration, steps, wall stops) moves it.</summary>
 	internal sealed class HoldAction : AgentAction
 	{
-		private readonly string _dirText; private readonly int _ticks; private int _dir;
+		private readonly string _dirText; private readonly int _ticks; private int _dir; private float _x0; private bool _first = true;
 		public HoldAction(string direction, int ticks) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; }
 		public override string Name => "hold";
+		/// <summary>Why a body that held a direction key stood still, in plain words: what is on that side of it.</summary>
+		internal static string WhyStill(AgentBody b, int dir)
+		{
+			var s = b.Npc; var n = s.NPC; var f = TileNav.FeetTile(n.Bottom);
+			int ax = (int)((n.Center.X + dir * (n.width / 2f + 4f)) / 16f);
+			string side = dir < 0 ? "left" : "right";
+			switch (s.MoveBlocked ? s.BlockWhy : (byte)0)
+			{
+				case 2: return "a closed door is in the way; use interact on it";
+				case 3: return "lava is ahead on the " + side;
+				case 4: return "deep water is ahead on the " + side;
+				case 5: return "a block overhangs the way on the " + side + " at head height; mine it";
+				case 6: { int h = 0; while (h < 14 && TileNav.IsSolid(ax, f.Y - h)) h++; return $"a wall {h} tiles high is on the {side}; mine through it (body_mine, body_dig_to) or climb it (body_build_up)"; }
+			}
+			if (TileNav.IsSolid(ax, f.Y) || TileNav.IsSolid(ax, f.Y - 1)) return "a wall is right beside you on the " + side + "; mine it, or go the other way";
+			return "nothing blocks the " + side + " side, but the body did not move; try body_walk or body_jump with a direction";
+		}
 		public override int MaxTicks => 1800 + 60;
 		public override AgentActionResult Start(AgentBody b)
 		{
@@ -72,9 +89,15 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false;
+			if (_first) { _first = false; _x0 = n.Bottom.X; }
+			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDrop = true; // a held key walks off a ledge, as a player's does
 			Progress = $"holding {_dirText}, {_ticks - Age} ticks left";
-			if (Age >= _ticks) return Ok($"held {_dirText} for {_ticks} ticks, now at ({TileNav.FeetTile(n.Bottom).X},{TileNav.FeetTile(n.Bottom).Y})");
+			if (Age >= _ticks)
+			{
+				var f = TileNav.FeetTile(n.Bottom);
+				if (Math.Abs(n.Bottom.X - _x0) < 4f) return Ok($"held {_dirText} for {_ticks} ticks and did not move: {WhyStill(b, _dir)}. You stand at ({f.X},{f.Y})");
+				return Ok($"held {_dirText} for {_ticks} ticks, now at ({f.X},{f.Y})");
+			}
 			return null;
 		}
 	}
@@ -101,7 +124,7 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; } else { b.Goal = null; b.Still = true; }
+			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDrop = true; } else { b.Goal = null; b.Still = true; }
 			Progress = "in the air";
 			if (Age > 3 && n.velocity.Y == 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
 			{

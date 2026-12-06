@@ -102,7 +102,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				AgentActionResult r;
 				try { r = AgentTools.RunStep(A, s); }
-				catch (System.Reflection.TargetInvocationException e) { r = AgentActionResult.Fail((e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message); }
+				catch (System.Reflection.TargetInvocationException e) { r = AgentActionResult.Fail(Link.AgentHttpServer.Plain(e.InnerException ?? e)); }
 				catch (Exception e) { r = AgentActionResult.Fail(e.Message); }
 				Actions++;
 				if (r == null || !r.Ok) { ActionsFailed++; return Refused(_next, r?.Reason ?? "null"); }

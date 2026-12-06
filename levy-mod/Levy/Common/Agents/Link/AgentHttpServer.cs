@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -92,7 +93,7 @@ namespace Levy.Common.Agents.Link
 				}
 			}
 			catch (JsonException e) { code = 400; reply = Err("bad JSON: " + e.Message); }
-			catch (Exception e) { code = 500; reply = Err(e.GetType().Name + ": " + e.Message); Interlocked.Increment(ref Errors); }
+			catch (Exception e) { code = 500; reply = Err(Plain(e)); Interlocked.Increment(ref Errors); }
 			try
 			{
 				byte[] b = Encoding.UTF8.GetBytes(reply.ToString(Formatting.None));
@@ -103,6 +104,13 @@ namespace Levy.Common.Agents.Link
 			catch (Exception) { }
 		}
 
+		/// <summary>An exception as the agent reads it: a refused argument says what was wrong in plain words; anything else says the game failed and to try again (no class names).</summary>
+		public static string Plain(Exception e)
+		{
+			var m = e.Message ?? "";
+			if (e is ArgumentException || e is InvalidOperationException || e is FormatException || e is KeyNotFoundException) return m.Replace("\r", " ").Replace("\n", " ");
+			return "the game could not do that (" + m.Replace("\r", " ").Replace("\n", " ") + "); try again or ask for something simpler";
+		}
 		public static JObject Err(string e) => new JObject { ["ok"] = false, ["error"] = e };
 	}
 }

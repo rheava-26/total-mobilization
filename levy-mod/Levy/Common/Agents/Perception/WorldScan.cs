@@ -240,7 +240,7 @@ namespace Levy.Common.Agents.Perception
 				case TileID.ShadowOrbs: return new SeenThing { Kind = "orb", Name = t.TileFrameX >= 36 ? "Crimson Heart" : "Shadow Orb", X = x - fx % 2, Y = y - fy % 2, Type = ty };
 				case TileID.Larva: return new SeenThing { Kind = "larva", Name = "Larva", X = x - fx % 3, Y = y - fy % 3, Type = ty };
 				case TileID.MatureHerbs: case TileID.BloomingHerbs:
-					return new SeenThing { Kind = "herb", Name = (fx >= 0 && fx < Herbs.Length ? Herbs[fx] : "Herb") + (ty == TileID.BloomingHerbs ? " (blooming)" : ""), X = x, Y = y, Type = ty };
+					return new SeenThing { Kind = "herb", Name = (fx >= 0 && fx < Herbs.Length ? Herbs[fx] : "Herb") + (ty == TileID.BloomingHerbs ? " (blooming)" : ty == TileID.MatureHerbs ? " (mature)" : ""), X = x, Y = y, Type = ty };
 				case TileID.Trees:
 					{ Tile below = Main.tile[x, y + 1]; if (below.HasTile && below.TileType == TileID.Trees) return null; return new SeenThing { Kind = "tree", Name = "Tree", X = x, Y = y, Type = ty }; }
 				case TileID.ClosedDoor: case TileID.OpenDoor:

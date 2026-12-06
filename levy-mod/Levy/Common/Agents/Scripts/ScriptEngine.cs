@@ -88,7 +88,7 @@ namespace Levy.Common.Agents.Scripts
 		protected bool Do(string what, Func<AgentActionResult> act)
 		{
 			AgentActionResult r;
-			try { r = act(); } catch (Exception e) { r = AgentActionResult.Fail(e.GetType().Name + ": " + e.Message); }
+			try { r = act(); } catch (Exception e) { r = AgentActionResult.Fail(Link.AgentHttpServer.Plain(e)); }
 			Actions++;
 			if (r == null || !r.Ok) { ActionsFailed++; Note = what + " refused: " + (r?.Reason ?? "null"); return false; }
 			Note = what; return true;

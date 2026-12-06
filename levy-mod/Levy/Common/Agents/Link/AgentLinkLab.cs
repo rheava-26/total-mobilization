@@ -191,6 +191,30 @@ namespace Levy.Common.Agents.Link
 				return o;
 			};
 			AgentAdmin.Extra["lab_scan_now"] = j => { long t0 = Stopwatch.GetTimestamp(); WorldScan.Pass(AgentRegistry.Snapshot()); foreach (var a in AgentRegistry.Snapshot()) AgentWatch.AfterScan(a); return (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; };
+			// ---- the co-op scene (agentlink_test.py coop): a client socket connected to the tML port, then levies spawned and rejoined while it stays connected
+			AgentAdmin.Extra["lab_world_hold"] = j => { WorldStep.Holding = (bool?)j["on"] ?? true; return WorldStep.Holding; }; // false = the state of a server that never self-stepped (Host & Play: the host's client is in before the first tick)
+			AgentAdmin.Extra["lab_coop_state"] = j =>
+			{
+				int sockets = 0, active = 0;
+				for (int i = 0; i < 255 && i < Netplay.Clients.Length; i++) { var c = Netplay.Clients[i]; if (c == null) continue; if (c.IsConnected()) sockets++; if (c.IsActive) active++; }
+				Player p0 = Main.player[0]; int bodies = 0, agentBodies = 0, lentActive = 0;
+				for (int i = 0; i < Main.maxNPCs; i++) { var n = Main.npc[i]; if (n.active && n.ModNPC is global::Levy.Content.NPCs.SoldierNPC s) { bodies++; if (Parity.AgentParity.IsAgent(s)) agentBodies++; } }
+				for (int i = 200; i < 255; i++) if (Main.player[i] != null && Main.player[i].active) lentActive++;
+				return new JObject { ["client_sockets"] = sockets, ["client_active"] = active, ["slot0_name"] = p0?.name ?? "", ["slot0_active"] = p0 != null && p0.active, ["standin"] = p0 != null && p0.name == AgentWorldDriver.CommanderName && p0.active,
+					["holding"] = WorldStep.Holding, ["bodies"] = bodies, ["agent_bodies"] = agentBodies, ["high_slots_active"] = lentActive, ["lends"] = Parity.ParityLend.SpawnLends + Parity.ParityLend.ActiveLends + Parity.ParityLend.TimeLends + Parity.ParityLend.OtherLends };
+			};
+			// a levy record (ordinary, or an agent's: the agent flag comes with add_agent) with or without a body; body=false is a saved levy whose body is not in the world
+			// the lend bridge held open for ms milliseconds on the game thread (what one Main.UpdateTime lend is, stretched so the network thread's pass certainly lands inside it): how many lent dummies are still active at the end
+			AgentAdmin.Extra["lab_lend_hold"] = j =>
+			{
+				int ms = (int?)j["ms"] ?? 300;
+				Parity.AgentParity.Invalidate();
+				int n = Parity.ParityLend.Begin(false, false); int still = 0;
+				try { System.Threading.Thread.Sleep(ms); for (int i = 200; i < 255; i++) if (Parity.ParityLend.IsLentSlot(i) && Main.player[i].active) still++; }
+				finally { Parity.ParityLend.End(); }
+				return new JObject { ["lent"] = n, ["still_active"] = still };
+			};
+			AgentAdmin.Extra["lab_coop_levy"] = AgentAdmin.LabCoopLevy;
 			Mod.Logger.Info("[AgentLink] lab ready");
 		}
 

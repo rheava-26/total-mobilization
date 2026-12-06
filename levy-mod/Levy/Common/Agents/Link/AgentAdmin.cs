@@ -129,6 +129,27 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["gave"] = n - left, ["item"] = proto.Name };
 		}
 
+		/// <summary>Lab (co-op scene): n levy records under the stand-in commander, ordinary (no agent flag; add_agent marks one) with a body, or without one (a saved levy whose body is not in the world).</summary>
+		public static object LabCoopLevy(JObject j)
+		{
+			bool body = (bool?)j["body"] ?? true; int n = (int?)j["n"] ?? 1; var ids = new JArray(); var bodiesAt = new JArray();
+			for (int k = 0; k < n; k++)
+			{
+				var rec = new SoldierRecord
+				{
+					Id = RosterSystem.Instance.NextId++, Kind = SoldierKind.Regular, Grade = Grade.Levy, Temperament = Temperament.Sellsword, Male = true, Name = ((string)j["name"] ?? "Coop Levy") + (n > 1 ? " " + (k + 1) : ""),
+					CommanderName = AgentWorldDriver.CommanderName, CommanderIndex = 0, HomeBarracksId = -1, StoodDown = false,
+				};
+				rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana;
+				var w = new Item(); w.SetDefaults(ItemID.CopperShortsword); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);
+				rec.Order = SoldierOrder.Hold; rec.HoldPos = new Vector2(Main.spawnTileX * 16f + 8f + 48f * k, Main.spawnTileY * 16f); rec.LoadoutLocked = true;
+				RosterSystem.Instance.Regulars.Add(rec);
+				ids.Add(rec.Id);
+				if (body) bodiesAt.Add(RosterSystem.Instance.SpawnBody(rec, rec.HoldPos));
+			}
+			return new JObject { ["levy_ids"] = ids, ["body_index"] = bodiesAt };
+		}
+
 		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null)
 		{
 			var rec = new SoldierRecord

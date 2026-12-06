@@ -53,7 +53,7 @@ namespace Levy.Common.Agents.Link
 		public override void OnWorldLoad()
 		{
 			if (!Main.dedServ || !AgentMode.On) return;
-			Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear();
+			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear();
 			_lastCount = Main.GameUpdateCount;
 			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
 			_wasDay = Main.dayTime; _wasBlood = Main.bloodMoon; _wasEclipse = Main.eclipse; _wasInvasion = Main.invasionType;
@@ -124,10 +124,21 @@ namespace Levy.Common.Agents.Link
 		public static bool Attended => !AgentMode.PauseUnattended || Volatile.Read(ref _inFlight) > 0 || Environment.TickCount64 - Interlocked.Read(ref _lastCallMs) < AgentMode.UnattendedSec * 1000L;
 		public static long UnattendedPasses;
 
-		private static bool ClientConnected()
+		/// <summary>A client is connected or joining (its socket is up, even before its first packet): the world is its, not the stand-in's.</summary>
+		private static bool ClientConnected() => global::Levy.Common.Testing.WorldStep.ClientPresent();
+
+		/// <summary>The Player object this driver dressed as the stand-in commander. Vanilla replaces slot 0's Player when a client takes it (RemoteClient.Reset), so every touch checks the object is still ours.</summary>
+		private static Player _commander;
+		private static bool StandInHere => _stepping && _standIn && _commander != null && ReferenceEquals(Main.player[0], _commander);
+		private static bool _npcMy, _projMy;
+
+		/// <summary>A client is here: the stand-in leaves the slot (never touches a Player a client may hold) and the world is no longer self-stepped.</summary>
+		private static void RetireStandIn()
 		{
-			for (int i = 0; i < Main.maxPlayers; i++) { var c = Netplay.Clients[i]; if (c != null && c.IsActive) return true; }
-			return false;
+			if (_commander == null) return;
+			if (ReferenceEquals(Main.player[0], _commander)) { Main.player[0] = new Player { whoAmI = 0 }; }
+			_commander = null; _standIn = false;
+			Log("a client connected: the stand-in commander left slot 0 and the world is no longer self-stepped");
 		}
 
 		// ---------------------------------------------------------------- the loop
@@ -139,6 +150,7 @@ namespace Levy.Common.Agents.Link
 			uint c = Main.GameUpdateCount;
 			bool natural = c != _lastCount;
 			if (natural) { NaturalTicks += c - _lastCount; _standIn = false; Upkeep(); }
+			if (_commander != null && ClientConnected()) RetireStandIn();
 			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
 			bool attended = Attended;
 			if (attended != !_unattendedLogged) { _unattendedLogged = !attended; Log(attended ? "an agent called again: the world runs" : $"no agent call for {AgentMode.UnattendedSec} s: the world waits (LEVY_AGENT_PAUSE_UNATTENDED)"); }
@@ -161,6 +173,7 @@ namespace Levy.Common.Agents.Link
 		private static void SelfStep()
 		{
 			_stepping = true; _standIn = true;
+			global::Levy.Common.Testing.WorldStep.Holding = true; // before the stand-in is dressed: the network thread must not see an active slot with no client in the first step
 			bool sp = global::Levy.Common.Util.LevyUtil.SpEmulation;
 			try
 			{
@@ -178,7 +191,7 @@ namespace Levy.Common.Agents.Link
 		private static void KeepCommander()
 		{
 			Main.player[0] ??= new Player();
-			Player p = Main.player[0];
+			Player p = Main.player[0]; _commander = p;
 			if (p.name != CommanderName) { p.name = CommanderName; p.statLifeMax = 400; }
 			p.active = true; p.dead = false; p.statLife = Math.Max(p.statLife, 1);
 			int bt = ModContent.BuffType<global::Levy.Content.Buffs.SpectatorBuff>();
@@ -195,11 +208,12 @@ namespace Levy.Common.Agents.Link
 			orig(self, sw);
 		}
 
-		public override void PostUpdatePlayers() { if (_stepping && _standIn && Main.player[0] != null) Main.player[0].active = true; }
-		public override void PreUpdateNPCs() { if (!_stepping || !_standIn) return; Main.player[0].active = true; _savedMy = Main.myPlayer; Main.myPlayer = 0; }
-		public override void PostUpdateNPCs() { if (_stepping && _standIn) Main.myPlayer = _savedMy; }
-		public override void PreUpdateProjectiles() { if (!_stepping || !_standIn) return; Main.player[0].active = true; _savedMy = Main.myPlayer; Main.myPlayer = 0; }
-		public override void PostUpdateProjectiles() { if (_stepping && _standIn) Main.myPlayer = _savedMy; }
+		public override void PostUpdatePlayers() { if (StandInHere) Main.player[0].active = true; }
+		public override void PreUpdateNPCs() { _npcMy = false; if (!StandInHere) return; Main.player[0].active = true; _savedMy = Main.myPlayer; Main.myPlayer = 0; _npcMy = true; }
+		public override void PostUpdateNPCs() { if (_npcMy) { Main.myPlayer = _savedMy; _npcMy = false; } }
+		public override void PreUpdateProjectiles() { _projMy = false; if (!StandInHere) return; Main.player[0].active = true; _savedMy2 = Main.myPlayer; Main.myPlayer = 0; _projMy = true; }
+		public override void PostUpdateProjectiles() { if (_projMy) { Main.myPlayer = _savedMy2; _projMy = false; } }
+		private static int _savedMy2;
 
 		// ---------------------------------------------------------------- agent upkeep, once per world tick
 		private static void Upkeep()

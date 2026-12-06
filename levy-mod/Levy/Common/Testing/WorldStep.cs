@@ -38,6 +38,14 @@ namespace Levy.Common.Testing
 		/// <summary>&gt; 0 while a <see cref="Update"/> is running: the agent link's self-stepper stays out of a world a check (or itself) is already stepping.</summary>
 		public static volatile int Depth;
 
+		/// <summary>True on a dedicated server while any client is connected or joining (a socket is up on a client slot). Safe from the network thread. The stand-in and the standing hold below are for a server with nobody on it.</summary>
+		public static bool ClientPresent()
+		{
+			if (!Main.dedServ) return false;
+			for (int i = 0; i < 255 && i < Netplay.Clients.Length; i++) { var c = Netplay.Clients[i]; if (c != null && (c.IsActive || c.IsConnected())) return true; }
+			return false;
+		}
+
 		/// <summary>Runs one Main.Update with the ambience pass suppressed.</summary>
 		public static void Update()
 		{
@@ -70,7 +78,7 @@ namespace Levy.Common.Testing
 
 		private static void Detour(OrigUpdateConnectedClients orig)
 		{
-			if (WorldStep.Holding && !NoHold) return; // a check is stepping the world with a stand-in in slot 0: no client is connected, so there is nothing to drop and the stand-in must stay
+			if (WorldStep.Holding && !NoHold && !WorldStep.ClientPresent()) return; // a check (or the agent link) is stepping the world with a stand-in in slot 0: no client is connected, so there is nothing to drop and the stand-in must stay. With a client connected the pass runs in full: the hold is not a latch (it used to stay on after the first step and starve a joining client's connection).
 			orig();
 		}
 	}

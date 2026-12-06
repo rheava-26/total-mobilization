@@ -94,6 +94,10 @@ namespace Levy.Common.Agents.Parity
 		public static int Begin(bool full, bool dedupe)
 		{
 			if (_n > 0) return 0;
+			// the dummies stand in Main.player slots that have no client behind them; the dedicated server's network thread clears such a slot and runs every mod's PlayerDisconnect on it (observed in co-op:
+			// an exception there ended the server). The lend holds the network thread's gate for its whole length, as a soldier's owner frame does; no gate in time, no lend this call.
+			bool gated = global::Levy.Common.Owner.NetThreadGuard.Needed;
+			if (gated && !global::Levy.Common.Owner.NetThreadGuard.TryEnter()) return 0;
 			var bodies = AgentParity.Bodies; int slot = FirstSlot;
 			for (int i = 0; i < bodies.Count && _n < _sv.Length; i++)
 			{
@@ -116,7 +120,8 @@ namespace Levy.Common.Agents.Parity
 				Main.player[slot] = d; _lent[slot] = true;
 				slot--;
 			}
-			if (_n > 0) _depth++;
+			if (_n > 0) { _depth++; _gated = gated; }
+			else if (gated) global::Levy.Common.Owner.NetThreadGuard.Exit();
 			return _n;
 		}
 
@@ -126,13 +131,18 @@ namespace Levy.Common.Agents.Parity
 			for (int i = 0; i < _n; i++)
 			{
 				ref Sv v = ref _sv[i]; Player d = v.S.Dummy;
+				if (!d.active) Clobbered++; // the network thread cleared a lent slot (only possible without the gate)
 				Main.player[v.Slot] = v.Prev ?? new Player(); _lent[v.Slot] = false;
 				d.whoAmI = v.Who == v.Slot ? SoldierNPC.DummySlot : v.Who;
 				if (v.Full) { d.inventory = v.Inv; d.dye = v.Dye; d.miscDyes = v.MiscDye; d.bank.item = v.B1; d.bank2.item = v.B2; d.bank3.item = v.B3; d.bank4.item = v.B4; d.selectedItem = v.Sel; d.statLifeMax = v.LifeMax; }
 				v.S = null; v.Prev = null; v.Inv = v.Dye = v.MiscDye = v.B1 = v.B2 = v.B3 = v.B4 = null;
 			}
 			_n = 0; _depth = 0;
+			if (_gated) { _gated = false; global::Levy.Common.Owner.NetThreadGuard.Exit(); }
 		}
+
+		/// <summary>True while a lend holds the network thread's gate. Lab counter: lent dummies the network thread had cleared by the end of the lend.</summary>
+		private static bool _gated; public static long Clobbered;
 
 		/// <summary>Safety net (world unload, an exception inside a lent call): nothing stays in Main.player.</summary>
 		internal static void EndAll() { try { End(); } catch (Exception) { } Array.Clear(_lent, 0, _lent.Length); _n = 0; _depth = 0; }

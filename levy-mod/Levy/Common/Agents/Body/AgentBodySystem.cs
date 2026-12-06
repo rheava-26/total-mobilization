@@ -42,8 +42,8 @@ namespace Levy.Common.Agents.Body
 			try { orig(self); }
 			finally { foreach (var n in _dummies) n.immortal = true; _dummies.Clear(); }
 		} private static int _hl_DamageDetour;
-		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); }
-		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); }
+		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
+		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
 
 		private static IAgentBody Resolve(int id)
 		{
@@ -105,6 +105,7 @@ namespace Levy.Common.Agents.Body
 				if (!it.active || it.IsAir || it.noGrabDelay > 0) continue;
 				if (Vector2.DistanceSquared(it.Center, me) > GrabRange * GrabRange) continue;
 				if (AgentThrown.Contains(i)) { if (it.noGrabDelay <= 0 && it.timeSinceItemSpawned > 600) AgentThrown.Remove(i); else continue; }
+				if (DroppedBy.TryGetValue(i, out var db)) { if (Main.GameUpdateCount > db.until || it.type != db.type) DroppedBy.Remove(i); else if (db.levy == c.LevyId) continue; }
 				if (ReservedFor.TryGetValue(i, out var res)) { if (Main.GameUpdateCount > res.until) ReservedFor.Remove(i); else if (res.levy != c.LevyId) continue; }
 				int t = it.type;
 				if (t == ItemID.Heart || t == ItemID.CandyApple || t == ItemID.CandyCane) { n.NPC.life = Math.Min(n.NPC.lifeMax, n.NPC.life + 20); n.NPC.HealEffect(20); Kill(i); continue; }
@@ -119,6 +120,8 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>World item slots the body itself threw (a Guide Voodoo Doll into lava, a dropped item): never picked straight back up.</summary>
 		internal static readonly HashSet<int> AgentThrown = new();
+		/// <summary>World items an agent threw with Drop or Give (item slot → the thrower's levy id, the tick its own lock ends, the item type): the thrower does not pick them back up before then; everyone else does as soon as the item's grab delay is over.</summary>
+		internal static readonly Dictionary<int, (int levy, uint until, int type)> DroppedBy = new();
 		/// <summary>World items an agent's own use made, kept for it for three seconds (item slot → levy id, expiry tick).</summary>
 		internal static readonly Dictionary<int, (int levy, uint until)> ReservedFor = new();
 

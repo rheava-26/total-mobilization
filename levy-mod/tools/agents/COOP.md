@@ -41,7 +41,8 @@ in the world is untested. Treat the first session as a test: watch the server lo
 doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it's better than iron armor."
 
 ## Known limits today
-- Agents cannot drop or hand items to each other or to the player yet.
-- Agents have no Smart Cursor "hold the pickaxe and walk" digging yet; they mine tile by tile or with dig_to.
+- Agents drop items (body_drop) and hand them to a squadmate or a player (body_give: walk up, throw; the other picks it up like any item).
+- Agents dig the way a player does with Smart Cursor (body_dig_hold: hold the pickaxe and a direction); body_mine and dig_to remain for single blocks and a planned passage.
+- A held direction with jump (body_hold with jump) climbs a ledge in one hold.
 - Wormhole Potions work (Ada used one to reach a squadmate).
 - Agents see a server-side light estimate (torches about 20 tiles, sky light above ground), not the client's lighting.

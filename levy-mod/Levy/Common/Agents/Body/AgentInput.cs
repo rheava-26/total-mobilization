@@ -26,8 +26,8 @@ namespace Levy.Common.Agents.Body
 			return Begin(new GoToAction(new Point(f.X + tiles, f.Y), 0));
 		}
 
-		[AgentDoc("Hold left or right for a number of ticks (60 ticks are one second), as a player holds the key: the body speeds up as a player does and stops at a wall. It ends after the ticks.")]
-		public AgentActionResult Hold([AgentParam("left | right")] string direction, [AgentParam("how many ticks to hold, 1 to 1800")] int ticks) => Begin(new HoldAction(direction, ticks));
+		[AgentDoc("Hold left or right for a number of ticks (60 ticks are one second), as a player holds the key: the body speeds up as a player does and stops at a wall. With jump true the jump key is held too: the body jumps the full player jump every time it is on the ground, so a ledge two or three tiles high is climbed in one hold without stopping at the wall. It ends after the ticks.")]
+		public AgentActionResult Hold([AgentParam("left | right")] string direction, [AgentParam("how many ticks to hold, 1 to 1800")] int ticks, [AgentParam("true to hold the jump key as well (climbs ledges)")] bool jump = false) => Begin(new HoldAction(direction, ticks, jump));
 
 		[AgentDoc("Jump from the ground, as a player holds the jump key. A longer hold goes higher, up to the body's full jump at 15 ticks; give a direction to move through the air, or leave it empty to jump straight up. It ends when you land.")]
 		public AgentActionResult Jump([AgentParam("ticks the jump key is held, 1 to 15 (default 15)")] int holdTicks = 15, [AgentParam("left | right | empty for straight up")] string direction = "") => Begin(new JumpAction(holdTicks, direction));
@@ -59,8 +59,8 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Holds a direction for some ticks: the body is asked to go on toward a point far along that side, so the levy's own steering (acceleration, steps, wall stops) moves it.</summary>
 	internal sealed class HoldAction : AgentAction
 	{
-		private readonly string _dirText; private readonly int _ticks; private int _dir; private float _x0; private bool _first = true;
-		public HoldAction(string direction, int ticks) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; }
+		private readonly string _dirText; private readonly int _ticks; private readonly bool _jump; private int _dir; private float _x0, _y0, _groundY; private bool _first = true;
+		public HoldAction(string direction, int ticks, bool jump = false) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; _jump = jump; }
 		public override string Name => "hold";
 		/// <summary>Why a body that held a direction key stood still, in plain words: what is on that side of it.</summary>
 		internal static string WhyStill(AgentBody b, int dir)
@@ -74,7 +74,7 @@ namespace Levy.Common.Agents.Body
 				case 3: return "lava is ahead on the " + side;
 				case 4: return "deep water is ahead on the " + side;
 				case 5: return "a block overhangs the way on the " + side + " at head height; mine it";
-				case 6: { int h = 0; while (h < 14 && TileNav.IsSolid(ax, f.Y - h)) h++; return $"a wall {h} tiles high is on the {side}; mine through it (body_mine, body_dig_to) or climb it (body_build_up)"; }
+				case 6: { int h = 0; while (h < 14 && TileNav.IsSolid(ax, f.Y - h)) h++; return $"a wall {h} tiles high is on the {side}; mine through it (body_mine, body_dig_to) or climb it (body_hold with jump for a low one, else body_build_up)"; }
 			}
 			if (TileNav.IsSolid(ax, f.Y) || TileNav.IsSolid(ax, f.Y - 1)) return "a wall is right beside you on the " + side + "; mine it, or go the other way";
 			return "nothing blocks the " + side + " side, but the body did not move; try body_walk or body_jump with a direction";
@@ -89,14 +89,23 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			if (_first) { _first = false; _x0 = n.Bottom.X; }
+			if (_first) { _first = false; _x0 = n.Bottom.X; _y0 = _groundY = n.Bottom.Y; }
 			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDrop = true; // a held key walks off a ledge, as a player's does
-			Progress = $"holding {_dirText}, {_ticks - Age} ticks left";
+			if (_jump)
+			{
+				b.JumpHeld = true; // a jump the look-ahead asks for (a wall ahead) is the full held jump too
+				var s = b.Npc;
+				if (n.velocity.Y == 0f) _groundY = n.Bottom.Y;
+				if (n.velocity.Y == 0f) s.AgentJump(Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3)); // the jump key held: off the ground again the moment the body lands
+			}
+			Progress = $"holding {_dirText}{(_jump ? " and jump" : "")}, {_ticks - Age} ticks left";
 			if (Age >= _ticks)
 			{
 				var f = TileNav.FeetTile(n.Bottom);
-				if (Math.Abs(n.Bottom.X - _x0) < 4f) return Ok($"held {_dirText} for {_ticks} ticks and did not move: {WhyStill(b, _dir)}. You stand at ({f.X},{f.Y})");
-				return Ok($"held {_dirText} for {_ticks} ticks, now at ({f.X},{f.Y})");
+				string held = _dirText + (_jump ? " with jump" : "");
+				string rose = _jump && _y0 - _groundY >= 12f ? $", standing {(int)Math.Round((_y0 - _groundY) / 16f)} tiles higher than where it started" : "";
+				if (Math.Abs(n.Bottom.X - _x0) < 4f) return Ok($"held {held} for {_ticks} ticks and did not move: {WhyStill(b, _dir)}. You stand at ({f.X},{f.Y})");
+				return Ok($"held {held} for {_ticks} ticks, now at ({f.X},{f.Y}){rose}");
 			}
 			return null;
 		}

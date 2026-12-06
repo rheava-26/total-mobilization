@@ -2,6 +2,7 @@
 # [AgentLink] lab: boots a headless tModLoader server in agent mode on a copy of ShipWorld and runs the Python test client against the HTTP link.
 #   agentlink_lab.sh [-b] [-t 08|10]
 #     -b  build Levy first (into the lab's private save)
+#   AL_ONLY_E2E=1 runs only the real-body section; AL_ONLY_INPUT=1 only the input checks (held jump, dig hold, drop, give).
 # Ports: tML on $AL_TML_PORT (9230), the agent link on $AL_PORT (9330). Lab root $AL_LAB (/home/user/lab/agentlink).
 # Only processes this script starts are killed (tmlboot.sh owns the server's process group).
 set -u
@@ -34,7 +35,7 @@ BOOT=$!
 # wait for the lab scene to be ready, then run the client
 for i in $(seq 1 400); do grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null && break; kill -0 $BOOT 2>/dev/null || break; sleep 1; done
 if grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null; then
-  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
+  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} ${AL_ONLY_INPUT:+--only-input} ${AL_ONLY_AGENTFIX:+--only-agentfix} --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
 else
   echo "server never reported 'lab ready'"; tail -30 "$AL_LAB/tml$TC/boot.out"
 fi

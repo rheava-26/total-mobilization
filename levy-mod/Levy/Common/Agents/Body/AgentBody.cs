@@ -77,6 +77,8 @@ namespace Levy.Common.Agents.Body
 		internal bool WantStill => Still;
 		/// <summary>The running action is a held direction key (hold, or a jump with a direction): the body may step off a ledge (see SoldierNPC.AgentKeyDrop).</summary>
 		internal bool KeyDrop;
+		/// <summary>The running action holds the jump key (a hold with jump): every jump from the ground is the full held jump (see SoldierNPC.AgentJumpHeld).</summary>
+		internal bool JumpHeld;
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
 		private AgentActionResult Begin(AgentAction a)
@@ -101,7 +103,7 @@ namespace Levy.Common.Agents.Body
 
 		private void End(AgentAction a, AgentActionResult res)
 		{
-			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDrop = false;
+			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDrop = false; JumpHeld = false;
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }

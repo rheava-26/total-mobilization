@@ -5,6 +5,8 @@
 #     AGENT_ID     which agent (a1, a2, ...)
 #   WIKI=1       also give the session WebFetch/WebSearch (the "wiki allowed" variant of a run)
 #   MODEL=...    model for the session (default: the CLI's)
+#   TEAM="a1 Pvt. Ada; a2 Pvt. Bo"   the default prompt adds "Your squad: <TEAM>. Talk to them with say and @id."
+#   EFFORT=...   effort level for the session (low|medium|high|xhigh|max), passed as --effort; logged in supervisor.log
 #   HEADLESS=1   run with -p (print mode) on the prompt instead of an interactive session
 #   SUPERVISE=1  when the session exits before the wall limit, relaunch it with "You are continuing as <name>; your body and notes persist: start with status and your notes".
 #                Every launch and relaunch is logged to $HOME_DIR/supervisor.log (and stderr).
@@ -38,8 +40,10 @@ if [ "${WIKI:-0}" = 1 ]; then TOOLS="WebFetch,WebSearch"; ALLOWED="mcp__levy,Web
 export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
 ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
-PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. Keep notes with the notes tool.}"
+[ -n "${EFFORT:-}" ] && ARGS+=(--effort "$EFFORT")
+PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. Keep notes with the notes tool. Notes are for lessons with their context: what happened, where, and with what gear. A danger is a cost to weigh again as your gear improves, not a place to avoid forever. Underground play is the same by day and night. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck.}"
 if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
+if [ $# -eq 0 ] && [ -n "${TEAM:-}" ]; then PROMPT="$PROMPT Your squad: $TEAM. Talk to them with say and @id."; fi
 if [ $# -eq 0 ] && [ "${WIKI:-0}" = 1 ]; then PROMPT="$PROMPT You can use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg to look things up."; fi
 cd "$HOME_DIR"
 SESSION_NO=0
@@ -101,7 +105,7 @@ CUR="$PROMPT"
 while :; do
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
   if [ "$LEFT" -le 5 ]; then slog "wall limit ${WALL_S}s reached: stopping"; break; fi
-  slog "session $((SESSION_NO + 1)) starts (${LEFT}s of wall time left, model ${MODEL:-default})"
+  slog "session $((SESSION_NO + 1)) starts (${LEFT}s of wall time left, model ${MODEL:-default}, effort ${EFFORT:-default})"
   S0=$(date +%s)
   set +e; run_once "$CUR" "$LEFT"; RC=$?; set -e
   DUR=$(( $(date +%s) - S0 ))

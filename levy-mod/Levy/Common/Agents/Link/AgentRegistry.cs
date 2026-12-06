@@ -108,7 +108,7 @@ namespace Levy.Common.Agents.Link
 		{
 			if (a == null) return null;
 			var e = new AgentEvent { Seq = Interlocked.Increment(ref _seq), Tick = Main.GameUpdateCount, Kind = kind, Text = text, Data = data };
-			if (AgentMode.PausesOn(kind) && (a.WakeOn == null || a.WakeOn.Contains(kind)))
+			if (AgentMode.PausesOn(kind) && (kind != "nightfall" || AgentWorldDriver.OnSurface(a)) && (a.WakeOn == null || a.WakeOn.Contains(kind)))
 			{
 				e.Paused = true; a.HoldingWorld = true;
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);

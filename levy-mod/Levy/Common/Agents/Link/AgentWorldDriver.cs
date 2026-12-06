@@ -223,7 +223,7 @@ namespace Levy.Common.Agents.Link
 					foreach (var a in scanned) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
 				}
 				foreach (var a in agents) { try { TacticsRunner.Tick(a); } catch (Exception e) { Log("tactics " + a.Id + " threw " + e.Message); } }
-				foreach (var a in agents) { try { ScriptEngine.Tick(a); } catch (Exception e) { Log("script " + a.Id + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); a.Script = null; } }
+				foreach (var a in agents) { try { ScriptEngine.Tick(a); } catch (Exception e) { Log("script " + a.Id + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); try { a.Script?.Finish("stuck", "the script hit an error: " + e.Message); } catch (Exception) { } a.Script = null; } }
 			}
 			WorldEdges(agents);
 			try { AgentRunRecorder.Tick(agents); } catch (Exception e) { Log("recorder threw " + e.Message); }

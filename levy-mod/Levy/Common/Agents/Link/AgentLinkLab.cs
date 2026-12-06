@@ -251,14 +251,56 @@ namespace Levy.Common.Agents.Link
 				return new JObject { ["lent"] = n, ["still_active"] = still };
 			};
 			AgentAdmin.Extra["lab_coop_levy"] = AgentAdmin.LabCoopLevy;
+			// ---- the co-op chat and commander scene (agentlink_test.py coop). Self-contained: it compiles against a build without the chat/commander features (they are reached by reflection), so the old behaviour can be measured.
+			if (!_rawHooked) { _rawHooked = true; Terraria.Chat.On_ChatHelper.BroadcastChatMessage += RawSpy; Terraria.Chat.On_ChatHelper.BroadcastChatMessageAs += RawSpyAs; }
+			AgentAdmin.Extra["lab_fake_human"] = j =>
+			{
+				int slot = (int)j["slot"]; bool on = (bool?)j["on"] ?? true; var p = Main.player[slot];
+				var set = typeof(AgentWorldDriver).GetField("FakeHumanSlots")?.GetValue(null) as HashSet<int>;
+				if (on) { Fakes[slot] = (string)j["name"] ?? "Eve"; p.name = Fakes[slot]; p.active = true; p.dead = false; p.statLife = p.statLifeMax = 100; p.position = new Vector2(Main.spawnTileX * 16f, Main.spawnTileY * 16f - 64f); set?.Add(slot); }
+				else { Fakes.Remove(slot); p.active = false; p.name = ""; set?.Remove(slot); }
+				return new JObject { ["slot"] = slot, ["on"] = on, ["tracked"] = set != null };
+			};
+			AgentAdmin.Extra["lab_chat_raw"] = j => { lock (Raw) { int n = (int?)j["last"] ?? 5; return new JArray(Raw.Skip(Math.Max(0, Raw.Count - n)).Select(r => new JObject { ["text"] = r.Text, ["r"] = r.R, ["g"] = r.G, ["b"] = r.B, ["author"] = r.Author })); } };
+			AgentAdmin.Extra["lab_human_say"] = j => { Terraria.Chat.ChatHelper.BroadcastChatMessageAs((byte)(int)j["slot"], Terraria.Localization.NetworkText.FromLiteral((string)j["text"]), Color.White); return true; };
+			AgentAdmin.Extra["lab_agent_info"] = j =>
+			{
+				var rec = j["agent"] != null ? AgentRegistry.ById((string)j["agent"])?.Record : global::Levy.Common.Systems.RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == (int)j["levy_id"]);
+				if (rec == null) throw new ArgumentException("no record");
+				return new JObject { ["name"] = rec.Name, ["levy_id"] = rec.Id, ["commander"] = rec.CommanderName, ["commander_index"] = rec.CommanderIndex, ["agent"] = rec.AgentMode, ["dead"] = rec.Dead, ["has_body"] = rec.HasBody, ["order"] = rec.Order.ToString() };
+			};
+			AgentAdmin.Extra["lab_floating"] = j => global::Levy.Common.Dialogue.DialogueSystem.FloatingDelivered;
+			// one generic bark through the public dialogue path (a big-moment trigger: floating text, one per squad per interval): how many floating lines went out, and the chatter count
+			AgentAdmin.Extra["lab_bark"] = j =>
+			{
+				var rec = global::Levy.Common.Systems.RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == (int)j["levy_id"]) ?? throw new ArgumentException("no record");
+				var s = rec.HasBody ? Main.npc[rec.BodyIndex].ModNPC as global::Levy.Content.NPCs.SoldierNPC : null; if (s == null) throw new ArgumentException("no body");
+				int f0 = global::Levy.Common.Dialogue.DialogueSystem.FloatingDelivered;
+				global::Levy.Common.Dialogue.DialogueSystem.Bark(s, global::Levy.Common.DialogueTrigger.BOSS_SIGHTED);
+				global::Levy.Common.Dialogue.DialogueSystem.FloatingText(s, "lab line");
+				return new JObject { ["floating"] = global::Levy.Common.Dialogue.DialogueSystem.FloatingDelivered - f0 };
+			};
+			AgentAdmin.Extra["lab_bubble"] = j =>
+			{
+				var m = Type.GetType("Levy.Common.Agents.Link.AgentChat")?.GetMethod("BubbleText");
+				return m == null ? JValue.CreateNull() : (string)m.Invoke(null, new object[] { (string)j["text"] });
+			};
 			Mod.Logger.Info("[AgentLink] lab ready");
 		}
 
 		public override void OnWorldUnload() { if (On) AgentBodies.Resolver = _prev; }
 
+		// the co-op scene's raw chat capture and its stand-in human players (an active Player in a free slot with a name, no client behind it)
+		private static bool _rawHooked; private static readonly Dictionary<int, string> Fakes = new();
+		private static readonly List<(string Text, int R, int G, int B, int Author)> Raw = new();
+		private static void RawAdd(Terraria.Localization.NetworkText t, Color c, int author) { lock (Raw) { Raw.Add((t?.ToString() ?? "", c.R, c.G, c.B, author)); if (Raw.Count > 400) Raw.RemoveRange(0, 100); } }
+		private static void RawSpy(Terraria.Chat.On_ChatHelper.orig_BroadcastChatMessage orig, Terraria.Localization.NetworkText text, Color color, int excluded) { orig(text, color, excluded); RawAdd(text, color, -1); }
+		private static void RawSpyAs(Terraria.Chat.On_ChatHelper.orig_BroadcastChatMessageAs orig, byte author, Terraria.Localization.NetworkText text, Color color, int excluded) { orig(author, text, color, excluded); RawAdd(text, color, author); }
+
 		public override void PostUpdateEverything()
 		{
 			if (!On) return;
+			foreach (var kv in Fakes) { var fp = Main.player[kv.Key]; fp.active = true; fp.name = kv.Value; }
 			foreach (var s in Stubs.Values) s.Tick();
 			// a quiet scene: the world's own spawns near the lab room are removed (the check's hits are its own)
 			for (int i = 0; i < Main.maxNPCs; i++)

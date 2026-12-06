@@ -427,6 +427,11 @@ Mods: {
 					Tooltip: Lets an outside agent drive a levy marked as an agent like a player: mining, building, looting, crafting and shopping. Off, every levy plays as usual
 				}
 
+				AgentCommanderAttach: {
+					Label: Agent levies follow the player
+					Tooltip: With agent bodies on, agent levies count as the first player in the world as their commander while that player is there. When the player leaves they go back to High Command
+				}
+
 				BossHpScalingPercentPerCp: {
 					Label: Boss HP scaling per command point (retired)
 					Tooltip: Not used

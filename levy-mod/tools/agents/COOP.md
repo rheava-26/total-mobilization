@@ -34,7 +34,13 @@ in the world is untested. Treat the first session as a test: watch the server lo
    MODEL=claude-opus-5-5 WALL_S=<seconds>` (EFFORT optional). Needs bash (Git Bash or WSL), `python3` on PATH
    (the MCP bridge `levy_agent_mcp.py`), and the `claude` CLI signed in to the player's own plan.
    `TEAM="a1 Pvt. Ada; Eve (the commander, a human player)"` tells her who is there.
-6. **Talking**: the player types in normal chat. Ada reads chat as `chat` events; `@a1` addresses her.
+6. **Talking**: the player types in normal chat.
+   - A line that names no agent wakes every agent (a `chat` event). A line that names one (`@a1`, `@Ada`, `Pvt. Ada`) wakes that agent only. A quick run of lines from one player (up to 5 s apart) arrives as one event.
+   - Right-click an agent levy: the chat box opens holding `@<name> `. The levy's own talk window does not open for an agent levy.
+   - An agent's line shows its name in the agent's own colour and the words in white, and the words appear over the levy's head (long lines are shortened there, never in chat). An agent's line wakes another agent only when it names it with `@`.
+   - `POST /admin/say {"text": "..."}` posts a line as "High Command" (red name) and wakes every agent.
+   - While a player is in the world, the agent levies count as that player's levies (follow, banner, orders); when the player leaves they go back to "AgentCommander". The first player who joined is the commander. Server config `AgentCommanderAttach` (or `LEVY_AGENT_ATTACH=0`, `"attachCommander": false`) turns it off.
+   - Status and the agent prompt state whether the world ever freezes for the agent (`pauseOn`) and that a player sees everything in real time. A freeze-frame also freezes the player's world.
 
 ## First chat for Ada (the player's own words, to send when she starts)
 "Avoid NEVER rules. Exploration is a major part of this game, so explore, just be aware. Digging into a hole and

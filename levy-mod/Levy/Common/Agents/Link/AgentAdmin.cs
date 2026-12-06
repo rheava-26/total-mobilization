@@ -29,6 +29,7 @@ namespace Levy.Common.Agents.Link
 				"resume" => () => { AgentWorldDriver.Resume((string)j["reason"] ?? "operator"); return State(); },
 				"step" => () => { AgentWorldDriver.StepTicks((int?)j["n"] ?? 1); return State(); },
 				"state" => () => State(),
+				"say" => () => HighCommandSay(j),
 				"add_agent" => () => AddAgent(j),
 				"spawn_agent" => () => SpawnAgent(j),
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
@@ -47,10 +48,21 @@ namespace Levy.Common.Agents.Link
 			catch (Exception e) { return AgentHttpServer.Err(e.GetType().Name + ": " + e.Message); }
 		}
 
+		/// <summary>POST /admin/say {text}: a chat line from "High Command" (its own colour) to everyone; every agent gets a chat event from "High Command".</summary>
+		private static object HighCommandSay(JObject j)
+		{
+			string t = ((string)j["text"] ?? "").Replace('\n', ' ').Trim(); if (t.Length == 0) throw new ArgumentException("say: empty text");
+			if (t.Length > 300) t = t.Substring(0, 300);
+			AgentWorldDriver.SayingHighCommand = true; AgentWorldDriver.SayingPlain = t;
+			try { Terraria.Chat.ChatHelper.BroadcastChatMessage(Terraria.Localization.NetworkText.FromLiteral(AgentChat.HighCommandLine(t)), Color.White); }
+			finally { AgentWorldDriver.SayingHighCommand = false; AgentWorldDriver.SayingPlain = null; }
+			return new JObject { ["said"] = t, ["agents"] = AgentRegistry.Snapshot().Count };
+		}
+
 		public static JObject State() => new JObject
 		{
 			["paused"] = AgentWorldDriver.Paused, ["reason"] = AgentWorldDriver.PauseReason, ["tick"] = Main.GameUpdateCount, ["natural_ticks"] = AgentWorldDriver.NaturalTicks, ["self_ticks"] = AgentWorldDriver.SelfTicks,
-			["declined_hops"] = Body.AgentBodySystem.DeclinedHops, ["paused_passes"] = AgentWorldDriver.PausedPasses, ["loop_passes"] = AgentWorldDriver.LoopPasses, ["time"] = Main.time, ["day"] = Main.dayTime,
+			["declined_hops"] = Body.AgentBodySystem.DeclinedHops, ["humans"] = new JArray(AgentWorldDriver.HumanNames()), ["attached_to"] = AgentWorldDriver.AttachedTo, ["paused_passes"] = AgentWorldDriver.PausedPasses, ["loop_passes"] = AgentWorldDriver.LoopPasses, ["time"] = Main.time, ["day"] = Main.dayTime,
 		};
 
 		public static JObject Perf() => new JObject

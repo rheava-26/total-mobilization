@@ -31,6 +31,7 @@ namespace Levy.Common.UI
 			if (!click || Player.dead || Player.talkNPC >= 0 || Player.mouseInterface || UISystem.FocusDesignating || Main.gameMenu || Main.ingameOptionsWindow) return;
 			NPC hit = HoveredOwnLevy();
 			if (hit == null || InChatReach(hit)) return; // inside reach vanilla opens the chat itself
+			if (global::Levy.Common.Agents.Link.AgentClientTalk.IsAgentLevy(hit)) return; // an agent levy is talked to in chat (Common/Agents/Link/AgentClientTalk.cs), never called over
 			if (Vector2.Distance(hit.Center, Player.Center) > LevyConstants.TalkCallMaxTiles * LevyConstants.TilePx) return;
 			var rec = (hit.ModNPC as SoldierNPC)?.Record;
 			if (rec == null) return;

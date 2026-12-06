@@ -463,6 +463,23 @@ function detail(x0,y0,gw,gh,ox,oy,z){
     }
   }
 }
+
+// ------------------------------------------------------------------ the squad: the other agents of the run, drawn in the followed agent's view
+const MATE_COL=["#60a5fa","#f472b6","#34d399","#fbbf24","#a78bfa","#fb923c","#22d3ee","#f87171"],mateTsC={};
+let mateDrawn=[],selfDrawn=null;
+function agentName(id){return (M.agents.find(a=>a.id===id)||{}).name||id}
+function mateCol(id){const i=M.agents.findIndex(a=>a.id===id);return MATE_COL[(i<0?0:i)%MATE_COL.length]}
+function sampleOf(id,tk){
+  const R=SM.rows[id];if(!R||!R.length)return null;
+  let T=mateTsC[id];if(!T)T=mateTsC[id]=R.map(r=>r[0]);
+  let i=bs(T,tk);if(i<0)i=0;const a=R[i],b=R[Math.min(i+1,R.length-1)];
+  let f=0;if(b!==a&&b[0]>a[0]&&tk>a[0])f=Math.min(1,(tk-a[0])/(b[0]-a[0]));
+  if(Math.abs(b[1]-a[1])+Math.abs(b[2]-a[2])>40)f=0;
+  return {id:id,r:a,x:a[1]+(b[1]-a[1])*f,y:a[2]+(b[2]-a[2])*f};
+}
+function matesAt(tk){const out=[];for(const a of M.agents){if(a.id===agent)continue;const m=sampleOf(a.id,tk);if(m)out.push(m)}return out}
+/** One label per agent, nudged up while it would sit on another label (a squad that stands together stays readable). */
+function placeLabel(placed,sx,sy){let y=sy;for(let k=0;k<12;k++){let hit=false;for(const q of placed){if(Math.abs(q.sx-sx)<78&&Math.abs(q.sy-y)<14){hit=true;break}}if(!hit)break;y-=14}placed.push({sx:sx,sy:y});return y}
 const EK=["enemy","boss","town","levy","critter","hostile shot","shot","item"],EC=["#ef4444","#d946ef","#22c55e","#60a5fa","#94a3b8","#fb923c","#22d3ee","#facc15"];
 function entsAt(tk){
   if(!ents.length)return [];let i=bs(ents,tk,e=>e.t);if(i<0)return [];const a=ents[i],b=ents[i+1];
@@ -474,8 +491,10 @@ function entsAt(tk){
 function nameOf(r){const k=r[0];const tb=k===7?NM.item:(k>=5?NM.proj:NM.npc);return (tb&&tb[r[1]])||(EK[k]+" "+r[1])}
 function drawEntities(s,x0,y0,gw,gh,z){
   const list=entsAt(t);const cx=cam.x-CW/2/z,cy=cam.y-CHh/2/z;
+  const mates=matesAt(t);
   for(const r of list){
     const px=r[2]/10,py=r[3]/10,sx=(px-cx)*z,sy=(py-cy)*z;if(sx<-60||sy<-60||sx>CW+60||sy>CHh+60)continue;
+    if(r[0]===3&&((s&&Math.abs(s.x-px)<2.5&&Math.abs(s.y-py)<3.5)||mates.some(m=>Math.abs(m.x-px)<2.5&&Math.abs(m.y-py)<3.5)))continue; // a levy box on top of an agent: the agent is drawn below
     if(her){const gx=Math.floor(px)-x0,gy=Math.floor(py)-y0;const idx=gy*gw+gx;if(gx>=0&&gy>=0&&gx<gw&&gy<gh&&bright[idx]!==1)continue}
     const k=r[0],w=Math.max(r[4]/16*z,k>=5?3:5),h=Math.max(r[5]/16*z,k>=5?3:5);
     const nm=nameOf(r);
@@ -486,13 +505,38 @@ function drawEntities(s,x0,y0,gw,gh,z){
     if(z>=9||k===1){ctx.fillStyle="#fff";ctx.font="11px system-ui";ctx.textAlign="center";ctx.shadowColor="#000";ctx.shadowBlur=3;ctx.fillText(nm,sx,sy-h/2-(r[7]>0&&r[6]<r[7]?10:4));ctx.shadowBlur=0}
     entDraw.push({sx,sy,r:Math.max(w,h)/2+6,label:nm+(r[7]>0?"  "+r[6]+"/"+r[7]+" HP":"")});
   }
+  const placed=[];if(s)placed.push({sx:(s.x-cx)*z,sy:(s.y-cy)*z-1.3*z-12});
+  drawMates(mates,cx,cy,z,placed,s);
   if(s)drawAda(s,(s.x-cx)*z,(s.y-cy)*z,z);
+}
+/** A squadmate outside the view: a pointer on the border toward them with the name and the distance in tiles. */
+function edgeMarker(m,sx,sy,placed,me){
+  const mx=CW/2,my=CHh/2,ex=Math.max(16,Math.min(CW-16,sx)),ey=Math.max(34,Math.min(CHh-16,sy)),col=mateCol(m.id),nm=agentName(m.id);
+  const ang=Math.atan2(sy-my,sx-mx),dist=me?Math.round(Math.hypot(m.x-me.x,m.y-me.y)):0;
+  ctx.save();ctx.translate(ex,ey);ctx.rotate(ang);ctx.fillStyle=col;ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-7);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  const right=ex>mx,lx=right?ex-14:ex+14,ly=placeLabel(placed,lx,ey+4);
+  ctx.fillStyle="#fff";ctx.font="600 12px system-ui";ctx.textAlign=right?"right":"left";ctx.shadowColor="#000";ctx.shadowBlur=3;ctx.fillText(nm+(dist?"  "+dist+" tiles":""),lx,ly);ctx.shadowBlur=0;
+  mateDrawn.push({id:m.id,name:nm,sx:ex,sy:ly,x:m.x,y:m.y,edge:true,dist:dist});
+}
+function drawMates(mates,cx,cy,z,placed,me){
+  mateDrawn=[];
+  for(const m of mates){
+    const sx=(m.x-cx)*z,sy=(m.y-cy)*z,w=1.25*z,h=2.6*z,dead=m.r[12],col=mateCol(m.id);
+    if(sx<-w||sy<-h||sx>CW+w||sy>CHh+h){edgeMarker(m,sx,sy,placed,me);continue}
+    ctx.globalAlpha=dead?.5:1;
+    ctx.fillStyle=col+"59";ctx.strokeStyle=dead?"#9ca3af":col;ctx.lineWidth=2;ctx.fillRect(sx-w/2,sy-h/2,w,h);ctx.strokeRect(sx-w/2,sy-h/2,w,h);
+    const hp=m.r[3],mx=m.r[4];if(mx>0){ctx.fillStyle="rgba(0,0,0,.6)";ctx.fillRect(sx-w,sy-h/2-9,w*2,4);ctx.fillStyle=hp/mx<0.3?"#ef4444":"#4ade80";ctx.fillRect(sx-w,sy-h/2-9,w*2*Math.max(0,hp/mx),4)}
+    const ly=placeLabel(placed,sx,sy-h/2-12),nm=agentName(m.id);
+    ctx.fillStyle="#fff";ctx.font="600 12px system-ui";ctx.textAlign="center";ctx.shadowColor="#000";ctx.shadowBlur=3;ctx.fillText(nm,sx,ly);ctx.shadowBlur=0;ctx.globalAlpha=1;
+    mateDrawn.push({id:m.id,name:nm,sx:sx,sy:ly,x:m.x,y:m.y});
+    entDraw.push({sx:sx,sy:sy,r:Math.max(w,h)/2+6,label:nm+" "+hp+"/"+mx+" HP"});
+  }
 }
 function drawAda(s,sx,sy,z){
   const w=1.25*z,h=2.6*z,dead=s.r[12];
   ctx.fillStyle=dead?"rgba(120,120,120,.35)":"rgba(96,165,250,.35)";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.fillRect(sx-w/2,sy-h/2,w,h);ctx.strokeRect(sx-w/2,sy-h/2,w,h);
   ctx.fillStyle="#fff";ctx.font="600 12px system-ui";ctx.textAlign="center";ctx.shadowColor="#000";ctx.shadowBlur=3;
-  const nm=(M.agents.find(a=>a.id===agent)||{}).name||"Agent";ctx.fillText(nm,sx,sy-h/2-12);ctx.shadowBlur=0;
+  const nm=(M.agents.find(a=>a.id===agent)||{}).name||"Agent";ctx.fillText(nm,sx,sy-h/2-12);ctx.shadowBlur=0;selfDrawn={id:agent,name:nm,sx:sx,sy:sy-h/2-12};
   const hp=s.r[3],mx=s.r[4];if(mx>0){ctx.fillStyle="rgba(0,0,0,.6)";ctx.fillRect(sx-w,sy-h/2-9,w*2,4);ctx.fillStyle=hp/mx<0.3?"#ef4444":"#4ade80";ctx.fillRect(sx-w,sy-h/2-9,w*2*Math.max(0,hp/mx),4)}
   entDraw.push({sx,sy,r:Math.max(w,h)/2+6,label:nm+" "+hp+"/"+mx+" HP"});
   s.sx=sx;s.sy=sy-h/2-30;
@@ -510,6 +554,11 @@ function drawCoarse(s){
   for(let i=Math.max(0,n-100);i<=n;i++){const p=trail[i];if(lp&&(Math.abs(p[1]-lp[1])+Math.abs(p[2]-lp[2])>60))st=false;lp=p;const sx=(p[1]-cx)*z,sy=(p[2]-cy)*z;if(!st){ctx.moveTo(sx,sy);st=true}else ctx.lineTo(sx,sy)}ctx.stroke();
   if(s){const sx=(s.x-cx)*z,sy=(s.y-cy)*z;ctx.fillStyle="#60a5fa";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill();ctx.stroke();
     ctx.fillStyle="#fff";ctx.font="600 12px system-ui";ctx.textAlign="center";ctx.shadowColor="#000";ctx.shadowBlur=3;ctx.fillText((M.agents.find(a=>a.id===agent)||{}).name||"Agent",sx,sy-14);ctx.shadowBlur=0;s.sx=sx;s.sy=sy-30}
+  {mateDrawn=[];const placed=s?[{sx:(s.x-cx)*z,sy:(s.y-cy)*z-14}]:[];
+    for(const m of matesAt(t)){const sx=(m.x-cx)*z,sy=(m.y-cy)*z;if(sx<-8||sy<-8||sx>CW+8||sy>CHh+8){edgeMarker(m,sx,sy,placed,s);continue}
+      ctx.fillStyle=mateCol(m.id);ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,6,0,7);ctx.fill();ctx.stroke();
+      const ly=placeLabel(placed,sx,sy-14),nm=agentName(m.id);ctx.fillStyle="#fff";ctx.font="600 12px system-ui";ctx.textAlign="center";ctx.shadowColor="#000";ctx.shadowBlur=3;ctx.fillText(nm,sx,ly);ctx.shadowBlur=0;
+      mateDrawn.push({id:m.id,name:nm,sx:sx,sy:ly,x:m.x,y:m.y})}}
   ctx.fillStyle="rgba(10,12,18,.65)";ctx.fillRect(CW-250,6,244,22);ctx.fillStyle="#d0d5dd";ctx.font="11.5px system-ui";ctx.textAlign="right";ctx.fillText("Older run: world map only, no close-up record",CW-12,21);
 }
 
@@ -571,6 +620,7 @@ function drawMini(s){
   g.strokeStyle="rgba(250,204,21,.85)";g.lineWidth=Math.max(1,W/230);g.beginPath();let st=false,lp=null;const n=bs(trail,t,x=>x[0]);
   for(let i=0;i<=n;i+=Math.max(1,Math.floor(n/500))){const p=trail[i];if(lp&&(Math.abs(p[1]-lp[1])+Math.abs(p[2]-lp[2])>300))st=false;lp=p;const x=p[1]/w*W,y=p[2]/h*H;if(!st){g.moveTo(x,y);st=true}else g.lineTo(x,y)}g.stroke();
   const vw=CW/zoom/w*W,vh=CHh/zoom/h*H;g.strokeStyle="rgba(255,255,255,.8)";g.lineWidth=1;g.strokeRect(cam.x/w*W-vw/2,cam.y/h*H-vh/2,vw,vh);
+  for(const m of matesAt(t)){const x=m.x/w*W,y=m.y/h*H;g.fillStyle=mateCol(m.id);g.beginPath();g.arc(x,y,Math.max(2,W/110),0,7);g.fill()}
   if(s){const x=s.x/w*W,y=s.y/h*H;g.fillStyle="#fff";g.beginPath();g.arc(x,y,Math.max(3,W/70),0,7);g.fill();g.fillStyle="#ef4444";g.beginPath();g.arc(x,y,Math.max(2,W/110),0,7);g.fill()}
 }
 function buildFog(W,H,w,h){
@@ -690,7 +740,7 @@ function updPanes(){
   if(act==="log")renderLog(false);else if(act==="inv")renderInv();else if(act==="notes")renderNotes();
 }
 
-window.LVDBG={seek:(tk,sn)=>seek(tk,sn),state:()=>({t,tEnd,zoom,her,follow,hi,combatOnly,playing,viewOn,cam}),moments:()=>moments,bubbles:()=>bubbles,jump:d=>jumpMoment(d),play:()=>togglePlay()};
+window.LVDBG={zoom:z=>setZoom(z),agents:()=>M.agents.map(a=>a.name),mates:()=>mateDrawn.slice(),view:()=>({CW,CHh,zoom,cam:{x:cam.x,y:cam.y},agent,self:selfDrawn}),seek:(tk,sn)=>seek(tk,sn),state:()=>({t,tEnd,zoom,her,follow,hi,combatOnly,playing,viewOn,cam}),moments:()=>moments,bubbles:()=>bubbles,jump:d=>jumpMoment(d),play:()=>togglePlay()};
 boot().catch(err);
 })();
 </script>

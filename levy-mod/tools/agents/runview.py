@@ -179,6 +179,14 @@ def sentence(d, names):
     if tool == "body_build_up": return (tried("build upward") if fail else f"Started building up {a.get('tiles', '')} tiles".replace("  ", " ")), fail
     if tool == "body_climb_rope": return (tried("climb the rope") if fail else f"Climbed the rope {abs(a.get('tiles', 0))} tiles " + ("up" if a.get("tiles", 0) < 0 else "down")), fail
     if tool in ("body_housing_query", "housing_query"): return "Checked whether her house counts as housing" + (": " + short(reason, 80) if reason else ""), False
+    if tool == "body_dig_hold":
+        dr = str(a.get("direction", "")).replace("_", " ")
+        return (tried(f"dig {dr}") if fail else (reason[:1].upper() + reason[1:] if reason else f"Dug {dr}")), fail
+    if tool == "body_hold":
+        dr = a.get("direction", "")
+        return (tried(f"hold {dr}") if fail else ("Held " + str(dr) + (" and jump" if a.get("jump") else "") + (" for " + str(a["ticks"]) + " ticks" if a.get("ticks") else ""))), fail
+    if tool == "body_drop": return (tried("drop an item") if fail else (reason[:1].upper() + reason[1:] if reason else "Dropped an item")), fail
+    if tool == "body_give": return (tried(f"give an item to {a.get('to', 'a friend')}") if fail else (reason[:1].upper() + reason[1:] if reason else f"Gave an item to {a.get('to', 'a friend')}")), fail
     if tool == "queue":
         n = count_steps(a)
         return (f"Wrote a {n}-step routine" if n else "Ran a queued routine"), fail

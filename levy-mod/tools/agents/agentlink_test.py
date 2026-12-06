@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -184,6 +184,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("agentfix2 checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_input(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("input checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -923,6 +928,234 @@ def coop():
         if st3["client_sockets"] == 0: break
     time.sleep(1.0); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
     if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
+# ====================================================================================================== the agentinput checks: held jump, Smart Cursor digging, drop and give
+def box_tiles(x0, x1, y0, y1, t):
+    return [[x, y, t] for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+
+
+def set_tiles(tl):
+    for i in range(0, len(tl), 2500): admin("lab_set_tiles", tiles=tl[i:i + 2500])
+
+
+def refused(r):
+    """A tool answer that says no: the call failed, or the body action was refused."""
+    return (not r.get("ok")) or not (r.get("result") or {}).get("ok", True)
+
+
+def act(tk, name, max_s=60, **kw):
+    """Starts a body tool, waits for the body to be idle, returns (start answer, the finished result text, the body)."""
+    r = tool(tk, name, **kw)
+    if refused(r): return r, (r.get("error") or json.dumps(r.get("result")))[:400], body(tk)
+    b = wait_idle(tk, max_s)
+    return r, b.get("last_result", ""), b
+
+
+def sample_hold(tk, name, max_s=30, **kw):
+    """Starts a body tool and samples the body's tile every poll until it is idle: [(seconds, x, y)] and the last result."""
+    r = tool(tk, name, **kw); t0 = time.time(); out = []
+    if refused(r): return r, out, (r.get("error") or json.dumps(r.get("result")))[:400]
+    time.sleep(0.15)
+    while time.time() - t0 < max_s:
+        b = body(tk); out.append((round(time.time() - t0, 2), b["x"], b["y"]))
+        if not b.get("busy"): return r, out, b.get("last_result", "")
+    return r, out, "timeout"
+
+
+def adm_try(cmd, **kw):
+    """An admin call that may not exist in an older build (None then)."""
+    try: return admin(cmd, **kw)
+    except Exception as e:
+        note(f"admin {cmd} unavailable: {str(e)[:120]}"); return None
+
+
+def stall_s(samples, top_y):
+    """The longest stretch (seconds) the body stood at one tile column while still below the ledge top (a stop at the wall). Samples carry the status y (the tile of the body's centre: one above its feet row), so the top is given as that."""
+    best = 0.0; start = None; lastx = None
+    for (t, x, y) in samples:
+        if y <= top_y: break
+        if lastx is None or x != lastx: start = t; lastx = x
+        best = max(best, t - start)
+    return best
+
+
+def tpx(adm, x, y):
+    """tp, with the stage kept calm: day, no hostiles, full health, the world running."""
+    admin("lab_clear_hostiles"); admin("lab_heal"); tool(adm["token"], "resume")
+    tp(adm, x, y)
+
+
+def e2e_input(tk, adm):
+    """Held jump (a ledge climbed in one hold), Smart Cursor digging, drop and give, on the real body in a stone stage far east of the arena."""
+    import re as _re
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
+    has = {n: n in names for n in ("body_dig_hold", "body_drop", "body_give")}
+    jump_param = "jump" in json.dumps(next((t for t in tl if t["name"] == "body_hold"), {}).get("input_schema", {}))
+    check("input: body_dig_hold, body_drop, body_give are tools and body_hold takes jump", all(has.values()) and jump_param, f"{has} hold jump={jump_param}")
+    settle(tk); tool(tk, "cancel_script")
+    admin("lab_set_time", day=True)  # earlier sections may leave night and zombies about: a hit that freezes the world would stall the holds
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    # the stage: air over stone, 36 deep, 130 wide
+    set_tiles(box_tiles(SX - 6, SX + 124, f - 30, f, -1) + box_tiles(SX - 6, SX + 124, y0, y0 + 36, 1))
+    admin("lab_clear_hostiles"); time.sleep(0.5)
+    for it, n in (("Wood", 60), ("Molten Pickaxe", 1), ("Copper Pickaxe", 1)): admin("give", agent=aid, item=it, count=n)
+    tpx(adm, SX + 4, f); time.sleep(1.0)
+    b = body(tk); note(f"input stage: body at ({b['x']},{b['y']}) want ({SX + 4},{f}); stage x {SX - 6}..{SX + 124}, floor row {y0}")
+    check("input: the body stands on the stage floor (status y is the centre tile, one above the feet row)", abs(b["x"] - (SX + 4)) <= 3 and b["y"] in (f - 1, f), f"({b['x']},{b['y']})")
+
+    # ---------------- 1. wall climb: hold right (with and without jump) against a ledge
+    LX = SX + 14
+    for h in (2, 3, 5):
+        set_tiles(box_tiles(LX, LX + 30, f - 8, f, -1) + box_tiles(LX, LX + 30, f - h + 1, f, 1))
+        top = f - h - 1  # the status y of a body standing on the ledge (its centre tile: one above its feet row f - h)
+        res = {}
+        for jmp in (False, True):
+            tpx(adm, SX + 4, f); time.sleep(0.6)
+            r, smp, last = sample_hold(tk, "body_hold", direction="right", ticks=170, jump=jmp)
+            b = body(tk); stl = stall_s(smp, top)
+            res[jmp] = (b["x"], b["y"], round(stl, 2), last)
+            note(f"input climb {h}-tile ledge, hold right {'WITH jump' if jmp else 'without jump'} 170 ticks: start ({SX + 4},{f}) end ({b['x']},{b['y']}) ledge top (status y when on it) {top}, wall at x={LX}, longest stop at one column below the top {stl:.2f} s; result: {last[:150]}")
+        x_, y_, st_, last_ = res[True]
+        if h == 3:
+            check(f"input: a {h}-tile ledge is climbed in one hold with jump, without stopping at the wall", jump_param and y_ <= top and x_ >= LX + 1 and st_ < 0.8, f"end ({x_},{y_}) on-top status y {top} stall {st_}s {last_[:120]}")
+        elif h == 2:
+            check(f"input: a {h}-tile ledge is climbed in one hold with jump", jump_param and y_ <= top and x_ >= LX + 1, f"end ({x_},{y_}) on-top status y {top} stall {st_}s")
+        else:
+            note(f"input a {h}-tile ledge with jump: end ({x_},{y_}), top {top}: {'climbed' if y_ <= top else 'not climbed'}")
+    set_tiles(box_tiles(LX, LX + 30, f - 8, f, -1))
+
+    # ---------------- 2. Smart Cursor digging
+    def reset_mass(x1, x2, hh, extra=None):
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(x1, x2, f - hh + 1, f, 1) + (extra or []))
+
+    def stat(): return (adm_try("lab_input_stats") or {"smart_picks": 0, "path_picks": 0, "swings": 0, "mined": 0, "thrown": 0}) if has["body_dig_hold"] else {"smart_picks": 0, "path_picks": 0, "swings": 0, "mined": 0, "thrown": 0}
+    # the old route, measured: dig_to a tile 10 right of the face, one call
+    reset_mass(SX + 40, SX + 90, 10)
+    tpx(adm, SX + 36, f); time.sleep(0.6)
+    t_a = time.time(); r_old, last_old, b_old = act(tk, "body_dig_to", tile=[SX + 46, f], max_s=150)
+    dt_old = time.time() - t_a
+    note(f"input OLD dig_to ({SX + 46},{f}) from ({SX + 36},{f}): {dt_old:.1f} s real, one call, body now ({b_old['x']},{b_old['y']}); result: {last_old[:160]}")
+    # Smart Cursor dig, right, 12 s
+    reset_mass(SX + 40, SX + 90, 10)
+    tpx(adm, SX + 36, f); time.sleep(0.6); st0 = stat(); n0 = bag_count(tk, "Stone Block")
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=12, max_s=40)
+    st1 = stat(); n1 = bag_count(tk, "Stone Block")
+    note(f"input dig_hold right 12 s: {last}")
+    if has["body_dig_hold"]:
+        reset_mass(SX + 40, SX + 90, 10); tpx(adm, SX + 36, f); time.sleep(0.6)
+        note("input smart cursor probe with the cursor on the first stone block: " + json.dumps(adm_try("lab_smart_probe", agent=aid, x=SX + 40, y=f - 1)))
+    note(f"input dig_hold stats: smart cursor picks {st1['smart_picks'] - st0['smart_picks']}, path picks {st1['path_picks'] - st0['path_picks']}, swings {st1['swings'] - st0['swings']}, mined {st1['mined'] - st0['mined']}; Stone Block in bag {n0} -> {n1}")
+    m = _re.search(r"mined (\d+) block", last); mined = int(m.group(1)) if m else 0
+    moved = _re.search(r"moved (\d+) tiles? right", last)
+    check("input: dig_hold right tunnels into stone: blocks mined, the body moved into the gap, and the result says why it stopped", has["body_dig_hold"] and mined >= 8 and moved is not None and int(moved.group(1)) >= 3 and "Stopped: the time was up" in last, last[:300])
+    check("input: the vanilla Smart Cursor lookup named the swing's block (picks counted), swings are real tool uses", st1["smart_picks"] - st0["smart_picks"] > 0 and st1["swings"] - st0["swings"] >= mined // 2 > 0, f"{st1} vs {st0}")
+    check("input: the mined blocks dropped and the body picked them up (Stone Block in the bag rose by about the mined count)", mined > 0 and n1 - n0 >= max(1, mined - 3), f"{n0}->{n1} mined {mined}")
+    # a block limit
+    reset_mass(SX + 40, SX + 90, 10); tpx(adm, SX + 36, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=40, tiles=3, max_s=60)
+    note(f"input dig_hold tiles=3: {last}")
+    check("input: dig_hold stops at its block limit", "limit of 3 blocks" in last and "mined 3 block" in last, last[:250])
+    # lava ahead
+    pocket = box_tiles(SX + 48, SX + 49, f - 2, f, -1)
+    reset_mass(SX + 40, SX + 90, 10, pocket); adm_try("lab_liquid", tiles=[[x, y] for x in (SX + 48, SX + 49) for y in (f - 2, f - 1, f)], kind="lava")
+    tpx(adm, SX + 36, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=60, max_s=90)
+    note(f"input dig_hold toward lava: {last}")
+    check("input: dig_hold stops before lava and says where", "lava is ahead" in last, last[:260])
+    check("input: the body did not walk into the lava pocket", b["x"] < SX + 48, f"body x {b['x']}, pocket {SX + 48}")
+    # protected furniture: an anvil in the tunnel
+    reset_mass(SX + 40, SX + 90, 10, box_tiles(SX + 45, SX + 46, f, f, -1)); placed = adm_try("lab_place", tiles=[[SX + 45, f, 16]]); tpx(adm, SX + 36, f); time.sleep(0.6)
+    note(f"input anvil placed in the tunnel floor row: {placed} tile now {tiles_at([(SX + 45, f), (SX + 46, f)])}")
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=60, max_s=90)
+    note(f"input dig_hold toward an anvil: {last}")
+    check("input: dig_hold will not break furniture or the block it stands on (an Iron Anvil), and says so", ("Anvil" in last or "anvil" in last) and "stands on or against" in last, last[:300])
+    # a block the pickaxe cannot break
+    reset_mass(SX + 40, SX + 90, 10, box_tiles(SX + 44, SX + 44, f - 3, f, 226)); tpx(adm, SX + 36, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=60, max_s=90)
+    note(f"input dig_hold toward Lihzahrd Brick: {last}")
+    check("input: dig_hold stops at a block the pickaxe cannot break and names the pick power", "pick power" in last or "cannot be mined" in last, last[:300])
+    # down
+    reset_mass(SX + 40, SX + 90, 0); tpx(adm, SX + 50, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="down", seconds=8, max_s=40)
+    note(f"input dig_hold down 8 s: {last} body ({b['x']},{b['y']})")
+    check("input: dig_hold down digs a shaft and the body goes down it", b["y"] >= f + 3 and "mined" in last, f"({b['x']},{b['y']}) {last[:200]}")
+    # diagonal stairs down
+    reset_mass(SX + 40, SX + 90, 0); tpx(adm, SX + 50, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="down_right", seconds=10, max_s=50)
+    note(f"input dig_hold down_right 10 s: {last} body ({b['x']},{b['y']})")
+    check("input: dig_hold down_right cuts stairs down and to the right", b["x"] >= SX + 50 + 3 and b["y"] >= f + 2, f"({b['x']},{b['y']}) {last[:200]}")
+    # left: the mirror of right, from the east side of the mass
+    reset_mass(SX + 40, SX + 90, 10); tpx(adm, SX + 94, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="left", seconds=6, max_s=40)
+    note(f"input dig_hold left 6 s: {last}")
+    check("input: dig_hold left tunnels into the mass from the other side", "moved" in last and "tiles left" in last and "mined" in last and b["x"] < SX + 90, f"({b['x']},{b['y']}) {last[:220]}")
+    # up: a ceiling of three rows over a one-row gap above the head
+    reset_mass(SX + 40, SX + 90, 0, box_tiles(SX + 44, SX + 58, f - 8, f - 4, 1)); tpx(adm, SX + 50, f); time.sleep(0.6)
+    r, last, b = act(tk, "body_dig_hold", direction="up", seconds=10, max_s=40)
+    note(f"input dig_hold up 10 s under a 5-row ceiling: {last}")
+    gone = sum(1 for t in tiles_at([(x, y) for x in range(SX + 46, SX + 57) for y in range(f - 8, f - 3)]) if t == -1)
+    check("input: dig_hold up mines the blocks overhead that are in reach and says what is left", "mined" in last and gone >= 3 and "nothing is left to mine overhead" in last, f"{gone} of 55 ceiling blocks gone; {last[:220]}")
+    # the queue step
+    reset_mass(SX + 40, SX + 90, 10); tpx(adm, SX + 36, f); time.sleep(0.6)
+    st0_ = tool(tk, "queue", steps=[{"action": "dig_hold", "direction": "right", "seconds": 4}, {"action": "dig_hold", "direction": "down", "seconds": 4}]); st = qwait(tk, 60)
+    note(f"input queue dig_hold x2: start {json.dumps(st0_.get('result') or st0_.get('error'))[:160]} end {st.get('status')} last {st.get('last_step')}")
+    check("input: dig_hold is a queue step (right then down) and the queue finishes", st.get("status") == "done", json.dumps(st)[:300])
+    bad = tool(tk, "body_dig_hold", direction="sideways", seconds=3)
+    check("input: a bad direction is refused with the valid ones", refused(bad) and "direction must be" in json.dumps(bad), json.dumps(bad)[:260])
+    set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1))
+
+    # ---------------- 3. drop and give
+    tpx(adm, SX + 8, f); time.sleep(0.6)
+    wood0 = bag_count(tk, "Wood")
+    inv = tool(tk, "look", what="inventory")["result"]["bag"]
+    slot = next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].startswith("Wood")), None)
+    note(f"input bag slot of Wood: {slot} ({[l for l in inv if 'Wood' in l][:2]})")
+    if slot is None: check("input: the bag has Wood to drop", False, str(inv)[:300]); return
+    r = tool(tk, "body_drop", bag_slot=slot, count=10)
+    time.sleep(0.3)
+    near = admin("lab_items_near", x=SX + 8, y=f, r=14, type=9)
+    w1 = bag_count(tk, "Wood")
+    note(f"input drop 10 Wood: {json.dumps(r.get('result') or r.get('error'))[:260]}; bag {wood0}->{w1}; items near {near}")
+    check("input: body_drop throws a real world item (stack 10, with a grab delay) and takes it from the bag", not refused(r) and w1 == wood0 - 10 and sum(i["stack"] for i in near) == 10 and all(i["grab_delay"] > 0 for i in near), f"{near} bag {wood0}->{w1}")
+    time.sleep(4.0)
+    near2 = admin("lab_items_near", x=SX + 8, y=f, r=14, type=9); w2 = bag_count(tk, "Wood")
+    check("input: the dropper does not pick its own drop straight back up (4 s later it is still on the ground, bag unchanged)", sum(i["stack"] for i in near2) == 10 and w2 == wood0 - 10, f"{near2} bag {w2}")
+    # the lock is 8 s from the throw: wait it out, then stand on the drop (the item lies 4 or 5 tiles away, at the edge of the body's grab range)
+    time.sleep(5.5)
+    me = body(tk); its = admin("lab_items_near", x=SX + 8, y=f, r=14, type=9)
+    note(f"input drop after the lock: body at ({me['x']},{me['y']}), items {[(i['x'], i['y'], i['stack'], i['grab_delay']) for i in its]}, bag {bag_count(tk, 'Wood')}")
+    if its and bag_count(tk, "Wood") < wood0: act(tk, "body_go_to", tile=[int(its[0]["x"]), f], max_s=30)
+    t_r = time.time(); w3 = bag_count(tk, "Wood")
+    while time.time() - t_r < 6 and w3 < wood0:
+        time.sleep(0.4); w3 = bag_count(tk, "Wood")
+    note(f"input own drop picked back up: bag {w3} (state tick {admin('state')['tick']})")
+    check("input: the body's own pickup still works (it takes the drop back once the lock is over)", w3 == wood0, f"bag {w3} want {wood0}")
+    # give to a squadmate
+    sec = adm_try("lab_second_agent", id="r2", name="Pvt. Friend", x=SX + 44, y=f)
+    if sec is None: check("input: a second real agent for the give checks", False, "lab_second_agent missing in this build"); return
+    tk2 = sec["token"]; time.sleep(1.5)
+    admin("lab_teleport", agent="r2", x=SX + 44, y=f); time.sleep(0.8)
+    wood_a = bag_count(tk, "Wood"); wood_b = bag_count(tk2, "Wood")
+    r = tool(tk, "body_give", bag_slot=slot, to="r2", count=15)
+    seen_item = 0; t0 = time.time(); last = ""
+    while time.time() - t0 < 60:
+        its = admin("lab_items_near", x=SX + 44, y=f, r=60, type=9); seen_item = max(seen_item, sum(i["stack"] for i in its))
+        b = body(tk)
+        if not b.get("busy"): last = b.get("last_result", ""); break
+        time.sleep(0.1)
+    time.sleep(0.5)
+    wa, wb = bag_count(tk, "Wood"), bag_count(tk2, "Wood"); a1x = body(tk)["x"]
+    note(f"input give 15 Wood to r2 from {SX + 8} (friend at {SX + 44}): {json.dumps(r.get('result') or r.get('error'))[:120]}; result: {last}; bag a {wood_a}->{wa}, friend {wood_b}->{wb}; most Wood on the ground at once {seen_item}; giver now at x {a1x}")
+    check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
+    check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
+    nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)
+    check("input: body_give to someone who does not exist is refused with a reason", refused(nobody) and "no squadmate" in json.dumps(nobody), json.dumps(nobody)[:260])
+    tool(tk, "queue", steps=[{"action": "give", "bag_slot": slot, "to": "r2", "count": 5}, {"action": "drop", "bag_slot": slot, "count": 1}]); st = qwait(tk, 60)
+    check("input: give and drop are queue steps", st.get("status") == "done", json.dumps(st)[:300])
+    if has["body_dig_hold"]: note(f"input stats at the end: {admin('lab_input_stats')}")
 
 
 def main():
@@ -935,6 +1168,20 @@ def main():
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
     if A.only_coop:
         coop(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_agentfix:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_agentfix(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_input:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_input(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("input checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
     setup = admin("lab_setup", agents=10, real_last=True)

@@ -101,6 +101,42 @@ namespace Levy.Common.Agents.Link
 			};
 			AgentAdmin.Extra["lab_release_npc"] = j => { var m = Main.npc[(int)j["who"]]; m.active = false; m.netUpdate = true; return true; };
 			AgentAdmin.Extra["lab_unattended"] = j => { AgentMode.PauseUnattended = (bool?)j["on"] ?? true; AgentMode.UnattendedSec = (int?)j["sec"] ?? 20; AgentWorldDriver.LabAge((int?)j["age_ms"] ?? 0); return new JObject { ["on"] = AgentMode.PauseUnattended, ["sec"] = AgentMode.UnattendedSec }; };
+			// ---- the agentinput scenes (dig hold, held jump, drop and give)
+			AgentAdmin.Extra["lab_liquid"] = j =>
+			{
+				int n = 0; string kind = ((string)j["kind"] ?? "lava").ToLowerInvariant();
+				foreach (var p in (JArray)j["tiles"]) { int x = (int)p[0], y = (int)p[1]; Tile t = Main.tile[x, y]; t.LiquidType = kind == "water" ? LiquidID.Water : kind == "honey" ? LiquidID.Honey : LiquidID.Lava; t.LiquidAmount = 255; n++; }
+				return n;
+			};
+			AgentAdmin.Extra["lab_place"] = j =>
+			{
+				var o = new JArray();
+				foreach (var p in (JArray)j["tiles"]) { int x = (int)p[0], y = (int)p[1], t = (int)p[2]; bool ok = WorldGen.PlaceTile(x, y, t, true, true); o.Add(ok && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == t); }
+				return o;
+			};
+			AgentAdmin.Extra["lab_second_agent"] = j =>
+			{
+				string id = (string)j["id"] ?? "r2"; int x = (int)j["x"], y = (int)j["y"];
+				var rec = AgentAdmin.NewLevy((string)j["name"] ?? "Pvt. Friend", new Vector2(x * 16 + 8, y * 16 + 16), ItemID.CopperShortsword);
+				if (rec == null) throw new InvalidOperationException("levy did not spawn");
+				var a = AgentRegistry.Add(id, rec.Name, rec.Id, null);
+				AgentRunRecorder.WriteTokens();
+				return new JObject { ["token"] = a.Token, ["id"] = a.Id, ["levy_id"] = rec.Id, ["name"] = rec.Name };
+			};
+			AgentAdmin.Extra["lab_items_near"] = j =>
+			{
+				float cx = (float)j["x"] * 16f, cy = (float)j["y"] * 16f, r = (float)((double?)j["r"] ?? 12) * 16f; int type = (int?)j["type"] ?? 0; var o = new JArray();
+				for (int i = 0; i < Main.maxItems; i++) { var it = Main.item[i]; if (!it.active || it.IsAir || (type != 0 && it.type != type) || Vector2.Distance(it.Center, new Vector2(cx, cy)) > r) continue; o.Add(new JObject { ["slot"] = i, ["type"] = it.type, ["name"] = it.Name, ["stack"] = it.stack, ["grab_delay"] = it.noGrabDelay, ["x"] = Math.Round(it.Center.X / 16f, 1), ["y"] = Math.Round(it.Center.Y / 16f, 1), ["vx"] = Math.Round(it.velocity.X, 2) }); }
+				return o;
+			};
+			AgentAdmin.Extra["lab_smart_probe"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var ab = a?.Body as global::Levy.Common.Agents.Body.AgentBody ?? throw new ArgumentException("no real body");
+				int slot = Body.AgentWorld.BestTool(ab.Bag, Body.AgentWorld.ToolKind.Pick); int tx = (int)j["x"], ty = (int)j["y"]; string res = "";
+				var o = Body.AgentFrame.Run(ab, new Vector2(tx * 16 + 8, ty * 16 + 8), new Point(tx, ty), slot, d => { res = global::Levy.Common.Agents.Body.DigHoldAction.Probe(d); });
+				return new JObject { ["ok"] = o.Ok, ["probe"] = res };
+			};
+			AgentAdmin.Extra["lab_input_stats"] = j => new JObject { ["smart_picks"] = global::Levy.Common.Agents.Body.DigHoldAction.SmartPicks, ["path_picks"] = global::Levy.Common.Agents.Body.DigHoldAction.PathPicks, ["swings"] = global::Levy.Common.Agents.Body.DigHoldAction.Swings, ["mined"] = global::Levy.Common.Agents.Body.DigHoldAction.Mined, ["thrown"] = global::Levy.Common.Agents.Body.Throwing.Thrown };
 			AgentAdmin.Extra["lab_tiles"] = j => new JArray(((JArray)j["at"]).Select(p => { var t = Main.tile[(int)p[0], (int)p[1]]; return (JToken)(t.HasTile ? (int)t.TileType : -1); }));
 			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
 			// ---- the agentfix scenes (climb out of a shaft, travel past a slime, craft at a bench, hostile biomes, night, decor under a dig)

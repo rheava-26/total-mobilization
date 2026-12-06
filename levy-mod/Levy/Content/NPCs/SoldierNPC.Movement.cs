@@ -229,7 +229,7 @@ namespace Levy.Content.NPCs
 				if (jumpTiles > 0)
 				{
 					bool fromGround = npc.velocity.Y == 0f;
-					if (TryJump(jumpTiles) && goalJump && fromGround) NoteGoalJump();
+					if (TryJump(AgentJumpHeld ? Math.Max(jumpTiles, Abilities.JumpTiles) : jumpTiles) && goalJump && fromGround) NoteGoalJump(); // (an agent holding the jump key rises the full player jump, not just the wall's height)
 				}
 				else if (grounded && horizontal && !_blocked && !air) TryRunningHop(dx, dir);
 				StepUp();

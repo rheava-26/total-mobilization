@@ -1,0 +1,47 @@
+# Playing alongside agent levies on your own PC (co-op)
+
+This is a handoff for a Claude Code session running ON THE PLAYER'S PC (Windows), in a clone of
+`rheava-26/total-mobilization`, branch `worktree-levy-stardust`. The cloud session that built agent mode cannot
+reach the PC, so the PC's own session does the setup. Read `README.md` in this folder first.
+
+Status: agent mode has only ever run on a dedicated server with NO human client connected. Co-op with a human
+in the world is untested. Treat the first session as a test: watch the server log, and stop at the first error.
+
+## What the player wants
+- Join the agents' world from her own Terraria (tModLoader, her own mod list: Calamity, Magic Storage and her
+  quality-of-life mods), watch them, and give advice in chat.
+- Pvt. Ada (Opus) first. The four Haiku squadmates (Montiago, Calypso, Jeremy, Sydney) can join later.
+- No freeze-frames while she plays (she cannot pause a multiplayer world either).
+
+## Pieces
+1. **Mod**: Levy 3.1.22 or later in her Mods folder, enabled with her usual mods.
+2. **World**: `AdaWorld.zip` (sent in chat): `AdaCmp.wld` and `AdaCmp.twld` go in
+   `Documents/My Games/Terraria/tModLoader/Worlds/`. `notes/a1.txt` .. `a5.txt` are the agents' own notes.
+   It is a medium world (6400 x 1800). Ada is levy id 1; the squad are levy ids 2-5.
+3. **Agent mode on**: agent mode runs only in a dedicated-server process (`Main.dedServ`). tModLoader's
+   Host & Play starts one, so: Mod Configuration → Levy → `AgentMode` on (server config), or the run file
+   `<tModLoader save dir>/Levy/AgentMode.json`:
+   ```json
+   {"enabled": true, "port": 9330, "pauseOn": "none", "pauseUnattended": "0", "selfStep": "1", "record": "1"}
+   ```
+   `pauseOn: "none"` keeps the world running for the player. `record` keeps a replay. The run folder is `<save dir>/Levy/AgentRuns/run-<time>/`; the server writes
+   the admin token and agent tokens into its `tokens.json` (see README: `/admin/*`). Check the value types against
+   `Levy/Common/Agents/Link/AgentMode.cs` before relying on them.
+4. **Bind Ada** once the world is hosted (from the PC, admin token from `tokens.json`):
+   `POST http://127.0.0.1:9330/admin/add_agent {"id":"a1","name":"Pvt. Ada","levy_id":1}` → `"rejoined": true`.
+   Then copy `notes/a1.txt` into the run folder's `notes/a1.txt`.
+5. **Run Ada**: `run_agent.sh <run folder>/tokens.json a1` with `SUPERVISE=1 HEADLESS=1 WIKI=1
+   MODEL=claude-opus-5-5 WALL_S=<seconds>` (EFFORT optional). Needs bash (Git Bash or WSL), `python3` on PATH
+   (the MCP bridge `levy_agent_mcp.py`), and the `claude` CLI signed in to the player's own plan.
+   `TEAM="a1 Pvt. Ada; Eve (the commander, a human player)"` tells her who is there.
+6. **Talking**: the player types in normal chat. Ada reads chat as `chat` events; `@a1` addresses her.
+
+## First chat for Ada (the player's own words, to send when she starts)
+"Avoid NEVER rules. Exploration is a major part of this game, so explore, just be aware. Digging into a hole and
+doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it's better than iron armor."
+
+## Known limits today
+- Agents cannot drop or hand items to each other or to the player yet.
+- Agents have no Smart Cursor "hold the pickaxe and walk" digging yet; they mine tile by tile or with dig_to.
+- Wormhole Potions work (Ada used one to reach a squadmate).
+- Agents see a server-side light estimate (torches about 20 tiles, sky light above ground), not the client's lighting.

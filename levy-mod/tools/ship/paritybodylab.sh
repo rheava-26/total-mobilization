@@ -9,9 +9,9 @@ CFG=${1:-vanilla}
 L=${PARITYLAB_DIR:-/home/user/lab/paritybody}/$CFG; PORT=${PARITYLAB_PORT:-9266}
 mkdir -p "$L/run/save/Mods"
 case "$CFG" in
-  cal) INST=$TML10; FROM=${PARITYLAB_FROM10:-$SAVE10/Mods}; MODS=CalamityModMusic,CalamityMod,Levy; LAB_ENV="LEVY_PARITYBODY_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PORT=$((PORT+1))";;
+  cal) INST=$TML10; FROM=${PARITYLAB_FROM10:-$SAVE10/Mods}; MODS=CalamityModMusic,CalamityMod,Levy; LAB_ENV="LEVY_PARITYBODY_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PAUSE_ON=none LEVY_AGENT_PORT=$((PORT+1))";;
   perfoff) INST=$TML08; FROM=$SAVE08/Mods; MODS=Levy; LAB_ENV="LEVY_PARITYBODY_LAB=perfoff LEVY_AGENT_PORT=$((PORT+1))";;
-  *) INST=$TML08; FROM=$SAVE08/Mods; MODS=Levy; LAB_ENV="LEVY_PARITYBODY_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PORT=$((PORT+1))";;
+  *) INST=$TML08; FROM=$SAVE08/Mods; MODS=Levy; LAB_ENV="LEVY_PARITYBODY_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PAUSE_ON=none LEVY_AGENT_PORT=$((PORT+1))";;
 esac
 ensure_install "$INST" "$L/tml" || exit 1
 [ -f "$LAB/world/ShipWorld.wld" ] || { echo "no ShipWorld at $LAB/world"; exit 1; }

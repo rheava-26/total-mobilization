@@ -107,8 +107,9 @@ namespace Levy.Common.Agents.Scripts
 			if (body == null) { Finish("stuck", "this agent has no body (agent mode body not attached)"); return; }
 			var rec = A.Record;
 			if (rec != null && rec.Dead) { Died(); return; }
-			// fights belong to Levy's AI
-			if (InFight())
+			TravelStance(rec);
+			// fights belong to Levy's AI (a travelling script walks on past them while the body is healthy: see Travelling)
+			if (InFight() && !TravelPasses())
 			{
 				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
@@ -163,9 +164,28 @@ namespace Levy.Common.Agents.Scripts
 			return false;
 		}
 
+		/// <summary>A script that walks somewhere (go_to, return_home): while it runs the body holds its fire and the script is not suspended by a hostile in range, so a slime beside the road does not turn a trip into a fight. Below <see cref="TravelMinHpPct"/> % HP the body fights again and the script waits, as every script does.</summary>
+		public virtual bool Travelling => false;
+		public const int TravelMinHpPct = 50;
+		private bool _heldFire, _prevHoldFire;
+		private bool TravelHealthy() { var n = A.Npc; return n == null || n.life * 100 >= TravelMinHpPct * n.lifeMax; }
+		private bool TravelPasses() => Travelling && TravelHealthy();
+		private void TravelStance(global::Levy.Common.Soldiers.SoldierRecord rec)
+		{
+			if (rec == null) return;
+			bool want = Travelling && TravelHealthy();
+			if (want && !_heldFire) { _heldFire = true; _prevHoldFire = rec.HoldFire; rec.HoldFire = true; }
+			else if (!want && _heldFire) { _heldFire = false; rec.HoldFire = _prevHoldFire; }
+		}
+		private void RestoreStance() { if (_heldFire) { _heldFire = false; var rec = A.Record; if (rec != null) rec.HoldFire = _prevHoldFire; } }
+		/// <summary>Issues a body action for a helper that runs on this script's behalf (see <see cref="Climber"/>).</summary>
+		internal bool DoAction(string what, Func<AgentActionResult> act) => Do(what, act);
+		internal void NoteProgress() => Progressed();
+
 		public void Finish(string status, string why)
 		{
 			if (Finished) return;
+			RestoreStance();
 			Finished = true; Status = status; FinalReason = why ?? "";
 			var d = Describe(); d["reason"] = why; A.LastScript = (JObject)d.DeepClone();
 			AgentRegistry.Emit(A, status == "done" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
@@ -174,7 +194,7 @@ namespace Levy.Common.Agents.Scripts
 
 	public static class ScriptEngine
 	{
-		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue" };
+		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out" };
 
 		public static void Tick(Agent a)
 		{
@@ -201,6 +221,7 @@ namespace Levy.Common.Agents.Scripts
 				"farm" => new FarmScript(),
 				"stance" => new StanceScript(),
 				"queue" => new QueueScript(),
+				"climb_out" => new ClimbOutScript(),
 				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
@@ -229,10 +250,12 @@ namespace Levy.Common.Agents.Scripts
 		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B };
 		private static readonly Dictionary<string, Dictionary<string, string>> PerScript = new()
 		{
-			["explore"] = new() { ["direction"] = S, ["mode"] = S, ["mine"] = Any },
+			["explore"] = new() { ["direction"] = S, ["mode"] = S, ["mine"] = Any, ["stop_at_night"] = B, ["avoid_hostile_biomes"] = B },
 			["mine_until"] = new() { ["item"] = S, ["count"] = I },
 			["gather"] = new() { ["what"] = S, ["count"] = I, ["direction"] = S, ["any_herb"] = B },
-			["go_to"] = new() { ["place"] = Any, ["to"] = Any },
+			["go_to"] = new() { ["place"] = Any, ["to"] = Any, ["travel"] = B },
+			["return_home"] = new() { ["travel"] = B },
+			["climb_out"] = new() { ["y"] = I },
 			["guard"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
 			["farm"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
 			["queue"] = new() { ["steps"] = L },

@@ -27,6 +27,7 @@ namespace Levy.Common.Agents.Scripts
 		private int _placed, _skipped, _i; private string _template; private Point _origin; private string _missing;
 		// a room: the frame spots (solid ground there counts as built), the tiles to dig out first, the door and where the body leaves by
 		private readonly HashSet<Point> _frame = new(); private readonly List<Point> _clear = new(); private int _ci, _cleared, _clearFail;
+		private string _warning;
 		private bool _isRoom, _exited; private Point _doorTile; private int _doorItem, _ds, _x0, _x1, _yF, _yC; private string _exitNote = "";
 
 		public override void Begin()
@@ -64,6 +65,19 @@ namespace Levy.Common.Agents.Scripts
 				if (have < n) lack.Add($"{n - have} more {Lang.GetItemNameValue(it)}");
 			}
 			if (lack.Count > 0) _missing = "needs " + string.Join(", ", lack);
+			if (_warning != null) Note = _warning;
+		}
+
+		public override JObject Describe() { var d = base.Describe(); if (_warning != null) d["warning"] = _warning; return d; }
+
+		/// <summary>After a valid house: who could move in and how (the assign step is a body action, nothing happens by itself).</summary>
+		private string AssignHint()
+		{
+			var homeless = new List<string>();
+			for (int i = 0; i < Main.maxNPCs; i++) { var n = Main.npc[i]; if (n.active && n.townNPC && n.homeless && n.type != NPCID.OldMan) homeless.Add($"{n.GivenOrTypeName} (npc_index {i})"); }
+			var at = new Point(_origin.X + 3, _origin.Y - 2);
+			return homeless.Count > 0 ? $"; NEXT: move someone in with body_assign_room npc_index=<one of: {string.Join(", ", homeless.Take(6))}> tile=[{at.X},{at.Y}]"
+				: $"; NEXT: when a townsperson is in the world without a home (status lists them), body_assign_room npc_index=<its index> tile=[{at.X},{at.Y}] moves it in";
 		}
 
 		private static bool Built(Point p, int it, bool wall)
@@ -85,6 +99,7 @@ namespace Levy.Common.Agents.Scripts
 			int w = (int?)Args["w"] ?? 16, h = (int?)Args["h"] ?? 4; // 16 x 4 inside: 64 tiles; 3 is the door's height, 4 is the highest ceiling a standing body reaches from the floor
 			if (h < 3 || h > 4) throw new ArgumentException($"build_room: h must be 3 or 4 (got {h}): the door is 3 tall and a body standing on the floor reaches 4 tiles up to the ceiling; for a taller room build the walls with build/tiles in stages (body_build_up climbs)");
 			if (w < 4) throw new ArgumentException($"build_room: w must be at least 4 (got {w})");
+			if (w * h < 60) _warning = $"WARNING: a {w} x {h} room has {w * h} open tiles inside and a town NPC needs at least 60 (the housing check refuses it: RoomIsTooSmall). Make it w x h >= 60, for example w=15 h=4 (60) or the default 16 x 4 (64); it will be built as asked";
 			int block = Arg("block", "Wood"), wall = Arg("wall", "Wood Wall"), door = Arg("door", "Wooden Door");
 			int chair = Arg("chair", "Wooden Chair"), table = Arg("table", "Work Bench"), torch = Arg("torch", "Torch");
 			int x0 = _origin.X, yF = _origin.Y, x1 = x0 + w + 1, yC = yF - h - 1; // outer frame: floor row yF, ceiling row yC, side columns x0 and x1
@@ -206,7 +221,7 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (_isRoom && !_exited) { _exited = true; Enqueue("step out of the room", LeaveRoom); return null; } // a room built without a door item still ends with the body outside
 			string house = "";
-			if (_template == "room" || _template == "house") house = "; housing: " + HousingQuery(_origin.X + 3, _origin.Y - 2);
+			if (_template == "room" || _template == "house") { house = "; housing: " + HousingQuery(_origin.X + 3, _origin.Y - 2); if (HousingValid(_origin.X + 3, _origin.Y - 2)) house += AssignHint(); else if (_warning != null) house += "; " + _warning; }
 			string where = "";
 			if (_isRoom) { var bp = A.Position; where = bp.HasValue ? $"; body at ({(int)(bp.Value.X / 16f)},{(int)(bp.Value.Y / 16f)}), {(InsideRoom(bp.Value) ? "INSIDE the room" : "outside the room")}, door on the {(_ds < 0 ? "left" : "right")} at ({_doorTile.X},{_doorTile.Y})" + (_exitNote.StartsWith("could") ? " (" + _exitNote + ")" : "") : ""; if (_clear.Count > 0) where += $"; dug out {_cleared} of {_clear.Count} ground tiles" + (_clearFail > 0 ? $" ({_clearFail} refused: a pickaxe in the bag lets the body dig)" : ""); }
 			var left = _spotsAll().Where(t => !Done(t)).ToList();

@@ -13,7 +13,7 @@ copy_fresh "$TMOD" "$L/run/save/Mods/Levy.tmod"
 rm -f "$L/run/ShipWorld.twld" "$L/run/ShipWorld.wld.bak" "$L/run/ShipWorld.twld.bak" "$L/run/ShipWorld.wld.bak2"
 copy_fresh "$LAB/world/ShipWorld.wld" "$L/run/ShipWorld.wld"
 "$SHIP_DIR/tmlboot.sh" -i "$L/tml" -s "$L/run/save" -m "Levy" -w "$L/run/ShipWorld.wld" -p "${PALAB_PORT:-9270}" \
-  -e "LEVY_PARITYACT_LAB=1 LEVY_AGENTMODE=1 ${EXTRA_ENV:-}" -x '\[ParityAct\] self-check pass=' -q 3 -t "${PALAB_TIMEOUT:-600}"
+  -e "LEVY_PARITYACT_LAB=1 LEVY_AGENTMODE=1 LEVY_AGENT_PAUSE_ON=none ${EXTRA_ENV:-}" -x '\[ParityAct\] self-check pass=' -q 3 -t "${PALAB_TIMEOUT:-600}"
 LOG="$L/tml/tModLoader-Logs/server.log"
 grep -F "[ParityAct]" "$LOG" | sed -E 's/^\[[^]]*\] \[[^]]*\] //' | cut -c1-700
 echo "exceptions: $(grep -c -E -i "$EXC_RE" "$LOG")"

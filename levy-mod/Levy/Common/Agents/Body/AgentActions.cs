@@ -420,6 +420,7 @@ namespace Levy.Common.Agents.Body
 				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, _t.X, _t.Y, 5);
 				string extra = "";
 				if (!_isWall && (it.createTile == TileID.Beds || TileID.Sets.CanBeSleptIn[Math.Max(0, it.createTile)])) extra = SetSpawnAction.TrySet(b, _t, out _);
+				if (!_isWall && it.createTile >= 0 && Main.tileFrameImportant[it.createTile]) b.Inv.NotePlaced(_t.X, _t.Y, it.createTile);
 				return Ok($"placed {_name} at {P(_t)}" + extra);
 			}
 			Progress = $"using {_name} ({_uses} tries)";

@@ -39,7 +39,8 @@ namespace Levy.Common.Testing
 				string far = RecipeBook.Query(ab, "makes", "Wood Wall", null, 5);
 				var cf = RecipeBook.CraftItem(ab, "Wood Wall", 1);
 				Note($"away from the bench: {far.Replace("\n", " || ")} | craft {R(cf)}");
-				Check("away from the bench the recipe shows the station NOT in reach and the craft is refused naming the Work Bench", far.Contains("Work Bench (NOT in reach)") && !cf.Ok && cf.Reason.Contains("Work Bench"));
+				Check("away from the bench the recipe shows the station NOT in reach and the craft walks to the placed bench (or is refused naming the Work Bench)", far.Contains("Work Bench (NOT in reach)") && ((cf.Ok && cf.Reason.Contains("walking to the Work Bench")) || (!cf.Ok && cf.Reason.Contains("Work Bench"))));
+				if (cf.Ok) { var fin = Wait(a, cf, 60 * 30); Note("the walk to the bench and the craft ended: " + R(fin)); }
 			}
 
 			// ---- a dig leaves furniture standing ----

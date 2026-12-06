@@ -9,7 +9,11 @@
 #   SUPERVISE=1  when the session exits before the wall limit, relaunch it with "You are continuing as <name>; your body and notes persist: start with status and your notes".
 #                Every launch and relaunch is logged to $HOME_DIR/supervisor.log (and stderr).
 #     WALL_S=3600       total wall seconds for the run, all sessions together (also ends a single unsupervised session when set)
-#     MAX_RELAUNCH=5    relaunch cap;   RELAUNCH_WAIT=5  seconds between an exit and the relaunch
+#     The supervisor keeps relaunching while wall time remains. An exit under MIN_SESSION_S (60) seconds is a "short" exit: it does not count toward
+#     MAX_RELAUNCH (100; counts exits that lasted longer) and the wait before the next launch backs off (RELAUNCH_WAIT=5 s, doubling per consecutive short exit, at most 60 s).
+#     A crash loop (CRASH_CAP=8 exits in a row under 10 s with a non-zero exit code) stops the run: something is broken, not the model finishing.
+#   HEADLESS=1 also writes, per session, $HOME_DIR/session-N.stream.jsonl (the CLI's stream-json) and session-N.result.json: the model id the session really ran
+#   (from the stream's init event), cost, token counts (the result event; for a session cut by the wall, the token sums of its messages), wall seconds, exit code.
 #   The default prompt (no prompt given) adds one sentence about WebFetch/WebSearch on terraria.wiki.gg and calamitymod.wiki.gg when WIKI=1.
 #   Server side: LEVY_AGENT_PAUSE_UNATTENDED=1 stops the world from self-stepping while no agent call is running or has run in the last
 #   LEVY_AGENT_UNATTENDED_SEC (20) seconds, so a dead or relaunching session does not play on.
@@ -35,35 +39,85 @@ export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
 ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. Keep notes with the notes tool.}"
+if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
 if [ $# -eq 0 ] && [ "${WIKI:-0}" = 1 ]; then PROMPT="$PROMPT You can use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg to look things up."; fi
 cd "$HOME_DIR"
-run_once() { # run_once PROMPT [SECONDS_LIMIT]
-  local p="$1" lim="${2:-}" cmd=(claude "${ARGS[@]}")
-  if [ "${HEADLESS:-0}" = 1 ]; then cmd+=(-p "$p"); else cmd+=("$p"); fi
+SESSION_NO=0
+run_once() { # run_once PROMPT [SECONDS_LIMIT]; headless sessions write session-N.stream.jsonl and session-N.result.json
+  local p="$1" lim="${2:-}" cmd=(claude "${ARGS[@]}") rc t0 sf
+  SESSION_NO=$((SESSION_NO + 1)); t0=$(date +%s); sf="$HOME_DIR/session-$SESSION_NO.stream.jsonl"
+  if [ "${HEADLESS:-0}" = 1 ]; then cmd+=(-p "$p" --output-format stream-json --verbose); else cmd+=("$p"); fi
   # headless: timeout takes the whole process group down at the limit; interactive needs --foreground to keep the terminal
-  if [ -n "$lim" ]; then if [ "${HEADLESS:-0}" = 1 ]; then timeout -k 20 "$lim" "${cmd[@]}"; else timeout --foreground -k 20 "$lim" "${cmd[@]}"; fi; else "${cmd[@]}"; fi
+  if [ "${HEADLESS:-0}" = 1 ]; then
+    if [ -n "$lim" ]; then timeout -k 20 "$lim" "${cmd[@]}" | tee "$sf"; else "${cmd[@]}" | tee "$sf"; fi
+    rc=${PIPESTATUS[0]}
+    write_result "$SESSION_NO" "$sf" "$rc" "$t0" || true
+    return "$rc"
+  fi
+  if [ -n "$lim" ]; then timeout --foreground -k 20 "$lim" "${cmd[@]}"; else "${cmd[@]}"; fi
+}
+# writes session-N.result.json from the stream: model id, cost and tokens (result event), token sums of the messages when the session was cut before its result
+write_result() { # write_result N STREAM RC T0
+  python3 -I - "$1" "$2" "$3" "$4" "${MODEL:-}" "$HOME_DIR/session-$1.result.json" <<'EOF'
+import json, sys, time
+n, stream, rc, t0, req, out = sys.argv[1:7]
+init_model, models, res, sums, seen = None, {}, None, {"input_tokens": 0, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}, set()
+for line in open(stream, errors="replace"):
+    try: e = json.loads(line)
+    except Exception: continue
+    if e.get("type") == "system" and e.get("subtype") == "init": init_model = e.get("model")
+    if e.get("type") == "assistant":
+        m = e.get("message") or {}
+        if m.get("model"): models[m["model"]] = models.get(m["model"], 0) + 1
+        mid = m.get("id")
+        if mid and mid not in seen:
+            seen.add(mid)
+            for k in sums: sums[k] += int((m.get("usage") or {}).get(k) or 0)
+    if e.get("type") == "result": res = e
+d = {"session": int(n), "model_requested": req or None, "model_init": init_model, "models_seen": models, "exit_code": int(rc), "wall_s": int(time.time()) - int(t0), "ended_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+if res is not None:
+    d["result"] = {k: res.get(k) for k in ("subtype", "is_error", "duration_ms", "num_turns", "total_cost_usd", "usage", "modelUsage", "session_id", "result")}
+else:
+    d["result"] = None; d["note"] = "no result event: the session was cut (wall limit or crash); token sums are those of its messages"; d["message_token_sums"] = sums
+json.dump(d, open(out, "w"), indent=1)
+print(json.dumps({"model": init_model or (list(models) or [None])[0], "cost": (res or {}).get("total_cost_usd"), "tokens": (res or {}).get("usage") or sums}))
+EOF
 }
 if [ "${SUPERVISE:-0}" != 1 ]; then
   # one session; WALL_S (optional) ends it after that many seconds
   if [ -n "${WALL_S:-}" ]; then run_once "$PROMPT" "$WALL_S"; exit $?; fi
-  if [ "${HEADLESS:-0}" = 1 ]; then exec claude "${ARGS[@]}" -p "$PROMPT"; else exec claude "${ARGS[@]}" "$PROMPT"; fi
+  if [ "${HEADLESS:-0}" = 1 ]; then run_once "$PROMPT"; exit $?; else exec claude "${ARGS[@]}" "$PROMPT"; fi
 fi
-# SUPERVISE=1: when the session exits before the wall limit (it crashed, ran out of turns or context, or gave up), a new one starts and picks up from the body and its notes.
-WALL_S=${WALL_S:-3600}; MAX_RELAUNCH=${MAX_RELAUNCH:-5}; RELAUNCH_WAIT=${RELAUNCH_WAIT:-5}
-SLOG="$HOME_DIR/supervisor.log"; T0=$(date +%s); N=0
+# SUPERVISE=1: the session exits whenever the model ends its turn (a model that reports after every step does so dozens of times); a new one starts at once and picks up from the body and its notes,
+# until the wall clock runs out. Short exits (under MIN_SESSION_S) are not counted toward MAX_RELAUNCH and back off; only a crash loop stops the run early.
+WALL_S=${WALL_S:-3600}; MAX_RELAUNCH=${MAX_RELAUNCH:-100}; RELAUNCH_WAIT=${RELAUNCH_WAIT:-5}; MIN_SESSION_S=${MIN_SESSION_S:-60}; CRASH_CAP=${CRASH_CAP:-8}
+SLOG="$HOME_DIR/supervisor.log"; T0=$(date +%s); N=0; SHORT=0; CRASH=0
 slog() { echo "[supervisor $(date +%H:%M:%S) +$(( $(date +%s) - T0 ))s] $*" | tee -a "$SLOG" >&2; }
-CONT="You are continuing as $NAME; your body and notes persist: start with status and your notes"
+cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run keeps going until the wall clock ends (about $(( $1 / 60 )) minutes left), whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing, and write what you learn in notes."; }
 CUR="$PROMPT"
 while :; do
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
   if [ "$LEFT" -le 5 ]; then slog "wall limit ${WALL_S}s reached: stopping"; break; fi
-  slog "session $((N + 1)) starts (${LEFT}s of wall time left)"
+  slog "session $((SESSION_NO + 1)) starts (${LEFT}s of wall time left, model ${MODEL:-default})"
+  S0=$(date +%s)
   set +e; run_once "$CUR" "$LEFT"; RC=$?; set -e
+  DUR=$(( $(date +%s) - S0 ))
+  if [ -f "$HOME_DIR/session-$SESSION_NO.result.json" ]; then slog "session $SESSION_NO result: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); r=d.get("result") or {}; print("model", d.get("model_init") or list(d.get("models_seen") or {}), "cost", r.get("total_cost_usd"), "turns", r.get("num_turns"), "wall_s", d.get("wall_s"))' "$HOME_DIR/session-$SESSION_NO.result.json" 2>/dev/null)"; fi
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
-  if [ "$RC" = 124 ] || [ "$RC" = 137 ] || [ "$LEFT" -le 5 ]; then slog "session $((N + 1)) ended at the wall limit (rc=$RC)"; break; fi
-  slog "session $((N + 1)) exited early (rc=$RC) with ${LEFT}s left"
-  if [ "$N" -ge "$MAX_RELAUNCH" ]; then slog "relaunch cap ($MAX_RELAUNCH) reached: stopping"; break; fi
-  N=$((N + 1)); slog "relaunch $N of $MAX_RELAUNCH in ${RELAUNCH_WAIT}s with the continuation prompt"
-  sleep "$RELAUNCH_WAIT"; CUR="$CONT"
+  if [ "$RC" = 124 ] || [ "$RC" = 137 ] || [ "$LEFT" -le 5 ]; then slog "session $SESSION_NO ended at the wall limit (rc=$RC)"; break; fi
+  slog "session $SESSION_NO exited early (rc=$RC, ${DUR}s) with ${LEFT}s left"
+  if [ "$DUR" -lt 10 ] && [ "$RC" != 0 ]; then CRASH=$((CRASH + 1)); else CRASH=0; fi
+  if [ "$CRASH" -ge "$CRASH_CAP" ]; then slog "crash loop: $CRASH exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)"; break; fi
+  WAIT=$RELAUNCH_WAIT
+  if [ "$DUR" -lt "$MIN_SESSION_S" ]; then
+    SHORT=$((SHORT + 1)); WAIT=$(( RELAUNCH_WAIT * (1 << (SHORT > 4 ? 4 : SHORT - 1)) )); [ "$WAIT" -gt 60 ] && WAIT=60
+    slog "short exit #$SHORT (under ${MIN_SESSION_S}s): not counted toward MAX_RELAUNCH"
+  else
+    SHORT=0; N=$((N + 1))
+    if [ "$N" -ge "$MAX_RELAUNCH" ]; then slog "relaunch cap ($MAX_RELAUNCH long sessions) reached: stopping"; break; fi
+  fi
+  if [ "$WAIT" -ge "$LEFT" ]; then slog "the wall clock ends before the next launch: stopping"; break; fi
+  slog "relaunch in ${WAIT}s with the continuation prompt (long relaunches $N of $MAX_RELAUNCH)"
+  sleep "$WAIT"; CUR="$(cont_prompt "$LEFT")"
 done
-slog "done: $((N + 1)) session(s), $(( $(date +%s) - T0 ))s wall (log $SLOG)"
+slog "done: $SESSION_NO session(s), $(( $(date +%s) - T0 ))s wall (log $SLOG; per-session files in $HOME_DIR)"

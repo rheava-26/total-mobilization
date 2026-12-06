@@ -138,6 +138,8 @@ def e2e():
     hq = tool(tk, "housing_query", x=bx + 3, y=by - 2)
     hb = tool(tk, "body_housing_query", tile=[bx + 3, by - 2]); sh = wait_idle(tk, 10)
     note(f"e2e housing: tool {hq.get('result')}; body action {hb.get('result')} then last {sh.get('last_result')}")
+    check("agentfix: a valid house result points to body_assign_room with a tile in the house", ev is not None and "body_assign_room" in ev["text"], f"{ev and ev['text'][-300:]}")
+    check("agentfix: housing_query on a valid house names the next step (body_assign_room)", "body_assign_room" in str(hq.get("result", {}).get("next", "")), str(hq.get("result"))[:300])
     check("e2e: build makes a room and the housing query (tool and body action) says it is valid housing", ev is not None and ev["kind"] == "script_done" and hq.get("ok") and hq["result"].get("valid") is True, f"{ev and ev['text'][:200]} | {hq}")
 
     try:
@@ -167,6 +169,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("queue checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_agentfix(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -275,7 +282,9 @@ def e2e_tooling(tk, adm):
     go(tk, x0 - 10, y0 - 1, 120)
     far = tool(tk, "recipes", item="Wood Wall").get("result", {}).get("recipes", "")
     cf = tool(tk, "body_craft", item="Wood Wall")
-    check("tooling: away from the bench the recipe shows the station NOT in reach and the craft is refused naming it", "Work Bench (NOT in reach)" in far and cf["result"].get("ok") is False and "Work Bench" in cf["result"]["reason"], f"{far[:200]} | {cf['result']}")
+    cfr = cf["result"]
+    check("tooling: away from the bench the recipe shows the station NOT in reach and the craft walks to the placed bench (or names the one to place)", "Work Bench (NOT in reach)" in far and ((cfr.get("ok") is True and "walking to the Work Bench" in cfr.get("reason", "")) or (cfr.get("ok") is False and "Work Bench" in cfr.get("reason", ""))), f"{far[:200]} | {cfr}")
+    tool(tk, "cancel_action"); time.sleep(0.5)
     # ---- argument types
     r1 = tool(tk, "run_script", name="build_room", args={"x": x0 + 60, "y": y0 - 1, "wall": True, "door": True, "chair": False})
     tool(tk, "cancel_script")
@@ -461,6 +470,224 @@ def e2e_queue(tk, adm):
     check("queue: body_jump with a hold and a direction jumps, moves and lands (a real jump through the body's own arc)", jr["result"].get("ok") and abs(b["y"] - y_before) <= 1 and "landed" in str(b.get("last_result")), f"{jr} {b.get('last_result')}")
     bad2 = tool(tk, "body_hold", direction="up", ticks=5)
     check("queue: a bad direction is refused saying what is allowed", "left or right" in json.dumps(bad2), str(bad2))
+
+
+# ====================================================================================================== the agentfix checks
+WOOD, WOODPLAT, COPPERPICK, WORKBENCH_ITEM, WORKBENCH_TILE, CRIMSONGRASS, SUNFLOWER, STONE = 9, 94, 3509, 36, 18, 199, 27, 1
+
+
+def tp(adm, x, y):
+    admin("lab_teleport", agent=adm["id"], x=x, y=y); time.sleep(0.5)
+
+
+def setitem(adm, item, n):
+    admin("lab_set_item", agent=adm["id"], item=item, count=n)
+
+
+def poll_script(tk, max_s, kinds=("script_done", "script_stuck", "script_cancelled", "script_died"), sample=None):
+    """Waits for a script's end event; returns (event, samples of (tick, x, y, script status))."""
+    t0 = time.time(); samples = []
+    while time.time() - t0 < max_s:
+        evs = events(tk, 1.0, list(kinds))
+        st = tool(tk, "status")["result"]
+        b = st["body"]; sc = (st.get("script") or {}).get("status", "")
+        samples.append((st["tick"], b.get("x"), b.get("y"), sc))
+        for e in evs:
+            if e["kind"] in kinds: return e, samples
+    return None, samples
+
+
+def settle(tk, max_s=20):
+    """Stops whatever the body is doing (script and action), drains the pending events, and waits for the body to be idle."""
+    tool(tk, "cancel_script"); tool(tk, "cancel_action")
+    for _ in range(5):
+        if not events(tk, 0.2): break
+    return wait_idle(tk, max_s)
+
+
+def e2e_agentfix(tk, adm):
+    """The agentfix checks on the real body: climbing out of a shaft (return_home, go_to, climb_out), travel past enemies, crafting at a placed station, build_room warnings, explore stops, pause defaults, dig_to decor and own stations."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; bx, by = adm["build"]
+    admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    clock0 = admin("lab_set_time")   # the lab's own clock, put back at the end: daylight changes what the older checks can see
+    # ---------------------------------------------------------------- 1. climb out of a 30-deep shaft
+    sc = admin("lab_fix_scene", kind="shaft"); sx, fy = sc["shaft_x"][0], sc["floor_feet_y"]
+    note(f"agentfix shaft scene: {sc}")
+    home_x = sc["home_x"]
+    admin("lab_set_spawn", x=home_x, y=y0)
+    setitem(adm, WOODPLAT, 0); setitem(adm, WOOD, 40)
+    tp(adm, sx, fy); b0 = body(tk)
+    note(f"agentfix shaft: body at the bottom ({b0['x']},{b0['y']}), 40 Wood, no platforms, home set to ({home_x},{y0})")
+    t0 = time.time(); tick0 = tool(tk, "status")["result"]["tick"]
+    r = tool(tk, "run_script", name="return_home")
+    ev, smp = poll_script(tk, 420)
+    b1 = body(tk); tick1 = tool(tk, "status")["result"]["tick"]
+    ys = [s[2] for s in smp if s[2] is not None]
+    note(f"agentfix return_home from the shaft bottom: start {r.get('result', r)} | event {ev and ev['kind']} {ev and ev['text'][:300]} | body now ({b1['x']},{b1['y']}), {tick1 - tick0} game ticks ({(tick1 - tick0) / 60:.0f} game s), {time.time() - t0:.0f} wall s, min y seen {min(ys) if ys else None}, wood left {bag_count(tk, 'Wood')}, platforms left {bag_count(tk, 'Wood Platform')}")
+    check("agentfix: return_home from the bottom of a 30-deep shaft with Wood in the bag climbs out and arrives (platforms crafted from the Wood, a real climb)", ev is not None and ev["kind"] == "script_done" and "arrived" in ev["text"] and b1["y"] <= y0 and abs(b1["x"] - home_x) <= 5, f"{ev and ev['text'][:200]} {b1['x']},{b1['y']}")
+
+    # go_to out of the shaft with no Wood: dig stairs
+    setitem(adm, WOODPLAT, 0); setitem(adm, WOOD, 0)
+    tp(adm, sx, fy)
+    t0 = time.time(); tick0 = tool(tk, "status")["result"]["tick"]
+    r = tool(tk, "run_script", name="go_to", args={"place": f"{home_x},{y0 - 1}"})
+    ev, smp = poll_script(tk, 600)
+    b1 = body(tk); tick1 = tool(tk, "status")["result"]["tick"]
+    note(f"agentfix go_to out of the shaft with no Wood (pickaxe only): event {ev and ev['kind']} {ev and ev['text'][:300]} | body ({b1['x']},{b1['y']}), {(tick1 - tick0) / 60:.0f} game s, {time.time() - t0:.0f} wall s")
+    check("agentfix: go_to from the bottom of the shaft with a pickaxe and no Wood digs stairs out and arrives", ev is not None and ev["kind"] == "script_done" and b1["y"] <= y0 and abs(b1["x"] - home_x) <= 5, f"{ev and ev['text'][:200]} {b1['x']},{b1['y']}")
+
+    # no wood, no pickaxe: says what is missing
+    setitem(adm, COPPERPICK, 0)
+    tp(adm, sx, fy)
+    r = tool(tk, "run_script", name="climb_out")
+    ev, smp = poll_script(tk, 120)
+    note(f"agentfix climb_out with nothing to climb with: {ev and ev['kind']} {ev and ev['text'][:300]}")
+    check("agentfix: climb_out with no platforms, no Wood and no pickaxe stops and says what is missing (Wood or a pickaxe)", ev is not None and ev["kind"] == "script_stuck" and "Wood" in ev["text"] and "pickaxe" in ev["text"], f"{ev and ev['text'][:200]}")
+    setitem(adm, COPPERPICK, 1); setitem(adm, WOOD, 100)
+    tp(adm, x0 + 60, y0 - 1)
+    admin("lab_fix_scene", kind="fill_shaft")
+
+    # ---------------------------------------------------------------- 2. travel: 150 tiles with slimes on the road
+    admin("lab_fix_scene", kind="strip")
+    start, goal = x0 + 155, x0 + 305
+    def trip(travel):
+        tp(adm, start, y0 - 1); admin("lab_heal")
+        slimes = [admin("lab_spawn_enemy", type=1, x=start + 18 + 25 * k, y=y0 - 2)["who"] for k in range(5)]
+        time.sleep(0.5)
+        tick0 = tool(tk, "status")["result"]["tick"]; t0 = time.time()
+        r = tool(tk, "run_script", name="go_to", args={"place": f"{goal},{y0 - 1}", "travel": travel})
+        ev, smp = poll_script(tk, 300)
+        tick1 = tool(tk, "status")["result"]["tick"]
+        xs = [s[1] for s in smp if s[1] is not None]
+        susp = sum(1 for s in smp if "suspended" in str(s[3]))
+        west = 0; mx = start
+        for xv in xs:
+            mx = max(mx, xv); west = max(west, mx - xv)
+        alive = sum(1 for w in slimes if admin("lab_enemy_pos", who=w)["active"])
+        for w in slimes:
+            try: admin("lab_release_npc", who=w)
+            except Exception: pass
+        b = body(tk)
+        trace = [(sm[1], 1 if "suspended" in str(sm[3]) else 0) for sm in smp[::3]]
+        note(f"agentfix trip travel={travel} trace (x, suspended) every 3rd poll: {trace}")
+        return dict(ev=ev, ticks=tick1 - tick0, wall=time.time() - t0, samples=len(smp), suspended_polls=susp, west=west, x_end=b["x"], hp=b["hp"], slimes_alive=alive, start=r.get("result", r))
+    a = trip(True)
+    note(f"agentfix travel (travel=true default): {a['ev'] and a['ev']['kind']} {a['ev'] and a['ev']['text'][:120]} | {a['ticks']} game ticks ({a['ticks'] / 60:.0f} game s), {a['wall']:.0f} wall s, polls {a['samples']}, 'suspended (fighting)' polls {a['suspended_polls']}, max westward drift {a['west']} tiles, ended x {a['x_end']}, hp {a['hp']}, slimes still alive {a['slimes_alive']}/5")
+    arrived = lambda t: t["ev"] is not None and t["ev"]["kind"] == "script_done" and abs(t["x_end"] - goal) <= 5
+    check("agentfix: go_to across 150 tiles of surface with 5 slimes on the road arrives (travel mode)", arrived(a), str({k: v for k, v in a.items() if k != 'ev'}) + " ev=" + str(a["ev"] and a["ev"]["text"][:200]))
+    c = trip(False)
+    note(f"agentfix travel (travel=false, the old behaviour): {c['ev'] and c['ev']['kind']} {c['ev'] and c['ev']['text'][:120]} | {c['ticks']} game ticks ({c['ticks'] / 60:.0f} game s), {c['wall']:.0f} wall s, 'suspended (fighting)' polls {c['suspended_polls']}, max westward drift {c['west']} tiles, ended x {c['x_end']}, slimes still alive {c['slimes_alive']}/5")
+    check("agentfix: with travel:false the fight AI still takes over (the script is suspended while it fights), as before", (c["suspended_polls"] > 0 or c["slimes_alive"] < 5), str({k: v for k, v in c.items() if k != 'ev'}))
+    check("agentfix: travel mode is suspended for fewer polls and takes fewer ticks than the old behaviour (drift is reported)", a["suspended_polls"] < c["suspended_polls"] and a["ticks"] < c["ticks"], f"travel: susp {a['suspended_polls']} west {a['west']} ticks {a['ticks']} | old: susp {c['suspended_polls']} west {c['west']} ticks {c['ticks']}")
+    hf = admin("lab_holdfire", agent=aid)
+    check("agentfix: hold-fire is off again after the trips (the stance is restored when a script ends)", hf.get("hold_fire") is False, str(hf))
+
+    # ---------------------------------------------------------------- 3. craft walks to a placed bench
+    admin("lab_raw_tiles", tiles=[[x0 + 170, y0 - 1, WORKBENCH_TILE]])   # a bench of our own on the strip: the lab room's has been rebuilt and broken by the older checks
+    settle(tk); admin("lab_clear_hostiles"); admin("lab_heal")
+    hits = admin("lab_find_tile", type=WORKBENCH_TILE, x0=x0 + 169, x1=x0 + 171, y0=y0 - 3, y1=y0)
+    if hits:
+        benchx, benchy = hits[0]
+        sx2 = benchx - 10
+        tp(adm, sx2, y0 - 1)
+        w0 = bag_count(tk, "Wood Wall")
+        far = tool(tk, "recipes", item="Wood Wall").get("result", {}).get("recipes", "")
+        cr = tool(tk, "body_craft", item="Wood Wall"); t0 = time.time()
+        b = wait_idle(tk, 60); w1 = bag_count(tk, "Wood Wall"); bb = body(tk)
+        note(f"agentfix craft from {abs(benchx - sx2)} tiles away: {cr.get('result')} | then {b.get('last_result')} | Wood Wall {w0} -> {w1} | body ({bb['x']},{bb['y']}) bench ({benchx},{benchy}) | recipes said: {far[:120]}")
+        check("agentfix: body_craft with the Work Bench placed a few tiles out of reach walks to it and crafts (the bag gains the walls)", cr.get("ok") and cr["result"].get("ok") and "walking to the Work Bench" in cr["result"]["reason"] and w1 > w0 and abs(bb["x"] - benchx) <= 5, f"{cr} {w0}->{w1}")
+    else:
+        check("agentfix: the lab room's Work Bench was found", False, "no bench tile")
+    settle(tk)
+    tp(adm, x0 + 240, y0 - 1)
+    setitem(adm, WORKBENCH_ITEM, 0)
+    cf = tool(tk, "body_craft", item="Wood Wall")
+    note(f"agentfix craft with no bench near and none carried: {cf.get('result')}")
+    check("agentfix: with no bench placed within 60 tiles and none in the bag, the refusal says which station to craft or place", cf["result"].get("ok") is False and "no Work Bench is placed within" in cf["result"]["reason"] and "none is in the bag" in cf["result"]["reason"], str(cf["result"])[:240])
+    setitem(adm, WORKBENCH_ITEM, 1)
+    settle(tk)
+    cf2 = tool(tk, "body_craft", item="Wood Wall")
+    note(f"agentfix craft with a bench in the bag but none placed: {cf2.get('result')}")
+    check("agentfix: with a Work Bench in the bag the refusal says 'place it from your bag first, e.g. body_place ...'", cf2["result"].get("ok") is False and "place it from your bag first" in cf2["result"]["reason"] and "body_place" in cf2["result"]["reason"], str(cf2["result"])[:240])
+    f = body(tk)
+    pl = tool(tk, "body_place", tile=[f["x"] + 2, y0 - 1], item_type="Work Bench")
+    for _ in range(25):
+        if admin("lab_find_tile", type=WORKBENCH_TILE, x0=f["x"] - 1, x1=f["x"] + 5, y0=y0 - 4, y1=y0): break
+        time.sleep(0.4)
+    settle(tk)
+    cf3 = tool(tk, "body_craft", item="Wood Wall"); time.sleep(0.5)
+    check("agentfix: following that advice (body_place the bench, craft again) works", pl.get("ok") and cf3["result"].get("ok"), f"{pl.get('result')} {body(tk).get('last_result')} {cf3.get('result')}")
+
+    # ---------------------------------------------------------------- 4. build_room warns under 60 tiles
+    ra = tool(tk, "run_script", name="build_room", args={"x": x0 + 215, "y": y0 - 1, "w": 4, "h": 3}); tool(tk, "cancel_script")
+    wa = (ra.get("result") or {}).get("warning", "")
+    rb = tool(tk, "run_script", name="build_room", args={"x": x0 + 215, "y": y0 - 1}); tool(tk, "cancel_script")
+    note(f"agentfix build_room 4x3: warning {wa[:160]} | default room warning {(rb.get('result') or {}).get('warning')}")
+    check("agentfix: build_room with a 4 x 3 room warns it has 12 open tiles and 60 are needed", "12 open tiles" in wa and "60" in wa, wa[:200])
+    check("agentfix: the default 16 x 4 room gives no warning", rb.get("ok") and "warning" not in (rb.get("result") or {}), str(rb)[:200])
+
+    # ---------------------------------------------------------------- 5. explore: night, hostile biomes
+    settle(tk)
+    tp(adm, x0 + 190, y0 - 1)
+    admin("lab_set_time", day=False)
+    r1 = tool(tk, "run_script", name="explore", args={"direction": "E"})
+    r2 = tool(tk, "run_script", name="explore", args={"direction": "E", "stop_at_night": False}); tool(tk, "cancel_script")
+    note(f"agentfix explore at night on the surface: {r1.get('error')} | with stop_at_night false: ok={r2.get('ok')}")
+    check("agentfix: explore on the surface at night is refused with the reason and the override", (not r1.get("ok")) and "it is night" in str(r1.get("error")) and "stop_at_night:false" in str(r1.get("error")) and r2.get("ok"), str(r1)[:200])
+    settle(tk)
+    admin("lab_set_time", day=True); time.sleep(1.0)
+    tool(tk, "run_script", name="explore", args={"direction": "E", "avoid_hostile_biomes": False, "loot_chests": False}); time.sleep(4.0)
+    admin("lab_set_time", day=False)
+    ev, smp = poll_script(tk, 60)
+    note(f"agentfix explore when night falls mid-run: {ev and ev['kind']} {ev and ev['text'][:200]}")
+    check("agentfix: explore stops when night falls on the surface and says so", ev is not None and ev["kind"] == "script_done" and "night fell" in ev["text"], f"{ev and ev['text'][:200]}")
+    settle(tk)
+    admin("lab_set_time", day=True); admin("lab_clear_hostiles")
+    cx0 = x0 + 262
+    admin("lab_raw_tiles", tiles=[[x, y, CRIMSONGRASS] for x in range(cx0, cx0 + 40) for y in range(y0, y0 + 4)])
+    tp(adm, x0 + 205, y0 - 1)
+    ev, smp = (lambda r: poll_script(tk, 200))(tool(tk, "run_script", name="explore", args={"direction": "E", "loot_chests": False}))
+    b = body(tk)
+    note(f"agentfix explore east toward a Crimson edge at x {cx0}: {ev and ev['kind']} {ev and ev['text'][:260]} | body stopped at x {b['x']} (edge {cx0 - b['x']} tiles ahead)")
+    check("agentfix: explore walking east stops at the Crimson's edge and names it", ev is not None and ev["kind"] == "script_done" and "Crimson" in ev["text"] and b["x"] < cx0 - 3, f"{ev and ev['text'][:200]} x={b['x']}")
+
+    settle(tk)
+    # ---------------------------------------------------------------- 6. pause defaults and wake rules
+    pdf = admin("lab_pause_defaults")
+    note(f"agentfix pause defaults: {pdf}")
+    d = pdf["unset"]
+    check("agentfix: with no setting the world freezes on death, hp_low, boss_seen, script_done, script_stuck, nightfall and chat, not on enemy_seen or hit", all(k in d for k in ("death", "hp_low", "boss_seen", "script_done", "script_stuck", "nightfall", "chat")) and "enemy_seen" not in d and "hit" not in d and "*" not in d, str(d))
+    check("agentfix: 'none' freezes on nothing, '*' on everything, a list as given", pdf["none"] == [] and pdf["star"] == ["*"] and pdf["custom"] == ["hp_low", "death"], str(pdf))
+    wr = tool(tk, "wake_rules")["result"]; stx = tool(tk, "status")["result"]
+    note(f"agentfix wake_rules: {wr} | status line: {[l for l in stx['text'].split(chr(10)) if l.startswith('Wake rules')]}")
+    check("agentfix: wake_rules and status show what wakes the agent and what freezes the world", "pause_on" in wr and "wake_on" in wr and any(l.startswith("Wake rules:") for l in stx["text"].split("\n")) and "wake_rules" in stx, str(wr)[:200])
+
+    # ---------------------------------------------------------------- 7. dig_to: decor and the agent's own bench do not block; foreign furniture still does
+    settle(tk)
+    dx = sc["dig_x"] - 20   # the far stone block: the holes are dug where the older lab checks do not walk
+    tp(adm, dx, y0 - 1)
+    admin("lab_raw_tiles", tiles=[[dx, y0 - 1, WORKBENCH_TILE], [dx + 8, y0 - 1, SUNFLOWER]])
+    # a) foreign furniture on the dug ground: refused
+    tp(adm, dx, y0 - 1)
+    g1 = tool(tk, "body_dig_to", tile=[dx, y0 + 7]); s1 = wait_idle(tk, 30)
+    note(f"agentfix dig_to under a Work Bench that was already there: {g1.get('result')} | {s1.get('last_result')}")
+    check("agentfix: dig_to still refuses to dig out from under furniture it did not place (a Work Bench from the world)", "blocked by" in str(s1.get("last_result")) and "Work Bench" in str(s1.get("last_result")), str(s1.get("last_result"))[:200])
+    # b) decor (sunflower)
+    tp(adm, dx + 8, y0 - 1)
+    g2 = tool(tk, "body_dig_to", tile=[dx + 8, y0 + 7]); s2 = wait_idle(tk, 90); b2 = body(tk)
+    note(f"agentfix dig_to under a Sunflower: {g2.get('result')} | {s2.get('last_result')} | y {b2['y']}")
+    check("agentfix: dig_to goes through a Sunflower (decor)", "dug through" in str(s2.get("last_result")) and b2["y"] >= y0 + 5, str(s2.get("last_result"))[:200])
+    # c) the agent's own bench
+    tp(adm, dx + 20, y0 - 1)
+    setitem(adm, WORKBENCH_ITEM, 1)
+    pl = tool(tk, "body_place", tile=[dx + 22, y0 - 1], item_type="Work Bench"); sp = wait_idle(tk, 30)
+    f = body(tk); tp(adm, dx + 22, y0 - 1)
+    g3 = tool(tk, "body_dig_to", tile=[dx + 22, y0 + 7]); s3 = wait_idle(tk, 90); b3 = body(tk)
+    note(f"agentfix dig_to under the agent's own Work Bench: place {pl.get('result')} {sp.get('last_result')} | dig {g3.get('result')} | {s3.get('last_result')} | y {b3['y']}")
+    check("agentfix: dig_to goes through the Work Bench the agent placed itself", pl.get("ok") and "dug through" in str(s3.get("last_result")) and b3["y"] >= y0 + 5, f"place {pl.get('result')} {sp.get('last_result')} bench tiles {admin('lab_find_tile', type=WORKBENCH_TILE, x0=dx + 18, x1=dx + 26, y0=y0 - 4, y1=y0 + 8)} | {str(s3.get('last_result'))[:120]} y={b3['y']}")
+    settle(tk)
+    admin("lab_set_time", day=clock0["day"], time=clock0["time"]); note(f"agentfix: hostiles cleared at the end: {admin('lab_clear_hostiles')}, clock restored to {clock0}"); admin("lab_heal")
+    tp(adm, x0 + 60, y0 - 1)
 
 
 def main():

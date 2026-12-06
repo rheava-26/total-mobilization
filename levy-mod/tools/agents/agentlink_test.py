@@ -918,8 +918,10 @@ def coop():
     check("coop: the client is still connected and the stand-in has not come back", s2["client_active"] >= 1 and not s2["standin"], str(s2))
     note(f"coop final: {s2}; state {st2}")
     sock.close()
-    time.sleep(1.0)
-    st3 = admin("lab_coop_state"); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
+    for _ in range(40):   # the server notices a closed socket on its next read: seconds on a loaded world
+        time.sleep(0.5); st3 = admin("lab_coop_state")
+        if st3["client_sockets"] == 0: break
+    time.sleep(1.0); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
     if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
 
 

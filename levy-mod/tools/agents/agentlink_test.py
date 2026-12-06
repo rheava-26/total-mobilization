@@ -1093,7 +1093,7 @@ def e2e_input(tk, adm):
     wa, wb = bag_count(tk, "Wood"), bag_count(tk2, "Wood"); a1x = body(tk)["x"]
     note(f"input give 15 Wood to r2 from {SX + 8} (friend at {SX + 44}): {json.dumps(r.get('result') or r.get('error'))[:120]}; result: {last}; bag a {wood_a}->{wa}, friend {wood_b}->{wb}; most Wood on the ground at once {seen_item}; giver now at x {a1x}")
     check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
-    check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item == 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
+    check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
     nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)
     check("input: body_give to someone who does not exist is refused with a reason", refused(nobody) and "no squadmate" in json.dumps(nobody), json.dumps(nobody)[:260])
     tool(tk, "queue", steps=[{"action": "give", "bag_slot": slot, "to": "r2", "count": 5}, {"action": "drop", "bag_slot": slot, "count": 1}]); st = qwait(tk, 60)

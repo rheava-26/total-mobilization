@@ -32,6 +32,7 @@ With `LEVY_AGENT_RECORD=1` the run also writes `view.jsonl` (what the agent saw:
 A vanilla dedicated server does not update a world with no client connected. In agent mode the mod steps the world itself
 (one Main.Update per server-loop pass, the same in-process step the world checks use) with a stand-in commander in slot 0 as the levies' owner.
 When a real player connects the server ticks on its own and pausing skips the world part of each tick instead.
+A client socket coming up retires the stand-in at once (it never touches a slot a client may hold) and the network pass runs in full; the agentlink lab's `coop` scene (`AL_ONLY_COOP=1`, `AL_COOP_NOSELF=1` for a server that never self-stepped) connects a TCP client and checks it. The parity lends (dummy Players in free slots for one vanilla call) hold the network thread's gate, as owner frames do; a fault inside the network pass is contained and logged as `[NetThreadGuard]`.
 
 The server writes `<run folder>/tokens.json` (link URL, admin token, one token per agent). That file is the operator's; agents never see it.
 Agents are bound with the admin controls:

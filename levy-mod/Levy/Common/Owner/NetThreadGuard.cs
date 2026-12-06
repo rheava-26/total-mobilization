@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using Terraria;
 using Terraria.ModLoader;
@@ -36,10 +37,21 @@ namespace Levy.Common.Owner
 			_hooked = false;
 		}
 
+		/// <summary>Exceptions the network pass threw (a mod's PlayerDisconnect on a slot that had no client behind it) and were contained here instead of ending the server loop thread.</summary>
+		public static long ContainedFaults; private static long _lastFaultLog;
+
 		private static void Detour(On_Netplay.orig_UpdateConnectedClients orig)
 		{ _hl_Detour_1++;
 			if (!Monitor.TryEnter(Gate, TimeoutMs)) { SkippedPasses++; return; }
 			try { orig(); }
+			catch (Exception e)
+			{
+				// vanilla's pass clears an active player slot that has no client and tells every mod (ModPlayer.PlayerDisconnect). An exception there is on the server loop thread and ends the whole server, a co-op player's connection with it:
+				// the slot is already cleared when the hook runs, so the next pass simply carries on.
+				ContainedFaults++;
+				long now = Environment.TickCount64;
+				if (now - _lastFaultLog > 5000) { _lastFaultLog = now; try { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[NetThreadGuard] network pass threw " + e.GetType().Name + " (contained, " + ContainedFaults + " so far): " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); } catch (Exception) { } }
+			}
 			finally { Monitor.Exit(Gate); }
 		} private static int _hl_Detour_1;
 

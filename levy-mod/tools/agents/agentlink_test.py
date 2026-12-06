@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -866,6 +866,63 @@ def e2e_night(tk, adm):
         tp(adm, x0 + 60, y0 - 1)
 
 
+def advance(n, max_s=90):
+    """Waits until the world has run n more ticks (the server may die: the admin call then raises)."""
+    t0 = admin("state")["tick"]; t = time.time()
+    while time.time() - t < max_s:
+        cur = admin("state")["tick"]
+        if cur >= t0 + n: return cur - t0
+        time.sleep(0.25)
+    return admin("state")["tick"] - t0
+
+
+def coop():
+    """Co-op: a real client is connected (a TCP connection to the game port: the server gives it slot 0, Netplay treats it as a joining client) while agent mode runs.
+    The scene: self-step with no client; a client connects; ordinary levies spawn; an agent levy rejoins; 600 ticks. Nothing may throw, the world keeps running, the stand-in is gone, the agent body exists."""
+    import socket
+    noself = A.coop_noself   # the server was started with self-stepping off (LEVY_AGENT_SELFSTEP=0): the host's client is in before any tick, as on Host & Play
+    if not noself:
+        st0 = admin("lab_coop_state"); a0 = admin("state"); time.sleep(1.0); a1 = admin("state")
+        check("coop: with no client the world self-steps with the stand-in commander in slot 0", a1["self_ticks"] > a0["self_ticks"] and st0["standin"] and st0["client_sockets"] == 0, f"{st0} self {a0['self_ticks']}->{a1['self_ticks']}")
+    sock = socket.create_connection(("127.0.0.1", A.tml_port), timeout=10)
+    time.sleep(2.5)
+    st = admin("lab_coop_state"); b0 = admin("state"); time.sleep(1.5); b1 = admin("state")
+    note(f"coop after the client connected: {st}; state {b0} -> {b1}")
+    check("coop: the server's network pass serves the connected client (a client socket is active)", st["client_sockets"] >= 1 and st["client_active"] >= 1, str(st))
+    check("coop: a client is there, so the stand-in stops self-stepping and the world ticks on its own", b1["self_ticks"] == b0["self_ticks"] and b1["natural_ticks"] > b0["natural_ticks"], f"self {b0['self_ticks']}->{b1['self_ticks']} natural {b0['natural_ticks']}->{b1['natural_ticks']}")
+    check("coop: the stand-in commander is gone from the client's slot", not st["standin"] and st["slot0_name"] != "AgentCommander", f"slot0 '{st['slot0_name']}' active={st['slot0_active']}")
+    # the state of a server that never self-stepped (Host & Play: the host's client is in before the first tick): the network pass runs in full
+    if not noself: admin("lab_world_hold", on=False)   # a self-step sets it again, so this is only the latch case's start
+    # ordinary levies (no agent mode on them) spawn with the client connected
+    r = admin("lab_coop_levy", body=True, n=3, name="Coop Levy")
+    adv = advance(300)
+    s1 = admin("lab_coop_state")
+    check("coop: ordinary levy bodies spawn with a client connected and 300 ticks pass", adv >= 300 and s1["bodies"] >= 3, f"advanced {adv}, {s1}")
+    # an agent levy rejoins (add_agent: the designer's step)
+    r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Coop")
+    lid = r["levy_ids"][0]
+    ad = admin("add_agent", id="coop1", levy_id=lid)
+    check("coop: add_agent brings the agent levy's body in (rejoined)", ad.get("rejoined") is True, str(ad))
+    adv = advance(600)
+    s2 = admin("lab_coop_state"); st2 = admin("state")
+    check("coop: 600 ticks later the server is alive and the world kept running", adv >= 600, f"advanced {adv}")
+    body = None
+    try: body = tool(ad["token"], "status").get("result", {}).get("body")
+    except Exception as e: note(f"coop status failed {e}")
+    check("coop: the agent body exists and answers status", bool(body) and s2["agent_bodies"] >= 1, f"{body} {s2}")
+    hold = None
+    for _ in range(4):
+        hold = admin("lab_lend_hold", ms=300)
+        if hold["lent"] >= 1: break
+    check("coop: dummies lent into free player slots survive a 300 ms lend (the network pass does not clear them)", hold["lent"] >= 1 and hold["still_active"] == hold["lent"], str(hold))
+    check("coop: the client is still connected and the stand-in has not come back", s2["client_active"] >= 1 and not s2["standin"], str(s2))
+    note(f"coop final: {s2}; state {st2}")
+    sock.close()
+    time.sleep(1.0)
+    st3 = admin("lab_coop_state"); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
+    if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
+
+
 def main():
     for _ in range(60):
         try:
@@ -874,6 +931,8 @@ def main():
         except Exception as e: code, h = 0, {"error": str(e)}
         time.sleep(0.5)
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
+    if A.only_coop:
+        coop(); log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
     setup = admin("lab_setup", agents=10, real_last=True)
@@ -1099,6 +1158,7 @@ def main():
     note(f"run.jsonl {rj}: {types}")
     check("the run log has samples, events, decisions, chat and maps", all(types.get(k, 0) > 0 for k in ("header", "s", "e", "d", "c", "m")), str(types))
     allk = [e["kind"] for e in events(a1, 0.3)]
+    coop()
     log(f"self-check pass={PASS} fail={FAIL}")
 
 

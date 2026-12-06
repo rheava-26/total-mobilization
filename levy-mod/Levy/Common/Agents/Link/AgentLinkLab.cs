@@ -112,6 +112,8 @@ namespace Levy.Common.Agents.Link
 				for (int i = 0; i < Main.maxNPCs; i++) { var m = Main.npc[i]; if (m.active && !m.friendly && !m.townNPC && m.damage > 0 && m.aiStyle != -1) { m.active = false; m.netUpdate = true; n++; } }
 				return n;
 			};
+			AgentAdmin.Extra["lab_set_pause_on"] = j => { var was = AgentMode.PauseOn; AgentMode.PauseOn = AgentMode.ParsePauseOn((string)j["setting"]); return new JArray(was); }; // the lab's freeze-frame list, replaced for one check (returns the old one)
+			AgentAdmin.Extra["lab_layer"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var b = a?.Body; return new JObject { ["feet_y"] = b?.FeetTile.Y, ["surface"] = (int)Main.worldSurface, ["on_surface"] = b != null && b.FeetTile.Y < Main.worldSurface }; };
 			AgentAdmin.Extra["lab_set_time"] = j => { if (j["day"] != null) { bool day = (bool)j["day"]; Main.dayTime = day; Main.time = j["time"] != null ? (double)j["time"] : day ? 8000 : 4000; } return new JObject { ["day"] = Main.dayTime, ["time"] = Main.time }; }; // no arguments: just reports the clock
 			AgentAdmin.Extra["lab_spawn_enemy"] = j =>
 			{

@@ -175,6 +175,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_night(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("night checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_agentfix2(tk, adm)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -825,6 +830,40 @@ def e2e_agentfix(tk, adm):
     settle(tk)
     admin("lab_set_time", day=clock0["day"], time=clock0["time"]); note(f"agentfix: hostiles cleared at the end: {admin('lab_clear_hostiles')}, clock restored to {clock0}"); admin("lab_heal")
     tp(adm, x0 + 60, y0 - 1)
+
+
+def e2e_night(tk, adm):
+    """nightfall tells an agent where night matters: on the surface the zombies text and a freeze-frame, underground the 'nothing changes' text and no freeze-frame."""
+    x0, y0 = adm["x0"], adm["y0"]
+    settle(tk); admin("lab_heal"); admin("lab_clear_hostiles")
+    clock0 = admin("lab_set_time"); old_pause = admin("lab_set_pause_on", setting="death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat")
+    try:
+        admin("resume"); admin("lab_set_time", day=True); time.sleep(1.0); events(tk, 0.3)
+        # ---- below the surface line
+        tp(adm, x0 + 60, int(admin("lab_layer", agent=adm["id"])["surface"]) + 80); time.sleep(0.5)
+        ly = admin("lab_layer", agent=adm["id"]); t0 = admin("state")["tick"]
+        admin("lab_set_time", day=False); time.sleep(1.5)
+        ev = [e for e in events(tk, 1.0, ["nightfall"]) if e["kind"] == "nightfall"]; st = admin("state"); t1 = st["tick"]
+        note(f"night underground: layer {ly} | event {ev and ev[0]['text']} paused={ev and ev[0].get('world_paused')} | world paused {st['paused']} tick {t0}->{t1}")
+        check("night: an agent below the surface is told it is night on the surface and that nothing changes underground", not ly["on_surface"] and len(ev) == 1 and ev[0]["text"] == "Night has fallen on the surface. Underground, nothing changes.", f"{ly} {ev}")
+        check("night: nightfall does not freeze the world for an agent below the surface", len(ev) == 1 and not ev[0].get("world_paused") and not st["paused"] and t1 > t0, f"{ev} paused={st['paused']} tick {t0}->{t1}")
+        # daybreak reads the same either way
+        admin("lab_set_time", day=True); time.sleep(1.0)
+        db = [e for e in events(tk, 1.0, ["daybreak"]) if e["kind"] == "daybreak"]
+        check("night: daybreak says the sun is up", len(db) == 1 and db[0]["text"] == "The sun is up.", str(db))
+        # ---- on the surface
+        settle(tk); tp(adm, x0 + 60, y0 - 1); time.sleep(0.5)
+        ly = admin("lab_layer", agent=adm["id"]); t0 = admin("state")["tick"]
+        admin("lab_set_time", day=False); time.sleep(1.5)
+        ev = [e for e in events(tk, 1.0, ["nightfall"]) if e["kind"] == "nightfall"]; st = admin("state"); t1 = st["tick"]
+        note(f"night on the surface: layer {ly} | event {ev and ev[0]['text']} paused={ev and ev[0].get('world_paused')} | world paused {st['paused']} tick {t0}->{t1}")
+        check("night: an agent on the surface is told zombies and Demon Eyes come out until dawn", ly["on_surface"] and len(ev) == 1 and ev[0]["text"] == "Night has fallen. On the surface, zombies and Demon Eyes come out until dawn.", f"{ly} {ev}")
+        check("night: nightfall freezes the world for an agent on the surface until it answers", len(ev) == 1 and ev[0].get("world_paused") is True and st["paused"], f"{ev} paused={st['paused']}")
+        tool(tk, "resume"); time.sleep(1.0)
+    finally:
+        admin("resume"); admin("lab_set_pause_on", setting=",".join(old_pause) or "none")
+        admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_clear_hostiles"); admin("lab_heal"); events(tk, 0.3)
+        tp(adm, x0 + 60, y0 - 1)
 
 
 def main():

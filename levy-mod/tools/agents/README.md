@@ -38,6 +38,7 @@ The server writes `<run folder>/tokens.json` (link URL, admin token, one token p
 Agents are bound with the admin controls:
 ```
 POST /admin/spawn_agent {"id": "a1", "name": "Pvt. Ada", "start_kit": true}      -> a new levy at spawn bound to agent a1, its token (start_kit false: an empty bag)
+                                   (optional "appearance": {"male": true, "hair": 12, "skin_variant": 2, "hair_color": "#3a2a1c", "skin_color", "eye_color", "shirt_color", "undershirt_color", "pants_color", "shoe_color"}: a look picked per levy id from the same palettes ordinary levies use, unless named; the answer carries the look)
 POST /admin/add_agent   {"id": "a2", "levy_id": 17}           -> an existing levy
 POST /admin/pause | resume | step {"n": 60} | state | perf | map_snapshot {"scale": 2}
 POST /admin/say {"text": "..."}        -> a chat line from "High Command" to everyone; every agent gets a chat event from High Command

@@ -28,6 +28,11 @@ namespace Levy.Common
 			public const int FullscreenIndividualMax = 300;
 			/// <summary>Merge radius (screen px) used on the fullscreen map past FullscreenIndividualMax.</summary>
 			public const float FullscreenMergePx = 8f;
+			/// <summary>The minimap and overlay map also draw each soldier on its own up to this many (they gather into groups past it); overlapping pips are nudged apart up to PipSpreadMax of them.</summary>
+			public const int MinimapIndividualMax = 80, PipSpreadMax = 150;
+			/// <summary>An agent levy is always drawn on its own, as the head a player of its look would have (the backing disc is AgentHeadDisc px across, the head sprite is drawn at AgentHeadScale of its size times the map's icon scale).</summary>
+			public const int AgentHeadDisc = 24, MaxAgentHeads = 64;
+			public const float AgentHeadScale = 0.55f;
 
 			// ---- officer and boss pips: the stand-in drawn only where there is no vanilla head icon to put a ring around ----
 			/// <summary>Officer diamond: a dark-outlined white diamond with a flat gold one inside, leaving a white rim about 1.5 px wide.</summary>
@@ -67,6 +72,7 @@ namespace Levy.Common
 
 			// ---- colours ----
 			public static readonly Color RegularCyan = new(64, 220, 255);
+			public static readonly Color AgentViolet = new(190, 130, 255);
 			public static readonly Color MilitiaBlue = new(72, 120, 255);
 			public static readonly Color SummonAqua = new(120, 255, 225);
 			public static readonly Color ArmyAzure = new(40, 190, 255);

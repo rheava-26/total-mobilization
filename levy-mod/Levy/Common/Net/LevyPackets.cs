@@ -110,6 +110,7 @@ namespace Levy.Common.Net
 		ClaimList, // server -> clients: every Mining Claim (ClaimSystem.WriteAll)
 		WorkAssign, // client -> server: int soldierId, int claimId (-1 releases the levy back to the army): one levy takes or leaves a claim
 		AgentRoster, // server -> one client: int count, then count x int levy id - the levies that are agent bodies (agent mode only; the client's right-click on one opens chat). Appended so no existing value moves
+		AgentFx, // server -> clients near an agent body: byte kind (0 a sound: x, y, string path, byte type, byte n + n x short variant, volume, pitch, pitch variance, byte max instances; 1 dust: byte n, then n x (x, y, byte w, byte h, short type, vx, vy, byte alpha, scale)); Common/Agents/Body/AgentSoundRelay.cs. Appended so no existing value moves
 	}
 
 	public static class LevyPackets

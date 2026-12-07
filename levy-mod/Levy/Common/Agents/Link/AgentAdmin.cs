@@ -77,13 +77,21 @@ namespace Levy.Common.Agents.Link
 			string id = (string)j["id"] ?? throw new ArgumentException("id"); int levy = (int?)j["levy_id"] ?? throw new ArgumentException("levy_id");
 			var rec = RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == levy);
 			if (rec != null && (bool?)j["make_body"] != false) MakeAgentBody(rec, (bool?)j["start_kit"]);
+			// an agent levy of the record's default look (made before looks were rolled) gets its own; an ordinary levy keeps the look it enlisted with; the operator's appearance object always wins
+			if (rec != null && rec.AgentMode)
+			{
+				bool looked = false;
+				if (j["appearance"] != null) { Body.AgentAppearance.Apply(rec, j["appearance"]); looked = true; }
+				else if (Body.AgentAppearance.IsUnrolled(rec)) { Body.AgentAppearance.Roll(rec); looked = true; }
+				if (looked) Body.AgentAppearance.Refresh(rec);
+			}
 			// a saved levy whose body is not in the world (the server was restarted) comes in the way a player rejoining appears: at its bed, else at the world spawn. It is not dead, so no "death" event and no pause.
 			bool rejoined = false; string where = null;
 			if (rec != null && !rec.Dead && !rec.HasBody && (bool?)j["make_body"] != false) rejoined = RejoinBody(rec, out where);
 			var a = AgentRegistry.Add(id, (string)j["name"] ?? rec?.Name ?? id, levy, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
 			if (rejoined) AgentRegistry.Emit(a, "rejoined", a.Name + " rejoined the world " + where + ".");
-			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name, ["rejoined"] = rejoined };
+			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name, ["rejoined"] = rejoined, ["appearance"] = rec != null ? Body.AgentAppearance.Describe(rec) : null };
 		}
 
 		/// <summary>Brings a saved agent levy that has no body into the world: at its bed when the bed is still valid, else at the world spawn. Full health if the record was saved at zero.</summary>
@@ -107,11 +115,11 @@ namespace Levy.Common.Agents.Link
 			string id = (string)j["id"] ?? throw new ArgumentException("id");
 			string name = (string)j["name"] ?? ("Pvt. " + char.ToUpperInvariant(id[0]) + id.Substring(1));
 			var at = new Vector2(((int?)j["x"] ?? Main.spawnTileX) * 16f + 8f, ((int?)j["y"] ?? Main.spawnTileY) * 16f);
-			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword, (bool?)j["start_kit"]);
+			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword, (bool?)j["start_kit"], j["appearance"]);
 			if (rec == null) throw new InvalidOperationException("the levy body did not spawn");
 			var a = AgentRegistry.Add(id, name, rec.Id, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
-			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = rec.Id, ["name"] = name, ["body_index"] = rec.BodyIndex };
+			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = rec.Id, ["name"] = name, ["body_index"] = rec.BodyIndex, ["appearance"] = Body.AgentAppearance.Describe(rec) };
 		}
 
 		/// <summary>Marks a levy as an agent body (the body implementation's <see cref="Body.AgentBodySystem.MakeAgent"/>) and, for a new agent, gives it what a new player character starts with (<see cref="Body.AgentStartKit"/>; off with start_kit false or <see cref="AgentMode.StartKit"/>). False when there was no record.</summary>
@@ -162,7 +170,7 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["levy_ids"] = ids, ["body_index"] = bodiesAt };
 		}
 
-		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null)
+		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null, JToken appearance = null)
 		{
 			var rec = new SoldierRecord
 			{
@@ -170,6 +178,7 @@ namespace Levy.Common.Agents.Link
 				CommanderName = AgentWorldDriver.CommanderName, CommanderIndex = 0, HomeBarracksId = -1, StoodDown = false,
 			};
 			rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana;
+			Body.AgentAppearance.Roll(rec); Body.AgentAppearance.Apply(rec, appearance); // its own look, stable by levy id; an invalid operator appearance throws before the record is added
 			var w = new Item(); w.SetDefaults(weapon); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);
 			rec.Order = SoldierOrder.Hold; rec.HoldPos = at; rec.LoadoutLocked = true;
 			RosterSystem.Instance.Regulars.Add(rec);

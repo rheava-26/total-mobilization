@@ -107,6 +107,9 @@ namespace Levy.Common.Agents.Perception
 			txt.Append($"{jw["time"]}, {(Main.dayTime ? "day" : "night")}, {jw["moon"]}{(ev.Count > 0 ? ", " + string.Join(", ", ev) : "")}{(bosses.Count > 0 ? " | BOSS: " + string.Join(", ", bosses.Distinct()) : "")} | {jw["layer"]}{(jw["biome"] != null ? ", " + jw["biome"] : "")}{(jw["depth"] != null ? ", " + jw["depth"] : "")}{(jw["position"] != null ? ", " + jw["position"] : "")}\n");
 			// ---- housing: is the body inside a closed room that counts as housing, and where
 			if (pos.HasValue) { string hz = HousingLine(pos.Value); if (hz != null) { o["housing"] = hz; txt.Append(hz + "\n"); } }
+			// ---- people: the human players in the world, wherever they are
+			var people = AgentPeople.StatusLines(a);
+			if (people.Count > 0) { o["people"] = AgentPeople.StatusJson(a); foreach (var pl in people) txt.Append("People: " + pl + "\n"); }
 			// ---- screen
 			if (v != null && pos.HasValue)
 			{
@@ -192,7 +195,8 @@ namespace Levy.Common.Agents.Perception
 				["wake_on_text"] = a.WakeOn == null ? "every event kind" : string.Join(", ", a.WakeOn.OrderBy(x => x)),
 				["pause_on"] = new JArray(pauses), ["pause_on_text"] = pauses.Length == 0 ? "nothing (the world runs while you think)" : string.Join(", ", pauses),
 				["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["report_min"] = a.ReportEveryTicks / 3600.0,
-				["note"] = "resume is only needed to let a frozen world run without acting; any tool call that acts also resumes it",
+				["interesting"] = new JArray(AgentInteresting.Kinds), ["people"] = new JArray(AgentPeople.Kinds), ["check_in"] = AgentMode.CheckInMin <= 0 ? "off" : "every " + AgentMode.CheckInMin + " min of game time (always wakes)",
+				["note"] = "resume is only needed to let a frozen world run without acting; any tool call that acts also resumes it; the finds (interesting) and the people kinds wake you unless you narrow the kinds",
 			};
 		}
 

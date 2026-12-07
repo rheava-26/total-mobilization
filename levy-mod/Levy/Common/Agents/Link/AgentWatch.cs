@@ -101,11 +101,14 @@ namespace Levy.Common.Agents.Link
 				bool isNew = a.Explored.Remember(t.Kind, t.Name, t.X, t.Y);
 				ExploredMap.Team.Remember(t.Kind, t.Name, t.X, t.Y);
 				if (!isNew) continue;
-				string ev = t.Kind switch { "chest" => "chest_found", "life_crystal" => "crystal_found", "mana_crystal" => "crystal_found", "life_fruit" => "crystal_found", "altar" => "altar_found", "orb" => "orb_found", _ => null };
+				string ev = t.Kind switch { "chest" => "chest_found", "life_crystal" => "crystal_found", "mana_crystal" => "crystal_found", "life_fruit" => "crystal_found", "altar" => "altar_found", "orb" => "orb_found", "statue" => "statue_found", _ => null };
+				if (ev == "chest_found" && AgentTeam.IsTeamChest(t.X, t.Y) || ev == "statue_found" && AgentTeam.InTeamZone(t.X, t.Y)) ev = null;   // the team's own chests and the statues beside the home are not finds
 				if (ev != null && now > 30)
 					AgentRegistry.Emit(a, ev, $"{t.Name} at ({t.X},{t.Y}), {SoundCues.Dir(v.Body, new Microsoft.Xna.Framework.Vector2(t.X * 16 + 8, t.Y * 16 + 8))} {t.Dist:0} tiles" + (t.Chest >= 0 ? $" (chest #{t.Chest})" : "") + ".",
 						new JObject { ["x"] = t.X, ["y"] = t.Y, ["name"] = t.Name, ["chest"] = t.Chest });
 			}
+			// ore, houses, places, cave mouths: the finds a player would call out
+			AgentInteresting.AfterScan(a);
 			// ore veins: remembered per type at the nearest seen tile (for the map summary), no event
 			foreach (var g in v.Things.Where(t => t.Kind == "ore" || t.Kind == "gem").GroupBy(t => t.Name))
 			{

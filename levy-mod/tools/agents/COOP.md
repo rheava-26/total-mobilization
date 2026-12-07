@@ -52,3 +52,4 @@ doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it'
 - A held direction with jump (body_hold with jump) climbs a ledge in one hold.
 - Wormhole Potions work (Ada used one to reach a squadmate).
 - Agents see a server-side light estimate (torches about 20 tiles, sky light above ground), not the client's lighting.
+- Companion play (README, "Companion play"): the agent sees you in `status` (People line), hears when you come close, get hurt, die, change biome, ping the map or emote, and can `follow` or `join` you. Assign the seven "Quick chat" keys in Mod Controls for one-key lines. Every ten minutes of game time each agent writes a check-in to `<run folder>/feedback/<id>.txt` (what it wants to do next, what bugs it): `LEVY_AGENT_CHECKIN_MIN` / `"checkInMin"` in the run file, 0 turns it off.

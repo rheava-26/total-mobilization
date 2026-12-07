@@ -285,6 +285,7 @@ namespace Levy.Common.Agents.Link
 				var m = Type.GetType("Levy.Common.Agents.Link.AgentChat")?.GetMethod("BubbleText");
 				return m == null ? JValue.CreateNull() : (string)m.Invoke(null, new object[] { (string)j["text"] });
 			};
+			AgentCompanionLab.Register();
 			Mod.Logger.Info("[AgentLink] lab ready");
 		}
 

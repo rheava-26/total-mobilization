@@ -16,7 +16,7 @@ namespace Levy.Common.Agents.Scripts
 	/// (pots, chests, crystals, wanted ore), and player-like exploration: walk to the edge of what is lit along open ground and caves, never digging
 	/// straight down unless nothing is open, and never twice to the same place.
 	/// </summary>
-	public abstract class BodyScript : ScriptRun
+	public abstract partial class BodyScript : ScriptRun
 	{
 		protected readonly Queue<(string What, Func<IAgentBody, AgentActionResult> Act)> Plan = new();
 		protected readonly HashSet<long> Bad = new(), Visited = new(), Looted = new();
@@ -27,6 +27,8 @@ namespace Levy.Common.Agents.Scripts
 		protected Point Origin;
 		/// <summary>explore only: never plan a hop into the Crimson, the Corruption or the Hallow (<see cref="HostileBiomeAt"/>); <see cref="BlockedBiome"/> names the one that stopped it.</summary>
 		protected bool AvoidHostile; protected string BlockedBiome, StopReason;
+		/// <summary>join only: exploration targets must pass this test (stay near the human), and nothing is dug when no open target is left.</summary>
+		protected Func<Point, bool> Allowed; protected bool NoDig;
 
 		/// <summary>The evil (or Hardmode Hallow) biome around a tile, from the tiles themselves (17 x 17 sampled every 2 tiles; 6 hits), or null.</summary>
 		public static string HostileBiomeAt(int x, int y)
@@ -49,6 +51,7 @@ namespace Levy.Common.Agents.Scripts
 		{
 			var p = A.Position ?? Vector2.Zero; Origin = new Point((int)(p.X / 16), (int)(p.Y / 16));
 			LootPots = (bool?)Args["loot_pots"] ?? true; LootChests = (bool?)Args["loot_chests"] ?? true; LootCrystals = (bool?)Args["loot_crystals"] ?? true;
+			ReadDetour(40);
 			if (Args["mine"] is JArray m) foreach (var x in m) { string s = (string)x; if (s == "all" || s == "*") AllOre = true; else OreWanted.Add(Normalize(s)); }
 			else if (Args["mine"]?.Type == JTokenType.Boolean) { AllOre = (bool)Args["mine"]; }
 			else if (Args["mine"]?.Type == JTokenType.String) { string s = (string)Args["mine"]; if (s == "all") AllOre = true; else OreWanted.Add(Normalize(s)); }
@@ -119,18 +122,18 @@ namespace Levy.Common.Agents.Scripts
 				if (t.Dist > 40) break;
 				long k = Key(t.X, t.Y); if (Bad.Contains(k) || Looted.Contains(k)) continue;
 				var pt = new Point(t.X, t.Y);
-				if (t.Kind == "pot" && LootPots) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
-				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && LootCrystals) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
-				if (t.Kind == "chest" && LootChests && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
+				if (t.Kind == "pot" && (LootPots || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
+				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && (LootCrystals || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
+				if (t.Kind == "chest" && (LootChests || DetourReach(t)) && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
 				{
-					if (body is Body.AgentBody mine && mine.Inv.IsOwnChest(t.X, t.Y)) { Looted.Add(k); continue; } // a chest the agent placed is its own store, not loot
+					if (body is Body.AgentBody mine && mine.Inv.IsOwnChest(t.X, t.Y) || AgentTeam.IsTeamChest(t.X, t.Y)) { Looted.Add(k); continue; } // a chest the agent or its team placed (or one in a valid house, or near the squad's home) is a store, not loot
 					_planKey = k; Looted.Add(k); int ci = t.Chest;
 					Enqueue($"go to chest #{ci}", b => b.GoNear(pt, 3));
 					Enqueue($"open chest #{ci}", b => b.OpenChest(ci));
 					Enqueue($"empty chest #{ci}", b => { _draining = ci; _drainTries = 0; return AgentActionResult.Success("emptying"); });
 					return true;
 				}
-				if ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name)))
+				if ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name) || DetourReach(t) && ValuableOre(t) && PickOk(body, t)))
 				{
 					_planKey = k; Looted.Add(k);
 					Enqueue($"go to {t.Name} ({t.X},{t.Y})", b => b.GoNear(pt, 4));
@@ -183,6 +186,7 @@ namespace Levy.Common.Agents.Scripts
 					int dx = x - bx, dy = y - by; double dist = Math.Sqrt(dx * dx + dy * dy);
 					if (dist < 6 || dist > 56) continue;
 					if (Bad.Contains(Key(x, y)) || Visited.Contains(Key(x / 8, y / 8))) continue;
+					if (Allowed != null && !Allowed(new Point(x, y))) continue;
 					// frontier: unlit or unexplored within 4 tiles
 					int unknown = 0;
 					for (int ox = -4; ox <= 4; ox += 2) for (int oy = -4; oy <= 4; oy += 2) if (!f.Lit(x + ox, y + oy)) unknown++;
@@ -216,6 +220,7 @@ namespace Levy.Common.Agents.Scripts
 				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
 				return true;
 			}
+			if (NoDig) return false;
 			// nothing open: W/E/surface keep walking that way along the ground the body can reach from where it stands (never toward a distant sky island); cave/down dig a staircase
 			if (Mode == "W" || Mode == "E" || Mode == "surface")
 			{
@@ -331,7 +336,7 @@ namespace Levy.Common.Agents.Scripts
 			_item = Normalize((string)Args["item"] ?? throw new ArgumentException("mine_until needs item"));
 			_goal = (int?)Args["count"] ?? 10; OreWanted.Clear(); OreWanted.Add(_item); AllOre = false;
 			LootPots = (bool?)Args["loot_pots"] ?? false; LootChests = (bool?)Args["loot_chests"] ?? false; LootCrystals = (bool?)Args["loot_crystals"] ?? true;
-			Mode = "cave"; _start = Count(A.Body, _item);
+			Mode = "cave"; _start = Count(A.Body, _item); ReadDetour(30);
 		}
 		public override string Step(IAgentBody body)
 		{
@@ -359,7 +364,7 @@ namespace Levy.Common.Agents.Scripts
 		private string _what, _item; private int _goal;
 		public override void Begin()
 		{
-			base.Begin(); LootPots = LootChests = false; LootCrystals = false;
+			base.Begin(); LootPots = LootChests = false; LootCrystals = false; ReadDetour(25);
 			_what = ((string)Args["what"] ?? "wood").ToLowerInvariant(); _goal = (int?)Args["count"] ?? 50;
 			_item = _what switch { "wood" => "Wood", "stars" or "star" => "Fallen Star", _ => null };
 			Mode = (string)Args["direction"] is string d ? (d.ToUpperInvariant() == "W" ? "W" : "E") : "surface";
@@ -369,6 +374,7 @@ namespace Levy.Common.Agents.Scripts
 			int have = Have(body);
 			if (have >= _goal) return $"have {have} {_what}";
 			if (RunPlan(body)) return null;
+			if (Detour && PlanLoot(body)) return null;
 			var v = A.View; if (v == null) return null;
 			string kind = _what switch { "wood" => "tree", "stars" or "star" => "fallen_star", _ => "herb" };
 			var t = v.Things.Where(x => x.Kind == kind && !Bad.Contains(Key(x.X, x.Y)) && (kind != "herb" || x.Name.Contains("blooming") || (bool?)Args["any_herb"] == true)).OrderBy(x => x.Dist).FirstOrDefault();
@@ -401,9 +407,9 @@ namespace Levy.Common.Agents.Scripts
 		public override void Begin()
 		{
 			base.Begin();
-			_travel = (bool?)Args["travel"] ?? true;
+			_travel = (bool?)Args["travel"] ?? true; ReadDetour(15, def: !Home);
 			var place = Args["place"] ?? Args["to"];
-			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = HomeTile(out _label); Home = true; return; }
+			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = HomeTile(out _label); Home = true; if (Args["detour_loot"]?.Type != JTokenType.Boolean) Detour = false; return; }
 			if (place is JArray arr && arr.Count >= 2) { _target = new Point((int)arr[0], (int)arr[1]); _label = $"({_target.X},{_target.Y})"; return; }
 			string s = (string)place;
 			var parts = s.Split(',', ' ', StringSplitOptions.RemoveEmptyEntries);
@@ -433,6 +439,13 @@ namespace Levy.Common.Agents.Scripts
 					case Climber.R.Failed: Finish("stuck", $"cannot reach {_label}: it is {Math.Max(0, body.FeetTile.Y - _target.Y)} tiles up and the climb failed: {_climber.Why}"); return null;
 					default: Note = "climbed out (" + _climber.Status + "); walking on"; _climber = null; _sent = false; Refusals = 0; Progressed(); return null;
 				}
+			}
+			if (Detour && DetourHealthy())
+			{
+				// a detour in progress runs first; while the walk is on, a chest or crystal that comes into view turns the walk aside (the walk resumes after the loot)
+				if (LootActive) { if (RunPlan(body)) return null; }
+				else if (_sent && body.IsBusy && Main.GameUpdateCount % 20 == 0 && DetourPlan(body)) { body.Cancel(); _sent = false; return null; }
+				else if (!body.IsBusy && DetourPlan(body)) return null;
 			}
 			if (body.IsBusy) return null;
 			if (Home && !_mirrored)

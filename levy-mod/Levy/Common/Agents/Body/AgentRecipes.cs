@@ -90,9 +90,21 @@ namespace Levy.Common.Agents.Body
 				Item guide = Main.guideItem; Main.guideItem = new Item();
 				try
 				{
-					d.AdjTiles(); Recipe.FindRecipes();
-					var set = new HashSet<int>();
-					for (int i = 0; i < Main.numAvailableRecipes; i++) { set.Add(Main.availableRecipe[i]); avail.Add(Main.availableRecipe[i]); }
+					var set = new HashSet<int>(); bool vanilla = true;
+					try
+					{
+						if (ForceFallback) throw new NullReferenceException("lab: a recipe hook that throws");
+						d.AdjTiles(); Recipe.FindRecipes();
+						for (int i = 0; i < Main.numAvailableRecipes; i++) { set.Add(Main.availableRecipe[i]); avail.Add(Main.availableRecipe[i]); }
+					}
+					catch (Exception ex)
+					{
+						// something under the crafting menu's own pass threw for this body (a mod's recipe hook or tile adjacency): the menu is worked out here from the same facts (bag, stations in reach, conditions)
+						vanilla = false; set.Clear(); avail.Clear(); Fallbacks++;
+						global::Levy.Common.Agents.Link.AgentFault.Log("the crafting menu (tile adjacency / Recipe.FindRecipes)", ex);
+						ManualAdj(b, d);
+						for (int ri = 0; ri < Recipe.numRecipes; ri++) if (ManualCraftable(b, d, Main.recipe[ri])) { set.Add(ri); avail.Add(ri); }
+					}
 					foreach (int ri in want ?? avail)
 					{
 						if (ri < 0 || ri >= Recipe.numRecipes) continue;
@@ -119,6 +131,57 @@ namespace Levy.Common.Agents.Body
 			if (!Main.dedServ) { try { Recipe.FindRecipes(); } catch (Exception) { } } // the real player's crafting list, as it was
 			menu = avail;
 			return o.Ok ? res : null;
+		}
+
+		/// <summary>Times the crafting menu had to be worked out by hand because the game's own pass threw for the body (lab counter; the first of each kind is in server.log).</summary>
+		public static long Fallbacks;
+		/// <summary>Lab: forces the by-hand path (a stand-in for a mod's recipe hook that throws).</summary>
+		public static bool ForceFallback;
+
+		/// <summary>The stations in reach of the body, as vanilla's adjacency pass sets them (4 tiles across, 3 up or down of the body's centre; a table counts as Tables; a modded tile's own extra stations).</summary>
+		internal static void ManualAdj(AgentBody b, Player d)
+		{
+			Array.Clear(d.adjTile, 0, d.adjTile.Length);
+			Point f = b.FeetTile; int cx = (int)(d.Center.X / 16f), cy = (int)(d.Center.Y / 16f); if (f.X < 0) { cx = f.X; cy = f.Y; }
+			for (int x = cx - 4; x <= cx + 4; x++)
+				for (int y = cy - 3; y <= cy + 3; y++)
+				{
+					if (!WorldGen.InWorld(x, y, 2)) continue;
+					Tile t = Main.tile[x, y]; if (!t.HasTile) continue;
+					int ty = t.TileType; if (ty < d.adjTile.Length) d.adjTile[ty] = true;
+					if (Main.tileTable[ty] && TileID.Tables < d.adjTile.Length) d.adjTile[TileID.Tables] = true;
+					try { var mt = TileLoader.GetTile(ty); if (mt?.AdjTiles != null) foreach (int a in mt.AdjTiles) if (a >= 0 && a < d.adjTile.Length) d.adjTile[a] = true; } catch (Exception) { }
+				}
+		}
+
+		/// <summary>The crafting menu's answer for one recipe, worked out by hand: every ingredient in the bag (and the open chest), every station in reach, every condition met.</summary>
+		internal static bool ManualCraftable(AgentBody b, Player d, Recipe rec)
+		{
+			if (rec == null || rec.createItem == null || rec.createItem.IsAir || rec.Disabled) return false;
+			foreach (Item need in rec.requiredItem)
+			{
+				if (need == null || need.IsAir) continue;
+				int have = CountIn(b.Bag, AgentInventory.CursorSlot, rec, need);
+				if (b.OpenChestIndex != -1) have += CountIn(b.ChestItems(b.OpenChestIndex), 40, rec, need);
+				if (have < need.stack) return false;
+			}
+			foreach (int t in rec.requiredTile) if (t >= 0 && (t >= d.adjTile.Length || !d.adjTile[t])) return false;
+			foreach (var c in rec.Conditions) { bool met = false; try { met = c.IsMet(); } catch (Exception) { } if (!met) return false; }
+			try { if (!RecipeLoader.RecipeAvailable(rec)) return false; } catch (Exception) { }
+			return true;
+		}
+
+		/// <summary>Takes a recipe's ingredients out of the bag (then the open chest), groups counted; the by-hand counterpart of Recipe.Create.</summary>
+		internal static void ManualConsume(AgentBody b, Recipe rec)
+		{
+			foreach (Item need in rec.requiredItem)
+			{
+				if (need == null || need.IsAir) continue;
+				int left = need.stack;
+				void Take(Item[] arr, int cap) { if (arr == null) return; for (int i = 0; i < cap && i < arr.Length && left > 0; i++) { Item x = arr[i]; if (x == null || x.IsAir) continue; if (x.type != need.type && !rec.AcceptedByItemGroups(x.type, need.type)) continue; int n = Math.Min(left, x.stack); x.stack -= n; left -= n; if (x.stack <= 0) x.TurnToAir(); } }
+				Take(b.Bag, AgentInventory.CursorSlot);
+				if (left > 0 && b.OpenChestIndex != -1) Take(b.ChestItems(b.OpenChestIndex), 40);
+			}
 		}
 
 		/// <summary>Recipe indices whose result is one of the types (makes) or that take the item or a group holding it (uses).</summary>

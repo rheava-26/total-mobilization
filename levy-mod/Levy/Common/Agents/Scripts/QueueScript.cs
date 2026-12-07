@@ -26,6 +26,9 @@ namespace Levy.Common.Agents.Scripts
 		private string _failed;            // set when the queue ended on a refusal
 		private int _failedIndex = -1;
 		private readonly List<string> _skipped = new();
+		private readonly List<string> _outcomes = new(); // one short line per step that ended (kept in full for script_status details)
+		private static string Short(string t, int n = 110) { t = (t ?? "").Replace("\r", " ").Replace("\n", " "); return t.Length <= n ? t : t.Substring(0, n - 3) + "..."; }
+		private void Out(string line) { _last = line; if (_outcomes.Count < MaxSteps * 2) _outcomes.Add(Short(line)); }
 
 		public int Total => _steps?.Count ?? 0;
 		/// <summary>The 1-based number of the step running or next to run (Total + 1 once all ran).</summary>
@@ -79,7 +82,7 @@ namespace Levy.Common.Agents.Scripts
 					var lr = _instant ?? body.LastResult;
 					if (_untilHit)
 					{
-						_last = $"step {_next + 1} {st.Action}: until '{st.Until}' held"; Advance(); continue;
+						Out($"step {_next + 1} {st.Action}: until '{st.Until}' held"); Advance(); continue;
 					}
 					bool fightCancelled = lr != null && !lr.Ok && _instant == null && Suspensions != _suspAtIssue;
 					if (fightCancelled && _retries++ < MaxRetries) { _issued = false; Note = $"step {_next + 1} ({st.Action}) was interrupted by a fight; starting it again"; continue; }
@@ -87,18 +90,18 @@ namespace Levy.Common.Agents.Scripts
 					if (st.Until != null)
 					{
 						bool hold = Holds(st.Until, "until", out string now);
-						if (hold) { _last = $"step {_next + 1} {st.Action}: until '{st.Until}' held after {_reps + 1} run(s)"; Advance(); continue; }
+						if (hold) { Out($"step {_next + 1} {st.Action}: until '{st.Until}' held after {_reps + 1} run(s)"); Advance(); continue; }
 						if (++_reps >= st.Max) return Refused(_next, $"'{st.Until}' was still false after {_reps} runs ({now}); raise max, or check that the step can make it true");
 						_issued = false; _instant = null; Note = $"step {_next + 1} {st.Action} again ({now})"; continue;
 					}
-					_last = $"step {_next + 1} {st.Action}: {(lr?.Reason ?? "ok")}"; Advance(); continue;
+					Out($"step {_next + 1} {st.Action}: {(lr?.Reason ?? "ok")}"); Advance(); continue;
 				}
 				if (_next >= _steps.Count) return $"all {Total} steps ran" + (_skipped.Count > 0 ? $"; skipped: {string.Join("; ", _skipped)}" : "");
 				var s = _steps[_next];
 				if (_reps == 0)
 				{
-					if (s.If != null && !Holds(s.If, "if", out string inow)) { _skipped.Add($"step {_next + 1} ({s.Action}; if '{s.If}' was false: {inow})"); _last = $"step {_next + 1} {s.Action} skipped: '{s.If}' is false ({inow})"; Advance(); continue; }
-					if (s.Until != null && Holds(s.Until, "until", out string unow)) { _skipped.Add($"step {_next + 1} ({s.Action}; '{s.Until}' already held)"); _last = $"step {_next + 1} {s.Action} skipped: '{s.Until}' already holds ({unow})"; Advance(); continue; }
+					if (s.If != null && !Holds(s.If, "if", out string inow)) { _skipped.Add($"step {_next + 1} ({s.Action}; if '{s.If}' was false: {inow})"); Out($"step {_next + 1} {s.Action} skipped: '{s.If}' is false ({inow})"); Advance(); continue; }
+					if (s.Until != null && Holds(s.Until, "until", out string unow)) { _skipped.Add($"step {_next + 1} ({s.Action}; '{s.Until}' already held)"); Out($"step {_next + 1} {s.Action} skipped: '{s.Until}' already holds ({unow})"); Advance(); continue; }
 				}
 				AgentActionResult r;
 				try { r = AgentTools.RunStep(A, s); }
@@ -119,18 +122,38 @@ namespace Levy.Common.Agents.Scripts
 		/// <summary>The queue ends on a refusal: the step, its reason and what did not run. Ends as "stuck" (script_stuck wakes the agent) with the full report in the result.</summary>
 		private string Refused(int index, string reason)
 		{
-			_failedIndex = index; _failed = reason;
-			Finish("stuck", $"step {index + 1} of {Total} ({_steps[index].Action} {_steps[index].Describe()}) was refused: {reason}. {Total - index} steps did not run, starting with that one");
+			_failedIndex = index; _failed = reason; Out($"step {index + 1} {_steps[index].Action}: REFUSED: {reason}");
+			Finish("stuck", $"step {index + 1} of {Total} ({_steps[index].Action}) was refused: {reason}. {Total - index} steps did not run, starting with that one");
 			return null;
 		}
 
+		/// <summary>Compact by default: where the queue is, the refused step and its reason, how many steps did not run and the last three outcomes. script_status details=true gives every step's outcome line and the steps still to run (<see cref="DescribeFull"/>).</summary>
+		/// <summary>LEVY_QUEUECOMPACT=0 gives every answer in full (the lab's A/B for the old long answers).</summary>
+		private static readonly bool Compact = Environment.GetEnvironmentVariable("LEVY_QUEUECOMPACT") != "0";
+
 		public override JObject Describe()
+		{
+			if (!Compact) return DescribeFull();
+			var d = base.Describe(); d.Remove("args");
+			if (_routine != null) d["routine"] = _routine;
+			d["steps_total"] = Total; d["steps_done"] = Math.Min(_next, Total);
+			if (_failedIndex >= 0) { d["failed_step"] = _failedIndex + 1; d["failed_reason"] = Short(_failed, 200); }
+			int from = _next < Total ? _next : Total;
+			if (from < Total) d["steps_not_run"] = Total - from;
+			if (_skipped.Count > 0) d["steps_skipped"] = _skipped.Count;
+			if (_last != "" && _failedIndex < 0) d["last_step"] = Short(_last, 160); // after a refusal the refused step's line is in progress and failed_reason
+			d["details"] = "script_status details=true";
+			return d;
+		}
+
+		public override JObject DescribeFull()
 		{
 			var d = base.Describe();
 			if (_routine != null) d["routine"] = _routine;
 			d["steps_total"] = Total; d["steps_done"] = Math.Min(_next, Total);
 			if (_failedIndex >= 0) { d["failed_step"] = _failedIndex + 1; d["failed_reason"] = _failed; }
 			int from = _next < Total ? _next : Total;
+			d["outcomes"] = new JArray(_outcomes);
 			if (from < Total)
 			{
 				d["steps_not_run"] = Total - from;

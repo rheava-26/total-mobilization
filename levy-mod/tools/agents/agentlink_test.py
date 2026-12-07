@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -199,6 +199,21 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("craft checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_mine(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("mine checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_peek(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("peek checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_pickup(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("pickup checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -612,7 +627,13 @@ def e2e_queue(tk, adm):
     tool(tk, "queue", steps=[{"action": "walk", "tiles": -1}, {"action": "place", "tile": [S + 8, f], "item": "Gold Bar"}, {"action": "walk", "tiles": 1}, {"action": "wait", "ticks": 5}])
     st = qwait(tk, 30)
     note(f"queue refusal: {st.get('status')} step {st.get('failed_step')} reason {st.get('failed_reason')} not_run {st.get('steps_not_run')} remaining {json.dumps(st.get('remaining'))[:200]}")
-    check("queue: a refused step ends the queue with that step's reason, and the steps that did not run are listed", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and len(st.get("remaining", [])) == 3 and st.get("failed_reason"), json.dumps(st)[:400])
+    full = tool(tk, "script_status", details=True).get("result", {})
+    check("queue: a refused step ends the queue with that step's reason; the default answer counts the steps that did not run (compact), details=true lists them", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and "remaining" not in st and "args" not in st and st.get("failed_reason") and len(full.get("remaining", [])) == 3 and len(full.get("outcomes", [])) >= 2, json.dumps(st)[:400] + " || " + json.dumps(full)[:300])
+    check("queue: the compact answer is short (under 1000 characters) where the full one carries every step", len(json.dumps(st)) < 1000 and len(json.dumps(full)) > len(json.dumps(st)), f"compact {len(json.dumps(st))} full {len(json.dumps(full))}")
+    r30 = tool(tk, "queue", steps=[{"action": "wait", "ticks": 3}] * 30)
+    n30 = len(json.dumps(r30)); tool(tk, "cancel_script")
+    note(f"queue start answer for 30 steps: {n30} characters")
+    check("queue: starting a 30-step queue answers compactly, not with every step echoed back", r30.get("ok") is True and n30 < 700 and "steps_total" in json.dumps(r30), f"{n30} chars: {json.dumps(r30)[:300]}")
     # ---- a bad step refuses the call and leaves a running queue alone
     tool(tk, "queue", steps=[{"action": "wait", "ticks": 300}]); time.sleep(0.5)
     badq = tool(tk, "queue", steps=[{"action": "walk", "tiles": 1}, {"action": "teleport", "tile": [1, 1]}]); live = tool(tk, "script_status")["result"]
@@ -925,6 +946,18 @@ def coop():
     try: body = tool(ad["token"], "status").get("result", {}).get("body")
     except Exception as e: note(f"coop status failed {e}")
     check("coop: the agent body exists and answers status", bool(body) and s2["agent_bodies"] >= 1, f"{body} {s2}")
+    pi = admin("lab_player_instances"); nf = admin("lab_net_faults")
+    note(f"coopnet: player slots by ModPlayer instance count {pi['by_length']} (expected {pi['expected']}); net faults {nf}")
+    check("coopnet 1: every player slot holds all of the loaded ModPlayers (a short slot makes the network pass's PlayerDisconnect hook index past the end)", list(pi["by_length"].keys()) == [str(pi["expected"])], str(pi))
+    try: coopnet()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coopnet checks completed", False, f"{type(e).__name__}: {e}")
+    # crafting with a human client in the world (Host & Play): the recipe book, the Guide's lookup and body_craft must answer, not fail with a null reference
+    try: coopcraft(ad)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coopcraft checks completed", False, f"{type(e).__name__}: {e}")
     hold = None
     for _ in range(4):
         hold = admin("lab_lend_hold", ms=300)
@@ -936,12 +969,62 @@ def coop():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("coopux checks completed", False, f"{type(e).__name__}: {e}")
+    try: coophuman(ad)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coophuman checks completed", False, f"{type(e).__name__}: {e}")
+    nf = admin("lab_net_faults")
+    check("coopnet 2: the network pass threw nothing through the whole scene (contained faults stay 0)", nf["contained"] == 0, str(nf))
     sock.close()
     for _ in range(40):   # the server notices a closed socket on its next read: seconds on a loaded world
         time.sleep(0.5); st3 = admin("lab_coop_state")
         if st3["client_sockets"] == 0: break
     time.sleep(1.0); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
     if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
+def coopnet():
+    """The network pass and the player slots: an unused slot that something leaves active for a moment, and a levy's dummy swapped into the flyer slot over and over, must not make the pass throw or clear the dummy."""
+    r1 = admin("lab_orphan_slot", slot=12, ms=700)
+    note(f"coopnet orphan slot: {r1}")
+    check("coopnet 3: an active client-less Player in an unused slot is cleared by the network pass without a fault (PlayerDisconnect hooks run on a full Player)", r1["faults"] == 0 and r1["cleared_by_net_pass"] is True, str(r1))
+    ad = admin("state"); time.sleep(0.2)
+    r2 = admin("lab_swap_stress", agent="coop1", ms=2500)
+    note(f"coopnet flyer-slot stress: {r2}")
+    check("coopnet 4: swapping a dummy into the flyer slot 2.5 s over does not make the network pass throw", r2["faults"] == 0, str(r2))
+    check("coopnet 4: and the network pass never clears the dummy mid-swap", r2["clobbered"] == 0, str(r2))
+    check("coopnet 5: the pass still runs between swaps (it is held off only while a dummy stands in the slot)", r2["swaps"] > 50, str(r2))
+
+
+def coopcraft(ad):
+    tk = ad["token"]
+    admin("lab_fake_human", slot=0, name="Eve")   # the host's own player: a real active Player in slot 0 (the raw socket never finishes joining)
+    r = tool(tk, "recipes")
+    check("coopcraft 1: recipes (the crafting menu) answers with a human client in the world", r.get("ok") is True and "crafting menu" in str(r.get("result")), str(r)[:300])
+    r = tool(tk, "recipes", item="Wood Wall")
+    check("coopcraft 1: recipes item=Wood Wall lists the recipe", r.get("ok") is True and "Wood Wall" in str(r.get("result")), str(r)[:300])
+    r = tool(tk, "body_guide_lookup", item="Wood Wall")
+    check("coopcraft 1: body_guide_lookup answers", r.get("ok") is True and "Wood" in str(r.get("result")), str(r)[:300])
+    admin("lab_set_item", agent="coop1", item=9, count=20)   # Wood
+    r = tool(tk, "body_craft", item="Work Bench")
+    check("coopcraft 1: body_craft Work Bench from 20 wood works", r.get("ok") is True, str(r)[:300])
+    r = tool(tk, "body_craft", item="Nonexistent Thing")
+    check("coopcraft 1: an unknown item is a plain refusal, not a crash", "no item named" in str(r) and "could not do that" not in str(r), str(r)[:300])
+    admin("lab_fake_human", slot=0, on=False)
+    # a fault inside the game reaches the agent with what failed and where (not a bare null reference), and the trace is logged
+    pf = admin("lab_plain_fault")
+    check("coopcraft 2: a game fault is named to the agent (type, place, trace pointer)", "NullReferenceException" in pf and ", in " in pf and "server.log" in pf, pf)
+    # the crafting pass throws for this body (a mod's recipe hook): the menu and the craft are worked out by hand and still answer
+    admin("lab_set_item", agent="coop1", item=9, count=20)
+    before = bag_count(tk, "Wood")
+    ok_menu = tool(tk, "recipes", search="Work Bench")
+    admin("lab_recipe_fallback", on=True)
+    try:
+        fb_menu = tool(tk, "recipes", search="Work Bench"); fb_make = tool(tk, "recipes", item="Wood Wall"); fb_guide = tool(tk, "body_guide_lookup", item="Work Bench")
+        fb_craft = tool(tk, "body_craft", item="Work Bench")
+        after = bag_count(tk, "Wood")
+    finally: fs = admin("lab_recipe_fallback", on=False)
+    check("coopcraft 3: with the game's crafting pass throwing, the recipes menu still lists what the bag can make", ok_menu.get("ok") is True and "craftable now" in str(fb_menu) and "Work Bench" in str(fb_menu), str(fb_menu)[:300])
+    check("coopcraft 3: recipes item and the Guide lookup still answer", fb_make.get("ok") is True and "Wood Wall" in str(fb_make) and fb_guide.get("ok") is True and "Work Bench" in str(fb_guide), (str(fb_make) + str(fb_guide))[:300])
+    check("coopcraft 3: body_craft still crafts and takes the wood by hand", fb_craft.get("ok") is True and "crafted 1 x Work Bench" in str(fb_craft) and before - after == 10, f"{str(fb_craft)[:160]} wood {before}->{after} fallbacks {fs}")
 # ====================================================================================================== the co-op chat and commander checks (coopux)
 def chat_events(tok, secs=6.0):
     """chat events an agent receives within secs"""
@@ -961,6 +1044,82 @@ def last_raw(n=1):
     return r[-1] if n == 1 and r else r
 
 
+DD_AD = None
+
+
+def coopdeath(ad0):
+    """Every death event names its cause; a body that left without dying says so; the commander changing (a human joining and leaving) neither kills nor replaces the body."""
+    tk0 = ad0["token"]
+    admin("lab_set_pause_on", setting="none"); admin("resume", reason="coopdeath"); tool(tk0, "resume")   # coopux's last check leaves freeze kinds set and the world may be frozen
+    r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Dd"); ad = admin("add_agent", id="dd", levy_id=r["levy_ids"][0]); tk = ad["token"]   # its own agent: the vanish checks leave a levy's record rough
+    advance(120)
+    note(f"coopdeath: new agent {ad}; body at once: {admin('lab_agent_info', agent='dd')}; state {admin('state')}; status {tool(tk, 'status').get('result', {}).get('body')}")
+    if not admin("lab_agent_info", agent="dd").get("has_body"): note(f"coopdeath: no body yet, spawning one: {admin('lab_respawn_body', agent='dd')}"); advance(60)
+    def death_event(timeout=8.0):
+        t = time.time()
+        while time.time() - t < timeout:
+            for e in events(tk, 0.5):
+                if e["kind"] == "death": return e
+        return None
+    def revive():
+        admin("lab_fast_respawn", agent="dd", ticks=30)
+        for _ in range(60):
+            if not tool(tk, "status").get("result", {}).get("body", {}).get("dead"): return True
+            time.sleep(0.5)
+        return False
+    drain(tk)
+    # a creature
+    admin("lab_kill_as", agent="dd", type=3, name="Zombie"); e = death_event()
+    check("coopdeath 1: a creature's kill names it", e is not None and "died of" in e["text"] and "Zombie" in e["text"] and e.get("data", {}).get("kind") == "creature", str(e)[:300])
+    check("coopdeath 1: the death carries where, the HP a moment before and the clock", e is not None and all(k in e.get("data", {}) for k in ("x", "y", "hp_max", "clock")), str((e or {}).get("data")))
+    revive(); drain(tk)
+    # damage over time
+    admin("lab_kill_as", agent="dd", dot=True, buff=24); e = death_event()   # On Fire!
+    check("coopdeath 2: damage over time names the debuffs on the body", e is not None and e.get("data", {}).get("kind") == "damage_over_time" and "damage over time" in e["text"], str(e)[:300])
+    revive(); drain(tk)
+    # a fall
+    admin("lab_kill_as", agent="dd", type=-1, name="Fall damage", fall=61); e = death_event()
+    check("coopdeath 3: a fall says how many tiles", e is not None and "fall of 61 tiles" in e["text"], str(e)[:300])
+    revive(); drain(tk)
+    # no recorded source at all (the old death: no cause)
+    admin("lab_kill_as", agent="dd", type=-1, name=""); e = death_event()
+    check("coopdeath 4: a death with no recorded source says so instead of saying nothing", e is not None and "no recorded source" in e["text"] and e.get("data", {}).get("kind") == "unknown", str(e)[:300])
+    revive(); drain(tk)
+    # the body leaves without dying: the record forgets it (the body NPC stays), then remembers it again
+    v = admin("lab_vanish", agent="dd"); e = death_event()
+    check("coopdeath 5: a body that vanished says it did not die and why", e is not None and "did NOT die" in e["text"] and e.get("data", {}).get("kind") == "vanished" and e.get("data", {}).get("died") is False and "record" in e["text"], str(e)[:300])
+    admin("lab_relink", agent="dd"); drain(tk); time.sleep(0.5); drain(tk)
+    w1 = admin("lab_why_gone", agent="dd", who=-1)
+    zb = tool(tk, "status")["result"]["body"]; z = admin("lab_spawn_enemy", type=3, x=zb["x"] + 80, y=zb["y"] - 2)
+    w2 = admin("lab_why_gone", agent="dd", who=z["who"]); admin("lab_release_npc", who=z["who"])
+    check("coopdeath 6: the reason names a body never placed, and an NPC slot another creature now holds", "not been in the world yet" in w1 and "Zombie" in w2 and "slot" in w2, f"{w1} | {w2}")
+    global DD_AD
+    DD_AD = ad
+    return
+
+
+def coophuman(ad0):
+    """A human joins and leaves (the commander changes) with agent levies in the world: bodies stay, the human's own army size does not bench them. Runs after the chat checks (the fake human clears slot 11 on its own in a server that never self-stepped)."""
+    tk0 = ad0["token"]; ad = DD_AD; tk = ad["token"]
+    admin("lab_set_pause_on", setting="none"); admin("resume", reason="coophuman")
+    drain(tk0, tk)
+    # the commander changes: a human joins and leaves; the body stays the same body, alive, no death or respawn event
+    b0 = admin("lab_agent_info", agent="dd"); who0 = admin("lab_body_debug", agent="dd") if False else None
+    admin("lab_heal"); st0 = tool(tk, "status")["result"]["body"]; admin("lab_fake_human", slot=11, name="Eve", on=True); time.sleep(2.5)
+    st1 = tool(tk, "status")["result"]["body"]
+    # the human's own active army size (Levy: Performance) is a limit on HER levies: an agent levy attached to her is not benched by it
+    admin("lab_army_cap", name="Eve", cap=1)
+    time.sleep(1.5)
+    st_cap = tool(tk, "status")["result"]["body"]; st_cap0 = tool(tk0, "status")["result"]["body"]; evs_cap = []; t = time.time()
+    while time.time() - t < 1.5: evs_cap += [x for x in events(tk, 0.4) + events(tk0, 0.1) if x["kind"] in ("death", "respawn")]
+    admin("lab_army_cap", name="Eve", cap=0)
+    check("coophuman 2: a human's active army size does not bench the agent levies attached to her (two agent levies, a size of 1: both bodies stay)", not st_cap["dead"] and "x" in st_cap and not st_cap0["dead"] and "x" in st_cap0 and not evs_cap, f"{st_cap} {st_cap0} events {[x['text'] for x in evs_cap]}")
+    admin("lab_fake_human", slot=11, on=False); time.sleep(2.5); st2 = tool(tk, "status")["result"]["body"]
+    evs = []; t = time.time()
+    while time.time() - t < 2.0: evs += [x for x in events(tk, 0.4) if x["kind"] in ("death", "respawn")]
+    check("coophuman 1: a human joining and leaving changes the commander but neither kills, replaces nor moves the agent's body", not st0["dead"] and not st1["dead"] and not st2["dead"] and not evs and abs(st0["x"] - st2["x"]) <= 14 and st1["hp"] == st0["hp"], f"{st0['x']},{st0['y']} hp {st0['hp']} -> {st1['x']},{st1['y']} hp {st1['hp']} -> {st2['x']},{st2['y']} hp {st2['hp']} events {[x['text'] for x in evs]}")
+
+
 def coopux(ad1, ordinary):
     """What a player sees and does beside agents: chat while dead, name colours, the overhead words, who a human's line wakes, High Command, whose levies the agents are, and what an agent is told about time."""
     import re, subprocess, stat
@@ -968,6 +1127,10 @@ def coopux(ad1, ordinary):
     r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Zed"); lid2 = r["levy_ids"][0]
     ad2 = admin("add_agent", id="zed", levy_id=lid2); a2 = ad2["token"]
     advance(120); drain(a1, a2)
+    try: coopdeath(ad1)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coopdeath checks completed", False, f"{type(e).__name__}: {e}")
     # ---- 1. say while dead
     admin("lab_kill", agent="coop1")
     dead = False
@@ -1316,6 +1479,137 @@ def tpx(adm, x, y):
     tp(adm, x, y)
 
 
+def e2e_mine(tk, adm):
+    """Mining a tile within reach in the tunnels the agents dig (3-high tunnels, 2-wide shafts): a tile 2 blocks away is mined from where the body stands, never refused with 'no path'."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    for it, n in (("Molten Pickaxe", 1), ("Copper Pickaxe", 1)): admin("give", agent=aid, item=it, count=n)
+    def stage():
+        set_tiles(box_tiles(SX - 6, SX + 60, f - 30, f, -1) + box_tiles(SX - 6, SX + 60, y0, y0 + 40, 1))
+    def mine(tx, ty, label, stand):
+        r = tool(tk, "body_mine", tile=[tx, ty]); b = wait_idle(tk, 30) if not refused(r) else body(tk)
+        txt = (r.get("error") or json.dumps(r.get("result"))) if refused(r) else b.get("last_result", "")
+        gone = admin("lab_tiles", at=[[tx, ty]])[0] == -1
+        ok = gone and "no path" not in txt and "within reach" not in txt
+        check(f"mine: {label}: the tile {tx - stand[0]:+d},{ty - stand[1]:+d} from the body's feet is mined from where it stands", ok, f"{txt[:200]} | body ({b['x']},{b['y']}) from {stand} gone={gone}")
+        return ok
+    TY = y0 + 8          # the tunnel's top row
+    # ---- a 3-high horizontal tunnel; the body near its mouth
+    fx, fy = SX + 2, TY + 2          # feet tile (the lowest air row)
+    for label, dx, dy in (("tunnel face 2 ahead at body height", 3, -1), ("tunnel face 2 ahead at the feet row", 3, 0), ("ceiling 2 up", 1, -3), ("floor 1 below", 1, 1), ("tunnel face 2 ahead, one up", 3, -2)):
+        stage(); set_tiles(box_tiles(SX, SX + 2 + (2 if dx >= 3 else 10), TY, TY + 2, -1)); tpx(adm, fx, fy); time.sleep(0.7)
+        mine(fx + dx, fy + dy, label, (fx, fy))
+    # ---- a 2-wide vertical shaft, the body at the bottom; its walls 1 and 2 away, the floor and the stone below
+    sx_, sy_ = SX + 20, y0 + 10
+    for label, dx, dy in (("shaft wall 2 across at the feet row", 2, 0), ("shaft wall 2 across, one up", 2, -1), ("shaft floor 1 below", 0, 1), ("shaft floor 2 below (second block)", 0, 2), ("shaft wall left", -1, -1)):
+        stage(); set_tiles(box_tiles(SX + 20, SX + 21, f - 6, y0 + 10, -1)); tpx(adm, sx_, sy_); time.sleep(0.7)
+        mine(sx_ + dx, sy_ + dy, label, (sx_, sy_))
+    # ---- beyond reach in solid rock with no place to stand: the body digs toward the tile (a player would) and mines it
+    for label, dx, dy, kind in (("shaft floor 5 below (one past reach)", 0, 5, "shaft"), ("tunnel face 7 ahead through solid rock", 7, 0, "tunnel"), ("tunnel ore 6 ahead and 2 up", 6, -2, "tunnel")):
+        stage()
+        if kind == "shaft": set_tiles(box_tiles(SX + 20, SX + 21, f - 6, y0 + 10, -1)); fx_, fy_ = SX + 20, y0 + 10
+        else: set_tiles(box_tiles(SX, SX + 2, TY, TY + 2, -1)); fx_, fy_ = SX + 1, TY + 2
+        tpx(adm, fx_, fy_); time.sleep(0.7)
+        mine(fx_ + dx, fy_ + dy, label, (fx_, fy_))
+    # ---- a stair-stepped tunnel: the tile is 2 across and 3 up
+    stage(); set_tiles(box_tiles(SX + 40, SX + 43, TY, TY + 2, -1) + box_tiles(SX + 44, SX + 45, TY - 2, TY, -1))
+    tpx(adm, SX + 41, TY + 2); time.sleep(0.7)
+    mine(SX + 43, TY - 1, "stair step 2 across, 3 up", (SX + 41, TY + 2))
+
+
+def e2e_peek(tk, adm):
+    """peek_chest: a chest within reach or seen within N tiles is listed, read only; an unseen or far one is refused with the reason."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
+    check("peek: peek_chest is a tool", "peek_chest" in names, str(names)[:200])
+    set_tiles(box_tiles(SX - 6, SX + 120, f - 30, f, -1) + box_tiles(SX - 6, SX + 120, y0, y0 + 20, 1))
+    admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(0.8)
+    near = admin("lab_chest_make", x=SX + 8, y=f, item=9, count=37)        # 4 tiles away
+    mid = admin("lab_chest_make", x=SX + 20, y=f, item=22, count=11)       # 16 tiles away
+    mid2 = admin("lab_chest_make", x=SX + 30, y=f, item=22, count=12)      # 26 tiles away
+    far = admin("lab_chest_make", x=SX + 100, y=f, item=23, count=5)       # 96 tiles away
+    admin("lab_scan_now"); time.sleep(0.5); admin("lab_scan_now")
+    bag0 = tool(tk, "look", what="inventory")["result"]["bag"]
+    r = tool(tk, "peek_chest"); res = r.get("result", {})
+    check("peek: with no argument the nearest seen chest is listed with its stacks, read only", r.get("ok") and res.get("chest") == near["chest"] and any("Wood x37" in l for l in res.get("items", [])) and res.get("read_only") is True, json.dumps(r)[:400])
+    check("peek: a chest 4 tiles away is within reach", res.get("in_reach") is True, json.dumps(res)[:300])
+    r2 = tool(tk, "peek_chest", chest=mid["chest"]); res2 = r2.get("result", {})
+    check("peek: a seen chest 16 tiles away is listed (not in reach)", r2.get("ok") and res2.get("in_reach") is False and any("x11" in l for l in res2.get("items", [])), json.dumps(r2)[:400])
+    r3 = tool(tk, "peek_chest", chest=mid2["chest"]); res3 = r3.get("result", {})
+    check("peek: the default radius reaches 24 tiles; a chest 26 tiles away is refused and says how far", "tiles away" in json.dumps(r3) and "items" not in json.dumps(r3), json.dumps(r3)[:300])
+    r4 = tool(tk, "peek_chest", chest=far["chest"], radius=60)
+    check("peek: a chest 96 tiles away is refused whatever the radius", "tiles away" in json.dumps(r4) and "items" not in json.dumps(r4), json.dumps(r4)[:300])
+    r5 = tool(tk, "peek_chest", tile=[near["x"] + 1, near["y"]]); res5 = r5.get("result", {})
+    check("peek: tile=[x,y] on any tile of the chest names it", r5.get("ok") and res5.get("chest") == near["chest"], json.dumps(r5)[:300])
+    r6 = tool(tk, "peek_chest", chest=9999)
+    check("peek: an index with no chest is a plain refusal", "no chest with index" in json.dumps(r6), json.dumps(r6)[:200])
+    bag1 = tool(tk, "look", what="inventory")["result"]["bag"]
+    check("peek: nothing was taken (the chest still holds its 37 wood and the bag is unchanged)", admin("lab_chest_count", chest=near["chest"]) == 37 and bag0 == bag1, f"{admin('lab_chest_count', chest=near['chest'])} {bag0} vs {bag1}")
+
+
+ITEM_SPARK = "WandofSparking"
+
+
+def e2e_pickup(tk, adm):
+    """Items a player leaves on the ground: the body picks up whatever it stands on without being told, items in grab range fly to it (the player's pull, synced), a popup with the item's name shows over its head, and a grab delay is kept."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    set_tiles(box_tiles(SX - 6, SX + 120, f - 30, f, -1) + box_tiles(SX - 6, SX + 120, y0, y0 + 20, 1))
+    admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(1.0)
+    def bp(): return admin("lab_body_px", agent=aid)
+    def st(): return admin("lab_pickup_stats")
+    def probe(k): return admin("lab_item_probe", item=k)
+    # 1. an item right on the body: picked up with no call, popup over the head, nothing else needed
+    b = bp(); w0 = bag_count(tk, "Wood"); s0 = st()
+    k = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=20, delay=0)
+    advance(20)
+    p1 = probe(k); s1 = st()
+    check("pickup 1: an item under the body goes into the bag with no call (the body picks up what it walks over)", not p1["active"] and bag_count(tk, "Wood") == w0 + 20, f"{p1} wood {w0}->{bag_count(tk, 'Wood')}")
+    check("pickup 1: a popup with the item's name and count was sent for the whole server to show over the head", s1["popups"] == s0["popups"] + 1 and s1["last_popup"] == "Wood (20)", f"{s0} -> {s1}")
+    k = admin("lab_item_at", px=b["x"], py=b["y"], item=ITEM_SPARK, count=1, delay=0)
+    advance(20); s2 = st()
+    check("pickup 1: a single item's popup is its name alone", s2["last_popup"] == "Wand of Sparking" and bag_count(tk, "Wand of Sparking") >= 1, str(s2))
+    # 2. an item beside the body, inside the grab range but not touching: it flies to the body, then goes in
+    b = bp(); w1 = bag_count(tk, "Wood"); s0 = st()
+    k = admin("lab_item_at", px=b["right"] + 30, py=b["y"], item=9, count=5, delay=0)
+    p0 = probe(k); dist0 = abs(p0["x"] - b["x"])
+    advance(1); pa = probe(k)
+    moved = pa["active"] and abs(pa["x"] - b["x"]) < dist0 - 1 and pa["vx"] < -1
+    advance(30); pz = probe(k); s1 = st()
+    check("pickup 2: an item 30 px from the body (inside the player's grab range) is pulled toward it", moved and s1["pulled"] > s0["pulled"], f"dist {dist0:.0f} -> {abs(pa['x'] - b['x']) if pa['active'] else 'gone'} vx {pa.get('vx')} pulled {s0['pulled']}->{s1['pulled']}")
+    check("pickup 2: and goes into the bag when it reaches it", not pz["active"] and bag_count(tk, "Wood") == w1 + 5, f"{pz} wood {w1}->{bag_count(tk, 'Wood')}")
+    # 3. an item far out of range stays where it is
+    b = bp(); k = admin("lab_item_at", px=b["right"] + 140, py=b["y"], item=9, count=1, delay=0); advance(90); pf = probe(k)
+    check("pickup 3: an item 140 px away is left alone", pf["active"] and abs(pf["vx"]) < 0.5, str(pf));
+    # 4. a grab delay (what a thrown item carries) is respected, then the item is taken
+    b = bp(); w2 = bag_count(tk, "Wood"); k = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=3, delay=100)
+    advance(40); pd = probe(k)
+    check("pickup 4: an item with 100 ticks of grab delay left under the body is not taken yet", pd["active"] and bag_count(tk, "Wood") == w2, f"{pd}")
+    advance(120); pd2 = probe(k)
+    check("pickup 4: and is taken once the delay is over", not pd2["active"] and bag_count(tk, "Wood") == w2 + 3, f"{pd2} wood {w2}->{bag_count(tk, 'Wood')}")
+    # 5. an item slot index left on the thrown list by an item that is gone does not hold the next item that lands in that slot
+    b = bp(); w3 = bag_count(tk, "Wood"); r = admin("lab_stale_thrown", px=b["x"], py=b["y"])
+    advance(8); k5 = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=7, delay=0)
+    advance(25); ps = probe(k5)
+    check("pickup 5: a human's item landing in a slot the body once threw into is picked up at once (the stale thrown mark is dropped)", k5 == r["stale"] and not ps["active"] and bag_count(tk, "Wood") == w3 + 7, f"{r} item slot {k5} {ps} wood {w3}->{bag_count(tk, 'Wood')}")
+    # 6. the grab range is the player's own rule for the body's gear
+    gr = admin("lab_grab_range", agent=aid)
+    check("pickup 6: the body's item grab range is the player's rule on its gear (at least the default 38 pixels, no Treasure Magnet worn)", 38 <= gr["range"] <= 80 and gr["treasure_magnet"] is False, str(gr))
+
+
 def e2e_input(tk, adm):
     """Held jump (a ledge climbed in one hold), Smart Cursor digging, drop and give, on the real body in a stone stage far east of the arena."""
     import re as _re
@@ -1481,6 +1775,12 @@ def e2e_input(tk, adm):
     time.sleep(0.5)
     wa, wb = bag_count(tk, "Wood"), bag_count(tk2, "Wood"); a1x = body(tk)["x"]
     note(f"input give 15 Wood to r2 from {SX + 8} (friend at {SX + 44}): {json.dumps(r.get('result') or r.get('error'))[:120]}; result: {last}; bag a {wood_a}->{wa}, friend {wood_b}->{wb}; most Wood on the ground at once {seen_item}; giver now at x {a1x}")
+    if wb != wood_b + 15:
+        try:
+            near = admin("lab_items_near", x=SX + 44, y=f, r=4, type=9)
+            note("input give debug (why the friend does not take each Wood stack near it): " + json.dumps([(it["slot"], it.get("stack"), admin("lab_pickup_why", agent="r2", item=it["slot"])) for it in near])[:1200])
+            note("input give debug: friend status " + json.dumps(tool(sec["token"], "status").get("result", {}).get("body")))
+        except Exception as e: note(f"give debug failed {e}")
     check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
     check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
     nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)
@@ -1863,6 +2163,21 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("input checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_mine:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_mine(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("mine checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_peek(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("peek checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_pickup(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("pickup checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return

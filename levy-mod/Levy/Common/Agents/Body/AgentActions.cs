@@ -175,6 +175,11 @@ namespace Levy.Common.Agents.Body
 	internal sealed class MineAction : AgentAction
 	{
 		private readonly Point _t; private readonly bool _wall; private int _slot; private AgentWorld.ToolKind _kind; private string _what; private Walker _w;
+		private AgentAction _dig; private bool _digTried; public static long Approached;
+		/// <summary>True for the agent's own mine (the body_mine tool and the queue's mine step): a tile it cannot walk up to is dug toward. Mining that other systems run (a levy's work, a dig's own swings) never starts a dig of its own.</summary>
+		public bool Approach;
+		/// <summary>LEVY_MINEDIG=0 switches the dig-toward-it approach off (the lab's A/B for the old refusal).</summary>
+		internal static readonly bool DigOn = Environment.GetEnvironmentVariable("LEVY_MINEDIG") != "0";
 		private int _swings, _prevAnim, _useTicks, _fallbackTimer; private bool _fallback; private int _startType;
 		public static long ItemCheckSwings, FallbackSwings, Mined;
 		public MineAction(Point t, bool wall) { _t = t; _wall = wall; }
@@ -222,9 +227,20 @@ namespace Levy.Common.Agents.Body
 			Item tool = b.Bag[_slot];
 			if (AgentWorld.InReach(b.Npc.NPC.position, _t.X, _t.Y, tool.tileBoost)) { _w = null; return null; }
 			if (!AgentWorld.StandFor(b.Npc.NPC.Bottom, _t.X, _t.Y, tool.tileBoost, false, out Point st))
-				return Fail($"no place to stand within reach of {P(_t)} ({Player.tileRangeX + tool.tileBoost} tiles across, {Player.tileRangeY + tool.tileBoost} up or down): dig toward it (DigTo) or build up to it");
+				return StartDig(b, $"no place to stand within reach of {P(_t)} ({Player.tileRangeX + tool.tileBoost} tiles across, {Player.tileRangeY + tool.tileBoost} up or down)");
 			_w = new Walker(st, 0, 0);
 			return null;
+		}
+
+		/// <summary>A tile beyond reach that the body cannot walk up to (solid rock around it, or no way to the stand): a miner digs toward it, as a player would, and mines it from there. Once per mine; the dig is a DigTo (its own limits and refusals apply).</summary>
+		private AgentActionResult StartDig(AgentBody b, string why)
+		{
+			if (!DigOn || !Approach || _dig != null || _digTried || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) < 0) return Fail(why + "; dig toward it (DigTo) or build up to it");
+			_digTried = true; _w = null;
+			var d = new DigToAction(_t); var r = d.Start(b);
+			if (r == null) { _dig = d; Approached++; Progress = "digging toward " + P(_t); return null; }
+			if (!r.Ok) return Fail(why + "; digging toward it was refused: " + r.Reason);
+			return Reach(b); // already next to it
 		}
 
 		private bool Done()
@@ -237,12 +253,21 @@ namespace Levy.Common.Agents.Body
 		{
 			var n = b.Npc;
 			if (Done()) return Finish(b);
+			if (_dig != null)
+			{
+				_dig.Age++; var dr = _dig.Tick(b); Progress = "digging toward " + P(_t) + (_dig.Progress != null ? " (" + _dig.Progress + ")" : "");
+				if (dr == null) return _dig.Age > _dig.MaxTicks ? Fail("digging toward " + P(_t) + " timed out") : null;
+				_dig = null;
+				if (!dr.Ok) return Fail("can't get within reach of " + P(_t) + ": digging toward it stopped: " + dr.Reason);
+				var rr = Reach(b); if (rr != null) return rr;
+				if (_w != null) return null;
+			}
 			if (_w != null)
 			{
 				Progress = "walking within reach";
 				var r = _w.Step(b);
 				if (r == null) return null;
-				if (!r.Ok) return Fail("can't get within reach of " + P(_t) + ": " + r.Reason);
+				if (!r.Ok) return StartDig(b, "can't get within reach of " + P(_t) + ": " + r.Reason);
 				_w = null;
 			}
 			Item tool = b.Bag[_slot];

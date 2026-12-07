@@ -27,6 +27,7 @@ namespace Levy.Common.Agents.Link
 		private static readonly bool LabEnv = Environment.GetEnvironmentVariable("LEVY_AGENTLINK_LAB") == "1";
 		public static bool On => LabEnv && AgentMode.On;
 		private static readonly Dictionary<int, StubBody> Stubs = new();
+		private static readonly Dictionary<string, int> Unlinked = new();
 		public static int Cx, FloorY; public static Point Copper, ChestAt, Silver; public static int ChestIndex = -1;
 		private static Func<int, IAgentBody> _prev;
 		// the real-body arena (lab_real_setup): the end-to-end check through the HTTP link
@@ -251,6 +252,80 @@ namespace Levy.Common.Agents.Link
 				return new JObject { ["lent"] = n, ["still_active"] = still };
 			};
 			AgentAdmin.Extra["lab_coop_levy"] = AgentAdmin.LabCoopLevy;
+			// coopbugs: the network pass's contained faults, and how many ModPlayer instances each player slot holds (a slot built before the mods loaded holds fewer: the hook list then indexes past the end)
+			AgentAdmin.Extra["lab_net_faults"] = j => new JObject { ["contained"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults, ["skipped"] = global::Levy.Common.Owner.NetThreadGuard.SkippedPasses, ["refused"] = global::Levy.Common.Owner.NetThreadGuard.RefusedFrames, ["clobbered"] = Parity.ParityLend.Clobbered };
+			// coopbugs: a death with a known killer (npc type + name, damage over time with a debuff, a fall of N tiles), and a body that leaves the world without dying
+			AgentAdmin.Extra["lab_kill_as"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc");
+				s.LastAttackerIndex = -1; s.LastAttackerType = (int?)j["type"] ?? -1; s.LastAttackerName = (string)j["name"] ?? ""; s.DiedOfDot = (bool?)j["dot"] ?? false;
+				if (j["fall"] != null) { s.LastFallTiles = (int)j["fall"]; s.LastAttackerName = global::Levy.Common.Util.LevyUtil.T("Damage.KillerFall"); }
+				if (j["buff"] != null) s.NPC.AddBuff((int)j["buff"], 600);
+				s.NPC.StrikeInstantKill(); return true;
+			};
+			// the record forgets its body (BodyIndex -1) while the body NPC stays in the world, and remembers it again: what the agent sees when a body is gone without a death. Nothing in the world changes.
+			AgentAdmin.Extra["lab_vanish"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record; var n = a?.Npc ?? throw new ArgumentException("no body npc");
+				Unlinked[a.Id] = rec.BodyIndex; rec.BodyIndex = -1; return new JObject { ["slot"] = n.whoAmI };
+			};
+			AgentAdmin.Extra["lab_relink"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (Unlinked.TryGetValue(a.Id, out int idx)) { rec.BodyIndex = idx; Unlinked.Remove(a.Id); } return rec.BodyIndex; };
+			AgentAdmin.Extra["lab_why_gone"] = j => AgentDeaths.WhyBodyGone(AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"), (int)j["who"], -1);
+			AgentAdmin.Extra["lab_respawn_body"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.HasBody) return -2; rec.Dead = false; rec.CurrentHp = rec.MaxHp; return Systems.RosterSystem.Instance.SpawnBody(rec, new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f)); };
+			// coopbugs: world items as a human leaves them (no thrower lock, a chosen grab delay), where they are, and what the body's pickup did
+			AgentAdmin.Extra["lab_body_px"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Npc ?? throw new ArgumentException("no body npc"); return new JObject { ["x"] = s.Center.X, ["y"] = s.Center.Y, ["left"] = s.Hitbox.Left, ["right"] = s.Hitbox.Right, ["top"] = s.Hitbox.Top, ["bottom"] = s.Hitbox.Bottom }; };
+			AgentAdmin.Extra["lab_item_at"] = j =>
+			{
+				var pos = new Vector2((float)j["px"], (float)j["py"]); var it = new Item(); it.SetDefaults(j["item"].Type == JTokenType.String ? ItemID.Search.GetId((string)j["item"]) : (int)j["item"]); it.stack = (int?)j["count"] ?? 1;
+				int k = Item.NewItem(new EntitySource_WorldEvent(), pos, Vector2.Zero, it, noBroadcast: true); var m = Main.item[k];
+				m.position = pos - new Vector2(m.width / 2f, m.height / 2f); m.velocity = Vector2.Zero; m.noGrabDelay = (int?)j["delay"] ?? 0;
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, k);
+				return k;
+			};
+			AgentAdmin.Extra["lab_item_probe"] = j => { var m = Main.item[(int)j["item"]]; return new JObject { ["active"] = m.active && !m.IsAir, ["x"] = m.Center.X, ["y"] = m.Center.Y, ["vx"] = m.velocity.X, ["vy"] = m.velocity.Y, ["grabbed"] = m.beingGrabbed, ["delay"] = m.noGrabDelay, ["stack"] = m.stack }; };
+			AgentAdmin.Extra["lab_pickup_stats"] = j => new JObject { ["pulled"] = Body.AgentBodySystem.Pulled, ["popups"] = Body.AgentBodySystem.PopupsSent, ["last_popup"] = Body.AgentBodySystem.LastPopup };
+			AgentAdmin.Extra["lab_stale_thrown"] = j =>
+			{
+				// an item the body threw is gone, and its slot index is still on the thrown list; the next item to land in that slot is a human's
+				var one = new Item(); one.SetDefaults(ItemID.Wood); int k = Item.NewItem(new EntitySource_WorldEvent(), new Vector2((float)j["px"], (float)j["py"]), Vector2.Zero, one, noBroadcast: true);
+				Body.AgentBodySystem.AgentThrown.Add(k); Main.item[k].TurnToAir(); Main.item[k].active = false;
+				return new JObject { ["stale"] = k };
+			};
+			AgentAdmin.Extra["lab_pickup_why"] = j => { var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); var s = a.Soldier ?? throw new ArgumentException("no body npc"); return Body.AgentBodySystem.WhyNot((Body.AgentBody)a.Body, s, (int)j["item"]); };
+			AgentAdmin.Extra["lab_grab_range"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Soldier ?? throw new ArgumentException("no body npc"); var it = new Item(); it.SetDefaults((int?)j["item"] ?? ItemID.Wood); return new JObject { ["range"] = Body.AgentBodySystem.GrabRangeOf(s, it), ["treasure_magnet"] = s.Dummy.treasureMagnet }; };
+			AgentAdmin.Extra["lab_army_cap"] = j => { global::Levy.Common.Systems.RosterSystem.Instance.SetArmyCap((string)j["name"], (int)j["cap"]); return global::Levy.Common.Systems.RosterSystem.ArmyCapOf((string)j["name"]); };
+			AgentAdmin.Extra["lab_recipe_fallback"] = j => { Body.RecipeBook.ForceFallback = (bool?)j["on"] ?? true; return new JObject { ["on"] = Body.RecipeBook.ForceFallback, ["fallbacks"] = Body.RecipeBook.Fallbacks }; };
+			AgentAdmin.Extra["lab_plain_fault"] = j => { try { object o = null; return o.ToString(); } catch (Exception e) { return AgentHttpServer.Plain(e); } };
+			// an active, client-less Player left in an unused slot for ms milliseconds on the game thread, no gate held (what any unguarded lend does): the network pass clears it and runs the PlayerDisconnect hooks on the slot
+			AgentAdmin.Extra["lab_orphan_slot"] = j =>
+			{
+				int slot = (int)j["slot"], ms = (int?)j["ms"] ?? 500; var p = Main.player[slot]; bool was = p.active;
+				long f0 = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults, c0 = LabDisconnectProbe.Calls;
+				p.active = true; System.Threading.Thread.Sleep(ms); bool cleared = !Main.player[slot].active; Main.player[slot].active = was;
+				return new JObject { ["faults"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults - f0, ["hook_calls"] = LabDisconnectProbe.Calls - c0, ["cleared_by_net_pass"] = cleared, ["slot_instances"] = Main.player[slot].ModPlayers.Length };
+			};
+			// an enemy's AI call swaps a levy's dummy into the flyer slot (254) over and over for ms milliseconds; no other gate is held
+			AgentAdmin.Extra["lab_swap_stress"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc"); int ms = (int?)j["ms"] ?? 1500;
+				long f0 = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults, c0 = global::Levy.Common.Targeting.EnemyTargeting.SwapClobbered, h0 = LabDisconnectProbe.Calls; long n = 0;
+				var sw = Stopwatch.StartNew();
+				while (sw.ElapsedMilliseconds < ms)
+				{
+					global::Levy.Common.Targeting.EnemyTargeting.Swap(s, global::Levy.Common.Targeting.EnemyTargeting.FlyerSlot);
+					System.Threading.Thread.SpinWait(4000);
+					global::Levy.Common.Targeting.EnemyTargeting.Unswap(); n++;
+					System.Threading.Thread.Sleep(0);
+				}
+				global::Levy.Common.Targeting.EnemyTargeting.EnsureSlotRestored();
+				return new JObject { ["swaps"] = n, ["faults"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults - f0, ["clobbered"] = global::Levy.Common.Targeting.EnemyTargeting.SwapClobbered - c0, ["hook_calls"] = LabDisconnectProbe.Calls - h0, ["skipped_passes"] = global::Levy.Common.Owner.NetThreadGuard.SkippedPasses };
+			};
+			AgentAdmin.Extra["lab_player_instances"] = j =>
+			{
+				int want = ModLoader.Mods.Sum(m => m.GetContent<ModPlayer>().Count()); var short_ = new JArray(); var lens = new Dictionary<int, int>();
+				for (int i = 0; i < Main.player.Length; i++) { int n; try { n = Main.player[i]?.ModPlayers.Length ?? -1; } catch (Exception) { n = -2; } lens[n] = lens.TryGetValue(n, out int c) ? c + 1 : 1; if (n != want && n >= 0 && short_.Count < 20) short_.Add(i); }
+				return new JObject { ["expected"] = want, ["by_length"] = new JObject(lens.Select(kv => new JProperty(kv.Key.ToString(), kv.Value))), ["short_slots"] = short_ };
+			};
 			// ---- the co-op chat and commander scene (agentlink_test.py coop). Self-contained: it compiles against a build without the chat/commander features (they are reached by reflection), so the old behaviour can be measured.
 			if (!_rawHooked) { _rawHooked = true; Terraria.Chat.On_ChatHelper.BroadcastChatMessage += RawSpy; Terraria.Chat.On_ChatHelper.BroadcastChatMessageAs += RawSpyAs; }
 			AgentAdmin.Extra["lab_fake_human"] = j =>

@@ -16,6 +16,7 @@ Rules for writers:
 
 ## Session reports
 (PC session: newest first. Date, build, who played, result, where the logs are.)
+- 2026-12-07 17:20 (PC session): co-op log set up on Eve's PC; this line tests that the PC session can push.
 
 ## Agents' voices
 (PC session: notable check-in and feedback lines, quoted, with the agent's name and time.)

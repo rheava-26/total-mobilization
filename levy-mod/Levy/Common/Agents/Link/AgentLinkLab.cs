@@ -251,6 +251,16 @@ namespace Levy.Common.Agents.Link
 				return new JObject { ["lent"] = n, ["still_active"] = still };
 			};
 			AgentAdmin.Extra["lab_coop_levy"] = AgentAdmin.LabCoopLevy;
+			// coopbugs: the network pass's contained faults, and how many ModPlayer instances each player slot holds (a slot built before the mods loaded holds fewer: the hook list then indexes past the end)
+			AgentAdmin.Extra["lab_net_faults"] = j => new JObject { ["contained"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults, ["skipped"] = global::Levy.Common.Owner.NetThreadGuard.SkippedPasses, ["refused"] = global::Levy.Common.Owner.NetThreadGuard.RefusedFrames, ["clobbered"] = Parity.ParityLend.Clobbered };
+			AgentAdmin.Extra["lab_recipe_fallback"] = j => { Body.RecipeBook.ForceFallback = (bool?)j["on"] ?? true; return new JObject { ["on"] = Body.RecipeBook.ForceFallback, ["fallbacks"] = Body.RecipeBook.Fallbacks }; };
+			AgentAdmin.Extra["lab_plain_fault"] = j => { try { object o = null; return o.ToString(); } catch (Exception e) { return AgentHttpServer.Plain(e); } };
+			AgentAdmin.Extra["lab_player_instances"] = j =>
+			{
+				int want = ModLoader.Mods.Sum(m => m.GetContent<ModPlayer>().Count()); var short_ = new JArray(); var lens = new Dictionary<int, int>();
+				for (int i = 0; i < Main.player.Length; i++) { int n; try { n = Main.player[i]?.ModPlayers.Length ?? -1; } catch (Exception) { n = -2; } lens[n] = lens.TryGetValue(n, out int c) ? c + 1 : 1; if (n != want && n >= 0 && short_.Count < 20) short_.Add(i); }
+				return new JObject { ["expected"] = want, ["by_length"] = new JObject(lens.Select(kv => new JProperty(kv.Key.ToString(), kv.Value))), ["short_slots"] = short_ };
+			};
 			// ---- the co-op chat and commander scene (agentlink_test.py coop). Self-contained: it compiles against a build without the chat/commander features (they are reached by reflection), so the old behaviour can be measured.
 			if (!_rawHooked) { _rawHooked = true; Terraria.Chat.On_ChatHelper.BroadcastChatMessage += RawSpy; Terraria.Chat.On_ChatHelper.BroadcastChatMessageAs += RawSpyAs; }
 			AgentAdmin.Extra["lab_fake_human"] = j =>

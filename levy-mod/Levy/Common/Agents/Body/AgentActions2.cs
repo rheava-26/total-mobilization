@@ -192,14 +192,25 @@ namespace Levy.Common.Agents.Body
 				{
 					for (int k = 0; k < _times; k++)
 					{
-						d.AdjTiles();
-						Recipe.FindRecipes();
-						bool avail = false;
-						for (int i = 0; i < Main.numAvailableRecipes; i++) if (Main.availableRecipe[i] == _r) { avail = true; break; }
+						bool avail = false, vanilla = true;
+						try
+						{
+							if (RecipeBook.ForceFallback) throw new NullReferenceException("lab: a recipe hook that throws");
+							d.AdjTiles();
+							Recipe.FindRecipes();
+							for (int i = 0; i < Main.numAvailableRecipes; i++) if (Main.availableRecipe[i] == _r) { avail = true; break; }
+						}
+						catch (Exception ex)
+						{
+							// the game's own crafting pass threw for this body (a mod's recipe hook or tile adjacency): decide it by hand from the same facts and take the ingredients by hand
+							vanilla = false; RecipeBook.Fallbacks++;
+							global::Levy.Common.Agents.Link.AgentFault.Log("crafting (tile adjacency / Recipe.FindRecipes)", ex);
+							RecipeBook.ManualAdj(b, d); avail = RecipeBook.ManualCraftable(b, d, rec);
+						}
 						if (!avail) { why = WhyNot(d, rec, b); break; }
 						Item item = rec.createItem.Clone();
 						item.Prefix(-1);
-						rec.Create();
+						if (vanilla) rec.Create(); else RecipeBook.ManualConsume(b, rec);
 						try { RecipeLoader.OnCraft(item, rec, new Item()); } catch (Exception) { }
 						Item left = b.Inv.AddToBag(item);
 						if (!left.IsAir) { int w = Item.NewItem(b.Npc.NPC.GetSource_FromAI(), b.Npc.NPC.Hitbox, left); if (w >= 0) { Main.item[w].noGrabDelay = 100; AgentBodySystem.AgentThrown.Add(w); } why = "the bag is full; the last one was dropped at its feet"; }

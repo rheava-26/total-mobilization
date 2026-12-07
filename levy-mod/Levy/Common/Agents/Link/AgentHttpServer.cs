@@ -109,7 +109,9 @@ namespace Levy.Common.Agents.Link
 		{
 			var m = e.Message ?? "";
 			if (e is ArgumentException || e is InvalidOperationException || e is FormatException || e is KeyNotFoundException) return m.Replace("\r", " ").Replace("\n", " ");
-			return "the game could not do that (" + m.Replace("\r", " ").Replace("\n", " ") + "); try again or ask for something simpler";
+			AgentFault.Log("an agent call", e);
+			string at = AgentFault.Where(e);
+			return "the game could not do that (" + e.GetType().Name + ": " + m.Replace("\r", " ").Replace("\n", " ") + (at.Length > 0 ? ", in " + at : "") + "; the trace is in server.log); try again or ask for something simpler";
 		}
 		public static JObject Err(string e) => new JObject { ["ok"] = false, ["error"] = e };
 	}

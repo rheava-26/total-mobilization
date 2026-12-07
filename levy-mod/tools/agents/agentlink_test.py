@@ -915,6 +915,14 @@ def coop():
     try: body = tool(ad["token"], "status").get("result", {}).get("body")
     except Exception as e: note(f"coop status failed {e}")
     check("coop: the agent body exists and answers status", bool(body) and s2["agent_bodies"] >= 1, f"{body} {s2}")
+    pi = admin("lab_player_instances"); nf = admin("lab_net_faults")
+    note(f"coopnet: player slots by ModPlayer instance count {pi['by_length']} (expected {pi['expected']}); net faults {nf}")
+    check("coopnet 1: every player slot holds all of the loaded ModPlayers (a short slot makes the network pass's PlayerDisconnect hook index past the end)", list(pi["by_length"].keys()) == [str(pi["expected"])], str(pi))
+    # crafting with a human client in the world (Host & Play): the recipe book, the Guide's lookup and body_craft must answer, not fail with a null reference
+    try: coopcraft(ad)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coopcraft checks completed", False, f"{type(e).__name__}: {e}")
     hold = None
     for _ in range(4):
         hold = admin("lab_lend_hold", ms=300)
@@ -926,12 +934,45 @@ def coop():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("coopux checks completed", False, f"{type(e).__name__}: {e}")
+    nf = admin("lab_net_faults")
+    check("coopnet 2: the network pass threw nothing through the whole scene (contained faults stay 0)", nf["contained"] == 0, str(nf))
     sock.close()
     for _ in range(40):   # the server notices a closed socket on its next read: seconds on a loaded world
         time.sleep(0.5); st3 = admin("lab_coop_state")
         if st3["client_sockets"] == 0: break
     time.sleep(1.0); c0 = admin("state"); time.sleep(1.5); c1 = admin("state")
     if not noself: check("coop: when the client leaves the world carries on (self-step returns with the stand-in)", c1["tick"] > c0["tick"] and st3["client_sockets"] == 0, f"{st3} tick {c0['tick']}->{c1['tick']}")
+def coopcraft(ad):
+    tk = ad["token"]
+    admin("lab_fake_human", slot=0, name="Eve")   # the host's own player: a real active Player in slot 0 (the raw socket never finishes joining)
+    r = tool(tk, "recipes")
+    check("coopcraft 1: recipes (the crafting menu) answers with a human client in the world", r.get("ok") is True and "crafting menu" in str(r.get("result")), str(r)[:300])
+    r = tool(tk, "recipes", item="Wood Wall")
+    check("coopcraft 1: recipes item=Wood Wall lists the recipe", r.get("ok") is True and "Wood Wall" in str(r.get("result")), str(r)[:300])
+    r = tool(tk, "body_guide_lookup", item="Wood Wall")
+    check("coopcraft 1: body_guide_lookup answers", r.get("ok") is True and "Wood" in str(r.get("result")), str(r)[:300])
+    admin("lab_set_item", agent="coop1", item=9, count=20)   # Wood
+    r = tool(tk, "body_craft", item="Work Bench")
+    check("coopcraft 1: body_craft Work Bench from 20 wood works", r.get("ok") is True, str(r)[:300])
+    r = tool(tk, "body_craft", item="Nonexistent Thing")
+    check("coopcraft 1: an unknown item is a plain refusal, not a crash", "no item named" in str(r) and "could not do that" not in str(r), str(r)[:300])
+    admin("lab_fake_human", slot=0, on=False)
+    # a fault inside the game reaches the agent with what failed and where (not a bare null reference), and the trace is logged
+    pf = admin("lab_plain_fault")
+    check("coopcraft 2: a game fault is named to the agent (type, place, trace pointer)", "NullReferenceException" in pf and ", in " in pf and "server.log" in pf, pf)
+    # the crafting pass throws for this body (a mod's recipe hook): the menu and the craft are worked out by hand and still answer
+    admin("lab_set_item", agent="coop1", item=9, count=20)
+    before = bag_count(tk, "Wood")
+    ok_menu = tool(tk, "recipes", search="Work Bench")
+    admin("lab_recipe_fallback", on=True)
+    try:
+        fb_menu = tool(tk, "recipes", search="Work Bench"); fb_make = tool(tk, "recipes", item="Wood Wall"); fb_guide = tool(tk, "body_guide_lookup", item="Work Bench")
+        fb_craft = tool(tk, "body_craft", item="Work Bench")
+        after = bag_count(tk, "Wood")
+    finally: fs = admin("lab_recipe_fallback", on=False)
+    check("coopcraft 3: with the game's crafting pass throwing, the recipes menu still lists what the bag can make", ok_menu.get("ok") is True and "craftable now" in str(fb_menu) and "Work Bench" in str(fb_menu), str(fb_menu)[:300])
+    check("coopcraft 3: recipes item and the Guide lookup still answer", fb_make.get("ok") is True and "Wood Wall" in str(fb_make) and fb_guide.get("ok") is True and "Work Bench" in str(fb_guide), (str(fb_make) + str(fb_guide))[:300])
+    check("coopcraft 3: body_craft still crafts and takes the wood by hand", fb_craft.get("ok") is True and "crafted 1 x Work Bench" in str(fb_craft) and before - after == 10, f"{str(fb_craft)[:160]} wood {before}->{after} fallbacks {fs}")
 # ====================================================================================================== the co-op chat and commander checks (coopux)
 def chat_events(tok, secs=6.0):
     """chat events an agent receives within secs"""

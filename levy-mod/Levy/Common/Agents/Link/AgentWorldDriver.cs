@@ -52,7 +52,10 @@ namespace Levy.Common.Agents.Link
 
 		public override void OnWorldLoad()
 		{
-			if (!Main.dedServ || !AgentMode.On) return;
+			bool sp = AgentSp.WorldIsSp();
+			if (!(Main.dedServ || sp) || !AgentMode.On) return;
+			AgentSp.Active = sp; // single player: the client's own loop updates the world; no self-step, no stand-in, no network thread
+			if (sp) { AgentMode.ApplySinglePlayer(); AgentSp.HookChat(); AgentSp.Announce = true; }
 			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); AgentChat.Clear(); AgentPeople.Reset(); AgentFeedback.Reset(); AgentTeam.Reset(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
 			_lastCount = Main.GameUpdateCount;
 			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
@@ -68,11 +71,12 @@ namespace Levy.Common.Agents.Link
 			AgentRunRecorder.Begin();
 			WorldUp = true;
 			try { AgentHttpServer.Start(); } catch (Exception e) { Mod.Logger.Error("[AgentLink] HTTP server did not start: " + e); }
-			Mod.Logger.Info($"[AgentLink] agent mode ON: port {AgentMode.Port}, self-step {AgentMode.SelfStep}, pause-on [{string.Join(",", AgentMode.PauseOn)}], scan every {AgentMode.ScanEvery} ticks, record {AgentMode.Record}");
+			Mod.Logger.Info($"[AgentLink] agent mode ON{(sp ? " (single player)" : "")}: port {AgentMode.Port}, self-step {AgentMode.SelfStep}, pause-on [{string.Join(",", AgentMode.PauseOn)}], scan every {AgentMode.ScanEvery} ticks, record {AgentMode.Record}");
 		}
 
 		public override void OnWorldUnload()
 		{
+			AgentSp.Active = false; AgentSp.PlayerPaused = false; AgentSp.Announce = false;
 			if (!AgentMode.On) return;
 			WorldUp = false;
 			AgentRunRecorder.End();
@@ -144,7 +148,9 @@ namespace Levy.Common.Agents.Link
 		// ---------------------------------------------------------------- the loop
 		private static void LoopPass()
 		{
-			if (!AgentMode.On || !Main.dedServ) return;
+			if (!AgentMode.On) return;
+			if (AgentSp.Active && !AgentSp.AsIf) { SpFrame(); return; } // single player: the client's frame pass; the upkeep follows the world tick (AgentSpSystem.PostUpdateEverything)
+			if (!Main.dedServ) return;
 			if (LoopPasses++ == 0) _lastCount = Main.GameUpdateCount;
 			try { MainThread.Drain(); } catch (Exception e) { Log("main-thread job threw " + e.Message); }
 			uint c = Main.GameUpdateCount;
@@ -167,6 +173,36 @@ namespace Levy.Common.Agents.Link
 			}
 			_lastCount = Main.GameUpdateCount;
 		}
+
+		// ---------------------------------------------------------------- single player
+		private static bool _worldRan;
+		/// <summary>True once per world update the game really ran (set by the DoUpdateInWorld detour), read and cleared by the upkeep gate.</summary>
+		internal static bool TakeWorldRan() { bool r = _worldRan; _worldRan = false; return r; }
+
+		/// <summary>Single player, once per world tick that ran: the same agent upkeep the server runs after its tick.</summary>
+		internal static void SpUpkeep()
+		{
+			NaturalTicks++;
+			try { Upkeep(); } catch (Exception e) { Log("single-player upkeep threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }
+		}
+
+		/// <summary>Single player, every client frame (also while the game is paused): the main-thread job queue, the pause flag, chat, the commander attach and the freeze-frame timeout. No world step happens here.</summary>
+		internal static void SpFrame()
+		{
+			if (!AgentMode.On || !WorldUp) return;
+			AgentSp.FrameSeen();
+			try { MainThread.Drain(); } catch (Exception e) { Log("main-thread job threw " + e.Message); }
+			if (AgentSp.Announce && AgentSp.IsRealSp)
+			{
+				AgentSp.Announce = false;
+				try { Main.NewText($"[Levy] Agent mode is on: the link listens on 127.0.0.1:{AgentMode.Port}. Tokens: {AgentRunRecorder.TokenFile}" + (AgentMode.PauseOn.Length > 0 ? ". A freeze-frame ends with the \"Resume agent freeze-frame\" key." : "."), 120, 220, 255); } catch (Exception) { }
+			}
+			try { AgentChat.Flush(); if ((++LoopPasses & 15) == 0) AttachTick(); } catch (Exception e) { Log("chat/attach threw " + e.GetType().Name + ": " + e.Message); }
+			if (Paused && _pauseTimed && AgentMode.PauseTimeoutSec > 0 && (DateTime.UtcNow - _pauseAt).TotalSeconds > AgentMode.PauseTimeoutSec) Resume("freeze-frame timed out");
+		}
+
+		/// <summary>The world is held for agents: an agent's freeze-frame, or (single player) the human's own pause.</summary>
+		public static bool WorldHeld => Paused || AgentSp.PlayerPaused;
 
 		/// <summary>Lab: one self-stepped world tick now, with agent upkeep, whatever the pause state.</summary>
 		public static void LabStep() => SelfStep();
@@ -206,6 +242,7 @@ namespace Levy.Common.Agents.Link
 			{
 				if (_stepBudget > 0) _stepBudget--; else { PausedPasses++; return; }
 			}
+			if (AgentSp.Active) _worldRan = true;
 			orig(self, sw);
 		}
 
@@ -296,6 +333,7 @@ namespace Levy.Common.Agents.Link
 			Player who = author < Main.maxPlayers ? Main.player[author] : null;
 			if (who == null) { HeardServerLine(text?.ToString()); return; }
 			bool human = !string.IsNullOrEmpty(who.name) && who.name != CommanderName && !ReferenceEquals(who, _commander);
+			if (human) AgentSp.SpyHeardHuman();
 			Heard(who.name, text?.ToString(), human ? ChatSource.Human : ChatSource.System);
 		}
 		/// <summary>A line with no player behind it: an agent's say or High Command's line (flagged by the caller on this thread), else the game's own text.</summary>
@@ -336,6 +374,7 @@ namespace Levy.Common.Agents.Link
 			Player p = Main.player[i];
 			if (p == null || !p.active || string.IsNullOrEmpty(p.name) || p.name == CommanderName || ReferenceEquals(p, _commander)) return false;
 			if (FakeHumanSlots.Contains(i)) return true;
+			if (AgentSp.Active) return i == AgentSp.HumanSlot() && !global::Levy.Common.Owner.SoldierOwner.IsDummy(p); // single player: the one local player is the human
 			var c = i < Netplay.Clients.Length ? Netplay.Clients[i] : null;
 			return c != null && c.State == 10; // in the world, not still joining
 		}
@@ -355,7 +394,7 @@ namespace Levy.Common.Agents.Link
 		}
 
 		/// <summary>While a human player is in the world (the first who joined), the agent levies are that player's levies: Levy's follow, banner and order systems find them by commander name. When the player leaves they go back to the stand-in's name.</summary>
-		private static void AttachTick()
+		internal static void AttachTick()
 		{
 			TrackHumans();
 			string want = CommanderName; int slot = -1;
@@ -377,6 +416,7 @@ namespace Levy.Common.Agents.Link
 		{
 			var roster = global::Levy.Common.Systems.RosterSystem.Instance; if (roster == null) return;
 			var ids = roster.Regulars.Where(r => r.AgentMode).Select(r => r.Id).OrderBy(x => x).ToList();
+			if (AgentSp.Active) { global::Levy.Common.Agents.Link.AgentClientTalk.Ids = new HashSet<int>(ids); _rosterSig = string.Join(",", ids); return; } // single player: no client to send to, this process is the client
 			var to = new List<int>(); for (int i = 0; i < Main.maxPlayers && i < Netplay.Clients.Length; i++) { var c = Netplay.Clients[i]; if (c != null && c.IsConnected() && c.State == 10) to.Add(i); }
 			string sig = string.Join(",", ids) + "|" + string.Join(",", to);
 			if (sig == _rosterSig) return;

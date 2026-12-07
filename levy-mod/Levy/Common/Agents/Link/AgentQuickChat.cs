@@ -36,6 +36,7 @@ namespace Levy.Common.Agents.Link
 		{
 			if (Main.dedServ || string.IsNullOrWhiteSpace(text)) return false;
 			if (Main.netMode == NetmodeID.MultiplayerClient) { ChatHelper.SendChatMessageFromClient(new ChatMessage(text)); return true; }
+			if (AgentSp.Active) { Terraria.UI.Chat.ChatManager.Commands.ProcessIncomingMessage(new ChatMessage(text), Main.myPlayer); return true; } // single player with agents: the line is the human's own chat line, as typed, so the agents hear it
 			Main.NewText(text, 255, 255, 255);   // single player: nobody to hear it
 			return false;
 		}

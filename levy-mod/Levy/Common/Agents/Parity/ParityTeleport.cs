@@ -23,7 +23,7 @@ namespace Levy.Common.Agents.Parity
 			if (AgentMode.On && Main.dedServ && AgentFrame.CurrentLevy >= 0 && self.whoAmI == Main.myPlayer)
 			{
 				int was = Main.myPlayer; Guarded++;
-				Main.myPlayer = was == 0 ? 1 : 0;
+				Main.myPlayer = AgentSp.Active ? 255 : was == 0 ? 1 : 0; // single player: slot 0 is the human, so the stand-in 'not the local player' is the blank slot 255, never the human
 				try { orig(self, newPos, style, extraInfo); } finally { Main.myPlayer = was; }
 				return;
 			}

@@ -54,7 +54,7 @@ namespace Levy.Common.Agents.Link
 			string t = ((string)j["text"] ?? "").Replace('\n', ' ').Trim(); if (t.Length == 0) throw new ArgumentException("say: empty text");
 			if (t.Length > 300) t = t.Substring(0, 300);
 			AgentWorldDriver.SayingHighCommand = true; AgentWorldDriver.SayingPlain = t;
-			try { Terraria.Chat.ChatHelper.BroadcastChatMessage(Terraria.Localization.NetworkText.FromLiteral(AgentChat.HighCommandLine(t)), Color.White); }
+			try { AgentSp.Broadcast(Terraria.Localization.NetworkText.FromLiteral(AgentChat.HighCommandLine(t)), Color.White); }
 			finally { AgentWorldDriver.SayingHighCommand = false; AgentWorldDriver.SayingPlain = null; }
 			return new JObject { ["said"] = t, ["agents"] = AgentRegistry.Snapshot().Count };
 		}
@@ -150,7 +150,7 @@ namespace Levy.Common.Agents.Link
 				var rec = new SoldierRecord
 				{
 					Id = RosterSystem.Instance.NextId++, Kind = SoldierKind.Regular, Grade = Grade.Levy, Temperament = Temperament.Sellsword, Male = true, Name = ((string)j["name"] ?? "Coop Levy") + (n > 1 ? " " + (k + 1) : ""),
-					CommanderName = AgentWorldDriver.CommanderName, CommanderIndex = 0, HomeBarracksId = -1, StoodDown = false,
+					CommanderName = AgentSp.Commander().Name, CommanderIndex = AgentSp.Commander().Slot, HomeBarracksId = -1, StoodDown = false,
 				};
 				rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana;
 				var w = new Item(); w.SetDefaults(ItemID.CopperShortsword); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);
@@ -167,7 +167,7 @@ namespace Levy.Common.Agents.Link
 			var rec = new SoldierRecord
 			{
 				Id = RosterSystem.Instance.NextId++, Kind = SoldierKind.Regular, Grade = Grade.Levy, Temperament = Temperament.Sellsword, Male = true, Name = name,
-				CommanderName = AgentWorldDriver.CommanderName, CommanderIndex = 0, HomeBarracksId = -1, StoodDown = false,
+				CommanderName = AgentSp.Commander().Name, CommanderIndex = AgentSp.Commander().Slot, HomeBarracksId = -1, StoodDown = false,
 			};
 			rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana;
 			var w = new Item(); w.SetDefaults(weapon); rec.Gear.TrySet(SoldierGear.SlotWeapon, w, rec.AccessorySlots, out _);

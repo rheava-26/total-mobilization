@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -1026,6 +1026,88 @@ def coopcraft(ad):
     check("coopcraft 3: recipes item and the Guide lookup still answer", fb_make.get("ok") is True and "Wood Wall" in str(fb_make) and fb_guide.get("ok") is True and "Work Bench" in str(fb_guide), (str(fb_make) + str(fb_guide))[:300])
     check("coopcraft 3: body_craft still crafts and takes the wood by hand", fb_craft.get("ok") is True and "crafted 1 x Work Bench" in str(fb_craft) and before - after == 10, f"{str(fb_craft)[:160]} wood {before}->{after} fallbacks {fs}")
 # ====================================================================================================== the co-op chat and commander checks (coopux)
+# ====================================================================================================== single-player agent mode, decision code run "as if" on the server
+def spmode():
+    """Single player cannot run on a dedicated server, so the decision code runs as if (lab_sp as_if): the world-tick upkeep gate, the player's pause, the commander and the roster, a typed chat line, the
+    input isolation of an agent frame. OBSERVED here = the code's decisions on a server tick; what the client's own loop does (when PostUpdateEverything fires, what Main.gamePaused is) needs the designer's PC (SP_TEST.md)."""
+    r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Sp"); lid = r["levy_ids"][0]
+    ad = admin("add_agent", id="sp1", levy_id=lid); tk = ad["token"]
+    advance(60); drain(tk)
+    st0 = admin("lab_sp", op="state")
+    check("sp 0: a dedicated server is not single player (the paths are off)", (not st0["active"]) and st0["dedserv"] and st0["netmode"] == 2, str(st0))
+    code, h0 = call("/health")
+    check("sp 0: /health says it is not single player", h0.get("single_player") is False, str(h0))
+    d = admin("lab_sp", op="decide")
+    run = [k for k, v in d.items() if v == "Run"]
+    check("sp 1: the world-tick gate runs the upkeep only when the game is not paused and the world really ran", run == ["paused=False ran=True frozen=False", "paused=False ran=True frozen=True"], str(run))
+    check("sp 1: a paused game is never a tick, whatever else is true", all(v == "PlayerPaused" for k, v in d.items() if k.startswith("paused=True")), str({k: v for k, v in d.items() if k.startswith("paused=True")}))
+    check("sp 1: no world update with no pause says 'no world tick', and an agent's freeze-frame says frozen", d["paused=False ran=False frozen=False"] == "NoWorldTick" and d["paused=False ran=False frozen=True"] == "FrozenByAgent", str(d))
+    check("sp 1: the frame pass reads the pause flag, a menu, or a world that stopped counting ticks (not while an agent froze it)", d["frame: gamePaused"] is True and d["frame: menu"] is True and d["frame: no tick for 2 s"] is True and d["frame: no tick for 2 s but frozen by an agent"] is False and d["frame: running"] is False, str({k: v for k, v in d.items() if k.startswith("frame")}))
+    fb = admin("lab_sp", op="fallback")
+    check("sp 2: the typed-line fallback fires only for a plain line the chat spy missed, from the human's own slot", fb == {"spy heard it": False, "spy did not, plain line": True, "a command": False, "empty": False, "another slot": False}, str(fb))
+    admin("lab_fake_human", slot=11, name="SpEve", on=True)
+    st = admin("lab_sp", op="as_if", on=True, slot=11, wait_max_ms=1500)
+    check("sp 3: as-if single player is on with the human's slot as the commander", st["active"] and st["as_if"] and st["human_slot"] == 11, str(st))
+    code, h1 = call("/health")
+    check("sp 3: /health says single player", h1.get("single_player") is True and h1.get("player_paused") is False, str(h1))
+    try:
+        # ---- the upkeep gate (the entry point the client's PostUpdateEverything calls)
+        u = admin("lab_sp", op="upkeep", n=5, paused=True, world_ran=True)
+        check("sp 4: while the game is paused the agent upkeep does not run (5 calls, 0 runs)", u["ran"] == 0 and u["skipped_paused"] == 5 and u["natural_ticks"] == 0, str(u))
+        u = admin("lab_sp", op="upkeep", n=5, paused=False, world_ran=False)
+        check("sp 4: a client update in which the world did not run is not a tick", u["ran"] == 0 and u["skipped_no_tick"] == 5, str(u))
+        u = admin("lab_sp", op="upkeep", n=5, paused=False, world_ran=False, frozen=True)
+        check("sp 4: during an agent's freeze-frame (the world update skipped) the upkeep does not run", u["ran"] == 0 and u["skipped_frozen"] == 5, str(u))
+        u = admin("lab_sp", op="upkeep", n=5, paused=False, world_ran=True)
+        check("sp 4: a world tick that ran runs the upkeep once per tick (5 calls, 5 runs, 5 ticks counted)", u["ran"] == 5 and u["upkeep_runs"] == 5 and u["natural_ticks"] == 5, str(u))
+        # ---- the human's pause, as the agent sees it
+        admin("lab_sp", op="player_pause", on=True); time.sleep(0.2)
+        stj = tool(tk, "status").get("result", {}); txt = stj.get("text", "")
+        check("sp 5: status says the game is paused by the player", "paused by the player" in txt and stj.get("world_paused") is True, txt[-300:].replace("\n", " "))
+        code, h2 = call("/health")
+        check("sp 5: /health reports the pause", h2.get("paused") is True and h2.get("player_paused") is True, str(h2))
+        w = tool(tk, "wait_for_event", timeout=20, timeout_s=0.3)
+        check("sp 5: wait_for_event reports world_paused", w.get("result", {}).get("world_paused") is True, str(w)[:200])
+        t0 = time.time(); a = tool(tk, "set_tactics", timeout=40, stance="normal"); dt = time.time() - t0
+        check("sp 5: an acting call waits while the player has the game paused, then says so (1.5 s here)", a.get("ok") is False and "paused by the player" in str(a.get("error")) and 1.3 <= dt <= 6, f"{dt:.1f}s {a}")
+        res = {}
+
+        def acting():
+            t = time.time(); res["r"] = tool(tk, "set_tactics", timeout=40, stance="normal"); res["dt"] = time.time() - t
+        th = threading.Thread(target=acting); th.start(); time.sleep(0.6); admin("lab_sp", op="player_pause", on=False); th.join(20)
+        check("sp 5: the waiting call goes through when the player unpauses", res.get("r", {}).get("ok") is True and 0.4 <= res.get("dt", 0) < 1.45, str(res))
+        st = tool(tk, "status").get("result", {})
+        check("sp 5: after the unpause status no longer says paused", st.get("world_paused") is False and "paused by the player" not in st.get("text", ""), str(st.get("world_paused")))
+        # ---- the commander
+        at = admin("lab_sp", op="attach", agent="sp1")
+        for _ in range(6):
+            if at["agent_commander"] == "SpEve": break
+            time.sleep(0.3); at = admin("lab_sp", op="attach", agent="sp1")
+        check("sp 6: the human (the local player) is the agent levy's commander, with their slot", at["commander_now"] == "SpEve" and at["commander_slot"] == 11 and at["agent_commander"] == "SpEve" and at["agent_commander_index"] == 11, str(at))
+        check("sp 6: the agent roster reaches this process's own client (right-click opens chat)", lid in at["roster_ids"], str(at))
+        # ---- chat: a typed line, the agent's line
+        drain(tk)
+        ty = admin("lab_sp", op="typed", slot=11, text="@sp1 hello from single player")
+        ev = chat_events(tk, 4)
+        check("sp 7: a line the human types (ChatCommandProcessor, as single player submits it) reaches the agent once as a chat event", len(ev) == 1 and "hello from single player" in ev[0]["text"] and ty["fallback_lines"] == 0, f"{[e['text'] for e in ev]} {ty}")
+        drain(tk)
+        tool(tk, "say", text="the agent speaks"); raw = last_raw(3)
+        n_say = len([x for x in raw if "the agent speaks" in x["text"]])
+        check("sp 7: an agent's say line is in the chat exactly once", n_say == 1, str(raw))
+        # ---- the human's input
+        iso = admin("lab_sp", op="isolate")
+        check("sp 8: during an agent frame the human's mouse buttons read as untouched", iso["inside"] == {"left": False, "right": False, "left_release": True, "right_release": True}, str(iso))
+        check("sp 8: afterwards the buttons, the cursor item and the human's player slot are exactly as they were", iso["after"]["left"] is True and iso["after"]["right"] is True and iso["after"]["left_release"] is False and iso["after"]["cursor_restored"] and iso["after"]["slot0_restored"] and iso["after"]["slot_faults"] == 1, str(iso))
+    finally:
+        admin("lab_sp", op="player_pause", on=False)
+        admin("lab_fake_human", slot=11, on=False)
+        st = admin("lab_sp", op="as_if", on=False)
+    check("sp 9: the as-if switch is off again and the server path is unchanged (no stand-in change, not single player)", (not st["active"]) and (not st["as_if"]) and st["dedserv"], str(st))
+    time.sleep(2.0)
+    i1 = admin("lab_agent_info", agent="sp1")
+    check("sp 9: with the human gone the agent levy goes back to the stand-in commander", i1["commander"] == "AgentCommander", str(i1))
+
+
 def chat_events(tok, secs=6.0):
     """chat events an agent receives within secs"""
     out = []; t = time.time()
@@ -2141,6 +2223,8 @@ def main():
         except Exception as e: code, h = 0, {"error": str(e)}
         time.sleep(0.5)
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
+    if A.only_sp:
+        spmode(); log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_coop:
         coop(); log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_agentfix:
@@ -2422,6 +2506,10 @@ def main():
     note(f"run.jsonl {rj}: {types}")
     check("the run log has samples, events, decisions, chat and maps", all(types.get(k, 0) > 0 for k in ("header", "s", "e", "d", "c", "m")), str(types))
     allk = [e["kind"] for e in events(a1, 0.3)]
+    try: spmode()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("sp checks completed", False, f"{type(e).__name__}: {e}")
     coop()
     log(f"self-check pass={PASS} fail={FAIL}")
 

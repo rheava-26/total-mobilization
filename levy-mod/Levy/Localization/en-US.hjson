@@ -331,6 +331,7 @@ Mods: {
 			Rally.DisplayName: Levy: Rally
 			ArmyStrip.DisplayName: Levy: Army overview
 			ToggleProfiler.DisplayName: Levy: Toggle profiler
+			ResumeAgentFreeze.DisplayName: Resume agent freeze-frame
 			QuickComeHere.DisplayName: Quick chat: Come here
 			QuickFollowMe.DisplayName: Quick chat: Follow me
 			QuickLookAtThis.DisplayName: Quick chat: Look at this
@@ -431,7 +432,7 @@ Mods: {
 
 				AgentMode: {
 					Label: Agent bodies
-					Tooltip: Lets an outside agent drive a levy marked as an agent like a player: mining, building, looting, crafting and shopping. Off, every levy plays as usual
+					Tooltip: Lets an outside agent drive a levy marked as an agent like a player: mining, building, looting, crafting and shopping. Works on a dedicated server and in a single-player world. Off, every levy plays as usual
 				}
 
 				AgentCommanderAttach: {

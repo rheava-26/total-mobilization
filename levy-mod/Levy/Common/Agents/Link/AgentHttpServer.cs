@@ -72,7 +72,7 @@ namespace Levy.Common.Agents.Link
 						if (!string.IsNullOrWhiteSpace(body)) args = JObject.Parse(body);
 					}
 					if (!AgentMode.On || !AgentWorldDriver.WorldUp) { code = 503; reply = Err("no world loaded"); }
-					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.Paused, ["attended"] = AgentWorldDriver.Attended, ["pause_on"] = new JArray(AgentMode.PauseOn), ["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["humans"] = AgentWorldDriver.HumanNames().Count, ["time_note"] = AgentMode.TimeNote(), ["ticks"] = (long)Terraria.Main.GameUpdateCount };
+					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.WorldHeld, ["player_paused"] = AgentSp.PlayerPaused, ["single_player"] = AgentSp.Active, ["attended"] = AgentWorldDriver.Attended, ["pause_on"] = new JArray(AgentMode.PauseOn), ["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["humans"] = AgentWorldDriver.HumanNames().Count, ["time_note"] = AgentMode.TimeNote(), ["ticks"] = (long)Terraria.Main.GameUpdateCount };
 					else if (path.StartsWith("admin/"))
 					{
 						if (token.Length == 0 || token != AgentMode.AdminToken) { code = 401; reply = Err("admin token required"); }

@@ -4,7 +4,7 @@ This is a handoff for a Claude Code session running ON THE PLAYER'S PC (Windows)
 `rheava-26/total-mobilization`, branch `worktree-levy-stardust`. The cloud session that built agent mode cannot
 reach the PC, so the PC's own session does the setup. Read `README.md` in this folder first.
 
-Status: agent mode has only ever run on a dedicated server with NO human client connected. Co-op with a human
+Status: agent mode has run on a dedicated server with NO human client connected; single player is new (see Single player below). Co-op with a human
 in the world is untested. Treat the first session as a test: watch the server log, and stop at the first error.
 
 ## What the player wants
@@ -45,6 +45,20 @@ in the world is untested. Treat the first session as a test: watch the server lo
 ## First chat for Ada (the player's own words, to send when she starts)
 "Avoid NEVER rules. Exploration is a major part of this game, so explore, just be aware. Digging into a hole and
 doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it's better than iron armor."
+
+## Single player
+Agent mode also runs in a single-player world, in the same game process as the player. There is no network: levies are drawn from their true positions, the game updates the world itself, and the player is the commander of the agent levies.
+1. Turn it on: put `AgentMode.json` in the save folder (`<tModLoader save dir>/Levy/AgentMode.json`, the same file as on the server: `{"enabled": true, "port": 9330, "record": "1"}`), or switch on Mod Configuration, Levy, `AgentMode`. `LEVY_AGENTMODE=1` also works.
+2. Start a single-player world. The chat says the link is listening on `127.0.0.1:<port>` and where `tokens.json` is; the run folder is `<save dir>/Levy/AgentRuns/run-<time>/`.
+3. Add an agent as before: `POST http://127.0.0.1:9330/admin/add_agent {"id":"a1","name":"Pvt. Ada","levy_id":1}` (or `spawn_agent`), then `run_agent.sh <run folder>/tokens.json a1`.
+What is different from a server:
+- The world is never self-stepped and no stand-in commander exists. While you pause the game (the vanilla pause, a menu with autopause, a window that lost focus) nothing runs for the agents: `status` says the game is paused by the player, `wait_for_event` reports `world_paused`, and a call that acts waits for you to unpause (at most 12 s, then it answers that the game is paused).
+- Freeze-frames are off unless the run sets `pauseOn` (you are playing; a freeze-frame also freezes you). With `pauseOn` set, a freeze-frame skips the world update (not `Main.gamePaused`), ends when the agent answers, on the "Resume agent freeze-frame" key (Controls, default Pause) or after at most 30 s.
+- Your own chat lines reach the agents as chat events; an agent's `say` shows in your chat and over its levy. The quick-chat keys send their line as your own chat line.
+- Agent levies always count as yours (`attachCommander` and `selfStep` and `pauseUnattended` are ignored in single player).
+- The agents' light is still the mod's estimate, not the game's lighting (the game lights only the screen around you). A map ping is not heard in single player; emotes are.
+- Port: use a different `port` than a dedicated server running at the same time. The link listens only on 127.0.0.1.
+Test plan for a first session on the PC: `SP_TEST.md`.
 
 ## Known limits today
 - Agents drop items (body_drop) and hand them to a squadmate or a player (body_give: walk up, throw; the other picks it up like any item).

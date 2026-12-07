@@ -1,6 +1,6 @@
 # Agent link: Claude Code sessions driving Levy bodies
 
-Agent mode is OFF unless the dedicated server runs with `LEVY_AGENTMODE=1`, the Levy server config toggle `AgentMode` is on, or `<save>/Levy/AgentMode.json` says `"enabled": true`. One switch, read in one place (`AgentMode.On`); the body layer (`AgentSwitch.Master`) reads the same one, and a levy is an agent body only when it is also marked (`spawn_agent` / `add_agent` mark it; they use `AgentBodySystem.MakeAgent` and give the start kit below).
+Agent mode runs in a dedicated server process or in a single-player world (COOP.md, "Single player"). It is OFF unless the process runs with `LEVY_AGENTMODE=1`, the Levy server config toggle `AgentMode` is on, or `<save>/Levy/AgentMode.json` says `"enabled": true`. One switch, read in one place (`AgentMode.On`); the body layer (`AgentSwitch.Master`) reads the same one, and a levy is an agent body only when it is also marked (`spawn_agent` / `add_agent` mark it; they use `AgentBodySystem.MakeAgent` and give the start kit below).
 Operator extras: `give` (admin: put an item in an agent's bag), `step`/`pause`/`resume`, `state` (counts follower hops refused for agent bodies).
 Normal Levy is unchanged: every agent system checks the switch first.
 

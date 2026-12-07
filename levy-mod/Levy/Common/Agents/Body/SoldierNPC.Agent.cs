@@ -27,6 +27,27 @@ namespace Levy.Content.NPCs
 		/// <summary>An agent body whose hold (or a jump with a direction) is pressing a direction key walks off a ledge instead of refusing it, as a player holding the key does; every other route to the same ground keeps the ledge refusals. Always false for an ordinary levy.</summary>
 		internal bool AgentKeyDrop { get { var c = AgentCtl; return c != null && c.KeyDrop; } }
 
+		/// <summary>An agent body whose hold asked to drop (hold with drop true): any ledge is walked off. Always false for an ordinary levy.</summary>
+		internal bool AgentKeyDropAny { get { var c = AgentCtl; return c != null && c.KeyDropAny; } }
+		/// <summary>The depth (rows) of the last drop a held key refused (-1: no floor within the scan, -2: lava on the way down), for the plain warning the hold gives.</summary>
+		internal int AgentDropTiles; internal int AgentDropX;
+
+		/// <summary>A held key at a ledge: true when the fall in the column ahead is more than the body can take (more than the free fall of a player, bottomless, or into lava). The drop is measured here in full, down to 150 rows.</summary>
+		internal bool AgentDropRefused(int ax, int fy)
+		{
+			int depth = -1; bool lava = false;
+			for (int ty = fy + 1; ty <= fy + 150 && TileNav.InBounds(ax, ty); ty++)
+			{
+				if (TileNav.HasLava(ax, ty)) { lava = true; depth = -2; break; }
+				if (TileNav.IsFloor(ax, ty)) { depth = ty - (fy + 1); break; }
+			}
+			AgentDropTiles = depth; AgentDropX = ax;
+			if (lava || depth < 0) return true;
+			bool hurts = FallDamageEnabled && !(Abilities?.NoFallDamage ?? false) && !(Abilities?.HasWings ?? false);
+			int safe = 25 + (Abilities?.ExtraFall ?? 0) - 3;
+			return hurts && depth > safe;
+		}
+
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 

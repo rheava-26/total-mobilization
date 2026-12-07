@@ -15,7 +15,7 @@ namespace Levy.Content.NPCs
 				"melee-avoid-boss-hold", "melee-in-contact", "platform-climb", "no-target-order", "resupply", "unarmed", "perch-settle", "air-strafe", "cant-fight", "perch", "approach", "hop-wait", "hold-slot", "row-climb", "worm-window", "bodyguard-decoy", "lane-sidestep", "ambush-fall-back", "ambush-charge", "ambush-strike" };
 		}
 		internal byte WhyB, WhyM, BlockWhy;
-		private static readonly string[] BlockNames = { "?", "goal-above", "door", "lava", "water", "overhang", "wall", "void-gap", "deep-drop" };
+		private static readonly string[] BlockNames = { "?", "goal-above", "door", "lava", "water", "overhang", "wall", "void-gap", "deep-drop", "agent-drop" };
 		/// <summary>Reason label for a near-stationary tick (harness telemetry).</summary>
 		internal string StillReason()
 		{

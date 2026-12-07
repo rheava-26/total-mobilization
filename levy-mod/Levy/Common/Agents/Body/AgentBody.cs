@@ -76,7 +76,10 @@ namespace Levy.Common.Agents.Body
 		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
 		internal bool WantStill => Still;
 		/// <summary>The running action is a held direction key (hold, or a jump with a direction): the body may step off a ledge (see SoldierNPC.AgentKeyDrop).</summary>
-		internal bool KeyDrop;
+		internal bool KeyDrop { get => KeyDropMode > 0; set => KeyDropMode = value ? 1 : 0; }
+		/// <summary>0 no key held; 1 a held key that refuses a drop deeper than a safe fall (the default); 2 the agent asked to drop (hold with drop true): any ledge is walked off.</summary>
+		internal int KeyDropMode;
+		internal bool KeyDropAny => KeyDropMode >= 2;
 		/// <summary>The running action holds the jump key (a hold with jump): every jump from the ground is the full held jump (see SoldierNPC.AgentJumpHeld).</summary>
 		internal bool JumpHeld;
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
@@ -103,7 +106,7 @@ namespace Levy.Common.Agents.Body
 
 		private void End(AgentAction a, AgentActionResult res)
 		{
-			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDrop = false; JumpHeld = false;
+			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDropMode = 0; JumpHeld = false;
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }
@@ -161,6 +164,8 @@ namespace Levy.Common.Agents.Body
 		// ---- additions beyond the core interface ----
 		/// <summary>Walks toward a tile, mining a two-high passage through whatever is in the way (stairs up, a shaft down). Uses the best pickaxe in the bag.</summary>
 		public AgentActionResult DigTo(Point tile) => Begin(new DigToAction(tile));
+		/// <summary>The same dig for the scripts (explore, mine_until, the climb's stairs): a dark tunnel gets torches from the bag as a player digging one would put up (see TorchKeeper).</summary>
+		internal AgentActionResult DigToLit(Point tile) => Begin(new DigToAction(tile, true));
 		/// <summary>Lays platforms (or another placeable, e.g. wood blocks) along the floor row toward a tile across a gap, walking onto each as it goes.</summary>
 		public AgentActionResult BridgeTo(Point tile, int itemType = 0) => Begin(new BridgeAction(tile, itemType));
 		/// <summary>Climbs by building: a platform over the head, a jump up onto it, repeated.</summary>
@@ -168,6 +173,7 @@ namespace Levy.Common.Agents.Body
 		{
 			int type = 0;
 			if (!string.IsNullOrWhiteSpace(item)) { var t = RecipeBook.Resolve(item, out string why); if (t == null) return AgentActionResult.Fail(why); type = t[0]; }
+			if (ClimbUpAction.Wants(this, type)) return Begin(new ClimbUpAction(tiles, type)); // rope in the bag: hang it and climb it, platforms when it cannot hang
 			return Begin(new BuildUpAction(tiles, type));
 		}
 		/// <summary>Climbs a rope or chain the body stands at, up (negative) or down (positive) by up to <paramref name="tiles"/> tiles.</summary>

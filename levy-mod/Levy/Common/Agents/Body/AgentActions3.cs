@@ -16,8 +16,8 @@ namespace Levy.Common.Agents.Body
 	/// </summary>
 	internal sealed class DigToAction : AgentAction
 	{
-		private readonly Point _goal; private MineAction _mine; private Walker _walk; private readonly Queue<Point> _todo = new(); private int _steps, _mined;
-		public DigToAction(Point goal) { _goal = goal; }
+		private readonly Point _goal; private MineAction _mine; private Walker _walk; private readonly Queue<Point> _todo = new(); private int _steps, _mined; private readonly TorchKeeper _torch = new();
+		public DigToAction(Point goal, bool torches = false) { _goal = goal; _torch.On = torches; }
 		public override string Name => "dig_to";
 		public override int MaxTicks => 60 * 600;
 
@@ -85,8 +85,8 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
-			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined");
-			if (++_steps > 400) return Fail($"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal");
+			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : ""));
+			if (++_steps > 400) return Fail($"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear();
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
@@ -130,6 +130,7 @@ namespace Levy.Common.Agents.Body
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
+			if (_torch.Step(b, Math.Sign(_goal.X - b.FeetTile.X), Math.Sign(_goal.Y - b.FeetTile.Y))) { Progress = "placing a torch"; return null; } // a dark tunnel gets a torch, as a player digging one does
 			if (_mine != null)
 			{
 				_mine.Age++;

@@ -11,8 +11,8 @@ namespace Levy.Common.Agents.Body
 {
 	public sealed partial class AgentBody
 	{
-		[AgentDoc("Dig the way a player digs with Smart Cursor: hold the best pickaxe or drill in the bag and a direction, and walk into the gap as the blocks in front of you break. Every swing is a real use of the tool at the block Smart Cursor picks on your path, at the tool's own speed and pick power. Directions: left, right, down, up, up_left, up_right, down_left, down_right (the diagonals dig stairs). It stops at the time, after the tile limit, at lava, at furniture or a station it will not break, at a block the pickaxe cannot break, or when the body stands still. The result says how many blocks were mined, how far the body moved and why it stopped.")]
-		public AgentActionResult DigHold([AgentParam("left | right | down | up | up_left | up_right | down_left | down_right")] string direction, [AgentParam("seconds to dig, 1 to 120 (default 20)")] int seconds = 20, [AgentParam("stop after this many blocks are mined; 0 means no limit")] int tiles = 0) => Begin(new DigHoldAction(direction, seconds, tiles));
+		[AgentDoc("Dig the way a player digs with Smart Cursor: hold the best pickaxe or drill in the bag and a direction, and walk into the gap as the blocks in front of you break. Every swing is a real use of the tool at the block Smart Cursor picks on your path, at the tool's own speed and pick power. Directions: left, right, down, up, up_left, up_right, down_left, down_right (the diagonals dig stairs). It stops at the time, after the tile limit, at lava, at furniture or a station it will not break, at a block the pickaxe cannot break, or when the body stands still. It places a torch from the bag on its own, as a player digging a dark tunnel does, when its tile is dark and no torch is within 8 tiles; going down it hangs rope from the bag behind it so the shaft can be climbed back; and an ore or gem block it breaks draws the rest of that vein in reach. Turn each off with torches, rope, vein set to false. The result says how many blocks were mined, how many torches and rope pieces were placed, how far the body moved and why it stopped.")]
+		public AgentActionResult DigHold([AgentParam("left | right | down | up | up_left | up_right | down_left | down_right")] string direction, [AgentParam("seconds to dig, 1 to 120 (default 20)")] int seconds = 20, [AgentParam("stop after this many blocks are mined; 0 means no limit")] int tiles = 0, [AgentParam("place torches from the bag in the dark (default true)")] bool torches = true, [AgentParam("hang rope behind you when digging down, if rope is in the bag (default true)")] bool rope = true, [AgentParam("mine the rest of an ore or gem vein in reach when a block of it breaks (default true)")] bool vein = true) => Begin(new DigHoldAction(direction, seconds, tiles, torches, rope, vein));
 	}
 
 	/// <summary>
@@ -27,7 +27,8 @@ namespace Levy.Common.Agents.Body
 		private readonly Dictionary<string, int> _names = new();
 		private string _stop; private bool _stopOk;
 		public static long Mined, SmartPicks, PathPicks, Swings;
-		public DigHoldAction(string direction, int seconds, int tiles) { _dirText = (direction ?? "").Trim().ToLowerInvariant().Replace('-', '_').Replace(' ', '_'); _ticks = seconds * 60; _maxTiles = tiles; }
+		private readonly TorchKeeper _torch = new(); private readonly RopeTrail _rope = new(); private readonly bool _veinOn; private MineVeinAction _vein; private int _veinBlocks;
+		public DigHoldAction(string direction, int seconds, int tiles, bool torches = true, bool rope = true, bool vein = true) { _dirText = (direction ?? "").Trim().ToLowerInvariant().Replace('-', '_').Replace(' ', '_'); _ticks = seconds * 60; _maxTiles = tiles; _torch.On = torches; _rope.On = rope; _veinOn = vein; }
 		public override string Name => "dig_hold";
 		public override int MaxTicks => _ticks + 120;
 
@@ -126,9 +127,11 @@ namespace Levy.Common.Agents.Body
 			return true;
 		}
 
+		private string WhyStillText(AgentBody b) => HoldAction.WhyStill(b, _dx);
 		private static MethodInfoBox _lookup;
 		private sealed class MethodInfoBox { public System.Reflection.MethodInfo M; }
 		/// <summary>Vanilla's Smart Cursor lookup for the dummy (cursor already on the aim): the tile it picks, or null.</summary>
+		internal static Point? SmartCursorFor(Player d) => SmartCursor(d);
 		private static Point? SmartCursor(Player d)
 		{
 			try
@@ -172,7 +175,8 @@ namespace Levy.Common.Agents.Body
 			int mx = f.X - _x0, my = f.Y - _y0;
 			string moved = (mx == 0 && my == 0) ? "did not change tile" : "moved " + string.Join(" and ", new[] { mx != 0 ? $"{Math.Abs(mx)} tile{(Math.Abs(mx) == 1 ? "" : "s")} {(mx < 0 ? "left" : "right")}" : null, my != 0 ? $"{Math.Abs(my)} tile{(Math.Abs(my) == 1 ? "" : "s")} {(my < 0 ? "up" : "down")}" : null }.Where(s => s != null));
 			string tool = b.Bag[_slot]?.Name ?? "the pickaxe";
-			string text = $"dug {dirWord} for {Math.Round(Age / 60.0, 1)} s with {tool}: {mined}; {moved}, now at ({f.X},{f.Y}). Stopped: {why}";
+			string extras = string.Join("; ", new[] { _torch.Summary(), _rope.Summary(), _veinBlocks > 0 ? $"{_veinBlocks} more blocks of the vein mined" : null }.Where(x => !string.IsNullOrEmpty(x)));
+			string text = $"dug {dirWord} for {Math.Round(Age / 60.0, 1)} s with {tool}: {mined}; {moved}{(extras.Length > 0 ? "; " + extras : "")}, now at ({f.X},{f.Y}). Stopped: {why}";
 			Mined += _mined;
 			return ok ? Ok(text) : Fail(text);
 		}
@@ -185,6 +189,15 @@ namespace Levy.Common.Agents.Body
 			if (Age >= _ticks) return Stop(b, "the time was up", true);
 			if (_maxTiles > 0 && _mined >= _maxTiles) return Stop(b, $"the limit of {_maxTiles} blocks was reached", true);
 
+			if (_vein != null)
+			{
+				_vein.Age++; var vr = _vein.Tick(b);
+				if (vr == null && _vein.Age > 60 * 40) vr = Fail("vein timed out");
+				if (vr == null) { Progress = $"mining the vein, {_mined} blocks mined"; return null; }
+				_mined += _vein.Mined; _veinBlocks += _vein.Mined; _names[_vein.WhatMined] = (_names.TryGetValue(_vein.WhatMined, out int vc) ? vc : 0) + _vein.Mined; _vein = null;
+			}
+			if (_torch.Step(b, _dx, _dy)) { Progress = $"placing a torch, {_mined} blocks mined"; return null; }
+			if (_dy > 0 && _dx == 0 && _rope.Step(b)) { Progress = $"hanging rope, {_mined} blocks mined"; return null; }
 			var v = new SoldierNPCView(n);
 			var path = PathTiles(v);
 			// the block Smart Cursor goes for: the nearest block of the path that is in reach (the cursor sits on it; vanilla's lookup then names the block the swing hits)
@@ -199,7 +212,8 @@ namespace Levy.Common.Agents.Body
 			if (_dx != 0) { int cx = _dx > 0 ? v.Rx + 1 : v.Lx - 1; for (int y = v.Fy - 2; y <= v.Fy + (_dy > 0 ? 1 : 0); y++) if (Minable(cx, y)) { blockedAdjacent = true; break; } }
 			if (_dy < 0 && _dx != 0) { for (int x = v.Lx; x <= v.Rx; x++) if (Minable(x, v.Fy - 3)) { blockedAdjacent = true; break; } }
 			if (_dy > 0 && _dx != 0 && !blockedAdjacent) { int cx2 = _dx > 0 ? v.Rx + 2 : v.Lx - 2; for (int y = v.Fy; y <= v.Fy + 1; y++) if (Minable(cx2, y)) { blockedAdjacent = true; break; } } // a stair down is two columns wide: the body is wider than a tile and only drops into a notch of two
-			b.KeyDrop = _dy > 0;
+			b.KeyDropMode = _dy > 0 ? 1 : 0;
+			if (_dy > 0 && _dx != 0 && n.Bottom.Y > 0 && b.Npc.MoveBlocked && b.Npc.BlockWhy == 9 && _stillTicks > 5) return Stop(b, WhyStillText(b), false);
 			if (_dx == 0) { b.Goal = null; b.Still = true; }
 			else if (blockedAdjacent) { b.Goal = null; b.Still = true; }
 			else { b.Goal = new Vector2(n.Bottom.X + _dx * 16f * 30f, n.Bottom.Y); b.Still = false; }
@@ -218,13 +232,23 @@ namespace Levy.Common.Agents.Body
 					if (need < 0) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) cannot be mined with any pickaxe"; return; }
 					if (tool.pick < need) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) needs pick power {need}; the best pickaxe in the bag is {tool.Name} ({tool.pick})"; return; }
 					if (!WorldGen.CanKillTile(chosen.X, chosen.Y)) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) can't be broken now: something rests on it or it is protected"; return; }
-					string nm = AgentWorld.TileName(chosen.X, chosen.Y);
+					string nm = AgentWorld.TileName(chosen.X, chosen.Y); ushort ty0 = Main.tile[chosen.X, chosen.Y].TileType; bool oreBefore = MineVeinAction.IsVeinTile(Main.tile[chosen.X, chosen.Y]);
 					d.controlUseItem = true; d.controlUseTile = false; if (d.itemAnimation == 0) d.releaseUseItem = true;
 					d.ItemCheck();
 					int anim = d.itemAnimation;
 					if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) { _swings++; Swings++; }
 					_prevAnim = anim;
-					if (!Main.tile[chosen.X, chosen.Y].HasTile) { _mined++; _names[nm] = _names.TryGetValue(nm, out int c) ? c + 1 : 1; if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, chosen.X, chosen.Y, 3); }
+					if (!Main.tile[chosen.X, chosen.Y].HasTile)
+					{
+						_mined++; _names[nm] = _names.TryGetValue(nm, out int c) ? c + 1 : 1; if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, chosen.X, chosen.Y, 3);
+						if (_veinOn && oreBefore && _vein == null) // the rest of the vein: any block of the same ore touching the one that broke
+							for (int vx = -1; vx <= 1 && _vein == null; vx++) for (int vy = -1; vy <= 1 && _vein == null; vy++)
+							{
+								int ox = chosen.X + vx, oy = chosen.Y + vy; if ((vx == 0 && vy == 0) || !TileNav.InBounds(ox, oy)) continue;
+								Tile ot = Main.tile[ox, oy]; if (!ot.HasTile || ot.TileType != ty0) continue;
+								var mv = new MineVeinAction(new Point(ox, oy), 40, false); if (mv.Start(b) == null) _vein = mv;
+							}
+					}
 				});
 				if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
 				if (viaSmart) { _smart++; SmartPicks++; } else if (bad == null) { _fallback++; PathPicks++; }

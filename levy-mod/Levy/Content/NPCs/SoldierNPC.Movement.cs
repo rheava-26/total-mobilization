@@ -349,6 +349,8 @@ namespace Levy.Content.NPCs
 			}
 			if (h == 1) return; // a single step: Collision.StepUp carries the body over it
 
+			// an agent's held key walks off a ledge, but not into a fall it cannot take: the hold stops at the edge and says how deep it is (hold with drop true goes anyway)
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && !AgentKeyDropAny && AgentDropRefused(ax, fy)) { _blocked = true; _blockedHard = true; BlockWhy = 9; return; }
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && !AgentKeyDrop) // (an agent holding a direction key walks off a ledge as a player does: see SoldierNPC.Agent.cs)
 			{

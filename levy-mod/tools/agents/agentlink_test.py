@@ -220,6 +220,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("fx checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_wormhole(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("wormhole checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_unattended(tk)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -1529,6 +1534,24 @@ def e2e_mine(tk, adm):
     mine(SX + 43, TY - 1, "stair step 2 across, 3 up", (SX + 41, TY + 2))
 
 
+def e2e_wormhole(tk, adm):
+    """A Wormhole Potion click on an agent's map head, the server half: the sender must be alive and hold a potion and the levy must be an agent with a body; one potion is used and the player lands beside the levy."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]
+    admin("lab_fake_human", slot=8, name="Eve2", on=True)
+    admin("lab_human_set", slot=8, x=x0 + 300, y=y0 - 3, life=100, life_max=100)
+    r0 = admin("lab_wormhole", slot=8, agent=aid)
+    check("wormhole: without a potion nothing happens and the player is told", r0["ok"] is False and "Wormhole" in (r0["why"] or ""), str(r0))
+    admin("lab_human_item", slot=8, item=2997, count=3, at=6)
+    r1 = admin("lab_wormhole", slot=8, agent=aid)
+    check("wormhole: with a potion the player lands beside the agent levy and one potion is used", r1["ok"] is True and r1["potions_before"] == 3 and r1["potions_after"] == 2 and abs(r1["x"] + 10 - r1["levy_x"]) <= 90 and abs(r1["y"] + 21 - r1["levy_y"]) <= 80, str(r1))
+    r2 = admin("lab_wormhole", slot=8, agent=aid, dead=True)
+    check("wormhole: not while dead (the potion is kept)", r2["ok"] is False and r2["potions_after"] == 2, str(r2))
+    admin("lab_human_set", slot=8, dead=False, life=100)
+    plain = admin("lab_coop_levy", body=False, n=1, name="Pvt. Plain")["levy_ids"][0]
+    r3 = admin("lab_wormhole", slot=8, levy_id=plain)
+    check("wormhole: an ordinary levy cannot be teleported to (the potion is kept)", r3["ok"] is False and r3["potions_after"] == 2, str(r3))
+    admin("lab_fake_human", slot=8, name="Eve2", on=False)
+
 def e2e_fx(tk, adm):
     """What an agent body does is sent to clients as sounds and dust (a dedicated server plays none itself): a pickaxe swing and a tile hit and break reach the relay, which counts what it caught (no client is connected here, so what is checked is the server half)."""
     x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
@@ -2223,6 +2246,10 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("fx checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_wormhole(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("wormhole checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return

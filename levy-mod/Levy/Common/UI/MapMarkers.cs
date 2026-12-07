@@ -11,6 +11,7 @@ using Terraria.Localization;
 using Terraria.Map;
 using Terraria.ModLoader;
 using Terraria.UI;
+using Levy.Common.Agents.Link;
 using Levy.Common.Officers;
 using Levy.Common.Systems;
 using Levy.Content.NPCs;
@@ -336,7 +337,7 @@ namespace Levy.Common.UI
 			float need = size + 2f * f.Ui;
 			float needHead = LevyConstants.MapMarkers.PlayerHeadHalfPx * c.DrawScale + size * 0.5f + LevyConstants.MapMarkers.HeadClearGap * f.Ui;
 			if (_pipPos.Length < _agentN) _pipPos = new Vector2[Math.Max(_agentN, _pipPos.Length * 2)];
-			int placed = 0; float mapScale = Math.Max(0.01f, c.MapScale);
+			int placed = 0; float mapScale = Math.Max(0.01f, c.MapScale); bool wormTaken = false, anyPort = false;
 			Texture2D disc = GetTexture(MarkerShape.Disc, size, 0);
 			for (int k = 0; k < _agentN; k++)
 			{
@@ -349,9 +350,33 @@ namespace Levy.Common.UI
 				if (!f.Fits(p, size * 0.5f)) continue;
 				Vector2 tile = MapMarkerGeometry.Unproject(p, c.MapPosition, c.MapOffset, mapScale);
 				bool over = Stamp(ref c, disc, tile, LevyConstants.MapMarkers.AgentViolet);
-				DrawAgentHead(_agentSrc[k], p, scale);
+				// a Wormhole Potion in the bag: the head is a teammate's (vanilla: bigger, "click to teleport"), a click asks to land beside the levy
+				bool port = over && f.Mode == Mode.Fullscreen && !wormTaken && CanWormhole();
+				DrawAgentHead(_agentSrc[k], p, port ? scale * 1.5f : scale);
 				if (over) text = _agentSrc[k].SoldierName;
+				if (port)
+				{
+					wormTaken = true; anyPort = true;
+					text = Language.GetTextValue("Game.TeleportTo", _agentSrc[k].SoldierName);
+					if (!_wormOver) Terraria.Audio.SoundEngine.PlaySound(in SoundID.MenuTick);
+					if (Main.mouseLeft && Main.mouseLeftRelease && _agentSrc[k].Record != null)
+					{
+						Main.mouseLeftRelease = false; Main.mapFullscreen = false;
+						AgentWormhole.Request(_agentSrc[k].Record.Id);
+					}
+				}
 			}
+			_wormOver = anyPort;
+		}
+
+		private static bool _wormOver;
+
+		/// <summary>The local player could use a Wormhole Potion on an agent's head: multiplayer or single player, alive, with a potion in the bag (or the Void Bag).</summary>
+		private static bool CanWormhole()
+		{
+			if (Main.netMode == NetmodeID.Server || Main.cancelWormHole) return false;
+			Player me = Main.LocalPlayer;
+			return me != null && me.active && !me.dead && !me.ghost && me.HasUnityPotion();
 		}
 
 		/// <summary>The head the game draws for a player of this levy's look (Main.PlayerRenderer.DrawPlayerHead on the levy's dummy), centred on a map pixel. Draw thread only; a failure turns the head off for the session (the violet disc stays).</summary>

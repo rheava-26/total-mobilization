@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Terraria;
+using Levy.Common.Agents.Body;
 using Terraria.ID;
 using Levy.Common.Agents.Link;
 using Levy.Common.Agents.Perception;
@@ -233,7 +234,7 @@ namespace Levy.Common.Agents.Scripts
 			bool side = Mode == "W" || Mode == "E" || Mode == "surface"; var dig = new Point(Math.Clamp(bx + Dir * (side ? 12 : 8), 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + (side ? 0 : 8)));
 			if (AvoidHostile && HostileBiomeAt(dig.X, dig.Y) is string hb3) { BlockedBiome = hb3; StopReason = $"every way on leads into the {hb3} (the next dig would go toward ({dig.X},{dig.Y})); explore stops here. Explore another direction, or pass avoid_hostile_biomes:false"; return false; }
 			_planKey = Key(dig.X, dig.Y);
-			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b.DigTo(dig));
+			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b is AgentBody ab ? ab.DigToLit(dig) : b.DigTo(dig));
 			return true;
 		}
 

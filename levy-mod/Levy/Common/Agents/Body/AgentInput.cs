@@ -26,8 +26,8 @@ namespace Levy.Common.Agents.Body
 			return Begin(new GoToAction(new Point(f.X + tiles, f.Y), 0));
 		}
 
-		[AgentDoc("Hold left or right for a number of ticks (60 ticks are one second), as a player holds the key: the body speeds up as a player does and stops at a wall. With jump true the jump key is held too: the body jumps the full player jump every time it is on the ground, so a ledge two or three tiles high is climbed in one hold without stopping at the wall. It ends after the ticks.")]
-		public AgentActionResult Hold([AgentParam("left | right")] string direction, [AgentParam("how many ticks to hold, 1 to 1800")] int ticks, [AgentParam("true to hold the jump key as well (climbs ledges)")] bool jump = false) => Begin(new HoldAction(direction, ticks, jump));
+		[AgentDoc("Hold left or right for a number of ticks (60 ticks are one second), as a player holds the key: the body speeds up as a player does and stops at a wall. With jump true the jump key is held too: the body jumps the full player jump every time it is on the ground, so a ledge two or three tiles high is climbed in one hold without stopping at the wall. It walks off a ledge a player could take, but stops at the edge of a fall of more than about 22 tiles (or into lava, or with no floor in sight) and says how deep it is; hold with drop true to go anyway. It ends after the ticks.")]
+		public AgentActionResult Hold([AgentParam("left | right")] string direction, [AgentParam("how many ticks to hold, 1 to 1800")] int ticks, [AgentParam("true to hold the jump key as well (climbs ledges)")] bool jump = false, [AgentParam("true to walk off a deep drop as well (a fall of more than about 22 tiles hurts)")] bool drop = false) => Begin(new HoldAction(direction, ticks, jump, drop));
 
 		[AgentDoc("Jump from the ground, as a player holds the jump key. A longer hold goes higher, up to the body's full jump at 15 ticks; give a direction to move through the air, or leave it empty to jump straight up. It ends when you land.")]
 		public AgentActionResult Jump([AgentParam("ticks the jump key is held, 1 to 15 (default 15)")] int holdTicks = 15, [AgentParam("left | right | empty for straight up")] string direction = "") => Begin(new JumpAction(holdTicks, direction));
@@ -59,8 +59,8 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Holds a direction for some ticks: the body is asked to go on toward a point far along that side, so the levy's own steering (acceleration, steps, wall stops) moves it.</summary>
 	internal sealed class HoldAction : AgentAction
 	{
-		private readonly string _dirText; private readonly int _ticks; private readonly bool _jump; private int _dir; private float _x0, _y0, _groundY; private bool _first = true;
-		public HoldAction(string direction, int ticks, bool jump = false) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; _jump = jump; }
+		private readonly string _dirText; private readonly int _ticks; private readonly bool _jump, _drop; private int _dir; private float _x0, _y0, _groundY; private bool _first = true;
+		public HoldAction(string direction, int ticks, bool jump = false, bool drop = false) { _dirText = (direction ?? "").Trim().ToLowerInvariant(); _ticks = ticks; _jump = jump; _drop = drop; }
 		public override string Name => "hold";
 		/// <summary>Why a body that held a direction key stood still, in plain words: what is on that side of it.</summary>
 		internal static string WhyStill(AgentBody b, int dir)
@@ -71,6 +71,10 @@ namespace Levy.Common.Agents.Body
 			switch (s.MoveBlocked ? s.BlockWhy : (byte)0)
 			{
 				case 2: return "a closed door is in the way; use interact on it";
+				case 9:
+					if (s.AgentDropTiles == -2) return $"lava is at the bottom of the drop on the {side}; hold with drop true only if you mean to fall into it";
+					if (s.AgentDropTiles < 0) return $"the ground drops away on the {side} with no floor in sight; a fall like that is not survivable. Hold with drop true to go anyway";
+					return $"a {s.AgentDropTiles}-tile drop is ahead on the {side}; a fall of more than about 22 tiles hurts. Hold with drop true to go anyway, or find another way down (rope, body_build_up, body_dig_to)";
 				case 3: return "lava is ahead on the " + side;
 				case 4: return "deep water is ahead on the " + side;
 				case 5: return "a block overhangs the way on the " + side + " at head height; mine it";
@@ -88,9 +92,10 @@ namespace Levy.Common.Agents.Body
 		}
 		public override AgentActionResult Tick(AgentBody b)
 		{
-			var n = b.Npc.NPC;
+			var s0 = b.Npc; var n = s0.NPC;
 			if (_first) { _first = false; _x0 = n.Bottom.X; _y0 = _groundY = n.Bottom.Y; }
-			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDrop = true; // a held key walks off a ledge, as a player's does
+			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = _drop ? 2 : 1; // a held key walks off a ledge, as a player's does, but not into a fall it cannot take unless asked
+			if (s0.MoveBlocked && s0.BlockWhy == 9 && Age > 2) { var f0 = TileNav.FeetTile(n.Bottom); return Fail($"held {_dirText} and stopped at the edge ({f0.X},{f0.Y}): {WhyStill(b, _dir)}"); }
 			if (_jump)
 			{
 				b.JumpHeld = true; // a jump the look-ahead asks for (a wall ahead) is the full held jump too
@@ -133,7 +138,7 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDrop = true; } else { b.Goal = null; b.Still = true; }
+			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
 			Progress = "in the air";
 			if (Age > 3 && n.velocity.Y == 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
 			{

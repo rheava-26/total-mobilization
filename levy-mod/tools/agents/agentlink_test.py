@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -189,6 +189,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("input checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_craft(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("craft checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -1066,6 +1071,190 @@ def coopux(ad1, ordinary):
         check("coopux 8: with freeze kinds set status lists them", bool(tl) and "freezes on death, hp_low" in tl[0] and "human player" in tl[0], f"{tl}")
     finally:
         admin("lab_set_pause_on", setting=",".join(old) if old else "none")
+# ====================================================================================================== the agentcraft checks: torches, rope, drops, motion, veins
+def e2e_craft(tk, adm):
+    """Agent craft: torches while digging in the dark, rope to climb and to hang behind a dig, a held key at a deep drop, the body's motion as a client would see it (speed, flips, sync sends), and vein mining.
+    The same section runs on the old build: a feature that is not there fails its check and the old numbers are the OBSERVED lines."""
+    import re as _re
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
+    has = {n: n in names for n in ("body_place_torch", "body_mine_vein", "body_rope_up", "body_dig_hold")}
+    hold_drop = "drop" in json.dumps(next((t for t in tl if t["name"] == "body_hold"), {}).get("input_schema", {}))
+    dig_opts = all(k in json.dumps(next((t for t in tl if t["name"] == "body_dig_hold"), {}).get("input_schema", {})) for k in ("torches", "rope", "vein"))
+    note(f"craft tools: {has} hold drop param {hold_drop} dig_hold torches/rope/vein params {dig_opts}")
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    ids = {"torch": 8, "rope": 2340, "wood": 9, "platform": 94}
+
+    def clear_bag():
+        for k in ids.values(): admin("lab_set_item", agent=aid, item=k, count=0)
+
+    def stat(cmd, **kw): return adm_try(cmd, **kw) or {}
+
+    def tiles_in(xa, xb, ya, yb, t): return adm_try("lab_count_tiles", x0=xa, x1=xb, y0=ya, y1=yb, type=t) or 0
+    for it, n in (("Molten Pickaxe", 1), ("Copper Pickaxe", 1)): admin("give", agent=aid, item=it, count=n)
+
+    def stage(extra=None, bottom=90):
+        set_tiles(box_tiles(SX - 6, SX + 124, f - 30, f, -1) + box_tiles(SX - 6, SX + 124, y0, y0 + bottom, 1) + box_tiles(SX - 8, SX - 7, f - 30, y0 + bottom, 1) + box_tiles(SX + 125, SX + 126, f - 30, y0 + bottom, 1) + (extra or []))
+        if not liquid_noted[0]:
+            liquid_noted[0] = True; note(f"craft stage: liquid tiles cleared in the stage box (the world there is a lake: tiles set to air keep their water, and a torch cannot be placed in water): {adm_try('lab_clear_liquid', x0=SX - 6, x1=SX + 124, y0=f - 30, y1=y0 + bottom)}")
+        else: adm_try("lab_clear_liquid", x0=SX - 6, x1=SX + 124, y0=f - 30, y1=y0 + bottom)
+
+    def mass(x1, x2, extra=None): set_tiles(box_tiles(x1, x2, f - 24, f, 1) + (extra or []))
+    TORCH, ROPE, GOLD, PLAT = 4, 213, 8, 19; liquid_noted = [False]
+
+    # ------------------------------------------------ 1. torches: a dark tunnel with gold above it
+    stage(); admin("lab_clear_hostiles")
+    ores = [(SX + 44, f - 4), (SX + 44, f - 3), (SX + 45, f - 4), (SX + 45, f - 3), (SX + 62, f - 4), (SX + 62, f - 3), (SX + 63, f - 4), (SX + 63, f - 3), (SX + 80, f - 4), (SX + 80, f - 3), (SX + 81, f - 4), (SX + 81, f - 3)]
+    probe = [[x, y] for (x, y) in ores]
+
+    def tunnel_run(label, torches_in_bag, **dig):
+        clear_bag(); mass(SX + 30, SX + 112, [[x, y, GOLD] for (x, y) in ores])
+        if torches_in_bag: admin("give", agent=aid, item="Torch", count=40)
+        tpx(adm, SX + 27, f); time.sleep(0.8)
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=45, max_s=90, **dig)
+        admin("lab_scan_now"); L = stat("lab_light", agent=aid, tiles=probe)
+        placed = tiles_in(SX + 28, SX + 112, f - 6, f, TORCH)
+        if torches_in_bag: note(f"craft torch tiles listed: {adm_try('lab_tile_list', x0=SX + 28, x1=SX + 112, y0=f - 6, y1=f + 1, type=4)}")
+        lit = sum(1 for v in (L.get("light_without_carried") or []) if v >= 0.07)
+        note(f"craft torches {label}: {last[:330]}; body ({b['x']},{b['y']}); torch tiles in the tunnel {placed}; gold tiles lit by placed light {lit} of {len(ores)}; view carries={L.get('view_carries')} body light without carried {L.get('body_light_without')} with {L.get('body_light_with')}; counters {stat('lab_craft_stats')}")
+        return last, placed, lit, L, b
+    last0, placed0, lit0, L0, b0 = tunnel_run("OLD (no torches in the bag)", False)
+    check("craft: with no torches in the bag the dark tunnel puts none up and the gold above stays unseen (old behaviour, measured)", placed0 == 0 and lit0 == 0 and L0.get("view_carries") in (False, None), f"torch tiles {placed0} lit {lit0} view_carries {L0.get('view_carries')} body_lit_without {L0.get('body_lit_without')}")
+    check("craft: a dig in the dark with no torches says so (it was dark and the bag has no torches)", "no torches" in last0 or not dig_opts, last0[:260])
+    last1, placed1, lit1, L1, b1 = tunnel_run("torches:false with torches in the bag", True, **({"torches": False} if dig_opts else {}))
+    check("craft: the carried light is real while digging: torches in the bag light the body's own tile in the agent's view (the model's 'holds one')", L1.get("view_carries") is True and (L1.get("body_light_with") or 0) >= 0.99, f"view_carries {L1.get('view_carries')} light with {L1.get('body_light_with')}")
+    note(f"craft carried light vs a player: LightModel counts a torch ANYWHERE in the bag as held (it lights the body even with the pickaxe in hand; a player's light needs the torch in hand); body tile lit without carried light: {L1.get('body_lit_without')}")
+    last2, placed2, lit2, L2, b2 = tunnel_run("NEW default (torches in the bag)", True)
+    check("craft: a dark tunnel dug with torches in the bag gets torches on its own (at least 3 over a 40-tile dig, spaced)", placed2 >= 3 and "placed" in last2 and "torch" in last2, f"torch tiles {placed2}: {last2[:220]}")
+    check("craft: the torches light the gold above the tunnel (the placed light reaches the gold that touches the tunnel's roof: at least 4 of the 6 blocks in the first two clusters; the row behind a stone block stays dim)", lit2 >= 4, f"gold tiles lit {lit2} of {len(ores)}")
+    if has["body_place_torch"]:
+        admin("give", agent=aid, item="Torch", count=10)
+        r, last, b = act(tk, "body_place_torch", max_s=30)
+        note(f"craft body_place_torch at the end of the dug tunnel (floor is the only hold): {last[:400]}; counters {stat('lab_craft_stats')}")
+        bb = body(tk); note(f"craft torch probe on the tunnel floor at ({bb['x'] - 2},{f}) and ({bb['x'] - 2},{f - 1}): {adm_try('lab_torch_probe', x=bb['x'] - 2, y=f)} {adm_try('lab_torch_probe', x=bb['x'] - 2, y=f - 1)}")
+        stage(); mass(SX + 30, SX + 112); set_tiles(box_tiles(SX + 30, SX + 40, f - 2, f, -1)); admin("give", agent=aid, item="Torch", count=10); tpx(adm, SX + 33, f); time.sleep(0.6)
+        n0 = tiles_in(SX + 28, SX + 44, f - 6, f, TORCH)
+        r, last, b = act(tk, "body_place_torch", max_s=30)
+        n1 = tiles_in(SX + 28, SX + 44, f - 6, f, TORCH)
+        note(f"craft body_place_torch: {last}; torch tiles {n0}->{n1}; counters {stat('lab_craft_stats')}; tiles around: {adm_try('lab_tile_list', x0=SX + 28, x1=SX + 44, y0=f - 3, y1=f + 1, type=4)} body {body(tk)['x']},{body(tk)['y']}")
+        check("craft: body_place_torch puts a torch at a spot that holds one (vanilla's placement), and says where", "placed" in last.lower() and n1 == n0 + 1, last[:200])
+        clear_bag(); r, last, b = act(tk, "body_place_torch", max_s=20)
+        check("craft: body_place_torch with no torch in the bag says so and places nothing", "no torch" in last.lower(), last[:200])
+    else: check("craft: body_place_torch is a tool", False, "missing")
+
+    # ------------------------------------------------ 2. rope: climb a shaft, hang rope behind a dig down
+    def shaft_scene(w=2, depth=15):
+        stage(); xs = SX + 10
+        set_tiles(box_tiles(xs, xs + w - 1, y0, y0 + depth, -1))
+    clear_bag(); shaft_scene()
+    admin("give", agent=aid, item="Wood Platform", count=30); tpx(adm, SX + 10, y0 + 15); time.sleep(0.8)
+    t_a = time.time(); r, last, b = act(tk, "body_build_up", tiles=15, max_s=240)
+    note(f"craft climb OLD (30 Wood Platform, no rope) 15-tile shaft: {last[:200]}; {time.time() - t_a:.0f} s real; body ({b['x']},{b['y']}); platform tiles in the shaft {tiles_in(SX + 8, SX + 13, y0, y0 + 16, PLAT)}")
+    check("craft: with only platforms in the bag the climb out of a 15-tile shaft is by platforms (old behaviour, measured)", b["y"] <= f + 1 and "latform" in last, f"({b['x']},{b['y']}) {last[:160]}")
+    clear_bag(); shaft_scene(); admin("give", agent=aid, item="Rope", count=40); tpx(adm, SX + 10, y0 + 15); time.sleep(0.8)
+    t_a = time.time(); r, last, b = act(tk, "body_build_up", tiles=15, max_s=240)
+    rp = tiles_in(SX + 8, SX + 13, y0 - 2, y0 + 16, ROPE); pl = tiles_in(SX + 8, SX + 13, y0, y0 + 16, PLAT)
+    note(f"craft climb NEW (40 Rope in the bag) 15-tile shaft: {last[:260]}; {time.time() - t_a:.0f} s real; body ({b['x']},{b['y']}); rope tiles {rp}, platform tiles {pl}; rope left {bag_count(tk, 'Rope')}; counters {stat('lab_craft_stats')}")
+    check("craft: with rope in the bag, build_up climbs the shaft by rope (rope tiles hang in it, no platforms) and ends on the ground", rp >= 10 and pl == 0 and b["y"] <= f + 1 and "rope" in last.lower(), f"rope {rp} platforms {pl} body ({b['x']},{b['y']}) {last[:200]}")
+    clear_bag(); shaft_scene(); admin("give", agent=aid, item="Rope", count=40); admin("give", agent=aid, item="Wood", count=40); tpx(adm, SX + 10, y0 + 15); time.sleep(0.8)
+    ev, rr = run_to_end(tk, "climb_out", {}, {"time_s": 200}, wait_s=240); b = body(tk)
+    note(f"craft climb_out script with rope+wood: {ev and ev['kind']} {ev and ev['text'][:200]}; body ({b['x']},{b['y']}); rope tiles {tiles_in(SX + 8, SX + 13, y0 - 2, y0 + 16, ROPE)}")
+    check("craft: the climb_out script climbs by rope when the bag has rope and Wood", ev is not None and ev["kind"] == "script_done" and b["y"] <= f + 1 and tiles_in(SX + 8, SX + 13, y0 - 2, y0 + 16, ROPE) >= 8, f"{ev and ev['kind']} ({b['x']},{b['y']})")
+    # dig down with rope behind
+    clear_bag(); stage(); admin("give", agent=aid, item="Rope", count=40); tpx(adm, SX + 40, f); time.sleep(0.8)
+    r, last, b = act(tk, "body_dig_hold", direction="down", seconds=10, max_s=40)
+    rp = tiles_in(SX + 36, SX + 44, f - 2, y0 + 40, ROPE); depth = b["y"] - f
+    note(f"craft dig down 10 s with rope: {last[:300]}; body ({b['x']},{b['y']}) {depth} down; rope tiles {rp}; rope left {bag_count(tk, 'Rope')}")
+    check("craft: digging straight down with rope in the bag hangs rope behind the body (a rope piece for most rows)", depth >= 4 and rp >= max(3, depth - 3) and "rope" in last.lower(), f"depth {depth} rope {rp}: {last[:200]}")
+    r, last, b = act(tk, "body_build_up", tiles=depth + 2, max_s=200)
+    note(f"craft back up the dug shaft: {last[:200]}; body ({b['x']},{b['y']})")
+    check("craft: the shaft dug with rope behind it is climbed back to the surface", b["y"] <= f + 1, f"({b['x']},{b['y']}) {last[:160]}")
+
+    # ------------------------------------------------ 3. a held key at a deep drop
+    clear_bag(); stage()
+
+    def pit(depth, x=SX + 30): set_tiles(box_tiles(x, x + 3, y0, y0 + depth, -1))
+    pit(44); tpx(adm, SX + 24, f); time.sleep(0.8); h0 = body(tk)["hp"]; fs0 = stat("lab_fall_stats", agent=aid)
+    r, last, b = act(tk, "body_hold", direction="right", ticks=360, max_s=40)
+    time.sleep(0.5); fs1 = stat("lab_fall_stats", agent=aid)
+    note(f"craft hold right at a 44-tile pit: {last[:300]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}; falls {fs0.get('fall_hits')}->{fs1.get('fall_hits')} damage {fs0.get('fall_damage_total')}->{fs1.get('fall_damage_total')} tiles {fs1.get('last_fall_tiles')}; alive {fs1.get('alive')}")
+    check("craft: a held key stops at the edge of a 44-tile pit and says how deep it is and how to go anyway", b["x"] < SX + 30 and b["hp"] >= h0 and _re.search(r"\b4[3-6]-tile drop", last) is not None and "drop true" in last, f"({b['x']},{b['y']}) hp {b['hp']} {last[:260]}")
+    admin("lab_heal"); tpx(adm, SX + 24, f); time.sleep(0.8); h0 = body(tk)["hp"]
+    r, last, b = act(tk, "body_go_to", tile=[SX + 31, y0 + 43], max_s=60)
+    note(f"craft go_to the bottom of the 45-tile pit: {last[:260]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}")
+    check("craft: go_to a tile at the bottom of a 45-tile pit does not walk the body off the edge (refused or stopped, hp kept)", b["hp"] >= h0 and b["y"] < y0 + 3, f"({b['x']},{b['y']}) hp {b['hp']} {last[:200]}")
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    stage(); pit(31); admin("lab_heal"); tpx(adm, SX + 24, f); time.sleep(0.8); fs0 = stat("lab_fall_stats", agent=aid); h0 = body(tk)["hp"]
+    kw = {"drop": True} if hold_drop else {}
+    r, last, b = act(tk, "body_hold", direction="right", ticks=360, max_s=40, **kw)
+    time.sleep(1.0); fs1 = stat("lab_fall_stats", agent=aid); b = body(tk)
+    tiles = fs1.get("last_fall_tiles", 0); lost = fs1.get("fall_damage_total", 0) - fs0.get("fall_damage_total", 0); defense = fs1.get("defense", 0)
+    expect = max(1, (tiles - 25) * 10 - defense // 2) if tiles > 25 else 0
+    note(f"craft fall damage: 31-tile pit, hold right{' with drop true' if hold_drop else ''}: {last[:200]}; fell {tiles} tiles, fall hits {fs1.get('fall_hits')}, damage taken {lost}, a player's rule ((tiles-25)*10 minus half the defense {defense}) gives {expect}; hp {h0}->{b['hp']} of {fs1.get('life_max')}; fall damage on {fs1.get('fall_damage_on')}")
+    check("craft: the agent body takes a player's fall damage (the same rule as a player: 10 a tile past 25, less defense)", fs1.get("fall_hits", 0) > fs0.get("fall_hits", 0) and abs(lost - expect) <= max(10, expect // 5), f"tiles {tiles} lost {lost} expected {expect}")
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+
+    # ------------------------------------------------ 4. the body's motion as a client sees it
+    stage(); admin("lab_heal"); fs = stat("lab_fall_stats", agent=aid); top = float(fs.get("run_speed", 3.0) or 3.0)
+
+    def motion(label, fn):
+        if not adm_try("lab_motion_start", agent=aid, top_run=top): note(f"craft motion {label}: sampler missing"); return None
+        fn(); m = adm_try("lab_motion_stop") or {}
+        note(f"craft motion {label}: {m} (player run top {top} px a tick)"); return m
+    tpx(adm, SX + 0, f); time.sleep(0.8)
+    m1 = motion("hold right 240 ticks", lambda: act(tk, "body_hold", direction="right", ticks=240, max_s=20))
+    if m1: check("craft: held on flat ground the body never moves faster than a player's run speed (no dash, no snap) and flips direction at most twice", m1["max_dx_px"] <= top + 0.6 and m1["dir_flips"] <= 2, str(m1))
+    mass(SX + 30, SX + 112); tpx(adm, SX + 27, f); time.sleep(0.8)
+    m2 = motion("dig_hold right 10 s", lambda: act(tk, "body_dig_hold", direction="right", seconds=10, max_s=40))
+    if m2: check("craft: while digging the body does not flip direction more than 4 times and never goes faster than the run speed", m2["dir_flips"] <= 4 and m2["max_dx_px"] <= top + 0.6, str(m2))
+    stage(); tpx(adm, SX + 0, f); time.sleep(0.8)
+    m3 = motion("go_to 60 tiles", lambda: act(tk, "body_go_to", tile=[SX + 60, f], max_s=40))
+    if m3:
+        note("craft NPC sync: netAlways is on for the agent body; SendData(SyncNPC) calls for it with no joined client are only the explicit netUpdates (a vanilla server sends nothing per tick to nobody), so the per-tick rate to a real client is not measurable here")
+        check("craft: the agent body is flagged netAlways (synced to clients every tick, as a moving player is) and no tick moves it further than a run step", m3["net_always"] is True and m3["max_dx_px"] <= top + 0.6, str(m3))
+
+    # ------------------------------------------------ 5. vein mining
+    stage(); clear_bag()
+    blob = [[x, y, GOLD] for x in range(SX + 59, SX + 66) for y in (f - 5, f - 4)] + [[SX + 70, f - 5, GOLD], [SX + 66, f - 5, 9]]
+    mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1))
+    tpx(adm, SX + 62, f); time.sleep(0.8)
+    if has["body_mine_vein"]:
+        n0 = bag_count(tk, "Gold Ore"); g0 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
+        r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
+        n1 = bag_count(tk, "Gold Ore"); g1 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
+        note(f"craft mine_vein (all in reach): {last[:420]}; Gold Ore in the bag {n0}->{n1}; gold tiles in the area {g0}->{g1}; the lone gold block 6 tiles away and the silver block beside the blob stay; counters {stat('lab_craft_stats')}")
+        check("craft: body_mine_vein mines the whole connected vein (14 gold blocks), leaves the separate block and the other ore, and the bag gains the ore", g0 - g1 == 14 and n1 - n0 >= 12 and tiles_in(SX + 70, SX + 70, f - 5, f - 5, GOLD) == 1 and tiles_in(SX + 66, SX + 66, f - 5, f - 5, 9) == 1, f"gold {g0}->{g1} bag {n0}->{n1} {last[:200]}")
+        # a long flat vein the body has to walk along
+        stage(); clear_bag()
+        long_vein = [[x, y, GOLD] for x in range(SX + 75, SX + 89) for y in (f - 5, f - 4)]
+        mass(SX + 40, SX + 112, long_vein); set_tiles(box_tiles(SX + 70, SX + 92, f - 3, f, -1)); tpx(adm, SX + 72, f); time.sleep(0.8)
+        n0 = bag_count(tk, "Gold Ore"); g0 = tiles_in(SX + 70, SX + 92, f - 8, f, GOLD)
+        r, last, b = act(tk, "body_mine_vein", tile=[SX + 75, f - 4], max_s=300)
+        n1 = bag_count(tk, "Gold Ore"); g1 = tiles_in(SX + 70, SX + 92, f - 8, f, GOLD)
+        note(f"craft mine_vein (a 14-wide vein, walking along it): {last[:420]}; Gold Ore in the bag {n0}->{n1}; gold tiles {g0}->{g1}; body ({b['x']},{b['y']})")
+        check("craft: body_mine_vein walks along a vein wider than its reach and mines it all (28 gold blocks)", g0 - g1 >= 26 and n1 - n0 >= 24, f"gold {g0}->{g1} bag {n0}->{n1} {last[:200]}")
+    else: check("craft: body_mine_vein is a tool", False, "missing")
+    blob2 = [[x, y, GOLD] for x in range(SX + 59, SX + 66) for y in range(f - 4, f)]
+    stage(); mass(SX + 40, SX + 112, blob2); tpx(adm, SX + 37, f); time.sleep(0.8)
+    g0 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
+    r, last, b = act(tk, "body_dig_hold", direction="right", seconds=60, tiles=0, max_s=100)
+    g1 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
+    note(f"craft dig_hold through a 28-block gold blob: {last[:300]}; gold tiles in the area {g0}->{g1}")
+    check("craft: dig_hold through an ore blob takes the rest of the vein in reach (at least 22 of 28 gold blocks gone)", g0 - g1 >= 22, f"gold {g0}->{g1} {last[:200]}")
+    stage()
+    log("craft section done")
+
+
 # ====================================================================================================== the agentinput checks: held jump, Smart Cursor digging, drop and give
 def box_tiles(x0, x1, y0, y1, t):
     return [[x, y, t] for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
@@ -1312,6 +1501,13 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_craft:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_craft(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("craft checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_input:
         adm = admin("lab_real_setup"); time.sleep(1.0)

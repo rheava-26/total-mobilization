@@ -12,6 +12,7 @@ namespace Levy.Common.Agents.Scripts
 {
 	/// <summary>
 	/// Climbing up out of a hole or off a cliff face the way a player does, from what the bag holds, with the body's own actions (nothing is teleported or handed over):
+	///  0. rope in the bag is hung and climbed first (body_build_up does it when there is rope; platforms take over where rope cannot hang);
 	///  1. platforms in the bag (or crafted by hand from Wood in the bag: 1 Wood makes 2) carry the body up with build_up, a few tiles a platform;
 	///  2. when the platforms run out, or a build_up cannot go on, a staircase is dug toward the surface with the best pickaxe (dig_to, a side step a tile up);
 	///  3. with no platforms, no Wood and no pickaxe it stops and says what is missing.
@@ -34,7 +35,7 @@ namespace Levy.Common.Agents.Scripts
 		}
 
 		/// <summary>"climbed 12 of 30 tiles (2 platform builds, 1 stair digs, 6 platforms crafted)".</summary>
-		public string Describe(IAgentBody body) => $"{Math.Max(0, _startY - body.FeetTile.Y)} of {Math.Max(1, _startY - _goalY)} tiles up to y={_goalY}; {_builds} platform climbs, {_digs} stair digs, {_craftedPlatforms} platforms crafted from Wood" + (_last.Length > 0 ? "; last: " + Trim(_last) : "");
+		public string Describe(IAgentBody body) => $"{Math.Max(0, _startY - body.FeetTile.Y)} of {Math.Max(1, _startY - _goalY)} tiles up to y={_goalY}; {_builds} rope or platform climbs, {_digs} stair digs, {_craftedPlatforms} platforms crafted from Wood" + (_last.Length > 0 ? "; last: " + Trim(_last) : "");
 		private static string Trim(string s) => s.Length > 140 ? s.Substring(0, 140) : s;
 
 		public static bool IsPlatform(Item i) => i != null && !i.IsAir && i.createTile >= 0 && TileID.Sets.Platforms[i.createTile];
@@ -78,33 +79,33 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (_stall >= 5) { Why = $"no headway after {_cycles} tries ({Describe(body)})"; return R.Failed; }
 			int need = f.Y - _goalY;
-			int plat = Platforms(body), wood = WoodCount(body);
+			int plat = Platforms(body), wood = WoodCount(body), rope = Ropes.Count(body);
 			int want = Math.Clamp(need / 3 + 3, 4, 40);
-			if (!_noBuild && plat < want && wood > 0)
+			if (!_noBuild && rope == 0 && plat < want && wood > 0)
 			{
 				int crafts = Math.Min(wood, (want - plat + 1) / 2);
 				var cr = RecipeBook.CraftItem(ab, "Wood Platform", crafts);
 				if (cr.Ok) { _craftedPlatforms += crafts * 2; _crafts++; plat = Platforms(body); _o.NoteProgress(); } else _last = cr.Reason;
 			}
 			_lastY = f.Y; _cycles++;
-			if (!_noBuild && plat > 0)
+			if (!_noBuild && (plat > 0 || rope > 0))
 			{
 				_issued = true; _lastWasBuild = true; _builds++;
-				if (_o.DoAction($"build up {need} tiles with platforms", () => ab.BuildUp(need))) return R.Running;
+				if (_o.DoAction(rope > 0 ? $"climb {need} tiles with rope" : $"build up {need} tiles with platforms", () => ab.BuildUp(need))) return R.Running;
 				_issued = false; _noBuild = true; _last = body.LastResult?.Reason ?? _last;
 			}
 			int pick = AgentWorld.BestTool(body.Bag, AgentWorld.ToolKind.Pick);
 			if (pick < 0)
 			{
 				int needP = Math.Max(1, need / 3 + 1), needWood = Math.Max(1, (needP + 1) / 2);
-				Why = plat == 0 && wood == 0 ? $"cannot climb {need} tiles: no platforms, no Wood and no pickaxe in the bag; need {needWood} Wood (for {needWood * 2} platforms) or a pickaxe" + (_last.Length > 0 ? "; last: " + Trim(_last) : "")
+				Why = plat == 0 && wood == 0 ? $"cannot climb {need} tiles: no rope, no platforms, no Wood and no pickaxe in the bag; need {needWood} Wood (for {needWood * 2} platforms) or a pickaxe" + (_last.Length > 0 ? "; last: " + Trim(_last) : "")
 					: $"cannot climb {need} tiles: no pickaxe to dig stairs, and the platforms ({plat}) are used up; need {Math.Max(0, needWood - wood)} more Wood for platforms or a pickaxe" + (_last.Length > 0 ? "; last: " + Trim(_last) : "");
 				return R.Failed;
 			}
 			int step = Math.Min(need, 16);
 			int gx = Math.Clamp(f.X + _dir * step, 20, Main.maxTilesX - 20), gy = f.Y - step;
 			_issued = true; _lastWasBuild = false; _digs++;
-			if (_o.DoAction($"dig stairs up toward ({gx},{gy})", () => ab.DigTo(new Point(gx, gy)))) return R.Running;
+			if (_o.DoAction($"dig stairs up toward ({gx},{gy})", () => ab.DigToLit(new Point(gx, gy)))) return R.Running;
 			_issued = false; _dir = -_dir; _last = body.LastResult?.Reason ?? "dig refused";
 			if (++_stall >= 5) { Why = $"cannot climb: {Trim(_last)} ({Describe(body)})"; return R.Failed; }
 			return R.Running;

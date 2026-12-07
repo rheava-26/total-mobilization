@@ -141,8 +141,8 @@ namespace Levy.Common.Agents.Scripts
 			int from = _next < Total ? _next : Total;
 			if (from < Total) d["steps_not_run"] = Total - from;
 			if (_skipped.Count > 0) d["steps_skipped"] = _skipped.Count;
-			if (_failedIndex < 0 && _outcomes.Count > 1) d["recent"] = new JArray(_outcomes.Skip(Math.Max(0, _outcomes.Count - 3))); // a refusal's own line is in progress and failed_reason
-			d["more"] = "script_status with details=true lists every step's outcome, the steps that did not run and the skipped ones";
+			if (_last != "" && _failedIndex < 0) d["last_step"] = Short(_last, 160); // after a refusal the refused step's line is in progress and failed_reason
+			d["details"] = "script_status details=true";
 			return d;
 		}
 

@@ -158,6 +158,25 @@ namespace Levy.Common.Agents.Body
 			if (got != null) Popups(n, got);
 		}
 
+		/// <summary>Lab: why this body does not take that world item right now (the checks of <see cref="PickUp"/> in order), or "would take it".</summary>
+		internal static string WhyNot(AgentBody c, SoldierNPC n, int i)
+		{
+			Item it = Main.item[i]; var inv = c.Inv;
+			if (inv == null) return "no inventory";
+			if (!n.IsAlive) return "the body is not alive";
+			if (!it.active || it.IsAir) return "the item is gone";
+			if (it.noGrabDelay > 0) return "grab delay " + it.noGrabDelay;
+			int range = GrabRangeOf(n, it); Rectangle body = n.NPC.Hitbox;
+			bool inRange = !(it.position.X > body.Right + range || it.position.X + it.width < body.Left - range || it.position.Y > body.Bottom + range || it.position.Y + it.height < body.Top - range);
+			if (!inRange) return $"out of range ({range} px): item at {it.position}, body {body}";
+			if (AgentThrown.Contains(i)) return "on the body-threw list";
+			if (DroppedBy.TryGetValue(i, out var db) && Main.GameUpdateCount <= db.until && it.type == db.type && db.levy == c.LevyId) return "its own throw, locked until tick " + db.until;
+			if (ReservedFor.TryGetValue(i, out var res) && Main.GameUpdateCount <= res.until && res.levy != c.LevyId) return "reserved for levy " + res.levy;
+			if (ItemID.Sets.IsAPickup[it.type]) return "a player-only pickup";
+			if (!Room(inv, it)) return "no room in the bag (free " + inv.FreeSlots() + ")";
+			return it.Hitbox.Intersects(body) ? "would take it" : "would pull it (item " + it.Hitbox + ", body " + body + ")";
+		}
+
 		/// <summary>The player's pull (Player.PullItem_Pickup): the item's velocity moves toward the body at <paramref name="speed"/> with inertia <paramref name="acc"/>; clients are told so it flies there on their screens too.</summary>
 		private static void Pull(int i, Item it, Vector2 to, float speed, int acc)
 		{

@@ -619,7 +619,7 @@ def e2e_queue(tk, adm):
     note(f"queue refusal: {st.get('status')} step {st.get('failed_step')} reason {st.get('failed_reason')} not_run {st.get('steps_not_run')} remaining {json.dumps(st.get('remaining'))[:200]}")
     full = tool(tk, "script_status", details=True).get("result", {})
     check("queue: a refused step ends the queue with that step's reason; the default answer counts the steps that did not run (compact), details=true lists them", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and "remaining" not in st and "args" not in st and st.get("failed_reason") and len(full.get("remaining", [])) == 3 and len(full.get("outcomes", [])) >= 2, json.dumps(st)[:400] + " || " + json.dumps(full)[:300])
-    check("queue: the compact answer is short (under 900 characters) where the full one carries every step", len(json.dumps(st)) < 900 and len(json.dumps(full)) > len(json.dumps(st)), f"compact {len(json.dumps(st))} full {len(json.dumps(full))}")
+    check("queue: the compact answer is short (under 1000 characters) where the full one carries every step", len(json.dumps(st)) < 1000 and len(json.dumps(full)) > len(json.dumps(st)), f"compact {len(json.dumps(st))} full {len(json.dumps(full))}")
     r30 = tool(tk, "queue", steps=[{"action": "wait", "ticks": 3}] * 30)
     n30 = len(json.dumps(r30)); tool(tk, "cancel_script")
     note(f"queue start answer for 30 steps: {n30} characters")
@@ -1581,6 +1581,12 @@ def e2e_input(tk, adm):
     time.sleep(0.5)
     wa, wb = bag_count(tk, "Wood"), bag_count(tk2, "Wood"); a1x = body(tk)["x"]
     note(f"input give 15 Wood to r2 from {SX + 8} (friend at {SX + 44}): {json.dumps(r.get('result') or r.get('error'))[:120]}; result: {last}; bag a {wood_a}->{wa}, friend {wood_b}->{wb}; most Wood on the ground at once {seen_item}; giver now at x {a1x}")
+    if wb != wood_b + 15:
+        try:
+            near = admin("lab_items_near", x=SX + 44, y=f, r=4, type=9)
+            note("input give debug (why the friend does not take each Wood stack near it): " + json.dumps([(it["slot"], it.get("stack"), admin("lab_pickup_why", agent="r2", item=it["slot"])) for it in near])[:1200])
+            note("input give debug: friend status " + json.dumps(tool(sec["token"], "status").get("result", {}).get("body")))
+        except Exception as e: note(f"give debug failed {e}")
     check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
     check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
     nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)

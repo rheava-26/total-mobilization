@@ -291,6 +291,7 @@ namespace Levy.Common.Agents.Link
 				Body.AgentBodySystem.AgentThrown.Add(k); Main.item[k].TurnToAir(); Main.item[k].active = false;
 				return new JObject { ["stale"] = k };
 			};
+			AgentAdmin.Extra["lab_pickup_why"] = j => { var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); var s = a.Soldier ?? throw new ArgumentException("no body npc"); return Body.AgentBodySystem.WhyNot((Body.AgentBody)a.Body, s, (int)j["item"]); };
 			AgentAdmin.Extra["lab_grab_range"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Soldier ?? throw new ArgumentException("no body npc"); var it = new Item(); it.SetDefaults((int?)j["item"] ?? ItemID.Wood); return new JObject { ["range"] = Body.AgentBodySystem.GrabRangeOf(s, it), ["treasure_magnet"] = s.Dummy.treasureMagnet }; };
 			AgentAdmin.Extra["lab_army_cap"] = j => { global::Levy.Common.Systems.RosterSystem.Instance.SetArmyCap((string)j["name"], (int)j["cap"]); return global::Levy.Common.Systems.RosterSystem.ArmyCapOf((string)j["name"]); };
 			AgentAdmin.Extra["lab_recipe_fallback"] = j => { Body.RecipeBook.ForceFallback = (bool?)j["on"] ?? true; return new JObject { ["on"] = Body.RecipeBook.ForceFallback, ["fallbacks"] = Body.RecipeBook.Fallbacks }; };

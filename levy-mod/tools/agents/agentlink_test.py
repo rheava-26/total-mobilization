@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -103,7 +103,7 @@ def e2e():
     check("e2e: the body's new actions are tools with their names", len(new) == 9, f"{new}")
 
     # 1. the mine script digs copper ore and the body picks it up
-    ev, r = run_to_end(tk, "mine_until", {"item": "Copper Ore", "count": 4}, {"time_s": 150})
+    ev, r = run_to_end(tk, "mine_until", {"item": "Copper Ore", "count": 4, "detour_loot": False}, {"time_s": 150})
     have = bag_count(tk, "Copper Ore")
     sm = tool(tk, "status")["result"]["body"]; note(f"e2e after mining the body is at ({sm['x']},{sm['y']}) hp {sm['hp']}")
     note(f"e2e mine_until: event {ev and ev['kind']} {ev and ev['text'][:200]}; Copper Ore in bag {have}; start {r.get('result', r)}")
@@ -184,6 +184,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("agentfix2 checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_companion(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("companion detour checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_input(tk, adm)
     except Exception as e:
@@ -1296,6 +1301,341 @@ def e2e_input(tk, adm):
     if has["body_dig_hold"]: note(f"input stats at the end: {admin('lab_input_stats')}")
 
 
+# ====================================================================================================== the companion checks: finds, people, emotes, check-in, quick chat, the prompt, loot detours
+def await_kind(tok, kinds, secs=6.0, scan=True):
+    """Events (all kinds) seen within secs, until one of `kinds` shows up; returns (matching events, all events)."""
+    kinds = [kinds] if isinstance(kinds, str) else list(kinds)
+    allev, hit = [], []; t = time.time()
+    while time.time() - t < secs:
+        if scan:
+            try: admin("lab_scan_now")
+            except Exception: pass
+        for e in events(tok, 0.6):
+            allev.append(e)
+            if e["kind"] in kinds: hit.append(e)
+        if hit: break
+    return hit, allev
+
+
+def quiet_kind(tok, kind, secs=3.0, scan=True):
+    """True when no event of this kind arrives within secs."""
+    hit, allev = await_kind(tok, kind, secs, scan)
+    return not hit, allev
+
+
+def adm_try2(cmd, **kw):
+    try: return admin(cmd, **kw)
+    except Exception as e: return {"_error": str(e)[:200]}
+
+
+def prompt_run(env_extra=None, args=(), tokens=None, timeout=60):
+    """Runs run_agent.sh with a stub claude that prints its arguments: returns stdout (the prompts a session would get)."""
+    import subprocess
+    toks = tokens
+    if toks is None:
+        for root, _, files in os.walk(os.path.join(A.out, "out")):
+            if "tokens.json" in files: toks = os.path.join(root, "tokens.json")
+    stub = os.path.join(A.out, "stub"); os.makedirs(stub, exist_ok=True)
+    open(os.path.join(stub, "claude"), "w").write('#!/bin/sh\nprintf "%s\\n" "$@"\n'); os.chmod(os.path.join(stub, "claude"), 0o755)
+    env = dict(os.environ, PATH=stub + os.pathsep + os.environ["PATH"], TMPDIR=A.out, **(env_extra or {}))
+    ids = None
+    try: ids = json.load(open(toks))["agents"][0]["id"]
+    except Exception: ids = "a1"
+    r = subprocess.run(["bash", os.environ.get("AL_RUN_AGENT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_agent.sh"), toks, ids, *args], capture_output=True, text=True, env=env, timeout=timeout)
+    return r.stdout + r.stderr
+
+
+class section:
+    """A block of checks that fails as one check when it throws (a build without the feature has no lab command for it), so the other blocks still run."""
+    def __init__(self, name): self.name = name
+    def __enter__(self): return self
+    def __exit__(self, et, ev, tb):
+        if ev is not None:
+            check(f"companion {self.name}: the checks ran to the end", False, f"{et.__name__}: {str(ev)[:160]}"); return True
+        return False
+
+
+def companion(toks, setup):
+    """What the designer's hour beside Ada showed was missing: the finds that wake an agent, the people in the world, emotes, the check-in, quick chat lines and the prompt that says what the game is for."""
+    cx, fy = setup["cx"], setup["floor_y"]
+    a1, a2, a3, a4, a5 = (toks[f"a{i}"] for i in range(1, 6))
+    for t in toks.values(): events(t, 0.1)
+    admin("lab_heal")
+    team = adm_try2("lab_team", x=cx + 6, y=fy - 1)
+    note(f"companion scene: cx {cx} floor {fy}; team probe at the chest spot {team}")
+    check("companion: the lab cavern is not near the squad's home (so finds there are not team ground)", team.get("team_zone") is False, str(team))
+
+    # ---- 1. the prompt: what the game is for, notes in three parts, the wiki tools (the first prompt and the continuation prompt)
+    with section("1. the prompt"):
+        out1 = prompt_run({"WIKI": "1"})
+        want = ["exploring and finding loot", "loose direction beats a fixed plan", "detour for anything interesting", "Death is cheap", "companion, not only a commander", "React out loud in your own voice", "start a conversation when something happens, without spamming",
+                "lessons with their context", "people and world", "short loose wish list", "never chains of next steps", "wiki tools", "are there to look things up"]
+        miss = [w for w in want if w not in out1]
+        check("companion 1: the first prompt says the game is about exploring and loot, loose direction, detours, cheap death, the human as a companion, reacting out loud, the three kinds of notes and the wiki tools", not miss, "missing " + str(miss) + " | " + out1[-300:].replace("\n", " "))
+        check("companion 1: the old task-shaped notes line is gone from the prompt", "Notes are for lessons with their context" not in out1, out1[-200:].replace("\n", " "))
+        out2 = prompt_run({"SUPERVISE": "1", "WALL_S": "16", "RELAUNCH_WAIT": "2", "WIKI": "1"}, timeout=90)
+        cont = out2.split("You are continuing as")[-1] if "You are continuing as" in out2 else ""
+        miss2 = [w for w in want if w not in cont]
+        check("companion 1: the continuation prompt carries the same text", bool(cont) and not miss2, "missing " + str(miss2) + " | " + (cont or out2)[-300:].replace("\n", " "))
+        out3 = prompt_run({}, ())
+        check("companion 1: without WIKI=1 the prompt does not mention wiki tools", "wiki" not in out3, out3[-200:].replace("\n", " "))
+        gl = [l for l in out1.split("\n") if "This game is about" in l]
+        note("companion 1: the first prompt: " + (gl[0][:1700] if gl else out1[-600:]))
+
+    # ---- 2. the finds
+    with section("2. the finds"):
+        drain(a1, a2, a3, a4)
+        ch = admin("lab_chest_make", x=cx + 6, y=fy - 1, item=73, count=3)
+        hit, allev = await_kind(a1, "chest_found", 8)
+        check("companion 2: a chest that comes into view wakes the agent (chest_found)", bool(hit), f"{[e['text'] for e in allev]}")
+        admin("lab_raw_tiles", tiles=[[cx + 9, fy - 4, 12]])
+        hit, allev = await_kind(a1, "crystal_found", 8)
+        check("companion 2: a Life Crystal in view wakes the agent (crystal_found)", bool(hit) and "Life Crystal" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        admin("lab_raw_tiles", tiles=[[cx - 9, fy - 4, 105]])
+        hit, allev = await_kind(a1, "statue_found", 8)
+        check("companion 2: a statue in view wakes the agent (statue_found)", bool(hit) and "Statue" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        drain(a1)
+        admin("lab_raw_tiles", tiles=[[cx + 10, fy - 6, 8], [cx + 11, fy - 6, 8], [cx + 12, fy - 7, 64], [cx + 13, fy - 8, 7]])   # gold, gold, a ruby, copper
+        hit, allev = await_kind(a1, "ore_found", 8)
+        txt = hit[0]["text"] if hit else ""
+        check("companion 2: gold ore and a ruby in view wake the agent (ore_found) and copper is not named", bool(hit) and "Gold Ore" in txt and "Ruby" in txt and "Copper" not in txt, f"{txt} | {[e['text'] for e in allev]}")
+        q, allev2 = quiet_kind(a1, "ore_found", 3.5)
+        check("companion 2: the same ore staying in view does not wake the agent again", q, f"{[e['text'] for e in allev2]}")
+        drain(a2)
+        admin("lab_set_walls", x0=cx - 34, x1=cx - 26, y0=fy - 12, y1=fy - 5, wall=4)
+        hit, allev = await_kind(a2, "house_found", 10)
+        check("companion 2: a house's worth of house wall in view wakes the agent (house_found)", bool(hit), f"{[e['text'] for e in allev]}")
+        drain(a3)
+        adm_try2("lab_raw_tiles", tiles=[[x, y, 70] for x in range(cx - 20, cx - 8) for y in range(fy - 12, fy - 2)])   # 120 tiles of mushroom grass
+        hit, allev = await_kind(a3, "place_found", 10)
+        check("companion 2: a glowing mushroom patch in view wakes the agent (place_found)", bool(hit) and any("Glowing Mushroom" in e["text"] for e in hit), f"{[e['text'] for e in allev]}")
+
+        # team ground is not a find: a chest near the squad's home and the spawn
+        homes = admin("lab_team", x=cx, y=fy)["homes"]; spawn0 = homes[0]
+        admin("lab_set_spawn", x=cx - 24, y=fy - 2)
+        tm = admin("lab_team", x=cx - 24, y=fy - 1)
+        drain(a1, a2, a3)
+        admin("lab_chest_make", x=cx - 26, y=fy - 1, item=73, count=2)
+        q, allev = quiet_kind(a2, "chest_found", 5)
+        admin("lab_set_spawn", x=spawn0[0], y=spawn0[1])
+        check("companion 2: a chest beside the squad's home (the spawn) is a team chest and wakes nobody", tm["team_chest"] is True and q, f"{tm} {[e['text'] for e in allev]}")
+
+    # ---- 2b. wake_rules: the group names, and a restricted agent
+    with section("2b. wake_rules"):
+        r = tool(a1, "wake_rules", kinds=["interesting", "hit"])["result"]
+        wo = r.get("wake_on", [])
+        check("companion 2: wake_rules takes the group name interesting (expands to the find kinds) and lists them", all(k in wo for k in ("chest_found", "crystal_found", "statue_found", "house_found", "ore_found", "place_found", "ally_found", "hit")) and "interesting" in r and "people" in r, f"{wo} {list(r.keys())}")
+        tool(a1, "wake_rules", kinds=[])
+        dflt = tool(a1, "wake_rules")["result"]
+        check("companion 2: by default every kind wakes the agent (the finds and the people included)", dflt.get("wake_on") == "all", str(dflt.get("wake_on")))
+        hp = admin("state"); pk = hp.get("pause_on") if isinstance(hp, dict) else None
+        note(f"companion 2: freeze-frame kinds in this lab {pk}; the finds do not freeze the world (a human plays in real time)")
+
+    # ---- 2c. an ally's notable pickup
+    with section("2c. an ally's notable pickup"):
+        drain(a1, a2, a3)
+        time.sleep(1.0)
+        admin("lab_give", agent="a2", item=273, count=1)   # Night's Edge (orange)
+        hit, allev = await_kind(a1, "ally_found", 6, scan=False)
+        check("companion 2: a squadmate picking up a rare item wakes the others (ally_found)", bool(hit) and "Night's Edge" in hit[0]["text"] and "Pvt. Agent2" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+
+    # ---- 3. people: a human in the world
+    with section("3. people"):
+        drain(a1, a2, a3)
+        admin("lab_fake_human", slot=9, name="Eve", on=True)
+        surf = admin("lab_layer", agent="a1")["surface"]
+        hs = admin("lab_human_set", slot=9, x=cx + 110, y=fy - 3, life=100, life_max=100, zones=["jungle"], item=3509)
+        note(f"companion 3: the stand-in human {hs}")
+        hit, allev = await_kind(a1, "human_joined", 6, scan=False)
+        check("companion 3: a human joining wakes the agent (human_joined)", bool(hit) and "Eve" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        time.sleep(0.5)
+        st = tool(a1, "status")["result"]; people = [l for l in st["text"].split("\n") if l.startswith("People:")]
+        note(f"companion 3: status People lines {people}")
+        check("companion 3: status has a People line for the human: where (tiles east, up or down), the biome, HP, alive, what they hold",
+              len(people) == 1 and "Eve is 11" in people[0] and "tiles east" in people[0] and "Jungle" in people[0] and "HP 100/100" in people[0] and "alive" in people[0] and "holding Copper Pickaxe" in people[0], str(people))
+        check("companion 3: the structured status carries the people too", isinstance(st.get("people"), list) and st["people"] and st["people"][0]["name"] == "Eve" and st["people"][0]["hp"] == 100 and st["people"][0]["dead"] is False, str(st.get("people")))
+        drain(a1)
+        admin("lab_human_set", slot=9, x=cx + 22, y=fy - 3)
+        hit, allev = await_kind(a1, "human_near", 6, scan=False)
+        check("companion 3: a human coming within 30 tiles wakes the agent (human_near)", bool(hit) and "Eve" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        admin("lab_human_set", slot=9, x=cx + 70, y=fy - 3)
+        hit, allev = await_kind(a1, "human_away", 6, scan=False)
+        check("companion 3: a human going away wakes the agent (human_away)", bool(hit) and "Eve" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        drain(a1)
+        admin("lab_human_set", slot=9, x=cx + 41, y=fy - 3, life=20)
+        hit, allev = await_kind(a1, "human_hurt", 6, scan=False)
+        check("companion 3: a human below 25% HP nearby wakes the agent (human_hurt)", bool(hit) and "badly hurt" in hit[0]["text"] and "20/100" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        drain(a1)
+        admin("lab_human_set", slot=9, dead=True)
+        hit, allev = await_kind(a1, "human_died", 6, scan=False)
+        st = tool(a1, "status")["result"]; dl = [l for l in st["text"].split("\n") if l.startswith("People:")]
+        check("companion 3: a human dying nearby wakes the agent (human_died) and status says dead", bool(hit) and "died" in hit[0]["text"] and len(dl) == 1 and "dead" in dl[0], f"{[e['text'] for e in allev]} {dl}")
+        admin("lab_human_set", slot=9, dead=False, life=100)
+        drain(a1)
+        # the human walks to the surface, then goes underground into a cave and a new biome
+        admin("lab_human_set", slot=9, x=cx + 40, y=surf - 30, zones=["snow"]); time.sleep(3.0); drain(a1)
+        admin("lab_human_set", slot=9, x=cx + 40, y=surf + 40, zones=["snow"])
+        hit, allev = await_kind(a1, "human_biome", 8, scan=False)
+        check("companion 3: a human going underground from the surface wakes the agent (human_biome: into a cave)", bool(hit) and "underground" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        admin("lab_human_set", slot=9, x=cx + 40, y=surf + 40, zones=["jungle"])
+        hit, allev = await_kind(a1, "human_biome", 8, scan=False)
+        check("companion 3: a human entering a new biome wakes the agent (human_biome: Jungle)", bool(hit) and "Jungle" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        drain(a1)
+        pg = admin("lab_human_ping", slot=9, x=cx + 55, y=fy - 6)
+        hit, allev = await_kind(a1, "human_ping", 6, scan=False)
+        check("companion 3: a map ping from a human reaches the agent (human_ping) through the game's own ping handler", bool(hit) and f"({cx + 55}," in hit[0]["text"], f"{pg} {[e['text'] for e in allev]}")
+        em = admin("lab_human_emote", slot=9, name="laugh")
+        hit, allev = await_kind(a1, "human_emote", 6, scan=False)
+        check("companion 3: a human's emote bubble reaches the agent (human_emote)", bool(hit) and "laugh" in hit[0]["text"].lower(), f"{em} {[e['text'] for e in allev]}")
+        drain(a1)
+        admin("lab_human_item", slot=9, item=273, at=7)
+        hit, allev = await_kind(a1, "ally_found", 6, scan=False)
+        check("companion 3: a human picking up a rare item wakes the agent (ally_found)", bool(hit) and "Eve" in hit[0]["text"] and "Night's Edge" in hit[0]["text"], f"{[e['text'] for e in allev]}")
+
+        # follow and join (scripts)
+        admin("lab_human_set", slot=9, x=cx + 50, y=fy - 3, zones=["jungle"], life=100)
+        tool(a1, "cancel_script"); drain(a1)
+        r = tool(a1, "run_script", name="follow", args={"who": "Eve", "distance": 8})
+        time.sleep(8.0)
+        s1 = tool(a1, "status")["result"]; px = s1["body"]["x"]
+        check("companion 3: follow walks the agent up to the human and keeps it beside them", r.get("ok") is True and abs(px - (cx + 50)) <= 12 and (s1.get("script") or {}).get("name") == "follow", f"{r.get('result') or r} agent x {px} human x {cx + 50} script {(s1.get('script') or {}).get('status')}")
+        admin("lab_human_set", slot=9, x=cx - 25, y=fy - 3); time.sleep(8.0)
+        s2 = tool(a1, "status")["result"]; px2 = s2["body"]["x"]
+        check("companion 3: follow keeps up when the human walks away", abs(px2 - (cx - 25)) <= 12, f"agent x {px2} human x {cx - 25}")
+        admin("lab_fake_human", slot=9, on=False)
+        hit, allev = await_kind(a1, ["script_done", "script_stuck", "human_left"], 10, scan=False)
+        kinds_seen = [e["kind"] for e in allev]
+        check("companion 3: follow ends when the human leaves the world (script_done 'left the world') and the agent hears human_left", any(e["kind"] == "script_done" and "left the world" in e["text"] for e in allev) or ("human_left" in kinds_seen and any(e["kind"] == "script_done" for e in allev)), f"{[(e['kind'], e['text'][:70]) for e in allev]}")
+        bad = tool(a1, "run_script", name="follow", args={"who": "Nobody"})
+        check("companion 3: follow with nobody in the world is refused in plain words", bad.get("ok") is False and "no human" in json.dumps(bad), json.dumps(bad)[:200])
+        admin("lab_fake_human", slot=9, name="Eve", on=True); time.sleep(1.5); admin("lab_human_set", slot=9, x=cx + 30, y=fy - 3, life=100)
+        tool(a1, "cancel_script"); drain(a1)
+        r = tool(a1, "run_script", name="join", args={"who": "Eve", "leash": 30}); time.sleep(8.0)
+        s3 = tool(a1, "status")["result"]; sc = s3.get("script") or {}
+        check("companion 3: join takes the agent to the human and explores alongside (running, near them)", r.get("ok") is True and sc.get("name") == "join" and abs(s3["body"]["x"] - (cx + 30)) <= 35, f"{r.get('result') or r} agent x {s3['body']['x']} human x {cx + 30} {json.dumps(sc)[:240]}")
+        tool(a1, "cancel_script"); admin("lab_fake_human", slot=9, on=False); drain(a1)
+
+    # ---- 4. emotes
+    with section("4. emotes"):
+        em = tool(a1, "emote", name="happy")
+        bub = admin("lab_bubbles")
+        ags = admin("lab_agent_info", agent="a1")
+        mine = [b for b in bub if b["anchor"].startswith("npc")]
+        check("companion 4: the emote tool shows a vanilla emote bubble over the agent's levy", em.get("ok") is True and em["result"].get("shown") is True and len(mine) >= 1, f"{em} bubbles {bub}")
+        names = admin("lab_emotes")["names"]
+        need = ["happy", "laugh", "sad", "angry", "surprised", "!", "heart", "skull"]
+        check("companion 4: the emote names include happy, laugh, sad, angry, surprised, !, heart and skull", all(n in names for n in need), f"missing {[n for n in need if n not in names]}; names {names[:60]}")
+        for nm in ("laugh", "!", "heart", "skull", "angry"):
+            r = tool(a2, "emote", name=nm)
+            if not r.get("ok"): check(f"companion 4: emote '{nm}' works", False, json.dumps(r)[:200])
+        bad = tool(a1, "emote", name="no_such_emote_zzz")
+        check("companion 4: an unknown emote name is refused with the list of names", bad.get("ok") is False and "happy" in json.dumps(bad), json.dumps(bad)[:240])
+        note(f"companion 4: emote names {names}")
+
+    # ---- 5. the check-in
+    with section("5. the check-in"):
+        drain(a1, a2); tool(a2, "wake_rules", kinds=["hit"])
+        admin("lab_checkin", min=0.05)
+        t0 = time.time(); got = []
+        while time.time() - t0 < 25 and not got:
+            got = [e for e in events_rules(a2, 3.0) if e["kind"] == "check_in"]
+        dt = time.time() - t0
+        tool(a2, "wake_rules", kinds=[])
+        check("companion 5: every N minutes the agent gets a check_in event that asks what it wants to do next, why, and what bugs it (it wakes even an agent that narrowed its wake kinds)", bool(got) and "What do you want to do next, and why?" in got[0]["text"] and "bugging you" in got[0]["text"], f"{dt:.1f}s {[e['text'][:90] for e in got]}")
+        fb = tool(a2, "feedback", text="Next I want to follow Eve into the cave, because that is where the fun is. The queue refused a step with no reason.", kind="answer")
+        tool(a2, "feedback", text="body_dig_hold does not say how many tiles it moved", kind="bug")
+        ff = admin("lab_feedback_file", agent="a2")
+        import re as _re
+        check("companion 5: the feedback tool writes the answer to <run folder>/feedback/<id>.txt with time stamps", fb.get("ok") is True and ff["exists"] and "follow Eve into the cave" in ff["text"] and bool(_re.search(r"\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] \[play [\d.]+ min, tick \d+", ff["text"])) and "check-in 1 asked" in ff["text"] and "] bug:" in ff["text"], f"{fb} {ff['path']} {ff['text'][:400]}")
+        admin("lab_checkin", min=0)
+        emp = tool(a2, "feedback", text="  ")
+        check("companion 5: an empty feedback is refused in plain words", emp.get("ok") is False and "write what" in json.dumps(emp), json.dumps(emp)[:200])
+        ev0 = events(a2, 0.2); time.sleep(0.5)
+        admin("lab_checkin", min=0)
+        check("companion 5: with the interval at 0 the check-in is off", not [e for e in events(a2, 4.0) if e["kind"] == "check_in"], "")
+
+    # ---- 6. quick chat (the client's keybinds: the lines; the keyboard itself needs a game window)
+    with section("6. quick chat (the client's keybinds"):
+        qc = admin("lab_quickchat")["lines"]
+        wantq = ["Come here", "Follow me", "Look at this", "Help!", "Nice!", "Go explore", "Regroup at base"]
+        check("companion 6: the quick chat lines are Come here, Follow me, Look at this, Help!, Nice!, Go explore, Regroup at base", [q["line"] for q in qc] == wantq, str(qc))
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Levy", "Common", "Agents", "Link", "AgentQuickChat.cs"), errors="replace").read() if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Levy", "Common", "Agents", "Link", "AgentQuickChat.cs")) else ""
+        if src: check("companion 6: the quick chat keybinds are registered unbound (Keys.None) and send the player's own chat line", "Keys.None" in src and "SendChatMessageFromClient" in src, "")
+        # a human's quick line arrives like any chat line: wakes every agent when it names none
+        admin("lab_fake_human", slot=9, name="Eve", on=True); time.sleep(1.5); drain(a1, a2)
+        admin("lab_human_say", slot=9, text="Come here")
+        e1 = chat_events(a1, 8); e2 = chat_events(a2, 2)
+        check("companion 6: a quick chat line reaches the agents as an ordinary chat line from the player", len(e1) == 1 and "Come here" in e1[0]["text"] and "Eve" in e1[0]["text"] and len(e2) == 1, f"{[e['text'] for e in e1]} {[e['text'] for e in e2]}")
+        admin("lab_fake_human", slot=9, on=False); drain(a1, a2)
+
+
+def e2e_companion(tk, adm):
+    """Loot detours on the real body: a script turns aside for the chest and the gold it passes, leaves a team chest, and keeps to its job with detour_loot false."""
+    x0, y0 = adm["x0"], adm["y0"]; CX = x0 + 640
+    admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    def scene(base=True):
+        if base:
+            tl = []
+            for x in range(CX - 40, CX + 60):
+                for y in range(y0 - 8, y0): tl.append([x, y, -1])
+                tl.append([x, y0, 1])
+            admin("lab_set_tiles", tiles=tl)
+            for x in range(CX - 40, CX + 60, 8): admin("lab_raw_tiles", tiles=[[x, y0 - 3, 4]])   # torches along the strip keep it lit
+        admin("lab_set_tiles", tiles=[[CX + 8, y0 - 1, 8], [CX + 8, y0 - 2, 8], [CX + 20, y0 - 1, 7], [CX + 20, y0 - 2, 7], [CX + 21, y0 - 1, 7], [CX + 21, y0 - 2, 7]])   # gold (id 8) near, copper (id 7) farther
+    scene()
+    homes = admin("lab_team", x=CX, y=y0)["homes"]; spawn0 = homes[0]
+    admin("lab_set_spawn", x=CX + 28, y=y0 - 2)   # the squad's home is east of the work: the chest beside it is a team chest
+    foreign = admin("lab_chest_make", x=CX - 12, y=y0 - 1, item=73, count=7)
+    teamc = admin("lab_chest_make", x=CX + 26, y=y0 - 1, item=73, count=5)
+    note(f"companion detour: foreign chest {foreign}, chest by the spawn {teamc}, spawn was {spawn0}")
+    tp(adm, CX, y0 - 1); setitem(adm, 3509, 1); admin("lab_heal"); time.sleep(0.5)
+    r = tool(tk, "run_script", name="mine_until", args={"item": "copper", "count": 2}, stop={"time_s": 120})
+    ev, smp = poll_script(tk, 150)
+    gold = bag_count(tk, "Gold Ore"); cu = bag_count(tk, "Copper Ore")
+    cf = admin("lab_chest_count", chest=foreign["chest"]); ct = admin("lab_chest_count", chest=teamc["chest"])
+    note(f"companion detour (default): {ev and ev['kind']} {ev and ev['text'][:160]} | gold {gold} copper {cu} | foreign chest holds {cf}/7, chest by the spawn {ct}/5")
+    check("companion 2: mine_until copper turns aside for the gold ore it passes (detour_loot on by default)", r.get("ok") is True and gold >= 1 and cu >= 2, f"gold {gold} copper {cu} {ev and ev['text'][:120]}")
+    check("companion 2: mine_until empties a chest it passes by default", cf == 0, f"foreign chest holds {cf}")
+    check("companion 2: the chest beside the squad's home (the spawn) is left alone", ct == 5, f"holds {ct}")
+    settle(tk); scene(False)
+    admin("lab_chest_put", chest=foreign["chest"], item=73, count=7)
+    tp(adm, CX, y0 - 1); admin("lab_heal"); time.sleep(0.5)
+    g0 = bag_count(tk, "Gold Ore")
+    r = tool(tk, "run_script", name="mine_until", args={"item": "copper", "count": bag_count(tk, "Copper Ore") + 2, "detour_loot": False}, stop={"time_s": 120})
+    ev, smp = poll_script(tk, 150)
+    gold2 = bag_count(tk, "Gold Ore"); cf2 = admin("lab_chest_count", chest=foreign["chest"])
+    note(f"companion detour (off): {ev and ev['kind']} {ev and ev['text'][:140]} | gold {g0}->{gold2} | foreign chest holds {cf2}/7")
+    check("companion 2: with detour_loot false mine_until sticks to its ore (the chest stays full and no gold is taken)", r.get("ok") is True and cf2 == 7 and gold2 == g0, f"gold {g0}->{gold2} chest {cf2}")
+    bad = tool(tk, "run_script", name="mine_until", args={"item": "copper", "count": 1, "detour_loot": "no"})
+    check("companion 2: detour_loot must be true or false", bad.get("ok") is False and "detour_loot" in json.dumps(bad), json.dumps(bad)[:200])
+    # go_to turns aside for a chest on its road
+    settle(tk); scene(False)
+    admin("lab_chest_put", chest=foreign["chest"], item=73, count=7)
+    tp(adm, CX - 30, y0 - 1); admin("lab_heal"); time.sleep(0.5)
+    r = tool(tk, "run_script", name="go_to", args={"place": [CX + 5, y0 - 1]}, stop={"time_s": 90})
+    ev, smp = poll_script(tk, 100)
+    cf3 = admin("lab_chest_count", chest=foreign["chest"]); bb = body(tk)
+    note(f"companion detour go_to: {ev and ev['kind']} {ev and ev['text'][:140]} | chest holds {cf3}/7 | body at {bb['x']}")
+    check("companion 2: go_to turns aside for a chest on its road and then arrives", r.get("ok") is True and cf3 == 0 and ev is not None and ev["kind"] == "script_done" and abs(bb["x"] - (CX + 5)) <= 6, f"chest {cf3} {ev and ev['text'][:120]} x {bb['x']}")
+    admin("lab_set_spawn", x=spawn0[0], y=spawn0[1])
+    # a cave mouth seen from the surface wakes the agent (place_found): a strip of ground on the surface line (the arena itself lies below it), with a pit going down
+    settle(tk); events(tk, 0.2)
+    SY = admin("lab_layer", agent=adm["id"])["surface"] - 50; PX = CX + 40
+    tl = []
+    for x in range(CX - 30, CX + 60):
+        for y in range(SY - 8, SY): tl.append([x, y, -1])
+        for y in range(SY, SY + 45): tl.append([x, y, 1])
+    admin("lab_set_tiles", tiles=tl)
+    admin("lab_set_tiles", tiles=[[x, y, -1] for x in range(PX, PX + 3) for y in range(SY, SY + 16)])
+    admin("lab_raw_tiles", tiles=[[x, SY - 3, 4] for x in range(CX - 30, CX + 60, 8)] + [[PX + 1, SY + 3, 4], [PX + 1, SY + 9, 4], [PX + 1, SY + 14, 4]])
+    tp(adm, CX - 5, SY - 1); admin("lab_heal"); time.sleep(0.5); events(tk, 0.2)
+    lay = admin("lab_layer", agent=adm["id"])
+    hit, allev = await_kind(tk, "place_found", 15)
+    note(f"companion cave mouth: layer {lay}; events {[e['text'] for e in allev]}")
+    check("companion 2: a cave entrance in the ground seen from the surface wakes the agent (place_found)", bool(hit) and any("cave entrance" in e["text"].lower() for e in hit), f"layer {lay}; {[e['text'] for e in allev]}")
+    settle(tk)
+
+
 def main():
     for _ in range(60):
         try:
@@ -1322,6 +1662,18 @@ def main():
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_companion:
+        setup = admin("lab_setup", agents=10, real_last=True); toks = {a["id"]: a["token"] for a in setup["agents"]}; time.sleep(1.0)
+        try: companion(toks, setup)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("companion checks completed", False, f"{type(e).__name__}: {e}")
+        try:
+            adm = admin("lab_real_setup"); time.sleep(1.0); e2e_companion(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("companion detour checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     setup = admin("lab_setup", agents=10, real_last=True)
     toks = {a["id"]: a["token"] for a in setup["agents"]}
     note(f"scene {json.dumps({k: setup[k] for k in ('cx', 'floor_y', 'copper', 'chest', 'silver')})}; {len(toks)} agents")
@@ -1465,6 +1817,12 @@ def main():
     note(f"explore W on a5: {d5 and d5['text']}")
     check("explore runs and stops on its time limit", d5 is not None and "time limit" in d5["text"], str(d5))
     ev1 = [e["kind"] for e in events(a1, 0.3)]
+
+    # ---- the companion checks (finds, people, emotes, check-in, quick chat, the prompt)
+    try: companion(toks, setup)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("companion checks completed", False, f"{type(e).__name__}: {e}")
 
     # ---- the MCP wrapper a Claude Code session loads (stdio JSON-RPC)
     import subprocess

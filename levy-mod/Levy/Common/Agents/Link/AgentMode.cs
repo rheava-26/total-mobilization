@@ -11,7 +11,7 @@ namespace Levy.Common.Agents.Link
 	/// env LEVY_AGENTMODE=1, the server config toggle (LevyConfig.AgentMode), or the run file &lt;save&gt;/Levy/AgentMode.json with "enabled": true.
 	/// The run file is the "agent-mode config": it is read by the dedicated server only, never by an agent (agents have game tools and nothing else).
 	/// Environment overrides: LEVY_AGENT_PORT (HTTP port, default 9330), LEVY_AGENT_ADMIN_TOKEN, LEVY_AGENT_PAUSE_ON (comma list of event kinds that freeze the world until the agent answers; default death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat; none = never; * = all),
-	/// LEVY_AGENT_SELFSTEP (1 = the mod steps the world itself when no client is connected; default on in agent mode), LEVY_AGENT_RECORD (1 = record the run), LEVY_AGENT_DIR (output folder).
+	/// LEVY_AGENT_SELFSTEP (1 = the mod steps the world itself when no client is connected; default on in agent mode), LEVY_AGENT_RECORD (1 = record the run), LEVY_AGENT_DIR (output folder), LEVY_AGENT_CHECKIN_MIN (minutes of game time between check_in events, default 10, 0 = off).
 	/// </summary>
 	public static class AgentMode
 	{
@@ -51,6 +51,8 @@ namespace Levy.Common.Agents.Link
 		public static double ChatBurstSec = 5;
 		/// <summary>While a human player is in the world the agent levies count as that player's levies (LEVY_AGENT_ATTACH=0, "attachCommander": false or the server config AgentCommanderAttach turn it off).</summary>
 		public static bool AttachCommander = true;
+		/// <summary>Minutes of game time between check_in events (LEVY_AGENT_CHECKIN_MIN, "checkInMin"; default 10, 0 = off): the agent is asked what it wants to do next and what bugs it, and answers with the feedback tool.</summary>
+		public static double CheckInMin = 10;
 		/// <summary>Ticks between shared world scans (perception).</summary>
 		public static int ScanEvery = 20;
 		/// <summary>Minutes between progress reports of a running script, and between map snapshots of a recorded run.</summary>
@@ -88,6 +90,7 @@ namespace Levy.Common.Agents.Link
 			StartKit = (Env("LEVY_AGENT_STARTKIT") ?? File?["startKit"]?.ToString().ToLowerInvariant() ?? "1") is not ("0" or "false");
 			ChatBurstSec = Math.Clamp(Dbl(Env("LEVY_AGENT_CHAT_BURST") ?? (string)File?["chatBurstSec"], 5), 0.2, 60);
 			AttachCommander = (Env("LEVY_AGENT_ATTACH") ?? File?["attachCommander"]?.ToString().ToLowerInvariant() ?? (ConfigAttach() ? "1" : "0")) is not ("0" or "false");
+			CheckInMin = Math.Clamp(Dbl(Env("LEVY_AGENT_CHECKIN_MIN") ?? (string)File?["checkInMin"], 10), 0, 24 * 60);
 			Record = (Env("LEVY_AGENT_RECORD") ?? (string)File?["record"] ?? "0") == "1";
 			ScanEvery = Math.Clamp(Int(Env("LEVY_AGENT_SCAN_EVERY") ?? (string)File?["scanEvery"], 20), 1, 600);
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);

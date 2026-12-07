@@ -331,6 +331,13 @@ Mods: {
 			Rally.DisplayName: Levy: Rally
 			ArmyStrip.DisplayName: Levy: Army overview
 			ToggleProfiler.DisplayName: Levy: Toggle profiler
+			QuickComeHere.DisplayName: Quick chat: Come here
+			QuickFollowMe.DisplayName: Quick chat: Follow me
+			QuickLookAtThis.DisplayName: Quick chat: Look at this
+			QuickHelp.DisplayName: Quick chat: Help!
+			QuickNice.DisplayName: Quick chat: Nice!
+			QuickGoExplore.DisplayName: Quick chat: Go explore
+			QuickRegroup.DisplayName: Quick chat: Regroup at base
 		}
 
 		Configs: {

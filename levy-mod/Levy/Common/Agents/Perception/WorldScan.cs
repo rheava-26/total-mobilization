@@ -164,6 +164,8 @@ namespace Levy.Common.Agents.Perception
 						if (!t.HasTile || !Main.tileSolid[t.TileType]) { if (t.LiquidAmount == 0) Inc(counts, x < bx ? "air_w" : "air_e"); }
 						if (t.LiquidAmount > 0) Inc(counts, t.LiquidType == LiquidID.Lava ? "lava" : t.LiquidType == LiquidID.Honey ? "honey" : t.LiquidType == LiquidID.Shimmer ? "shimmer" : "water");
 						Biome(counts, t);
+						if (t.WallType > 0 && t.WallType < Main.wallHouse.Length && Main.wallHouse[t.WallType]) { Inc(counts, "house_wall"); counts.TryGetValue("house_x", out int hx); counts["house_x"] = hx + x; counts.TryGetValue("house_y", out int hy); counts["house_y"] = hy + y; }
+						if (y > Main.worldSurface && t.HasTile && (t.TileType == TileID.Sand || t.TileType == TileID.Sandstone || t.TileType == TileID.HardenedSand)) Inc(counts, "b_udesert");
 					}
 					if (!t.HasTile) continue;
 					var th = Classify(t, x, y);
@@ -185,6 +187,7 @@ namespace Levy.Common.Agents.Perception
 				if (TileID.Sets.Corrupt[y]) Inc(c, "b_corruption");
 				else if (TileID.Sets.Crimson[y]) Inc(c, "b_crimson");
 				else if (TileID.Sets.Hallow[y]) Inc(c, "b_hallow");
+				else if (y == TileID.LihzahrdBrick) { Inc(c, "b_temple"); Inc(c, "b_jungle"); }
 				else if (y == TileID.JungleGrass || y == TileID.LihzahrdBrick || y == TileID.JunglePlants || y == TileID.JungleVines) Inc(c, "b_jungle");
 				else if (y == TileID.SnowBlock || y == TileID.IceBlock || y == TileID.CorruptIce || y == TileID.FleshIce || y == TileID.HallowedIce) Inc(c, "b_snow");
 				else if (y == TileID.Sand || y == TileID.Sandstone || y == TileID.HardenedSand) Inc(c, "b_desert");
@@ -224,7 +227,7 @@ namespace Levy.Common.Agents.Perception
 		{
 			int ty = t.TileType, fx = t.TileFrameX / 18, fy = t.TileFrameY / 18;
 			if (TileID.Sets.Ore[ty]) return new SeenThing { Kind = "ore", Name = TileName(ty), X = x, Y = y, Type = ty };
-			if (ty >= TileID.Sapphire && ty <= TileID.Amethyst || ty == TileID.ExposedGems) return new SeenThing { Kind = "gem", Name = TileName(ty), X = x, Y = y, Type = ty };
+			if (ty >= TileID.Sapphire && ty <= TileID.Amethyst || ty == TileID.ExposedGems || ty == TileID.Diamond) return new SeenThing { Kind = "gem", Name = TileName(ty), X = x, Y = y, Type = ty };
 			if (TileID.Sets.BasicChest[ty] || ty == TileID.Containers || ty == TileID.Containers2)
 			{
 				int ox = x - fx % 2, oy = y - fy % 2;
@@ -260,6 +263,7 @@ namespace Levy.Common.Agents.Perception
 				case TileID.GeyserTrap: return Once(t, x, y, "hazard", "Geyser Trap");
 				case TileID.Hellstone: return new SeenThing { Kind = "ore", Name = "Hellstone", X = x, Y = y, Type = ty };
 				case TileID.Obsidian: return null;
+				case TileID.Statues: return Once(t, x, y, "statue", "Statue");
 				case TileID.Sunflower: return Once(t, x, y, "plant", "Sunflower");
 				case TileID.Teleporter: return Once(t, x, y, "station", "Teleporter");
 				case TileID.TeleportationPylon: return Once(t, x, y, "pylon", "Pylon");

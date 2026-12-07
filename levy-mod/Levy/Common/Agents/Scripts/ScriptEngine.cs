@@ -194,7 +194,7 @@ namespace Levy.Common.Agents.Scripts
 
 	public static class ScriptEngine
 	{
-		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out" };
+		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out", "follow", "join" };
 
 		public static void Tick(Agent a)
 		{
@@ -222,6 +222,8 @@ namespace Levy.Common.Agents.Scripts
 				"stance" => new StanceScript(),
 				"queue" => new QueueScript(),
 				"climb_out" => new ClimbOutScript(),
+				"follow" => new FollowScript(),
+				"join" => new JoinScript(),
 				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
@@ -247,7 +249,7 @@ namespace Levy.Common.Agents.Scripts
 	internal static class ScriptArgs
 	{
 		private const string I = "int", B = "bool", S = "str", N = "num", L = "list", It = "item", Any = "any";
-		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B };
+		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B, ["detour_loot"] = B };
 		private static readonly Dictionary<string, Dictionary<string, string>> PerScript = new()
 		{
 			["explore"] = new() { ["direction"] = S, ["mode"] = S, ["mine"] = Any, ["stop_at_night"] = B, ["avoid_hostile_biomes"] = B },
@@ -259,6 +261,8 @@ namespace Levy.Common.Agents.Scripts
 			["guard"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
 			["farm"] = new() { ["x"] = I, ["y"] = I, ["radius"] = I, ["time_s"] = N },
 			["queue"] = new() { ["steps"] = L },
+			["follow"] = new() { ["who"] = S, ["name"] = S, ["distance"] = I },
+			["join"] = new() { ["who"] = S, ["name"] = S, ["leash"] = I },
 			["build_room"] = Build(), ["build"] = Build(),
 		};
 		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,

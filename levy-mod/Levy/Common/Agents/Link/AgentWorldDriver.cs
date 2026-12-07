@@ -53,7 +53,7 @@ namespace Levy.Common.Agents.Link
 		public override void OnWorldLoad()
 		{
 			if (!Main.dedServ || !AgentMode.On) return;
-			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); AgentChat.Clear(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
+			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); AgentChat.Clear(); AgentPeople.Reset(); AgentFeedback.Reset(); AgentTeam.Reset(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
 			_lastCount = Main.GameUpdateCount;
 			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
 			_wasDay = Main.dayTime; _wasBlood = Main.bloodMoon; _wasEclipse = Main.eclipse; _wasInvasion = Main.invasionType;
@@ -238,6 +238,8 @@ namespace Levy.Common.Agents.Link
 					foreach (var a in scanned) { try { AgentWatch.AfterScan(a); } catch (Exception e) { Log("after-scan " + a.Id + " threw " + e.Message); } }
 				}
 				foreach (var a in agents) { try { TacticsRunner.Tick(a); } catch (Exception e) { Log("tactics " + a.Id + " threw " + e.Message); } }
+				try { AgentPeople.Tick(agents); } catch (Exception e) { Log("people threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split((char)10)[0].Trim()); }
+				foreach (var a in agents) { try { AgentFeedback.Tick(a); } catch (Exception e) { Log("check-in " + a.Id + " threw " + e.Message); } }
 				foreach (var a in agents) { try { ScriptEngine.Tick(a); } catch (Exception e) { Log("script " + a.Id + " threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); try { a.Script?.Finish("stuck", "the script hit an error: " + e.Message); } catch (Exception) { } a.Script = null; } }
 			}
 			WorldEdges(agents);
@@ -340,6 +342,8 @@ namespace Levy.Common.Agents.Link
 
 		/// <summary>Player names in the order they joined (a name stays where it first appeared while it stays in the world).</summary>
 		public static List<string> HumanNames() { lock (_humans) return _humans.Select(h => h.Name).ToList(); }
+		/// <summary>The human players in the world now, with their player slots, in the order they joined.</summary>
+		public static List<(int Slot, string Name)> HumanSlots() { lock (_humans) return _humans.ToList(); }
 
 		private static void TrackHumans()
 		{

@@ -16,7 +16,7 @@
 #     A crash loop (CRASH_CAP=8 exits in a row under 10 s with a non-zero exit code) stops the run: something is broken, not the model finishing.
 #   HEADLESS=1 also writes, per session, $HOME_DIR/session-N.stream.jsonl (the CLI's stream-json) and session-N.result.json: the model id the session really ran
 #   (from the stream's init event), cost, token counts (the result event; for a session cut by the wall, the token sums of its messages), wall seconds, exit code.
-#   The default prompt (no prompt given) adds one sentence about WebFetch/WebSearch on terraria.wiki.gg and calamitymod.wiki.gg when WIKI=1.
+#   The default prompt (no prompt given) and the continuation prompt carry the same GUIDE; with WIKI=1 it adds one sentence that the wiki tools (WebFetch/WebSearch on terraria.wiki.gg and calamitymod.wiki.gg) are there to look things up.
 #   Server side: LEVY_AGENT_PAUSE_UNATTENDED=1 stops the world from self-stepping while no agent call is running or has run in the last
 #   LEVY_AGENT_UNATTENDED_SEC (20) seconds, so a dead or relaunching session does not play on.
 # The session starts in an empty private folder, so no project instructions or files are in reach.
@@ -44,7 +44,8 @@ export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
 ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
 [ -n "${EFFORT:-}" ] && ARGS+=(--effort "$EFFORT")
-GUIDE="Keep notes with the notes tool. Notes are for lessons with their context: what happened, where, and with what gear. A danger is a cost to weigh again as your gear improves, not a place to avoid forever. Underground play is the same by day and night. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck."
+GUIDE="This game is about exploring and finding loot. A loose direction beats a fixed plan, and a detour for anything interesting is the point: a chest, a crystal, a cave, a strange place. Death is cheap (some coins and a walk back), so take the chance, then regroup and use what you found. A human player in the world is a fellow player and a companion, not only a commander: explore with them and share what you find. React out loud in your own voice (excitement at a find, annoyance, curiosity, a joke) with say and emote, and start a conversation when something happens, without spamming. Keep notes with the notes tool, in three parts: lessons with their context (what happened, where, with what gear; a danger is a cost to weigh again as your gear improves), people and world (the squad and humans by name, places, things to try), and a short loose wish list, never chains of next steps and no NEVER rules. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck. Underground play is the same by day and night."
+[ "${WIKI:-0}" = 1 ] && GUIDE="$GUIDE The wiki tools (WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg) are there to look things up."
 [ -n "${TEAM:-}" ] && GUIDE="$GUIDE Your squad: $TEAM. Talk to them with say and @id."
 # the live truth about time, read from the running server (/health): whether the world ever freezes for the agent (AgentMode.PauseOn), and that a human player sees everything in real time. status repeats it.
 time_note() {
@@ -61,7 +62,6 @@ GUIDE="$GUIDE $(time_note) Say works even while you are dead; status shows the s
 GUIDE="$(echo "$GUIDE" | tr -s ' ')"
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. $GUIDE}"
 if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
-if [ $# -eq 0 ] && [ "${WIKI:-0}" = 1 ]; then PROMPT="$PROMPT You can use WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg to look things up."; fi
 cd "$HOME_DIR"
 SESSION_NO=0
 run_once() { # run_once PROMPT [SECONDS_LIMIT]; headless sessions write session-N.stream.jsonl and session-N.result.json

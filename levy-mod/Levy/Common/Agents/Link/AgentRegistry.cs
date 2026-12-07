@@ -16,7 +16,7 @@ using Levy.Content.NPCs;
 namespace Levy.Common.Agents.Link
 {
 	/// <summary>One event an agent can wake on. Kinds: hit, hp_low, death, respawn, rejoined, enemy_seen, boss_seen, script_progress, script_done, script_stuck,
-	/// chest_found, crystal_found, chat, nightfall, daybreak, event_start, event_end, report, paused, resumed.</summary>
+	/// chest_found, crystal_found, chat, nightfall, daybreak, event_start, event_end, report, paused, resumed; the companion kinds (<see cref="AgentInteresting.Kinds"/>, <see cref="AgentPeople.Kinds"/>) and check_in (always wakes).</summary>
 	public sealed class AgentEvent
 	{
 		public long Seq; public uint Tick; public string Kind; public string Text; public JObject Data;
@@ -114,7 +114,7 @@ namespace Levy.Common.Agents.Link
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
 			}
 			a.Inbox.Enqueue(e); a.EventsSent++;
-			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused) a.Signal.Release();
+			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || kind == "check_in") a.Signal.Release();
 			AgentRunRecorder.Event(a, e);
 			return e;
 		}
@@ -130,7 +130,7 @@ namespace Levy.Common.Agents.Link
 				while (a.Inbox.TryDequeue(out var e))
 				{
 					outList.Add(e);
-					if (kinds == null || kinds.Contains(e.Kind) || e.Paused) wake = true;
+					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || e.Kind == "check_in") wake = true;
 				}
 				if (wake || (outList.Count > 0 && kinds == null)) return outList;
 				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;

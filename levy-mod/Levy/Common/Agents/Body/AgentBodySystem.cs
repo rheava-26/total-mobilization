@@ -134,6 +134,7 @@ namespace Levy.Common.Agents.Body
 			try
 			{
 				var r = body?.Record; if (r == null || r.Agent == null || !AgentSwitch.Master) return;
+				global::Levy.Common.Agents.Link.AgentDeaths.Record(body, body.LastAttackerType, body.LastAttackerName);
 				var c = Controller(r.Id); c.Cancel(); c.CloseChestNow();
 				var inv = r.Agent; var src = body.NPC.GetSource_Death(); var box = body.NPC.Hitbox;
 				var drop = new List<Item>();

@@ -1589,6 +1589,7 @@ namespace Levy.Common.Weapons
 		internal static void AliasDummy(int slot, Player dummy)
 		{
 			if (_aliased) EnsureAliasRestored();
+			if (global::Levy.Common.Targeting.EnemyTargeting.SwapGateOn && slot < Main.maxPlayers && global::Levy.Common.Owner.NetThreadGuard.Needed && !_aliasGate) _aliasGate = global::Levy.Common.Owner.NetThreadGuard.TryEnter(); // the network pass walks every slot below 255: it holds off while a dummy stands in one
 			_aliasBackup = Main.player[slot];
 			_aliasSlot = slot;
 			Main.player[slot] = dummy;
@@ -1603,7 +1604,9 @@ namespace Levy.Common.Weapons
 			_aliasBackup = null;
 			_aliasSlot = -1;
 			_aliased = false;
+			if (_aliasGate) { _aliasGate = false; global::Levy.Common.Owner.NetThreadGuard.Exit(); }
 		}
+		private static bool _aliasGate;
 	}
 
 	/// <summary>

@@ -29,10 +29,11 @@ namespace Levy.Common.Agents.Link
 			bool dead = rec != null ? rec.Dead || n == null && !rec.HasBody : false;
 			if (rec != null)
 			{
-				if (dead && !a.WasDead) { a.WasDead = true; a.LastLife = -1; AgentRegistry.Emit(a, "death", a.Name + " died" + (rec.RespawnTimer > 0 ? $"; respawn in about {rec.RespawnTimer / 60} s" : ".")); ScriptsOnDeath(a); }
+				if (dead && !a.WasDead) { int hpBefore = a.LastLife; a.WasDead = true; a.LastLife = -1; EmitDeath(a, rec, hpBefore); ScriptsOnDeath(a); }
 				else if (!dead && a.WasDead && n != null) { a.WasDead = false; AgentRegistry.Emit(a, "respawn", a.Name + " is back on its feet at " + Where(n.Center) + "."); }
 			}
 			if (n == null) return;
+			a.LastWho = n.whoAmI;
 			int life = n.life;
 			if (a.LastLife >= 0 && life < a.LastLife)
 			{
@@ -51,6 +52,35 @@ namespace Levy.Common.Agents.Link
 			if (!a.HpLowFired && pct < thr) { a.HpLowFired = true; AgentRegistry.Emit(a, "hp_low", $"HP low: {life}/{n.lifeMax} ({pct:0}%).", new JObject { ["hp"] = life, ["hp_max"] = n.lifeMax }); }
 			else if (a.HpLowFired && pct > thr + 15) a.HpLowFired = false;
 			a.LastLife = life;
+		}
+
+		/// <summary>The death event: what killed the body (or, when the body left without dying, that it did not die and why), with the HP it had a moment before, where, and who was near.</summary>
+		private static void EmitDeath(Agent a, global::Levy.Common.Soldiers.SoldierRecord rec, int hpBefore)
+		{
+			string tail = rec.RespawnTimer > 0 ? $"; respawn in about {rec.RespawnTimer / 60} s" : ".";
+			JObject info = null; string text;
+			try
+			{
+				if (rec.Dead)
+				{
+					info = AgentDeaths.Take(rec.Id);
+					if (info == null) info = new JObject { ["kind"] = "unknown", ["cause"] = "not recorded: the roster marked the body dead without the body's own death path running (a spawn that failed, or the levy was removed)" };
+					if (hpBefore >= 0 && info["hp_before"] == null) info["hp_before"] = hpBefore;
+					string where = info["x"] != null ? $" at ({(int)info["x"]},{(int)info["y"]})" : "";
+					string hp = info["hp_before"] != null ? $", HP {(int)info["hp_before"]}/{rec.MaxHp} a moment before" : "";
+					string near = info["near"] is JArray na && na.Count > 0 ? "; near: " + string.Join(", ", na.Select(x => (string)x)) : "";
+					text = $"{a.Name} died of {(string)info["cause"]}{where}{hp}{near}{tail}";
+				}
+				else
+				{
+					string why = AgentDeaths.WhyBodyGone(a, a.LastWho, -1);
+					info = new JObject { ["kind"] = "vanished", ["cause"] = why, ["died"] = false };
+					if (hpBefore >= 0) info["hp_before"] = hpBefore;
+					text = $"{a.Name} did NOT die: the body vanished ({why}){(hpBefore >= 0 ? $"; HP was {hpBefore}/{rec.MaxHp} a moment before" : "")}.";
+				}
+			}
+			catch (Exception e) { AgentFault.Log("the death event", e); text = a.Name + " died" + tail; }
+			AgentRegistry.Emit(a, "death", text, info);
 		}
 
 		private static void ScriptsOnDeath(Agent a) { if (a.Script != null) a.Script.OnDeath(); }

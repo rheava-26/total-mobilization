@@ -48,7 +48,7 @@ namespace Levy.Common.Agents.Link
 		/// <summary>Latest perception (from the shared scan), null until the first scan.</summary>
 		public AgentView View;
 		// detection state (main thread)
-		public int LastLife = -1; public bool WasDead; public uint LastHitTick; public bool HpLowFired;
+		public int LastLife = -1, LastWho = -1; public bool WasDead; public uint LastHitTick; public bool HpLowFired;
 		public readonly Dictionary<int, uint> SeenNpcs = new();
 		public readonly HashSet<int> BossesAnnounced = new();
 		public uint LastStatusTick; public string LastBiome;

@@ -654,18 +654,28 @@ namespace Levy.Common.Targeting
 			if (_swapped) Unswap();
 			body.SyncDummyTransform(); // active, !dead, !ghost, position/velocity of the body, whoAmI 255
 			_swapSlot = slot;
+			// a slot below 255 is one the dedicated server's network pass walks: an active player there with no client behind it is cleared and every mod's PlayerDisconnect runs on whatever stands in the slot at that moment.
+			// The swap holds the network thread's gate until it is undone (the swap is main thread, begun and ended inside one enemy's AI call).
+			if (SwapGateOn && slot < SoldierNPC.DummySlot && global::Levy.Common.Owner.NetThreadGuard.Needed && !_swapGate) _swapGate = global::Levy.Common.Owner.NetThreadGuard.TryEnter();
 			_backup = Main.player[slot];
 			Main.player[slot] = body.Dummy;
 			_swapped = true;
 		}
+		private static bool _swapGate;
+		/// <summary>LEVY_SWAPGATE=0 switches the gate off (the lab's A/B for the old behaviour).</summary>
+		internal static readonly bool SwapGateOn = Environment.GetEnvironmentVariable("LEVY_SWAPGATE") != "0";
+		/// <summary>Lab counter: swaps whose dummy the network thread had already cleared (deactivated) when the swap was undone (only possible without the gate).</summary>
+		internal static long SwapClobbered;
 
 		internal static void Unswap()
 		{
 			if (!_swapped) return;
+			if (_swapSlot < SoldierNPC.DummySlot && Main.player[_swapSlot] != null && !Main.player[_swapSlot].active) SwapClobbered++;
 			Main.player[_swapSlot] = _backup ?? (_swapSlot == SoldierNPC.DummySlot ? _nullPlayer : _null254) ?? new Player();
 			_backup = null;
 			_swapped = false;
 			_swapSlot = SoldierNPC.DummySlot;
+			if (_swapGate) { _swapGate = false; global::Levy.Common.Owner.NetThreadGuard.Exit(); }
 		}
 
 		/// <summary>Never leave a soldier's dummy in the array: restore the real null player if anything (an exception mid-AI) skipped PostAI.</summary>

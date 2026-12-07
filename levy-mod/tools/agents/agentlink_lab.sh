@@ -35,7 +35,7 @@ BOOT=$!
 # wait for the lab scene to be ready, then run the client
 for i in $(seq 1 400); do grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null && break; kill -0 $BOOT 2>/dev/null || break; sleep 1; done
 if grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null; then
-  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} ${AL_ONLY_COOP:+--only-coop} ${AL_COOP_NOSELF:+--coop-noself} ${AL_ONLY_INPUT:+--only-input} ${AL_ONLY_CRAFT:+--only-craft} ${AL_ONLY_AGENTFIX:+--only-agentfix} ${AL_ONLY_COMPANION:+--only-companion} ${AL_ONLY_MINE:+--only-mine} --tml-port "$AL_TML_PORT" --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
+  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} ${AL_ONLY_COOP:+--only-coop} ${AL_ONLY_SP:+--only-sp} ${AL_COOP_NOSELF:+--coop-noself} ${AL_ONLY_INPUT:+--only-input} ${AL_ONLY_CRAFT:+--only-craft} ${AL_ONLY_AGENTFIX:+--only-agentfix} ${AL_ONLY_COMPANION:+--only-companion} ${AL_ONLY_MINE:+--only-mine} --tml-port "$AL_TML_PORT" --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
 else
   echo "server never reported 'lab ready'"; tail -30 "$AL_LAB/tml$TC/boot.out"
 fi

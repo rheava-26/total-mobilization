@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Levy.Common.Agents.Link;
 using Levy.Common.Owner;
 using Levy.Common.Weapons;
 using Levy.Content.NPCs;
@@ -56,6 +57,7 @@ namespace Levy.Common.Agents.Body
 				int ttx = Player.tileTargetX, tty = Player.tileTargetY;
 				int[] savedBuffType = (int[])d.buffType.Clone(); int[] savedBuffTime = (int[])d.buffTime.Clone();
 				var view = Main.GameViewMatrix;
+				var human = AgentSp.BeginIsolate(); // single player: the human's mouse buttons and cursor item read as untouched while the body uses its item (put back in the finally)
 				UseState combat = UseState.Of(d); // vanilla's use code reads Main.GameViewMatrix.Zoom for every item (ItemCheck_PlayInstruments); a dedicated server has none
 				try
 				{
@@ -81,6 +83,7 @@ namespace Levy.Common.Agents.Body
 				finally
 				{
 					CurrentLevy = prevLevy;
+					AgentSp.EndIsolate(human);
 					if (view == null) Main.GameViewMatrix = null;
 					d.extraAccessory = false;
 					combat.To(d);

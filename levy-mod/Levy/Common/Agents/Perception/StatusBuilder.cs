@@ -49,7 +49,7 @@ namespace Levy.Common.Agents.Perception
 			Vector2? pos = a.Position;
 			var info = InfoAccessories(a);
 			o["agent"] = a.Id; o["name"] = a.Name; o["tick"] = Main.GameUpdateCount;
-			o["world_paused"] = AgentWorldDriver.Paused;
+			o["world_paused"] = AgentWorldDriver.WorldHeld;
 			// ---- body
 			var jb = new JObject();
 			if (pos.HasValue) { jb["x"] = (int)(pos.Value.X / 16); jb["y"] = (int)(pos.Value.Y / 16); }
@@ -175,6 +175,7 @@ namespace Levy.Common.Agents.Perception
 			// ---- pending events
 			int pending = a.Inbox.Count; if (pending > 0) { o["pending_events"] = pending; txt.Append($"{pending} event(s) waiting (wait_for_event)\n"); }
 			if (AgentWorldDriver.Paused) txt.Append("WORLD PAUSED: " + AgentWorldDriver.PauseReason + "\n");
+			else if (AgentSp.PlayerPaused) txt.Append(AgentSp.PausedText + "\n");
 			var wr = WakeRules(a); o["wake_rules"] = wr;
 			txt.Append("Wake rules: wakes on " + (string)wr["wake_on_text"] + "; the world freezes on " + (string)wr["pause_on_text"] + (AgentMode.PauseOn.Length > 0 ? " until you make any call or resume" : "") + "; change the wake kinds with wake_rules.\n");
 			var humans = AgentWorldDriver.HumanNames();

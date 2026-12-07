@@ -9,7 +9,7 @@ namespace Levy.Common.Agents.Link
 	/// <summary>
 	/// THE agent mode switch (the only one: <see cref="Body.AgentSwitch.Master"/> reads this too) and run options. OFF unless one of three is set:
 	/// env LEVY_AGENTMODE=1, the server config toggle (LevyConfig.AgentMode), or the run file &lt;save&gt;/Levy/AgentMode.json with "enabled": true.
-	/// The run file is the "agent-mode config": it is read by the dedicated server only, never by an agent (agents have game tools and nothing else).
+	/// The run file is the "agent-mode config": it is read by the dedicated server or the single-player game only, never by an agent (agents have game tools and nothing else).
 	/// Environment overrides: LEVY_AGENT_PORT (HTTP port, default 9330), LEVY_AGENT_ADMIN_TOKEN, LEVY_AGENT_PAUSE_ON (comma list of event kinds that freeze the world until the agent answers; default death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat; none = never; * = all),
 	/// LEVY_AGENT_SELFSTEP (1 = the mod steps the world itself when no client is connected; default on in agent mode), LEVY_AGENT_RECORD (1 = record the run), LEVY_AGENT_DIR (output folder), LEVY_AGENT_CHECKIN_MIN (minutes of game time between check_in events, default 10, 0 = off).
 	/// </summary>
@@ -36,6 +36,8 @@ namespace Levy.Common.Agents.Link
 		public static string AdminToken;
 		/// <summary>Event kinds that pause the world while the agent handles them (freeze-frame). Empty = real time.</summary>
 		public static string[] PauseOn = Array.Empty<string>();
+		/// <summary>The run set pauseOn itself (env or run file); single player's default is no freeze-frames otherwise.</summary>
+		public static bool PauseOnSet;
 		/// <summary>The freeze-frame kinds when the run sets none: the moments a player would stop and look (a death, low HP, a boss, a script that ended, nightfall, someone talking to the agent), not every sighting or hit. "none" turns it off, "*" freezes on everything.</summary>
 		public const string DefaultPauseOn = "death,hp_low,boss_seen,script_done,script_stuck,nightfall,chat";
 		/// <summary>Seconds a freeze-frame waits for the agent before the world resumes on its own (0 = forever).</summary>
@@ -82,6 +84,7 @@ namespace Levy.Common.Agents.Link
 			FileSwitch(); // the run file also carries the options
 			Port = Int(Env("LEVY_AGENT_PORT") ?? (string)File?["port"], 9330);
 			AdminToken = Env("LEVY_AGENT_ADMIN_TOKEN") ?? (string)File?["adminToken"] ?? NewToken();
+			PauseOnSet = (Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"]) != null;
 			PauseOn = ParsePauseOn(Env("LEVY_AGENT_PAUSE_ON") ?? (string)File?["pauseOn"]);
 			PauseTimeoutSec = Int(Env("LEVY_AGENT_PAUSE_TIMEOUT") ?? (string)File?["pauseTimeoutSec"], 120);
 			SelfStep = (Env("LEVY_AGENT_SELFSTEP") ?? (string)File?["selfStep"] ?? "1") != "0";
@@ -97,6 +100,15 @@ namespace Levy.Common.Agents.Link
 			MapEveryMin = Dbl(Env("LEVY_AGENT_MAP_MIN") ?? (string)File?["mapEveryMin"], 5);
 			MapScale = Math.Clamp(Int(Env("LEVY_AGENT_MAP_SCALE") ?? (string)File?["mapScale"], 0), 0, 16);
 			OutDir = Env("LEVY_AGENT_DIR") ?? (string)File?["outDir"] ?? Path.Combine(Main.SavePath, "Levy", "AgentRuns");
+		}
+
+		/// <summary>Single player: the options a human playing in the same process needs. No self-step (the game updates the world), no waiting for an unattended agent (it would freeze the human), the agent levies always count as the human's, and
+		/// no freeze-frames unless the run asks for them (the human is playing; a freeze-frame ends on the resume key or within 30 s).</summary>
+		public static void ApplySinglePlayer()
+		{
+			SelfStep = false; PauseUnattended = false; AttachCommander = true;
+			if (!PauseOnSet) PauseOn = Array.Empty<string>();
+			PauseTimeoutSec = PauseTimeoutSec <= 0 ? 30 : Math.Min(PauseTimeoutSec, 30);
 		}
 
 		/// <summary>The server config's agent-mode toggle (LevyConfig.AgentMode).</summary>
@@ -116,7 +128,7 @@ namespace Levy.Common.Agents.Link
 		public static string TimeNote(string[] narrowedTo = null)
 		{
 			var kinds = narrowedTo ?? PauseOn;
-			string human = " A human player in the world sees everything in real time.";
+			string human = AgentSp.Active ? " The human player runs this world on their own computer and sees everything in real time; if they pause the game, time stops for you too and your acting calls wait." : " A human player in the world sees everything in real time.";
 			if (kinds.Length == 0) return "Time: the world never pauses for you. It keeps running in real time while you think." + human;
 			string list = Array.IndexOf(kinds, "*") >= 0 ? "every event" : string.Join(", ", kinds);
 			return $"Time: the world runs in real time except that it freezes on {list} until your next call (at most {(PauseTimeoutSec > 0 ? PauseTimeoutSec + " s" : "until you answer")})." + human;

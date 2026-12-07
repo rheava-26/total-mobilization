@@ -151,6 +151,7 @@ namespace Levy.Common.Agents.Link
 				else if (!s.MainThread) res = s.Run(a, args);
 				else
 				{
+					if (!await AgentSp.WaitWhilePlayerPaused(s.Answers)) return AgentHttpServer.Err("the game is paused by the player; nothing moves until they unpause. Call again in a moment (status and look still work).");
 					var task = MainThread.Post(() => { if (s.Answers) AgentWorldDriver.AgentAnswered(a); return s.Run(a, args); });
 					if (await Task.WhenAny(task, Task.Delay(15000)) != task) return AgentHttpServer.Err("the game did not answer in 15 s (server busy or stopped)");
 					res = await task;
@@ -190,7 +191,7 @@ namespace Levy.Common.Agents.Link
 			if (t.Length > 300) t = t.Substring(0, 300);
 			// the chat line: the agent's name in its own colour, the words plain white. No body gate: a dead agent still speaks (its levy shows no bubble until it is back).
 			AgentWorldDriver.SayingAs = a; AgentWorldDriver.SayingPlain = t;
-			try { ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(AgentChat.Line(a, t)), Color.White); }
+			try { AgentSp.Broadcast(NetworkText.FromLiteral(AgentChat.Line(a, t)), Color.White); }
 			finally { AgentWorldDriver.SayingAs = null; AgentWorldDriver.SayingPlain = null; }
 			bool bubble = AgentChat.Bubble(a, t);
 			return new JObject { ["said"] = t, ["bubble"] = bubble };
@@ -251,7 +252,7 @@ namespace Levy.Common.Agents.Link
 			double t = Math.Clamp((double?)j["timeout_s"] ?? 30, 0, MaxWaitS);
 			HashSet<string> kinds = j["kinds"] is JArray k ? ExpandKinds(k.Select(x => (string)x)) : a.WakeOn;
 			var evs = await AgentRegistry.WaitAsync(a, (int)(t * 1000), kinds);
-			return new JObject { ["events"] = new JArray(evs.Select(e => e.ToJson())), ["world_paused"] = AgentWorldDriver.Paused, ["tick"] = Main.GameUpdateCount };
+			return new JObject { ["events"] = new JArray(evs.Select(e => e.ToJson())), ["world_paused"] = AgentWorldDriver.WorldHeld, ["tick"] = Main.GameUpdateCount };
 		}
 
 		private static object Housing(Agent a, JObject j)

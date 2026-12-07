@@ -272,7 +272,7 @@ namespace Levy.Common.Agents.Link
 			int r = orig(emoticon, anchor, delay);
 			try
 			{
-				if (Main.dedServ && AgentMode.On && anchor != null && anchor.type == WorldUIAnchor.AnchorType.Entity && anchor.entity is Player pl) AgentPeople.HumanEmoted(pl, emoticon);
+				if ((Main.dedServ || AgentSp.Active) && AgentMode.On && anchor != null && anchor.type == WorldUIAnchor.AnchorType.Entity && anchor.entity is Player pl) AgentPeople.HumanEmoted(pl, emoticon);
 			}
 			catch (Exception) { }
 			return r;

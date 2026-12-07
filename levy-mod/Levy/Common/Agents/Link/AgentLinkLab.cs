@@ -27,6 +27,7 @@ namespace Levy.Common.Agents.Link
 		private static readonly bool LabEnv = Environment.GetEnvironmentVariable("LEVY_AGENTLINK_LAB") == "1";
 		public static bool On => LabEnv && AgentMode.On;
 		private static readonly Dictionary<int, StubBody> Stubs = new();
+		private static readonly Dictionary<string, int> Unlinked = new();
 		public static int Cx, FloorY; public static Point Copper, ChestAt, Silver; public static int ChestIndex = -1;
 		private static Func<int, IAgentBody> _prev;
 		// the real-body arena (lab_real_setup): the end-to-end check through the HTTP link
@@ -262,12 +263,14 @@ namespace Levy.Common.Agents.Link
 				if (j["buff"] != null) s.NPC.AddBuff((int)j["buff"], 600);
 				s.NPC.StrikeInstantKill(); return true;
 			};
+			// the record forgets its body (BodyIndex -1) while the body NPC stays in the world, and remembers it again: what the agent sees when a body is gone without a death. Nothing in the world changes.
 			AgentAdmin.Extra["lab_vanish"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record; var n = a?.Npc ?? throw new ArgumentException("no body npc");
-				if ((bool?)j["reuse"] == true) { int w = n.whoAmI; n.active = false; rec.BodyIndex = -1; int k = NPC.NewNPC(new EntitySource_WorldEvent(), (int)n.Center.X, (int)n.Center.Y, NPCID.Zombie); return new JObject { ["slot"] = w, ["new"] = k }; }
-				n.active = false; rec.BodyIndex = -1; return new JObject { ["slot"] = n.whoAmI };
+				Unlinked[a.Id] = rec.BodyIndex; rec.BodyIndex = -1; return new JObject { ["slot"] = n.whoAmI };
 			};
+			AgentAdmin.Extra["lab_relink"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (Unlinked.TryGetValue(a.Id, out int idx)) { rec.BodyIndex = idx; Unlinked.Remove(a.Id); } return rec.BodyIndex; };
+			AgentAdmin.Extra["lab_why_gone"] = j => AgentDeaths.WhyBodyGone(AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"), (int)j["who"], -1);
 			AgentAdmin.Extra["lab_respawn_body"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.HasBody) return -2; rec.Dead = false; rec.CurrentHp = rec.MaxHp; return Systems.RosterSystem.Instance.SpawnBody(rec, new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f)); };
 			// coopbugs: world items as a human leaves them (no thrower lock, a chosen grab delay), where they are, and what the body's pickup did
 			AgentAdmin.Extra["lab_body_px"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Npc ?? throw new ArgumentException("no body npc"); return new JObject { ["x"] = s.Center.X, ["y"] = s.Center.Y, ["left"] = s.Hitbox.Left, ["right"] = s.Hitbox.Right, ["top"] = s.Hitbox.Top, ["bottom"] = s.Hitbox.Bottom }; };
@@ -286,11 +289,10 @@ namespace Levy.Common.Agents.Link
 				// an item the body threw is gone, and its slot index is still on the thrown list; the next item to land in that slot is a human's
 				var one = new Item(); one.SetDefaults(ItemID.Wood); int k = Item.NewItem(new EntitySource_WorldEvent(), new Vector2((float)j["px"], (float)j["py"]), Vector2.Zero, one, noBroadcast: true);
 				Body.AgentBodySystem.AgentThrown.Add(k); Main.item[k].TurnToAir(); Main.item[k].active = false;
-				var it = new Item(); it.SetDefaults((int)j["item"]); it.stack = (int?)j["count"] ?? 1;
-				int k2 = Item.NewItem(new EntitySource_WorldEvent(), new Vector2((float)j["px"], (float)j["py"]), Vector2.Zero, it, noBroadcast: true); Main.item[k2].noGrabDelay = 0; Main.item[k2].velocity = Vector2.Zero; Main.item[k2].position = new Vector2((float)j["px"], (float)j["py"]) - new Vector2(Main.item[k2].width / 2f, Main.item[k2].height / 2f);
-				return new JObject { ["stale"] = k, ["item"] = k2, ["same_slot"] = k == k2 };
+				return new JObject { ["stale"] = k };
 			};
 			AgentAdmin.Extra["lab_grab_range"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Soldier ?? throw new ArgumentException("no body npc"); var it = new Item(); it.SetDefaults((int?)j["item"] ?? ItemID.Wood); return new JObject { ["range"] = Body.AgentBodySystem.GrabRangeOf(s, it), ["treasure_magnet"] = s.Dummy.treasureMagnet }; };
+			AgentAdmin.Extra["lab_army_cap"] = j => { global::Levy.Common.Systems.RosterSystem.Instance.SetArmyCap((string)j["name"], (int)j["cap"]); return global::Levy.Common.Systems.RosterSystem.ArmyCapOf((string)j["name"]); };
 			AgentAdmin.Extra["lab_recipe_fallback"] = j => { Body.RecipeBook.ForceFallback = (bool?)j["on"] ?? true; return new JObject { ["on"] = Body.RecipeBook.ForceFallback, ["fallbacks"] = Body.RecipeBook.Fallbacks }; };
 			AgentAdmin.Extra["lab_plain_fault"] = j => { try { object o = null; return o.ToString(); } catch (Exception e) { return AgentHttpServer.Plain(e); } };
 			// an active, client-less Player left in an unused slot for ms milliseconds on the game thread, no gate held (what any unguarded lend does): the network pass clears it and runs the PlayerDisconnect hooks on the slot

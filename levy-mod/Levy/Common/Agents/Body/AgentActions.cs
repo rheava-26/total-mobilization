@@ -176,6 +176,8 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly Point _t; private readonly bool _wall; private int _slot; private AgentWorld.ToolKind _kind; private string _what; private Walker _w;
 		private AgentAction _dig; private bool _digTried; public static long Approached;
+		/// <summary>True for the agent's own mine (the body_mine tool and the queue's mine step): a tile it cannot walk up to is dug toward. Mining that other systems run (a levy's work, a dig's own swings) never starts a dig of its own.</summary>
+		public bool Approach;
 		/// <summary>LEVY_MINEDIG=0 switches the dig-toward-it approach off (the lab's A/B for the old refusal).</summary>
 		internal static readonly bool DigOn = Environment.GetEnvironmentVariable("LEVY_MINEDIG") != "0";
 		private int _swings, _prevAnim, _useTicks, _fallbackTimer; private bool _fallback; private int _startType;
@@ -233,7 +235,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>A tile beyond reach that the body cannot walk up to (solid rock around it, or no way to the stand): a miner digs toward it, as a player would, and mines it from there. Once per mine; the dig is a DigTo (its own limits and refusals apply).</summary>
 		private AgentActionResult StartDig(AgentBody b, string why)
 		{
-			if (!DigOn || _dig != null || _digTried || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) < 0) return Fail(why + "; dig toward it (DigTo) or build up to it");
+			if (!DigOn || !Approach || _dig != null || _digTried || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) < 0) return Fail(why + "; dig toward it (DigTo) or build up to it");
 			_digTried = true; _w = null;
 			var d = new DigToAction(_t); var r = d.Start(b);
 			if (r == null) { _dig = d; Approached++; Progress = "digging toward " + P(_t); return null; }

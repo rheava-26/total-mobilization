@@ -25,6 +25,10 @@ namespace Levy.Common.Systems
 		/// <summary>Commander name to active army size. Absent or 0: no limit. Server / single player; filled by <see cref="SetArmyCap"/>, emptied with the world.</summary>
 		private static readonly Dictionary<string, int> _armyCaps = new();
 
+		/// <summary>LEVY_AGENTARMY=0 puts agent levies under their commander's army size again (the lab's A/B for the old behaviour: a human's size could bench an agent's body).</summary>
+		private static readonly bool ExemptAgents = Environment.GetEnvironmentVariable("LEVY_AGENTARMY") != "0";
+		private static bool Exempt(SoldierRecord r) => ExemptAgents && r.AgentMode;
+
 		private struct Opening { public string Commander; public Vector2 Spot; public bool UseSpot; }
 		/// <summary>Places freed this tick by a soldier who fell while his commander has an active army size; filled after the NPC phase or at the end of the same tick (<see cref="DrainOpenings"/>).</summary>
 		private readonly List<Opening> _openings = new();
@@ -59,14 +63,14 @@ namespace Levy.Common.Systems
 		{
 			int n = 0;
 			if (string.IsNullOrEmpty(commander)) return 0;
-			foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && r.CommanderName == commander && !r.Reserve && !r.Dead && r.HasBody) n++;
+			foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && !Exempt(r) && r.CommanderName == commander && !r.Reserve && !r.Dead && r.HasBody) n++; // an agent levy's body is its agent's own: never counted, never benched
 			return n;
 		}
 
 		/// <summary>False when this soldier's commander has an active army size and that many of his soldiers are already in the field. Militia and officers are never limited.</summary>
 		public virtual bool ArmyHasRoom(SoldierRecord rec)
 		{
-			if (rec == null || rec.Kind != SoldierKind.Regular) return true;
+			if (rec == null || rec.Kind != SoldierKind.Regular || Exempt(rec)) return true; // an agent levy belongs to a human commander while one is in the world; his army size is not its limit
 			int cap = ArmyCapOf(rec.CommanderName);
 			return cap <= 0 || FieldedOf(rec.CommanderName) < cap;
 		}
@@ -78,7 +82,7 @@ namespace Levy.Common.Systems
 			if (cap > 0)
 			{
 				_armyScratch.Clear();
-				foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && r.CommanderName == commander && !r.Reserve && !r.Dead && r.HasBody) _armyScratch.Add(r);
+				foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && !Exempt(r) && r.CommanderName == commander && !r.Reserve && !r.Dead && r.HasBody) _armyScratch.Add(r);
 				if (_armyScratch.Count > cap)
 				{
 					_armyScratch.Sort(DeployOrder);
@@ -114,7 +118,7 @@ namespace Levy.Common.Systems
 			int room = cap - FieldedOf(commander);
 			if (room <= 0) return 0;
 			_armyScratch.Clear();
-			foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && r.CommanderName == commander && !r.Reserve && !r.Dead && !r.HasBody) _armyScratch.Add(r);
+			foreach (var r in Regulars) if (r != null && r.Kind == SoldierKind.Regular && !Exempt(r) && r.CommanderName == commander && !r.Reserve && !r.Dead && !r.HasBody) _armyScratch.Add(r);
 			if (_armyScratch.Count == 0) return 0;
 			_armyScratch.Sort(DeployOrder);
 			int made = 0;

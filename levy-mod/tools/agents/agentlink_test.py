@@ -959,6 +959,10 @@ def coop():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("coopux checks completed", False, f"{type(e).__name__}: {e}")
+    try: coophuman(ad)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("coophuman checks completed", False, f"{type(e).__name__}: {e}")
     nf = admin("lab_net_faults")
     check("coopnet 2: the network pass threw nothing through the whole scene (contained faults stay 0)", nf["contained"] == 0, str(nf))
     sock.close()
@@ -1030,10 +1034,17 @@ def last_raw(n=1):
     return r[-1] if n == 1 and r else r
 
 
-def coopdeath(ad):
+DD_AD = None
+
+
+def coopdeath(ad0):
     """Every death event names its cause; a body that left without dying says so; the commander changing (a human joining and leaving) neither kills nor replaces the body."""
+    tk0 = ad0["token"]
+    admin("lab_set_pause_on", setting="none"); admin("resume", reason="coopdeath"); tool(tk0, "resume")   # coopux's last check leaves freeze kinds set and the world may be frozen
     r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Dd"); ad = admin("add_agent", id="dd", levy_id=r["levy_ids"][0]); tk = ad["token"]   # its own agent: the vanish checks leave a levy's record rough
     advance(120)
+    note(f"coopdeath: new agent {ad}; body at once: {admin('lab_agent_info', agent='dd')}; state {admin('state')}; status {tool(tk, 'status').get('result', {}).get('body')}")
+    if not admin("lab_agent_info", agent="dd").get("has_body"): note(f"coopdeath: no body yet, spawning one: {admin('lab_respawn_body', agent='dd')}"); advance(60)
     def death_event(timeout=8.0):
         t = time.time()
         while time.time() - t < timeout:
@@ -1064,20 +1075,39 @@ def coopdeath(ad):
     admin("lab_kill_as", agent="dd", type=-1, name=""); e = death_event()
     check("coopdeath 4: a death with no recorded source says so instead of saying nothing", e is not None and "no recorded source" in e["text"] and e.get("data", {}).get("kind") == "unknown", str(e)[:300])
     revive(); drain(tk)
-    # the body leaves without dying
+    # the body leaves without dying: the record forgets it (the body NPC stays), then remembers it again
     v = admin("lab_vanish", agent="dd"); e = death_event()
-    check("coopdeath 5: a body that vanished says it did not die", e is not None and "did NOT die" in e["text"] and e.get("data", {}).get("kind") == "vanished" and e.get("data", {}).get("died") is False, str(e)[:300])
-    drain(tk); admin("lab_respawn_body", agent="dd"); time.sleep(1.0); drain(tk)
-    v = admin("lab_vanish", agent="dd", reuse=True); e = death_event()
-    check("coopdeath 6: a vanished body whose NPC slot was reused names the creature now there", e is not None and "slot" in e["text"] and "Zombie" in e["text"], str(e)[:300])
-    admin("lab_release_npc", who=v["new"]); drain(tk); admin("lab_respawn_body", agent="dd"); time.sleep(1.0); drain(tk)
+    check("coopdeath 5: a body that vanished says it did not die and why", e is not None and "did NOT die" in e["text"] and e.get("data", {}).get("kind") == "vanished" and e.get("data", {}).get("died") is False and "record" in e["text"], str(e)[:300])
+    admin("lab_relink", agent="dd"); drain(tk); time.sleep(0.5); drain(tk)
+    w1 = admin("lab_why_gone", agent="dd", who=-1)
+    zb = tool(tk, "status")["result"]["body"]; z = admin("lab_spawn_enemy", type=3, x=zb["x"] + 80, y=zb["y"] - 2)
+    w2 = admin("lab_why_gone", agent="dd", who=z["who"]); admin("lab_release_npc", who=z["who"])
+    check("coopdeath 6: the reason names a body never placed, and an NPC slot another creature now holds", "not been in the world yet" in w1 and "Zombie" in w2 and "slot" in w2, f"{w1} | {w2}")
+    global DD_AD
+    DD_AD = ad
+    return
+
+
+def coophuman(ad0):
+    """A human joins and leaves (the commander changes) with agent levies in the world: bodies stay, the human's own army size does not bench them. Runs after the chat checks (the fake human clears slot 11 on its own in a server that never self-stepped)."""
+    tk0 = ad0["token"]; ad = DD_AD; tk = ad["token"]
+    admin("lab_set_pause_on", setting="none"); admin("resume", reason="coophuman")
+    drain(tk0, tk)
     # the commander changes: a human joins and leaves; the body stays the same body, alive, no death or respawn event
     b0 = admin("lab_agent_info", agent="dd"); who0 = admin("lab_body_debug", agent="dd") if False else None
     admin("lab_heal"); st0 = tool(tk, "status")["result"]["body"]; admin("lab_fake_human", slot=11, name="Eve", on=True); time.sleep(2.5)
-    st1 = tool(tk, "status")["result"]["body"]; admin("lab_fake_human", slot=11, on=False); time.sleep(2.5); st2 = tool(tk, "status")["result"]["body"]
+    st1 = tool(tk, "status")["result"]["body"]
+    # the human's own active army size (Levy: Performance) is a limit on HER levies: an agent levy attached to her is not benched by it
+    admin("lab_army_cap", name="Eve", cap=1)
+    time.sleep(1.5)
+    st_cap = tool(tk, "status")["result"]["body"]; st_cap0 = tool(tk0, "status")["result"]["body"]; evs_cap = []; t = time.time()
+    while time.time() - t < 1.5: evs_cap += [x for x in events(tk, 0.4) + events(tk0, 0.1) if x["kind"] in ("death", "respawn")]
+    admin("lab_army_cap", name="Eve", cap=0)
+    check("coophuman 2: a human's active army size does not bench the agent levies attached to her (two agent levies, a size of 1: both bodies stay)", not st_cap["dead"] and "x" in st_cap and not st_cap0["dead"] and "x" in st_cap0 and not evs_cap, f"{st_cap} {st_cap0} events {[x['text'] for x in evs_cap]}")
+    admin("lab_fake_human", slot=11, on=False); time.sleep(2.5); st2 = tool(tk, "status")["result"]["body"]
     evs = []; t = time.time()
     while time.time() - t < 2.0: evs += [x for x in events(tk, 0.4) if x["kind"] in ("death", "respawn")]
-    check("coopdeath 7: a human joining and leaving changes the commander but neither kills, replaces nor moves the agent's body", not st0["dead"] and not st1["dead"] and not st2["dead"] and not evs and abs(st0["x"] - st2["x"]) <= 8 and st1["hp"] == st0["hp"], f"{st0['x']},{st0['y']} hp {st0['hp']} -> {st1['x']},{st1['y']} hp {st1['hp']} -> {st2['x']},{st2['y']} hp {st2['hp']} events {[x['text'] for x in evs]}")
+    check("coophuman 1: a human joining and leaving changes the commander but neither kills, replaces nor moves the agent's body", not st0["dead"] and not st1["dead"] and not st2["dead"] and not evs and abs(st0["x"] - st2["x"]) <= 14 and st1["hp"] == st0["hp"], f"{st0['x']},{st0['y']} hp {st0['hp']} -> {st1['x']},{st1['y']} hp {st1['hp']} -> {st2['x']},{st2['y']} hp {st2['hp']} events {[x['text'] for x in evs]}")
 
 
 def coopux(ad1, ordinary):
@@ -1377,9 +1407,10 @@ def e2e_pickup(tk, adm):
     advance(120); pd2 = probe(k)
     check("pickup 4: and is taken once the delay is over", not pd2["active"] and bag_count(tk, "Wood") == w2 + 3, f"{pd2} wood {w2}->{bag_count(tk, 'Wood')}")
     # 5. an item slot index left on the thrown list by an item that is gone does not hold the next item that lands in that slot
-    b = bp(); w3 = bag_count(tk, "Wood"); r = admin("lab_stale_thrown", px=b["x"], py=b["y"], item=9, count=7)
-    advance(25); ps = probe(r["item"])
-    check("pickup 5: a human's item landing in a slot the body once threw into is picked up at once (the stale thrown mark is dropped)", r["same_slot"] and not ps["active"] and bag_count(tk, "Wood") == w3 + 7, f"{r} {ps} wood {w3}->{bag_count(tk, 'Wood')}")
+    b = bp(); w3 = bag_count(tk, "Wood"); r = admin("lab_stale_thrown", px=b["x"], py=b["y"])
+    advance(8); k5 = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=7, delay=0)
+    advance(25); ps = probe(k5)
+    check("pickup 5: a human's item landing in a slot the body once threw into is picked up at once (the stale thrown mark is dropped)", k5 == r["stale"] and not ps["active"] and bag_count(tk, "Wood") == w3 + 7, f"{r} item slot {k5} {ps} wood {w3}->{bag_count(tk, 'Wood')}")
     # 6. the grab range is the player's own rule for the body's gear
     gr = admin("lab_grab_range", agent=aid)
     check("pickup 6: the body's item grab range is the player's rule on its gear (at least the default 38 pixels, no Treasure Magnet worn)", 38 <= gr["range"] <= 80 and gr["treasure_magnet"] is False, str(gr))

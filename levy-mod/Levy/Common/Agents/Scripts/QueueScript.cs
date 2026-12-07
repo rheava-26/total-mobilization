@@ -123,7 +123,7 @@ namespace Levy.Common.Agents.Scripts
 		private string Refused(int index, string reason)
 		{
 			_failedIndex = index; _failed = reason; Out($"step {index + 1} {_steps[index].Action}: REFUSED: {reason}");
-			Finish("stuck", $"step {index + 1} of {Total} ({_steps[index].Action} {Short(_steps[index].Describe(), 120)}) was refused: {reason}. {Total - index} steps did not run, starting with that one");
+			Finish("stuck", $"step {index + 1} of {Total} ({_steps[index].Action}) was refused: {reason}. {Total - index} steps did not run, starting with that one");
 			return null;
 		}
 
@@ -137,12 +137,11 @@ namespace Levy.Common.Agents.Scripts
 			var d = base.Describe(); d.Remove("args");
 			if (_routine != null) d["routine"] = _routine;
 			d["steps_total"] = Total; d["steps_done"] = Math.Min(_next, Total);
-			if (_failedIndex >= 0) { d["failed_step"] = _failedIndex + 1; d["failed_reason"] = Short(_failed, 240); }
+			if (_failedIndex >= 0) { d["failed_step"] = _failedIndex + 1; d["failed_reason"] = Short(_failed, 200); }
 			int from = _next < Total ? _next : Total;
 			if (from < Total) d["steps_not_run"] = Total - from;
 			if (_skipped.Count > 0) d["steps_skipped"] = _skipped.Count;
-			if (_last != "") d["last_step"] = Short(_last, 160);
-			if (_outcomes.Count > 1) d["recent"] = new JArray(_outcomes.Skip(Math.Max(0, _outcomes.Count - 3)));
+			if (_failedIndex < 0 && _outcomes.Count > 1) d["recent"] = new JArray(_outcomes.Skip(Math.Max(0, _outcomes.Count - 3))); // a refusal's own line is in progress and failed_reason
 			d["more"] = "script_status with details=true lists every step's outcome, the steps that did not run and the skipped ones";
 			return d;
 		}

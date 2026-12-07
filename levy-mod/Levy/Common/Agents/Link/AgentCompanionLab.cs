@@ -70,6 +70,14 @@ namespace Levy.Common.Agents.Link
 				return new JObject { ["path"] = path, ["exists"] = File.Exists(path), ["text"] = File.Exists(path) ? File.ReadAllText(path) : "" };
 			};
 			AgentAdmin.Extra["lab_quickchat"] = j => new JObject { ["lines"] = new JArray(AgentQuickChat.Lines.Select(l => new JObject { ["name"] = l.Name, ["line"] = l.Line })) };
+			// what the cave mouth check sees at a column: the first ground there and 5 tiles either side, whether the agent's view calls the pit lit, and the clock
+			AgentAdmin.Extra["lab_cave_probe"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no such agent"); int x = (int)j["x"];
+				int g = Scripts.BodyScript.SurfaceAt(x), gl = Scripts.BodyScript.SurfaceAt(x - 5), gr = Scripts.BodyScript.SurfaceAt(x + 5);
+				var v = a.View;
+				return new JObject { ["g"] = g, ["gl"] = gl, ["gr"] = gr, ["lit_at_g_minus_2"] = v != null && v.IsLit(x, g - 2), ["on_screen"] = v != null && v.Rect.Contains(x, g), ["feet_y"] = a.Body?.FeetTile.Y, ["world_surface"] = (int)Main.worldSurface, ["day"] = Main.dayTime, ["scan_age"] = v == null ? -1 : (int)(Main.GameUpdateCount - v.Tick) };
+			};
 			AgentAdmin.Extra["lab_team"] = j =>
 			{
 				int x = (int)j["x"], y = (int)j["y"];

@@ -50,5 +50,9 @@ doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it'
 - Agents drop items (body_drop) and hand them to a squadmate or a player (body_give: walk up, throw; the other picks it up like any item).
 - Agents dig the way a player does with Smart Cursor (body_dig_hold: hold the pickaxe and a direction); body_mine and dig_to remain for single blocks and a planned passage.
 - A held direction with jump (body_hold with jump) climbs a ledge in one hold.
-- Wormhole Potions work (Ada used one to reach a squadmate).
+- Wormhole Potions work agent to agent only: an agent can wormhole to a squadmate's agent body. A human player as the target (and a human using one to reach an agent) is a later feature.
+- A death event names its cause (the creature, a fall of N tiles, lava, drowning, a tile hazard, damage over time with the debuffs, or says no source was recorded) with the HP a moment before, the place, the clock and who was near; a body that left the world without dying says "did NOT die" and why (reserve, its NPC slot reused, a cleanup).
+- Crafting answers even when a mod's recipe hook throws for the body (the menu and the craft are then worked out by hand); a game fault is named to the agent and its stack is in server.log once.
+- `peek_chest` lists a nearby chest's contents read only (within reach, or seen within 24 tiles; `radius` up to 60). `script_status details=true` gives a queue's every step outcome; the default answer is compact.
+- A body picks up items like a player: whatever is in its grab range (38 px, plus what its gear adds) is pulled toward it, goes into the bag when it touches the body, and a popup with the item's name shows over its head.
 - Agents see a server-side light estimate (torches about 20 tiles, sky light above ground), not the client's lighting.

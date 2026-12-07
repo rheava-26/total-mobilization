@@ -269,6 +269,28 @@ namespace Levy.Common.Agents.Link
 				n.active = false; rec.BodyIndex = -1; return new JObject { ["slot"] = n.whoAmI };
 			};
 			AgentAdmin.Extra["lab_respawn_body"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.HasBody) return -2; rec.Dead = false; rec.CurrentHp = rec.MaxHp; return Systems.RosterSystem.Instance.SpawnBody(rec, new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f)); };
+			// coopbugs: world items as a human leaves them (no thrower lock, a chosen grab delay), where they are, and what the body's pickup did
+			AgentAdmin.Extra["lab_body_px"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Npc ?? throw new ArgumentException("no body npc"); return new JObject { ["x"] = s.Center.X, ["y"] = s.Center.Y, ["left"] = s.Hitbox.Left, ["right"] = s.Hitbox.Right, ["top"] = s.Hitbox.Top, ["bottom"] = s.Hitbox.Bottom }; };
+			AgentAdmin.Extra["lab_item_at"] = j =>
+			{
+				var pos = new Vector2((float)j["px"], (float)j["py"]); var it = new Item(); it.SetDefaults(j["item"].Type == JTokenType.String ? ItemID.Search.GetId((string)j["item"]) : (int)j["item"]); it.stack = (int?)j["count"] ?? 1;
+				int k = Item.NewItem(new EntitySource_WorldEvent(), pos, Vector2.Zero, it, noBroadcast: true); var m = Main.item[k];
+				m.position = pos - new Vector2(m.width / 2f, m.height / 2f); m.velocity = Vector2.Zero; m.noGrabDelay = (int?)j["delay"] ?? 0;
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, k);
+				return k;
+			};
+			AgentAdmin.Extra["lab_item_probe"] = j => { var m = Main.item[(int)j["item"]]; return new JObject { ["active"] = m.active && !m.IsAir, ["x"] = m.Center.X, ["y"] = m.Center.Y, ["vx"] = m.velocity.X, ["vy"] = m.velocity.Y, ["grabbed"] = m.beingGrabbed, ["delay"] = m.noGrabDelay, ["stack"] = m.stack }; };
+			AgentAdmin.Extra["lab_pickup_stats"] = j => new JObject { ["pulled"] = Body.AgentBodySystem.Pulled, ["popups"] = Body.AgentBodySystem.PopupsSent, ["last_popup"] = Body.AgentBodySystem.LastPopup };
+			AgentAdmin.Extra["lab_stale_thrown"] = j =>
+			{
+				// an item the body threw is gone, and its slot index is still on the thrown list; the next item to land in that slot is a human's
+				var one = new Item(); one.SetDefaults(ItemID.Wood); int k = Item.NewItem(new EntitySource_WorldEvent(), new Vector2((float)j["px"], (float)j["py"]), Vector2.Zero, one, noBroadcast: true);
+				Body.AgentBodySystem.AgentThrown.Add(k); Main.item[k].TurnToAir(); Main.item[k].active = false;
+				var it = new Item(); it.SetDefaults((int)j["item"]); it.stack = (int?)j["count"] ?? 1;
+				int k2 = Item.NewItem(new EntitySource_WorldEvent(), new Vector2((float)j["px"], (float)j["py"]), Vector2.Zero, it, noBroadcast: true); Main.item[k2].noGrabDelay = 0; Main.item[k2].velocity = Vector2.Zero; Main.item[k2].position = new Vector2((float)j["px"], (float)j["py"]) - new Vector2(Main.item[k2].width / 2f, Main.item[k2].height / 2f);
+				return new JObject { ["stale"] = k, ["item"] = k2, ["same_slot"] = k == k2 };
+			};
+			AgentAdmin.Extra["lab_grab_range"] = j => { var s = AgentRegistry.ById((string)j["agent"])?.Soldier ?? throw new ArgumentException("no body npc"); var it = new Item(); it.SetDefaults((int?)j["item"] ?? ItemID.Wood); return new JObject { ["range"] = Body.AgentBodySystem.GrabRangeOf(s, it), ["treasure_magnet"] = s.Dummy.treasureMagnet }; };
 			AgentAdmin.Extra["lab_recipe_fallback"] = j => { Body.RecipeBook.ForceFallback = (bool?)j["on"] ?? true; return new JObject { ["on"] = Body.RecipeBook.ForceFallback, ["fallbacks"] = Body.RecipeBook.Fallbacks }; };
 			AgentAdmin.Extra["lab_plain_fault"] = j => { try { object o = null; return o.ToString(); } catch (Exception e) { return AgentHttpServer.Plain(e); } };
 			// an active, client-less Player left in an unused slot for ms milliseconds on the game thread, no gate held (what any unguarded lend does): the network pass clears it and runs the PlayerDisconnect hooks on the slot

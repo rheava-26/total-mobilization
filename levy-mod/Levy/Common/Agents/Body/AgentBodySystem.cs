@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent.UI;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Levy.Common.Agents.Link;
@@ -91,31 +92,99 @@ namespace Levy.Common.Agents.Body
 			return _any;
 		}
 
-		/// <summary>Grab range in pixels (a player's default reach for items, a little generous: the body does not run the player's magnet pull).</summary>
-		public const float GrabRange = 5f * 16f;
+		/// <summary>A player's default reach for items in pixels (Player.defaultItemGrabRange); the real range of a body is <see cref="GrabRangeOf"/>.</summary>
+		public const float GrabRange = 38f;
+		/// <summary>Item pull speed and inertia, the player's own (Player.GrabItems: PullItem_Pickup(item, 12, 5)).</summary>
+		private const float PullSpeed = 12f; private const int PullAcc = 5;
+		public static long Pulled, PopupsSent; public static string LastPopup = "";
+		/// <summary>LEVY_PICKUPFX=0 gives the old pickup back (instant, 5 tiles, no pull, no popup): the lab's A/B.</summary>
+		internal static readonly bool PickupFxOn = Environment.GetEnvironmentVariable("LEVY_PICKUPFX") != "0";
 
-		/// <summary>Picks up the world items in grab range into the bag, the way a player walking over them does (hearts and stars heal instead).</summary>
+		/// <summary>The item grab range of the body in pixels: a player's own rule (Player.GetItemGrabRange on the body's dummy: the default 38 plus what its gear adds, a Treasure Magnet, a Gold Ring for coins, a mod's hooks).</summary>
+		internal static int GrabRangeOf(SoldierNPC n, Item it)
+		{
+			try { int r = n.Dummy != null ? n.Dummy.GetItemGrabRange(it) : (int)GrabRange; return Math.Max((int)GrabRange, r); }
+			catch (Exception) { return (int)GrabRange; }
+		}
+
+		/// <summary>True when the bag can take at least some of the item (a stack to join, a free slot, coins, a Void Bag): what a player's grab checks before it pulls an item.</summary>
+		private static bool Room(AgentInventory inv, Item it)
+		{
+			if (it.IsACoin || inv.HasVoidBag) return true;
+			for (int i = 0; i < AgentInventory.CursorSlot; i++) { Item s = inv.Inventory[i]; if (s.IsAir) { if (i < AgentInventory.MainSlots || (it.ammo > 0 && i >= AgentInventory.AmmoStart)) return true; continue; } if (s.type == it.type && s.stack < s.maxStack && ItemLoader.CanStack(s, it)) return true; }
+			return false;
+		}
+
+		/// <summary>
+		/// Picks up the world items around the body the way a player does: everything in grab range is pulled toward the body (the player's own pull, synced to clients), whatever touches the body goes into the bag with a pickup popup over its head
+		/// (the item's name, and its count when more than one, in its rarity colour, shown to every client) and the grab sound. Hearts and stars heal instead. An item that was just thrown keeps its grab delay; what the body threw itself is its own to leave.
+		/// </summary>
 		internal static void PickUp(AgentBody c, SoldierNPC n)
 		{
 			var inv = c.Inv; if (inv == null) return;
-			Vector2 me = n.NPC.Center;
+			bool fx = PickupFxOn;
+			Vector2 me = n.NPC.Center; Rectangle body = n.NPC.Hitbox;
+			if (fx) AgentThrown.RemoveWhere(k => k < 0 || k >= Main.maxItems || !Main.item[k].active); // an index left behind by an item that is gone must not hold the next item that takes its slot
+			Dictionary<int, (string name, Color color, int stack)> got = null;
 			for (int i = 0; i < Main.maxItems; i++)
 			{
 				Item it = Main.item[i];
 				if (!it.active || it.IsAir || it.noGrabDelay > 0) continue;
-				if (Vector2.DistanceSquared(it.Center, me) > GrabRange * GrabRange) continue;
+				int range = fx ? GrabRangeOf(n, it) : (int)(5f * 16f);
+				if (fx) { if (it.position.X > body.Right + range || it.position.X + it.width < body.Left - range || it.position.Y > body.Bottom + range || it.position.Y + it.height < body.Top - range) continue; }
+				else if (Vector2.DistanceSquared(it.Center, me) > range * range) continue;
 				if (AgentThrown.Contains(i)) { if (it.noGrabDelay <= 0 && it.timeSinceItemSpawned > 600) AgentThrown.Remove(i); else continue; }
 				if (DroppedBy.TryGetValue(i, out var db)) { if (Main.GameUpdateCount > db.until || it.type != db.type) DroppedBy.Remove(i); else if (db.levy == c.LevyId) continue; }
 				if (ReservedFor.TryGetValue(i, out var res)) { if (Main.GameUpdateCount > res.until) ReservedFor.Remove(i); else if (res.levy != c.LevyId) continue; }
 				int t = it.type;
-				if (t == ItemID.Heart || t == ItemID.CandyApple || t == ItemID.CandyCane) { n.NPC.life = Math.Min(n.NPC.lifeMax, n.NPC.life + 20); n.NPC.HealEffect(20); Kill(i); continue; }
-				if (t == ItemID.Star || t == ItemID.SoulCake || t == ItemID.SugarPlum) { var rec = c.Rec; if (rec != null) rec.Mana = Math.Min(rec.MaxMana, rec.Mana + 100); Kill(i); continue; }
+				bool touching = !fx || it.Hitbox.Intersects(body);
+				if (t == ItemID.Heart || t == ItemID.CandyApple || t == ItemID.CandyCane || t == ItemID.Star || t == ItemID.SoulCake || t == ItemID.SugarPlum)
+				{
+					if (!touching) { Pull(i, it, me, 7f, 1); continue; } // a heart or a star comes at the player's own slower, tighter pull
+					if (t == ItemID.Heart || t == ItemID.CandyApple || t == ItemID.CandyCane) { n.NPC.life = Math.Min(n.NPC.lifeMax, n.NPC.life + 20); n.NPC.HealEffect(20); }
+					else { var rec = c.Rec; if (rec != null) rec.Mana = Math.Min(rec.MaxMana, rec.Mana + 100); }
+					Kill(i); continue;
+				}
 				if (ItemID.Sets.IsAPickup[t]) continue; // other pickups (nebula boosters...) are a player's only
-				int before = it.stack;
+				if (fx && !Room(inv, it)) continue;
+				if (!touching) { Pull(i, it, me, PullSpeed, PullAcc); continue; }
+				int before = it.stack; string nm = it.AffixName(); Color col = ItemRarity.GetColor(it.rare); if (it.expert) col = Main.DiscoColor; else if (it.master) col = new Color(255, 170, 0);
 				Item left = inv.AddToBag(it);
+				int took = left.IsAir ? before : before - left.stack;
 				if (left.IsAir) { PickedUp += before; PickedStacks++; Kill(i); }
 				else if (left.stack < before) { PickedUp += before - left.stack; it.stack = left.stack; Sync(i); }
+				if (fx && took > 0) { got ??= new(); got.TryGetValue(t, out var g); got[t] = (nm, col, g.stack + took); }
 			}
+			if (got != null) Popups(n, got);
+		}
+
+		/// <summary>The player's pull (Player.PullItem_Pickup): the item's velocity moves toward the body at <paramref name="speed"/> with inertia <paramref name="acc"/>; clients are told so it flies there on their screens too.</summary>
+		private static void Pull(int i, Item it, Vector2 to, float speed, int acc)
+		{
+			Vector2 from = it.Center; Vector2 d = to - from; float len = d.Length(); if (len < 0.01f) return;
+			d *= speed / len;
+			it.velocity = new Vector2((it.velocity.X * (acc - 1) + d.X) / acc, (it.velocity.Y * (acc - 1) + d.Y) / acc);
+			bool first = !it.beingGrabbed; it.beingGrabbed = true; Pulled++;
+			if (Main.netMode == NetmodeID.Server && (first || (Main.GameUpdateCount + (uint)i) % 4 == 0)) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, i);
+		}
+
+		/// <summary>The pickup popups over the body's head, one per kind of item picked up this tick ("Wand of Sparking", "Wood (20)"), and the grab sound; sent to every client.</summary>
+		private static void Popups(SoldierNPC n, Dictionary<int, (string name, Color color, int stack)> got)
+		{
+			try
+			{
+				Vector2 at = new Vector2(n.NPC.Center.X, n.NPC.Top.Y - 6f); int k = 0;
+				foreach (var kv in got)
+				{
+					var g = kv.Value; string text = g.stack > 1 ? $"{g.name} ({g.stack})" : g.name; LastPopup = text;
+					Vector2 p = at - new Vector2(0f, 14f * k++);
+					if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.CombatTextString, -1, -1, Terraria.Localization.NetworkText.FromLiteral(text), (int)g.color.PackedValue, p.X, p.Y);
+					else if (!Main.dedServ) CombatText.NewText(new Rectangle((int)p.X, (int)p.Y, 0, 0), g.color, text);
+					PopupsSent++;
+				}
+				if (Main.netMode == NetmodeID.Server && SoundID.IndexByName != null && SoundID.IndexByName.TryGetValue("Grab", out ushort idx)) NetMessage.PlayNetSound(new NetMessage.NetSoundInfo(n.NPC.Center, idx));
+			}
+			catch (Exception) { }
 		}
 
 		/// <summary>World item slots the body itself threw (a Guide Voodoo Doll into lava, a dropped item): never picked straight back up.</summary>

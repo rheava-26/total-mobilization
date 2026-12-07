@@ -66,6 +66,8 @@ namespace Levy.Common.Agents.Scripts
 		private Vector2 _anchor; private int _bagSig;
 		public int Actions, ActionsFailed;
 
+		/// <summary>The full report (a queue's every step outcome and the steps still to run); other scripts have nothing more to say.</summary>
+		public virtual JObject DescribeFull() => Describe();
 		public virtual JObject Describe() => new JObject { ["name"] = Name, ["status"] = Suspended ? "suspended (fighting)" : Status, ["running_s"] = (int)((Main.GameUpdateCount - Started) / 60), ["progress"] = Progress(), ["note"] = Note, ["args"] = Args };
 
 		public virtual void Begin() { }
@@ -188,6 +190,7 @@ namespace Levy.Common.Agents.Scripts
 			RestoreStance();
 			Finished = true; Status = status; FinalReason = why ?? "";
 			var d = Describe(); d["reason"] = why; A.LastScript = (JObject)d.DeepClone();
+			try { var f = DescribeFull(); f["reason"] = why; A.LastScriptFull = f; } catch (Exception) { A.LastScriptFull = null; }
 			AgentRegistry.Emit(A, status == "done" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
 		}
 	}

@@ -195,6 +195,16 @@ def e2e():
         import traceback; traceback.print_exc()
         check("mine checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_peek(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("peek checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_pickup(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("pickup checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_unattended(tk)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -607,7 +617,13 @@ def e2e_queue(tk, adm):
     tool(tk, "queue", steps=[{"action": "walk", "tiles": -1}, {"action": "place", "tile": [S + 8, f], "item": "Gold Bar"}, {"action": "walk", "tiles": 1}, {"action": "wait", "ticks": 5}])
     st = qwait(tk, 30)
     note(f"queue refusal: {st.get('status')} step {st.get('failed_step')} reason {st.get('failed_reason')} not_run {st.get('steps_not_run')} remaining {json.dumps(st.get('remaining'))[:200]}")
-    check("queue: a refused step ends the queue with that step's reason, and the steps that did not run are listed", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and len(st.get("remaining", [])) == 3 and st.get("failed_reason"), json.dumps(st)[:400])
+    full = tool(tk, "script_status", details=True).get("result", {})
+    check("queue: a refused step ends the queue with that step's reason; the default answer counts the steps that did not run (compact), details=true lists them", st.get("status") == "stuck" and st.get("failed_step") == 2 and st.get("steps_not_run") == 3 and "remaining" not in st and "args" not in st and st.get("failed_reason") and len(full.get("remaining", [])) == 3 and len(full.get("outcomes", [])) >= 2, json.dumps(st)[:400] + " || " + json.dumps(full)[:300])
+    check("queue: the compact answer is short (under 900 characters) where the full one carries every step", len(json.dumps(st)) < 900 and len(json.dumps(full)) > len(json.dumps(st)), f"compact {len(json.dumps(st))} full {len(json.dumps(full))}")
+    r30 = tool(tk, "queue", steps=[{"action": "wait", "ticks": 3}] * 30)
+    n30 = len(json.dumps(r30)); tool(tk, "cancel_script")
+    note(f"queue start answer for 30 steps: {n30} characters")
+    check("queue: starting a 30-step queue answers compactly, not with every step echoed back", r30.get("ok") is True and n30 < 700 and "steps_total" in json.dumps(r30), f"{n30} chars: {json.dumps(r30)[:300]}")
     # ---- a bad step refuses the call and leaves a running queue alone
     tool(tk, "queue", steps=[{"action": "wait", "ticks": 300}]); time.sleep(0.5)
     badq = tool(tk, "queue", steps=[{"action": "walk", "tiles": 1}, {"action": "teleport", "tile": [1, 1]}]); live = tool(tk, "script_status")["result"]
@@ -1281,6 +1297,94 @@ def e2e_mine(tk, adm):
     mine(SX + 43, TY - 1, "stair step 2 across, 3 up", (SX + 41, TY + 2))
 
 
+def e2e_peek(tk, adm):
+    """peek_chest: a chest within reach or seen within N tiles is listed, read only; an unseen or far one is refused with the reason."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
+    check("peek: peek_chest is a tool", "peek_chest" in names, str(names)[:200])
+    set_tiles(box_tiles(SX - 6, SX + 120, f - 30, f, -1) + box_tiles(SX - 6, SX + 120, y0, y0 + 20, 1))
+    admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(0.8)
+    near = admin("lab_chest_make", x=SX + 8, y=f, item=9, count=37)        # 4 tiles away
+    mid = admin("lab_chest_make", x=SX + 20, y=f, item=22, count=11)       # 16 tiles away
+    mid2 = admin("lab_chest_make", x=SX + 30, y=f, item=22, count=12)      # 26 tiles away
+    far = admin("lab_chest_make", x=SX + 100, y=f, item=23, count=5)       # 96 tiles away
+    admin("lab_scan_now"); time.sleep(0.5); admin("lab_scan_now")
+    bag0 = tool(tk, "look", what="inventory")["result"]["bag"]
+    r = tool(tk, "peek_chest"); res = r.get("result", {})
+    check("peek: with no argument the nearest seen chest is listed with its stacks, read only", r.get("ok") and res.get("chest") == near["chest"] and any("Wood x37" in l for l in res.get("items", [])) and res.get("read_only") is True, json.dumps(r)[:400])
+    check("peek: a chest 4 tiles away is within reach", res.get("in_reach") is True, json.dumps(res)[:300])
+    r2 = tool(tk, "peek_chest", chest=mid["chest"]); res2 = r2.get("result", {})
+    check("peek: a seen chest 16 tiles away is listed (not in reach)", r2.get("ok") and res2.get("in_reach") is False and any("x11" in l for l in res2.get("items", [])), json.dumps(r2)[:400])
+    r3 = tool(tk, "peek_chest", chest=mid2["chest"]); res3 = r3.get("result", {})
+    check("peek: the default radius reaches 24 tiles; a chest 26 tiles away is refused and says how far", "tiles away" in json.dumps(r3) and "items" not in json.dumps(r3), json.dumps(r3)[:300])
+    r4 = tool(tk, "peek_chest", chest=far["chest"], radius=60)
+    check("peek: a chest 96 tiles away is refused whatever the radius", "tiles away" in json.dumps(r4) and "items" not in json.dumps(r4), json.dumps(r4)[:300])
+    r5 = tool(tk, "peek_chest", tile=[near["x"] + 1, near["y"]]); res5 = r5.get("result", {})
+    check("peek: tile=[x,y] on any tile of the chest names it", r5.get("ok") and res5.get("chest") == near["chest"], json.dumps(r5)[:300])
+    r6 = tool(tk, "peek_chest", chest=9999)
+    check("peek: an index with no chest is a plain refusal", "no chest with index" in json.dumps(r6), json.dumps(r6)[:200])
+    bag1 = tool(tk, "look", what="inventory")["result"]["bag"]
+    check("peek: nothing was taken (the chest still holds its 37 wood and the bag is unchanged)", admin("lab_chest_count", chest=near["chest"]) == 37 and bag0 == bag1, f"{admin('lab_chest_count', chest=near['chest'])} {bag0} vs {bag1}")
+
+
+ITEM_SPARK = "WandofSparking"
+
+
+def e2e_pickup(tk, adm):
+    """Items a player leaves on the ground: the body picks up whatever it stands on without being told, items in grab range fly to it (the player's pull, synced), a popup with the item's name shows over its head, and a grab delay is kept."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    set_tiles(box_tiles(SX - 6, SX + 120, f - 30, f, -1) + box_tiles(SX - 6, SX + 120, y0, y0 + 20, 1))
+    admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(1.0)
+    def bp(): return admin("lab_body_px", agent=aid)
+    def st(): return admin("lab_pickup_stats")
+    def probe(k): return admin("lab_item_probe", item=k)
+    # 1. an item right on the body: picked up with no call, popup over the head, nothing else needed
+    b = bp(); w0 = bag_count(tk, "Wood"); s0 = st()
+    k = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=20, delay=0)
+    advance(20)
+    p1 = probe(k); s1 = st()
+    check("pickup 1: an item under the body goes into the bag with no call (the body picks up what it walks over)", not p1["active"] and bag_count(tk, "Wood") == w0 + 20, f"{p1} wood {w0}->{bag_count(tk, 'Wood')}")
+    check("pickup 1: a popup with the item's name and count was sent for the whole server to show over the head", s1["popups"] == s0["popups"] + 1 and s1["last_popup"] == "Wood (20)", f"{s0} -> {s1}")
+    k = admin("lab_item_at", px=b["x"], py=b["y"], item=ITEM_SPARK, count=1, delay=0)
+    advance(20); s2 = st()
+    check("pickup 1: a single item's popup is its name alone", s2["last_popup"] == "Wand of Sparking" and bag_count(tk, "Wand of Sparking") >= 1, str(s2))
+    # 2. an item beside the body, inside the grab range but not touching: it flies to the body, then goes in
+    b = bp(); w1 = bag_count(tk, "Wood"); s0 = st()
+    k = admin("lab_item_at", px=b["right"] + 30, py=b["y"], item=9, count=5, delay=0)
+    p0 = probe(k); dist0 = abs(p0["x"] - b["x"])
+    advance(1); pa = probe(k)
+    moved = pa["active"] and abs(pa["x"] - b["x"]) < dist0 - 1 and pa["vx"] < -1
+    advance(30); pz = probe(k); s1 = st()
+    check("pickup 2: an item 30 px from the body (inside the player's grab range) is pulled toward it", moved and s1["pulled"] > s0["pulled"], f"dist {dist0:.0f} -> {abs(pa['x'] - b['x']) if pa['active'] else 'gone'} vx {pa.get('vx')} pulled {s0['pulled']}->{s1['pulled']}")
+    check("pickup 2: and goes into the bag when it reaches it", not pz["active"] and bag_count(tk, "Wood") == w1 + 5, f"{pz} wood {w1}->{bag_count(tk, 'Wood')}")
+    # 3. an item far out of range stays where it is
+    b = bp(); k = admin("lab_item_at", px=b["right"] + 140, py=b["y"], item=9, count=1, delay=0); advance(90); pf = probe(k)
+    check("pickup 3: an item 140 px away is left alone", pf["active"] and abs(pf["vx"]) < 0.5, str(pf));
+    # 4. a grab delay (what a thrown item carries) is respected, then the item is taken
+    b = bp(); w2 = bag_count(tk, "Wood"); k = admin("lab_item_at", px=b["x"], py=b["y"], item=9, count=3, delay=100)
+    advance(40); pd = probe(k)
+    check("pickup 4: an item with 100 ticks of grab delay left under the body is not taken yet", pd["active"] and bag_count(tk, "Wood") == w2, f"{pd}")
+    advance(120); pd2 = probe(k)
+    check("pickup 4: and is taken once the delay is over", not pd2["active"] and bag_count(tk, "Wood") == w2 + 3, f"{pd2} wood {w2}->{bag_count(tk, 'Wood')}")
+    # 5. an item slot index left on the thrown list by an item that is gone does not hold the next item that lands in that slot
+    b = bp(); w3 = bag_count(tk, "Wood"); r = admin("lab_stale_thrown", px=b["x"], py=b["y"], item=9, count=7)
+    advance(25); ps = probe(r["item"])
+    check("pickup 5: a human's item landing in a slot the body once threw into is picked up at once (the stale thrown mark is dropped)", r["same_slot"] and not ps["active"] and bag_count(tk, "Wood") == w3 + 7, f"{r} {ps} wood {w3}->{bag_count(tk, 'Wood')}")
+    # 6. the grab range is the player's own rule for the body's gear
+    gr = admin("lab_grab_range", agent=aid)
+    check("pickup 6: the body's item grab range is the player's rule on its gear (at least the default 38 pixels, no Treasure Magnet worn)", 38 <= gr["range"] <= 80 and gr["treasure_magnet"] is False, str(gr))
+
+
 def e2e_input(tk, adm):
     """Held jump (a ledge climbed in one hold), Smart Cursor digging, drop and give, on the real body in a stone stage far east of the arena."""
     import re as _re
@@ -1485,6 +1589,14 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("mine checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_peek(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("peek checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_pickup(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("pickup checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return

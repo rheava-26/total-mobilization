@@ -247,11 +247,18 @@ namespace Levy.Common.Testing
 					bool inChest = Main.chest[ci].item.Any(it => it != null && it.type == ItemID.IronBar);
 					Check("it walks to a chest, opens it and takes the loot into its bag", r1.Ok && r2.Ok && CountType(bag, ItemID.BandofRegeneration) == 1);
 					Check("it puts a bag stack into the chest", r3.Ok && inChest);
-					// a chest another agent holds is refused
+					// a chest another agent holds is waited for (a short queue), then opened; held too long it ends in a failure that names the holder
 					a.CloseChest(); AgentBodySystem.ChestLocks[ci] = 424242;
-					var r4 = Wait(a, a.OpenChest(ci), 60);
+					var st4 = a.OpenChest(ci);
+					for (int i = 0; i < 60; i++) Step(1);
+					bool stillWaiting = a.IsBusy && st4.Ok;
 					AgentBodySystem.ChestLocks.Remove(ci);
-					Check("a chest in use by another agent is refused with a reason (" + r4.Reason + ")", !r4.Ok && r4.Reason.Contains("in use"));
+					var r4 = Wait(a, st4, 60 * 5);
+					Check("a chest in use by another agent is waited for, not refused (" + r4.Reason + ")", stillWaiting && r4.Ok && r4.Reason.Contains("waited"));
+					a.CloseChest(); AgentBodySystem.ChestLocks[ci] = 424242;
+					var r5 = Wait(a, a.OpenChest(ci), 60 * 30);
+					AgentBodySystem.ChestLocks.Remove(ci);
+					Check("a chest that stays in use ends the open with a reason after the wait (" + r5.Reason + ")", !r5.Ok && r5.Reason.Contains("stayed in use"));
 				}
 			}
 

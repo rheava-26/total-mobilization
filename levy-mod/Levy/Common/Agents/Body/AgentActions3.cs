@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Levy.Common.Movement;
+using Levy.Common.Agents.Link;
 using Levy.Content.NPCs;
 
 namespace Levy.Common.Agents.Body
@@ -86,7 +87,7 @@ namespace Levy.Common.Agents.Body
 			Point f = TileNav.FeetTile(n.Bottom);
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
 			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : ""));
-			if (++_steps > 400) return Fail($"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
+			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear();
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
@@ -121,6 +122,11 @@ namespace Levy.Common.Agents.Body
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
 			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
+			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
+			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, next.X, next.Y) is string bv) return Fail($"dig stopped at your bounds: the next step ({next.X},{next.Y}) is outside them ({bv}); {_mined} blocks mined so far. Widen the bounds (set_bounds, or the bounds argument) or choose a goal inside them");
+			if (bnd?.MaxDrop != null && _goal.Y > f.Y + 1 && next.Y - f.Y > 0 && !Blocks(next.X, next.Y) && !TileNav.IsFloor(next.X, next.Y + 1))
+			{ int rows = 0; while (rows < 60 && TileNav.InBounds(next.X, next.Y + rows) && !TileNav.IsFloor(next.X, next.Y + 1 + rows)) rows++; if (rows > bnd.MaxDrop) return Fail($"dig stopped: an open drop of {rows} tiles opens under ({next.X},{next.Y}), more than your max_drop {bnd.MaxDrop}"); }
+			if (AgentWorld.Wet(next.X, next.Y) && !AgentWorld.Wet(f.X, f.Y)) return Fail($"dig stopped on dry ground at ({f.X},{f.Y}): the next step ({next.X},{next.Y}) is under water (a water column; the body would be trapped in it). Dig around it, bridge it, or pick another way");
 			_walk = null; _mine = null;
 			// the step's stand: the next tile if it will be standable, else the nearest standable at it
 			_next = next;
@@ -155,7 +161,7 @@ namespace Levy.Common.Agents.Body
 			if (_walk == null)
 			{
 				Point st = _next;
-				if (!TileNav.IsStandable(st.X, st.Y)) { if (!TileNav.NearestStandable(st.X, st.Y, 2, out st)) st = _next; }
+				if (!TileNav.IsStandable(st.X, st.Y)) { if (!AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet) || stWet && !AgentWorld.Wet(b.FeetTile.X, b.FeetTile.Y)) { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no dry tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "; the only ground there is under water")); } }
 				_walk = new Walker(st, 0, 1);
 			}
 			var w = _walk.Step(b);
@@ -492,8 +498,10 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			int cx = (int)(n.Center.X / 16f), cy = (int)(n.Center.Y / 16f);
 			_x = -1;
-			foreach (int dx in new[] { 0, -1, 1 }) for (int dy = -1; dy <= 2 && _x < 0; dy++) if (Rope(cx + dx, cy + dy)) _x = cx + dx;
-			if (_x < 0) return Fail("no rope or chain at the body; stand at one (GoTo the rope's bottom)");
+			// a player grabs a rope anywhere it touches the body: any rope tile in the body's rectangle (plus a tile to each side), the nearest column to the centre
+			int lx = (int)(n.position.X / 16f) - 1, rx = (int)((n.position.X + n.width - 1) / 16f) + 1, top = (int)(n.position.Y / 16f), bot = (int)((n.Bottom.Y - 1f) / 16f) + 1; int bestD = int.MaxValue;
+			for (int x = lx; x <= rx; x++) for (int y = top; y <= bot; y++) if (Rope(x, y) && Math.Abs(x - cx) < bestD) { bestD = Math.Abs(x - cx); _x = x; }
+			if (_x < 0) return Fail("no rope or chain touches the body (within a tile of its sides, head to feet); walk to a rope (go_to a tile beside it) and call again");
 			_targetY = (int)(n.Bottom.Y / 16f) + _tiles;
 			b.Kinematic = Step;
 			return null;

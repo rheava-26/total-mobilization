@@ -169,11 +169,12 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lays platforms (or another placeable, e.g. wood blocks) along the floor row toward a tile across a gap, walking onto each as it goes.</summary>
 		public AgentActionResult BridgeTo(Point tile, int itemType = 0) => Begin(new BridgeAction(tile, itemType));
 		/// <summary>Climbs by building: a platform over the head, a jump up onto it, repeated.</summary>
-		public AgentActionResult BuildUp([AgentParam("how many tiles to climb")] int tiles, [AgentParam("the platform to use, by name (e.g. 'Wood Platform'); omit for any platform in the bag")] string item = null)
+		public AgentActionResult BuildUp([AgentParam("how many tiles to climb")] int tiles, [AgentParam("the platform or block to use, by name (e.g. 'Wood Platform', 'Dirt Block'); omit for any platform in the bag, else any solid block")] string item = null)
 		{
 			int type = 0;
 			if (!string.IsNullOrWhiteSpace(item)) { var t = RecipeBook.Resolve(item, out string why); if (t == null) return AgentActionResult.Fail(why); type = t[0]; }
-			if (ClimbUpAction.Wants(this, type)) return Begin(new ClimbUpAction(tiles, type)); // rope in the bag: hang it and climb it, platforms when it cannot hang
+			if (ClimbUpAction.Wants(this, type)) return Begin(new ClimbUpAction(tiles, type)); // rope in the bag: hang it and climb it, platforms (then blocks) when it cannot hang
+			if (!ClimbUpAction.HasPlatform(this, type) && PillarUpAction.HasBlocks(this, type)) return Begin(new PillarUpAction(tiles, type)); // no platforms: pillar up with blocks, as a player does
 			return Begin(new BuildUpAction(tiles, type));
 		}
 		/// <summary>Climbs a rope or chain the body stands at, up (negative) or down (positive) by up to <paramref name="tiles"/> tiles.</summary>

@@ -30,6 +30,7 @@ namespace Levy.Common.Agents.Link
 				"step" => () => { AgentWorldDriver.StepTicks((int?)j["n"] ?? 1); return State(); },
 				"state" => () => State(),
 				"say" => () => HighCommandSay(j),
+				"stop_agent" => () => StopAgent(j),
 				"add_agent" => () => AddAgent(j),
 				"spawn_agent" => () => SpawnAgent(j),
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
@@ -52,11 +53,27 @@ namespace Levy.Common.Agents.Link
 		private static object HighCommandSay(JObject j)
 		{
 			string t = ((string)j["text"] ?? "").Replace('\n', ' ').Trim(); if (t.Length == 0) throw new ArgumentException("say: empty text");
-			if (t.Length > 300) t = t.Substring(0, 300);
-			AgentWorldDriver.SayingHighCommand = true; AgentWorldDriver.SayingPlain = t;
-			try { AgentSp.Broadcast(Terraria.Localization.NetworkText.FromLiteral(AgentChat.HighCommandLine(t)), Color.White); }
-			finally { AgentWorldDriver.SayingHighCommand = false; AgentWorldDriver.SayingPlain = null; }
-			return new JObject { ["said"] = t, ["agents"] = AgentRegistry.Snapshot().Count };
+			// a long line is several chat lines, cut at word boundaries (the chat box cuts a line at about 300 characters)
+			var parts = AgentChat.SplitLines(t);
+			foreach (var part in parts)
+			{
+				AgentWorldDriver.SayingHighCommand = true; AgentWorldDriver.SayingPlain = part;
+				try { AgentSp.Broadcast(Terraria.Localization.NetworkText.FromLiteral(AgentChat.HighCommandLine(part)), Color.White); }
+				finally { AgentWorldDriver.SayingHighCommand = false; AgentWorldDriver.SayingPlain = null; }
+			}
+			return new JObject { ["said"] = t, ["lines"] = parts.Count, ["agents"] = AgentRegistry.Snapshot().Count };
+		}
+
+		/// <summary>POST /admin/stop_agent {id}: marks the agent stopped (every further tool call is refused, the supervisor and the MCP bridge see it and exit) and ends what its body was doing. {id, undo:true} lets it play again.</summary>
+		private static object StopAgent(JObject j)
+		{
+			var a = AgentRegistry.ById((string)j["id"] ?? (string)j["agent"]) ?? throw new ArgumentException("no agent " + ((string)j["id"] ?? (string)j["agent"]));
+			if ((bool?)j["undo"] == true) { a.Stopped = false; return new JObject { ["id"] = a.Id, ["stopped"] = false }; }
+			a.Stopped = true;
+			try { if (a.Script != null) Scripts.ScriptEngine.Cancel(a, "the operator stopped this agent"); else if (a.Body != null && a.Body.IsBusy) a.Body.Cancel(); } catch (Exception) { }
+			a.Timers.Clear();
+			AgentWorldDriver.AgentAnswered(a);
+			return new JObject { ["id"] = a.Id, ["stopped"] = true };
 		}
 
 		public static JObject State() => new JObject

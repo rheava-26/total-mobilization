@@ -15,7 +15,7 @@ namespace Levy.Common.Agents.Body
 		{
 			int type = 0;
 			if (!string.IsNullOrWhiteSpace(item)) { var t = RecipeBook.Resolve(item, out string why); if (t == null) return AgentActionResult.Fail(why); type = t[0]; }
-			return Begin(new RopeUpAction(tiles, type));
+			return Begin(new ClimbUpAction(tiles, 0, type, "rope_up")); // rope first; when none can hang here (no ceiling) or the bag has none, platforms or blocks carry the climb
 		}
 	}
 
@@ -146,16 +146,21 @@ namespace Levy.Common.Agents.Body
 	/// </summary>
 	internal sealed class ClimbUpAction : AgentAction
 	{
-		private readonly int _tiles, _type; private AgentAction _cur; private bool _onPlatforms; private int _startY; private string _ropeNote = "";
-		public ClimbUpAction(int tiles, int type) { _tiles = tiles; _type = type; }
-		public override string Name => "build_up";
+		private readonly int _tiles, _type, _ropeType; private readonly string _name; private AgentAction _cur; private bool _onPlatforms; private int _startY; private string _ropeNote = "";
+		public ClimbUpAction(int tiles, int type, int ropeType = 0, string name = "build_up") { _tiles = tiles; _type = type; _ropeType = ropeType; _name = name; }
+		public override string Name => _name;
+		public static bool HasPlatform(AgentBody b, int type)
+		{
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile] && (type <= 0 || it.type == type)) return true; }
+			return false;
+		}
 		public override int MaxTicks => 60 * (60 + 10 * Math.Max(1, _tiles));
 		public static bool Wants(AgentBody b, int type) => type == 0 && Ropes.Slot(b) >= 0;
 
 		public override AgentActionResult Start(AgentBody b)
 		{
 			_startY = b.FeetTile.Y;
-			var rope = new RopeUpAction(_tiles, 0);
+			var rope = new RopeUpAction(_tiles, _ropeType);
 			var r = rope.Start(b);
 			if (r == null) { _cur = rope; return null; }
 			if (!r.Ok) { _ropeNote = r.Reason; return StartPlatforms(b, _tiles); }
@@ -165,9 +170,11 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult StartPlatforms(AgentBody b, int tiles)
 		{
 			_onPlatforms = true;
-			var bu = new BuildUpAction(Math.Max(1, tiles), _type); var r = bu.Start(b);
+			AgentAction bu = !HasPlatform(b, _type) && PillarUpAction.HasBlocks(b, _type) ? new PillarUpAction(Math.Max(1, tiles), _type) : new BuildUpAction(Math.Max(1, tiles), _type);
+			var r = bu.Start(b);
 			if (r == null) { _cur = bu; return null; }
 			if (!r.Ok && _ropeNote.Length > 0) return Fail(r.Reason + " (rope: " + _ropeNote + ")");
+			if (r.Ok && _ropeNote.Length > 0) return Ok(r.Reason + " (rope could not hang: " + _ropeNote + ")");
 			return r;
 		}
 
@@ -177,7 +184,8 @@ namespace Levy.Common.Agents.Body
 			var r = _cur.Tick(b);
 			if (r == null && _cur.Age > _cur.MaxTicks) r = Fail(_cur.Name + " timed out");
 			if (r == null) { Progress = _cur.Progress; return null; }
-			if (_onPlatforms || r.Ok) return r;
+			if (_onPlatforms) return r.Ok && _ropeNote.Length > 0 ? Ok(r.Reason + " (the rope could not hang for the rest: " + _ropeNote + ")") : r;
+			if (r.Ok) return r;
 			// rope could not go on: platforms take the rest of the climb, from where the body is now
 			_ropeNote = r.Reason; _cur.Cleanup(b);
 			int left = Math.Max(1, _tiles - (_startY - b.FeetTile.Y));

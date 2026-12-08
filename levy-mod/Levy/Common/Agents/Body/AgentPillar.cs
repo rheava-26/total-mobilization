@@ -1,0 +1,94 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Levy.Common.Movement;
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>
+	/// Climbing with solid blocks the way a player pillars up: jump, and at the top of the jump place a block on the tile the feet just left, land on it, and again. Used when the bag holds no platforms:
+	/// any block the player can place (Dirt Block, Stone Block, wood, bricks) works, the biggest stack first. A block in the way overhead is mined first.
+	/// </summary>
+	internal sealed class PillarUpAction : AgentAction
+	{
+		private readonly int _tiles; private int _type, _slot, _startY, _goalY, _placed, _mined, _fails; private TilePlacer _p; private MineAction _mine; private int _floorRow, _airTicks, _settle; private string _lastWhy = "";
+		public PillarUpAction(int tiles, int type) { _tiles = tiles; _type = type; }
+		public override string Name => "build_up";
+		public override int MaxTicks => 60 * (60 + 10 * Math.Max(1, _tiles));
+
+		/// <summary>A solid block the player can place as a floor: not a platform, not furniture, not a plant or a liquid.</summary>
+		public static bool IsBlockItem(Item it) => it != null && !it.IsAir && it.createTile >= 0 && it.createTile < TileLoader_Count() && Main.tileSolid[it.createTile] && !Main.tileSolidTop[it.createTile] && !TileID.Sets.Platforms[it.createTile] && !Main.tileFrameImportant[it.createTile] && !Main.tileRope[it.createTile];
+		private static int TileLoader_Count() => Terraria.ModLoader.TileLoader.TileCount;
+
+		/// <summary>The slot of the block to build with (the given type, else the biggest stack of blocks), or -1.</summary>
+		public static int BlockSlot(AgentBody b, int type)
+		{
+			int best = -1;
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++)
+			{
+				var it = b.Bag[i]; if (!IsBlockItem(it)) continue;
+				if (type > 0) { if (it.type == type) return i; continue; }
+				if (best < 0 || it.stack > b.Bag[best].stack) best = i;
+			}
+			return best;
+		}
+		public static bool HasBlocks(AgentBody b, int type) => BlockSlot(b, type) >= 0;
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			if (_tiles < 1 || _tiles > 400) return Fail("build_up climbs 1 to 400 tiles");
+			_slot = BlockSlot(b, _type);
+			if (_slot < 0) return Fail(_type > 0 ? AgentWorld.ItemName(_type) + " is not a solid block in the bag (blocks and platforms both work for climbing)" : "climbing by building needs platforms or solid blocks in the bag (Dirt Block, Stone Block, Wood...); a Wood Platform is made by hand: 1 wood makes 2");
+			_type = b.Bag[_slot].type;
+			Point f = b.FeetTile; _startY = f.Y; _goalY = f.Y - _tiles;
+			if (!TileNav.InBounds(f.X, _goalY - 6)) return Fail("the climb would leave the world");
+			return null;
+		}
+
+		private string Done(AgentBody b) => $"climbed {_startY - b.FeetTile.Y} tiles by pillaring ({_placed} blocks of {AgentWorld.ItemName(_type)} placed, {_mined} blocks mined)";
+
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			var s = b.Npc; var n = s.NPC;
+			int fy = (int)((n.Bottom.Y - 1f) / 16f), cx = (int)(n.Center.X / 16f), headRow = (int)(n.position.Y / 16f);
+			if (fy <= _goalY) return Ok(Done(b));
+			int slot = BlockSlot(b, _type); if (slot < 0) return Fail($"ran out of blocks after {_placed}: " + Done(b));
+			if (_mine != null)
+			{
+				_mine.Age++; var r = _mine.Tick(b);
+				if (r == null && _mine.Age > _mine.MaxTicks) r = Fail("timed out");
+				if (r == null) { Progress = "clearing the way overhead"; return null; }
+				_mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}) while clearing overhead: {r.Reason}"); _mined++;
+			}
+			if (_p != null)
+			{
+				var r = _p.Step(b);
+				if (r == TilePlacer.R.Working) { Progress = "placing a block under the feet"; return null; }
+				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
+				_p = null; return null;
+			}
+			bool onGround = n.velocity.Y == 0f;
+			if (onGround)
+			{
+				_airTicks = 0; _floorRow = fy + 1;
+				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
+				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump
+				for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(cx, headRow - k)) { var mp = new Point(cx, headRow - k); _mine = new MineAction(mp, false); var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
+				b.JumpHeld = true;
+				return null;
+			}
+			_airTicks++;
+			// in the air, once the feet are clear of the row the body just left, put a block there; the body lands on it
+			int placeRow = _floorRow - 1;
+			if (n.Bottom.Y <= placeRow * 16 + 2 && !TileNav.IsSolid(cx, placeRow))
+			{
+				var it = b.Bag[slot]; _p = new TilePlacer(slot, it, new Point(cx, placeRow)); Progress = "placing a block"; return null;
+			}
+			if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): {_lastWhy}"); }
+			Progress = $"pillaring, {_startY - fy} of {_tiles} tiles";
+			return null;
+		}
+	}
+}

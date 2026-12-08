@@ -73,6 +73,11 @@ namespace Levy.Common.Agents.Link
 					}
 					if (!AgentMode.On || !AgentWorldDriver.WorldUp) { code = 503; reply = Err("no world loaded"); }
 					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.WorldHeld, ["player_paused"] = AgentSp.PlayerPaused, ["single_player"] = AgentSp.Active, ["attended"] = AgentWorldDriver.Attended, ["pause_on"] = new JArray(AgentMode.PauseOn), ["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["humans"] = AgentWorldDriver.HumanNames().Count, ["time_note"] = AgentMode.TimeNote(), ["ticks"] = (long)Terraria.Main.GameUpdateCount };
+					else if (path == "ping")
+					{
+						var pa = AgentRegistry.ByToken(token);
+						if (pa == null) { code = 401; reply = Err("unknown agent token"); } else reply = new JObject { ["ok"] = true, ["stopped"] = pa.Stopped, ["agent"] = pa.Id };
+					}
 					else if (path.StartsWith("admin/"))
 					{
 						if (token.Length == 0 || token != AgentMode.AdminToken) { code = 401; reply = Err("admin token required"); }
@@ -82,6 +87,7 @@ namespace Levy.Common.Agents.Link
 					{
 						var a = AgentRegistry.ByToken(token);
 						if (a == null) { code = 401; reply = Err("unknown agent token"); }
+						else if (a.Stopped) { code = 403; reply = Err("this agent was stopped by the operator; no further calls are accepted"); reply["stopped"] = true; }
 						else
 						{
 							AgentWorldDriver.AgentCallBegin();
@@ -97,7 +103,7 @@ namespace Levy.Common.Agents.Link
 			try
 			{
 				byte[] b = Encoding.UTF8.GetBytes(reply.ToString(Formatting.None));
-				ctx.Response.StatusCode = code; ctx.Response.ContentType = "application/json"; ctx.Response.ContentLength64 = b.Length;
+				ctx.Response.StatusCode = code; ctx.Response.ContentType = "application/json; charset=utf-8"; ctx.Response.ContentLength64 = b.Length;
 				await ctx.Response.OutputStream.WriteAsync(b);
 				ctx.Response.Close();
 			}

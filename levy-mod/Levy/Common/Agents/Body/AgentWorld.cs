@@ -131,6 +131,47 @@ namespace Levy.Common.Agents.Body
 			return -1;
 		}
 
+		/// <summary>Traps and explosives within r tiles of a tile, named with their tiles ("Explosives at (x,y)"), or null. A body does not walk onto them and a dig does not break them; naming them says what is in the way.</summary>
+		public static string Hazards(int cx, int cy, int r)
+		{
+			var l = new List<string>();
+			for (int x = cx - r; x <= cx + r && l.Count < 4; x++)
+				for (int y = cy - r; y <= cy + r && l.Count < 4; y++)
+				{
+					if (!TileNav.InBounds(x, y)) continue; Tile t = Main.tile[x, y]; if (!t.HasTile) continue;
+					ushort ty = t.TileType;
+					if (ty == TileID.Explosives) l.Add($"Explosives at ({x},{y})");
+					else if (ty == TileID.LandMine) l.Add($"a Land Mine at ({x},{y})");
+					else if (ty == TileID.PressurePlates) l.Add($"a pressure plate at ({x},{y})");
+					else if (ty == TileID.Traps) l.Add($"a trap at ({x},{y})");
+				}
+			return l.Count == 0 ? null : string.Join(", ", l);
+		}
+
+		/// <summary>A standing tile whose body column (feet and the two tiles above) is mostly under water.</summary>
+		public static bool Wet(int x, int y)
+		{
+			int w = 0;
+			for (int k = 0; k < 3; k++) { if (!TileNav.InBounds(x, y - k)) continue; Tile t = Main.tile[x, y - k]; if (t.LiquidAmount >= 60 && t.LiquidType == LiquidID.Water) w++; }
+			return w >= 2;
+		}
+
+		/// <summary>The nearest standable tile within r tiles of (cx,cy) that is not under water (a water column traps a body); falls back to the nearest wet one (wet = true).</summary>
+		public static bool NearestDry(int cx, int cy, int r, out Point found, out bool wet)
+		{
+			found = default; wet = false; float best = float.MaxValue; bool any = false; float bestWet = float.MaxValue; Point pw = default; bool anyWet = false;
+			for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++)
+			{
+				int x = cx + dx, y = cy + dy; if (!TileNav.InBounds(x, y) || !TileNav.IsStandable(x, y)) continue;
+				float d = dx * dx + dy * dy;
+				if (Wet(x, y)) { if (d < bestWet) { bestWet = d; pw = new Point(x, y); anyWet = true; } }
+				else if (d < best) { best = d; found = new Point(x, y); any = true; }
+			}
+			if (any) return true;
+			if (anyWet) { found = pw; wet = true; return true; }
+			return false;
+		}
+
 		/// <summary>Why a body cannot walk to <paramref name="goal"/> (a standing tile), from what the ground looks like; used when the route planner and the march gave up. Always names a way out.</summary>
 		public static string WhyNoPath(Vector2 bodyBottom, Point goal, int jumpTiles, bool wings)
 		{
@@ -166,6 +207,8 @@ namespace Levy.Common.Agents.Body
 			}
 			int drop = goal.Y - me.Y;
 			if (drop > 25) return $"the goal is {drop} tiles down; a fall that far hurts: dig down in steps, hang a rope, or place platforms";
+			string hz = Hazards(goal.X, goal.Y, 6) ?? Hazards(me.X, me.Y, 6);
+			if (hz != null) return $"the route planner found no way from ({me.X},{me.Y}) to ({goal.X},{goal.Y}); {hz} is near and the body does not walk onto traps (dig around it, or break it from range)";
 			return $"the route planner found no way from ({me.X},{me.Y}) to ({goal.X},{goal.Y}) with this body's jump ({jumpTiles} tiles){(wings ? " and wings" : "")}; try a nearer goal, dig (DigTo), or bridge (BridgeTo)";
 		}
 	}

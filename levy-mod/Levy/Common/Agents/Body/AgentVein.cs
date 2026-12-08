@@ -84,7 +84,13 @@ namespace Levy.Common.Agents.Body
 			string bag = _walk ? $"; the bag holds {now} ({(now - _bagBefore >= 0 ? "+" : "")}{now - _bagBefore} since the start)" : "";
 			string skip = _unreachable.Count > 0 ? $"; {_unreachable.Count} could not be reached ({string.Join(", ", _unreachable.Take(4).Select(p => P(p)))}; {(_whys.Count > 0 ? _whys[0] : "")})" : "";
 			string more = _vein > _max ? $"; the vein has {_vein} blocks, stopped at the limit of {_max}" : "";
-			string text = $"mined {_mined} of {_vein} {_what} in the vein at {P(_t)}{more}{skip}{bag}" + (why != null ? "; " + why : "");
+			string drops = "";
+			if (_mined > 0 && _walk && now - _bagBefore <= 0)
+			{
+				int onGround = 0; for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type) onGround += it.stack; }
+				drops = onGround > 0 ? $"; NOTE: none of it reached the bag: {onGround} {_what} item(s) lie on the ground near the vein (walk over them to pick them up)" : $"; NOTE: {_mined} blocks broke but no {_what} item is in the bag or on the ground near it (the block's drop is a different item: look at the bag, or the tile drops something else here)";
+			}
+			string text = $"mined {_mined} of {_vein} {_what} in the vein at {P(_t)}{more}{skip}{bag}{drops}" + (why != null ? "; " + why : "");
 			return _mined > 0 ? Ok(text) : Fail(text);
 		}
 

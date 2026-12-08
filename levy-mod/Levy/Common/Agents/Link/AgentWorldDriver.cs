@@ -260,7 +260,7 @@ namespace Levy.Common.Agents.Link
 			var agents = AgentRegistry.Snapshot();
 			if (agents.Count > 0)
 			{
-				foreach (var a in agents) { try { AgentWatch.Detect(a); } catch (Exception e) { Log("detect " + a.Id + " threw " + e.Message); } }
+				foreach (var a in agents) { try { AgentWatch.Detect(a); } catch (Exception e) { Log("detect " + a.Id + " threw " + e.Message); } try { AgentTimers.Tick(a); } catch (Exception e) { Log("timers " + a.Id + " threw " + e.Message); } }
 				long s0 = Stopwatch.GetTimestamp(); int gc0 = GC.CollectionCount(0) + GC.CollectionCount(1) + GC.CollectionCount(2);
 				List<Agent> scanned = null;
 				try { scanned = WorldScan.Tick(agents); } catch (Exception e) { Log("scan threw " + e.GetType().Name + ": " + e.Message + " @ " + (e.StackTrace ?? "").Split('\n')[0].Trim()); }

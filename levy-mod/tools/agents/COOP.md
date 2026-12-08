@@ -42,6 +42,32 @@ in the world is untested. Treat the first session as a test: watch the server lo
    - While a player is in the world, the agent levies count as that player's levies (follow, banner, orders); when the player leaves they go back to "AgentCommander". The first player who joined is the commander. Server config `AgentCommanderAttach` (or `LEVY_AGENT_ATTACH=0`, `"attachCommander": false`) turns it off.
    - Status and the agent prompt state whether the world ever freezes for the agent (`pauseOn`) and that a player sees everything in real time. A freeze-frame also freezes the player's world.
 
+## How the agents look and sound
+
+An agent body is a levy with a player's look: gender (the hurt sound follows it, as a player's does), skin variant and colour, hair style and colour, eyes, shirt, undershirt, pants and shoes. A new agent gets a look rolled once from its levy id (so it is the same every time); give `"appearance"` on `spawn_agent` / `add_agent` to choose, and change it any time with `set_appearance`; it is saved with the levy and sent to every client. Ordinary levies are never touched.
+
+```
+POST /admin/spawn_agent   {"id": "a1", "name": "Pvt. Ada", "appearance": "a1"}              # the table below by agent id ("random" rolls one)
+POST /admin/spawn_agent   {"id": "a9", "appearance": {"gender": "female", "hair": 8, "hair_color": "#5a2a1c", "shirt_color": [95,107,58]}}
+POST /admin/set_appearance {"agent": "a1", "preset": true}                                   # apply the table's look to a running agent
+POST /admin/set_appearance {"agent": "a1", "hair": 12, "eye_color": "#3c6e50"}               # change only what is named
+```
+Fields: `gender` (male / female) or `male` (bool); `skin_variant` 0..9 (men 0-3 and 8, women 4-7 and 9); `skin_color`, `hair_color`, `eye_color`, `shirt_color`, `undershirt_color`, `pants_color`, `shoe_color` as `"#rrggbb"` or `[r,g,b]`; `hair` 0..50 (the character creator's style number minus one). Anything left out of a new agent's `appearance` is rolled; anything left out of `set_appearance` stays.
+
+The looks the agents chose (the table to use; the hair numbers are the nearest vanilla styles to what each described, picked without a screenshot, so change them with `set_appearance` if one is off):
+
+| id | name | who | hair (style, colour) | clothes (shirt / undershirt / pants / shoes) |
+|---|---|---|---|---|
+| a1 | Pvt. Ada | woman, skin 4 | 8, dark auburn `#5a2a1c` (a short bob) | olive-green tunic `#5f6b3a` / teal accent `#2f8f8a` / brown trousers `#6b4a2f` / dark boots `#2b2b2b` |
+| a2 | Pvt. Montiago | man, skin 0 | 1, dark brown `#3a2a1c` | plain soldier's outfit `#6f6a58` / `#9a9482` / `#54503f` / `#403224` |
+| a3 | Pvt. Calypso | woman, skin 5 | 11, dark brown `#3a2a1c` (short, practical) | plain soldier clothes `#6e6a5a` / `#8a8672` / `#4f4a40` / `#3b2f26` |
+| a4 | Pvt. Jeremy | man, skin 1 | 3, brown `#6e4628` | private's uniform in tin and grey `#8a8f95` / `#aab0b5` / `#5f646a` / `#3a3d40` |
+| a5 | Pvt. Sydney | woman, skin 6 | 10, light brown `#96643a` (short) | olive and tan soldier's coat `#7a7a4a` / `#b59a6a` / `#8c7a55` / `#4a3a2a` |
+
+## Wormhole Potions and the map
+
+With a Wormhole Potion in the bag, the fullscreen map offers "Teleport to <name>" on an agent's head icon (as it does for a teammate); a click lands the player beside the levy and uses one potion. In multiplayer the client asks the server, which checks the player is alive and holds the potion and the levy is an agent with a body. Ordinary levies are not offered.
+
 ## First chat for Ada (the player's own words, to send when she starts)
 "Avoid NEVER rules. Exploration is a major part of this game, so explore, just be aware. Digging into a hole and
 doing nothing all night is redundant. Make a wooden bow. Make pumpkin armor, it's better than iron armor."

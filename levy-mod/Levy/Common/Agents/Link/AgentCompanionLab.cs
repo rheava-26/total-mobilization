@@ -42,6 +42,17 @@ namespace Levy.Common.Agents.Link
 				int slot = (int)j["slot"]; var p = Main.player[slot]; var it = new Item(); it.SetDefaults((int)j["item"]); it.stack = (int?)j["count"] ?? 1;
 				int at = (int?)j["at"] ?? 6; p.inventory[at] = it; return new JObject { ["slot"] = at, ["item"] = it.Name, ["rare"] = it.rare, ["notable"] = AgentPeople.Notable(it) };
 			};
+			AgentAdmin.Extra["lab_wormhole"] = j =>
+			{
+				// the server half of a Wormhole Potion click on an agent's map head: the same call the AgentWormhole packet makes for the sender
+				int slot = (int)j["slot"]; var p = Main.player[slot]; int levy = j["agent"] != null ? (AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no such agent")).LevyId : (int)j["levy_id"];
+				if (j["dead"] != null) p.dead = (bool)j["dead"];
+				int potions = 0; for (int i = 0; i < 58; i++) if (p.inventory[i].type == AgentWormhole.PotionType) potions += p.inventory[i].stack;
+				bool ok = AgentWormhole.TryTeleport(p, levy, out string why);
+				int after = 0; for (int i = 0; i < 58; i++) if (p.inventory[i].type == AgentWormhole.PotionType) after += p.inventory[i].stack;
+				var r = Systems.RosterSystem.Instance?.FindById(levy); Vector2 lv = r != null && r.HasBody ? Main.npc[r.BodyIndex].Center : Vector2.Zero;
+				return new JObject { ["ok"] = ok, ["why"] = why, ["potions_before"] = potions, ["potions_after"] = after, ["x"] = p.position.X, ["y"] = p.position.Y, ["levy_x"] = lv.X, ["levy_y"] = lv.Y, ["teleports"] = AgentWormhole.Teleports };
+			};
 			AgentAdmin.Extra["lab_human_ping"] = j =>
 			{
 				// the real vanilla handler for a map ping, fed the packet body a client sends (two floats); the hook around it is what reports the ping

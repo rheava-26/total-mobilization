@@ -96,7 +96,37 @@ namespace Levy.Common.Agents.Body
 		public const float GrabRange = 38f;
 		/// <summary>Item pull speed and inertia, the player's own (Player.GrabItems: PullItem_Pickup(item, 12, 5)).</summary>
 		private const float PullSpeed = 12f; private const int PullAcc = 5;
-		public static long Pulled, PopupsSent; public static string LastPopup = "";
+		public static long Pulled, PopupsSent; public static string LastPopup = ""; public static Color LastPopupColor = Color.White;
+		/// <summary>The popup colour of an item: its rarity colour as a player's pickup text shows it (white for rarity 0, a rainbow for Expert, orange for Master). ItemRarity.GetColor is not used: on a server it holds no colours (never initialised) and rarity 0 comes out as the UI's text colour, which is black there.</summary>
+		internal static Color PopupColor(Item it)
+		{
+			if (it.master || it.rare == -13) return new Color(255, 170, 0);
+			if (it.expert || it.rare == -12) return Main.hslToRgb((float)(Main.GlobalTimeWrappedHourly * 0.5 % 1.0), 1f, 0.75f);
+			Color c;
+			switch (it.rare)
+			{
+				case -11: c = Colors.RarityAmber; break;
+				case -1: c = Colors.RarityTrash; break;
+				case 0: c = Color.White; break;
+				case 1: c = Colors.RarityBlue; break;
+				case 2: c = Colors.RarityGreen; break;
+				case 3: c = Colors.RarityOrange; break;
+				case 4: c = Colors.RarityRed; break;
+				case 5: c = Colors.RarityPink; break;
+				case 6: c = Colors.RarityPurple; break;
+				case 7: c = Colors.RarityLime; break;
+				case 8: c = Colors.RarityYellow; break;
+				case 9: c = Colors.RarityCyan; break;
+				case 10: c = Colors.RarityDarkRed; break;
+				case 11: c = Colors.RarityDarkPurple; break;
+				default:
+					try { c = it.rare >= 12 ? RarityLoader.GetRarity(it.rare).RarityColor : Color.White; } catch (Exception) { c = Color.White; }
+					break;
+			}
+			c.A = 255;
+			if (c.R + c.G + c.B < 150) c = Color.White; // never a colour that vanishes against the text outline
+			return c;
+		}
 		/// <summary>LEVY_PICKUPFX=0 gives the old pickup back (instant, 5 tiles, no pull, no popup): the lab's A/B.</summary>
 		internal static readonly bool PickupFxOn = Environment.GetEnvironmentVariable("LEVY_PICKUPFX") != "0";
 
@@ -148,7 +178,7 @@ namespace Levy.Common.Agents.Body
 				if (ItemID.Sets.IsAPickup[t]) continue; // other pickups (nebula boosters...) are a player's only
 				if (fx && !Room(inv, it)) continue;
 				if (!touching) { Pull(i, it, me, PullSpeed, PullAcc); continue; }
-				int before = it.stack; string nm = it.AffixName(); Color col = ItemRarity.GetColor(it.rare); if (it.expert) col = Main.DiscoColor; else if (it.master) col = new Color(255, 170, 0);
+				int before = it.stack; string nm = it.AffixName(); Color col = PopupColor(it);
 				Item left = inv.AddToBag(it);
 				int took = left.IsAir ? before : before - left.stack;
 				if (left.IsAir) { PickedUp += before; PickedStacks++; Kill(i); }
@@ -156,6 +186,24 @@ namespace Levy.Common.Agents.Body
 				if (fx && took > 0) { got ??= new(); got.TryGetValue(t, out var g); got[t] = (nm, col, g.stack + took); }
 			}
 			if (got != null) Popups(n, got);
+		}
+
+		/// <summary>True while a world item inside this body's grab range is on its way into the bag (the pull takes a few ticks): what a script waits out before it calls a job done.</summary>
+		internal static bool PullPending(AgentBody c, SoldierNPC n)
+		{
+			var inv = c?.Inv; if (inv == null || n == null) return false;
+			Rectangle body = n.NPC.Hitbox;
+			for (int i = 0; i < Main.maxItems; i++)
+			{
+				Item it = Main.item[i];
+				if (!it.active || it.IsAir || ItemID.Sets.IsAPickup[it.type] || AgentThrown.Contains(i)) continue;
+				if (DroppedBy.TryGetValue(i, out var db) && db.levy == c.LevyId) continue;
+				if (ReservedFor.TryGetValue(i, out var res) && res.levy != c.LevyId) continue;
+				int range = GrabRangeOf(n, it);
+				if (it.position.X > body.Right + range || it.position.X + it.width < body.Left - range || it.position.Y > body.Bottom + range || it.position.Y + it.height < body.Top - range) continue;
+				if (Room(inv, it)) return true;
+			}
+			return false;
 		}
 
 		/// <summary>Lab: why this body does not take that world item right now (the checks of <see cref="PickUp"/> in order), or "would take it".</summary>
@@ -195,7 +243,7 @@ namespace Levy.Common.Agents.Body
 				Vector2 at = new Vector2(n.NPC.Center.X, n.NPC.Top.Y - 6f); int k = 0;
 				foreach (var kv in got)
 				{
-					var g = kv.Value; string text = g.stack > 1 ? $"{g.name} ({g.stack})" : g.name; LastPopup = text;
+					var g = kv.Value; string text = g.stack > 1 ? $"{g.name} ({g.stack})" : g.name; LastPopup = text; LastPopupColor = g.color;
 					Vector2 p = at - new Vector2(0f, 14f * k++);
 					if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.CombatTextString, -1, -1, Terraria.Localization.NetworkText.FromLiteral(text), (int)g.color.PackedValue, p.X, p.Y);
 					else if (!Main.dedServ) CombatText.NewText(new Rectangle((int)p.X, (int)p.Y, 0, 0), g.color, text);

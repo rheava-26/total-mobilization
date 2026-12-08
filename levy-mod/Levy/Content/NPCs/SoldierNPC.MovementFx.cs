@@ -74,7 +74,7 @@ namespace Levy.Content.NPCs
 				thrustWing = rising && kitWings;
 				thrustRocket = rising && !kitWings && kitRocket;
 				jumpFired = airborne && _fxPrevAirborne && !kitWings && !kitRocket && npc.velocity.Y - _fxPrevVy < -FxClientJumpKickPx;
-				dashing = !airborne && Math.Abs(npc.velocity.X) >= (TileRun.On && Math.Abs(npc.velocity.X) > FxClientDashSpeedPx && TileRun.FloorType(npc) == TileID.Asphalt ? 13f : FxClientDashSpeedPx); // a run on asphalt is faster than the old dash burst
+				dashing = !airborne && Abilities != null && Abilities.HasDash && Math.Abs(npc.velocity.X) >= (TileRun.On && Math.Abs(npc.velocity.X) > FxClientDashSpeedPx && TileRun.FloorType(npc) == TileID.Asphalt ? 13f : FxClientDashSpeedPx); // a run on asphalt is faster than the old dash burst
 			}
 			_fxPrevAirborne = airborne; _fxPrevVy = npc.velocity.Y;
 			bool dashStart = dashing && !_fxDashPrev;
@@ -139,7 +139,11 @@ namespace Levy.Content.NPCs
 			}
 
 			// ---- running fast on the ground: skid dust and the step sound (Player.SpawnFastRunParticles) ----
-			if (!airborne && !dashing && !npc.wet && Math.Abs(npc.velocity.X) > FxRunMinSpeedPx && slot % FxRunEveryTicks == 0 && TakeFxBudget())
+			// A player only throws this dust (and plays the step sound) when speed boots lift his sprint above his run cap and he runs past the midpoint (Player.HorizontalMovement: velocity beyond (accRunSpeed + maxRunSpeed) / 2). A levy that is merely fast
+			// (a Swiftness potion, asphalt, an agent's buffs) has no boots and throws none; before this the test was a flat 3.6 px/tick.
+			Common.Movement.MovementAbilities ab = Abilities;
+			bool bootsOn = ab != null && ab.SprintRun > ab.GroundRun + 0.05f;
+			if (bootsOn && !airborne && !dashing && !npc.wet && Math.Abs(npc.velocity.X) > (ab.GroundRun + ab.SprintRun) * 0.5f && slot % FxRunEveryTicks == 0 && TakeFxBudget())
 				RunDust();
 		}
 

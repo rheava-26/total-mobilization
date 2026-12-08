@@ -111,6 +111,7 @@ namespace Levy.Content.NPCs
 			// The brain's drop request (SetGoal: goal well below) is read here, then the flag is rewritten from the armed ticks alone: the request does not drop him by itself,
 			// it only stands in for the goal-below test of the platform-drop block below, which still checks the floor and lava under him before arming.
 			bool brainDropRequest = WantsToFallThrough && _fallThroughTicks <= 0;
+			if (Abilities.AgentNav && _pathFromRoute && _path.Count > 0) brainDropRequest = false;   // (agent) on a planned route a platform is dropped through where the route goes down it, not wherever the goal lies lower: a platform bridge over a pit is walked across
 			if (_fallThroughTicks > 0) { _fallThroughTicks--; WantsToFallThrough = _fallThroughTicks > 0; }
 			else WantsToFallThrough = false;
 			if (_dashCooldown > 0) _dashCooldown--;
@@ -326,7 +327,7 @@ namespace Levy.Content.NPCs
 					if (TileNav.HasLava(tx, ty)) { _blocked = true; _blockedHard = true; BlockWhy = 3; return; }
 			}
 			// deep water at head height ahead, unless already swimming
-			if (!NPC.wet && TileNav.IsDeepWater(ax, fy - 2)) { _blocked = true; _blockedHard = true; BlockWhy = 4; return; }
+			if (!NPC.wet && TileNav.IsDeepWater(ax, fy - 2) && !(Abilities.AgentNav && _pathFromRoute)) { _blocked = true; _blockedHard = true; BlockWhy = 4; return; }   // (an agent body swims where its route goes, as a player does)
 
 			// wall ahead: count solid tiles upward from feet level
 			int h = 0;
@@ -348,8 +349,11 @@ namespace Levy.Content.NPCs
 				return;
 			}
 			if (h == 1) return; // a single step: Collision.StepUp carries the body over it
+			if (Abilities.AgentNav && grounded && TileNav.IsPlatform(ax, fy) && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy - 2) && !TileNav.IsSolid(ax, fy - 3)) { if (dyPx < -8f || (_path.Count > 0 && _path[0].Y < NPC.Bottom.Y - 8f)) jumpTiles = Math.Max(jumpTiles, 2); return; } // (the body passes under a platform from the side: where the way goes up onto it, a hop puts it on top) // (agent) a platform at the feet ahead is a stair step (a player's platform stairs), not a ledge: a sloped one is walked up, a flat one is hopped onto
 
 			// an agent's held key walks off a ledge, but not into a fall it cannot take: the hold stops at the edge and says how deep it is (hold with drop true goes anyway)
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && _pathFromRoute && !AgentKeyDrop && AgentRouteDropOk(ax, fy)) return; // (agent) a drop its route plans here (a player's safe fall, or into water) is walked off
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && AgentJumpHeld && TryGapJump(ax, fy, dir, 0f, ref jumpTiles)) return; // (agent) a held direction with the jump key down jumps a gap it can clear, as a player running with jump held does
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && !AgentKeyDropAny && AgentDropRefused(ax, fy)) { _blocked = true; _blockedHard = true; BlockWhy = 9; return; }
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && !AgentKeyDrop) // (an agent holding a direction key walks off a ledge as a player does: see SoldierNPC.Agent.cs)
@@ -390,7 +394,7 @@ namespace Levy.Content.NPCs
 				if (!TileNav.IsFloor(cx, fy + 1)) continue;
 				if (w == 0) return false;
 				if (TileNav.HasLava(cx, fy + 1)) return false;
-				int tiles = Math.Min(Abilities.JumpTiles, GapJumpTiles);
+				int tiles = Abilities.AgentNav ? Abilities.JumpTiles : Math.Min(Abilities.JumpTiles, GapJumpTiles);   // (an agent body jumps a gap with a player's full jump: its gap width is planned for it)
 				if (tiles < 2) return false;
 				if (tiles > jumpTiles) jumpTiles = tiles;
 				if (Abilities.ExtraJumps > 0 || Abilities.HasWings || _kitRocketMax > 0) _gapAssist = GapAssistTicks;
@@ -702,7 +706,7 @@ namespace Levy.Content.NPCs
 		private bool TryJump(int tiles)
 		{
 			tiles = Math.Clamp(tiles, 1, MaxJumpTiles);
-			if (NPC.velocity.Y == 0f)
+			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && AgentGrounded))   // (an agent body resting on a slope stands: its jump goes, as a player's does)
 			{
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
 				NPC.netUpdate = true;

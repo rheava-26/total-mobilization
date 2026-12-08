@@ -95,14 +95,14 @@ namespace Levy.Common.Agents.Body
 		{
 			var s0 = b.Npc; var n = s0.NPC;
 			if (_first) { _first = false; _x0 = n.Bottom.X; _y0 = _groundY = n.Bottom.Y; }
-			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = _drop ? 2 : 1; // a held key walks off a ledge, as a player's does, but not into a fall it cannot take unless asked
+			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.Steer = true; b.KeyDropMode = _drop ? 2 : 1; // a held key walks off a ledge, as a player's does, but not into a fall it cannot take unless asked
 			if (s0.MoveBlocked && s0.BlockWhy == 9 && Age > 2) { var f0 = TileNav.FeetTile(n.Bottom); return Fail($"held {_dirText} and stopped at the edge ({f0.X},{f0.Y}): {WhyStill(b, _dir)}"); }
 			if (_jump)
 			{
 				b.JumpHeld = true; // a jump the look-ahead asks for (a wall ahead) is the full held jump too
 				var s = b.Npc;
-				if (n.velocity.Y == 0f) _groundY = n.Bottom.Y;
-				if (n.velocity.Y == 0f) s.AgentJump(Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3)); // the jump key held: off the ground again the moment the body lands
+				if (s.AgentGrounded) _groundY = n.Bottom.Y;
+				if (s.AgentGrounded) s.AgentJump(Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3)); // the jump key held: off the ground again the moment the body lands
 			}
 			Progress = $"holding {_dirText}{(_jump ? " and jump" : "")}, {_ticks - Age} ticks left";
 			if (Age >= _ticks)
@@ -129,7 +129,7 @@ namespace Levy.Common.Agents.Body
 			if (_dirText == "left") _dir = -1; else if (_dirText == "right") _dir = 1; else if (_dirText == "" || _dirText == "up" || _dirText == "none") _dir = 0; else return Fail($"direction must be left, right or empty, got '{_dirText}'");
 			if (_hold < 1 || _hold > 15) return Fail("hold_ticks must be 1 to 15 (a player's jump key counts 15 ticks of lift)");
 			var s = b.Npc; var n = s.NPC;
-			if (n.velocity.Y != 0f) return Fail("you are in the air: jump from the ground");
+			if (!s.AgentGrounded) return Fail("you are in the air: jump from the ground");
 			int full = Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3);
 			int tiles = Math.Clamp((int)Math.Ceiling(full * _hold / 15f), 1, full);
 			if (!s.AgentJump(tiles)) return Fail("the jump did not start: something overhead is in the way or you are not standing on the ground");
@@ -139,9 +139,9 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
+			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.Steer = true; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
 			Progress = "in the air";
-			if (Age > 3 && n.velocity.Y == 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
+			if (Age > 3 && b.Npc.AgentGrounded && n.velocity.Y >= 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
 			{
 				var f = TileNav.FeetTile(n.Bottom);
 				return Ok($"jumped and landed at ({f.X},{f.Y})");

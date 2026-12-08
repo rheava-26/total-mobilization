@@ -54,7 +54,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var s = b.Npc; var n = s.NPC;
 			int fy = (int)((n.Bottom.Y - 1f) / 16f), cx = (int)(n.Center.X / 16f), headRow = (int)(n.position.Y / 16f);
-			if (fy <= _goalY && n.velocity.Y == 0f) return Ok(Done(b)); // standing there, not at the top of a jump
+			if (fy <= _goalY && b.Npc.AgentGrounded) return Ok(Done(b)); // standing there, not at the top of a jump
 			int slot = BlockSlot(b, _type); if (slot < 0) return Fail($"ran out of blocks after {_placed}: " + Done(b));
 			if (_mine != null)
 			{
@@ -70,7 +70,7 @@ namespace Levy.Common.Agents.Body
 				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
 				_p = null; return null;
 			}
-			bool onGround = n.velocity.Y == 0f;
+			bool onGround = b.Npc.AgentGrounded;
 			if (onGround)
 			{
 				_airTicks = 0; _floorRow = fy + 1;

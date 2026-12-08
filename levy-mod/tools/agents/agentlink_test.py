@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -3214,6 +3214,263 @@ def e2e_store():
     check("store: a carried, linked Portable Remote Storage Access opens its network from out of reach (the storage view only, not crafting)", pf.get("in_bag") and "Iron Bar x6" in pl.get("items", []) and "your " in pl.get("access", "") and refused(pc), f"{pf} {json.dumps(pl)[:200]} craft {json.dumps(pc)[:160]}")
 
 
+
+# ================================================================================================ movement pass (--only-move)
+MV_OUT = None
+KD = [[3509, 1], [8, 30]]                         # Copper Pickaxe, torches
+KW = KD + [[9, 40]]                               # + Wood
+KR = KD + [[965, 60]]                             # + Rope
+KP = KD + [[94, 40]]                              # + Wood Platforms
+K0 = []
+
+
+def mv_trials(st):
+    """The trials of one course station: (name, tool, args, kit, max_s, expect, start override or None, goal override or None)."""
+    sid, (gx, gy), (sx, sy), ex = st["id"], st["goal"], st["start"], st.get("extra", {})
+    go = lambda kit=KD, expect="reach", start=None, goal=None, max_s=40, name="go": (name, "body_go_to", {}, kit, max_s, expect, start, goal)
+    sgo = lambda kit=KD, expect="reach", start=None, goal=None, max_s=60, name="script_go_to": (name, "script:go_to", {}, kit, max_s, expect, start, goal)
+    hold = lambda d="right", ticks=200, jump=False, name="hold", expect="reach": (name, "body_hold", {"direction": d, "ticks": ticks, "jump": jump}, KD, 20, expect, None, None)
+    dig = lambda kit=KD, expect="reach", max_s=90, name="dig_to": (name, "body_dig_to", {}, kit, max_s, expect, None, None)
+    climb = lambda kit=KD, expect="reach", name="climb_out", max_s=90: (name, "script:climb_out", {"y": gy}, kit, max_s, expect, None, None)
+    T = {
+        "flat": [go(), sgo()],
+        "plat_pit_low": [go(), sgo(), hold()],
+        "floor_cracks": [go(), sgo(), hold()],
+        "perch": [go(), sgo(), hold()],
+        "slope_pit": [go(), ("jump", "body_jump", {}, KD, 10, "either", None, None), hold(jump=True, name="hold_jump", expect="either"), ("build_up", "body_build_up", {"tiles": 4}, KP, 40, "reach", None, None), sgo(kit=KW)],
+        "notch": [go(), hold(), hold(d="left", ticks=60, name="hold_left"), ("jump", "body_jump", {}, KD, 10, "either", None, None), ("dig_hold_down", "body_dig_hold", {"direction": "down", "seconds": 4}, KD, 15, "either", None, None), go(name="go_after_dig")],
+        "plat_pit": [go(), sgo(), hold(), go(name="drop_through", goal=ex.get("bottom"))],
+        "plat_ladder": [go(), sgo()],
+        "plat_stairs": [go(), sgo()],
+        "rope_shaft": [go(name="go_down"), go(name="go_up", start=[gx, gy], goal=ex.get("top")), sgo(name="script_up", start=[gx, gy], goal=ex.get("top")),
+                       ("climb_rope_down", "body_climb_rope", {"tiles": 29}, KD, 30, "reach", [ex.get("rope_x", gx) - 2, sy], None),
+                       ("climb_rope_up", "body_climb_rope", {"tiles": -29}, KD, 30, "reach", [gx, gy], [ex.get("rope_x", gx), sy - 1])],
+        "vinerope_shaft": [go(), sgo(), climb(name="climb_out_kd")],
+        "hell2_dry": [go(kit=K0, expect="refuse"), sgo(expect="refuse"), go(kit=KR, name="go_rope_kit", expect="either")],
+        "hell2_water": [go()],
+        "hell1": [go(expect="refuse"), dig()],
+        "stairs": [go(), sgo()],
+        "half_blocks": [go()],
+        "tunnel3": [go(), hold()],
+        "tunnel2": [go(expect="refuse"), dig()],
+        "low_ceiling": [go(), hold(jump=True, name="hold_jump")],
+        "gap_runup": [go(), sgo(), hold(jump=True, name="hold_jump")],
+        "ledge_high": [go(kit=K0, expect="refuse"), sgo(kit=KW, name="script_wood"), sgo(kit=KR, name="script_rope"), sgo(kit=KD, name="script_pick"),
+                       ("build_up", "body_build_up", {"tiles": 9}, KP, 60, "reach", [gx - 8, sy], None), hold(jump=True, name="hold_jump", expect="refuse")],
+        "water_shallow": [go(), sgo()],
+        "water_deep": [go(), sgo()],
+        "water_shaft": [go(), sgo()],
+        "waterfall": [go()],
+        "lava_gap": [go(expect="either"), sgo(expect="either")],
+        "lava_beside": [go()],
+        "honey": [go()],
+        "doors": [go(name="go_out"), go(name="go_in", start=ex.get("outside_w"), goal=[sx, sy])],
+        "tree": [go()],
+        "vines": [go()],
+        "sand_tunnel": [go(expect="refuse"), dig()],
+        "minecart": [go()],
+        "thin_ice": [go(), go(name="go_onto_ice", goal=ex.get("on_ice"))],
+        "cobweb": [go()],
+        "fall_safe": [go()],
+        "fall_lethal": [go(kit=K0, expect="refuse"), go(kit=KR, name="go_rope_kit", expect="either"), sgo(kit=KW, expect="either")],
+        "pit_trapped": [go(kit=K0, expect="refuse"), sgo(kit=KW, name="script_wood"), climb(kit=KW, name="climb_out_wood"), climb(kit=K0, name="climb_out_nothing", expect="refuse"), climb(kit=KD, name="climb_out_pick")],
+        "dig_wet": [dig(), ("dig_hold_down", "body_dig_hold", {"direction": "down", "seconds": 6}, KD, 20, "either", None, None)],
+        "shaft20": [climb(kit=KD, name="climb_out_pick"), climb(kit=KW, name="climb_out_wood"), climb(kit=KR, name="climb_out_rope"), go(kit=K0, expect="refuse")],
+    }
+    return T.get(sid, [go()])
+
+
+def mv_reset(tk, adm):
+    adm_try("resume"); tool(tk, "cancel_script"); tool(tk, "cancel_action")
+    b = body(tk)
+    if b.get("dead") or b.get("x") is None:
+        adm_try("lab_fast_respawn", agent=adm["id"], ticks=20)
+        for _ in range(40):
+            time.sleep(0.5); b = body(tk)
+            if not b.get("dead") and b.get("x") is not None: break
+
+
+def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None):
+    """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record."""
+    aid = adm["id"]; sx, sy = start; gx, gy = goal
+    mv_reset(tk, adm)
+    admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+    tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
+    events(tk, 0.05)
+    admin("lab_move_track", agent=aid, start=True)
+    t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
+    if tl.startswith("script:"):
+        sname = tl.split(":", 1)[1]; sargs = dict(args)
+        if sname == "go_to": sargs["place"] = [gx, gy]
+        r = tool(tk, "run_script", name=sname, args=sargs, stop={"time_s": max_s})
+        started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
+        if not r.get("ok"): ended = "refused"; text = started
+        else:
+            while time.time() - t0 < max_s + 8:
+                done = None
+                for e in events(tk, 2.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
+                    if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
+                if done: ended = done["kind"]; text = done.get("text", ""); break
+                admin("lab_clear_hostiles")
+            else: tool(tk, "cancel_script")
+    else:
+        a2 = dict(args)
+        if tl in ("body_go_to", "body_dig_to"): a2["tile"] = [gx, gy]
+        r = tool(tk, tl, **a2); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
+        if refused(r): ended = "refused"; text = started
+        else:
+            time.sleep(0.3); n = 0; lastpos = None
+            while time.time() - t0 < max_s:
+                b = body(tk)
+                if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
+                time.sleep(0.5); n += 1
+                if n % 6 == 0:
+                    admin("lab_clear_hostiles")
+                    pos = (b.get("x"), b.get("y"))
+                    if pos == lastpos and len(dbg) < 4:
+                        d = adm_try("lab_move_debug", agent=aid)
+                        if d: dbg.append({"t": round(time.time() - t0, 1), "pos": pos, "still": d.get("still"), "route": (d.get("route") or "")[:420], "log": d.get("log")})
+                    lastpos = pos
+            else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
+    secs = round(time.time() - t0, 1)
+    rep = admin("lab_move_track", agent=aid, stop=True) or {}
+    b = body(tk); fx, fy = b.get("x"), b.get("y")
+    feet_y = None if fy is None else fy + 1    # status y is the tile of the body's centre: one above the feet row
+    tol = 4 if tl.startswith("script:") else 2
+    reached = fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
+    if tl == "script:climb_out": reached = feet_y is not None and feet_y <= gy + 1 and (rep.get("deaths") or 0) == 0   # a climb passes when the feet reached the row
+    if tl == "body_hold": reached = fx is not None and (rep.get("max_feet_y") or sy) <= sy + 1 and (rep.get("deaths") or 0) == 0   # a hold passes when the body never dropped below its start row
+    straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
+    rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
+           "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y"):
+        rec[k] = rep.get(k)
+    rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg
+    if extra_rec: rec.update(extra_rec)
+    with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
+    log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")
+    return rec
+
+
+def move_course(tk, adm, c):
+    only = [x for x in A.move_only.split(",") if x]
+    bad = [s["id"] for s in c["stations"] if not s["start_standable"] or not s["goal_standable"]]
+    note(f"move course: {len(c['stations'])} stations, box {c['box']}; not standable start/goal: {bad}")
+    jump = admin("lab_move_track", agent=adm["id"], start=True).get("jump_tiles") if False else None
+    for st in c["stations"]:
+        if only and st["id"] not in only: continue
+        for (name, tl, args, kit, max_s, expect, start, goal) in mv_trials(st):
+            s0 = start or st["start"]; g0 = goal or st["goal"]
+            if not A.move_keep: admin("lab_move_course")   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
+            orc = admin("lab_move_oracle", x0=s0[0], y0=s0[1], x1=g0[0], y1=g0[1], jump=jump or 5)
+            try:
+                rec = mv_trial(tk, adm, st["id"], name, tl, args, kit, max_s, s0, g0, {"expect": expect, "oracle": orc.get("reachable"), "station_extra": st.get("extra")})
+                if jump is None and rec.get("jump_tiles"): jump = rec["jump_tiles"]
+            except Exception as e:
+                log(f"MOVE {st['id']}/{name} threw {type(e).__name__}: {e}")
+
+
+def move_real(tk, adm, course_box):
+    info = admin("lab_move_info"); note("move world " + json.dumps(info))
+    avoid = [course_box, [2150, 3000, 250, 420]]  # the course, and the lab's own arena scenes
+    pairs = admin("lab_move_pairs", n=A.move_pairs, seed=A.move_seed, avoid=avoid)
+    note(f"move real: {len(pairs)} pairs")
+    jump = 5
+    for i, p in enumerate(pairs):
+        s0, g0 = p["start"], p["goal"]
+        orc = admin("lab_move_oracle", x0=s0[0], y0=s0[1], x1=g0[0], y1=g0[1], jump=jump)
+        ex = {"expect": "either", "oracle": orc.get("reachable"), "kind": p["kind"]}
+        try:
+            rec = mv_trial(tk, adm, f"real{i:02d}-{p['kind']}", "go", "body_go_to", {}, KW, 45, s0, g0, ex)
+            if rec.get("jump_tiles"): jump = rec["jump_tiles"]
+            if i % 2 == 0: mv_trial(tk, adm, f"real{i:02d}-{p['kind']}", "script_go_to", "script:go_to", {}, KW, 75, s0, g0, ex)
+        except Exception as e:
+            log(f"MOVE real{i} threw {type(e).__name__}: {e}")
+    caves = [p for p in pairs if p["kind"] in ("cavern", "underground")]
+    for i, p in enumerate(caves[:4]):
+        s0 = p["start"]
+        try:
+            mv_trial(tk, adm, f"real-explore{i}", "explore", "script:explore", {"direction": "cave", "stop_at_night": False}, KW, 40, s0, s0, {"expect": "either", "kind": "explore"})
+            mv_trial(tk, adm, f"real-climb{i}", "climb_out", "script:climb_out", {}, KW, 90, s0, s0, {"expect": "either", "kind": "climb_out"})
+            mv_trial(tk, adm, f"real-dig{i}", "dig_to", "body_dig_to", {}, KD, 90, s0, [s0[0] + 14, s0[1] + 10], {"expect": "either", "kind": "dig_to"})
+            mv_trial(tk, adm, f"real-dighold{i}", "dig_hold", "body_dig_hold", {"direction": "right" if i % 2 == 0 else "down_left", "seconds": 8}, KD, 20, s0, [s0[0] + 10, s0[1]], {"expect": "either", "kind": "dig_hold"})
+        except Exception as e:
+            log(f"MOVE real script {i} threw {type(e).__name__}: {e}")
+    surf = admin("lab_move_pairs", n=4, seed=A.move_seed + 99, kinds=["surface"], avoid=avoid)
+    for i, p in enumerate(surf):
+        home = p["start"]; s0 = p["goal"]
+        admin("lab_set_spawn", x=home[0], y=home[1] + 1)
+        try: mv_trial(tk, adm, f"real-home{i}", "return_home", "script:return_home", {}, KW, 90, s0, [home[0], home[1] - 1], {"expect": "reach", "kind": "return_home"})
+        except Exception as e: log(f"MOVE home {i} threw {type(e).__name__}: {e}")
+    try:
+        admin("lab_fake_human", slot=12, name="Eve", on=True)
+        for i, p in enumerate(pairs[:3]):
+            s0, g0 = p["start"], p["goal"]
+            admin("lab_human_set", slot=12, x=g0[0], y=g0[1] - 1, life=100, life_max=100)
+            mv_trial(tk, adm, f"real-join{i}", "join", "script:join", {"who": "Eve", "leash": 30}, KW, 45, s0, g0, {"expect": "either", "kind": "join"})
+        admin("lab_fake_human", slot=12, on=False)
+    except Exception as e:
+        log(f"MOVE join threw {type(e).__name__}: {e}")
+
+
+def move_walk(tk, adm, course_box):
+    """Pairs the oracle walks (the goal is a cell reached on foot from the start): the body should arrive."""
+    avoid = [course_box, [2150, 3000, 250, 420]]
+    walk = admin("lab_move_pairs", n=max(6, A.move_pairs // 2), seed=A.move_seed + 17, avoid=avoid, walkable=True, jump=6, kinds=["surface", "underground", "cavern"])
+    note(f"move real walkable: {len(walk)} pairs")
+    for i, p in enumerate(walk):
+        s0, g0 = p["start"], p["goal"]
+        ex = {"expect": "reach", "oracle": True, "kind": "walk-" + p["kind"]}
+        try:
+            mv_trial(tk, adm, f"walk{i:02d}-{p['kind']}", "go", "body_go_to", {}, KW, 45, s0, g0, ex)
+            if i % 2 == 1: mv_trial(tk, adm, f"walk{i:02d}-{p['kind']}", "script_go_to", "script:go_to", {}, KW, 75, s0, g0, ex)
+        except Exception as e:
+            log(f"MOVE walk{i} threw {type(e).__name__}: {e}")
+
+
+def move_digs(tk, adm, course_box):
+    """Only the dig trials from the real-terrain cave starts (the same pairs as the real part)."""
+    avoid = [course_box, [2150, 3000, 250, 420]]
+    pairs = admin("lab_move_pairs", n=A.move_pairs, seed=A.move_seed, avoid=avoid)
+    caves = [p for p in pairs if p["kind"] in ("cavern", "underground")]
+    for i, p in enumerate(caves[:4]):
+        s0 = p["start"]
+        try: mv_trial(tk, adm, f"real-dig{i}", "dig_to", "body_dig_to", {}, KD, 90, s0, [s0[0] + 14, s0[1] + 10], {"expect": "either", "kind": "dig_to"})
+        except Exception as e: log(f"MOVE dig {i} threw {type(e).__name__}: {e}")
+
+
+def e2e_move():
+    global MV_OUT
+    MV_OUT = os.path.join(A.out, "move_results.jsonl")
+    open(MV_OUT, "w").close()
+    admin("lab_set_pause_on", setting="none")   # an hp_low freeze-frame would stop the world mid-trial (nobody answers it here)
+    c = admin("lab_move_course")
+    with open(os.path.join(A.out, "move_course.json"), "w") as f: json.dump(c, f, indent=1)
+    st0 = c["stations"][-1]
+    adm = admin("lab_move_setup", id="m1", x=st0["start"][0], y=st0["start"][1])
+    adm["id"] = "m1"; tk = adm["token"]; time.sleep(1.0)
+    parts = A.move_part.split(",")
+    if "course" in parts:
+        try: move_course(tk, adm, c)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move course threw {type(e).__name__}: {e}")
+    if "digs" in parts:
+        try: move_digs(tk, adm, c["box"])
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move digs threw {type(e).__name__}: {e}")
+    if "walk" in parts:
+        try: move_walk(tk, adm, c["box"])
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move walk threw {type(e).__name__}: {e}")
+    if "real" in parts:
+        try: move_real(tk, adm, c["box"])
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
+    if A.move_hold > 0: note(f"move: holding the server {A.move_hold} s for probes"); time.sleep(A.move_hold)
+    rows = [json.loads(l) for l in open(MV_OUT)]
+    note(f"move done: {len(rows)} trials, reached {sum(r['reached'] for r in rows)}, deaths {sum((r.get('deaths') or 0) for r in rows)}, falls {sum((r.get('falls') or 0) for r in rows)}")
+
+
 def main():
     for _ in range(60):
         try:
@@ -3266,6 +3523,8 @@ def main():
             import traceback; traceback.print_exc()
             check("player checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_move:
+        e2e_move(); log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_mine:
         adm = admin("lab_real_setup"); time.sleep(1.0)
         try: e2e_mine(adm["token"], adm)

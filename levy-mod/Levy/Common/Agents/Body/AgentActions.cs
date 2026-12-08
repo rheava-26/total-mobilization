@@ -102,8 +102,8 @@ namespace Levy.Common.Agents.Body
 		public static bool At(SoldierNPC n, Point stand, int ax, int ay, bool anyInTile = false)
 		{
 			Vector2 g = TileNav.BottomCentre(stand.X, stand.Y);
-			if (anyInTile && n.NPC.velocity.Y == 0f && TileNav.FeetTile(n.NPC.Bottom) == stand) return true;
-			return Math.Abs(g.X - n.NPC.Bottom.X) <= ax * 16 + 4 && Math.Abs(g.Y - n.NPC.Bottom.Y) <= ay * 16 + 2 && n.NPC.velocity.Y == 0f;
+			if (anyInTile && n.AgentGrounded && TileNav.FeetTile(n.NPC.Bottom) == stand) return true;
+			return Math.Abs(g.X - n.NPC.Bottom.X) <= ax * 16 + 4 && Math.Abs(g.Y - n.NPC.Bottom.Y) <= ay * 16 + 2 && n.AgentGrounded;
 		}
 
 		public AgentActionResult Step(AgentBody b)
@@ -118,7 +118,46 @@ namespace Levy.Common.Agents.Body
 			if (d < _best - 16f) { _best = d; _bestTick = Ticks; }
 			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
 			if (Ticks - _bestTick > NoProgressTicks || (_routeFailTicks > 180 && Ticks - _bestTick > 180))
-				return AgentActionResult.Fail(AgentWorld.WhyNoPath(n.Bottom, Stand, s.AgentAbilities?.JumpTiles ?? 3, s.AgentAbilities?.HasWings ?? false));
+				return AgentActionResult.Fail(FailText(s));
+			return null;
+		}
+
+		/// <summary>
+		/// Why the walk stopped, from what the planner and the body really did: no route at all (then the ground's likely reason), a route that only gets part of the way (where it ends), or a route the body could not
+		/// follow at one spot (what stopped it there). A route that exists is never reported as "no path".
+		/// </summary>
+		private string FailText(SoldierNPC s)
+		{
+			var n = s.NPC; Point me = TileNav.FeetTile(n.Bottom); var rt = s.AgentRoute;
+			int jump = s.AgentAbilities?.JumpTiles ?? 3; bool wings = s.AgentAbilities?.HasWings ?? false;
+			string why = AgentWorld.WhyNoPath(n.Bottom, Stand, jump, wings);
+			if (rt != null && rt.State == global::Levy.Common.Movement.Route.S.Ready && !s.RouteEndedShort)
+			{
+				string blk = StuckWords(s.StillReason());
+				return $"stuck at ({me.X},{me.Y}) on the way to ({Stand.X},{Stand.Y}): a way exists, but the body could not get past this spot{(blk != null ? " (" + blk + ")" : "")}. Try again from a step or two back, go in stages, or dig through (body_dig_to)";
+			}
+			if (rt != null && rt.Usable && rt.Pts.Count > 0)
+			{
+				Point end = TileNav.FeetTile(rt.Pts[rt.Pts.Count - 1]);
+				int left = (int)Math.Round(Math.Sqrt((end.X - Stand.X) * (end.X - Stand.X) + (end.Y - Stand.Y) * (end.Y - Stand.Y)));
+				return $"no way on foot reaches ({Stand.X},{Stand.Y}); the nearest the body can walk to is ({end.X},{end.Y}), {left} tiles from it. {why}";
+			}
+			return why;
+		}
+
+		/// <summary>The movement's own reason for standing still, in plain words (null when it was not blocked).</summary>
+		internal static string StuckWords(string still)
+		{
+			if (string.IsNullOrEmpty(still)) return null;
+			if (still.Contains("goal-above")) return "the next step is higher than its jump";
+			if (still.Contains(":door")) return "a door it could not open";
+			if (still.Contains(":lava")) return "lava ahead";
+			if (still.Contains(":water")) return "deep water ahead";
+			if (still.Contains(":overhang")) return "a low overhang ahead";
+			if (still.Contains(":wall")) return "a wall ahead taller than its jump";
+			if (still.Contains(":void-gap")) return "a gap ahead with no floor in reach";
+			if (still.Contains(":deep-drop")) return "a drop ahead deeper than it may fall";
+			if (still.Contains(":agent-drop")) return "a drop ahead too deep to walk off";
 			return null;
 		}
 	}

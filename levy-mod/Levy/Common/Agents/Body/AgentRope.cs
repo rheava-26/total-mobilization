@@ -64,7 +64,7 @@ namespace Levy.Common.Agents.Body
 
 		private bool Hold(SoldierNPC s)
 		{
-			var n = s.NPC; n.noGravity = true;
+			var n = s.NPC; n.noGravity = true; s.AgentFallReset(); // on the rope no fall is under way
 			if (_exit) { n.velocity = new Vector2(_exitDir * 2f, 0f); return true; }
 			// the body hangs on the rope's centre, moved off the middle of the tile when a wall beside it would overlap the body (a shaft two tiles wide)
 			float cx = _x * 16 + 8; int r0 = (int)(n.position.Y / 16f), r1 = (int)((n.Bottom.Y - 1f) / 16f); bool wl = false, wr = false;

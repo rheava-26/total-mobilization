@@ -247,7 +247,7 @@ namespace Levy.Common.Agents.Body
 			if (_dy > 0 && _dx != 0 && n.Bottom.Y > 0 && b.Npc.MoveBlocked && b.Npc.BlockWhy == 9 && _stillTicks > 5) return Stop(b, WhyStillText(b), false);
 			if (_dx == 0) { b.Goal = null; b.Still = true; }
 			else if (blockedAdjacent) { b.Goal = null; b.Still = true; }
-			else { b.Goal = new Vector2(n.Bottom.X + _dx * 16f * 30f, n.Bottom.Y); b.Still = false; }
+			else { b.Goal = new Vector2(n.Bottom.X + _dx * 16f * 30f, n.Bottom.Y); b.Still = false; b.Steer = true; }
 
 			if (hasTarget)
 			{

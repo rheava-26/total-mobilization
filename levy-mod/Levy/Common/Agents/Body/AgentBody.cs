@@ -82,6 +82,8 @@ namespace Levy.Common.Agents.Body
 		internal bool KeyDropAny => KeyDropMode >= 2;
 		/// <summary>The running action holds the jump key (a hold with jump): every jump from the ground is the full held jump (see SoldierNPC.AgentJumpHeld).</summary>
 		internal bool JumpHeld;
+		/// <summary>The goal is a held direction (hold, a jump to a side, dig_hold), not a destination: the body walks that way at once, with no route.</summary>
+		internal bool Steer;
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
 		/// <summary>Set by the body_* tool call right before it starts an action: when the action runs on past the call, its end is announced to the agent as an action_done or action_failed event.</summary>
@@ -112,7 +114,7 @@ namespace Levy.Common.Agents.Body
 		private void End(AgentAction a, AgentActionResult res, bool quiet = false)
 		{
 			bool announce = _curTool && !quiet && ReferenceEquals(a, _cur); string toolName = _curToolName; _curTool = false;
-			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDropMode = 0; JumpHeld = false;
+			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDropMode = 0; JumpHeld = false; Steer = false;
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }

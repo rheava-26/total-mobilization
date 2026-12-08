@@ -86,7 +86,7 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
-			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : ""));
+			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear();
 			Point next;
@@ -99,24 +99,37 @@ namespace Levy.Common.Agents.Body
 			else
 			{
 				int dir = _goal.X > f.X ? 1 : _goal.X < f.X ? -1 : 1;
+				// a goal nearly straight overhead: the stairs keep going one way (flipping each step walked back along the same row and never climbed); a switchback only once they are 4 off
+				if (_goal.Y < f.Y - 1 && Math.Abs(_goal.X - f.X) <= 3 && _upDir != 0) dir = _upDir; else _upDir = dir;
 				int cx = dir > 0 ? rx + 1 : lx - 1;
 				bool up = _goal.Y < f.Y - 1 || (_goal.Y < f.Y && Math.Abs(_goal.X - f.X) <= 2);
 				bool down = _goal.Y > f.Y + 1;
+				int cx2 = cx + dir; // the column after the step: the body is wider than a tile, and a step it cannot finish (the look-ahead meets the rock beyond it) stalls the walk (lab: a 2-tall tunnel took 6 s a step)
 				if (up)
 				{
 					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y - 3)) _todo.Enqueue(new Point(x, f.Y - 3)); // head room for the hop
 					for (int y = f.Y - 3; y <= f.Y - 1; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
 					next = new Point(cx, Blocks(cx, f.Y) || TileNav.IsFloor(cx, f.Y) ? f.Y - 1 : f.Y);
+					for (int y = next.Y - 3; y <= next.Y - 1; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
+				}
+				else if (down && !TileNav.IsFloor(cx, f.Y + 2) && !Blocks(cx, f.Y + 1) && !Blocks(cx, f.Y + 2))
+				{
+					// the next column is a shaft or a hole (no floor under the step): a player digs down beside it, two wide, rather than step off into it
+					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1)) _todo.Enqueue(new Point(x, f.Y + 1));
+					if (Blocks(cx, f.Y + 1)) _todo.Enqueue(new Point(cx, f.Y + 1));
+					next = new Point(f.X, f.Y + 1); _beside = true;
 				}
 				else if (down)
 				{
 					for (int y = f.Y - 2; y <= f.Y + 1; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
 					next = new Point(cx, f.Y + 1);
+					for (int y = next.Y - 2; y <= next.Y; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
 				}
 				else
 				{
 					for (int y = f.Y - 2; y <= f.Y; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
 					next = new Point(cx, f.Y);
+					for (int y = f.Y - 2; y <= f.Y; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
 				}
 			}
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
@@ -126,13 +139,31 @@ namespace Levy.Common.Agents.Body
 			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, next.X, next.Y) is string bv) return Fail($"dig stopped at your bounds: the next step ({next.X},{next.Y}) is outside them ({bv}); {_mined} blocks mined so far. Widen the bounds (set_bounds, or the bounds argument) or choose a goal inside them");
 			if (bnd?.MaxDrop != null && _goal.Y > f.Y + 1 && next.Y - f.Y > 0 && !Blocks(next.X, next.Y) && !TileNav.IsFloor(next.X, next.Y + 1))
 			{ int rows = 0; while (rows < 60 && TileNav.InBounds(next.X, next.Y + rows) && !TileNav.IsFloor(next.X, next.Y + 1 + rows)) rows++; if (rows > bnd.MaxDrop) return Fail($"dig stopped: an open drop of {rows} tiles opens under ({next.X},{next.Y}), more than your max_drop {bnd.MaxDrop}"); }
-			if (AgentWorld.Wet(next.X, next.Y) && !AgentWorld.Wet(f.X, f.Y)) return Fail($"dig stopped on dry ground at ({f.X},{f.Y}): the next step ({next.X},{next.Y}) is under water (a water column; the body would be trapped in it). Dig around it, bridge it, or pick another way");
+			if (_waterNote == null && (AgentWorld.Wet(next.X, next.Y) || WaterBy(f, next))) _waterNote = _goal.Y > f.Y + 1 ? "the shaft fills with water from where you stand; a side trench drains it" : "the dig goes through water; you swim where it is deep";
+			if (_goal.Y > f.Y + 1 && next.Y > f.Y && _todo.Count > 0 && OpenDrop(next.X, next.Y, b) is string drop) return Fail(drop + $" ({_steps} steps, {_mined} blocks mined so far)");
 			_walk = null; _mine = null;
 			// the step's stand: the next tile if it will be standable, else the nearest standable at it
 			_next = next;
 			return null;
 		}
-		private Point _next;
+		private Point _next; private bool _beside; private string _waterNote;
+		/// <summary>Water at the feet, beside them, or in the tiles the step opens: the dig will be wet.</summary>
+		private static bool WaterBy(Point f, Point next)
+		{
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) { int x = f.X + dx, y = f.Y + dy; if (TileNav.InBounds(x, y) && Main.tile[x, y].LiquidAmount > 0 && Main.tile[x, y].LiquidType == LiquidID.Water) return true; }
+			return TileNav.InBounds(next.X, next.Y) && Main.tile[next.X, next.Y].LiquidAmount > 0 && Main.tile[next.X, next.Y].LiquidType == LiquidID.Water;
+		}
+		/// <summary>Mining the step down opens a fall under the body deeper than a fall it survives unhurt (no water to land in): the plain reason, or null.</summary>
+		private static string OpenDrop(int x, int y, AgentBody b)
+		{
+			var ab = b.Npc.AgentAbilities; if (ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.FallDamageEnabled) return null;
+			int rows = 0;
+			for (int k = 1; k <= 80 && TileNav.InBounds(x, y + k); k++) { if (TileNav.IsFloor(x, y + k) || Main.tile[x, y + k].LiquidAmount > 0) break; rows++; }
+			int safe = 25 + (ab?.ExtraFall ?? 0);
+			if (rows + 1 <= safe) return null;
+			int dmg = (rows + 1 - safe) * 10;
+			return $"dig stopped: the next row down opens a drop of {rows + 1} tiles under you at ({x},{y + rows}); a fall that far costs about {dmg} life (you have {b.Npc.NPC.life}). Hang rope as you dig (body_dig_hold down puts rope behind you), place a platform below, or dig beside it";
+		}
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
@@ -161,15 +192,22 @@ namespace Levy.Common.Agents.Body
 			if (_walk == null)
 			{
 				Point st = _next;
-				if (!TileNav.IsStandable(st.X, st.Y)) { if (!AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet) || stWet && !AgentWorld.Wet(b.FeetTile.X, b.FeetTile.Y)) { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no dry tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "; the only ground there is under water")); } }
-				_walk = new Walker(st, 0, 1);
+				if (!TileNav.IsStandable(st.X, st.Y)) { if (!AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet)) { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "")); } }
+				_walk = new Walker(st, 0, 0) { AnyInTile = true }; // arrived when the feet are in the step's tile: 'a tile early' had the dig plan the same row twice before the body dropped
 			}
+			b.Steer = true; // a dig step is a tile or two through the passage the dig cut: walked straight, not routed (a route to it wandered 300 tiles in a real cave)
 			var w = _walk.Step(b);
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
 			_walk = null; b.Goal = null;
+			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out
+			var fe = b.FeetTile;
+			if (w == null && fe == _lastFeet && _mined == _lastMined) { if (++_samePlans >= 3) return Fail($"dig stuck at ({fe.X},{fe.Y}): the body cannot get onto the next step ({_next.X},{_next.Y}) ({_steps} steps, {_mined} blocks mined). Dig another way (body_dig_hold), or build up a step"); }
+			else _samePlans = 0;
+			_lastFeet = fe; _lastMined = _mined;
 			return Plan(b);
 		}
+		private int _upDir, _samePlans, _lastMined = -1; private Point _lastFeet = new Point(-1, -1);
 	}
 
 	// =============================================================================================== BridgeTo
@@ -190,7 +228,7 @@ namespace Levy.Common.Agents.Body
 			}
 			else if (b.Inv.Find(_type) < 0) return Fail("no " + AgentWorld.ItemName(_type) + " in the bag");
 			Point f = b.FeetTile;
-			if (b.Npc.NPC.velocity.Y != 0f) return Fail("the body is in the air; a bridge starts from where it stands");
+			if (!b.Npc.AgentGrounded) return Fail("the body is in the air; a bridge starts from where it stands");
 			_row = f.Y + 1; _dir = _goal.X >= f.X ? 1 : -1;
 			if (_goal.X == f.X) return Fail("the goal is straight above or below; a bridge runs sideways (use DigTo, ClimbRope or platforms by Place)");
 			return null;
@@ -346,7 +384,7 @@ namespace Levy.Common.Agents.Body
 					if (r == null) { _child = pa; _childWhat = $"placing a platform under the feet at ({_pillarCol},{_pillarRow})"; return null; }
 					if (r.Ok) { _laid++; _pillarPlaced = true; } else { _pillarPlaced = true; _lastWalkWhy = r.Reason; _cycleFails++; }
 				}
-				if (n.velocity.Y == 0f && _pillarTicks > 4)
+				if (b.Npc.AgentGrounded && _pillarTicks > 4)
 				{
 					int fy = TileNav.FeetTile(n.Bottom).Y; bool ok = fy <= _pillarFrom - 1; _pillarRow = -1;
 					if (ok) { _pillars++; _cycleFails = 0; } else { _cycleFails++; if (_lastWalkWhy == "") _lastWalkWhy = "the pillar jump did not land on the new platform"; }
@@ -354,7 +392,7 @@ namespace Levy.Common.Agents.Body
 				else if (_pillarTicks > 240) return Fail($"build_up: the pillar jump never landed ({Where(b)})");
 				return null;
 			}
-			if (n.velocity.Y != 0f) { if (++_airTicks > 240) return Fail($"build_up: the body stays in the air ({Where(b)})"); return null; } // let a jump or a fall finish
+			if (!b.Npc.AgentGrounded) { if (++_airTicks > 240) return Fail($"build_up: the body stays in the air ({Where(b)})"); return null; } // let a jump or a fall finish
 			_airTicks = 0;
 			Point fe = TileNav.FeetTile(n.Bottom);
 			if (_jumping)
@@ -490,7 +528,14 @@ namespace Levy.Common.Agents.Body
 		public override int MaxTicks => 60 * 60;
 		public const float Speed = 3f;
 
-		private static bool Rope(int x, int y) => TileNav.InBounds(x, y) && Main.tile[x, y].HasTile && Main.tileRope[Main.tile[x, y].TileType];
+		private static bool Rope(int x, int y) => TileNav.InBounds(x, y) && Main.tile[x, y].HasTile && Main.tileRope[Main.tile[x, y].TileType] && Main.tile[x, y].TileType != TileID.MinecartTrack;
+		/// <summary>A rope or chain touches the body (its rectangle and a tile to each side), as climb_rope grabs one.</summary>
+		internal static bool Touches(NPC n)
+		{
+			int lx = (int)(n.position.X / 16f) - 1, rx = (int)((n.position.X + n.width - 1) / 16f) + 1, top = (int)(n.position.Y / 16f), bot = (int)((n.Bottom.Y - 1f) / 16f) + 1;
+			for (int x = lx; x <= rx; x++) for (int y = top; y <= bot; y++) if (Rope(x, y)) return true;
+			return false;
+		}
 
 		public override AgentActionResult Start(AgentBody b)
 		{
@@ -502,19 +547,50 @@ namespace Levy.Common.Agents.Body
 			int lx = (int)(n.position.X / 16f) - 1, rx = (int)((n.position.X + n.width - 1) / 16f) + 1, top = (int)(n.position.Y / 16f), bot = (int)((n.Bottom.Y - 1f) / 16f) + 1; int bestD = int.MaxValue;
 			for (int x = lx; x <= rx; x++) for (int y = top; y <= bot; y++) if (Rope(x, y) && Math.Abs(x - cx) < bestD) { bestD = Math.Abs(x - cx); _x = x; }
 			if (_x < 0) return Fail("no rope or chain touches the body (within a tile of its sides, head to feet); walk to a rope (go_to a tile beside it) and call again");
-			_targetY = (int)(n.Bottom.Y / 16f) + _tiles;
+			_targetY = (int)((n.Bottom.Y - 1f) / 16f) + _tiles;
 			b.Kinematic = Step;
 			return null;
 		}
 
+		private bool _exit, _held; private int _exitDir, _exitX, _extra, _hopAt, _hopRow; private string _end;
 		private bool Step(SoldierNPC s)
 		{
-			if (!_on) { _on = true; s.NPC.noGravity = true; }
 			var n = s.NPC;
+			if (!_on) { _on = true; n.noGravity = true; }
+			n.noGravity = true; s.AgentFallReset(); // a body on a rope has no fall under way (a player's fall counts from where it lets go)
+			if (_exit) { n.velocity = new Vector2(_exitDir * 2f, 0f); return true; }
 			int dir = Math.Sign(_tiles);
-			n.velocity = new Vector2(0f, dir * Speed);
-			n.position.X = _x * 16 + 8 - n.width / 2f;
+			n.velocity = new Vector2(0f, _held ? 0f : dir * Speed);
+			n.position.X = Centre(n);
 			return true;
+		}
+
+		/// <summary>The rope's centre, moved off the middle of the tile when a wall beside it would overlap the body (a shaft two tiles wide), as the rope-up hold does.</summary>
+		private float Centre(NPC n)
+		{
+			float cx = _x * 16 + 8; int r0 = (int)(n.position.Y / 16f), r1 = (int)((n.Bottom.Y - 1f) / 16f); bool wl = false, wr = false;
+			for (int y = r0; y <= r1; y++) { if (TileNav.IsSolid(_x - 1, y)) wl = true; if (TileNav.IsSolid(_x + 1, y)) wr = true; }
+			if (n.width / 2f > 8f) { if (wl && !wr) cx = _x * 16 + n.width / 2f + 0.5f; else if (wr && !wl) cx = (_x + 1) * 16 - n.width / 2f - 0.5f; }
+			return cx - n.width / 2f;
+		}
+
+		/// <summary>Ground to step onto beside the rope at the feet row (or a row or two below it), within three columns, with the body rows clear on the way: the column, or int.MinValue.</summary>
+		private int ExitColumn(int fy, out int dir, out int row)
+		{
+			dir = 0; row = fy;
+			for (int k = 1; k <= 3; k++)
+				foreach (int sd in new[] { -1, 1 })
+				{
+					int x = _x + sd * k;
+					for (int dy = -1; dy <= 2; dy++)
+					{
+						if (!TileNav.IsStandable(x, fy + dy)) continue;
+						int r0 = Math.Min(fy, fy + dy) - 2, r1 = Math.Min(fy, fy + dy); bool clear = true;   // the body's rows at the height it steps over at
+						for (int m = 1; m <= k && clear; m++) for (int r = r0; r <= r1; r++) if (TileNav.IsSolid(_x + sd * m, r)) clear = false;
+						if (clear) { dir = sd; row = fy + dy; return x; }
+					}
+				}
+			return int.MinValue;
 		}
 
 		public override AgentActionResult Tick(AgentBody b)
@@ -522,15 +598,44 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			int feet = (int)((n.Bottom.Y - 1) / 16f);
 			int dir = Math.Sign(_tiles);
+			if (_hopAt > 0)
+			{
+				// a hop off the rope's top onto ground a row up: done when the body stands again
+				if (Age - _hopAt > 4 && b.Npc.AgentGrounded && n.velocity.Y >= 0f) return feet <= _hopRow ? Ok(_end + $", hopped off onto the ground at ({(int)(n.Center.X / 16f)},{feet})") : Fail(_end + $"; the hop off the rope toward ({_exitX},{_hopRow}) fell short, now at ({(int)(n.Center.X / 16f)},{feet})");
+				if (Age - _hopAt < 30) n.velocity.X = _exitDir * 2.5f;
+				Progress = "hopping off the rope";
+				return null;
+			}
+			if (_exit)
+			{
+				// stepping off sideways at the top: let go once the body is over the ground it steps onto
+				int cxT = (int)(n.Center.X / 16f);
+				if ((_exitDir > 0 ? n.position.X >= _exitX * 16 - 2 : n.position.X + n.width <= (_exitX + 1) * 16 + 2) || Math.Abs(cxT - _x) > 4) { b.Kinematic = null; n.noGravity = false; n.velocity.X = 0f; return Ok(_end + $", stepped off onto the ground at ({_exitX},{feet})"); }
+				if (Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; return Fail(_end + ", could not step off the rope"); }
+				Progress = "stepping off the rope";
+				return null;
+			}
 			Progress = $"on the rope at y={feet}, going to {_targetY}";
-			if ((dir < 0 && feet <= _targetY) || (dir > 0 && feet >= _targetY)) return Ok($"climbed to ({_x},{feet})");
-			int lead = dir < 0 ? (int)(n.position.Y / 16f) - 0 : (int)(n.Bottom.Y / 16f);
-			if (!Rope(_x, lead) && !Rope(_x, lead + (dir < 0 ? 1 : -1))) return Ok($"reached the {(dir < 0 ? "top" : "bottom")} of the rope at ({_x},{feet})");
-			if (TileNav.IsSolid(_x, dir < 0 ? (int)((n.position.Y - 2) / 16f) : (int)((n.Bottom.Y + 2) / 16f))) return Ok($"a block stops the climb at ({_x},{feet})");
-			return null;
+			string end = null;
+			if ((dir < 0 && feet <= _targetY) || (dir > 0 && feet >= _targetY)) end = $"climbed to ({_x},{feet})";
+			else
+			{
+				int lead = dir < 0 ? (int)(n.position.Y / 16f) - 0 : (int)(n.Bottom.Y / 16f);
+				if (!Rope(_x, lead) && !Rope(_x, lead + (dir < 0 ? 1 : -1))) end = $"reached the {(dir < 0 ? "top" : "bottom")} of the rope at ({_x},{feet})";
+				else if (TileNav.IsSolid(_x, dir < 0 ? (int)((n.position.Y - 2) / 16f) : (int)((n.Bottom.Y + 2) / 16f))) end = $"a block stops the climb at ({_x},{feet})";
+			}
+			if (end == null) return null;
+			_held = true;
+			// going down: the body stands at the bottom (or lets go a short way over the floor). Going up: a player steps off onto the ground beside the rope; with none, the body cannot stay on the rope once the climb ends
+			if (dir > 0 || TileNav.IsFloor(_x, feet + 1) || TileNav.IsStandable((int)(n.Center.X / 16f), feet)) return Ok(end);
+			int ex = ExitColumn(feet, out int ed, out int erow);
+			if (ex != int.MinValue && erow < feet && (Rope(_x, erow - 1) || Rope(_x, erow - 2)) && _extra++ < 3) { _targetY = erow; _held = false; return null; } // the ground beside is a row up: climb that row first
+			if (ex != int.MinValue && erow < feet) { b.Kinematic = null; n.noGravity = false; n.velocity = new Vector2(ed * 2.5f, -6.5f); _hopAt = Math.Max(1, Age); _hopRow = erow; _exitDir = ed; _exitX = ex; _end = end; return null; } // ground a row up and no rope above: a hop off the rope onto it, as a player jumps off a rope's top
+			if (ex != int.MinValue) { _exit = true; _exitDir = ed; _exitX = ex; _end = end; return null; }
+			return Fail(end + $"; no ground within 3 tiles of the rope to step onto at that height, so the body let go and drops (climb to a height with ground beside the rope, or place a block or platform beside it first)");
 		}
 
-		public override void Cleanup(AgentBody b) { var n = b.Npc; if (n != null) { n.NPC.noGravity = false; n.NPC.velocity.Y = 0f; } }
+		public override void Cleanup(AgentBody b) { var n = b.Npc; if (n != null) { n.NPC.noGravity = false; if (n.NPC.velocity.Y < 0f) n.NPC.velocity.Y = 0f; n.AgentFallReset(); } }
 	}
 }
 

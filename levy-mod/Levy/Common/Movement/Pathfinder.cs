@@ -71,6 +71,11 @@ namespace Levy.Common.Movement
 		/// <summary>Lab: LEVY_T8PAD=0 keeps the old margins, LEVY_T8FALL=0 the old 20-row falls (to bisect the round 8 changes).</summary>
 		public static readonly bool PadOn = Environment.GetEnvironmentVariable("LEVY_T8PAD") != "0", LongFallOn = Environment.GetEnvironmentVariable("LEVY_T8FALL") != "0";
 		public static readonly bool ArcSearchOn = Environment.GetEnvironmentVariable("LEVY_ARCSEARCH") != "0", NudgeOn = Environment.GetEnvironmentVariable("LEVY_NUDGE") != "0", BestRowOn = Environment.GetEnvironmentVariable("LEVY_BESTROW") != "0";
+		/// <summary>Lab switch: LEVY_AGENTNAV=0 plans agent bodies as ordinary levies (no <see cref="MovementAbilities.AgentNav"/> profile), for before / after runs in one build. Ordinary levies never take the agent profile.</summary>
+		public static readonly bool AgentNavOn = Environment.GetEnvironmentVariable("LEVY_AGENTNAV") != "0";
+		/// <summary>Agent profile only: a step reached by climbing a rope or a vine (up, down, onto it from a ledge or a fall, and off it onto ground beside it). Route kind 5.</summary>
+		public const byte KindRope = 9;
+		private bool _agent, _aRopes; private int _aSafe;
 
 		public State Status { get; private set; }
 		public int Expanded { get; private set; }
@@ -96,8 +101,9 @@ namespace Levy.Common.Movement
 			Point s = TileNav.FeetTile(fromWorld);
 			Point t = TileNav.FeetTile(toWorld);
 			if (!TileNav.InBounds(s.X, s.Y) || !TileNav.InBounds(t.X, t.Y)) return false;
-			if (!TileNav.IsStandable(s.X, s.Y) && !TileNav.NearestStandable(s.X, s.Y, GoalSnapTiles, out s)) return false;
-			if (!TileNav.IsStandable(t.X, t.Y) && !TileNav.NearestStandable(t.X, t.Y, GoalSnapTiles, out t)) return false;
+			_agent = abilities.AgentNav && !TravelLegacy.On; _aRopes = _agent && !centred; _aSafe = abilities.AgentSafeFall;
+			if (!(_agent && ANode(s.X, s.Y)) && !TileNav.IsStandable(s.X, s.Y) && !TileNav.NearestStandable(s.X, s.Y, GoalSnapTiles, out s)) return false;   // (an agent in water, on a rope or standing over a crack starts where it is)
+			if (!(_agent && ANode(t.X, t.Y)) && !TileNav.IsStandable(t.X, t.Y) && !TileNav.NearestStandable(t.X, t.Y, GoalSnapTiles, out t)) return false;
 			if (s == t) return false;
 			if (centred) { _w = _maxW; _h = _maxH; _ox = s.X - _w / 2; _oy = s.Y - _h / 2; }
 			else
@@ -215,7 +221,7 @@ namespace Levy.Common.Movement
 					for (int yy = fy0 + 8; yy < y - 4; yy += 8) { path.Add(TileNav.BottomCentre(x, yy)); kinds?.Add(0); }
 				}
 				path.Add(TileNav.BottomCentre(x, y));
-				kinds?.Add(_kind[n] == KindHook ? (byte)1 : _kind[n] == KindChain ? (byte)2 : _kind[n] == KindClimb ? (byte)3 : (byte)0);
+				kinds?.Add(_kind[n] == KindHook ? (byte)1 : _kind[n] == KindChain ? (byte)2 : _kind[n] == KindClimb ? (byte)3 : _kind[n] == KindRope ? (byte)5 : (byte)0);
 			}
 			return path.Count > 0;
 		}
@@ -228,6 +234,7 @@ namespace Levy.Common.Movement
 
 		private void Expand(int x, int y, int cur, float g)
 		{
+			if (_agent) { ExpandAgent(x, y, cur, g); return; }
 			bool standing = TileNav.IsStandable(x, y);
 			if (standing)
 			{
@@ -592,10 +599,144 @@ namespace Levy.Common.Movement
 		/// <summary>Lava in the column beside the feet, or beside or under the floor: a body that lands here and is knocked, or steps wrong, is in it.</summary>
 		private static bool LavaBeside(int x, int y) => TileNav.HasLava(x - 1, y) || TileNav.HasLava(x + 1, y) || TileNav.HasLava(x - 1, y - 1) || TileNav.HasLava(x + 1, y - 1) || TileNav.HasLava(x - 1, y + 1) || TileNav.HasLava(x + 1, y + 1);
 
+		// ================================================================ AGENT PROFILE (MovementAbilities.AgentNav: agent bodies only; ordinary levies never reach this code)
+		// A player-sized body (20 px: wider than one tile, so it needs a second clear column beside the first and stands over a 1-wide crack), that climbs ropes and vines, swims, falls as far as a player's safe fall (any
+		// distance into water), and jumps gaps a running player clears.
+
+		private static bool RopeTile(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Terraria.Tile t = Terraria.Main.tile[x, y]; return t.HasTile && Terraria.Main.tileRope[t.TileType] && t.TileType != Terraria.ID.TileID.MinecartTrack; }
+		/// <summary>The body fits with its feet in (x, y): the column is clear and so is one beside it (the body is 20 px; centred on a tile it reaches 2 px into each neighbour, and leans to the clear side).</summary>
+		private static bool AFit(int x, int y) => TileNav.IsBodyClear(x, y) && (TileNav.IsBodyClear(x - 1, y) || TileNav.IsBodyClear(x + 1, y));
+		/// <summary>The body stands with its feet in (x, y): it fits, and a floor holds it (under the column, or under both neighbours of a 1-wide crack), not lava.</summary>
+		private static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1)));
+		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
+		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
+		/// <summary>The body hangs on a rope or vine: it fits and the rope is at its chest or head.</summary>
+		private bool ARope(int x, int y) => _aRopes && AFit(x, y) && (RopeTile(x, y - 1) || RopeTile(x, y - 2));
+		private bool ANode(int x, int y) => TileNav.InBounds(x, y) && (AStand(x, y) || ASwim(x, y) || ARope(x, y));
+
+		private void ExpandAgent(int x, int y, int cur, float g)
+		{
+			bool stand = AStand(x, y), swim = ASwim(x, y), rope = ARope(x, y);
+			if (stand)
+			{
+				for (int side = -1; side <= 1; side += 2)
+				{
+					int nx = x + side;
+					bool nStand = AStand(nx, y);
+					if (nStand) Relax(nx, y, cur, g + 1f, KindWalk);
+					if (!TileNav.IsSolid(x, y - 3) && AStand(nx, y - 1)) Relax(nx, y - 1, cur, g + 1.2f, KindStep);
+					if (!nStand && ASwim(nx, y)) Relax(nx, y, cur, g + 2f, KindWalk);                                  // wade or swim in
+					if (!nStand && ARope(nx, y)) Relax(nx, y, cur, g + 1.5f, KindRope);                                // onto a rope that hangs beside the ledge
+					else if (!nStand && AFit(nx, y) && !TileNav.IsFloor(nx, y + 1))
+						for (int dy = 0; dy <= 3; dy++) if (ARope(x + side * 2, y + dy) && TileNav.IsBodyClear(nx, y + dy)) { Relax(x + side * 2, y + dy, cur, g + 2f + dy, KindRope); break; }   // a rope two columns out over the drop: a player steps off and grabs it
+					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y)) AFall(nx, y, cur, g + 1f);   // walk off the ledge
+					if (!TileNav.IsFloor(nx, y + 1) && _gapTiles >= 2) ARelaxGap(x, y, side, cur, g);
+				}
+				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot
+				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, KindRope);                                            // up the rope that hangs here
+				int clear = 0;
+				for (int h = 1; h <= _jumpTiles; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; clear = h; }
+				for (int h = 2; h <= clear; h++)
+				{
+					int ty = y - h;
+					for (int dx = 0; dx <= PathJumpReachX; dx++)
+						for (int side = -1; side <= 1; side += 2)
+						{
+							int tx = x + dx * side;
+							bool ok = true;
+							for (int i = 1; i < dx && ok; i++) if (!TileNav.IsBodyClear(x + i * side, ty)) ok = false;
+							if (ok && AStand(tx, ty)) Relax(tx, ty, cur, g + h + dx + JumpEdgeCost, KindJump);
+							if (dx == 0) break;
+						}
+				}
+			}
+			if (swim)
+			{
+				for (int dy = -1; dy <= 1; dy++)
+					for (int dx = -1; dx <= 1; dx++)
+					{
+						if (dx == 0 && dy == 0) continue;
+						int nx = x + dx, ny = y + dy;
+						if (ASwim(nx, ny) || (AStand(nx, ny) && (dy >= 0 || TileNav.IsDeepWater(x, y - 1)))) Relax(nx, ny, cur, g + ((dx != 0 && dy != 0) ? 2.8f : 2f), KindWalk);
+					}
+				if (!TileNav.IsDeepWater(x, y - 2))   // at the surface: a jump out onto a bank or a ledge
+					for (int h = 1; h <= _jumpTiles; h++)
+					{
+						if (!TileNav.IsBodyClear(x, y - h)) break;
+						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++) if (dx != 0 && AStand(x + dx, y - h)) Relax(x + dx, y - h, cur, g + h + Math.Abs(dx) + 2f, KindJump);
+					}
+			}
+			if (rope)
+			{
+				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.2f, KindRope);
+				if (ARope(x, y + 1)) Relax(x, y + 1, cur, g + 1f, KindRope);
+				else if (AStand(x, y + 1)) Relax(x, y + 1, cur, g + 1f, KindRope);
+				for (int side = -1; side <= 1; side += 2)
+					for (int k = 1; k <= 2; k++)
+					{
+						bool found = false;
+						for (int dy = -1; dy <= 2 && !found; dy++)
+						{
+							int row = Math.Min(y, y + dy); bool clr = true;   // the body's rows as it passes over: a step a row up is made at that row's height (a hop off the rope's top onto the ledge)
+							for (int m = 1; m <= k && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (clr && AStand(x + side * k, y + dy)) { Relax(x + side * k, y + dy, cur, g + 1f + k + (dy < 0 ? 1f : 0f), KindRope); found = true; }
+						}
+						if (found) break;
+					}
+			}
+			if (!stand && !swim && !rope) AFall(x, y, cur, g);   // a start in the air: where it lands
+			if (stand && _arcs) ExpandArcs(x, y, cur, g);
+			if (stand && _hook) ExpandHooks(x, y, cur, g);
+			if (stand && _climb) ExpandClimb(x, y, cur, g);
+			if (_gridFly)
+				for (int dy = -1; dy <= 1; dy++)
+					for (int dx = -1; dx <= 1; dx++)
+					{
+						if (dx == 0 && dy == 0) continue;
+						int nx = x + dx, ny = y + dy;
+						if (!AFit(nx, ny)) continue;
+						Relax(nx, ny, cur, g + ((dx != 0 && dy != 0) ? 1.414f : 1f) * (Travel6On ? FlightCostMult : 1.3f), KindFly);
+					}
+		}
+
+		/// <summary>Agent: down the column from (x, y) to where the body lands: water (any depth of fall: water takes no fall damage), a rope it grabs on the way, or a floor no deeper than the player's safe fall.</summary>
+		private void AFall(int x, int y, int cur, float g)
+		{
+			int lim = _wings || _aSafe <= 0 ? LongFallTiles : _aSafe;
+			for (int d = 1; d <= LongFallTiles; d++)
+			{
+				int fy = y + d;
+				if (!InWindow(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
+				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
+				if (ASwim(x, fy)) { Relax(x, fy, cur, c, KindFall); return; }
+				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)
+				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
+				{
+					if (AStand(x, fy) && d <= lim) Relax(x, fy, cur, c, KindFall);
+					return;
+				}
+			}
+		}
+
+		/// <summary>Agent: a running jump over a gap up to the player's gap width, landing level; a wider gap needs more head room for the arc.</summary>
+		private void ARelaxGap(int x, int y, int side, int cur, float g)
+		{
+			for (int w = 1; w <= _gapTiles + 1; w++)
+			{
+				int cx = x + side * w, rows = w <= 3 ? 3 : w <= 5 ? 4 : 5;
+				for (int r = 0; r <= rows; r++) if (TileNav.IsSolid(cx, y - r)) return;
+				if (TileNav.HasLava(cx, y) || TileNav.HasLava(cx, y + 1)) return;
+				if (w < 2 || !TileNav.IsFloor(cx, y + 1)) continue;
+				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost, KindJump);
+				return;
+			}
+		}
+
 		private void Relax(int x, int y, int from, float g, byte kind)
 		{
 			if (!InWindow(x, y)) return;
 			if (kind >= KindFall && kind != KindFly && !_wings && !TravelLegacy.On && LavaBeside(x, y)) return;   // no planned landing (fall, jump, hook, climb) beside lava
+			if (kind == KindRope && HookBanned(x, y)) return;   // (agent profile) a rope step the body failed to make is not planned again
 			int idx = Idx(x, y);
 			int fl = 0;
 			if (kind == KindFly)

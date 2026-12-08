@@ -127,12 +127,16 @@ namespace Levy.Common.Agents.Scripts
 		protected bool PlanLoot(IAgentBody body)
 		{
 			var v = A.View; if (v == null) return false;
+			int reachChecks = 0;
 			foreach (var t in v.Things.OrderBy(t => t.Dist))
 			{
 				if (t.Dist > 40) break;
 				long k = Key(t.X, t.Y); if (Bad.Contains(k) || Looted.Contains(k)) continue;
 				if (!InBounds(t.X, t.Y)) continue;
 				var pt = new Point(t.X, t.Y);
+				// loot the body cannot walk to (behind rock, up a cliff) is passed over: a walk to it stood the script still for its whole no-progress clock (three checks a plan; past that the walk is tried)
+				bool wanted = t.Kind is "pot" or "chest" or "life_crystal" or "mana_crystal" or "life_fruit" || ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name) || DetourReach(t) && ValuableOre(t)));
+				if (wanted && reachChecks < 3 && t.Dist > 4) { reachChecks++; if (!QuickReach(body, pt)) { Bad.Add(k); continue; } }
 				if (t.Kind == "pot" && (LootPots || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
 				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && (LootCrystals || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
 				if (t.Kind == "chest" && (LootChests || DetourReach(t)) && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
@@ -228,6 +232,9 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (bestS > double.MinValue)
 			{
+				// the body's own short search says whether it can get there on foot: a frontier tile behind a wall it cannot climb is passed over for the next best (three tries; then the walk is tried anyway)
+				if (_reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
+				_reachTries = 0;
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
 				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
 				return true;
@@ -255,6 +262,16 @@ namespace Levy.Common.Agents.Scripts
 			_planKey = Key(dig.X, dig.Y);
 			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b is AgentBody ab ? ab.DigToLit(dig) : b.DigTo(dig));
 			return true;
+		}
+
+		private int _reachTries;
+		private readonly List<Vector2> _reachPath = new();
+		/// <summary>The short route search (the body's own abilities, a few thousand nodes) finds a way on foot to the tile. A body that is not a real agent body always passes.</summary>
+		private bool QuickReach(IAgentBody body, Point t)
+		{
+			var s = (body as AgentBody)?.Npc; if (s == null) { _reachTries = 0; return true; }
+			try { return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000); }
+			catch (Exception) { return true; }
 		}
 
 		private static int OpenAround(LightField f, int x, int y)

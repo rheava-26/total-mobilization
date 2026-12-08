@@ -33,7 +33,7 @@ namespace Levy.Content.NPCs
 		internal bool RouteFlying => _rtFlyTick != 0 && Main.GameUpdateCount - _rtFlyTick <= (uint)RouteFlyHoldTicks;
 		internal static long StatArcStarts, StatArcFuelOut;
 
-		internal void RouteReset() { _rtFlyTick = 0; ClimbCancel(); _rtBan.Clear(); _rtHookWant = false; RouteExhausted = false; _rt = null; _rtIdx = 0; _rtVariant = 0; _rtReplans = 0; _rtLegSent = new Vector2(float.MinValue); RouteEndedShort = false; _pathFromRoute = false; }
+		internal void RouteReset() { _rtFlyTick = 0; ClimbCancel(); AgentRopeCancel(); _rtBan.Clear(); _rtHookWant = false; RouteExhausted = false; _rt = null; _rtIdx = 0; _rtVariant = 0; _rtReplans = 0; _rtLegSent = new Vector2(float.MinValue); RouteEndedShort = false; _pathFromRoute = false; }
 
 		/// <summary>Hands the movement code the waypoints of the current leg as its path (no search): the same list a local A* would have produced.</summary>
 		private void FeedPath(List<Vector2> pts, Vector2 goal)
@@ -52,11 +52,13 @@ namespace Levy.Content.NPCs
 			// up a wall face: the climb owns the body; a climb that came to nothing bans its lip and the route is asked for again
 			if (_clmFailed) { _clmFailed = false; RouteHookGiveUp(_clmTile); return false; }
 			if (_clmOn) { _rtProgPos = NPC.Center; _rtProgTick = now; leg = _clmTarget; return true; }
+			// (agent profile) on a rope run: the agent's rope hold owns the body until it steps off (SoldierNPC.Agent.cs)
+			if (_arPts != null) { _rtProgPos = NPC.Center; _rtProgTick = now; leg = _arGoal; return true; }
 			// hanging on a chain of casts up a face: the climb owns the body, the route waits for it to land
 			if (_hkPhase != HookPhase.Idle && _hkPhase != HookPhase.Cooldown && _rt != null && _rtHookWant) { _rtProgPos = NPC.Center; _rtProgTick = now; leg = _rtHookGoal; return true; }
 			Vector2 me = NPC.Bottom;
 			float dxT = Math.Abs(goalBottom.X - me.X) / 16f, dyT = (goalBottom.Y - me.Y) / 16f;
-			if (dxT <= RouteMinTripTiles && Math.Abs(dyT) <= RouteMinTripRise && !(_rt != null && RouteFlying && NPC.velocity.Y != 0f)) { if (_rt != null) RouteReset(); return false; }   // (an arc in the air is flown to its landing)
+			if (!Abilities.AgentNav && dxT <= RouteMinTripTiles && Math.Abs(dyT) <= RouteMinTripRise && !(_rt != null && RouteFlying && NPC.velocity.Y != 0f)) { if (_rt != null) RouteReset(); return false; }   // (an agent body routes every trip: its route has the ropes, water and gaps the short search does not plan)   // (an arc in the air is flown to its landing)
 			// a trip whose box (wide, or tall: a shaft down to the Underworld) does not fit the planner's window is routed in hops: the standable cell nearest the point of the straight line to the goal that does
 			{
 				int ddx = (int)dxT, ddy = (int)Math.Abs(dyT);
@@ -112,6 +114,7 @@ namespace Levy.Content.NPCs
 			}
 			if (best < 0) return false;
 			float offTiles = Vector2.Distance(pts[best], me) / 16f;
+			if (Abilities.AgentNav && offTiles > RouteOffRouteTiles) offTiles = Math.Min(offTiles, AgentRouteOff(pts, lo, hi, me) / 16f);   // (agent) off the route is off the line between its waypoints: a level walk keeps one waypoint at its far end, 30 tiles off, and the body counted as lost before its first step
 			if (offTiles > RouteOffRouteTiles)
 			{
 				// off the route (knocked away, a fight, a fall): plan again from here, at most a few times
@@ -120,6 +123,21 @@ namespace Levy.Content.NPCs
 			}
 			_rtIdx = Math.Max(_rtIdx, best);
 			while (_rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < 36f * 36f) _rtIdx++;
+
+			// (agent profile) the next steps go along a rope or vine (route kind 5): walk to the foot of the run, then the agent's rope hold carries the body along it and steps it off
+			if (hasKinds && kinds[_rtIdx] == 5 && Abilities.AgentNav)
+			{
+				int e = _rtIdx; while (e + 1 < n && kinds[e + 1] == 5) e++;
+				Vector2 foot = _rtIdx > 0 ? pts[_rtIdx - 1] : me;
+				_rtHookWant = false;
+				// the body is at the run when it is near the foot or any rope step of it (the waypoint index skips steps within two tiles, so the foot may already be behind it)
+				int near = -1; float nearD = float.MaxValue;
+				for (int i = Math.Max(0, _rtIdx - 3); i <= e; i++) { float d = Vector2.Distance(pts[i], me); if (d < nearD) { nearD = d; near = i; } }
+				bool atFoot = Vector2.Distance(foot, me) < 30f || nearD < 40f || (NPC.velocity.Y != 0f && Math.Abs(pts[_rtIdx].X - NPC.Center.X) < 12f && Math.Abs(pts[_rtIdx].Y - me.Y) < 48f);
+				if (atFoot) { AgentRopeBegin(pts, near >= _rtIdx && kinds[near] == 5 ? near : _rtIdx, e); leg = pts[e]; return true; }
+				if (_rtLegSent != foot || _path.Count == 0 || !_pathFromRoute) { _rtLeg.Clear(); _rtLeg.Add(foot); FeedPath(_rtLeg, foot); _rtLegSent = foot; }
+				leg = foot; return true;
+			}
 
 			// the next step is a wall climb from the previous waypoint (the foot of the face): walk to the foot, then climb
 			if (hasKinds && kinds[_rtIdx] == 3 && _rtIdx > 0)
@@ -192,7 +210,7 @@ namespace Levy.Content.NPCs
 			if (j >= n) j = n - 1;
 			leg = pts[j];
 			if (j == n - 1 && _rt.State == Route.S.Ready) leg = goalBottom;
-			if (Vector2.DistanceSquared(leg, _rtLegSent) > 16f * 16f || _path.Count == 0)
+			if (Vector2.DistanceSquared(leg, _rtLegSent) > 16f * 16f || _path.Count == 0 || (Abilities.AgentNav && !_pathFromRoute))   // (an agent body's local path, searched while it stood blocked, gives way to the route's leg as soon as the route is in hand)
 			{
 				_rtLeg.Clear();
 				for (int i = _rtIdx; i <= j; i++) _rtLeg.Add(pts[i]);

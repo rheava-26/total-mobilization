@@ -66,7 +66,11 @@ namespace Levy.Content.NPCs
 				HoldPosition = Record.Order == SoldierOrder.Work; // a worker keeps its leash while it walks (it defends itself, it does not chase)
 				if (HoldPosition) Record.HoldPos = NPC.Center;
 				SetState(SoldierState.Follow);
+				if (ctl.Steer && Abilities.AgentNav) { if (_rt != null) RouteReset(); SetGoal(MapOrder.LegGoal(NPC.Center, NPC.Bottom, goal)); return true; } // a held key: the body walks that way, no route (a route to a point 30 tiles off, often in rock, held the body still)
 				if (RouteLeg(now, goal, out Vector2 leg)) { SetGoal(leg); return true; }
+				// (agent profile) no blind walking: while the route is being searched, or when there is none, the body waits where it is instead of heading straight at the goal (a blind walk dropped
+				// through a platform bridge into the pit under it, and walked off ledges the planner would not take); the walk ends with the planner's reason when no route comes
+				if (Abilities.AgentNav && Vector2.Distance(goal, NPC.Bottom) > 40f) { ClearGoal(); return true; }   // (a step of a tile or two, a dig's next step, is walked at once)
 				SetGoal(MapOrder.LegGoal(NPC.Center, NPC.Bottom, goal));
 				return true;
 			}
@@ -103,8 +107,69 @@ namespace Levy.Content.NPCs
 		private bool Agent_Hold()
 		{
 			var ctl = AgentCtl;
-			if (ctl == null) return false;
-			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
+			if (ctl == null) { if (_arPts != null) AgentRopeCancel(); return false; }
+			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this) || AgentRopeTick(); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
+		}
+
+		// ---------------------------------------------------------------- AGENT PROFILE: a rope or vine on a planned route (route kind 5; only an agent body's route has them)
+		// A player climbs a rope by holding up or down on it: the body hangs on the rope's column with no gravity, moves along it at the climb speed, and at the end steps off sideways onto the ground the route
+		// lands on (or stands at the rope's foot). RouteLeg hands the run over at its foot; this carries it. No fall is under way while the body holds the rope.
+		private System.Collections.Generic.List<Point> _arPts; private int _arI, _arStall, _arAge; private Vector2 _arGoal, _arLast;
+		internal static long AgentRopeRuns, AgentRopeDone, AgentRopeAborts;
+		private const float RopeClimbPx = 3f, RopeSidePx = 2f;
+
+		private static bool RopeAt(int x, int y) => TileNav.InBounds(x, y) && Main.tile[x, y].HasTile && Main.tileRope[Main.tile[x, y].TileType] && Main.tile[x, y].TileType != TileID.MinecartTrack;
+		private static bool RopeCell(Point p) => RopeAt(p.X, p.Y - 1) || RopeAt(p.X, p.Y - 2);
+
+		internal void AgentRopeBegin(System.Collections.Generic.List<Vector2> pts, int i0, int e)
+		{
+			_arPts = new System.Collections.Generic.List<Point>();
+			for (int i = i0; i <= e; i++) _arPts.Add(TileNav.FeetTile(pts[i]));
+			_arI = 0; _arStall = 0; _arAge = 0; _arGoal = pts[e]; _arLast = NPC.Center; AgentRopeRuns++;
+		}
+
+		internal void AgentRopeCancel()
+		{
+			if (_arPts == null) return;
+			_arPts = null; NPC.noGravity = false; AgentFallReset();
+		}
+
+		private bool AgentRopeTick()
+		{
+			if (_arPts == null) return false;
+			var n = NPC; _arAge++;
+			if (n.wet && n.lavaWet || _arAge > 60 * 40) { AgentRopeGiveUp(); return false; }
+			n.noGravity = true; AgentFallReset();
+			Point tp = _arPts[_arI]; Vector2 want = TileNav.BottomCentre(tp.X, tp.Y);
+			bool last = _arI == _arPts.Count - 1;
+			float dx = want.X - n.Center.X, dy = want.Y - n.Bottom.Y;
+			if (last && !RopeCell(tp))
+			{
+				// stepping off: over the ground's column, let go (a row or two of drop onto it is a player letting go)
+				if (Math.Abs(dx) <= 6f) { _arPts = null; n.noGravity = false; n.velocity = new Vector2(0f, 0f); AgentFallReset(); AgentRopeDone++; return false; }
+				if (dy < -2f) { _arPts = null; n.noGravity = false; n.velocity = new Vector2(Math.Sign(dx) * 2.5f, -JumpSpeedFor(Math.Max(2, (int)Math.Ceiling(-dy / 16f) + 1))); AgentFallReset(); AgentRopeDone++; return false; } // ground a row up: a hop off the rope toward it, as a player jumps off a rope's top
+				n.velocity = new Vector2(Math.Sign(dx) * RopeSidePx, 0f);
+			}
+			else
+			{
+				if (Math.Abs(dy) < 2.5f && Math.Abs(dx) < 10f)
+				{
+					if (last) { _arPts = null; n.noGravity = false; n.velocity = Vector2.Zero; AgentFallReset(); AgentRopeDone++; return false; }
+					_arI++; return AgentRopeTick();
+				}
+				n.velocity = new Vector2(Math.Abs(dx) < 10f ? 0f : MathHelper.Clamp(dx, -RopeSidePx, RopeSidePx), MathHelper.Clamp(dy, -RopeClimbPx, RopeClimbPx));   // on the rope's column already: no push sideways (in a 2-wide shaft the push went into the wall and the climb stalled)
+			}
+			if (Vector2.Distance(n.Center, _arLast) < 0.5f) { if (++_arStall > 45) { AgentRopeGiveUp(); return false; } } else _arStall = 0;
+			_arLast = n.Center;
+			return true;
+		}
+
+		/// <summary>The rope run came to nothing (a wall, a broken rope): let go, ban the step it was making for, and ask for a new route from here.</summary>
+		private void AgentRopeGiveUp()
+		{
+			Point to = _arPts != null && _arPts.Count > 0 ? _arPts[_arPts.Count - 1] : TileNav.FeetTile(NPC.Bottom);
+			_arPts = null; NPC.noGravity = false; AgentFallReset(); AgentRopeAborts++;
+			RouteHookGiveUp(to);
 		}
 
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
@@ -121,7 +186,11 @@ namespace Levy.Content.NPCs
 		internal bool AgentRouteSearching => _rt != null && _rt.State == Route.S.Pending;
 		internal MovementAbilities AgentAbilities => Abilities;
 		/// <summary>A player's jump from the ground (the body's own jump arc, <paramref name="tiles"/> tiles high): used by a climb that places its own platforms, which the route planner does not plan a hop through in a shaft two tiles wide.</summary>
-		internal bool AgentJump(int tiles) => NPC.velocity.Y == 0f && TryJump(tiles);
+		internal bool AgentJump(int tiles) => AgentGrounded && TryJump(tiles);
+
+		/// <summary>The body stands on the ground: still, or resting on a slope. World gen slopes cave floors, and a body on a slope keeps a small downward speed, so a test for "vertical speed exactly 0" never holds there: a jump or
+		/// an arrival that asked for it never came, and the body looked frozen.</summary>
+		internal bool AgentGrounded => NPC.velocity.Y == 0f || (!NPC.noGravity && (NPC.wet ? Math.Abs(NPC.velocity.Y) < 1.5f : NPC.velocity.Y > 0f && NPC.velocity.Y < 2.2f) && Collision.SolidCollision(new Vector2(NPC.position.X, NPC.Bottom.Y), NPC.width, 4));   // (in water a standing body bobs: it stands when the floor is under its feet)
 
 		/// <summary>Drinks a potion from the agent's own bag the way the body drinks one from the Armory: heal (with sickness), mana, and the buff on the body, where the stat pass reads it.</summary>
 		internal string AgentDrink(Item potion)
@@ -134,6 +203,38 @@ namespace Levy.Content.NPCs
 			if (Record != null) Record.CurrentHp = NPC.life;
 			return null;
 		}
+
+		/// <summary>(agent profile) Distance (px) from the body to the route's polyline between waypoints lo..hi (the first segment starts where the route started).</summary>
+		internal float AgentRouteOff(System.Collections.Generic.List<Vector2> pts, int lo, int hi, Vector2 me)
+		{
+			float best = float.MaxValue;
+			for (int i = lo; i <= hi && i < pts.Count; i++)
+			{
+				Vector2 a = i > 0 ? pts[i - 1] : (_rt != null ? TileNav.BottomCentre(_rt.Start.X, _rt.Start.Y) : pts[0]), b = pts[i], ab = b - a;
+				float len2 = ab.LengthSquared(), t = len2 > 0f ? MathHelper.Clamp(Vector2.Dot(me - a, ab) / len2, 0f, 1f) : 0f;
+				best = Math.Min(best, Vector2.Distance(me, a + ab * t));
+			}
+			return best;
+		}
+
+		/// <summary>(agent profile) The route's next step is down the column ahead (within two columns), and the drop there is one the route search takes: into water, or onto a floor no deeper than the player's safe fall, never onto lava.
+		/// The look-ahead's own drop scan stops at 20 rows; the agent's route plans falls to 24, and any fall into water.</summary>
+		internal bool AgentRouteDropOk(int ax, int fy)
+		{
+			if (_path.Count == 0 || _path[0].Y - NPC.Bottom.Y <= 24f || Math.Abs((int)(_path[0].X / 16f) - ax) > 2) return false;
+			int safe = Abilities.AgentSafeFall > 0 ? Abilities.AgentSafeFall : int.MaxValue;
+			for (int d = 1; d <= 600 && TileNav.InBounds(ax, fy + d); d++)
+			{
+				int y = fy + d;
+				if (TileNav.HasLava(ax, y)) return false;
+				if (TileNav.IsDeepWater(ax, y)) return true;
+				if (TileNav.IsFloor(ax, y)) return d - 1 <= safe;
+			}
+			return false;
+		}
+
+		/// <summary>A player holding a rope has no fall under way: the fall is measured again from where it lets go. The agent's rope holds call this every tick they carry the body (a 30-tile climb down a rope cost 40 life as a fall).</summary>
+		internal void AgentFallReset() { _fallStartRow = (int)(NPC.position.Y / 16f); }
 
 		/// <summary>Moves the body (and its dummy) to a world point, feet first, as a teleport does.</summary>
 		internal void AgentTeleport(Vector2 bottom)

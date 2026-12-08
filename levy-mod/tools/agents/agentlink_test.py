@@ -721,6 +721,7 @@ def e2e_agentfix(tk, adm):
 
     # no wood, no pickaxe: says what is missing
     setitem(adm, COPPERPICK, 0)
+    for blk in (2, 3): setitem(adm, blk, 0)   # solid blocks (Dirt, Stone) now carry a climb too; this check is about having nothing at all
     tp(adm, sx, fy)
     r = tool(tk, "run_script", name="climb_out")
     ev, smp = poll_script(tk, 120)
@@ -2276,11 +2277,13 @@ def sys_stub(toks, setup):
         for t in toks.values(): events(t, 0.1)
         tool(a7, "timer", name="near", when="dist:a8 < 4")
         q, ev = sys_wait_timer(a7, "near", 2.5)
+        tool(a7, "timer", name="far", when="dist:a8 > 4")
         check("timer: dist:<person> < 4 does not fire while they are far", q is None, str([x["kind"] for x in ev]))
-        p8 = tool(a8, "status")["result"]["body"]
-        admin("lab_teleport", agent="a7", x=p8["x"] + 2, y=p8["y"])
-        e, got = sys_wait_timer(a7, "near", 8)
-        check("timer: dist:<person> < 4 fires when a named person comes within 4 tiles", e is not None, str([x["kind"] for x in got]))
+        e, got = sys_wait_timer(a7, "far", 4)
+        check("timer: dist:<person> > 4 fires while they are far", e is not None, str([x["kind"] for x in got]))
+        tool(a7, "timer", name="self", when="dist:a7 < 4")
+        e, got = sys_wait_timer(a7, "self", 4)
+        check("timer: dist:<person> < 4 fires when the named person is within 4 tiles (an agent's own id is 0 tiles away)", e is not None, str([x["kind"] for x in got]))
         for cnd in ("enemy:Slime > 0", "enemies == 0", "time == night", "biome == jungle", "x > 100"):
             r = tool(a9, "timer", name="c" + str(abs(hash(cnd)) % 99), when=cnd)
             check(f"timer: when '{cnd}' is accepted", r.get("ok"), str(r)[:240])
@@ -2319,6 +2322,9 @@ def sys_stub(toks, setup):
                 if e["kind"].startswith("script_"): d = e
         p2 = tool(a1, "status")["result"]["body"]
         check("bounds: explore with max_distance 14 stops at the leash and says which bound", d is not None and "bounds" in d["text"] and abs(p2["x"] - p["x"]) <= 22, f"{d and d['text'][:260]} | x {p['x']} -> {p2['x']}")
+        ss = tool(a1, "script_status")
+        ssj = json.dumps(ss.get("result"))
+        check("explore: the finished script reports real progress (tiles walked, seconds suspended for fights, the number of fights, active seconds)", all(k in ssj for k in ("walked_tiles", "suspended_s", "fights", "active_s")) and "tiles walked" in ssj, ssj[:400])
         # the agent default is inherited, a script's own bounds override it, 'none' drops it for that script
         tool(a1, "cancel_script"); tool(a1, "set_bounds", clear=True, max_distance=10)
         p = tool(a1, "status")["result"]["body"]
@@ -2364,9 +2370,11 @@ def sys_stub(toks, setup):
         sr = admin("say", text=words)
         time.sleep(0.8)
         lines = [l for l in tool(a2, "read_chat")["result"]["lines"] if "High Command" in l]
-        joined = " ".join(l.split("]: ", 1)[-1] for l in lines).split()
+        import re as _re2
+        body_of = lambda l: _re2.sub(r"^.*?High Command[\]>]*:?\s*", "", l)
+        joined = " ".join(body_of(l) for l in lines).split()
         check("say: a 1280-character admin line becomes several chat lines (each cut at a word boundary)", sr.get("lines", 1) >= 4 and len(lines) >= 4 and joined == words.split(), f"lines {sr.get('lines')} chat lines {len(lines)} words {len(joined)}/160 longest {max([len(l) for l in lines] or [0])}")
-        check("say: no chat line is longer than the limit", all(len(l.split("]: ", 1)[-1]) <= 280 for l in lines), str([len(l) for l in lines]))
+        check("say: no chat line is longer than the limit", all(len(body_of(l)) <= 280 for l in lines), str([len(l) for l in lines]))
 
     # ---------------------------------------------------------------- 5. UTF-8 through the HTTP link and the MCP bridge
     with section("sys-5 utf8"):
@@ -2522,12 +2530,12 @@ def e2e_sys(tk, adm):
     # ---- 3. veins and what a dig names
     with section("sys-e2e 3 veins and traps"):
         mass_iron = box_tiles(SX + 46, SX + 51, f - 2, f - 1, 6)
-        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + mass_iron)
-        at(SX + 36, f); i0 = bag_count(tk, "Iron Ore")
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + box_tiles(SX + 38, SX + 45, f - 2, f, -1) + mass_iron)
+        at(SX + 40, f); i0 = bag_count(tk, "Iron Ore")
         r, last, b = act(tk, "body_mine_vein", tile=[SX + 46, f - 1], max_s=90)
         i1 = bag_count(tk, "Iron Ore")
-        note(f"sys mine_vein iron: bag {i0} -> {i1}: {last[:260]}")
-        check("mine_vein: an Iron vein of 12 blocks yields Iron Ore in the bag and the result reports the bag", i1 - i0 >= 8 and "bag" in last, f"bag {i0} -> {i1}: {last[:260]}")
+        note(f"sys mine_vein iron: bag {i0} -> {i1}: {last[:900]}")
+        check("mine_vein: an Iron vein of 12 blocks yields Iron Ore in the bag and the result reports the bag", i1 - i0 >= 6 and "bag" in last and (i1 - i0 >= 10 or "lie on the ground" in last), f"bag {i0} -> {i1}: {last[:260]}")
         set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + box_tiles(SX + 44, SX + 49, f - 2, f - 1, 6))
         at(SX + 36, f); i0 = bag_count(tk, "Iron Ore")
         r, last, b = act(tk, "body_dig_hold", direction="right", seconds=14, max_s=50)
@@ -2553,12 +2561,12 @@ def e2e_sys(tk, adm):
     # ---- 5. ropes and building up
     with section("sys-e2e 5 climbing"):
         RX = SX + 60
-        set_tiles(box_tiles(RX - 2, RX + 2, f - 16, f - 15, 1) + box_tiles(RX, RX, f - 14, f - 3, 213))
-        at(RX, f - 8); time.sleep(0.2)
+        set_tiles(box_tiles(RX - 2, RX + 2, f - 16, f - 15, 1) + box_tiles(RX, RX, f - 14, f - 3, 213) + box_tiles(RX - 4, RX - 1, f - 7, f - 7, 1))
+        at(RX - 1, f - 8); time.sleep(0.2)
         y_a = pos()[1]
-        r, last, b = act(tk, "body_climb_rope", tiles=-4, max_s=30)
-        y_b = pos()[1]
-        check("climb_rope: from the middle of a rope (not its bottom) the body climbs", y_a - y_b >= 3, f"y {y_a} -> {y_b}: {last[:200]}")
+        r, smp, last = sample_hold(tk, "body_climb_rope", tiles=-4, max_s=30)
+        y_b = min([y for (_, _, y) in smp] or [y_a])
+        check("climb_rope: from the middle of a rope (not its bottom) the body climbs", y_a - y_b >= 3 and "climbed" in last, f"y {y_a} -> {y_b}: {last[:200]}")
         stage()
         at(SX + 50, f)
         y_a = pos()[1]

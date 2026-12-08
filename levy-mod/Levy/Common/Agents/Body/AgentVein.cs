@@ -85,6 +85,12 @@ namespace Levy.Common.Agents.Body
 			string skip = _unreachable.Count > 0 ? $"; {_unreachable.Count} could not be reached ({string.Join(", ", _unreachable.Take(4).Select(p => P(p)))}; {(_whys.Count > 0 ? _whys[0] : "")})" : "";
 			string more = _vein > _max ? $"; the vein has {_vein} blocks, stopped at the limit of {_max}" : "";
 			string drops = "";
+			if (_mined > 0 && _walk && now - _bagBefore > 0 && now - _bagBefore < _mined)
+			{
+				var lie = new List<string>(); int onGround2 = 0;
+				for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type) { onGround2 += it.stack; if (lie.Count < 3) lie.Add($"({(int)(it.Center.X / 16f)},{(int)(it.Center.Y / 16f)})"); } }
+				drops = $"; NOTE: {_mined} blocks broke but the bag gained {now - _bagBefore}" + (onGround2 > 0 ? $"; {onGround2} item(s) still lie on the ground, at {string.Join(", ", lie)} (walk over them)" : "; the rest is not on the ground near the vein either");
+			}
 			if (_mined > 0 && _walk && now - _bagBefore <= 0)
 			{
 				int onGround = 0; for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type) onGround += it.stack; }
@@ -157,7 +163,15 @@ namespace Levy.Common.Agents.Body
 					if (AgentWorld.StandFor(n.Bottom, it.X, it.Y, 0, false, out Point st)) { _sweep = new Walker(st, 1, 1) { NoProgressTicks = 60 * 4 }; return null; }
 				}
 			}
+			// the last drops are still flying to the body (items fall and are pulled over a few ticks): the bag is read once they have arrived, or after a second and a half
+			if (_walk && _mineLog.Count > 0 && _settle < 90)
+			{
+				bool flying = false;
+				for (int i = 0; i < Main.maxItems && !flying; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type && Vector2.Distance(it.Center, n.Center) < AgentBodySystem.GrabRange + 48f) flying = true; }
+				if (flying) { _settle++; Progress = "collecting the drops"; return null; }
+			}
 			return Finish(b);
 		}
+		private int _settle;
 	}
 }

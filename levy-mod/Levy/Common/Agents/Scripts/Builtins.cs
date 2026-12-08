@@ -444,7 +444,7 @@ namespace Levy.Common.Agents.Scripts
 			label = "home"; return new Point(Main.spawnTileX, Main.spawnTileY - 2);
 		}
 
-		private bool _goalChecked;
+		private bool _goalChecked; private int _suspAtSend;
 		public override string Step(IAgentBody body)
 		{
 			if (!_goalChecked)
@@ -478,6 +478,7 @@ namespace Levy.Common.Agents.Scripts
 					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
 					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
 			}
+			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
 				var f = body.FeetTile; string why = body.LastResult.Reason;
@@ -489,7 +490,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
 			}
-			_sent = Do("go to " + _label, () => body.GoTo(_target));
+			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target));
 			return null;
 		}
 		public override string Progress() { var p = A.Position ?? Vector2.Zero; return $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}"; }

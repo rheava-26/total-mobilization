@@ -21,6 +21,8 @@ namespace Levy.Common.Agents.Body
 		public static bool IsBlockItem(Item it) => it != null && !it.IsAir && it.createTile >= 0 && it.createTile < TileLoader_Count() && Main.tileSolid[it.createTile] && !Main.tileSolidTop[it.createTile] && !TileID.Sets.Platforms[it.createTile] && !Main.tileFrameImportant[it.createTile] && !Main.tileRope[it.createTile];
 		private static int TileLoader_Count() => Terraria.ModLoader.TileLoader.TileCount;
 
+		private static int Rank(Item it) => it.type == ItemID.DirtBlock ? 0 : it.type == ItemID.StoneBlock || it.type == ItemID.MudBlock || it.type == ItemID.AshBlock || it.type == ItemID.ClayBlock ? 1 : it.type == ItemID.Wood ? 3 : 2;
+
 		/// <summary>The slot of the block to build with (the given type, else the biggest stack of blocks), or -1.</summary>
 		public static int BlockSlot(AgentBody b, int type)
 		{
@@ -29,7 +31,7 @@ namespace Levy.Common.Agents.Body
 			{
 				var it = b.Bag[i]; if (!IsBlockItem(it)) continue;
 				if (type > 0) { if (it.type == type) return i; continue; }
-				if (best < 0 || it.stack > b.Bag[best].stack) best = i;
+				if (best < 0 || Rank(it) < Rank(b.Bag[best]) || Rank(it) == Rank(b.Bag[best]) && it.stack > b.Bag[best].stack) best = i; // dirt and stone first (a player pillars with what is cheap), the biggest stack among equals
 			}
 			return best;
 		}
@@ -52,7 +54,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var s = b.Npc; var n = s.NPC;
 			int fy = (int)((n.Bottom.Y - 1f) / 16f), cx = (int)(n.Center.X / 16f), headRow = (int)(n.position.Y / 16f);
-			if (fy <= _goalY) return Ok(Done(b));
+			if (fy <= _goalY && n.velocity.Y == 0f) return Ok(Done(b)); // standing there, not at the top of a jump
 			int slot = BlockSlot(b, _type); if (slot < 0) return Fail($"ran out of blocks after {_placed}: " + Done(b));
 			if (_mine != null)
 			{

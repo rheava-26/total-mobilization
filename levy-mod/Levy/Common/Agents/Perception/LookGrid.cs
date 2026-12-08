@@ -96,7 +96,7 @@ namespace Levy.Common.Agents.Perception
 			int gx0 = mL, gy0 = mT;
 
 			var kinds = new Dictionary<string, Kind>();
-			int remembered = 0, lit = 0, outside = 0;
+			int remembered = 0, lit = 0, outside = 0, teamSeen = 0;
 			var r = v.Rect;
 			for (int ty = 0; ty < H0; ty++)
 				for (int tx = 0; tx < W0; tx++)
@@ -117,9 +117,9 @@ namespace Levy.Common.Agents.Perception
 							bool near = Math.Abs(x - bx) <= WorldScan.SpelunkerTiles && Math.Abs(y - by) <= WorldScan.SpelunkerTiles;
 							bool sensed = inScreen && near && t.HasTile && ((v.Spelunker && WorldScan.SpelunkerSees(t.TileType)) || (v.Danger && WorldScan.IsTrap(t.TileType)));
 							if (sensed) { c = TileColor(x, y, out var tk, out string nm); state = 3; Note(kinds, nm, tk, x, y, bx, by, false); }
-							else if (a.Explored.Seen(x, y))
+							else if (MapShare.Seen(a, x, y))
 							{
-								c = TileColor(x, y, out var tk, out string nm); c = new Color((int)(c.R * Dim[0]), (int)(c.G * Dim[1]), (int)(c.B * Dim[2])); state = 2; remembered++;
+								c = TileColor(x, y, out var tk, out string nm); c = new Color((int)(c.R * Dim[0]), (int)(c.G * Dim[1]), (int)(c.B * Dim[2])); state = 2; remembered++; if (!a.Explored.Seen(x, y)) teamSeen++;
 								Note(kinds, nm, tk, x, y, bx, by, true);
 							}
 						}
@@ -202,13 +202,14 @@ namespace Levy.Common.Agents.Perception
 			var tiles = kinds.Values.OrderByDescending(k => k.Count + k.Dim).ToList();
 			var jt = new JArray(tiles.Take(30).Select(k => new JObject { ["name"] = k.Name, ["color"] = Hex(k.Color), ["count"] = k.Count + k.Dim, ["example"] = new JArray(k.Ex, k.Ey) }));
 			meta["tiles"] = jt; meta["kinds_in_view"] = tiles.Count;
-			meta["lit_tiles"] = lit; meta["remembered_dim_tiles"] = remembered; if (outside > 0) meta["tiles_outside_screen"] = outside;
+			meta["lit_tiles"] = lit; meta["remembered_dim_tiles"] = remembered; meta["team_seen_tiles"] = teamSeen; if (outside > 0) meta["tiles_outside_screen"] = outside;
 
 			var sb = new StringBuilder();
 			sb.Append($"Tile map {W0}x{H0} tiles, x {tx0}-{tx0 + W0 - 1}, y {ty0}-{ty0 + H0 - 1}, {p} px per tile, image {W}x{H} ({png.Length / 1024} KB).\n");
 			sb.Append($"You: tile ({bx},{by}), feet tile ({feet.X},{feet.Y}){(bodyIn ? "" : ", outside this view")}. White box = your body, yellow box = your tile.\n");
 			sb.Append(grid ? "Grid: a yellow line every 10 tiles with its number on all four edges, a white line every 5 tiles" + (p >= 10 ? ", a faint line on every tile" : "") + ". A numbered line is the left (top) edge of the tile that carries that number: tile x 3150 is the column just right of the line labelled 3150.\n" : "No grid drawn.\n");
 			sb.Append("Black = not seen. Dim = seen before, not lit now. Brightness follows the light. Colours below are at full light.\n");
+			if (teamSeen > 0) sb.Append($"{teamSeen} of the dim tiles were seen by a teammate (an agent or a human player), not by you.\n");
 			sb.Append("Marks: red box enemy, magenta boss, green townsfolk, blue ally, orange box chest / crystal / altar / orb.\n");
 			sb.Append("Tiles in view (name, colour, count, one example tile):\n");
 			foreach (var k in tiles.Take(30)) sb.Append($"  {k.Name} {Hex(k.Color)} x{k.Count + k.Dim} e.g. ({k.Ex},{k.Ey})\n");

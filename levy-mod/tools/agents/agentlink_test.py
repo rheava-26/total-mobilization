@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -2957,6 +2957,127 @@ def e2e_player(tk, adm):
 
 
 
+def e2e_store():
+    """The store checks on their own strip: a town shop seen and used through the shop tool, the shared map (a human's and another agent's sight on this agent's map), and a real Magic Storage
+    network (list, search, deposit, withdraw, craft at a Crafting Access, reach, a locked network) when Magic Storage is loaded; without it the storage tools are absent."""
+    SX, FY = 2420, 330
+    sc = admin("lab_store_scene", x=SX, floor_y=FY, w=48)
+    ms = bool(sc.get("ms_loaded")); note(f"store scene {sc}")
+    ag = adm_try("lab_second_agent", id="s1", name="Pvt. Store", x=SX + 2, y=FY - 1)
+    if ag is None: check("store: a real agent for the store checks", False, "lab_second_agent missing"); return
+    tk = ag["token"]; time.sleep(1.5); admin("lab_scan_now")
+    code, tl = call("/tools", None, tk); names = [t["name"] for t in tl.get("result", [])]
+    stools = ["storage", "storage_deposit", "storage_withdraw", "storage_craft"]
+    check("store: the shop tool is listed, and the storage tools exist exactly when Magic Storage is loaded", "shop" in names and (all(n in names for n in stools) if ms else not any(n in names for n in stools)), f"ms {ms}; {[n for n in names if n.startswith('s')]}")
+    descs = {t["name"]: t.get("description", "") for t in tl.get("result", [])}
+    bad = [n for n in ["shop"] + (stools if ms else []) if not (0 < len(descs.get(n, "")) <= 420) or any(w in descs.get(n, "") for w in ("no longer", "used to", "instead of"))]
+    check("store: the new tool descriptions are short plain sentences", not bad, str({n: descs.get(n) for n in bad}))
+
+    # ---- shopping: a Merchant held beside the agent, coins in the bag
+    admin("lab_set_item", agent="s1", item=73, count=5)   # 5 gold
+    admin("lab_set_item", agent="s1", item=8, count=0)    # no torches
+    hold = admin("lab_hold_npc", type=17, x=SX + 12, y=FY - 2); who = hold["who"]
+    time.sleep(0.5); admin("lab_scan_now")
+    st = tool(tk, "status")["result"]; txt = st.get("text", "")
+    check("store: status names a shopkeeper with its npc index and that it keeps a shop, and points to the shop tool", f"npc {who}, shop" in txt and "shop tool" in txt, str([l for l in txt.split("\n") if l.startswith("Town")])[:300])
+    sh = tool(tk, "shop").get("result", {})
+    stock = sh.get("stock", [])
+    torch = [s for s in stock if ": Torch," in s]
+    check("store: shop with no npc lists the shopkeeper on screen: each item with its slot and price, beside the coins carried", bool(torch) and "copper" in torch[0] and "5 gold" in sh.get("coins", ""), json.dumps(sh)[:400])
+    note("shop text: " + sh.get("text", "")[:500])
+    nb = tool(tk, "shop", npc="Merchant", buy="Golden Bathtub")
+    check("store: buying what the shop does not sell is refused with the stock listed", refused(nb) and "does not sell" in json.dumps(nb) and "Torch" in json.dumps(nb), json.dumps(nb)[:300])
+    t0 = bag_count(tk, "Torch"); c0 = tool(tk, "look", what="inventory")["result"].get("coins", ""); events(tk)
+    br = tool(tk, "shop", npc="Merchant", buy="Torch", count=3)
+    hit, allev = await_kind(tk, ["action_done", "action_failed"], secs=25, scan=False)
+    t1 = bag_count(tk, "Torch"); coins = tool(tk, "look", what="inventory")["result"].get("coins", "")
+    check("store: shop buy walks to the Merchant and buys: 3 torches in the bag, coins spent, an action_done event", br.get("ok") and br["result"].get("ok") and t1 == t0 + 3 and any(e["kind"] == "action_done" for e in hit) and coins != c0,
+          f"{json.dumps(br)[:200]} torches {t0}->{t1} coins {c0}->{coins} events {[(e['kind'], e.get('text', '')[:80]) for e in hit]}")
+    admin("lab_release_npc", who=who)
+
+    # ---- the shared map: tiles a human player saw, then tiles another agent saw, appear on this agent's map
+    W = sc.get("world_w", 4200)
+    def unseen_spot(x0):
+        for dx in range(0, 600, 60):
+            x = min(W - 80, x0 + dx)
+            r = admin("lab_map_pass", x=x, y=FY - 4, agent="s1")
+            w = tool(tk, "look", x=x, y=FY - 6, w=40, h=24).get("result", {})   # the whole window unseen by anyone, not just its centre
+            if not r.get("team_seen") and w.get("remembered_dim_tiles", 1) == 0: return x
+        return None
+    hx = unseen_spot(SX + 260)
+    if hx is None: check("store: an unexplored spot for the shared map check", False); return
+    admin("lab_store_scene", x=hx - 20, floor_y=FY, w=40)
+    st0 = tool(tk, "status")["result"]["map"]; lk0 = tool(tk, "look", x=hx, y=FY - 6, w=40, h=24).get("result", {})
+    admin("lab_fake_human", slot=14, name="Eve", on=True); admin("lab_human_set", slot=14, x=hx, y=FY - 2); time.sleep(0.5)
+    mp = admin("lab_map_pass", x=hx, y=FY - 4, agent="s1")
+    lk1 = tool(tk, "look", x=hx, y=FY - 6, w=40, h=24).get("result", {}); st1 = tool(tk, "status")["result"]["map"]
+    mapc = tool(tk, "look", what="map").get("result", {})
+    check("store: a spot a human player sees is on the agent's map: look draws it dim as seen by a teammate, though the agent never saw it",
+          lk0.get("team_seen_tiles", 0) == 0 and lk0.get("remembered_dim_tiles", 0) == 0 and mp.get("human_seen") and mp.get("team_seen") and not mp.get("agent_own_seen") and lk1.get("team_seen_tiles", 0) > 100 and "teammate" in lk1.get("text", ""),
+          f"before {lk0.get('team_seen_tiles')}/{lk0.get('remembered_dim_tiles')} after {lk1.get('team_seen_tiles')}/{lk1.get('remembered_dim_tiles')}; pass {mp}")
+    check("store: the world map marks the human's area as a teammate's and the team share rises", "+" in mapc.get("map", "") and "teammate" in mapc.get("legend", "") and st1["team_explored_pct"] > st0["team_explored_pct"], f"team {st0['team_explored_pct']} -> {st1['team_explored_pct']}; map has + {('+' in mapc.get('map', ''))}")
+    admin("lab_fake_human", slot=14, on=False)
+    ax = unseen_spot(hx + 180)
+    if ax is not None:
+        admin("lab_store_scene", x=ax - 20, floor_y=FY, w=40)
+        ag2 = adm_try("lab_second_agent", id="s2", name="Pvt. Scout", x=ax, y=FY - 1)
+        time.sleep(1.0); admin("lab_scan_now"); admin("lab_scan_now")
+        lk2 = tool(tk, "look", x=ax, y=FY - 6, w=40, h=24).get("result", {})
+        check("store: a spot another agent sees is on this agent's map too", ag2 is not None and lk2.get("team_seen_tiles", 0) > 100, f"{lk2.get('team_seen_tiles')}")
+    else: note("no second unexplored spot for the agent-to-agent map check")
+
+    if not ms:
+        r = tool(tk, "storage")
+        check("store: without Magic Storage the storage tool does not exist", refused(r) or "unknown tool" in json.dumps(r), json.dumps(r)[:200])
+        return
+    # ---- Magic Storage: a real network (Storage Access, Storage Heart, Storage Unit, Crafting Access with a Work Bench and a Furnace)
+    nx = SX + 20
+    nb_ = admin("lab_ms_build", x=nx, floor_y=FY)
+    check("store: the lab network is built and linked (heart, unit, access, crafting access)", nb_.get("heart_ok") and nb_.get("linked_units", 0) >= 1 and nb_.get("access_heart") and nb_.get("crafting_heart"), json.dumps(nb_))
+    admin("lab_ms_stock", x=nx, floor_y=FY, put=[[9, 50], [22, 10], [23, 5]])
+    far = tool(tk, "storage")
+    check("store: storage out of reach is refused, naming the nearest access and how to walk there", refused(far) and "body_go_near" in json.dumps(far) and f"({nx},{FY - 2})" in json.dumps(far), json.dumps(far)[:300])
+    admin("lab_teleport", agent="s1", x=nx - 1, y=FY - 1); time.sleep(0.6); admin("lab_scan_now")
+    ls = tool(tk, "storage").get("result", {})
+    check("store: storage lists the network with counts", "Wood x50" in ls.get("items", []) and "Iron Bar x10" in ls.get("items", []), json.dumps(ls)[:300])
+    se = tool(tk, "storage", search="iron").get("result", {})
+    check("store: storage search narrows by name", se.get("items") == ["Iron Bar x10"], json.dumps(se)[:200])
+    stt = tool(tk, "status")["result"].get("text", "")
+    check("store: status names the Storage Access in reach", "Storage:" in stt and "in reach" in stt, str([l for l in stt.split("\n") if l.startswith("Storage")]))
+    admin("lab_set_item", agent="s1", item=3, count=20)
+    dp = tool(tk, "storage_deposit", item="Stone Block", count=15)
+    n_net = admin("lab_ms_stock", x=nx, floor_y=FY, count_type=3)["count"]
+    check("store: storage_deposit puts 15 of 20 stone into the network", dp.get("ok") and bag_count(tk, "Stone Block") == 5 and n_net == 15, f"{json.dumps(dp)[:200]} bag {bag_count(tk, 'Stone Block')} net {n_net}")
+    i0 = bag_count(tk, "Iron Bar")
+    wd = tool(tk, "storage_withdraw", item="Iron Bar", count=4)
+    n_iron = admin("lab_ms_stock", x=nx, floor_y=FY, count_type=22)["count"]
+    check("store: storage_withdraw takes 4 Iron Bars into the bag and 6 stay", wd.get("ok") and bag_count(tk, "Iron Bar") == i0 + 4 and n_iron == 6, f"{json.dumps(wd)[:200]} net {n_iron}")
+    wn = tool(tk, "storage_withdraw", item="Unobtainium Bar")
+    check("store: withdrawing what the network lacks is refused", refused(wn) and "holds no" in json.dumps(wn), json.dumps(wn)[:200])
+    ch = tool(tk, "chests", item="iron").get("result", {})
+    check("store: the chests tool remembers the network and what it held", any("Iron Bar" in " ".join(m.get("items", [])) for m in ch.get("storage_networks", [])), json.dumps(ch)[:300])
+    cf = tool(tk, "storage_craft")
+    check("store: storage_craft out of reach of the Crafting Access is refused naming it", refused(cf) and "Storage Crafting Interface" in json.dumps(cf), json.dumps(cf)[:300])
+    admin("lab_teleport", agent="s1", x=nx + 5, y=FY - 1); time.sleep(0.6)
+    cl = tool(tk, "storage_craft").get("result", {})
+    check("store: storage_craft with no item lists what the network's items make at this access", "Wooden Sword" in cl.get("text", "") and "Work Bench" in cl.get("stations", ""), cl.get("text", "")[:400])
+    s0 = bag_count(tk, "Wooden Sword")
+    cw = tool(tk, "storage_craft", item="Wooden Sword")
+    w_net = admin("lab_ms_stock", x=nx, floor_y=FY, count_type=9)["count"]
+    check("store: storage_craft makes a Wooden Sword from the network's wood into the bag", cw.get("ok") and bag_count(tk, "Wooden Sword") == s0 + 1 and w_net == 43, f"{json.dumps(cw)[:200]} wood {w_net}")
+    cp = tool(tk, "storage_craft", item="Iron Pickaxe")
+    check("store: a recipe whose station is not in the Crafting Access is refused naming it", refused(cp) and "Anvil" in json.dumps(cp), json.dumps(cp)[:300])
+    lx = SX + 36
+    admin("lab_ms_build", x=lx, floor_y=FY, locked=True)
+    admin("lab_teleport", agent="s1", x=lx - 1, y=FY - 1); time.sleep(0.6)
+    lk = tool(tk, "storage")
+    check("store: a locked network is refused (an agent has joined no security network)", refused(lk) and "locked" in json.dumps(lk), json.dumps(lk)[:300])
+    admin("lab_teleport", agent="s1", x=SX + 2, y=FY - 1); time.sleep(0.6)
+    pf = admin("lab_ms_portable", agent="s1", x=nx, floor_y=FY, kind="endgame")
+    pl = tool(tk, "storage").get("result", {}); pc = tool(tk, "storage_craft")
+    check("store: a carried, linked Portable Remote Storage Access opens its network from out of reach (the storage view only, not crafting)", pf.get("in_bag") and "Iron Bar x6" in pl.get("items", []) and "your " in pl.get("access", "") and refused(pc), f"{pf} {json.dumps(pl)[:200]} craft {json.dumps(pc)[:160]}")
+
+
 def main():
     for _ in range(60):
         try:
@@ -3034,6 +3155,12 @@ def main():
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_store:
+        try: e2e_store()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("store checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_companion:
         setup = admin("lab_setup", agents=10, real_last=True); toks = {a["id"]: a["token"] for a in setup["agents"]}; time.sleep(1.0)
         try: companion(toks, setup)
@@ -3265,6 +3392,11 @@ def main():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("end-to-end run on the real body completed", False, f"{type(e).__name__}: {e}")
+
+    try: e2e_store()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("store checks completed", False, f"{type(e).__name__}: {e}")
 
     # ---- recording
     mp = admin("map_snapshot", scale=4)

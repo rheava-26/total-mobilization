@@ -140,6 +140,12 @@ namespace Levy.Common.Agents.Link
 			};
 			AgentAdmin.Extra["lab_input_stats"] = j => new JObject { ["smart_picks"] = global::Levy.Common.Agents.Body.DigHoldAction.SmartPicks, ["path_picks"] = global::Levy.Common.Agents.Body.DigHoldAction.PathPicks, ["swings"] = global::Levy.Common.Agents.Body.DigHoldAction.Swings, ["mined"] = global::Levy.Common.Agents.Body.DigHoldAction.Mined, ["thrown"] = global::Levy.Common.Agents.Body.Throwing.Thrown };
 			AgentAdmin.Extra["lab_tiles"] = j => new JArray(((JArray)j["at"]).Select(p => { var t = Main.tile[(int)p[0], (int)p[1]]; return (JToken)(t.HasTile ? (int)t.TileType : -1); }));
+			// the liquid in a box (lab checks note it beside a dig: water that flowed onto a scene changes what a dig may do)
+			AgentAdmin.Extra["lab_liquid_box"] = j =>
+			{
+				var o = new JArray(); for (int x = (int)j["x0"]; x <= (int)j["x1"]; x++) for (int y = (int)j["y0"]; y <= (int)j["y1"]; y++) { if (!WorldGen.InWorld(x, y)) continue; Tile t = Main.tile[x, y]; if (t.LiquidAmount > 0) o.Add(new JArray(x, y, (int)t.LiquidAmount, (int)t.LiquidType, t.HasTile && Main.tileSolid[t.TileType] ? 1 : 0)); }
+				return o;
+			};
 			AgentAdmin.Extra["lab_give"] = j => { var a = AgentRegistry.ById((string)j["agent"]); if (a == null || !Stubs.TryGetValue(a.LevyId, out var st)) throw new ArgumentException("no stub"); st.AddToBag((int)j["item"], (int?)j["count"] ?? 1); return true; };
 			// ---- the agentfix scenes (climb out of a shaft, travel past a slime, craft at a bench, hostile biomes, night, decor under a dig)
 			AgentAdmin.Extra["lab_set_spawn"] = j => { Main.spawnTileX = (int)j["x"]; Main.spawnTileY = (int)j["y"]; return new JObject { ["x"] = Main.spawnTileX, ["y"] = Main.spawnTileY }; };
@@ -517,7 +523,7 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["fx"] = FX, ["anvil"] = new JArray(FX + 8, Y0 - 1), ["furnace"] = new JArray(FX + 11, Y0 - 1), ["anvil_type"] = anvil.HasTile ? (int)anvil.TileType : -1, ["furnace_type"] = furn.HasTile ? (int)furn.TileType : -1, ["pit_x"] = new JArray(PX + 4, PX + 5), ["pit_floor_feet_y"] = Y0 + 8, ["top_x"] = PX + 1 };
 		}
 
-		/// <summary>kind "fill_shaft": the shaft is filled again; kind "shaft": a stone block with a brick surface far east (x0+340..x0+425, 41 deep) with a 2-wide shaft 30 deep at x0+363..364 (the body climbs out of it); kind "strip": the strip carried 180 tiles further east (a long flat road).</summary>
+		/// <summary>kind "fill_shaft": the shaft is filled again; kind "shaft": a stone block with a brick surface far east (x0+340..x0+425, 41 deep) with a 2-wide shaft 30 deep at x0+363..364 (the body climbs out of it), dammed on both sides against the world's water; kind "strip": the strip carried 180 tiles further east (a long flat road).</summary>
 		private static object FixScene(JObject j)
 		{
 			int X0 = ArenaX0, Y0 = ArenaY0; string kind = (string)j["kind"];
@@ -532,6 +538,10 @@ namespace Levy.Common.Agents.Link
 					for (int y = Y0 + 4; y <= Y0 + 44; y++) Solid(x, y, TileID.Stone);
 				}
 				for (int x = X0 + SX; x <= X0 + SX + 1; x++) for (int y = Y0; y <= Y0 + 29; y++) Air(x, y);
+				// a brick wall the full height of the cleared sky on both sides: ShipWorld has a pocket of water in the hill just east of the block (x0+426..x0+440, from about y0-34 down). Clearing the sky
+				// opened it, the water ran onto the brick surface as a pond two tiles deep and filled every hole a check dug, and whether a dig from the surface met the water rule (dig_to stops at water
+				// ahead) hung on how far the pond had drained that tick
+				for (int y = Y0 - 62; y < Y0 + 4; y++) { Solid(X0 + SB0 - 1, y, TileID.GrayBrick); Solid(X0 + SB1 + 1, y, TileID.GrayBrick); }
 				for (int x = X0 + SB0 - 2; x <= X0 + SB1 + 2; x++) for (int y = Y0 - 62; y <= Y0 + 46; y++) WorldGen.SquareTileFrame(x, y, false);
 				return new JObject { ["world_surface"] = (int)Main.worldSurface, ["shaft_x"] = new JArray(X0 + SX, X0 + SX + 1), ["top_feet_y"] = Y0 - 1, ["floor_feet_y"] = Y0 + 29, ["depth"] = 30, ["home_x"] = X0 + 380, ["dig_x"] = X0 + 395 };
 			}

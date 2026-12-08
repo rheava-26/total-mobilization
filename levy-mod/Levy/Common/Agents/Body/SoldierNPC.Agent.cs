@@ -117,6 +117,7 @@ namespace Levy.Content.NPCs
 
 		/// <summary>Planner state for a failure reason: whether the route search for the current goal failed or ran out.</summary>
 		internal bool AgentRouteFailed => (_rt != null && _rt.State == Route.S.Failed) || RouteExhausted || RouteEndedShort;
+		internal global::Levy.Common.Movement.Route AgentRoute => _rt;
 		internal bool AgentRouteSearching => _rt != null && _rt.State == Route.S.Pending;
 		internal MovementAbilities AgentAbilities => Abilities;
 		/// <summary>A player's jump from the ground (the body's own jump arc, <paramref name="tiles"/> tiles high): used by a climb that places its own platforms, which the route planner does not plan a hop through in a shaft two tiles wide.</summary>

@@ -46,6 +46,16 @@ namespace Levy.Common.Agents.Scripts
 		}
 
 		protected static long Key(int x, int y) => ((long)x << 32) | (uint)y;
+		/// <summary>The first bound a candidate target broke (for the stop reason when nothing inside the bounds is left).</summary>
+		protected string BoundsHit;
+		/// <summary>True when the tile is inside this run's bounds (always true with none).</summary>
+		protected bool InBounds(int x, int y)
+		{
+			if (Bnd == null || Bnd.Empty) return true;
+			string v = Bnd.Violation(A, x, y); if (v == null) return true;
+			BoundsHit ??= v; return false;
+		}
+		protected string BoundsStop() => BoundsHit == null ? null : $"stopped at your bounds: nothing left to search inside them ({BoundsHit}). Widen them (set_bounds, or this script's bounds argument) or move and start again";
 
 		public override void Begin()
 		{
@@ -121,6 +131,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				if (t.Dist > 40) break;
 				long k = Key(t.X, t.Y); if (Bad.Contains(k) || Looted.Contains(k)) continue;
+				if (!InBounds(t.X, t.Y)) continue;
 				var pt = new Point(t.X, t.Y);
 				if (t.Kind == "pot" && (LootPots || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
 				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && (LootCrystals || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
@@ -204,6 +215,7 @@ namespace Levy.Common.Agents.Scripts
 					}
 					if (s > bestS)
 					{
+						if (!InBounds(x, y)) { Bad.Add(Key(x, y)); continue; }
 						if (AvoidHostile && (HostileBiomeAt(x, y) ?? HostileBiomeAt((x + bx) / 2, (y + by) / 2)) is string hb) { BlockedBiome = hb; if (Dir * dx > 0) blockedAhead = true; Bad.Add(Key(x, y)); continue; }
 						bestS = s; best = new Point(x, y);
 					}
@@ -226,6 +238,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				var g = GroundAhead(bx, by, Dir) ?? (GroundAhead(bx, by, -Dir) is Point back ? (Point?)back : null);
 				if (g != null && AvoidHostile && HostileBiomeAt(g.Value.X, g.Value.Y) is string hb2) { BlockedBiome = hb2; StopReason = $"the way {(g.Value.X < bx ? "west" : "east")} runs into the {hb2} near ({g.Value.X},{g.Value.Y}); explore stops at its edge (a hostile biome kills a body with this gear). Go back, explore another direction, or pass avoid_hostile_biomes:false"; return false; }
+				if (g != null && !InBounds(g.Value.X, g.Value.Y)) { StopReason = BoundsStop(); return false; }
 				if (g != null)
 				{
 					var t = g.Value; if (Math.Sign(t.X - bx) != Dir) Dir = -Dir;
@@ -237,6 +250,7 @@ namespace Levy.Common.Agents.Scripts
 			}
 			// the body digs its own body-sized passage (stairs down and sideways) with its best pickaxe
 			bool side = Mode == "W" || Mode == "E" || Mode == "surface"; var dig = new Point(Math.Clamp(bx + Dir * (side ? 12 : 8), 20, Main.maxTilesX - 20), Math.Min(Main.maxTilesY - 60, by + (side ? 0 : 8)));
+			if (!InBounds(dig.X, dig.Y)) { StopReason = BoundsStop(); return false; }
 			if (AvoidHostile && HostileBiomeAt(dig.X, dig.Y) is string hb3) { BlockedBiome = hb3; StopReason = $"every way on leads into the {hb3} (the next dig would go toward ({dig.X},{dig.Y})); explore stops here. Explore another direction, or pass avoid_hostile_biomes:false"; return false; }
 			_planKey = Key(dig.X, dig.Y);
 			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b is AgentBody ab ? ab.DigToLit(dig) : b.DigTo(dig));
@@ -299,10 +313,10 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>explore(direction: W|E|surface|cave|down, loot_pots, loot_chests, loot_crystals, mine: [ore names] | "all").</summary>
 	public sealed class ExploreScript : BodyScript
 	{
-		private int _moves; private bool _stopAtNight = true;
+		private int _moves; private bool _stopAtNight = true; private double _pct0;
 		public override void Begin()
 		{
-			base.Begin();
+			base.Begin(); _pct0 = A.Explored.Percent;
 			string d = ((string)Args["direction"] ?? (string)Args["mode"] ?? "cave").Trim();
 			Mode = d.ToUpperInvariant() switch { "W" or "WEST" or "LEFT" => "W", "E" or "EAST" or "RIGHT" => "E", "SURFACE" => "surface", "DOWN" => "down", _ => "cave" };
 			_stopAtNight = (bool?)Args["stop_at_night"] ?? true; AvoidHostile = (bool?)Args["avoid_hostile_biomes"] ?? true;
@@ -317,12 +331,13 @@ namespace Levy.Common.Agents.Scripts
 			if (PlanLoot(body)) return null;
 			if (PlanExplore(body)) { _moves++; return null; }
 			if (StopReason != null) return StopReason;
+			if (BoundsHit != null && Plan.Count == 0) return BoundsStop();
 			return null;
 		}
 		public override string Progress()
 		{
 			var p = A.Position ?? Vector2.Zero;
-			return $"explored {A.Explored.Percent:0.00}% of the world, {_moves} moves, now {(int)(p.X / 16 - Origin.X):+0;-0} x, {(int)(p.Y / 16 - Origin.Y):+0;-0} y from the start; looted {LootSummary()}";
+			return $"explored {A.Explored.Percent:0.00}% of the world ({A.Explored.Percent - _pct0:+0.00;-0.00}% this run), {_moves} moves, {WalkedTiles:0} tiles walked, now {(int)(p.X / 16 - Origin.X):+0;-0} x, {(int)(p.Y / 16 - Origin.Y):+0;-0} y from the start; looted {LootSummary()}{FightText}";
 		}
 	}
 
@@ -345,14 +360,14 @@ namespace Levy.Common.Agents.Scripts
 			if (RunPlan(body)) return null;
 			if (PlanLoot(body)) return null;
 			// remembered veins of this ore first, then explore
-			var mem = A.Explored.Landmarks.Values.Where(l => l.Kind == "ore" && string.Equals(l.Name, _item, StringComparison.OrdinalIgnoreCase) && !l.Gone && !Bad.Contains(Key(l.X, l.Y)))
+			var mem = A.Explored.Landmarks.Values.Where(l => l.Kind == "ore" && string.Equals(l.Name, _item, StringComparison.OrdinalIgnoreCase) && !l.Gone && !Bad.Contains(Key(l.X, l.Y)) && InBounds(l.X, l.Y))
 				.OrderBy(l => Vector2.Distance(new Vector2(l.X, l.Y), body.Position / 16f)).FirstOrDefault();
 			if (mem != null && Vector2.Distance(new Vector2(mem.X, mem.Y), body.Position / 16f) > 20)
 			{
 				var pt = new Point(mem.X, mem.Y); _planKey = Key(mem.X, mem.Y); Bad.Add(_planKey); mem.Gone = true;
 				Enqueue($"go to remembered {_item} at ({pt.X},{pt.Y})", b => b.GoNear(pt, 6)); return null;
 			}
-			PlanExplore(body);
+			if (!PlanExplore(body) && StopReason != null) return StopReason;
 			return null;
 		}
 		public override string Progress() => $"{Count(A.Body, _item)}/{_goal} {_item} (+{Count(A.Body, _item) - _start} this run), {OreMined} ore tiles mined";
@@ -377,7 +392,7 @@ namespace Levy.Common.Agents.Scripts
 			if (Detour && PlanLoot(body)) return null;
 			var v = A.View; if (v == null) return null;
 			string kind = _what switch { "wood" => "tree", "stars" or "star" => "fallen_star", _ => "herb" };
-			var t = v.Things.Where(x => x.Kind == kind && !Bad.Contains(Key(x.X, x.Y)) && (kind != "herb" || x.Name.Contains("blooming") || (bool?)Args["any_herb"] == true)).OrderBy(x => x.Dist).FirstOrDefault();
+			var t = v.Things.Where(x => x.Kind == kind && !Bad.Contains(Key(x.X, x.Y)) && InBounds(x.X, x.Y) && (kind != "herb" || x.Name.Contains("blooming") || (bool?)Args["any_herb"] == true)).OrderBy(x => x.Dist).FirstOrDefault();
 			if (t != null)
 			{
 				var pt = new Point(t.X, t.Y); _planKey = Key(t.X, t.Y); Bad.Add(_planKey);
@@ -385,7 +400,7 @@ namespace Levy.Common.Agents.Scripts
 				else { Enqueue($"go to {t.Name} ({pt.X},{pt.Y})", b => b.GoNear(pt, 3)); Enqueue($"{(kind == "tree" ? "chop" : "cut")} {t.Name} ({pt.X},{pt.Y})", b => { var r = b.Mine(pt); if (r.Ok) Progressed(); return r; }); }
 				return null;
 			}
-			PlanExplore(body);
+			if (!PlanExplore(body) && StopReason != null) return StopReason;
 			return null;
 		}
 		private int Have(IAgentBody b)
@@ -404,6 +419,7 @@ namespace Levy.Common.Agents.Scripts
 		private bool _travel = true; private Climber _climber; private int _climbs;
 		/// <summary>go_to and return_home are trips: the body holds its fire and walks past hostiles while it is healthy (travel: false hands the road back to the combat AI).</summary>
 		public override bool Travelling => _travel;
+		public override bool Leashed => false;
 		public override void Begin()
 		{
 			base.Begin();
@@ -428,8 +444,14 @@ namespace Levy.Common.Agents.Scripts
 			label = "home"; return new Point(Main.spawnTileX, Main.spawnTileY - 2);
 		}
 
+		private bool _goalChecked; private int _suspAtSend;
 		public override string Step(IAgentBody body)
 		{
+			if (!_goalChecked)
+			{
+				_goalChecked = true;
+				if (!Home && Bnd != null && !Bnd.Empty && Bnd.Violation(A, _target.X, _target.Y) is string gv) return $"refused: the goal {_label} is outside your bounds ({gv}); go somewhere inside them or widen them (set_bounds, or this script's bounds argument)";
+			}
 			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;
 			if (_climber != null)
 			{
@@ -456,6 +478,7 @@ namespace Levy.Common.Agents.Scripts
 					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
 					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
 			}
+			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
 				var f = body.FeetTile; string why = body.LastResult.Reason;
@@ -467,7 +490,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
 			}
-			_sent = Do("go to " + _label, () => body.GoTo(_target));
+			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target));
 			return null;
 		}
 		public override string Progress() { var p = A.Position ?? Vector2.Zero; return $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}"; }

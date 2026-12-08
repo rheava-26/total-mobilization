@@ -7,6 +7,7 @@ using Terraria.ModLoader;
 using Terraria.ObjectData;
 using Terraria.Enums;
 using Levy.Common.Movement;
+using Levy.Common.Agents.Link;
 using Levy.Common.Weapons;
 using Levy.Content.NPCs;
 
@@ -71,6 +72,32 @@ namespace Levy.Common.Agents.Body
 		/// <summary>A walk to "near" a target (its stand tile is the nearest standable one): standing anywhere in that tile counts as arrived, not only within 4 px of its centre. The levy's own steering stops a few px short of the centre, which left a body already in the tile (a pylon's, right after a teleport) failing with a route-planner error for a goal it was standing on.</summary>
 		public bool AnyInTile;
 		public Walker(Point stand, int ax = 1, int ay = 1) { Stand = stand; _ax = ax; _ay = ay; }
+		private global::Levy.Common.Movement.Route _checked;
+		/// <summary>The route the planner chose, held against the bounds: a route much longer than the straight line (the planner goes round a cliff or a lake, sometimes hundreds of tiles), one that drops too far, or one that leaves the bounds is refused with the reason.</summary>
+		private string RouteWhy(AgentBody b)
+		{
+			var s = b.Npc; var rt = s.AgentRoute; if (rt == null || !rt.Usable || ReferenceEquals(rt, _checked) || rt.Pts.Count == 0) return null;
+			_checked = rt; var n = s.NPC;
+			var bnd = Bounds.For(b); var a = AgentRegistry.ByLevy(b.LevyId);
+			double len = 0; Vector2 prev = n.Bottom; float far = 0; Point farTile = default;
+			for (int i = 0; i < rt.Pts.Count; i++)
+			{
+				var p = rt.Pts[i]; len += Vector2.Distance(prev, p);
+				float dd = Vector2.Distance(p, n.Bottom); if (dd > far) { far = dd; farTile = new Point((int)(p.X / 16f), (int)(p.Y / 16f)); }
+				if (i > 0 && i < rt.Kinds.Count && rt.Kinds[i] == 0 && bnd?.MaxDrop != null && (p.Y - prev.Y) / 16f > bnd.MaxDrop) return $"refused: the route drops {(p.Y - prev.Y) / 16f:0} tiles at ({(int)(p.X / 16f)},{(int)(p.Y / 16f)}), more than your max_drop {bnd.MaxDrop}; choose another goal, raise max_drop, or build a way down (rope, platforms)";
+				prev = p;
+			}
+			len /= 16.0; double straight = Vector2.Distance(n.Bottom, TileNav.BottomCentre(Stand.X, Stand.Y)) / 16.0;
+			double cap = (bnd ?? Bounds.None).PathCap(straight);
+			if (len > cap) return $"refused: the planned route to ({Stand.X},{Stand.Y}) is {len:0} tiles long for a goal {straight:0} tiles away (cap {cap:0} = {(bnd ?? Bounds.None).RatioOrDefault:0.#} x the straight distance + {(bnd ?? Bounds.None).SlackOrDefault} tiles), and it goes as far as ({farTile.X},{farTile.Y}). Take the goal in stages, dig_to straight at it, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)";
+			if (bnd != null && !bnd.Empty && a != null && bnd.Violation(a, Stand.X, Stand.Y) == null)
+				for (int i = 0; i < rt.Pts.Count; i += Math.Max(1, rt.Pts.Count / 40))
+				{
+					var p = rt.Pts[i]; int tx = (int)(p.X / 16f), ty = (int)(p.Y / 16f);
+					if (bnd.Violation(a, tx, ty) is string v) return $"refused: the planned route leaves your bounds at ({tx},{ty}): {v}; the goal is inside them but the way there is not. Go in stages, or widen the bounds";
+				}
+			return null;
+		}
 
 		public static bool At(SoldierNPC n, Point stand, int ax, int ay, bool anyInTile = false)
 		{
@@ -85,6 +112,8 @@ namespace Levy.Common.Agents.Body
 			if (At(s, Stand, _ax, _ay, AnyInTile)) { b.Goal = null; return AgentActionResult.Success("arrived at (" + Stand.X + "," + Stand.Y + ")"); }
 			b.Goal = TileNav.BottomCentre(Stand.X, Stand.Y); b.Still = false;
 			Ticks++;
+			if (Ticks % 10 == 3) { string why = RouteWhy(b); if (why != null) { b.Goal = null; return AgentActionResult.Fail(why); } }
+			if (Ticks % 30 == 7) { var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId); if (bnd != null && !bnd.Empty && ag != null) { var ft = TileNav.FeetTile(n.Bottom); if (bnd.Violation(ag, ft.X, ft.Y) is string v && bnd.Violation(ag, Stand.X, Stand.Y) == null) { b.Goal = null; return AgentActionResult.Fail($"stopped at your bounds on the way to ({Stand.X},{Stand.Y}): {v}"); } } }
 			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
 			if (d < _best - 16f) { _best = d; _bestTick = Ticks; }
 			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
@@ -97,7 +126,7 @@ namespace Levy.Common.Agents.Body
 	// =============================================================================================== GoTo
 	internal sealed class GoToAction : AgentAction
 	{
-		private readonly Point _t; private readonly int _near; private Walker _w;
+		private readonly Point _t; private readonly int _near; private Walker _w; private string _note;
 		public GoToAction(Point t, int near) { _t = t; _near = near; }
 		public override string Name => _near > 0 ? "go_near" : "go_to";
 		public override int MaxTicks => 60 * 150;
@@ -108,14 +137,16 @@ namespace Levy.Common.Agents.Body
 			Point stand;
 			if (_near > 0)
 			{
-				bool found = false; float best = float.MaxValue; stand = default;
+				bool found = false; float best = float.MaxValue; stand = default; bool wetPick = false;
 				for (int dx = -_near; dx <= _near; dx++) for (int dy = -_near; dy <= _near; dy++)
 					{
 						int x = _t.X + dx, y = _t.Y + dy;
 						if (!TileNav.InBounds(x, y) || !TileNav.IsStandable(x, y)) continue;
-						float d = Vector2.DistanceSquared(TileNav.BottomCentre(x, y), n.Bottom);
-						if (d < best) { best = d; stand = new Point(x, y); found = true; }
+						float d = Vector2.DistanceSquared(TileNav.BottomCentre(x, y), n.Bottom); bool wet = AgentWorld.Wet(x, y);
+						if (wet) d += 1e8f; // a stand under water traps the body: any dry stand beats it
+						if (d < best) { best = d; stand = new Point(x, y); found = true; wetPick = wet; }
 					}
+				if (found && wetPick) _note = $"every tile to stand on near {P(_t)} is under water; going to {P(stand)} anyway";
 				if (!found) return Fail($"no tile to stand on within {_near} tiles of {P(_t)}; {AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, false)}");
 			}
 			else
@@ -126,14 +157,30 @@ namespace Levy.Common.Agents.Body
 					// a goal one to three tiles above its ground is snapped down onto it
 					bool snapped = false;
 					for (int k = 1; k <= 3 && !snapped; k++) if (TileNav.InBounds(_t.X, _t.Y + k) && TileNav.IsStandable(_t.X, _t.Y + k) && !TileNav.IsSolid(_t.X, _t.Y)) { stand = new Point(_t.X, _t.Y + k); snapped = true; }
-					if (!snapped) return Fail(AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, b.Npc.AgentAbilities?.HasWings ?? false));
+					if (!snapped)
+					{
+						string inside = TileNav.IsSolid(_t.X, _t.Y) ? AgentWorld.TileName(_t.X, _t.Y) : null;
+						if (AgentWorld.NearestDry(_t.X, _t.Y, 8, out Point ns, out bool nsWet))
+						{
+							stand = ns; _note = $"the goal {P(_t)} {(inside != null ? "is inside " + inside : "has no floor to stand on")}; walking to the nearest standable tile {P(ns)}{(nsWet ? " (under water)" : "")} instead";
+						}
+						else return Fail(AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, b.Npc.AgentAbilities?.HasWings ?? false));
+					}
 				}
 			}
 			_w = new Walker(stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 };
-			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok("already at " + P(stand));
+			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
+			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, stand.X, stand.Y) is string bv) return Fail($"refused: {P(stand)} is outside your bounds ({bv}); pick a goal inside them or widen them (set_bounds, or the bounds argument)");
+			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(stand));
 			return null;
 		}
-		public override AgentActionResult Tick(AgentBody b) { Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_w.Stand.X, _w.Stand.Y)) / 16) + " tiles to go"; return _w.Step(b); }
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_w.Stand.X, _w.Stand.Y)) / 16) + " tiles to go";
+			var r = _w.Step(b);
+			if (r != null && r.Ok && _note != null) return Ok(r.Reason + " (" + _note + ")");
+			return r;
+		}
 	}
 
 	/// <summary>Walks within talking range of a town NPC (a player opens a shop within about 5 tiles).</summary>

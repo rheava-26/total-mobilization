@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Levy.Common.Movement;
+using Levy.Common.Agents.Link;
 using Levy.Common.Weapons;
 
 namespace Levy.Common.Agents.Body
@@ -25,6 +26,27 @@ namespace Levy.Common.Agents.Body
 		private readonly string _dirText; private readonly int _ticks, _maxTiles; private int _dx, _dy, _slot;
 		private int _swings, _prevAnim, _mined, _smart, _fallback, _x0, _y0, _stillTicks, _idleTicks; private float _px; private Vector2 _p0;
 		private readonly Dictionary<string, int> _names = new();
+		private Dictionary<int, int> _bag0; private int _oreBroken;
+		/// <summary>What the bag holds, by item type.</summary>
+		internal static Dictionary<int, int> Snap(AgentBody b)
+		{
+			var d = new Dictionary<int, int>();
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir) d[it.type] = (d.TryGetValue(it.type, out int c) ? c : 0) + it.stack; }
+			return d;
+		}
+		/// <summary>"+6 Iron Ore, +10 Dirt Block" (the largest gains), and whether any ore item arrived.</summary>
+		internal static string BagChange(AgentBody b, Dictionary<int, int> before, out int oreGain)
+		{
+			var now = Snap(b); oreGain = 0; var parts = new List<(int N, string T)>();
+			foreach (var kv in now)
+			{
+				int was = before != null && before.TryGetValue(kv.Key, out int w) ? w : 0; int dl = kv.Value - was; if (dl == 0) continue;
+				var it = new Item(); it.SetDefaults(kv.Key);
+				if (dl > 0 && it.createTile >= 0 && TileID.Sets.Ore[it.createTile]) oreGain += dl;
+				parts.Add((dl, $"{(dl > 0 ? "+" : "")}{dl} {it.Name}"));
+			}
+			return string.Join(", ", parts.OrderByDescending(p => Math.Abs(p.N)).Take(5).Select(p => p.T));
+		}
 		private string _stop; private bool _stopOk;
 		public static long Mined, SmartPicks, PathPicks, Swings;
 		private readonly TorchKeeper _torch = new(); private readonly RopeTrail _rope = new(); private readonly bool _veinOn; private MineVeinAction _vein; private int _veinBlocks;
@@ -52,7 +74,7 @@ namespace Levy.Common.Agents.Body
 			if (_slot < 0) return Fail("digging needs a pickaxe or drill in the bag");
 			if (!WorldAlter.AgentMayUse(b.Rec, b.Bag[_slot])) return Fail("agent mode is off: a levy may not use tools");
 			var n = b.Npc.NPC; Point f = TileNav.FeetTile(n.Bottom);
-			_x0 = f.X; _y0 = f.Y; _p0 = n.Bottom;
+			_x0 = f.X; _y0 = f.Y; _p0 = n.Bottom; _bag0 = Snap(b);
 			return null;
 		}
 
@@ -115,10 +137,10 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>True when a fall of this many open rows or more waits under the feet (a shaft that opened into a cavern): digging down stops before the body drops into it.</summary>
-		private static bool DeepDrop(SoldierNPCView v, out int rows)
+		private static bool DeepDrop(SoldierNPCView v, out int rows, int limit = 14)
 		{
 			rows = 0;
-			for (int k = 1; k <= 14; k++)
+			for (int k = 1; k <= limit; k++)
 			{
 				bool floor = false; for (int x = v.Lx; x <= v.Rx; x++) if (TileNav.IsFloor(x, v.Fy + k)) floor = true;
 				if (floor) return false;
@@ -176,7 +198,9 @@ namespace Levy.Common.Agents.Body
 			string moved = (mx == 0 && my == 0) ? "did not change tile" : "moved " + string.Join(" and ", new[] { mx != 0 ? $"{Math.Abs(mx)} tile{(Math.Abs(mx) == 1 ? "" : "s")} {(mx < 0 ? "left" : "right")}" : null, my != 0 ? $"{Math.Abs(my)} tile{(Math.Abs(my) == 1 ? "" : "s")} {(my < 0 ? "up" : "down")}" : null }.Where(s => s != null));
 			string tool = b.Bag[_slot]?.Name ?? "the pickaxe";
 			string extras = string.Join("; ", new[] { _torch.Summary(), _rope.Summary(), _veinBlocks > 0 ? $"{_veinBlocks} more blocks of the vein mined" : null }.Where(x => !string.IsNullOrEmpty(x)));
-			string text = $"dug {dirWord} for {Math.Round(Age / 60.0, 1)} s with {tool}: {mined}; {moved}{(extras.Length > 0 ? "; " + extras : "")}, now at ({f.X},{f.Y}). Stopped: {why}";
+			string bagChange = BagChange(b, _bag0, out int oreGain);
+			string oreNote = _oreBroken > 0 && oreGain <= 0 ? $"; NOTE: {_oreBroken} ore block{(_oreBroken == 1 ? "" : "s")} broke but no ore item reached the bag (the drops lie on the ground near the dig, or fell below: walk over them, or look with look)" : "";
+			string text = $"dug {dirWord} for {Math.Round(Age / 60.0, 1)} s with {tool}: {mined}; {moved}{(extras.Length > 0 ? "; " + extras : "")}; bag change: {(bagChange.Length > 0 ? bagChange : "none")}{oreNote}, now at ({f.X},{f.Y}). Stopped: {why}";
 			Mined += _mined;
 			return ok ? Ok(text) : Fail(text);
 		}
@@ -194,7 +218,7 @@ namespace Levy.Common.Agents.Body
 				_vein.Age++; var vr = _vein.Tick(b);
 				if (vr == null && _vein.Age > 60 * 40) vr = Fail("vein timed out");
 				if (vr == null) { Progress = $"mining the vein, {_mined} blocks mined"; return null; }
-				_mined += _vein.Mined; _veinBlocks += _vein.Mined; _names[_vein.WhatMined] = (_names.TryGetValue(_vein.WhatMined, out int vc) ? vc : 0) + _vein.Mined; _vein = null;
+				_mined += _vein.Mined; _veinBlocks += _vein.Mined; _oreBroken += _vein.Mined; _names[_vein.WhatMined] = (_names.TryGetValue(_vein.WhatMined, out int vc) ? vc : 0) + _vein.Mined; _vein = null;
 			}
 			if (_torch.Step(b, _dx, _dy)) { Progress = $"placing a torch, {_mined} blocks mined"; return null; }
 			if (_dy > 0 && _dx == 0 && _rope.Step(b)) { Progress = $"hanging rope, {_mined} blocks mined"; return null; }
@@ -205,7 +229,14 @@ namespace Levy.Common.Agents.Body
 			foreach (var p in path) if (AgentWorld.InReach(n.position, p.X, p.Y, tool.tileBoost)) { target = p; break; }
 			bool hasTarget = target.X != int.MinValue;
 			if (LavaAhead(v, target, out Point lava)) return Stop(b, $"lava is ahead at ({lava.X},{lava.Y})", false);
-			if (_dy > 0 && DeepDrop(v, out int rows) && !hasTarget) return Stop(b, $"an open drop of {rows}+ tiles is under you at ({v.Lx},{v.Fy + rows}); the way down is open", false);
+			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
+			if (bnd != null && !bnd.Empty && ag != null)
+			{
+				int nx = _dx > 0 ? v.Rx + 1 : _dx < 0 ? v.Lx - 1 : v.Lx, ny = _dy > 0 ? v.Fy + 1 : _dy < 0 ? v.Top - 1 : v.Fy;
+				if (bnd.Violation(ag, v.Lx, v.Fy) is string bv0) return Stop(b, "your bounds: " + bv0, false);
+				if (bnd.Violation(ag, nx, ny) is string bv1) return Stop(b, $"your bounds: the next block ({nx},{ny}) is outside them ({bv1})", false);
+			}
+			if (_dy > 0 && DeepDrop(v, out int rows, bnd?.MaxDrop ?? 14) && !hasTarget) return Stop(b, $"an open drop of {rows}+ tiles is under you at ({v.Lx},{v.Fy + rows}); the way down is open", false);
 
 			// movement: the body presses into the gap, and pauses at a block in the column next to it that is not broken yet
 			bool blockedAdjacent = false;
@@ -240,7 +271,7 @@ namespace Levy.Common.Agents.Body
 					_prevAnim = anim;
 					if (!Main.tile[chosen.X, chosen.Y].HasTile)
 					{
-						_mined++; _names[nm] = _names.TryGetValue(nm, out int c) ? c + 1 : 1; if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, chosen.X, chosen.Y, 3);
+						_mined++; if (oreBefore) _oreBroken++; _names[nm] = _names.TryGetValue(nm, out int c) ? c + 1 : 1; if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, chosen.X, chosen.Y, 3);
 						if (_veinOn && oreBefore && _vein == null) // the rest of the vein: any block of the same ore touching the one that broke
 							for (int vx = -1; vx <= 1 && _vein == null; vx++) for (int vy = -1; vy <= 1 && _vein == null; vy++)
 							{

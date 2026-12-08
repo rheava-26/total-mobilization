@@ -13,6 +13,13 @@ The tool list comes from the game (GET /tools), so body actions added to the gam
 """
 import json, os, sys, urllib.error, urllib.request
 
+# UTF-8 on every stream, whatever the locale says: on Windows stdin and stdout default to the console's code page (cp1252), which turns an em dash into "\u00e2\u20ac\u201d" and garbles emoji
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception: pass
+try: sys.stdout.reconfigure(newline="\n")   # one message per line, never \r\n
+except Exception: pass
+
 URL = os.environ.get("LEVY_AGENT_URL", "http://127.0.0.1:9330").rstrip("/")
 TOKEN = os.environ.get("LEVY_AGENT_TOKEN", "")
 MAX_WAIT_S = 45.0
@@ -20,19 +27,20 @@ PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 
 def http(path, args=None, timeout=30):
-    req = urllib.request.Request(URL + path, data=json.dumps(args or {}).encode(), method="POST")
-    req.add_header("Content-Type", "application/json")
+    req = urllib.request.Request(URL + path, data=json.dumps(args or {}, ensure_ascii=False).encode("utf-8"), method="POST")
+    req.add_header("Content-Type", "application/json; charset=utf-8")
     req.add_header("Authorization", "Bearer " + TOKEN)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
+            return json.loads(r.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as e:
-        try: return json.loads(e.read())
+        try: return json.loads(e.read().decode("utf-8", "replace"))
         except Exception: return {"ok": False, "error": f"HTTP {e.code}"}
     except Exception as e:
         return {"ok": False, "error": f"the game is not reachable ({type(e).__name__}: {e})"}
 
 
+_stopped = False
 _tools = None
 def tools():
     global _tools
@@ -57,6 +65,10 @@ def call_tool(name, args):
         timeout = args["timeout_s"] + 15
     want_json = bool(args.pop("json", False)) if name == "status" else False
     r = http("/tool/" + name, args, timeout=timeout)
+    if r.get("stopped"):
+        global _stopped
+        _stopped = True
+        return {"content": [{"type": "text", "text": "error: " + str(r.get("error", "this agent was stopped by the operator"))}], "isError": True}
     if not r.get("ok"):
         return {"content": [{"type": "text", "text": "error: " + str(r.get("error", r))}], "isError": True}
     res = r.get("result")
@@ -77,10 +89,20 @@ def reply(id_, result=None, error=None):
     msg = {"jsonrpc": "2.0", "id": id_}
     if error is not None: msg["error"] = error
     else: msg["result"] = result
-    sys.stdout.write(json.dumps(msg) + "\n"); sys.stdout.flush()
+    sys.stdout.write(json.dumps(msg, ensure_ascii=False) + "\n"); sys.stdout.flush()
+
+
+def note_pid():
+    """Append this process's id to the run's pid file (LEVY_AGENT_PIDFILE) so stop_agent.sh can end the whole tree."""
+    pf = os.environ.get("LEVY_AGENT_PIDFILE")
+    if pf:
+        try:
+            with open(pf, "a", encoding="utf-8") as f: f.write("bridge %d native\n" % os.getpid())
+        except Exception: pass
 
 
 def main():
+    note_pid()
     for line in sys.stdin:
         line = line.strip()
         if not line: continue
@@ -100,6 +122,7 @@ def main():
             elif method == "tools/call":
                 p = m.get("params") or {}
                 reply(id_, call_tool(p.get("name", ""), dict(p.get("arguments") or {})))
+                if _stopped: sys.exit(0)   # the operator stopped this agent: the bridge ends, and with it the session's only way to act
             elif method in ("resources/list", "prompts/list"): reply(id_, {method.split("/")[0]: []})
             else: reply(id_, error={"code": -32601, "message": "method not found: " + str(method)})
         except Exception as e:

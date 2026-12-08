@@ -60,6 +60,24 @@ namespace Levy.Common.Agents.Link
 		// tactics runner state (main thread)
 		public uint ReportEveryTicks, LastReportTick;
 		public bool Fleeing; public int FightRulesUsed; public uint LastExplosiveTick;
+		/// <summary>Set by /admin/stop_agent: the operator stopped this agent; every further tool call is refused.</summary>
+		public volatile bool Stopped;
+		/// <summary>The agent-level default leash (set_bounds); a script's or a call's own bounds are laid over it.</summary>
+		public Bounds Bounds; public Bounds CallBounds; public uint CallBoundsTick; private Bounds _defBound;
+		/// <summary>Named wake timers (the timer tool).</summary>
+		public readonly List<AgentTimer> Timers = new();
+		/// <summary>The bounds in force for a body action started now: the running script's, else the one given on the call, else the default (anchored where the next action starts).</summary>
+		public Bounds ActiveBounds
+		{
+			get
+			{
+				if (Script != null && !Script.Finished && Script.Bnd != null) return Script.Bnd;
+				if (CallBounds != null) { if (Body?.IsBusy == true || Main.GameUpdateCount - CallBoundsTick < 2) return CallBounds; CallBounds = null; }
+				if (Bounds == null || Bounds.Empty) return null;
+				if (_defBound == null || Body?.IsBusy != true) _defBound = Bounds.Bind(this);
+				return _defBound;
+			}
+		}
 
 		public SoldierRecord Record => RosterSystem.Instance?.Regulars.FirstOrDefault(r => r.Id == LevyId);
 		public IAgentBody Body => AgentBodies.Get(LevyId);
@@ -119,7 +137,11 @@ namespace Levy.Common.Agents.Link
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
 			}
 			a.Inbox.Enqueue(e); a.EventsSent++;
+<<<<<<< HEAD
 			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || AlwaysWakes(kind)) a.Signal.Release();
+=======
+			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || kind == "check_in" || kind == "timer") a.Signal.Release();
+>>>>>>> a8c6cf7
 			AgentRunRecorder.Event(a, e);
 			return e;
 		}
@@ -135,7 +157,11 @@ namespace Levy.Common.Agents.Link
 				while (a.Inbox.TryDequeue(out var e))
 				{
 					outList.Add(e);
+<<<<<<< HEAD
 					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || AlwaysWakes(e.Kind)) wake = true;
+=======
+					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || e.Kind == "check_in" || e.Kind == "timer") wake = true;
+>>>>>>> a8c6cf7
 				}
 				if (wake || (outList.Count > 0 && kinds == null)) return outList;
 				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;

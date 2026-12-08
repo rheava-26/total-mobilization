@@ -59,16 +59,24 @@ namespace Levy.Common.Agents.Scripts
 	{
 		public const int FightTiles = 14, StuckTicks = 60 * 40;
 		public Agent A; public string Name; public JObject Args; public StopConditions Stop;
+		/// <summary>The leash this run obeys (the agent default with the run's own "bounds" argument laid over it, anchored where the run began); null when there is none.</summary>
+		public Bounds Bnd;
+		/// <summary>False for a script that is told to go somewhere (go_to, return_home): its goal is checked at the start instead of the body's position every tick.</summary>
+		public virtual bool Leashed => true;
 		public uint Started, LastReport, LastProgressTick, FightTicks; public bool StartedDay, Suspended, Finished;
 		/// <summary>How many times a fight has suspended this script (a script that started a body action reads it to tell a fight's cancel from a failure).</summary>
 		public int Suspensions;
 		public string Status = "running", Note = "", FinalReason = "";
 		private Vector2 _anchor; private int _bagSig;
 		public int Actions, ActionsFailed;
+		/// <summary>Tiles the body really travelled while the script was running (not counting the time it was suspended for a fight), and the position it was last counted at.</summary>
+		public double WalkedTiles; private Vector2 _lastP; private bool _haveP;
+		public double ActiveS => Math.Max(0, (Main.GameUpdateCount - Started - FightTicks) / 60.0);
+		public string FightText => FightTicks == 0 ? "" : $"; suspended for fights {FightTicks / 60.0:0} s of {(Main.GameUpdateCount - Started) / 60.0:0} s over {Suspensions} fight{(Suspensions == 1 ? "" : "s")}";
 
 		/// <summary>The full report (a queue's every step outcome and the steps still to run); other scripts have nothing more to say.</summary>
 		public virtual JObject DescribeFull() => Describe();
-		public virtual JObject Describe() => new JObject { ["name"] = Name, ["status"] = Suspended ? "suspended (fighting)" : Status, ["running_s"] = (int)((Main.GameUpdateCount - Started) / 60), ["progress"] = Progress(), ["note"] = Note, ["args"] = Args };
+		public virtual JObject Describe() => new JObject { ["name"] = Name, ["status"] = Suspended ? "suspended (fighting)" : Status, ["running_s"] = (int)((Main.GameUpdateCount - Started) / 60), ["progress"] = Progress(), ["note"] = Note, ["args"] = Args, ["walked_tiles"] = (int)WalkedTiles, ["suspended_s"] = (int)(FightTicks / 60), ["fights"] = Suspensions, ["active_s"] = (int)ActiveS };
 
 		public virtual void Begin() { }
 		/// <summary>One step (body idle or busy); return a non-null reason to finish successfully.</summary>
@@ -121,9 +129,16 @@ namespace Levy.Common.Agents.Scripts
 			{
 				string why = Stop.Check(this);
 				if (why != null) { Finish("done", "stop condition: " + why); return; }
+				if (Bnd != null && !Bnd.Empty && Leashed)
+				{
+					var bf = body.FeetTile; string bv = Bnd.Violation(A, bf.X, bf.Y);
+					if (bv != null) { if (body.IsBusy) body.Cancel(); Finish("bounds", $"stopped at your bounds: {bv}. Walk back inside (go_to), widen them with set_bounds or this script's bounds argument, or start the script again from here"); return; }
+				}
 			}
 			// progress = moving, the bag changing, or a script milestone
 			var p = body.Position;
+			if (_haveP) { float dd = Vector2.Distance(p, _lastP) / 16f; if (dd < 12f) WalkedTiles += dd; }
+			_lastP = p; _haveP = true;
 			if (Vector2.Distance(p, _anchor) > 3 * 16) { _anchor = p; Progressed(); }
 			int sig = BagSig(body); if (sig != _bagSig) { _bagSig = sig; Progressed(); }
 			string done = Step(body);
@@ -191,7 +206,7 @@ namespace Levy.Common.Agents.Scripts
 			Finished = true; Status = status; FinalReason = why ?? "";
 			var d = Describe(); d["reason"] = why; A.LastScript = (JObject)d.DeepClone();
 			try { var f = DescribeFull(); f["reason"] = why; A.LastScriptFull = f; } catch (Exception) { A.LastScriptFull = null; }
-			AgentRegistry.Emit(A, status == "done" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
+			AgentRegistry.Emit(A, status == "done" || status == "bounds" ? "script_done" : status == "stuck" ? "script_stuck" : "script_" + status, $"{Name} {status}: {why}. {Progress()}", d);
 		}
 	}
 
@@ -230,7 +245,17 @@ namespace Levy.Common.Agents.Scripts
 				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
+			{
+				var bt = r.Args.Property("bounds"); bool bclear = bt != null && (bt.Value.Type == JTokenType.Null || bt.Value.Type == JTokenType.String && (((string)bt.Value).Trim() is "none" or "off" or ""));
+				var mb = Bounds.Merge(a.Bounds, bt == null ? null : Bounds.Parse(bt.Value, name + " bounds"), bclear);
+				r.Bnd = mb.Empty && mb.PathRatio == null && mb.PathSlack == null ? null : mb.Bind(a);
+			}
 			r.Started = r.LastReport = r.LastProgressTick = Main.GameUpdateCount; r.StartedDay = Main.dayTime;
+			if (r.Bnd != null && !r.Bnd.Empty && r.Leashed && a.Body != null)
+			{
+				var sf = a.Body.FeetTile; string sv = r.Bnd.Violation(a, sf.X, sf.Y);
+				if (sv != null) throw new ArgumentException($"{name}: you are already outside your bounds: {sv}. Walk back inside first (go_to), or widen the bounds (set_bounds, or the bounds argument of this script)");
+			}
 			r.Begin(); // a script that refuses its arguments (a bad queue step) throws here, before the running one is touched
 			if (a.Script != null && !a.Script.Finished) { try { a.Body?.Cancel(); } catch (Exception) { } a.Script.Finish("cancelled", "replaced by " + name); }
 			a.Script = r;
@@ -252,7 +277,7 @@ namespace Levy.Common.Agents.Scripts
 	internal static class ScriptArgs
 	{
 		private const string I = "int", B = "bool", S = "str", N = "num", L = "list", It = "item", Any = "any";
-		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B, ["detour_loot"] = B };
+		private static readonly Dictionary<string, string> Common = new() { ["loot_pots"] = B, ["loot_chests"] = B, ["loot_crystals"] = B, ["detour_loot"] = B, ["bounds"] = Any };
 		private static readonly Dictionary<string, Dictionary<string, string>> PerScript = new()
 		{
 			["explore"] = new() { ["direction"] = S, ["mode"] = S, ["mine"] = Any, ["stop_at_night"] = B, ["avoid_hostile_biomes"] = B },

@@ -215,6 +215,16 @@ def e2e():
         import traceback; traceback.print_exc()
         check("pickup checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_fx(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("fx checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_wormhole(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("wormhole checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_sys(tk, adm)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -1202,6 +1212,18 @@ def coophuman(ad0):
     while time.time() - t < 1.5: evs_cap += [x for x in events(tk, 0.4) + events(tk0, 0.1) if x["kind"] in ("death", "respawn")]
     admin("lab_army_cap", name="Eve", cap=0)
     check("coophuman 2: a human's active army size does not bench the agent levies attached to her (two agent levies, a size of 1: both bodies stay)", not st_cap["dead"] and "x" in st_cap and not st_cap0["dead"] and "x" in st_cap0 and not evs_cap, f"{st_cap} {st_cap0} events {[x['text'] for x in evs_cap]}")
+    # the speech feed with a human in the world: the speaker's distance in tiles to the nearest human is a number
+    try:
+        st_v = tool(tk, "status")["result"]["body"]
+        vx, vy = st_v["x"], st_v["y"]
+        admin("lab_human_set", slot=11, x=int(vx) + 30, y=int(vy)); time.sleep(1.0)
+        v0 = admin("speech")["latest"]; tool(tk, "say", text="Voice distance check.")
+        vr = admin("speech", since=v0)["lines"]
+        d = vr[0]["distance_tiles"] if vr else None
+        check("speech: with a human player in the world the speaker's distance in tiles to the nearest human is a number", isinstance(d, (int, float)) and 15 <= d <= 45, f"{d} (human put 30 tiles away; body {st_v['x']},{st_v['y']})")
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("speech distance check completed", False, f"{type(e).__name__}: {e}")
     admin("lab_fake_human", slot=11, on=False); time.sleep(2.5); st2 = tool(tk, "status")["result"]["body"]
     evs = []; t = time.time()
     while time.time() - t < 2.0: evs += [x for x in events(tk, 0.4) if x["kind"] in ("death", "respawn")]
@@ -1488,6 +1510,9 @@ def e2e_craft(tk, adm):
         n0 = bag_count(tk, "Gold Ore"); g0 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
         r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
         n1 = bag_count(tk, "Gold Ore"); g1 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
+        try: left = admin("lab_items_near", x=SX + 62, y=f - 2, r=14)
+        except Exception: left = None
+        note(f"craft mine_vein leftovers: world items within 14 tiles after the call: {left}")
         note(f"craft mine_vein (all in reach): {last[:420]}; Gold Ore in the bag {n0}->{n1}; gold tiles in the area {g0}->{g1}; the lone gold block 6 tiles away and the silver block beside the blob stay; counters {stat('lab_craft_stats')}")
         check("craft: body_mine_vein mines the whole connected vein (14 gold blocks), leaves the separate block and the other ore, and the bag gains the ore", g0 - g1 == 14 and n1 - n0 >= 12 and tiles_in(SX + 70, SX + 70, f - 5, f - 5, GOLD) == 1 and tiles_in(SX + 66, SX + 66, f - 5, f - 5, 9) == 1, f"gold {g0}->{g1} bag {n0}->{n1} {last[:200]}")
         # a long flat vein the body has to walk along
@@ -1609,6 +1634,123 @@ def e2e_mine(tk, adm):
     mine(SX + 43, TY - 1, "stair step 2 across, 3 up", (SX + 41, TY + 2))
 
 
+def e2e_wormhole(tk, adm):
+    """A Wormhole Potion click on an agent's map head, the server half: the sender must be alive and hold a potion and the levy must be an agent with a body; one potion is used and the player lands beside the levy."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]
+    admin("lab_fake_human", slot=8, name="Eve2", on=True)
+    admin("lab_human_set", slot=8, x=x0 + 300, y=y0 - 3, life=100, life_max=100)
+    r0 = admin("lab_wormhole", slot=8, agent=aid)
+    check("wormhole: without a potion nothing happens and the player is told", r0["ok"] is False and "Wormhole" in (r0["why"] or ""), str(r0))
+    admin("lab_human_item", slot=8, item=2997, count=3, at=6)
+    r1 = admin("lab_wormhole", slot=8, agent=aid)
+    check("wormhole: with a potion the player lands beside the agent levy and one potion is used", r1["ok"] is True and r1["potions_before"] == 3 and r1["potions_after"] == 2 and abs(r1["x"] + 10 - r1["levy_x"]) <= 90 and abs(r1["y"] + 21 - r1["levy_y"]) <= 80, str(r1))
+    r2 = admin("lab_wormhole", slot=8, agent=aid, dead=True)
+    check("wormhole: not while dead (the potion is kept)", r2["ok"] is False and r2["potions_after"] == 2, str(r2))
+    admin("lab_human_set", slot=8, dead=False, life=100)
+    plain = admin("lab_coop_levy", body=False, n=1, name="Pvt. Plain")["levy_ids"][0]
+    r3 = admin("lab_wormhole", slot=8, levy_id=plain)
+    check("wormhole: an ordinary levy cannot be teleported to (the potion is kept)", r3["ok"] is False and r3["potions_after"] == 2, str(r3))
+    admin("lab_fake_human", slot=8, name="Eve2", on=False)
+
+def e2e_fx(tk, adm):
+    """What an agent body does is sent to clients as sounds and dust (a dedicated server plays none itself): a pickaxe swing and a tile hit and break reach the relay, which counts what it caught (no client is connected here, so what is checked is the server half)."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    set_tiles(box_tiles(SX - 6, SX + 40, f - 30, f, -1) + box_tiles(SX - 6, SX + 40, y0, y0 + 20, 1))
+    admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(0.8)
+    set_tiles([[SX + 7, f, 0], [SX + 7, f - 1, 0]])
+    s0 = admin("lab_fx_stats")
+    r, last, b = act(tk, "body_mine", tile=[SX + 7, f], max_s=30)
+    s1 = admin("lab_fx_stats")
+    check("fx: mining a block sends the swing and tile sounds to the relay (the server plays none; a client gets them in one AgentFx packet)", s1["sounds"] >= s0["sounds"] + 2 and "Terraria/Sounds/" in s1["last_sound"], f"{s0} -> {s1} {last[:120]}")
+    check("fx: and the dust the hits and the break make", s1["dust"] > s0["dust"], f"{s0} -> {s1}")
+    s2 = admin("lab_fx_stats"); pr = tool(tk, "body_place", item_type="Stone Block", tile=[SX + 7, f]); wait_idle(tk, 30); s3 = admin("lab_fx_stats")
+    check("fx: placing a block is sent too (the tile's place sound)", s3["sounds"] > s2["sounds"], f"{s2} -> {s3} {json.dumps(pr.get('result'))[:120]}")
+    note(f"fx: last sound relayed {s1['last_sound']}; packets sent {s1['packets']} (no client connected in this lab)")
+
+def agent_looks():
+    """Every agent levy has its own look (the record's, saved and sent to clients like an ordinary levy's), the operator can set it, and a new agent's is stable by levy id."""
+    r1 = admin("spawn_agent", id="look1", name="Pvt. Look1", start_kit=False)
+    r2 = admin("spawn_agent", id="look2", name="Pvt. Look2", start_kit=False)
+    r3 = admin("spawn_agent", id="look3", name="Pvt. Look3", start_kit=False, appearance={"male": False, "hair": 7, "hair_color": "#112233", "shirt_color": [200, 10, 20]})
+    a1, a2, a3 = r1.get("appearance") or {}, r2.get("appearance") or {}, r3.get("appearance") or {}
+    check("looks: two new agents get different looks (they were identical)", bool(a1) and bool(a2) and a1 != a2, f"{a1} | {a2}")
+    check("looks: the operator's appearance object is applied (male, hair style, colours as hex or r,g,b); the rest is rolled", a3.get("male") is False and a3.get("hair") == 7 and a3.get("hair_color") == "#112233" and a3.get("shirt_color") == "#c80a14" and a3.get("skin_variant") in (4, 5, 6, 7, 9), str(a3))
+    s1 = admin("set_appearance", agent="look1", preset="a1")["appearance"]
+    check("looks: set_appearance applies the table's look (Pvt. Ada: a woman, auburn bob, olive tunic) to a running agent", s1.get("male") is False and s1.get("hair_color") == "#5a2a1c" and s1.get("shirt_color") == "#5f6b3a" and s1.get("hair") == 8, str(s1))
+    s2 = admin("set_appearance", agent="look1", gender="male", hair=3)["appearance"]
+    check("looks: set_appearance changes only what is named, and a gender change puts the skin variant on that gender's list", s2.get("male") is True and s2.get("hair") == 3 and s2.get("shirt_color") == "#5f6b3a" and s2.get("skin_variant") in (0, 1, 2, 3, 8), str(s2))
+    r5 = admin("spawn_agent", id="look5", name="Pvt. Look5", start_kit=False, appearance="a5")["appearance"]
+    check("looks: spawn_agent appearance \"a5\" takes the table's look", r5.get("male") is False and r5.get("shirt_color") == "#7a7a4a", str(r5))
+    bad = call("/admin/spawn_agent", {"id": "look4", "appearance": {"hair": 999}}, A.admin)
+    check("looks: an appearance that is not a look is refused and makes no agent", bad[1].get("ok") is False and "hair" in json.dumps(bad[1]), str(bad)[:200])
+
+def get_admin(path, token=None):
+    """GET /admin/<path> (a query string allowed): (status, json)."""
+    req = urllib.request.Request(A.url + "/admin/" + path, method="GET")
+    if token: req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+def agent_voice():
+    """Agent voices: the catalog, set_voice (list, set, refuse), saved with the record across a rebind, and the speech feed (order, since, UTF-8, distance, admin only)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    cat = json.load(open(os.path.join(here, "voice", "voices.json"), encoding="utf-8"))["voices"]
+    ids = [v["id"] for v in cat]
+    r1 = admin("spawn_agent", id="voice1", name="Pvt. Voice1", start_kit=False); t1 = r1["token"]
+    r2 = admin("spawn_agent", id="voice2", name="Pvt. Voice2", start_kit=False); t2 = r2["token"]
+    mod_copy = os.path.join(here, "..", "..", "Levy", "Common", "Agents", "Link", "AgentVoices.json")
+    if os.path.exists(mod_copy):
+        check("voices: the mod's embedded catalog is the same file as tools/agents/voice/voices.json", open(mod_copy, "rb").read() == open(os.path.join(here, "voice", "voices.json"), "rb").read())
+    lst = tool(t1, "set_voice").get("result", {})
+    got = [v["id"] for v in lst.get("voices", [])]
+    check("voices: set_voice with no argument lists the whole catalog with a plain description each and names the current voice", got == ids and all(v.get("description") for v in lst["voices"]) and lst.get("your_voice") in ids and lst.get("chosen") is False, str(lst)[:300])
+    d1, d2 = lst["your_voice"], tool(t2, "set_voice").get("result", {}).get("your_voice")
+    check("voices: a default voice is given per agent until it picks (stable between calls)", tool(t1, "set_voice").get("result", {}).get("your_voice") == d1 and d2 in ids, f"{d1} {d2}")
+    bad = tool(t1, "set_voice", voice="no_such_voice")
+    check("voices: an unknown voice id is refused and the refusal carries the list", bad.get("ok") is False and "Voices:" in json.dumps(bad) and ids[0] in json.dumps(bad), json.dumps(bad)[:200])
+    pick = ids[-1] if d1 != ids[-1] else ids[-2]
+    ok = tool(t1, "set_voice", voice=pick)
+    again = tool(t1, "set_voice").get("result", {})
+    check("voices: set_voice sets the voice and the list then shows it as chosen", ok.get("ok") and ok["result"]["voice"] == pick and again.get("your_voice") == pick and again.get("chosen") is True, str(ok)[:200] + str(again)[:100])
+    pick2 = ids[1] if d2 != ids[1] else ids[2]
+    op = admin("set_voice", agent="voice2", voice=pick2)
+    check("voices: the operator sets a voice with /admin/set_voice and an unknown one is refused", op["voice"] == pick2 and call("/admin/set_voice", {"agent": "voice2", "voice": "zzz"}, A.admin)[1].get("ok") is False and tool(t2, "set_voice")["result"]["your_voice"] == pick2)
+    rt = admin("lab_voice_roundtrip", agent="voice1", unbind=True)
+    check("voices: the voice is saved with the levy record, loads back from the save, and an ordinary record carries no voice key", rt["saved"] == pick and rt["loaded"] == pick and rt["plain_has_key"] is False, str(rt))
+    rb = admin("add_agent", id="voice1b", levy_id=rt["levy_id"])
+    after = tool(rb["token"], "set_voice").get("result", {})
+    check("voices: a rebound agent (same levy, new binding) still has the chosen voice", after.get("your_voice") == pick and after.get("chosen") is True, str(after)[:200])
+    # the speech feed
+    s0 = admin("speech")
+    lines = ["First line.", "Second: em dash — and an emoji \U0001F600, café.", "Third line from the other agent."]
+    tool(rb["token"], "say", text=lines[0]); tool(t2, "say", text=lines[1]); tool(rb["token"], "say", text=lines[2])
+    sp = admin("speech", since=s0["latest"])
+    rows = sp["lines"]
+    check("speech: the say lines come back in order with seq, agent, name, voice, text and tick", [r["text"] for r in rows] == lines and [r["seq"] for r in rows] == sorted(r["seq"] for r in rows) and rows[0]["agent"] == "voice1b" and rows[1]["agent"] == "voice2" and rows[0]["voice"] == pick and rows[1]["voice"] == pick2 and all(isinstance(r["tick"], int) and r["name"] for r in rows), json.dumps(rows, ensure_ascii=False)[:400])
+    check("speech: text keeps UTF-8 whole (em dash, emoji, accented letter)", rows[1]["text"] == lines[1] and "—" in rows[1]["text"] and "\U0001F600" in rows[1]["text"])
+    c, g = get_admin("speech?since=" + str(rows[0]["seq"]), A.admin)
+    check("speech: GET /admin/speech?since=N returns only the lines after N", c == 200 and [r["text"] for r in g["result"]["lines"]] == lines[1:], str(g)[:300])
+    c, g2 = get_admin("speech?since=" + str(sp["latest"]), A.admin)
+    check("speech: since the newest seq the feed is empty", c == 200 and g2["result"]["lines"] == [] and g2["result"]["latest"] == sp["latest"])
+    long_t = "x" * 280 + " — end"
+    tool(t2, "say", text=long_t)
+    ln = admin("speech", since=sp["latest"])["lines"]
+    check("speech: a long line is whole as said (only the say limit of 300 applies)", len(ln) == 1 and ln[0]["text"] == long_t, str(len(ln[0]["text"]) if ln else None))
+    check("speech: with no human player in the world the speaker's distance is null", all(r["distance_tiles"] is None for r in rows), str([r["distance_tiles"] for r in rows]))
+    # admin only
+    c1, e1 = get_admin("speech?since=0")
+    c2, e2 = get_admin("speech?since=0", rb["token"])
+    c3, e3 = call("/admin/speech", {}, rb["token"])
+    c4, e4 = call("/tool/speech", {}, rb["token"])
+    c5, e5 = call("/tools", None, rb["token"])
+    names = [t["name"] for t in e5.get("result", [])]
+    check("speech: the feed needs the admin token (no token and an agent's token are refused) and no agent tool exposes it", c1 == 401 and c2 == 401 and c3 == 401 and e4.get("ok") is False and "speech" not in names and "set_voice" in names, f"{c1} {c2} {c3} {e4} voice tool listed {'set_voice' in names}")
+
+
 def e2e_peek(tk, adm):
     """peek_chest: a chest within reach or seen within N tiles is listed, read only; an unseen or far one is refused with the reason."""
     x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
@@ -1620,6 +1762,7 @@ def e2e_peek(tk, adm):
     tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
     check("peek: peek_chest is a tool", "peek_chest" in names, str(names)[:200])
     set_tiles(box_tiles(SX - 6, SX + 120, f - 30, f, -1) + box_tiles(SX - 6, SX + 120, y0, y0 + 20, 1))
+    for x in range(SX - 6, SX + 40, 8): admin("lab_raw_tiles", tiles=[[x, f - 3, 4]])   # the strip is lit by its own torches: a body sees by the torches in its bag, and the sections before this one leave none (craft empties the bag)
     admin("lab_clear_hostiles"); tpx(adm, SX + 4, f); time.sleep(0.8)
     near = admin("lab_chest_make", x=SX + 8, y=f, item=9, count=37)        # 4 tiles away
     mid = admin("lab_chest_make", x=SX + 20, y=f, item=22, count=11)       # 16 tiles away
@@ -1670,6 +1813,11 @@ def e2e_pickup(tk, adm):
     k = admin("lab_item_at", px=b["x"], py=b["y"], item=ITEM_SPARK, count=1, delay=0)
     advance(20); s2 = st()
     check("pickup 1: a single item's popup is its name alone", s2["last_popup"] == "Wand of Sparking" and bag_count(tk, "Wand of Sparking") >= 1, str(s2))
+    check("pickup 1: the popup of a rarity 0 item is white (it was black: the server's ItemRarity table is empty)", s1.get("last_popup_rgb") == [255, 255, 255], str(s1.get("last_popup_rgb")))
+    note(f"pickup 1: what the old colour source gives on this server: ItemRarity.GetColor(0) = {s1.get('server_rare0_rgb')}, GetColor(1) = {s1.get('server_rare1_rgb')} (a rarity 1 item should be [150, 150, 255])")
+    k = admin("lab_item_at", px=b["x"], py=b["y"], item=50, count=1, delay=0)  # Magic Mirror, rarity 1
+    advance(20); s3 = st()
+    check("pickup 1: the popup of a rarity 1 item is the rarity blue", s3["last_popup"] == "Magic Mirror" and s3.get("last_popup_rgb") == [150, 150, 255], str(s3))
     # 2. an item beside the body, inside the grab range but not touching: it flies to the body, then goes in
     b = bp(); w1 = bag_count(tk, "Wood"); s0 = st()
     k = admin("lab_item_at", px=b["right"] + 30, py=b["y"], item=9, count=5, delay=0)
@@ -2165,7 +2313,7 @@ def e2e_companion(tk, adm):
                 tl.append([x, y0, 1])
             admin("lab_set_tiles", tiles=tl)
             for x in range(CX - 40, CX + 60, 8): admin("lab_raw_tiles", tiles=[[x, y0 - 3, 4]])   # torches along the strip keep it lit
-        admin("lab_set_tiles", tiles=[[CX + 8, y0 - 1, 8], [CX + 8, y0 - 2, 8], [CX + 20, y0 - 1, 7], [CX + 20, y0 - 2, 7], [CX + 21, y0 - 1, 7], [CX + 21, y0 - 2, 7]])   # gold (id 8) near, copper (id 7) farther
+        admin("lab_set_tiles", tiles=[[CX + 8, y0 - 1, 8], [CX + 8, y0 - 2, 8], [CX + 34, y0 - 1, 7], [CX + 34, y0 - 2, 7], [CX + 35, y0 - 1, 7], [CX + 35, y0 - 2, 7]])   # gold (id 8) near, the chest (CX-12) next, copper (id 7) clearly farther (mine_until loots in order of distance: with the copper as near as the chest the chest was a coin toss)
     scene()
     homes = admin("lab_team", x=CX, y=y0)["homes"]; spawn0 = homes[0]
     admin("lab_set_spawn", x=CX + 28, y=y0 - 2)   # the squad's home is east of the work: the chest beside it is a team chest
@@ -2649,6 +2797,14 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("pickup checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_fx(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("fx checks completed", False, f"{type(e).__name__}: {e}")
+        try: e2e_wormhole(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("wormhole checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_e2e:
         e2e(); log(f"self-check pass={PASS} fail={FAIL}"); return
@@ -2903,6 +3059,14 @@ def main():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("sp checks completed", False, f"{type(e).__name__}: {e}")
+    try: agent_looks()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("look checks completed", False, f"{type(e).__name__}: {e}")
+    try: agent_voice()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("voice checks completed", False, f"{type(e).__name__}: {e}")
     coop()
     log(f"self-check pass={PASS} fail={FAIL}")
 

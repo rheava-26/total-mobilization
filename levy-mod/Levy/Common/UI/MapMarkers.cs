@@ -11,6 +11,7 @@ using Terraria.Localization;
 using Terraria.Map;
 using Terraria.ModLoader;
 using Terraria.UI;
+using Levy.Common.Agents.Link;
 using Levy.Common.Officers;
 using Levy.Common.Systems;
 using Levy.Content.NPCs;
@@ -54,6 +55,29 @@ namespace Levy.Common.UI
 				if (len >= need) continue;
 				Vector2 dir = len > 1.5f ? new Vector2(d.X / len, d.Y / len) : new Vector2(0.70711f, 0.70711f);
 				p = heads[i] + dir * need;
+			}
+			return p;
+		}
+
+		/// <summary>
+		/// Pushes a marker out of the way of the others already placed (heads, earlier pips): a marker closer than <paramref name="need"/> pixels to one moves straight away from it until it just clears,
+		/// and a few passes settle a crowd. Dead on top of another, it leaves along <paramref name="fallbackAngle"/> (different for each marker, so a stack fans out instead of moving as one).
+		/// </summary>
+		public static Vector2 Separate(Vector2 p, float need, Vector2[] placed, int count, float fallbackAngle)
+		{
+			for (int pass = 0; pass < 4; pass++)
+			{
+				bool moved = false;
+				for (int j = 0; j < count; j++)
+				{
+					Vector2 d = p - placed[j];
+					float len = d.Length();
+					if (len >= need) continue;
+					Vector2 dir = len > 1.5f ? new Vector2(d.X / len, d.Y / len) : new Vector2(MathF.Cos(fallbackAngle), MathF.Sin(fallbackAngle));
+					p = placed[j] + dir * need;
+					moved = true;
+				}
+				if (!moved) break;
 			}
 			return p;
 		}
@@ -157,8 +181,9 @@ namespace Levy.Common.UI
 
 	/// <summary>
 	/// Army, officer and boss markers on all three maps: the corner minimap, the overlay map and the fullscreen map (one ModMapLayer is drawn by vanilla on each).
-	/// Soldiers and summoned units are cyan/blue dots; on the minimap and overlay map they gather into one marker per group with a head-count, on the fullscreen map
-	/// each one is drawn. Vanilla paints its own head icons for town NPCs (an officer is one) and for most bosses on top of every layer, so an officer in the field is
+	/// Soldiers and summoned units are cyan/blue dots, each drawn on its own on all three maps (nudged apart where they overlap, clear of the players' heads); only an army past
+	/// MinimapIndividualMax (minimap, overlay) or FullscreenIndividualMax (fullscreen) gathers into group markers with a head-count. An agent levy is never grouped: it is the head
+	/// the game draws for a player of its look, on a violet disc, with its name on hover. Vanilla paints its own head icons for town NPCs (an officer is one) and for most bosses on top of every layer, so an officer in the field is
 	/// a gold ring around that icon and a boss a pulsing red ring around its icon; a boss with no icon of its own (the Moon Lord's core) gets a red disc as well.
 	/// Always one marker per boss. Client draw only; it reads state the game already syncs.
 	/// </summary>
@@ -193,6 +218,12 @@ namespace Levy.Common.UI
 		private static object[] _src = new object[128];
 		private static int[] _assign = new int[128];
 		private static int _n;
+		// the agent levies: never grouped, each drawn as its own head
+		private static Vector2[] _agentTile = new Vector2[16];
+		private static SoldierNPC[] _agentSrc = new SoldierNPC[16];
+		private static int _agentN;
+		private static Vector2[] _pipPos = new Vector2[128]; // where the pips were placed this frame (map pixels), so the next one keeps clear of them
+		private static bool _headBroken;
 		private static readonly Vector2[] GroupSum = new Vector2[LevyConstants.MapMarkers.MaxArmyMarkers];
 		private static readonly int[] GroupCount = new int[LevyConstants.MapMarkers.MaxArmyMarkers];
 		private static readonly int[] GroupFirst = new int[LevyConstants.MapMarkers.MaxArmyMarkers];
@@ -250,12 +281,16 @@ namespace Levy.Common.UI
 
 		private static void GatherArmy()
 		{
-			_n = 0;
+			_n = 0; _agentN = 0;
 			var roster = RosterSystem.Instance;
 			if (roster != null)
 			{
 				foreach (SoldierNPC s in roster.ActiveBodies())
-					if (s != null && s.IsAlive) AddMember(s.NPC.Center, s.IsMilitia ? KMilitia : KRegular, s);
+				{
+					if (s == null || !s.IsAlive) continue;
+					if (s.Record != null && s.Record.AgentMode && _agentN < LevyConstants.MapMarkers.MaxAgentHeads) { AddAgent(s); continue; }
+					AddMember(s.NPC.Center, s.IsMilitia ? KMilitia : KRegular, s);
+				}
 			}
 			var summons = SummonedUnitSystem.Instance?.ActiveBodies;
 			if (summons != null)
@@ -267,6 +302,12 @@ namespace Levy.Common.UI
 					if (npc != null && npc.active && body.IsAlive) AddMember(npc.Center, KSummon, npc);
 				}
 			}
+		}
+
+		private static void AddAgent(SoldierNPC s)
+		{
+			if (_agentN == _agentTile.Length) { Array.Resize(ref _agentTile, _agentN * 2); Array.Resize(ref _agentSrc, _agentN * 2); }
+			_agentTile[_agentN] = s.NPC.Center / LevyConstants.TilePx; _agentSrc[_agentN] = s; _agentN++;
 		}
 
 		private static void AddMember(Vector2 world, byte kind, object source)
@@ -284,10 +325,98 @@ namespace Levy.Common.UI
 
 		private static void DrawArmy(ref MapOverlayDrawContext c, in Frame f, ref string text)
 		{
-			if (_n == 0) return;
-			if (f.Mode == Mode.Fullscreen && _n <= LevyConstants.MapMarkers.FullscreenIndividualMax)
+			if (_n > 0) DrawPips(ref c, in f, ref text);
+			if (_agentN > 0) DrawAgents(ref c, in f, ref text); // on top of the pips: an agent's head is never buried under them
+		}
+
+		/// <summary>Every agent levy as its own head icon (the head a player of its look is drawn with) on a violet disc, fanned out where several stand together, clear of the players' heads. Hovering shows its name.</summary>
+		private static void DrawAgents(ref MapOverlayDrawContext c, in Frame f, ref string text)
+		{
+			int size = Px(LevyConstants.MapMarkers.AgentHeadDisc, f.Ui);
+			float scale = LevyConstants.MapMarkers.AgentHeadScale * c.DrawScale;
+			float need = size + 2f * f.Ui;
+			float needHead = LevyConstants.MapMarkers.PlayerHeadHalfPx * c.DrawScale + size * 0.5f + LevyConstants.MapMarkers.HeadClearGap * f.Ui;
+			if (_pipPos.Length < _agentN) _pipPos = new Vector2[Math.Max(_agentN, _pipPos.Length * 2)];
+			int placed = 0; float mapScale = Math.Max(0.01f, c.MapScale); bool wormTaken = false, anyPort = false;
+			Texture2D disc = GetTexture(MarkerShape.Disc, size, 0);
+			for (int k = 0; k < _agentN; k++)
 			{
-				for (int i = 0; i < _n; i++) DrawSoldierPip(ref c, in f, i, ref text);
+				Vector2 p = Project(ref c, _agentTile[k]);
+				float ang = k * 2.399963f; // the golden angle: stacked agents leave in different directions
+				p = MapMarkerGeometry.Separate(p, needHead, Heads, _headN, ang);
+				p = MapMarkerGeometry.Separate(p, need, _pipPos, placed, ang);
+				p = MapMarkerGeometry.Separate(p, needHead, Heads, _headN, ang);
+				_pipPos[placed++] = p;
+				if (!f.Fits(p, size * 0.5f)) continue;
+				Vector2 tile = MapMarkerGeometry.Unproject(p, c.MapPosition, c.MapOffset, mapScale);
+				bool over = Stamp(ref c, disc, tile, LevyConstants.MapMarkers.AgentViolet);
+				// a Wormhole Potion in the bag: the head is a teammate's (vanilla: bigger, "click to teleport"), a click asks to land beside the levy
+				bool port = over && f.Mode == Mode.Fullscreen && !wormTaken && CanWormhole();
+				DrawAgentHead(_agentSrc[k], p, port ? scale * 1.5f : scale);
+				if (over) text = _agentSrc[k].SoldierName;
+				if (port)
+				{
+					wormTaken = true; anyPort = true;
+					text = Language.GetTextValue("Game.TeleportTo", _agentSrc[k].SoldierName);
+					if (!_wormOver) Terraria.Audio.SoundEngine.PlaySound(in SoundID.MenuTick);
+					if (Main.mouseLeft && Main.mouseLeftRelease && _agentSrc[k].Record != null)
+					{
+						Main.mouseLeftRelease = false; Main.mapFullscreen = false;
+						AgentWormhole.Request(_agentSrc[k].Record.Id);
+					}
+				}
+			}
+			_wormOver = anyPort;
+		}
+
+		private static bool _wormOver;
+
+		/// <summary>The local player could use a Wormhole Potion on an agent's head: multiplayer or single player, alive, with a potion in the bag (or the Void Bag).</summary>
+		private static bool CanWormhole()
+		{
+			if (Main.netMode == NetmodeID.Server || Main.cancelWormHole) return false;
+			Player me = Main.LocalPlayer;
+			return me != null && me.active && !me.dead && !me.ghost && me.HasUnityPotion();
+		}
+
+		/// <summary>The head the game draws for a player of this levy's look (Main.PlayerRenderer.DrawPlayerHead on the levy's dummy), centred on a map pixel. Draw thread only; a failure turns the head off for the session (the violet disc stays).</summary>
+		private static void DrawAgentHead(SoldierNPC s, Vector2 p, float scale)
+		{
+			Player d = s?.Dummy;
+			if (d == null || _headBroken) return;
+			try
+			{
+				if (d.bodyFrame.Width == 0) d.bodyFrame = new Rectangle(0, 0, 40, 56); // a body never drawn on this client has no frame yet
+				Main.PlayerRenderer.DrawPlayerHead(Main.Camera, d, p, 1f, scale);
+			}
+			catch (Exception e) { _headBroken = true; ModContent.GetInstance<global::Levy.Levy>()?.Logger.Warn("Levy: agent map heads failed to draw and are off for this session (the discs stay); logged once: " + e); }
+		}
+
+		/// <summary>The soldiers on their own (minimap, overlay and fullscreen alike, up to the caps), nudged apart where they overlap; past the cap, tight groups share one marker with a head-count.</summary>
+		private static void DrawPips(ref MapOverlayDrawContext c, in Frame f, ref string text)
+		{
+			int limit = f.Mode == Mode.Fullscreen ? LevyConstants.MapMarkers.FullscreenIndividualMax : LevyConstants.MapMarkers.MinimapIndividualMax;
+			if (_n <= limit)
+			{
+				int size = Px(LevyConstants.MapMarkers.SoldierPip, f.Ui);
+				bool spread = _n <= LevyConstants.MapMarkers.PipSpreadMax;
+				if (spread && _pipPos.Length < _n) _pipPos = new Vector2[Math.Max(_n, _pipPos.Length * 2)];
+				float need = size + 1f * f.Ui, needHead = LevyConstants.MapMarkers.PlayerHeadHalfPx * c.DrawScale + size * 0.5f + LevyConstants.MapMarkers.HeadClearGap * f.Ui;
+				float ms = Math.Max(0.01f, c.MapScale);
+				for (int i = 0; i < _n; i++)
+				{
+					Vector2 tile = _tile[i];
+					if (spread)
+					{
+						Vector2 p = Project(ref c, tile); float ang = i * 2.399963f;
+						p = MapMarkerGeometry.Separate(p, needHead, Heads, _headN, ang);
+						p = MapMarkerGeometry.Separate(p, need, _pipPos, i, ang);
+						p = MapMarkerGeometry.Separate(p, needHead, Heads, _headN, ang);
+						_pipPos[i] = p;
+						tile = MapMarkerGeometry.Unproject(p, c.MapPosition, c.MapOffset, ms);
+					}
+					DrawSoldierPip(ref c, in f, i, tile, ref text);
+				}
 				return;
 			}
 			// Minimap and overlay map: gather the army into markers. The reach is a number of tiles (so an army reads the same at any zoom), never tighter than a few pixels.
@@ -299,7 +428,7 @@ namespace Levy.Common.UI
 			for (int g = 0; g < groups; g++)
 			{
 				int count = GroupCount[g];
-				if (count == 1) { DrawSoldierPip(ref c, in f, GroupFirst[g], ref text); continue; }
+				if (count == 1) { DrawSoldierPip(ref c, in f, GroupFirst[g], _tile[GroupFirst[g]], ref text); continue; }
 
 				Vector2 tile = MapMarkerGeometry.GroupCentre(GroupSum[g], count);
 				int basePx = count >= LevyConstants.MapMarkers.ArmyLargeCount ? LevyConstants.MapMarkers.ArmyPipLarge
@@ -344,14 +473,14 @@ namespace Levy.Common.UI
 			}
 		}
 
-		private static void DrawSoldierPip(ref MapOverlayDrawContext c, in Frame f, int i, ref string text)
+		private static void DrawSoldierPip(ref MapOverlayDrawContext c, in Frame f, int i, Vector2 tile, ref string text)
 		{
 			int size = Px(LevyConstants.MapMarkers.SoldierPip, f.Ui);
-			if (!f.Fits(Project(ref c, _tile[i]), size * 0.5f)) return;
+			if (!f.Fits(Project(ref c, tile), size * 0.5f)) return;
 			Color color = _kind[i] == KMilitia ? LevyConstants.MapMarkers.MilitiaBlue
 				: _kind[i] == KSummon ? LevyConstants.MapMarkers.SummonAqua
 				: LevyConstants.MapMarkers.RegularCyan;
-			if (Stamp(ref c, GetTexture(MarkerShape.Disc, size, 0), _tile[i], color)) text = NameOf(i);
+			if (Stamp(ref c, GetTexture(MarkerShape.Disc, size, 0), tile, color)) text = NameOf(i);
 		}
 
 		private static string NameOf(int i) => _src[i] is SoldierNPC s ? s.SoldierName : _src[i] is NPC n ? n.GivenOrTypeName : "";

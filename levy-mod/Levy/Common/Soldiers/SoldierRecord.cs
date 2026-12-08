@@ -89,6 +89,8 @@ namespace Levy.Common.Soldiers
 		// ---- agent body (Common/Agents/Body) ----
 		/// <summary>This levy is the body of an LLM agent: it carries a player inventory and takes body actions (mine, place, loot, craft, shop, use items). Only live while the master switch is on (<see cref="Agents.Body.AgentSwitch"/>). Saved; off for old saves.</summary>
 		public bool AgentMode;
+		/// <summary>An agent levy's chosen speech voice (an id from AgentVoices.json); empty = the agent's default. Saved only on agent records, never sent to clients.</summary>
+		public string Voice = "";
 		/// <summary>The agent's player inventory (bag, coins, ammo, vanity, banks, bed spawn). Null for every ordinary levy. Saved with the record.</summary>
 		public Agents.Body.AgentInventory Agent;
 		/// <summary>Combat tactics a commander (an agent through the link, later an order) may set per levy; each is read by the combat brain and ignored while unset, so an ordinary levy fights exactly as before. Not saved.
@@ -229,6 +231,7 @@ namespace Levy.Common.Soldiers
 			};
 			if (KillsByType.Count > 0) tag["killsByType"] = SaveKillsByType();
 			if (WorkClaim >= 0) tag["workClaim"] = WorkClaim;   // only a working levy carries this key
+			if (!string.IsNullOrEmpty(Voice)) tag["voice"] = Voice;
 			if (AgentMode) tag["agentMode"] = true;            // only agent records carry these keys: an ordinary record saves exactly as before
 			if (Agent != null) tag["agent"] = Agent.Save();
 			return tag;
@@ -285,6 +288,7 @@ namespace Levy.Common.Soldiers
 			if (t.ContainsKey("ext")) { foreach (var kv in t.GetCompound("ext")) if (kv.Value is int v) r.Ext[kv.Key] = v; }
 			if (t.ContainsKey("killsByType")) LoadKillsByType(r, t.GetCompound("killsByType"));
 			if (t.ContainsKey("workClaim")) r.WorkClaim = t.GetInt("workClaim");
+			if (t.ContainsKey("voice")) r.Voice = t.GetString("voice");
 			if (t.ContainsKey("agentMode")) r.AgentMode = t.GetBool("agentMode");
 			if (t.ContainsKey("agent")) r.Agent = Agents.Body.AgentInventory.Load(t.GetCompound("agent"));
 			if (r.CurrentHp <= 0) r.CurrentHp = r.MaxHp;

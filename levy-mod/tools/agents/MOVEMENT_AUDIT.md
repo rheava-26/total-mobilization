@@ -44,39 +44,45 @@ All 142 base2 trials: 52 reached, 3 deaths (two to hostiles in a cavern, one a 4
 stuck spells. Four of the six timeouts are lab artifacts: an `hp_low` freeze-frame stopped the world mid-trial (the
 movement lab now sets `pauseOn` none).
 
-## After (`after1`, commit 937db3d, same course, same seeds, same `--move-keep` method; 175 trials)
+## After (`after2`, the final build 4026a3c, same course, same seeds, same `--move-keep` method; 175 trials)
 
 The same 142 trials as base2:
 
 | part | trials | passed (base -> after) | reached | deaths | stuck spells | timeouts | trial time |
 |---|---|---|---|---|---|---|---|
-| course (35 stations) | 87 | 59 -> **81** | 46 -> **67** | 0 -> 0 | 99 -> 69 | 1 -> 0 | 1097 s -> 656 s |
-| real `go` (random pairs) | 36 | 31 -> 32 | 5 -> 7 | 3 -> 4 | 48 -> 36 | 2 -> 0 | 669 s -> 372 s |
-| real scripts | 19 | 14 -> 10 | 8 -> 5 | 0 -> 3 | 92 -> 78 | 3 -> 2 | 994 s -> 894 s |
-| all 142 | 142 | 104 -> **123** | 52 -> **78** (raw flag) | 3 -> 7 | 239 -> 183 | 6 -> 2 | 2760 s -> 1921 s |
+| course (35 stations) | 87 | 59 -> **82** | 46 -> **68** | 0 -> 0 | 99 -> 68 | 1 -> 0 | 1097 s -> 605 s |
+| real `go` (random pairs) | 36 | 31 -> 33 | 5 -> 7 | 3 -> 3 | 48 -> 37 | 2 -> 0 | 669 s -> 369 s |
+| real scripts | 19 | 14 -> 10 | 8 -> 5 | 0 -> 4 | 92 -> 74 | 3 -> 1 | 994 s -> 819 s |
+| all 142 | 142 | 104 -> **125** | 52 -> **79** (raw flag) | 3 -> 7 | 239 -> 179 | 6 -> 1 | 2760 s -> 1793 s |
 
-Plus, new in after1: walkable pairs 13/18 -> **15/18** reached (base3 vs after1), the `notch` station 5/6 both, the
-`slope_pit` station 5/5 (no baseline run on the 3.1.25 build).
+New trials (no base2 counterpart): walkable pairs 13/18 -> **15/18** reached (base3 vs after2), the `notch` station 5/6
+in both, the `slope_pit` station 5/5 after (it was added after the 3.1.25 baseline build; not measured on it). An earlier
+after-run on 937db3d (`after1`) gave 123 / 78 / 7 deaths on the same 142.
 
 Reading the numbers honestly:
-- **Deaths**: none of the 7 is a fall, lava or drowning (each lost 60-99 life to hits before dying, no fall damage
-  recorded): two cave starts (827,383) and (845,641) sit next to hostiles that kill the body within a second, and
-  `real14` is a hostile kill in both runs. In base2 the same starts did not die because the lab's `hp_low` freeze-frame
-  stopped the world (they show as timeouts there). The one movement death in base2 (`real19`, a 44-row walk-off) is a
-  clean refusal after. `walk02` died twice on its new shorter route: no fall damage, life fell to ~35 first; a trap or a
-  hostile on that route, not identified.
-- **Real scripts are worse on paper** for the same reason (three hostile deaths) and two dig trials (below).
-- **Digs** after commit 1ca6c00 (`q5`, the dig stations and cave digs alone): `shaft20` climb_out with only a pickaxe
-  0 of 20 -> 19 of 20; `real-dig3` fails in 41 s with "dig stuck at (960,800): the body cannot get onto the next step"
-  instead of a 90 s timeout; `real-dig1` still times out (below).
-- Course stations fixed: platform ladder, platform stairs, rope down, rope up, rope script, climb_rope up (steps off),
+- **Deaths**: none of the after-deaths is a fall, lava or drowning (each lost 60-99 life to hits, no fall damage
+  recorded): the cave starts (827,383), (845,641) and (958,791) sit next to hostiles that kill the body within seconds,
+  and `real14` is a hostile kill in both runs. In base2 the same starts did not die because the lab's `hp_low`
+  freeze-frame stopped the world (they show as timeouts there). The one movement death in base2 (`real19`, a 44-row
+  walk-off) is a clean refusal after. `walk02` died on its new, shorter route in every after-run: no fall damage, life
+  fell to about 35 first; a trap or a hostile on that route, not identified.
+- **Real scripts read worse** for the same reason (four hostile deaths, no movement death) and one dig (below).
+- **Digs**: tunnel2 dig 80 s -> 27 s (21 stalls -> 0), sand tunnel 25 s -> 14 s, 1-wide shaft dig 90 s timeout -> 36 s,
+  `shaft20` climb_out with only a pickaxe 0 of 20 -> 19 of 20, real cave digs that finish 59-76 s -> 39-41 s. The two
+  desert-cave digs do not settle: one run `real-dig3` stops in 41 s with "dig stuck at (960,800): the body cannot get
+  onto the next step", the next it wanders 457 tiles in 90 s; `real-dig1` wandered 284-357 tiles in two runs and in the
+  last was killed by a hostile after 15 s (below).
+- Course stations fixed: platform ladder (2), platform stairs, rope down, rope up, rope script, climb_rope up (steps off),
   climb_rope down (no fall damage), vine rope via climb_out, water-bottom hellevator, deep pool (2), waterfall, gap (2),
   ledge with rope / with a pickaxe, 1-wide shaft dig, dig in water, pit under a platform bridge, floor of cracks, shaft
-  climb with rope. Times: tunnel2 dig 80 s -> 27 s (21 stalls -> 0), sand tunnel 25 s -> 14 s, 1-wide shaft dig
-  timeout -> 36 s.
-- Course still failing: `vinerope_shaft` go and script, `gap_runup` hold+jump (a blind bunny-hop into the pit),
-  `shaft20` climb_out with only a pickaxe (fixed in 1ca6c00), and three hold "failures" that are the lab's pass rule
-  (the body legitimately stepped down a row).
+  climbs with rope and with a pickaxe.
+- Course still failing: `vinerope_shaft` go and script, `gap_runup` hold+jump (a blind bunny-hop into the pit), and
+  three hold "failures" that are the lab's pass rule (the body legitimately stepped down a row); on real ground
+  `walk02` (death), `walk05` script, `walk10` (a planned drop the body stops at: "a way exists, but the body could not
+  get past this spot").
+
+Data: `levy-mod/docs/agents/movepass/{base2,base3,after1,after2}.jsonl.gz` (one line per trial); `python3
+tools/agents/mvreport.py base.jsonl after.jsonl` prints the side-by-side and the totals.
 
 ## Failure taxonomy
 
@@ -234,7 +240,8 @@ Actions and scripts:
   body off the wall (the side push was removed; it still stalls); (b) the run begins at the wrong index so the first
   target is below or behind the body; (c) the exit hop is fine but the first ban removes the only exit and every
   later route is partial.
-- **A dig that wanders** (`real-dig1`, a desert cave at x 890: 284-357 tiles walked in 90 s around one spot).
+- **A dig that wanders** (`real-dig1` and `real-dig3`, desert caves at x 890 and 958: 284-457 tiles walked in 90 s
+  around one spot; not every run).
   Hypotheses: (a) sand and hardened sand fall into the passage as it is dug and refill the step, so the plan never
   holds; (b) the dig opens into a cave below and the body drops past the goal row, then digs up and down around it;
   (c) a step's stand is picked by `NearestDry` within 2 tiles and lies on the other side, so the body walks back and
@@ -299,6 +306,15 @@ Each of these was found for agents and would also help ordinary levies; Eve deci
 - Not run: `shipboth.sh --no-world` (its ports 7774-7778, 7871-7874 and its shared save and install dirs collide with the
   other builders; the coordinator should run it on the merge), MobWorld/IdentityWorld.
 
+## The agentlink lab
+
+Full run with `-b` on the final build (4026a3c): **488 pass / 0 fail** (3.1.25: 485 / 2). The two known failures pass now:
+the stale `climb_out`-with-nothing check, and the Work Bench dig (it was refused as "under water"; digging in water is
+allowed now). One regression appeared on the first full run (487 / 1) and was fixed before the second: `mine_vein`
+collected 4 of 10 drops because its sweep over the drops was now routed and the route could not enter the 2-row gap the
+mining left; the sweep walks straight again (`AL_ONLY_SYS=1`: 65 / 0, bag +8). 72 exception lines in the log, all the
+lab's own refused arguments and thrown recipe hooks (the same count on both full runs).
+
 ## Process notes
 
 - Started a second lab run while the first was still running (same lab dir and ports): both died on "address already in
@@ -313,3 +329,5 @@ Each of these was found for agents and would also help ordinary levies; Eve deci
 - Two of my own regressions were caught by the lab, not by review: "no blind walking" froze held keys (a hold's goal is a
   point 30 tiles away) and every level walk (the off-route test); both fixed (steering, polyline distance).
 - A usage-limit stop paused the work for about nine hours.
+- Each full agentlink run left `run_agent.sh` supervisor loops behind (six, sleeping 10 s and polling a server that had
+  exited); stopped by PID. Worth a look in the lab's own agent-launch checks.

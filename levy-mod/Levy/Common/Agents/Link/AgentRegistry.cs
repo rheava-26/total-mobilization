@@ -124,7 +124,7 @@ namespace Levy.Common.Agents.Link
 		}
 
 		/// <summary>Kinds that wake an agent whatever its wake rules say: the question it is asked, and the end of a body action it started by hand (the answer it is waiting for).</summary>
-		public static bool AlwaysWakes(string kind) => kind == "check_in" || kind == "action_done" || kind == "action_failed";
+		public static bool AlwaysWakes(string kind) => kind == "check_in" || kind == "timer" || kind == "action_done" || kind == "action_failed";
 
 		/// <summary>Queues an event for one agent (any thread). A kind in <see cref="AgentMode.PauseOn"/> freezes the world until the agent answers.</summary>
 		public static AgentEvent Emit(Agent a, string kind, string text, JObject data = null)
@@ -137,11 +137,7 @@ namespace Levy.Common.Agents.Link
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
 			}
 			a.Inbox.Enqueue(e); a.EventsSent++;
-<<<<<<< HEAD
 			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || AlwaysWakes(kind)) a.Signal.Release();
-=======
-			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || kind == "check_in" || kind == "timer") a.Signal.Release();
->>>>>>> a8c6cf7
 			AgentRunRecorder.Event(a, e);
 			return e;
 		}
@@ -157,11 +153,7 @@ namespace Levy.Common.Agents.Link
 				while (a.Inbox.TryDequeue(out var e))
 				{
 					outList.Add(e);
-<<<<<<< HEAD
 					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || AlwaysWakes(e.Kind)) wake = true;
-=======
-					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || e.Kind == "check_in" || e.Kind == "timer") wake = true;
->>>>>>> a8c6cf7
 				}
 				if (wake || (outList.Count > 0 && kinds == null)) return outList;
 				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;

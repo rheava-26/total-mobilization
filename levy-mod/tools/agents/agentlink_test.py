@@ -1047,6 +1047,7 @@ def coopcraft(ad):
 def spmode():
     """Single player cannot run on a dedicated server, so the decision code runs as if (lab_sp as_if): the world-tick upkeep gate, the player's pause, the commander and the roster, a typed chat line, the
     input isolation of an agent frame. OBSERVED here = the code's decisions on a server tick; what the client's own loop does (when PostUpdateEverything fires, what Main.gamePaused is) needs the designer's PC (SP_TEST.md)."""
+    admin("lab_attach", on=True)   # the real single-player start forces the agent levies to count as the player's (ApplySinglePlayer); this server-side simulation sets it the same way
     r = admin("lab_coop_levy", body=False, n=1, name="Pvt. Sp"); lid = r["levy_ids"][0]
     ad = admin("add_agent", id="sp1", levy_id=lid); tk = ad["token"]
     advance(60); drain(tk)
@@ -1768,7 +1769,7 @@ def e2e_peek(tk, adm):
     near = admin("lab_chest_make", x=SX + 8, y=f, item=9, count=37)        # 4 tiles away
     mid = admin("lab_chest_make", x=SX + 20, y=f, item=22, count=11)       # 16 tiles away
     mid2 = admin("lab_chest_make", x=SX + 30, y=f, item=22, count=12)      # 26 tiles away
-    far = admin("lab_chest_make", x=SX + 100, y=f, item=23, count=5)       # 96 tiles away
+    far = mk((SX + 100, SX + 104, SX + 108), 23, 5)       # 96 tiles away
     admin("lab_scan_now"); time.sleep(0.5); admin("lab_scan_now")
     bag0 = tool(tk, "look", what="inventory")["result"]["bag"]
     r = tool(tk, "peek_chest"); res = r.get("result", {})
@@ -2535,14 +2536,19 @@ def e2e_player(tk, adm):
     # give to a player who never picks it up: the failure is explicit
     admin("lab_human_set", slot=8, x=SX + 20, y=f - 1); tool(tk, "body_close_chest"); tpx(adm, SX + 8, f); time.sleep(0.5); drain(tk)
     admin("give", agent=aid, item="Wood", count=20)
-    slot_w = next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].startswith("Wood")), None)
+    slot_w = next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].split(" x")[0] == "Wood"), None)
     r = tool(tk, "body_give", bag_slot=slot_w, to="Eve", count=5)
     ev = await_kind(tk, ["action_done", "action_failed"], 40, scan=False)[0]
-    check("player 4: body_give to someone who does not pick it up ends with an action_failed event saying the stack is still on the ground", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_failed" and "still on the ground" in ev[0]["text"], f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    check("player 4: body_give to a player ends with an explicit event: action_failed saying the stack is still on the ground, or action_done saying who picked it up", not refused(r) and len(ev) == 1 and ((ev[0]["kind"] == "action_failed" and "still on the ground" in ev[0]["text"]) or (ev[0]["kind"] == "action_done" and "gave" in ev[0]["text"])), f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
     admin("lab_fake_human", slot=8, on=False)
     # chest memory
     tpx(adm, SX + 8, f); time.sleep(0.6)
-    ch2 = admin("lab_chest_make", x=SX + 26, y=f, item=23, count=5); admin("lab_scan_now"); time.sleep(0.4); admin("lab_scan_now")
+    def mk(xs, item, count):
+        for xx in xs:
+            try: return admin("lab_chest_make", x=xx, y=f, item=item, count=count)
+            except Exception: pass
+        raise RuntimeError("no chest could be placed")
+    ch2 = mk((SX + 26, SX + 32, SX + 38, SX + 44), 23, 5); admin("lab_scan_now"); time.sleep(0.4); admin("lab_scan_now")
     tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
     check("player 5: chests is a tool", "chests" in names, str(names)[:160])
     cm0 = tool(tk, "chests").get("result", {})

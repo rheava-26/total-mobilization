@@ -77,13 +77,13 @@ namespace Levy.Content.NPCs
 				HoldPosition = true; Record.HoldPos = NPC.Center;
 				return true;
 			}
-			// no action running: the body stands where it is. The only order that runs Levy's brain is the agent's own set_tactics stance "aggressive" (search and destroy) or "free": combat AI the agent switched on.
+			// no action running: the body stands where it is. Levy's brain never sweeps, follows or wanders for an agent body. The agent's own set_tactics stance "aggressive" (search and destroy) or "free" only lets the
+			// combat AI chase what it finds (no leash to the standing point); with nothing to fight the body stays put.
 			if (AgentBodyOn)
 			{
-				var o = Record.Order;
-				if (o == SoldierOrder.SearchDestroy || o == SoldierOrder.FreeRein) return false;
+				var o = Record.Order; bool hunt = o == SoldierOrder.SearchDestroy || o == SoldierOrder.FreeRein;
 				ClearGoal(); SetState(SoldierState.Idle);
-				HoldPosition = true; Record.HoldPos = NPC.Center;
+				HoldPosition = !hunt; Record.HoldPos = NPC.Center;
 				return true;
 			}
 			return false;

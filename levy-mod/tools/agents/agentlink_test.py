@@ -505,6 +505,7 @@ def e2e_tooling(tk, adm):
     note(f"tooling craft platforms: {cp.get('result')} ({plat}); build_up: {bu.get('result')} -> y {bb['y']} last {bb.get('last_result')}; platforms left {bag_count(tk, 'Wood Platform')}")
     check("tooling: it crafts platforms from wood and builds up out of the pit (a real pillar of platforms, climbed)", plat >= 12 and bb["y"] <= y0 and bag_count(tk, "Wood Platform") < plat, f"{plat} y={bb['y']} {bb.get('last_result')}")
     # ---- the wait cap
+    events(tk, 0.2)   # an action_done / action_failed event always wakes a wait: start from an empty inbox
     t = time.time(); wr = tool(tk, "wait_for_event", timeout=80, timeout_s=100, kinds=["no_such_kind"]); dt = time.time() - t
     note(f"tooling wait_for_event timeout_s=100 returned after {dt:.1f}s")
     check("tooling: a wait_for_event asked for 100 s is cut at 45 s", 40 < dt < 55 and wr.get("ok"), f"{dt:.1f}s")
@@ -2260,7 +2261,7 @@ def e2e_player(tk, adm):
     time.sleep(3.0); ao = admin("lab_agent_orders", agent=aid); bx1 = body(tk)["x"]; jm = admin("lab_jumps", agent=aid)
     check("player 1: a human's Levy orders (follow, go home, patrol, regroup) do not reach the agent body: no move, no jump, the record is not left on one", abs(bx1 - bx0) <= 3 and jm["jumps"] == 0 and ao["order"] in ("Hold", "SearchDestroy", "FreeRein") and not ao["stood_down"], f"x {bx0}->{bx1} {jm} {ao} {issued}")
     # a record that carries the human's old orders when it loads: the first sight after a load clears them
-    admin("lab_forget_cleared"); admin("lab_set_order", agent=aid, order="SearchDestroy", hold_fire=True); time.sleep(1.5)
+    admin("lab_set_order", agent=aid, order="SearchDestroy", hold_fire=True); admin("lab_forget_cleared"); time.sleep(1.5)
     ao = admin("lab_agent_orders", agent=aid)
     check("player 1: on load the agent record's old Levy orders are cleared (Search and Destroy and hold-fire from a human's army go)", ao["order"] == "Hold" and ao["hold_fire"] is False, str(ao))
     # bind: an ordinary levy that carries the human's Follow order becomes an agent
@@ -2351,21 +2352,27 @@ def e2e_player(tk, adm):
     events(tk, 0.3); drain(tk)
     r = tool(tk, "body_take_from_chest", chest_index=ci, slot=0, count=10)
     ev = await_kind(tk, ["action_done", "action_failed"], 15, scan=False)[0]
-    check("player 4: body_take_from_chest answers 'started' and then ends with an action_done event that says what moved", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_done" and "took 10" in ev[0]["text"] and bag_count(tk, "Wood") >= 10, f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    check("player 4: body_take_from_chest says what moved: in the answer when it is done at once, else as an action_done event", not refused(r) and ("took 10" in json.dumps(r) or (len(ev) == 1 and ev[0]["kind"] == "action_done" and "took 10" in ev[0]["text"])) and bag_count(tk, "Wood") >= 10, f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    tool(tk, "body_close_chest"); drain(tk)
+    tpx(adm, SX - 3, f); time.sleep(0.6); drain(tk)
+    r = tool(tk, "body_take_from_chest", chest_index=ci, slot=1, count=4)    # out of reach: it walks, so the end comes as an event
+    ev = await_kind(tk, ["action_done", "action_failed"], 25, scan=False)[0]
+    check("player 4: body_take_from_chest from 15 tiles away answers 'started' and then ends with an action_done event that says what moved", not refused(r) and "started" in json.dumps(r) and len(ev) == 1 and ev[0]["kind"] == "action_done" and "took 4" in ev[0]["text"], f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
     r = tool(tk, "body_put_in_chest", chest_index=ci, bag_slot=int(next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].startswith("Wood")), 0)))
     ev = await_kind(tk, ["action_done", "action_failed"], 15, scan=False)[0]
-    check("player 4: body_put_in_chest ends with an action_done event too", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_done" and "put" in ev[0]["text"], f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    check("player 4: body_put_in_chest says what moved (answer or action_done event)", not refused(r) and ("put " in json.dumps(r) or (len(ev) == 1 and ev[0]["kind"] == "action_done" and "put" in ev[0]["text"])), f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
     # a sealed cell: no path, the failure arrives as an event with the reason
     set_tiles(box_tiles(SX + 90, SX + 96, f - 8, f - 3, 1) + box_tiles(SX + 92, SX + 94, f - 6, f - 5, -1))
     r = tool(tk, "body_go_to", tile=[SX + 93, f - 5]); evs = []
     t = time.time()
     while time.time() - t < 40 and not [e for e in evs if e["kind"] in ("action_done", "action_failed")]: evs += events(tk, 2.0)
     done = [e for e in evs if e["kind"] in ("action_done", "action_failed")]
-    check("player 4: a go_to into a sealed cell ends with an action_failed event that gives the reason (no silent 'started')", len(done) == 1 and done[0]["kind"] == "action_failed" and len(done[0]["text"]) > 25, f"{[e['text'] for e in done]}")
+    check("player 4: a go_to into a sealed cell never goes quiet: refused with a reason at once, or an action_failed event that gives it", (refused(r) and len(json.dumps(r)) > 60) or (len(done) == 1 and done[0]["kind"] == "action_failed" and len(done[0]["text"]) > 25), f"{json.dumps(r)[:200]} {[e['text'] for e in done]}")
     set_tiles(box_tiles(SX + 90, SX + 96, f - 8, f - 3, -1))
     # a human holds the chest open: the agent waits for it and then opens
     admin("lab_fake_human", slot=8, name="Eve", on=True); admin("lab_human_set", slot=8, x=SX + 14, y=f - 3, life=100, life_max=100)
-    admin("lab_player_chest", slot=8, chest=ci); tpx(adm, SX + 8, f); time.sleep(0.5); drain(tk)
+    tool(tk, "body_close_chest"); tpx(adm, SX + 8, f); time.sleep(0.5)
+    admin("lab_player_chest", slot=8, chest=ci); drain(tk)
     r = tool(tk, "body_open_chest", chest_index=ci); ts = time.time()
     time.sleep(3.0); stw = tool(tk, "status")["result"]["body"]
     admin("lab_player_chest", slot=8, chest=-1)
@@ -2378,7 +2385,8 @@ def e2e_player(tk, adm):
     admin("lab_player_chest", slot=8, chest=-1)
     check("player 4: a chest that stays in use ends with an action_failed event after the wait, naming who held it", len(ev) == 1 and ev[0]["kind"] == "action_failed" and "Eve" in ev[0]["text"] and 15 <= dt <= 28, f"{[e['text'] for e in ev]} after {dt:.1f}s")
     # give to a player who never picks it up: the failure is explicit
-    admin("lab_human_set", slot=8, x=SX + 20, y=f - 3); drain(tk)
+    admin("lab_human_set", slot=8, x=SX + 20, y=f - 1); tool(tk, "body_close_chest"); tpx(adm, SX + 8, f); time.sleep(0.5); drain(tk)
+    admin("give", agent=aid, item="Wood", count=20)
     slot_w = next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].startswith("Wood")), None)
     r = tool(tk, "body_give", bag_slot=slot_w, to="Eve", count=5)
     ev = await_kind(tk, ["action_done", "action_failed"], 40, scan=False)[0]

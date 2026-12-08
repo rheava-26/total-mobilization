@@ -59,6 +59,7 @@ except Exception:
 EOF
 }
 GUIDE="$GUIDE $(time_note) Say works even while you are dead; status shows the same time rule."
+GUIDE="$GUIDE You can pick the voice your chat lines are spoken in with set_voice, once; the human hears it on their own computer."
 GUIDE="$(echo "$GUIDE" | tr -s ' ')"
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. $GUIDE}"
 if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi

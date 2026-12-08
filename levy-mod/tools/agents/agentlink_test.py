@@ -1206,6 +1206,18 @@ def coophuman(ad0):
     while time.time() - t < 1.5: evs_cap += [x for x in events(tk, 0.4) + events(tk0, 0.1) if x["kind"] in ("death", "respawn")]
     admin("lab_army_cap", name="Eve", cap=0)
     check("coophuman 2: a human's active army size does not bench the agent levies attached to her (two agent levies, a size of 1: both bodies stay)", not st_cap["dead"] and "x" in st_cap and not st_cap0["dead"] and "x" in st_cap0 and not evs_cap, f"{st_cap} {st_cap0} events {[x['text'] for x in evs_cap]}")
+    # the speech feed with a human in the world: the speaker's distance in tiles to the nearest human is a number
+    try:
+        st_v = tool(tk, "status")["result"]["body"]
+        vx, vy = st_v["x"], st_v["y"]
+        admin("lab_human_set", slot=11, x=int(vx) + 30, y=int(vy)); time.sleep(1.0)
+        v0 = admin("speech")["latest"]; tool(tk, "say", text="Voice distance check.")
+        vr = admin("speech", since=v0)["lines"]
+        d = vr[0]["distance_tiles"] if vr else None
+        check("speech: with a human player in the world the speaker's distance in tiles to the nearest human is a number", isinstance(d, (int, float)) and 15 <= d <= 45, f"{d} (human put 30 tiles away; body {st_v['x']},{st_v['y']})")
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("speech distance check completed", False, f"{type(e).__name__}: {e}")
     admin("lab_fake_human", slot=11, on=False); time.sleep(2.5); st2 = tool(tk, "status")["result"]["body"]
     evs = []; t = time.time()
     while time.time() - t < 2.0: evs += [x for x in events(tk, 0.4) if x["kind"] in ("death", "respawn")]
@@ -1666,6 +1678,72 @@ def agent_looks():
     check("looks: spawn_agent appearance \"a5\" takes the table's look", r5.get("male") is False and r5.get("shirt_color") == "#7a7a4a", str(r5))
     bad = call("/admin/spawn_agent", {"id": "look4", "appearance": {"hair": 999}}, A.admin)
     check("looks: an appearance that is not a look is refused and makes no agent", bad[1].get("ok") is False and "hair" in json.dumps(bad[1]), str(bad)[:200])
+
+def get_admin(path, token=None):
+    """GET /admin/<path> (a query string allowed): (status, json)."""
+    req = urllib.request.Request(A.url + "/admin/" + path, method="GET")
+    if token: req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+def agent_voice():
+    """Agent voices: the catalog, set_voice (list, set, refuse), saved with the record across a rebind, and the speech feed (order, since, UTF-8, distance, admin only)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    cat = json.load(open(os.path.join(here, "voice", "voices.json"), encoding="utf-8"))["voices"]
+    ids = [v["id"] for v in cat]
+    r1 = admin("spawn_agent", id="voice1", name="Pvt. Voice1", start_kit=False); t1 = r1["token"]
+    r2 = admin("spawn_agent", id="voice2", name="Pvt. Voice2", start_kit=False); t2 = r2["token"]
+    mod_copy = os.path.join(here, "..", "..", "Levy", "Common", "Agents", "Link", "AgentVoices.json")
+    if os.path.exists(mod_copy):
+        check("voices: the mod's embedded catalog is the same file as tools/agents/voice/voices.json", open(mod_copy, "rb").read() == open(os.path.join(here, "voice", "voices.json"), "rb").read())
+    lst = tool(t1, "set_voice").get("result", {})
+    got = [v["id"] for v in lst.get("voices", [])]
+    check("voices: set_voice with no argument lists the whole catalog with a plain description each and names the current voice", got == ids and all(v.get("description") for v in lst["voices"]) and lst.get("your_voice") in ids and lst.get("chosen") is False, str(lst)[:300])
+    d1, d2 = lst["your_voice"], tool(t2, "set_voice").get("result", {}).get("your_voice")
+    check("voices: a default voice is given per agent until it picks (stable between calls)", tool(t1, "set_voice").get("result", {}).get("your_voice") == d1 and d2 in ids, f"{d1} {d2}")
+    bad = tool(t1, "set_voice", voice="no_such_voice")
+    check("voices: an unknown voice id is refused and the refusal carries the list", bad.get("ok") is False and "Voices:" in json.dumps(bad) and ids[0] in json.dumps(bad), json.dumps(bad)[:200])
+    pick = ids[-1] if d1 != ids[-1] else ids[-2]
+    ok = tool(t1, "set_voice", voice=pick)
+    again = tool(t1, "set_voice").get("result", {})
+    check("voices: set_voice sets the voice and the list then shows it as chosen", ok.get("ok") and ok["result"]["voice"] == pick and again.get("your_voice") == pick and again.get("chosen") is True, str(ok)[:200] + str(again)[:100])
+    pick2 = ids[1] if d2 != ids[1] else ids[2]
+    op = admin("set_voice", agent="voice2", voice=pick2)
+    check("voices: the operator sets a voice with /admin/set_voice and an unknown one is refused", op["voice"] == pick2 and call("/admin/set_voice", {"agent": "voice2", "voice": "zzz"}, A.admin)[1].get("ok") is False and tool(t2, "set_voice")["result"]["your_voice"] == pick2)
+    rt = admin("lab_voice_roundtrip", agent="voice1", unbind=True)
+    check("voices: the voice is saved with the levy record, loads back from the save, and an ordinary record carries no voice key", rt["saved"] == pick and rt["loaded"] == pick and rt["plain_has_key"] is False, str(rt))
+    rb = admin("add_agent", id="voice1b", levy_id=rt["levy_id"])
+    after = tool(rb["token"], "set_voice").get("result", {})
+    check("voices: a rebound agent (same levy, new binding) still has the chosen voice", after.get("your_voice") == pick and after.get("chosen") is True, str(after)[:200])
+    # the speech feed
+    s0 = admin("speech")
+    lines = ["First line.", "Second: em dash — and an emoji \U0001F600, café.", "Third line from the other agent."]
+    tool(rb["token"], "say", text=lines[0]); tool(t2, "say", text=lines[1]); tool(rb["token"], "say", text=lines[2])
+    sp = admin("speech", since=s0["latest"])
+    rows = sp["lines"]
+    check("speech: the say lines come back in order with seq, agent, name, voice, text and tick", [r["text"] for r in rows] == lines and [r["seq"] for r in rows] == sorted(r["seq"] for r in rows) and rows[0]["agent"] == "voice1b" and rows[1]["agent"] == "voice2" and rows[0]["voice"] == pick and rows[1]["voice"] == pick2 and all(isinstance(r["tick"], int) and r["name"] for r in rows), json.dumps(rows, ensure_ascii=False)[:400])
+    check("speech: text keeps UTF-8 whole (em dash, emoji, accented letter)", rows[1]["text"] == lines[1] and "—" in rows[1]["text"] and "\U0001F600" in rows[1]["text"])
+    c, g = get_admin("speech?since=" + str(rows[0]["seq"]), A.admin)
+    check("speech: GET /admin/speech?since=N returns only the lines after N", c == 200 and [r["text"] for r in g["result"]["lines"]] == lines[1:], str(g)[:300])
+    c, g2 = get_admin("speech?since=" + str(sp["latest"]), A.admin)
+    check("speech: since the newest seq the feed is empty", c == 200 and g2["result"]["lines"] == [] and g2["result"]["latest"] == sp["latest"])
+    long_t = "x" * 280 + " — end"
+    tool(t2, "say", text=long_t)
+    ln = admin("speech", since=sp["latest"])["lines"]
+    check("speech: a long line is whole as said (only the say limit of 300 applies)", len(ln) == 1 and ln[0]["text"] == long_t, str(len(ln[0]["text"]) if ln else None))
+    check("speech: with no human player in the world the speaker's distance is null", all(r["distance_tiles"] is None for r in rows), str([r["distance_tiles"] for r in rows]))
+    # admin only
+    c1, e1 = get_admin("speech?since=0")
+    c2, e2 = get_admin("speech?since=0", rb["token"])
+    c3, e3 = call("/admin/speech", {}, rb["token"])
+    c4, e4 = call("/tool/speech", {}, rb["token"])
+    c5, e5 = call("/tools", None, rb["token"])
+    names = [t["name"] for t in e5.get("result", [])]
+    check("speech: the feed needs the admin token (no token and an agent's token are refused) and no agent tool exposes it", c1 == 401 and c2 == 401 and c3 == 401 and e4.get("ok") is False and "speech" not in names and "set_voice" in names, f"{c1} {c2} {c3} {e4} voice tool listed {'set_voice' in names}")
+
 
 def e2e_peek(tk, adm):
     """peek_chest: a chest within reach or seen within N tiles is listed, read only; an unseen or far one is refused with the reason."""
@@ -2592,6 +2670,10 @@ def main():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("look checks completed", False, f"{type(e).__name__}: {e}")
+    try: agent_voice()
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("voice checks completed", False, f"{type(e).__name__}: {e}")
     coop()
     log(f"self-check pass={PASS} fail={FAIL}")
 

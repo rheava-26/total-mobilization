@@ -322,6 +322,15 @@ namespace Levy.Common.Agents.Link
 				global::Levy.Common.Targeting.EnemyTargeting.EnsureSlotRestored();
 				return new JObject { ["swaps"] = n, ["faults"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults - f0, ["clobbered"] = global::Levy.Common.Targeting.EnemyTargeting.SwapClobbered - c0, ["hook_calls"] = LabDisconnectProbe.Calls - h0, ["skipped_passes"] = global::Levy.Common.Owner.NetThreadGuard.SkippedPasses };
 			};
+			// the voice on the record: saved and loaded through the record's own TagCompound (a world save and a restart), and an ordinary record saves with no voice key; "unbind" drops the agent from the registry so add_agent can bind its levy again
+			AgentAdmin.Extra["lab_voice_roundtrip"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); var rec = a.Record ?? throw new ArgumentException("no record");
+				var tag = rec.Save(); var back = global::Levy.Common.Soldiers.SoldierRecord.Load(tag);
+				var plain = new global::Levy.Common.Soldiers.SoldierRecord().Save();
+				if ((bool?)j["unbind"] == true) lock (AgentRegistry.Agents) AgentRegistry.Agents.Remove(a);
+				return new JObject { ["saved"] = tag.ContainsKey("voice") ? tag.GetString("voice") : null, ["loaded"] = back.Voice, ["plain_has_key"] = plain.ContainsKey("voice"), ["levy_id"] = rec.Id };
+			};
 			AgentAdmin.Extra["lab_player_instances"] = j =>
 			{
 				int want = ModLoader.Mods.Sum(m => m.GetContent<ModPlayer>().Count()); var short_ = new JArray(); var lens = new Dictionary<int, int>();

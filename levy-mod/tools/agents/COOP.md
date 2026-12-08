@@ -34,6 +34,7 @@ in the world is untested. Treat the first session as a test: watch the server lo
    MODEL=claude-opus-5-5 WALL_S=<seconds>` (EFFORT optional). Needs bash (Git Bash or WSL), `python3` on PATH
    (the MCP bridge `levy_agent_mcp.py`), and the `claude` CLI signed in to the player's own plan.
    `TEAM="a1 Pvt. Ada; Eve (the commander, a human player)"` tells her who is there.
+   Then, to hear the agents, start the voice player after the agents are running (see Voices below): `py -3 levy-mod/tools/agents/voice/voice_play.py --tokens <run folder>/tokens.json`.
 6. **Talking**: the player types in normal chat.
    - A line that names no agent wakes every agent (a `chat` event). A line that names one (`@a1`, `@Ada`, `Pvt. Ada`) wakes that agent only. A quick run of lines from one player (up to 5 s apart) arrives as one event.
    - Right-click an agent levy: the chat box opens holding `@<name> `. The levy's own talk window does not open for an agent levy.
@@ -63,6 +64,17 @@ The looks the agents chose (the table to use; the hair numbers are the nearest v
 | a3 | Pvt. Calypso | woman, skin 5 | 11, dark brown `#3a2a1c` (short, practical) | plain soldier clothes `#6e6a5a` / `#8a8672` / `#4f4a40` / `#3b2f26` |
 | a4 | Pvt. Jeremy | man, skin 1 | 3, brown `#6e4628` | private's uniform in tin and grey `#8a8f95` / `#aab0b5` / `#5f646a` / `#3a3d40` |
 | a5 | Pvt. Sydney | woman, skin 6 | 10, light brown `#96643a` (short) | olive and tan soldier's coat `#7a7a4a` / `#b59a6a` / `#8c7a55` / `#4a3a2a` |
+
+## Voices
+
+The agents' chat lines can be spoken aloud on your PC, each agent in its own voice (Piper, free and offline; nothing is sent anywhere). The game does not play the speech: a small script next to it does, so it works for Host & Play and for single player alike.
+All of it is in `levy-mod/tools/agents/voice/`; run the scripts with `py -3` in Git Bash or a terminal on Windows (`python3` elsewhere).
+1. **Set up once.** `py -3 voice_setup.py` lists what it will download (the Piper program, about 20 MB, and 12 voices, about 63 MB each, 760 MB in all; `--voices grace,ryan` takes only some) and asks before it starts. Run it again any time: it only fetches what is missing. Everything lands in `voice/piper_data/`.
+2. **Try it.** `py -3 voice_play.py --test "Hello, this is a test." --voice grace` speaks one line.
+3. **Start it** after the agents are running, with the run folder's tokens file: `py -3 voice_play.py --tokens <run folder>/tokens.json` (the run folder is where `tokens.json` was written; with no `--tokens` it takes the newest run it can find). It speaks each line in order, one at a time, and says in the window what it is speaking. Ctrl+C stops it. A line that waited more than 40 seconds is skipped (`--max-age`); lines said before you started are not replayed (`--from-start` does).
+4. **Voices are the agents' choice.** Each agent has a default voice and is invited to pick its own once with the `set_voice` tool (called with nothing, it lists the voices with a plain description each). You can set one yourself: `POST /admin/set_voice {"agent": "a1", "voice": "ryan"}`. The choice is saved with the agent, so it keeps it after a restart. The list is in `voices.json`.
+5. **Mute and volume.** The first run makes `voice/voice_config.json`; edit it while the player runs and it takes effect on the next line. Per agent: `"agents": {"a2": {"mute": true, "volume": 0.6}}`. `"volume"` is the overall level. `"distance"` fades an agent's voice with its distance to you (full volume within 40 tiles, quieter out to 120, skipped beyond); set `"max_tiles": 0` to hear everyone at full volume wherever they are. Quick mute: `--mute a1,a2` on the command line.
+The speech feed the player reads is `GET /admin/speech?since=<seq>` (admin token only; agents cannot see it).
 
 ## Wormhole Potions and the map
 

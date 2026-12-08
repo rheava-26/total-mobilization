@@ -33,6 +33,8 @@ namespace Levy.Common.Agents.Link
 				"add_agent" => () => AddAgent(j),
 				"spawn_agent" => () => SpawnAgent(j),
 				"set_appearance" => () => SetAppearance(j),
+				"set_voice" => () => AgentVoice.SetVoiceAdmin(j),
+				"speech" => () => AgentVoice.Feed((long?)j["since"] ?? 0, (int?)j["limit"] ?? 200),
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
 				"map_snapshot" => () => new JObject { ["path"] = AgentRunRecorder.MapSnapshot("request", (int?)j["scale"] ?? 2, (bool?)j["explored_only"] ?? false) },
 				"perf" => () => Perf(),

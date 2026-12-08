@@ -865,6 +865,13 @@ def e2e_agentfix(tk, adm):
     # ---------------------------------------------------------------- 7. dig_to: decor and the agent's own bench do not block; foreign furniture still does
     settle(tk)
     dx = sc["dig_x"] - 20   # the far stone block: the holes are dug where the older lab checks do not walk
+    def wet_note(tag):
+        """The water on the dig ground and the columns the body covers: a pond on the scene decides whether a dig from the surface meets the water rule (go_near / dig_to stop at water ahead)."""
+        lq = adm_try("lab_liquid_box", x0=dx - 4, x1=dx + 28, y0=y0 - 6, y1=y0 + 10) or []; bb = adm_try("lab_body_px", agent=aid) or {}
+        note(f"agentfix dig_to scene {tag}: {len(lq)} liquid cells (x,y,amount,type,solid) on the dig ground {lq[:8]} | body hitbox x {bb.get('left')}..{bb.get('right')} px (tile columns {bb.get('left', 0) // 16}..{(bb.get('right', 1) - 1) // 16})")
+        return lq
+    dry0 = wet_note("at the start")
+    check("agentfix: the dig_to scene is dry (no water has flowed onto the shaft block from the world around it)", len(dry0) == 0, f"{len(dry0)} liquid cells: {dry0[:8]}")
     tp(adm, dx, y0 - 1)
     admin("lab_raw_tiles", tiles=[[dx, y0 - 1, WORKBENCH_TILE], [dx + 8, y0 - 1, SUNFLOWER]])
     # a) foreign furniture on the dug ground: refused
@@ -881,10 +888,10 @@ def e2e_agentfix(tk, adm):
     tp(adm, dx + 20, y0 - 1)
     setitem(adm, WORKBENCH_ITEM, 1)
     pl = tool(tk, "body_place", tile=[dx + 22, y0 - 1], item_type="Work Bench"); sp = wait_idle(tk, 30)
-    f = body(tk); tp(adm, dx + 22, y0 - 1)
+    f = body(tk); tp(adm, dx + 22, y0 - 1); wet3 = wet_note("before the own-bench dig")
     g3 = tool(tk, "body_dig_to", tile=[dx + 22, y0 + 7]); s3 = wait_idle(tk, 90); b3 = body(tk)
     note(f"agentfix dig_to under the agent's own Work Bench: place {pl.get('result')} {sp.get('last_result')} | dig {g3.get('result')} | {s3.get('last_result')} | y {b3['y']}")
-    check("agentfix: dig_to goes through the Work Bench the agent placed itself", pl.get("ok") and "dug through" in str(s3.get("last_result")) and b3["y"] >= y0 + 5, f"place {pl.get('result')} {sp.get('last_result')} bench tiles {admin('lab_find_tile', type=WORKBENCH_TILE, x0=dx + 18, x1=dx + 26, y0=y0 - 4, y1=y0 + 8)} | {str(s3.get('last_result'))[:120]} y={b3['y']}")
+    check("agentfix: dig_to goes through the Work Bench the agent placed itself", pl.get("ok") and "dug through" in str(s3.get("last_result")) and b3["y"] >= y0 + 5, f"place {pl.get('result')} {sp.get('last_result')} bench tiles {admin('lab_find_tile', type=WORKBENCH_TILE, x0=dx + 18, x1=dx + 26, y0=y0 - 4, y1=y0 + 8)} | {str(s3.get('last_result'))[:120]} y={b3['y']} | liquid cells on the dig ground before it {len(wet3)}")
     settle(tk)
     admin("lab_set_time", day=clock0["day"], time=clock0["time"]); note(f"agentfix: hostiles cleared at the end: {admin('lab_clear_hostiles')}, clock restored to {clock0}"); admin("lab_heal")
     tp(adm, x0 + 60, y0 - 1)

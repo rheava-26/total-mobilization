@@ -2396,6 +2396,7 @@ namespace Levy.Content.NPCs
 
 		private void CatchUpTeleport(Player cmd)
 		{
+			if (AgentBodyOn) return; // an agent body never hops to a commander (Common/Agents/Body/SoldierNPC.Agent.cs)
 			ScreenHalfExtents(out float hx, out _);
 			int facing = cmd.direction == 0 ? 1 : cmd.direction;
 			Vector2 behind = cmd.Center + new Vector2(-facing * (hx - LevyConstants.TeleportOffscreenMarginPx + LevyConstants.TeleportBehindExtraPx), 0f);

@@ -84,8 +84,13 @@ namespace Levy.Common.Agents.Body
 		internal bool JumpHeld;
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
+		/// <summary>Set by the body_* tool call right before it starts an action: when the action runs on past the call, its end is announced to the agent as an action_done or action_failed event.</summary>
+		internal bool ToolNext; internal string ToolName; private bool _curTool; private string _curToolName;
+		public static long ActionEvents;
+
 		private AgentActionResult Begin(AgentAction a)
 		{
+			bool byTool = ToolNext; string toolName = ToolName; ToolNext = false;
 			var r = Rec;
 			if (r == null) return AgentActionResult.Fail("no levy with id " + LevyId);
 			if (!AgentSwitch.Body(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
@@ -100,23 +105,37 @@ namespace Levy.Common.Agents.Body
 			catch (Exception e) { res = AgentActionResult.Fail(a.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
 			finally { TileNav.LavaAllow = prevLava; }
 			if (res != null) { End(a, res); return res; }
-			_cur = a;
-			return AgentActionResult.Success("started " + a.Name);
+			_cur = a; _curTool = byTool; _curToolName = toolName ?? a.Name;
+			return AgentActionResult.Success("started " + a.Name + (byTool ? ": it ends with an action_done or action_failed event" : ""));
 		}
 
-		private void End(AgentAction a, AgentActionResult res)
+		private void End(AgentAction a, AgentActionResult res, bool quiet = false)
 		{
+			bool announce = _curTool && !quiet && ReferenceEquals(a, _cur); string toolName = _curToolName; _curTool = false;
 			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDropMode = 0; JumpHeld = false;
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }
 			Npc?.AgentSettle();
+			if (announce) Announce(toolName ?? a.Name, res);
+		}
+
+		/// <summary>The explicit end of a hand-started body action: an action_done event with what happened, or an action_failed event with the reason.</summary>
+		private void Announce(string name, AgentActionResult res)
+		{
+			try
+			{
+				var ag = Link.AgentRegistry.ByLevy(LevyId); if (ag == null) return;
+				ActionEvents++;
+				Link.AgentRegistry.Emit(ag, res.Ok ? "action_done" : "action_failed", $"{name} {(res.Ok ? "done" : "failed")}: {res.Reason}", new Newtonsoft.Json.Linq.JObject { ["action"] = name, ["ok"] = res.Ok, ["reason"] = res.Reason });
+			}
+			catch (Exception) { }
 		}
 
 		public void Cancel()
 		{
 			if (_cur == null) return;
-			End(_cur, AgentActionResult.Fail(_cur.Name + " cancelled"));
+			End(_cur, AgentActionResult.Fail(_cur.Name + " cancelled"), true); // whoever cancelled it knows
 		}
 
 		/// <summary>One step of the running action (called once a tick by <see cref="AgentBodySystem"/>).</summary>

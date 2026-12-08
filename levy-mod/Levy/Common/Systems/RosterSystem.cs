@@ -1294,6 +1294,7 @@ namespace Levy.Common.Systems
 		{
 			body = null;
 			if (rec.CommanderName != commander.name) return false;
+			if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) return false; // Levy's orders never reach an agent body
 			RepairHome(rec);
 			if (rec.Reserve) return false; // a soldier in reserve takes no orders (and must not be left Following: that would hold a formation slot open)
 			body = BodyOf(rec);
@@ -1517,6 +1518,7 @@ namespace Levy.Common.Systems
 		public virtual bool SetKit(SoldierRecord rec, bool issue)
 		{
 			if (LevyUtil.IsClient || rec == null || rec.Kind != SoldierKind.Regular || rec.Dead) return false;
+			if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) return false; // an agent keeps the gear it carries (its gear menu is the agent's own)
 			var armory = ArmoryOf(HomeOf(rec));
 			if (armory == null) return false;
 			rec.LoadoutLocked = false; rec.Gear.LockMask = 0; rec.Gear.Reserved = null;
@@ -1534,6 +1536,7 @@ namespace Levy.Common.Systems
 			foreach (var rec in Regulars)
 			{
 				if (rec.CommanderName != commander.name || rec.Dead || rec.Reserve || (rec.Disarmed && !includeDisarmed)) continue;
+				if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) continue; // an agent body is never re-armed or reset from the Armory
 				var armory = ArmoryOf(HomeOf(rec));
 				if (armory != null) batch.Add((armory, rec));
 			}

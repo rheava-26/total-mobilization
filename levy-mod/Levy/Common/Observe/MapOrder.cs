@@ -85,7 +85,7 @@ namespace Levy.Common.Observe
 			int n = 0, refused = 0;
 			foreach (var rec in roster.RegularsOf(commander))
 			{
-				if (rec.Reserve) continue;
+				if (rec.Reserve || (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master)) continue; // Levy's map orders never reach an agent body
 				if (MutinySystem.IsMutinous(rec)) { refused++; if (rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC mb) mb.MutinyRefuse(); continue; } // refusing is loud, never silent
 				int gx = Math.Clamp(tx + SpreadOffset(n), 12, Main.maxTilesX - 12);
 				ApplyTo(rec, gx, ty);

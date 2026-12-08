@@ -43,8 +43,8 @@ namespace Levy.Common.Agents.Body
 			try { orig(self); }
 			finally { foreach (var n in _dummies) n.immortal = true; _dummies.Clear(); }
 		} private static int _hl_DamageDetour;
-		public override void OnWorldLoad() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
-		public override void OnWorldUnload() { _ctl.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
+		public override void OnWorldLoad() { _ctl.Clear(); _ordersCleared.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
+		public override void OnWorldUnload() { _ctl.Clear(); _ordersCleared.Clear(); ChestLocks.Clear(); ReservedFor.Clear(); AgentThrown.Clear(); DroppedBy.Clear(); }
 
 		private static IAgentBody Resolve(int id)
 		{
@@ -65,6 +65,28 @@ namespace Levy.Common.Agents.Body
 		{
 			if (r == null) return;
 			r.AgentMode = true; r.Agent ??= new AgentInventory(); r.LoadoutLocked = true;
+			ClearLevyOrders(r, true);
+		}
+
+		/// <summary>Records whose Levy orders were cleared since this world loaded (the first sight of an agent record after a load clears them once: a record saved from a human's army carries that army's Follow or Search and Destroy).</summary>
+		private static readonly HashSet<int> _ordersCleared = new();
+		/// <summary>The orders that belong to Levy's own order system (follow, patrol, go home, map point, banner, regroup): none of them may stand on an agent record. Hold, Search and Destroy and Free Rein are what the agent's own set_tactics writes (stance defensive / aggressive, order hold / search / free).</summary>
+		internal static bool IsLevyOnlyOrder(SoldierOrder o) => o != SoldierOrder.Hold && o != SoldierOrder.SearchDestroy && o != SoldierOrder.FreeRein && o != SoldierOrder.Work;
+		public static long OrdersCleared;
+
+		/// <summary>Clears Levy's orders from an agent record: the order becomes Hold at the body's own place (the combat AI engages what is in reach, nothing walks), hold-fire and stood-down are off, and a map-point goal is dropped. <paramref name="all"/> false clears only an order of Levy's own system and leaves the agent's own stance.</summary>
+		public static bool ClearLevyOrders(SoldierRecord r, bool all)
+		{
+			if (r == null) return false;
+			bool levyOnly = IsLevyOnlyOrder(r.Order);
+			if (!all && !levyOnly && !r.StoodDown) return false;
+			if (r.Order == SoldierOrder.Work && r.WorkClaim < 0) { /* a stale work flag */ }
+			r.Order = SoldierOrder.Hold; r.StoodDown = false;
+			if (all) r.HoldFire = false;
+			Observe.MapOrder.ClearGoal(r);
+			if (r.HasBody && r.BodyIndex >= 0 && r.BodyIndex < Main.maxNPCs && Main.npc[r.BodyIndex].active) { r.HoldPos = Main.npc[r.BodyIndex].Center; if (Main.npc[r.BodyIndex].ModNPC is SoldierNPC s) s.HoldPosition = true; }
+			_ordersCleared.Add(r.Id); OrdersCleared++;
+			return true;
 		}
 
 		public override void PostUpdateNPCs()
@@ -74,6 +96,7 @@ namespace Levy.Common.Agents.Body
 			foreach (var r in roster.Regulars)
 			{
 				if (!r.AgentMode) continue;
+				if (_ordersCleared.Add(r.Id)) ClearLevyOrders(r, true); else if (IsLevyOnlyOrder(r.Order) || r.StoodDown) ClearLevyOrders(r, false);
 				var c = Controller(r.Id);
 				c.Tick();
 				try { AgentFishing.TickLine(c); AgentTown.AccrueTaxes(c); } catch (Exception) { }

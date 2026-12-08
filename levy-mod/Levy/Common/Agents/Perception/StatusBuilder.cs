@@ -67,9 +67,10 @@ namespace Levy.Common.Agents.Perception
 				var arm = new[] { rec.Gear.Head, rec.Gear.Body, rec.Gear.Legs }.Concat(rec.Gear.Accessories).Concat(new[] { rec.Gear.Wings, rec.Gear.Hook }).Where(i => !Empty(i)).Select(i => i.Name).ToList();
 				if (arm.Count > 0) jb["equipped"] = new JArray(arm);
 			}
+			jb["is"] = "you"; // this block is the agent's own body; the people block holds everyone else
 			o["body"] = jb;
 			if (a.Script != null) o["script"] = a.Script.Describe();
-			txt.Append($"{a.Name}");
+			txt.Append($"You ({a.Name}):");
 			if (jb["hp"] != null) txt.Append($" HP {jb["hp"]}/{jb["hp_max"]}");
 			if (jb["mana_max"] != null && (int)jb["mana_max"] > 0) txt.Append($" MP {jb["mana"]}/{jb["mana_max"]}");
 			if (jb["defense"] != null) txt.Append($" DEF {jb["defense"]}");
@@ -109,7 +110,12 @@ namespace Levy.Common.Agents.Perception
 			if (pos.HasValue) { string hz = HousingLine(pos.Value); if (hz != null) { o["housing"] = hz; txt.Append(hz + "\n"); } }
 			// ---- people: the human players in the world, wherever they are
 			var people = AgentPeople.StatusLines(a);
-			if (people.Count > 0) { o["people"] = AgentPeople.StatusJson(a); foreach (var pl in people) txt.Append("People: " + pl + "\n"); }
+			if (people.Count > 0)
+			{
+				o["people"] = AgentPeople.StatusJson(a);
+				txt.Append("People (other players and squadmates, not you; any HP on these lines is theirs):\n");
+				foreach (var pl in people) txt.Append("  " + pl + "\n");
+			}
 			// ---- screen
 			if (v != null && pos.HasValue)
 			{

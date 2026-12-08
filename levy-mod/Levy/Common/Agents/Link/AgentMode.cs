@@ -51,8 +51,8 @@ namespace Levy.Common.Agents.Link
 		public static bool Record;
 		/// <summary>Seconds of quiet that close a human's burst of chat lines into one chat event (LEVY_AGENT_CHAT_BURST, "chatBurstSec"; default 5).</summary>
 		public static double ChatBurstSec = 5;
-		/// <summary>While a human player is in the world the agent levies count as that player's levies (LEVY_AGENT_ATTACH=0, "attachCommander": false or the server config AgentCommanderAttach turn it off).</summary>
-		public static bool AttachCommander = true;
+		/// <summary>While a human player is in the world the agent levies count as that player's levies (off by default; LEVY_AGENT_ATTACH=1, "attachCommander": true or the server config AgentAttachCommander turn it on). Attached or not, no Levy order, follow, hop or banner moves an agent body.</summary>
+		public static bool AttachCommander;
 		/// <summary>Minutes of game time between check_in events (LEVY_AGENT_CHECKIN_MIN, "checkInMin"; default 10, 0 = off): the agent is asked what it wants to do next and what bugs it, and answers with the feedback tool.</summary>
 		public static double CheckInMin = 10;
 		/// <summary>Ticks between shared world scans (perception).</summary>
@@ -92,7 +92,7 @@ namespace Levy.Common.Agents.Link
 			UnattendedSec = Math.Clamp(Int(Env("LEVY_AGENT_UNATTENDED_SEC") ?? (string)File?["unattendedSec"], 20), 1, 3600);
 			StartKit = (Env("LEVY_AGENT_STARTKIT") ?? File?["startKit"]?.ToString().ToLowerInvariant() ?? "1") is not ("0" or "false");
 			ChatBurstSec = Math.Clamp(Dbl(Env("LEVY_AGENT_CHAT_BURST") ?? (string)File?["chatBurstSec"], 5), 0.2, 60);
-			AttachCommander = (Env("LEVY_AGENT_ATTACH") ?? File?["attachCommander"]?.ToString().ToLowerInvariant() ?? (ConfigAttach() ? "1" : "0")) is not ("0" or "false");
+			AttachCommander = (Env("LEVY_AGENT_ATTACH") ?? File?["attachCommander"]?.ToString().ToLowerInvariant() ?? (ConfigAttach() ? "1" : "0")) is "1" or "true";
 			CheckInMin = Math.Clamp(Dbl(Env("LEVY_AGENT_CHECKIN_MIN") ?? (string)File?["checkInMin"], 10), 0, 24 * 60);
 			Record = (Env("LEVY_AGENT_RECORD") ?? (string)File?["record"] ?? "0") == "1";
 			ScanEvery = Math.Clamp(Int(Env("LEVY_AGENT_SCAN_EVERY") ?? (string)File?["scanEvery"], 20), 1, 600);
@@ -120,8 +120,8 @@ namespace Levy.Common.Agents.Link
 
 		private static bool ConfigAttach()
 		{
-			try { return global::Levy.Common.Config.LevyConfig.Get?.AgentCommanderAttach ?? true; }
-			catch (Exception) { return true; }
+			try { return global::Levy.Common.Config.LevyConfig.Get?.AgentAttachCommander ?? false; }
+			catch (Exception) { return false; }
 		}
 
 		/// <summary>The live truth about time for an agent: whether the world freezes for it (never, or on which event kinds) and that a human player sees everything as it happens. Shown in status and by /health.</summary>

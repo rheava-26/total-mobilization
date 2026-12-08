@@ -39,7 +39,7 @@ in the world is untested. Treat the first session as a test: watch the server lo
    - Right-click an agent levy: the chat box opens holding `@<name> `. The levy's own talk window does not open for an agent levy.
    - An agent's line shows its name in the agent's own colour and the words in white, and the words appear over the levy's head (long lines are shortened there, never in chat). An agent's line wakes another agent only when it names it with `@`.
    - `POST /admin/say {"text": "..."}` posts a line as "High Command" (red name) and wakes every agent.
-   - While a player is in the world, the agent levies count as that player's levies (follow, banner, orders); when the player leaves they go back to "AgentCommander". The first player who joined is the commander. Server config `AgentCommanderAttach` (or `LEVY_AGENT_ATTACH=0`, `"attachCommander": false`) turns it off.
+   - Off by default: the agent levies stay under "AgentCommander" and never follow, hop to or take orders from a player. With the option on (server config `AgentAttachCommander`, `LEVY_AGENT_ATTACH=1` or `"attachCommander": true`) the first player who joined is listed as their commander while they are in the world (a name only: no Levy order moves an agent body); when the player leaves they go back to "AgentCommander".
    - Status and the agent prompt state whether the world ever freezes for the agent (`pauseOn`) and that a player sees everything in real time. A freeze-frame also freezes the player's world.
 
 ## First chat for Ada (the player's own words, to send when she starts)
@@ -55,7 +55,7 @@ What is different from a server:
 - The world is never self-stepped and no stand-in commander exists. While you pause the game (the vanilla pause, a menu with autopause, a window that lost focus) nothing runs for the agents: `status` says the game is paused by the player, `wait_for_event` reports `world_paused`, and a call that acts waits for you to unpause (at most 12 s, then it answers that the game is paused).
 - Freeze-frames are off unless the run sets `pauseOn` (you are playing; a freeze-frame also freezes you). With `pauseOn` set, a freeze-frame skips the world update (not `Main.gamePaused`), ends when the agent answers, on the "Resume agent freeze-frame" key (Controls, default Pause) or after at most 30 s.
 - Your own chat lines reach the agents as chat events; an agent's `say` shows in your chat and over its levy. The quick-chat keys send their line as your own chat line.
-- Agent levies always count as yours (`attachCommander` and `selfStep` and `pauseUnattended` are ignored in single player).
+- Agent levies always count as yours (`attachCommander` and `selfStep` and `pauseUnattended` are ignored in single player); that is a name only, no Levy order moves them.
 - The agents' light is still the mod's estimate, not the game's lighting (the game lights only the screen around you). A map ping is not heard in single player; emotes are.
 - Port: use a different `port` than a dedicated server running at the same time. The link listens only on 127.0.0.1.
 Test plan for a first session on the PC: `SP_TEST.md`.

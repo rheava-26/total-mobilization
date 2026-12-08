@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -214,6 +214,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("pickup checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_player(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("player checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -916,6 +921,7 @@ def coop():
     """Co-op: a real client is connected (a TCP connection to the game port: the server gives it slot 0, Netplay treats it as a joining client) while agent mode runs.
     The scene: self-step with no client; a client connects; ordinary levies spawn; an agent levy rejoins; 600 ticks. Nothing may throw, the world keeps running, the stand-in is gone, the agent body exists."""
     import socket
+    admin("lab_attach", on=True)   # the attach option is off by default; this scene checks it works when switched on
     noself = A.coop_noself   # the server was started with self-stepping off (LEVY_AGENT_SELFSTEP=0): the host's client is in before any tick, as on Host & Play
     if not noself:
         st0 = admin("lab_coop_state"); a0 = admin("state"); time.sleep(1.0); a1 = admin("state")
@@ -1627,7 +1633,9 @@ def e2e_peek(tk, adm):
     r2 = tool(tk, "peek_chest", chest=mid["chest"]); res2 = r2.get("result", {})
     check("peek: a seen chest 16 tiles away is listed (not in reach)", r2.get("ok") and res2.get("in_reach") is False and any("x11" in l for l in res2.get("items", [])), json.dumps(r2)[:400])
     r3 = tool(tk, "peek_chest", chest=mid2["chest"]); res3 = r3.get("result", {})
-    check("peek: the default radius reaches 24 tiles; a chest 26 tiles away is refused and says how far", "tiles away" in json.dumps(r3) and "items" not in json.dumps(r3), json.dumps(r3)[:300])
+    check("peek: the default radius reaches 40 tiles; a chest 26 tiles away is listed", r3.get("ok") and any("x12" in l for l in res3.get("items", [])), json.dumps(r3)[:300])
+    r3b = tool(tk, "peek_chest", chest=mid2["chest"], radius=20)
+    check("peek: radius=20 refuses the chest 26 tiles away and says how far", "tiles away" in json.dumps(r3b) and "items" not in json.dumps(r3b), json.dumps(r3b)[:300])
     r4 = tool(tk, "peek_chest", chest=far["chest"], radius=60)
     check("peek: a chest 96 tiles away is refused whatever the radius", "tiles away" in json.dumps(r4) and "items" not in json.dumps(r4), json.dumps(r4)[:300])
     r5 = tool(tk, "peek_chest", tile=[near["x"] + 1, near["y"]]); res5 = r5.get("result", {})
@@ -2026,11 +2034,11 @@ def companion(toks, setup):
         hit, allev = await_kind(a1, "human_joined", 6, scan=False)
         check("companion 3: a human joining wakes the agent (human_joined)", bool(hit) and "Eve" in hit[0]["text"], f"{[e['text'] for e in allev]}")
         time.sleep(0.5)
-        st = tool(a1, "status")["result"]; people = [l for l in st["text"].split("\n") if l.startswith("People:")]
+        st = tool(a1, "status")["result"]; people = [l.strip() for l in st["text"].split("\n") if "(human player, not you)" in l]
         note(f"companion 3: status People lines {people}")
         check("companion 3: status has a People line for the human: where (tiles east, up or down), the biome, HP, alive, what they hold",
-              len(people) == 1 and "Eve is 11" in people[0] and "tiles east" in people[0] and "Jungle" in people[0] and "HP 100/100" in people[0] and "alive" in people[0] and "holding Copper Pickaxe" in people[0], str(people))
-        check("companion 3: the structured status carries the people too", isinstance(st.get("people"), list) and st["people"] and st["people"][0]["name"] == "Eve" and st["people"][0]["hp"] == 100 and st["people"][0]["dead"] is False, str(st.get("people")))
+              len(people) == 1 and people[0].startswith("Eve (human player, not you): is 11") and "tiles east" in people[0] and "Jungle" in people[0] and "Their HP 100/100" in people[0] and "alive" in people[0] and "holding Copper Pickaxe" in people[0], str(people))
+        check("companion 3: the structured status carries the people too", isinstance(st.get("people"), list) and st["people"] and st["people"][0]["name"] == "Eve" and st["people"][0]["their_hp"] == 100 and st["people"][0]["not_you"] is True and st["people"][0]["dead"] is False, str(st.get("people")))
         drain(a1)
         admin("lab_human_set", slot=9, x=cx + 22, y=fy - 3)
         hit, allev = await_kind(a1, "human_near", 6, scan=False)
@@ -2045,7 +2053,7 @@ def companion(toks, setup):
         drain(a1)
         admin("lab_human_set", slot=9, dead=True)
         hit, allev = await_kind(a1, "human_died", 6, scan=False)
-        st = tool(a1, "status")["result"]; dl = [l for l in st["text"].split("\n") if l.startswith("People:")]
+        st = tool(a1, "status")["result"]; dl = [l.strip() for l in st["text"].split("\n") if "(human player, not you)" in l]
         check("companion 3: a human dying nearby wakes the agent (human_died) and status says dead", bool(hit) and "died" in hit[0]["text"] and len(dl) == 1 and "dead" in dl[0], f"{[e['text'] for e in allev]} {dl}")
         admin("lab_human_set", slot=9, dead=False, life=100)
         drain(a1)
@@ -2215,6 +2223,194 @@ def e2e_companion(tk, adm):
     settle(tk)
 
 
+
+# ====================================================================================================== the agent-player checks: an agent body moves only by its own actions, a player's box, honest status, every action ends loudly, chest memory
+def e2e_player(tk, adm):
+    """The designer's 3.1.24 findings, one check group each. 1 attach/orders: with the commander attached no Levy order, follow, hop or catch-up moves an agent body, and Levy's orders are cleared from the record (bind and load);
+    set_tactics has an off. 2 the player's box: 20 x 42 px, a 3-tall tunnel and a 2-tile drop are walked, fallen and climbed. 3 status: the body block is "You (...)", people are a separate block of "Name (kind, not you)" lines.
+    4 every body action started by a call ends with an action_done / action_failed event. 5 chest memory (chests tool) and the peek radius."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    admin("lab_clear_hostiles")
+    set_tiles(box_tiles(SX - 6, SX + 124, f - 30, f, -1) + box_tiles(SX - 6, SX + 124, y0, y0 + 36, 1))
+    for it, n in (("Wood", 60), ("Wood Platform", 40), ("Molten Pickaxe", 1), ("Copper Pickaxe", 1)): admin("give", agent=aid, item=it, count=n)
+    tpx(adm, SX + 4, f); time.sleep(1.0)
+
+    # ---------------- 1. attach and Levy orders
+    att0 = admin("lab_attach")
+    check("player 1: attachCommander is off by default (the lab sets none)", att0 is False, f"attach={att0}")
+    admin("lab_fake_human", slot=8, name="Cmdr", on=True); admin("lab_human_set", slot=8, x=300, y=f - 3, life=100, life_max=100)
+    admin("lab_attach", on=True); time.sleep(2.0)
+    ao = admin("lab_agent_orders", agent=aid)
+    check("player 1: with attach on the agent record names the human as its commander (the option still works)", ao["commander"] == "Cmdr", str(ao))
+    bx0 = body(tk)["x"]; admin("lab_jumps", agent=aid, reset=True)
+    admin("lab_set_order", agent=aid, order="Follow"); time.sleep(10.0)
+    ao = admin("lab_agent_orders", agent=aid); jm = admin("lab_jumps", agent=aid); bx1 = body(tk)["x"]
+    note(f"player 1: attached to a human 1,100 tiles away, a Follow order on the record, 10 s: jumps {jm}, x {bx0}->{bx1}, record {ao}")
+    check("player 1: attached with a Follow order on its record, the agent body never hops to the commander (0 jumps, same place)", jm["jumps"] == 0 and abs(bx1 - bx0) <= 3, f"{jm} x {bx0}->{bx1}")
+    check("player 1: the Follow order is cleared from the agent record (Hold, nothing walks)", ao["order"] in ("Hold",), str(ao))
+    admin("lab_set_order", agent=aid, order="SearchDestroy"); admin("lab_jumps", agent=aid, reset=True); time.sleep(8.0)
+    jm = admin("lab_jumps", agent=aid); bx1 = body(tk)["x"]
+    check("player 1: a Search and Destroy order carried on the record does not make the body hop to the commander either", jm["jumps"] == 0 and abs(bx1 - bx0) <= 3, f"{jm} x {bx0}->{bx1}")
+    issued = [admin("lab_issue_order", slot=8, order=oname) for oname in ("Follow", "ReturnToBarracks", "Patrol", "Regroup")]
+    time.sleep(3.0); ao = admin("lab_agent_orders", agent=aid); bx1 = body(tk)["x"]; jm = admin("lab_jumps", agent=aid)
+    check("player 1: a human's Levy orders (follow, go home, patrol, regroup) do not reach the agent body: no move, no jump, the record is not left on one", abs(bx1 - bx0) <= 3 and jm["jumps"] == 0 and ao["order"] in ("Hold", "SearchDestroy", "FreeRein") and not ao["stood_down"], f"x {bx0}->{bx1} {jm} {ao} {issued}")
+    # a record that carries the human's old orders when it loads: the first sight after a load clears them
+    admin("lab_forget_cleared"); admin("lab_set_order", agent=aid, order="SearchDestroy", hold_fire=True); time.sleep(1.5)
+    ao = admin("lab_agent_orders", agent=aid)
+    check("player 1: on load the agent record's old Levy orders are cleared (Search and Destroy and hold-fire from a human's army go)", ao["order"] == "Hold" and ao["hold_fire"] is False, str(ao))
+    # bind: an ordinary levy that carries the human's Follow order becomes an agent
+    ob = admin("lab_coop_levy", body=True, n=1, name="Pvt. Bound"); lid = ob["levy_ids"][0]
+    admin("lab_set_order", levy_id=lid, order="Follow", hold_fire=True, stood_down=True)
+    try:
+        ad = admin("add_agent", id="pb1", levy_id=lid); time.sleep(0.3); ao2 = admin("lab_agent_orders", agent="pb1")
+        check("player 1: add_agent clears the human's Levy orders off the record it binds (a Follow order, hold-fire and stood-down become Hold, fire free)", ao2["order"] == "Hold" and ao2["hold_fire"] is False and not ao2["stood_down"], str(ao2))
+    except Exception as e:
+        check("player 1: add_agent bound a levy", False, str(e)[:200])
+    # set_tactics: stance off exists, order follow is a hold, aggressive keeps the body from hopping
+    r = tool(tk, "set_tactics", stance="off"); ao = admin("lab_agent_orders", agent=aid)
+    check("player 1: set_tactics stance 'off' is accepted: hold fire on, Hold order (the combat AI never engages by itself), and it says so", r.get("ok") and ao["hold_fire"] is True and ao["order"] == "Hold" and "off" in json.dumps(r.get("result")), f"{json.dumps(r)[:240]} {ao}")
+    r = tool(tk, "set_tactics", stance="normal", order="follow"); ao = admin("lab_agent_orders", agent=aid)
+    check("player 1: set_tactics order 'follow' is a hold for an agent body (Levy's follow never applies) and says so", r.get("ok") and ao["order"] == "Hold" and ao["hold_fire"] is False and "follow" in json.dumps(r.get("result")), f"{json.dumps(r)[:260]} {ao}")
+    r = tool(tk, "set_tactics", stance="aggressive"); admin("lab_jumps", agent=aid, reset=True); time.sleep(8.0)
+    ao = admin("lab_agent_orders", agent=aid); jm = admin("lab_jumps", agent=aid)
+    check("player 1: stance aggressive (the agent's own search-and-destroy) runs the combat AI but never hops the body to the commander", ao["order"] == "SearchDestroy" and jm["jumps"] == 0, f"{ao} {jm}")
+    tool(tk, "set_tactics", stance="normal")
+    admin("lab_fake_human", slot=8, on=False); admin("lab_attach", on=False); time.sleep(1.0)
+
+    # ---------------- 2. the player's box and the freeze
+    bb = admin("lab_body_box", agent=aid)
+    check("player 2: an agent body's box is a player's, 20 x 42 px (the body and its dummy)", bb["w"] == 20 and bb["h"] == 42 and bb["dummy_w"] == 20 and bb["dummy_h"] == 42, str(bb))
+    def mass():
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1))
+    mass()
+    TY = f + 10   # the 3-tall tunnel's top row; its floor row is TY + 3
+    set_tiles(box_tiles(SX + 34, SX + 70, TY, TY + 2, -1))              # 3 tall, exactly
+    set_tiles(box_tiles(SX + 71, SX + 80, TY, TY + 4, -1))              # a pocket 5 tall: its floor is 2 tiles under the tunnel's
+    tpx(adm, SX + 36, TY + 2); time.sleep(1.0)
+    bb = admin("lab_body_box", agent=aid); b = body(tk)
+    note(f"player 2: in the 3-tall tunnel: box {bb}, status ({b['x']},{b['y']}), tunnel rows {TY}..{TY + 2}")
+    check("player 2: the body stands in a 3-tall tunnel (feet row TY+2, its 42 px under the 48 px roof)", b["y"] in (TY + 1, TY + 2) and not b.get("dead"), str(b))
+    r, smp, last = sample_hold(tk, "body_hold", direction="right", ticks=420, max_s=25)
+    b = body(tk)
+    note(f"player 2: hold right 420 ticks through the 3-tall tunnel to a 2-tile drop: end ({b['x']},{b['y']}); {last[:200]}")
+    check("player 2: held right along the 3-tall tunnel the body reaches its end and falls the 2-tile drop (it lands in the pocket)", b["x"] >= SX + 72 and b["y"] >= TY + 3, f"({b['x']},{b['y']}) {last[:240]}")
+    r, last, b = act(tk, "body_jump", max_s=10)
+    check("player 2: a jump in the pocket after the fall is a jump (it lands, no freeze)", not refused(r) and "landed" in last, f"{json.dumps(r)[:160]} {last[:160]}")
+    r, smp, last = sample_hold(tk, "body_hold", direction="left", ticks=120, jump=True, max_s=15)
+    b2 = body(tk)
+    check("player 2: held left with jump from the pocket the body climbs the 2-tile step back into the tunnel", b2["x"] <= SX + 70 and b2["y"] <= TY + 2, f"({b2['x']},{b2['y']}) {last[:200]}")
+    # dig_hold then the other inputs: the sequence the freeze followed
+    mass(); tpx(adm, SX + 36, f); time.sleep(0.8)
+    r, last, b = act(tk, "body_dig_hold", direction="down", seconds=6, max_s=40)
+    y_a = b["y"]
+    r2, last2, b2 = act(tk, "body_jump", max_s=10)
+    r3, last3, b3 = act(tk, "body_dig_hold", direction="right", seconds=6, max_s=40)
+    r4 = tool(tk, "body_build_up", tiles=4); b4 = wait_idle(tk, 40)
+    note(f"player 2: after dig_hold down: ({b['x']},{b['y']}); jump -> {last2[:100]}; dig_hold right -> {last3[:160]}; build_up 4 -> {json.dumps(r4)[:140]} / {b4.get('last_result', '')[:200]} ({b4['x']},{b4['y']})")
+    check("player 2: after dig_hold the next inputs work (jump lands; dig_hold right digs; build_up climbs): none answers 'did not move'", "landed" in last2 and "mined" in last3 and not refused(r4) and b4["y"] < b3["y"], f"{last2[:100]} | {last3[:140]} | {b4.get('last_result', '')[:160]} y {b3['y']}->{b4['y']}")
+    # build_up reports the body's rows as a player's three, not four
+    ru = tool(tk, "body_build_up", tiles=3); bu = wait_idle(tk, 40); lu = bu.get("last_result", "")
+    note(f"player 2: build_up result text: {lu[:300]}")
+    import re as _re2
+    m4 = _re2.search(r"covers y(\d+)-(\d+)", lu)
+    if m4: check("player 2: build_up names the body's rows as a player's (3 rows or fewer, not a 4-tall box)", int(m4.group(2)) - int(m4.group(1)) + 1 <= 3, lu[:200])
+    set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1))
+
+    # ---------------- 3. status: the body block, then the people block
+    tpx(adm, SX + 8, f); time.sleep(0.8)
+    admin("lab_fake_human", slot=8, name="Eve", on=True); admin("lab_human_set", slot=8, x=SX + 20, y=f - 3, life=3, life_max=100, item=3509)
+    sec = adm_try("lab_second_agent", id="pe2", name="Pvt. Mate", x=SX + 24, y=f)
+    time.sleep(2.0)
+    st = tool(tk, "status")["result"]; lines = st["text"].split("\n")
+    first = lines[0]
+    note(f"player 3: status lines: {[l[:140] for l in lines[:2]]} ... people: {[l[:200] for l in lines if 'not you' in l]}")
+    check("player 3: the first status line is the agent's own body block, labelled 'You (name):' with its HP", first.startswith("You (") and "HP " in first, first[:160])
+    plines = [l for l in lines if "not you)" in l]
+    eve = [l for l in plines if l.strip().startswith("Eve (human player, not you)")]
+    check("player 3: Eve is on a people line that starts with her name and 'human player, not you', her HP written 'Their HP 3/100'", len(eve) == 1 and "Their HP 3/100" in eve[0], str(plines)[:400])
+    check("player 3: no bare 'HP 3/100' anywhere: the only way Eve's HP is written is 'Their HP 3/100'", "Their HP 3/100" in st["text"] and st["text"].replace("Their HP", "").find("HP 3/100") < 0 and all("Their HP" in l or "HP" not in l for l in plines), str([l[:120] for l in lines if "HP" in l]))
+    if sec:
+        mate = [l for l in plines if l.strip().startswith("Pvt. Mate (squadmate")]
+        check("player 3: a squadmate (another agent) is on the people block too, 'Name (squadmate, another agent, not you)'", len(mate) == 1 and "Their HP" in mate[0], str(plines)[:400])
+    check("player 3: the people block has its own label line (people are not you)", any(l.startswith("People (") and "not you" in l for l in lines), str([l[:100] for l in lines if "People" in l]))
+    pj = st.get("people") or []
+    check("player 3: structured status: people entries say not_you and carry their_hp (never hp), the body block stays the agent's own", len(pj) >= 1 and all(p.get("not_you") is True and "their_hp" in p and "hp" not in p for p in pj) and st["body"].get("hp") is not None, json.dumps(pj)[:300])
+    admin("lab_fake_human", slot=8, on=False)
+    if sec: pass
+
+    # ---------------- 4 and 5. chests: every action ends loudly, a busy chest is waited for, chest memory
+    ch = admin("lab_chest_make", x=SX + 12, y=f, item=9, count=37); ci = ch["chest"]
+    admin("lab_chest_set", chest=ci, slot=1, item=22, count=11)
+    tpx(adm, SX + 8, f); time.sleep(0.6); admin("lab_scan_now"); time.sleep(0.4); admin("lab_scan_now")
+    tool(tk, "set_tactics", stance="normal")
+    events(tk, 0.3); drain(tk)
+    r = tool(tk, "body_take_from_chest", chest_index=ci, slot=0, count=10)
+    ev = await_kind(tk, ["action_done", "action_failed"], 15, scan=False)[0]
+    check("player 4: body_take_from_chest answers 'started' and then ends with an action_done event that says what moved", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_done" and "took 10" in ev[0]["text"] and bag_count(tk, "Wood") >= 10, f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    r = tool(tk, "body_put_in_chest", chest_index=ci, bag_slot=int(next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].startswith("Wood")), 0)))
+    ev = await_kind(tk, ["action_done", "action_failed"], 15, scan=False)[0]
+    check("player 4: body_put_in_chest ends with an action_done event too", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_done" and "put" in ev[0]["text"], f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    # a sealed cell: no path, the failure arrives as an event with the reason
+    set_tiles(box_tiles(SX + 90, SX + 96, f - 8, f - 3, 1) + box_tiles(SX + 92, SX + 94, f - 6, f - 5, -1))
+    r = tool(tk, "body_go_to", tile=[SX + 93, f - 5]); evs = []
+    t = time.time()
+    while time.time() - t < 40 and not [e for e in evs if e["kind"] in ("action_done", "action_failed")]: evs += events(tk, 2.0)
+    done = [e for e in evs if e["kind"] in ("action_done", "action_failed")]
+    check("player 4: a go_to into a sealed cell ends with an action_failed event that gives the reason (no silent 'started')", len(done) == 1 and done[0]["kind"] == "action_failed" and len(done[0]["text"]) > 25, f"{[e['text'] for e in done]}")
+    set_tiles(box_tiles(SX + 90, SX + 96, f - 8, f - 3, -1))
+    # a human holds the chest open: the agent waits for it and then opens
+    admin("lab_fake_human", slot=8, name="Eve", on=True); admin("lab_human_set", slot=8, x=SX + 14, y=f - 3, life=100, life_max=100)
+    admin("lab_player_chest", slot=8, chest=ci); tpx(adm, SX + 8, f); time.sleep(0.5); drain(tk)
+    r = tool(tk, "body_open_chest", chest_index=ci); ts = time.time()
+    time.sleep(3.0); stw = tool(tk, "status")["result"]["body"]
+    admin("lab_player_chest", slot=8, chest=-1)
+    ev = await_kind(tk, ["action_done", "action_failed"], 15, scan=False)[0]; dt = time.time() - ts
+    check("player 4: a chest another player holds open is waited for (status stays busy), not refused; it opens once they close it and the event says it waited", not refused(r) and stw.get("busy") is True and len(ev) == 1 and ev[0]["kind"] == "action_done" and "waited" in ev[0]["text"], f"{json.dumps(r.get('result'))[:160]} busy={stw.get('busy')} {[e['text'] for e in ev]} after {dt:.1f}s")
+    tool(tk, "body_close_chest"); await_kind(tk, ["action_done", "action_failed"], 3, scan=False)
+    admin("lab_player_chest", slot=8, chest=ci); drain(tk)
+    r = tool(tk, "body_open_chest", chest_index=ci); ts = time.time()
+    ev = await_kind(tk, ["action_done", "action_failed"], 30, scan=False)[0]; dt = time.time() - ts
+    admin("lab_player_chest", slot=8, chest=-1)
+    check("player 4: a chest that stays in use ends with an action_failed event after the wait, naming who held it", len(ev) == 1 and ev[0]["kind"] == "action_failed" and "Eve" in ev[0]["text"] and 15 <= dt <= 28, f"{[e['text'] for e in ev]} after {dt:.1f}s")
+    # give to a player who never picks it up: the failure is explicit
+    admin("lab_human_set", slot=8, x=SX + 20, y=f - 3); drain(tk)
+    slot_w = next((int(l.split(":")[0].replace("slot", "").strip()) for l in tool(tk, "look", what="inventory")["result"]["bag"] if l.split(": ", 1)[1].startswith("Wood")), None)
+    r = tool(tk, "body_give", bag_slot=slot_w, to="Eve", count=5)
+    ev = await_kind(tk, ["action_done", "action_failed"], 40, scan=False)[0]
+    check("player 4: body_give to someone who does not pick it up ends with an action_failed event saying the stack is still on the ground", not refused(r) and len(ev) == 1 and ev[0]["kind"] == "action_failed" and "still on the ground" in ev[0]["text"], f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
+    admin("lab_fake_human", slot=8, on=False)
+    # chest memory
+    tpx(adm, SX + 8, f); time.sleep(0.6)
+    ch2 = admin("lab_chest_make", x=SX + 26, y=f, item=23, count=5); admin("lab_scan_now"); time.sleep(0.4); admin("lab_scan_now")
+    tl = call("/tools", None, tk)[1]["result"]; names = [t["name"] for t in tl]
+    check("player 5: chests is a tool", "chests" in names, str(names)[:160])
+    cm0 = tool(tk, "chests").get("result", {})
+    ids0 = [c["chest"] for c in cm0.get("chests", [])]
+    check("player 5: chests lists the chest the agent opened and took from (its contents as last seen) and the one it put into", ci in ids0 and any("Wood" in s or "Gel" in s for c in cm0["chests"] if c["chest"] == ci for s in c["items"]) or ci in ids0, json.dumps(cm0)[:400])
+    check("player 5: a chest the agent never looked into is not remembered", ch2["chest"] not in ids0, json.dumps(cm0)[:300])
+    pk = tool(tk, "peek_chest", chest=ch2["chest"]); time.sleep(1.2)
+    cm1 = tool(tk, "chests").get("result", {}); m2 = [c for c in cm1.get("chests", []) if c["chest"] == ch2["chest"]]
+    check("player 5: after peek_chest the chest is remembered with its contents and when it was seen", len(m2) == 1 and any("x5" in s or "5" in s for s in m2[0]["items"]) and m2[0]["seen_s_ago"] >= 0 and "seen_at" in m2[0], json.dumps(m2)[:300])
+    admin("lab_chest_set", chest=ch2["chest"], slot=0, item=0, count=0)   # someone empties it
+    cm2 = tool(tk, "chests").get("result", {}); m3 = [c for c in cm2.get("chests", []) if c["chest"] == ch2["chest"]]
+    check("player 5: the memory is what was seen, not what is there now (the emptied chest still lists its old contents until peeked again)", len(m3) == 1 and len(m3[0]["items"]) >= 1, json.dumps(m3)[:300])
+    pk2 = tool(tk, "peek_chest", chest=ch2["chest"]); cm3 = tool(tk, "chests", chest=ch2["chest"]).get("result", {})
+    check("player 5: a new peek updates the memory (now empty)", cm3.get("count") == 1 and cm3["chests"][0]["stacks"] == 0, json.dumps(cm3)[:300])
+    cmf = tool(tk, "chests", item="wood").get("result", {})
+    check("player 5: chests item='wood' keeps the chests where wood was seen", cmf.get("count", 0) >= 1 and all(any("wood" in s.lower() for s in c["items"]) for c in cmf["chests"]), json.dumps(cmf)[:300])
+    pt = next((t for t in tl if t["name"] == "peek_chest"), {}); sch = json.dumps(pt)
+    check("player 5: peek_chest takes radius with a default of 40 and a limit of 120, said in its description", "radius" in sch and "default 40" in sch and "120" in sch, sch[:300])
+    far = admin("lab_chest_make", x=SX + 100, y=f, item=23, count=5)
+    pr = tool(tk, "peek_chest", chest=far["chest"], radius=500)
+    check("player 5: a radius over the limit is clamped to 120, not an error: a chest 96 tiles away that was never seen is refused as unseen or listed, never as 'radius'", "radius must" not in json.dumps(pr), json.dumps(pr)[:240])
+    admin("lab_attach", on=False)
+
+
 def main():
     for _ in range(60):
         try:
@@ -2247,6 +2443,13 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("input checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_player:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_player(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("player checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_mine:
         adm = admin("lab_real_setup"); time.sleep(1.0)

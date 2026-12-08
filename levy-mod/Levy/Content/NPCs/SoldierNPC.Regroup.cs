@@ -91,6 +91,7 @@ namespace Levy.Content.NPCs
 		/// </summary>
 		private bool RegroupSnapBack(int now)
 		{
+			if (AgentBodyOn) { _rgOffBossSince = -1; return false; } // an agent body is never snapped back to a commander
 			if (!RegroupLeashed || Hostile || State == SoldierState.Dead || State == SoldierState.Desert || State == SoldierState.Routed) { _rgOffBossSince = -1; return false; }
 			Player cmd = Commander;
 			if (cmd == null || cmd.dead) return false;

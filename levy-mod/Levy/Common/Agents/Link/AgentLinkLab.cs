@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_hurt"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); int d = (int?)j["damage"] ?? 30; n.life = Math.Max(1, n.life - d); return new JObject { ["life"] = n.life, ["max"] = n.lifeMax }; };
 			AgentAdmin.Extra["lab_heal"] = j => { foreach (var a in AgentRegistry.Snapshot()) { var n = a.Npc; if (n != null) n.life = n.lifeMax; } return true; };
 			AgentAdmin.Extra["lab_perf"] = Perf;
-			AgentSpLab.Register();
+			AgentSpLab.Register(); AgentPlayerLab.Register();
 			AgentAdmin.Extra["lab_real_setup"] = RealSetup;
 			AgentAdmin.Extra["lab_kill"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); n.StrikeInstantKill(); return true; };
 			AgentAdmin.Extra["lab_fast_respawn"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.Dead) rec.RespawnTimer = Math.Min(rec.RespawnTimer, (int?)j["ticks"] ?? 120); return new JObject { ["dead"] = rec.Dead, ["timer"] = rec.RespawnTimer }; };
@@ -93,7 +93,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_teleport"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc");
-				s.AgentTeleport(new Vector2((int)j["x"] * 16 + 8, (int)j["y"] * 16 + 16)); return true;
+				AgentPlayerLab.Quiet(); s.AgentTeleport(new Vector2((int)j["x"] * 16 + 8, (int)j["y"] * 16 + 16)); return true;
 			};
 			AgentAdmin.Extra["lab_npc"] = j =>
 			{

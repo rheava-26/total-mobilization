@@ -661,6 +661,7 @@ namespace Levy.Content.NPCs
 		public void ReceiveOrder(SoldierOrder order)
 		{
 			if (Record == null) return;
+			if (AgentBodyOn) return; // Levy's orders do not apply to an agent body (its own set_tactics and actions steer it)
 			if (MutinySystem.IsMutinous(Record)) return; // a mutineer refuses every order until he is paid
 			Record.Order = order; HoldPosition = order == SoldierOrder.Hold || order == SoldierOrder.Work;
 			if (order == SoldierOrder.Hold || order == SoldierOrder.Work) Record.HoldPos = NPC.Center;

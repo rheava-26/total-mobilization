@@ -21,6 +21,9 @@ namespace Levy.Content.NPCs
 	{
 		private long _agentGoalKey = long.MinValue;
 
+		/// <summary>True for a body that belongs to an agent (agent mode on, record flagged). Levy's own movement orders (follow, hop to the commander, rally, horn, banner, regroup, go home, pastimes) never apply to it: it moves by its agent's actions and scripts, knockback and physics only.</summary>
+		internal bool AgentBodyOn => Record != null && Record.AgentMode && AgentSwitch.Master;
+
 		/// <summary>The agent controller of this body, or null when it is not an agent body.</summary>
 		internal AgentBody AgentCtl => Record != null && AgentSwitch.Body(Record) ? AgentBodySystem.Controller(Record.Id) : null;
 
@@ -70,6 +73,15 @@ namespace Levy.Content.NPCs
 			if (_agentGoalKey != long.MinValue) { _agentGoalKey = long.MinValue; RouteReset(); }
 			if (ctl.WantStill)
 			{
+				ClearGoal(); SetState(SoldierState.Idle);
+				HoldPosition = true; Record.HoldPos = NPC.Center;
+				return true;
+			}
+			// no action running: the body stands where it is. The only order that runs Levy's brain is the agent's own set_tactics stance "aggressive" (search and destroy) or "free": combat AI the agent switched on.
+			if (AgentBodyOn)
+			{
+				var o = Record.Order;
+				if (o == SoldierOrder.SearchDestroy || o == SoldierOrder.FreeRein) return false;
 				ClearGoal(); SetState(SoldierState.Idle);
 				HoldPosition = true; Record.HoldPos = NPC.Center;
 				return true;

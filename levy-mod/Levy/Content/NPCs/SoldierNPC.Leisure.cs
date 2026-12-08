@@ -103,7 +103,7 @@ namespace Levy.Content.NPCs
 		/// <summary>Called where the brain would otherwise follow the order. True when the pastime spent this think (walking to its place, or at it).</summary>
 		private bool Leisure_Think(int now, float nearestHostileTiles)
 		{
-			if (!FreeReining || LevyUtil.IsClient) return false;
+			if (!FreeReining || LevyUtil.IsClient || AgentBodyOn) return false; // an agent body has no pastimes: it sits, sleeps and walks only by its agent's actions
 			if (!LeisureOn || FreeReinLegacy || OfficerMode || HoldPosition || Record == null || Record.Order == SoldierOrder.Regroup) { Leisure_Stop(); return false; }
 			long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
 			try { return Leisure_ThinkCore(now, nearestHostileTiles); }

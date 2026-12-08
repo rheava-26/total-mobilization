@@ -97,16 +97,35 @@ namespace Levy.Common.Agents.Link
 
 		private static string Place(Person p) => (p.Layer == "surface" || p.Layer == "space" ? p.Biome : p.Biome + " (" + (p.Layer == "underground" ? "underground" : p.Layer) + ")");
 
-		/// <summary>One line per human for status: where they are relative to this agent, HP, dead or alive, what they hold.</summary>
+		/// <summary>Everyone in the world who is not this agent, for status: the human players and the other agents (squadmates), as plain data. Their HP is theirs.</summary>
+		private sealed class Other { public string Name, Kind, Biome, Layer, Holding; public Vector2 Pos; public int Life, LifeMax, RespawnS; public bool Dead; public Point Tile => new Point((int)(Pos.X / 16f), (int)(Pos.Y / 16f)); }
+
+		private static List<Other> OthersOf(Agent a)
+		{
+			var l = new List<Other>();
+			foreach (var p in Now()) l.Add(new Other { Name = p.Name, Kind = "human player", Pos = p.Pos, Life = p.Life, LifeMax = p.LifeMax, Dead = p.Dead, RespawnS = p.RespawnS, Biome = p.Biome, Layer = p.Layer, Holding = p.Holding });
+			foreach (var o in AgentRegistry.Snapshot())
+			{
+				if (o == a || o.LevyId == a.LevyId) continue;
+				var n = o.Npc; var rec = o.Record; var pos = o.Position; if (rec == null && n == null) continue;
+				bool dead = rec != null && rec.Dead || n == null;
+				string held = null; try { var w = rec?.Gear?.Weapon; if (w != null && !w.IsAir) held = w.Name; } catch (Exception) { }
+				l.Add(new Other { Name = o.Name, Kind = "squadmate, another agent", Pos = pos ?? Vector2.Zero, Life = dead ? 0 : (n?.life ?? rec?.CurrentHp ?? 0), LifeMax = Math.Max(1, n?.lifeMax ?? rec?.MaxHp ?? 100), Dead = dead, RespawnS = rec != null ? Math.Max(0, rec.RespawnTimer / 60) : 0, Layer = pos.HasValue ? StatusBuilder.Layer(pos.Value) : null, Holding = held });
+			}
+			return l;
+		}
+
+		/// <summary>One line per other person for status, each starting with that person's name and the words "not you": where they are relative to this agent, their HP (written "Their HP", never a bare HP), dead or alive, what they hold. Humans and squadmates (other agents) both.</summary>
 		public static List<string> StatusLines(Agent a)
 		{
 			var lines = new List<string>(); var pos = a.Position;
-			foreach (var p in Now())
+			foreach (var p in OthersOf(a))
 			{
 				string rel = pos.HasValue ? Rel(pos.Value, p.Pos) : "somewhere in the world";
-				string where = pos.HasValue && rel != "right beside you" ? "is " + rel : pos.HasValue ? "is " + rel : "is " + rel;
-				if (p.Dead) lines.Add($"{p.Name} is dead (respawns in about {Math.Max(1, p.RespawnS)} s); died {rel}.");
-				else lines.Add($"{p.Name} {where}, in the {Place(p)}. HP {p.Life}/{p.LifeMax}, alive, holding {p.Holding ?? "nothing"}.");
+				string who = $"{p.Name} ({p.Kind}, not you)";
+				string place = p.Biome != null ? (p.Layer == "surface" || p.Layer == "space" ? p.Biome : p.Biome + " (" + (p.Layer == "underground" ? "underground" : p.Layer) + ")") : p.Layer;
+				if (p.Dead) lines.Add($"{who}: dead (respawns in about {Math.Max(1, p.RespawnS)} s); died {rel}.");
+				else lines.Add($"{who}: is {rel}{(place != null ? ", in the " + place : "")}. Their HP {p.Life}/{p.LifeMax}, alive, holding {p.Holding ?? "nothing"}.");
 			}
 			return lines;
 		}
@@ -114,8 +133,8 @@ namespace Levy.Common.Agents.Link
 		public static JArray StatusJson(Agent a)
 		{
 			var arr = new JArray(); var pos = a.Position;
-			foreach (var p in Now())
-				arr.Add(new JObject { ["name"] = p.Name, ["x"] = p.Tile.X, ["y"] = p.Tile.Y, ["relative"] = pos.HasValue ? Rel(pos.Value, p.Pos) : null, ["distance_tiles"] = pos.HasValue ? (int)(Vector2.Distance(pos.Value, p.Pos) / 16f) : (JToken)null, ["biome"] = p.Biome, ["layer"] = p.Layer, ["hp"] = p.Life, ["hp_max"] = p.LifeMax, ["dead"] = p.Dead, ["holding"] = p.Holding });
+			foreach (var p in OthersOf(a))
+				arr.Add(new JObject { ["name"] = p.Name, ["kind"] = p.Kind, ["not_you"] = true, ["x"] = p.Tile.X, ["y"] = p.Tile.Y, ["relative"] = pos.HasValue ? Rel(pos.Value, p.Pos) : null, ["distance_tiles"] = pos.HasValue ? (int)(Vector2.Distance(pos.Value, p.Pos) / 16f) : (JToken)null, ["biome"] = p.Biome, ["layer"] = p.Layer, ["their_hp"] = p.Life, ["their_hp_max"] = p.LifeMax, ["dead"] = p.Dead, ["holding"] = p.Holding });
 			return arr;
 		}
 

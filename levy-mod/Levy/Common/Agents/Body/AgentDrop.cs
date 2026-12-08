@@ -169,7 +169,7 @@ namespace Levy.Common.Agents.Body
 			if (Age - _phaseAt > 60 * 6)
 			{
 				var tf = TileNav.FeetTile(wi.Bottom);
-				return Ok($"threw {what} to {_whoName}, but it is still on the ground at ({tf.X},{tf.Y}) after 6 s: they have not picked it up (a full bag, or they are not in reach of it)");
+				return Fail($"gave nothing: threw {what} to {_whoName}, but it is still on the ground at ({tf.X},{tf.Y}) after 6 s: they have not picked it up (a full bag, or they are not in reach of it). It is no longer in your bag; pick it up again by walking over it");
 			}
 			return null;
 		}

@@ -42,6 +42,8 @@ namespace Levy.Common.Agents.Link
 		public int ChatCursor;
 		public readonly Dictionary<string, string> Tactics = new() { ["stance"] = "normal", ["retreat_hp"] = "25" };
 		public readonly ExploredMap Explored = new();
+		/// <summary>The chests this agent has looked into and what it saw there (chest index to memo); the chests tool lists them.</summary>
+		public readonly Dictionary<int, ChestMemo> ChestMemos = new();
 		public ScriptRun Script;
 		/// <summary>What the last script (or queue) that ended reported, so script_status can still say how it ended and which queue steps did not run.</summary>
 		public JObject LastScript, LastScriptFull;
@@ -103,6 +105,9 @@ namespace Levy.Common.Agents.Link
 			return d == 0;
 		}
 
+		/// <summary>Kinds that wake an agent whatever its wake rules say: the question it is asked, and the end of a body action it started by hand (the answer it is waiting for).</summary>
+		public static bool AlwaysWakes(string kind) => kind == "check_in" || kind == "action_done" || kind == "action_failed";
+
 		/// <summary>Queues an event for one agent (any thread). A kind in <see cref="AgentMode.PauseOn"/> freezes the world until the agent answers.</summary>
 		public static AgentEvent Emit(Agent a, string kind, string text, JObject data = null)
 		{
@@ -114,7 +119,7 @@ namespace Levy.Common.Agents.Link
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
 			}
 			a.Inbox.Enqueue(e); a.EventsSent++;
-			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || kind == "check_in") a.Signal.Release();
+			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || AlwaysWakes(kind)) a.Signal.Release();
 			AgentRunRecorder.Event(a, e);
 			return e;
 		}
@@ -130,7 +135,7 @@ namespace Levy.Common.Agents.Link
 				while (a.Inbox.TryDequeue(out var e))
 				{
 					outList.Add(e);
-					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || e.Kind == "check_in") wake = true;
+					if (kinds == null || kinds.Contains(e.Kind) || e.Paused || AlwaysWakes(e.Kind)) wake = true;
 				}
 				if (wake || (outList.Count > 0 && kinds == null)) return outList;
 				int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;

@@ -114,7 +114,7 @@ namespace Levy.Common.Work
 			var cand = new List<(float d, SoldierRecord r)>();
 			foreach (var r in roster.Regulars)
 			{
-				if (r.CommanderName != commander.name || r.Reserve || IsWorker(r) || MutinySystem.IsMutinous(r)) continue;
+				if (r.CommanderName != commander.name || r.Reserve || IsWorker(r) || MutinySystem.IsMutinous(r) || (r.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master)) continue; // an agent body is never sent to a claim
 				float d = r.HasBody ? Vector2.Distance(Main.npc[r.BodyIndex].Center, commander.Center) / 16f : 9999f;
 				if (squad && d > LevyConstants.OrderRadius && !global::Levy.Content.Items.CommandRadio.Has(commander)) continue;
 				cand.Add((d, r));

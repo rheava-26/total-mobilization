@@ -545,9 +545,20 @@ namespace Levy.Common.Agents.Body
 	internal sealed class OpenChestAction : AgentAction
 	{
 		private readonly int _c; private readonly bool _quietIfOpen; private Walker _w;
+		/// <summary>Seconds a chest in use by someone else is waited for (a short queue) before the open gives up with who held it.</summary>
+		public const int WaitSeconds = 20;
+		private bool _waiting; private int _waitStart; private string _heldBy;
 		public OpenChestAction(int c, bool quietIfOpen = false) { _c = c; _quietIfOpen = quietIfOpen; }
 		public override string Name => "open_chest";
-		public override int MaxTicks => 60 * 90;
+		public override int MaxTicks => 60 * (90 + WaitSeconds);
+		/// <summary>Who holds the chest open now, other than this body: a human player (by name) or another agent; null when it is free.</summary>
+		private string InUseBy(AgentBody b)
+		{
+			if (_c < 0) return null;
+			for (int i = 0; i < Main.maxPlayers; i++) if (Main.player[i].active && !Owner.SoldierOwner.IsDummy(Main.player[i]) && Main.player[i].chest == _c) return Main.player[i].name;
+			if (AgentBodySystem.ChestLocks.TryGetValue(_c, out int who) && who != b.LevyId) { var oa = Link.AgentRegistry.ByLevy(who); return oa != null ? oa.Name : "agent levy " + who; }
+			return null;
+		}
 		public override AgentActionResult Start(AgentBody b)
 		{
 			if (b.OpenChestIndex == _c && AgentBody.ChestInReach(b.Npc, _c)) return Ok(AgentBody.BankName(_c) + " is open");
@@ -577,8 +588,8 @@ namespace Levy.Common.Agents.Body
 				if (key == ItemID.GoldenKey) { b.Bag[ks].stack--; if (b.Bag[ks].stack <= 0) b.Bag[ks] = new Item(); }
 				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, c.x, c.y, 2);
 			}
-			for (int i = 0; i < Main.maxPlayers; i++) if (Main.player[i].active && !Owner.SoldierOwner.IsDummy(Main.player[i]) && Main.player[i].chest == _c) return Fail($"chest {_c} is in use by {Main.player[i].name}; wait until they close it");
-			if (AgentBodySystem.ChestLocks.TryGetValue(_c, out int who) && who != b.LevyId) return Fail($"chest {_c} is in use by agent levy {who}; wait until it closes it");
+			_heldBy = InUseBy(b);
+			if (_heldBy != null) { _waiting = true; _waitStart = Age; Progress = $"waiting for {_heldBy} to close chest {_c}"; return null; } // a short queue: the open goes on when it is free
 			if (AgentBody.ChestInReach(b.Npc, _c)) return Open(b);
 			return Walk(b);
 		}
@@ -592,16 +603,35 @@ namespace Levy.Common.Agents.Body
 		}
 		private AgentActionResult Open(AgentBody b)
 		{
+			if (_c >= 0 && InUseBy(b) is string held) { _heldBy = held; _waiting = true; _waitStart = Math.Max(0, Age); b.Goal = null; Progress = $"waiting for {held} to close chest {_c}"; return null; } // someone got in first this tick
 			if (b.OpenChestIndex != -1 && b.OpenChestIndex != _c) b.CloseChestNow();
 			b.OpenChestIndex = _c;
 			if (_c < 0) { int k = 0; foreach (var it in b.ChestItems(_c)) if (it != null && !it.IsAir) k++; return Ok($"opened its {AgentBody.BankName(_c)}: {k} stacks inside"); }
 			AgentBodySystem.ChestLocks[_c] = b.LevyId;
 			Chest c = Main.chest[_c];
 			int n = 0; foreach (var it in c.item) if (it != null && !it.IsAir) n++;
-			return Ok($"opened chest {_c} at ({c.x},{c.y}): {n} stacks inside");
+			Link.AgentChestMemory.Remember(b.LevyId, _c, "open");
+			return Ok($"opened chest {_c} at ({c.x},{c.y}): {n} stacks inside{(_waitStart > 0 || _heldBy != null ? $" (waited {Math.Max(0, Age - _waitStart) / 60.0:0.0} s for {_heldBy} to close it)" : "")}");
 		}
 		public override AgentActionResult Tick(AgentBody b)
 		{
+			if (_waiting)
+			{
+				string held = InUseBy(b);
+				if (held == null)
+				{
+					_waiting = false;
+					if (AgentBody.ChestInReach(b.Npc, _c)) return Open(b);
+					var wr = Walk(b); if (wr != null) return wr;
+				}
+				else
+				{
+					_heldBy = held; b.Goal = null; b.Still = true;
+					int waited = Age - _waitStart; Progress = $"waiting for {held} to close chest {_c} ({waited / 60} s of {WaitSeconds})";
+					if (waited > 60 * WaitSeconds) return Fail($"chest {_c} stayed in use by {held} for {WaitSeconds} s; try again later or open another chest");
+					return null;
+				}
+			}
 			if (AgentBody.ChestInReach(b.Npc, _c)) { b.Goal = null; return Open(b); }
 			Progress = "walking to the chest";
 			var r = _w.Step(b);
@@ -634,6 +664,7 @@ namespace Levy.Common.Agents.Body
 				if (moved <= 0) return Fail("the bag is full");
 				it.stack -= moved; if (it.stack <= 0) items[_slot] = new Item();
 				Sync(_c, _slot);
+				if (_c >= 0) Link.AgentChestMemory.Remember(b.LevyId, _c, "take");
 				return Ok($"took {moved} {part.Name} from {AgentBody.BankName(_c)}" + (moved < n ? " (the bag is full; the rest stayed)" : ""));
 			}
 			else
@@ -653,6 +684,7 @@ namespace Levy.Common.Agents.Body
 				int moved = before - it.stack;
 				if (it.stack <= 0) b.Bag[_slot] = new Item();
 				if (moved == 0) return Fail($"{AgentBody.BankName(_c)} is full");
+				if (_c >= 0) Link.AgentChestMemory.Remember(b.LevyId, _c, "put");
 				return Ok($"put {moved} {name} into {AgentBody.BankName(_c)}" + (it.stack > 0 ? " (the chest is full; the rest stayed in the bag)" : ""));
 			}
 		}

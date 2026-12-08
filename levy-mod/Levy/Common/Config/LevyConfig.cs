@@ -158,8 +158,8 @@ namespace Levy.Common.Config
 		/// <summary>Master switch for agent bodies (levies an outside agent drives like a player: Common/Agents/Body). Off: no levy is an agent body, whatever its record says. Env LEVY_AGENTMODE=1 also turns it on.</summary>
 		[Header("Agents")]
 		[DefaultValue(false)] public bool AgentMode;
-		/// <summary>Agent mode only: while a human player is in the world the agent levies count as that player's levies (follow, banner, orders); when the player leaves they go back to the stand-in commander.</summary>
-		[DefaultValue(true)] public bool AgentCommanderAttach;
+		/// <summary>Agent mode only, off by default (a new key: the old AgentCommanderAttach defaulted to on and every saved config carries that value): while a human player is in the world the agent levies are listed under that player as their commander (name only: no Levy order, follow, hop or banner ever moves an agent body, attached or not); when the player leaves they go back to the stand-in commander.</summary>
+		[DefaultValue(false)] public bool AgentAttachCommander;
 	}
 
 	/// <summary>What frightens levies during a boss fight.</summary>

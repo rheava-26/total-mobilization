@@ -9,13 +9,13 @@ using Levy.Common.Movement;
 namespace Levy.Common.Agents.Link
 {
 	/// <summary>
-	/// <c>peek_chest</c>: what a nearby chest holds, read only. A chest within reach (the body would open it where it stands) or a chest seen within N tiles (a landmark the agent has seen; default 24, at most 60) is listed
+	/// <c>peek_chest</c>: what a nearby chest holds, read only. A chest within reach (the body would open it where it stands) or a chest seen within N tiles (a landmark the agent has seen; default 40, at most 120) is listed
 	/// stack by stack; nothing is taken, nothing is opened, no other player's use of the chest is disturbed. A locked chest says it is locked and shows nothing, as a player sees no contents through a lock.
 	/// With no argument the nearest seen chest is listed; chest= (an index from look / status) or tile=[x,y] (any tile of the chest) names one.
 	/// </summary>
 	internal static class AgentChestPeek
 	{
-		public const int DefaultRadius = 24, MaxRadius = 60;
+		public const int DefaultRadius = 40, MaxRadius = 120;
 
 		public static object Run(Agent a, JObject j)
 		{
@@ -61,6 +61,7 @@ namespace Levy.Common.Agents.Link
 				stacks++; lines.Add($"{i}: {it.Name}{(it.stack > 1 ? " x" + it.stack : "")}");
 			}
 			o["stacks"] = stacks; o["slots"] = c.item.Length; o["items"] = lines;
+			AgentChestMemory.Remember(a, ci, "peek");
 			o["note"] = stacks == 0 ? "empty" : "nothing was taken. " + (inReach ? "It is within reach: body_take_from_chest takes a stack where you stand." : "To take from it, body_take_from_chest walks to it and takes the stack you name.");
 			return o;
 		}

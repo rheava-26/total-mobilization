@@ -396,8 +396,11 @@
 ### OVERNIGHT 2026-12-08 (3 builders)
 - ▶ `movepass` (9570-9579): measure first (obstacle course + random real-terrain pairs, MOVEMENT_AUDIT.md taxonomy), then fix causes, agent-only; shallow-water dig allowed with a warning; ordinary-levy movement changes → proposals only.
 - ▶ `agentsmall` (9580-9589): body_give root cause, client right-click order menu for agents, stale climb_out check, flaky travel-mode check.
-- ▶ `agentstore` (9590-9599): Magic Storage use, why shopping goes unused, shared team map vision.
-- Disk: removing ~94 merged builder worktrees (5.6 GB).
+- ✅ `agentstore` MERGED (bd8688e → f1c3061, builds clean on 08). Magic Storage tools exist only when MS is loaded (storage / storage_deposit / storage_withdraw / storage_craft at a Storage Crafting Interface; vanilla reach or a linked Portable access; locked networks refused; status Storage: line; chests lists seen networks). New `shop` tool (stock + prices + affordability; buy= walks and buys); status Town line shows npc index + "shop". Shared map (MapShare.cs): all agents + humans are one team, humans' lit screen tiles feed ExploredMap.Team once a second; look/look map (+)/minimap/tile() read it. Not built: agents' exploration onto a human's own map (needs a client packet).
+  - Lab: full -b 496/2 (stale climb_out + companion-3 join 39>35 tiles, which passed 52/0 alone, so INFERRED flake); store with MS on tML 10 25/0; without MS 11/0.
+  - WHY SHOPPING WAS UNUSED: OBSERVED that Ada saw the Merchant, wrote him in her notes and carried 30-80 silver, but made 0 body_buy calls. OBSERVED in code: status gave no npc index, nothing showed stock or prices, and the doc was one line. INFERRED cause: friction rather than lack of desire (unknown whether she'd have wanted anything).
+  - UNTESTED: real MP clients (network refresh, real light); Eve's actual MS version (lab used 0.7.0.11; API drift → refusal, not crash); portable/pylon range; deposit all; recipe groups in storage crafting; map-share cost with many humans.
+- Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.
     - Lab 380/2 (go_to 150 tiles with slimes; peek chest 4 tiles: known flickers). 12 voices (~760 MB, ~63 MB each); Windows playback + the piper_windows_amd64.zip asset name UNVERIFIED (needs Eve's PC). Voice descriptions are guesses from model names.
     - Stray 80-byte /nonexistent.json at filesystem root from the builder's test; its delete was refused by a safety check: ask Eve, don't work around.

@@ -115,6 +115,7 @@ namespace Levy.Common.Agents.Body
 			}
 			if (_sweep != null)
 			{
+				b.Steer = true; // a walk over the drops a few tiles off is walked straight, not routed: the drops lie in the gap the mining left, often too low for the body to stand in, and the grab range reaches them from its edge
 				var r = _sweep.Step(b);
 				if (r == null) { Progress = "collecting the drops"; return null; }
 				_sweep = null; b.Goal = null;

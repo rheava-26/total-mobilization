@@ -1,0 +1,496 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Levy.Common.Movement;
+
+namespace Levy.Common.Agents.Link
+{
+	/// <summary>
+	/// The movement pass lab (agentlink_test.py --only-move): an obstacle course of one short station per terrain feature, a per-trial tracker (time, distance walked, falls, deaths, stuck spells, liquids),
+	/// random start / goal pairs on the ShipWorld's own terrain, and an oracle that says whether a player with the body's jump could walk, jump, fall, swim or climb a rope from one tile to another
+	/// (written apart from the route planner, so a refusal can be judged). Lab only: inert without LEVY_AGENTLINK_LAB=1.
+	/// </summary>
+	public sealed class AgentMoveLab : ModSystem
+	{
+		// ---------------------------------------------------------------- tracker
+		private sealed class Track
+		{
+			public string Agent; public bool On; public int Ticks, AirTicks, WetTicks, LavaTicks, HoneyTicks, StuckTicks, StuckSpells, StuckMax, CurStuck, MinLife = int.MaxValue, Deaths, Fall0, FallDmg0, Jumps; public double Path; public Vector2 Prev, Anchor; public int AnchorTick; public bool WasDead;
+			public readonly Dictionary<string, int> StuckWhy = new(); public readonly List<int[]> Samples = new(); public int MaxDepth = int.MinValue;
+		}
+		private static readonly Dictionary<string, Track> _tr = new();
+		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
+		private static readonly List<(int X0, int X1, int Y)> _drains = new();
+
+		public static void Register()
+		{
+			AgentAdmin.Extra["lab_move_setup"] = Setup;
+			AgentAdmin.Extra["lab_move_course"] = Course;
+			AgentAdmin.Extra["lab_move_kit"] = Kit;
+			AgentAdmin.Extra["lab_move_track"] = TrackCmd;
+			AgentAdmin.Extra["lab_move_pairs"] = Pairs;
+			AgentAdmin.Extra["lab_move_oracle"] = j => Oracle((int)j["x0"], (int)j["y0"], (int)j["x1"], (int)j["y1"], (int?)j["jump"] ?? 5, (int?)j["safe_fall"] ?? 25);
+			AgentAdmin.Extra["lab_move_info"] = j => new JObject { ["max_x"] = Main.maxTilesX, ["max_y"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["underworld"] = Main.UnderworldLayer };
+			AgentAdmin.Extra["lab_move_debug"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");
+				return new JObject { ["route"] = s.DebugRoute(), ["still"] = s.StillReason(), ["planner"] = RoutePlanner.StatSummary(), ["log"] = new JArray(RoutePlanner.Log.Skip(Math.Max(0, RoutePlanner.Log.Count - 4))) };
+			};
+		}
+
+		public override void PostUpdateEverything()
+		{
+			if (!AgentLinkLab.On || Main.netMode == NetmodeID.MultiplayerClient) return;
+			foreach (var (x, y0, y1) in _falls)
+				for (int y = y0; y <= y1; y++) { Tile t = Main.tile[x, y]; if (!t.HasTile) { t.LiquidType = LiquidID.Water; t.LiquidAmount = 255; } }
+			foreach (var (x0, x1, y) in _drains)
+				for (int x = x0; x <= x1; x++) for (int yy = y - 2; yy <= y; yy++) { bool col = _falls.Any(f => f.X == x && yy >= f.Y0 && yy <= f.Y1); if (!col) { Tile t = Main.tile[x, yy]; if (t.LiquidAmount > 0) t.LiquidAmount = 0; } }
+			foreach (var t in _tr.Values)
+			{
+				if (!t.On) continue;
+				var a = AgentRegistry.ById(t.Agent); var rec = a?.Record; var n = a?.Npc;
+				t.Ticks++;
+				bool dead = rec == null || rec.Dead || n == null;
+				if (dead) { if (!t.WasDead) t.Deaths++; t.WasDead = true; continue; }
+				t.WasDead = false;
+				var s = a.Soldier;
+				float d = Vector2.Distance(t.Prev, n.Center); if (t.Prev != Vector2.Zero && d < 96f) t.Path += d; t.Prev = n.Center;
+				if (n.velocity.Y != 0f) t.AirTicks++;
+				if (n.wet && !n.lavaWet && !n.honeyWet) t.WetTicks++; if (n.lavaWet) t.LavaTicks++; if (n.honeyWet) t.HoneyTicks++;
+				t.MinLife = Math.Min(t.MinLife, n.life);
+				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
+				if (t.Ticks % 30 == 0) t.Samples.Add(new[] { t.Ticks, (int)(n.Center.X / 16f), (int)((n.Bottom.Y - 1f) / 16f) });
+				// a stuck spell: the body (or its script) wants to move and has stayed within a tile for two seconds or more
+				bool busy = (a.Body?.IsBusy ?? false) || a.Script != null;
+				if (Vector2.Distance(n.Center, t.Anchor) > 16f || !busy) { if (t.CurStuck >= 120) { t.StuckSpells++; } t.CurStuck = 0; t.Anchor = n.Center; t.AnchorTick = t.Ticks; }
+				else
+				{
+					t.CurStuck++;
+					if (t.CurStuck >= 120) { t.StuckTicks++; if (t.CurStuck > t.StuckMax) t.StuckMax = t.CurStuck; if (t.CurStuck % 30 == 0 && s != null) { string w = s.StillReason() + " act=" + (a.Body?.CurrentAction ?? "-"); t.StuckWhy[w] = (t.StuckWhy.TryGetValue(w, out int c) ? c : 0) + 1; } }
+				}
+			}
+		}
+
+		private static object TrackCmd(JObject j)
+		{
+			string id = (string)j["agent"]; var a = AgentRegistry.ById(id) ?? throw new ArgumentException("no agent");
+			if ((bool?)j["start"] == true)
+			{
+				var s = a.Soldier; var n = a.Npc;
+				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero };
+				return true;
+			}
+			if (!_tr.TryGetValue(id, out var t)) return null;
+			if ((bool?)j["stop"] == true) { t.On = false; if (t.CurStuck >= 120) t.StuckSpells++; t.CurStuck = 0; }
+			var sol = a.Soldier;
+			var o = new JObject
+			{
+				["ticks"] = t.Ticks, ["path_tiles"] = Math.Round(t.Path / 16.0, 1), ["air_ticks"] = t.AirTicks, ["wet_ticks"] = t.WetTicks, ["lava_ticks"] = t.LavaTicks, ["honey_ticks"] = t.HoneyTicks,
+				["falls"] = (sol?.FallHits ?? t.Fall0) - t.Fall0, ["fall_damage"] = (sol?.FallDamageTotal ?? t.FallDmg0) - t.FallDmg0, ["min_life"] = t.MinLife == int.MaxValue ? -1 : t.MinLife, ["deaths"] = t.Deaths,
+				["stuck_ticks"] = t.StuckTicks, ["stuck_spells"] = t.StuckSpells, ["stuck_max_ticks"] = t.StuckMax, ["max_feet_y"] = t.MaxDepth,
+				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
+				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
+			};
+			if (sol != null) { o["route_dbg"] = sol.DebugRoute(); o["life"] = sol.NPC.life; o["life_max"] = sol.NPC.lifeMax; o["jump_tiles"] = sol.AgentAbilities?.JumpTiles ?? -1; o["gap_tiles"] = sol.AgentAbilities?.GapTiles ?? -1; o["run"] = sol.AgentAbilities?.MaxRunSpeed ?? -1f; }
+			return o;
+		}
+
+		// ---------------------------------------------------------------- the course's agent and its bag
+		private static object Setup(JObject j)
+		{
+			string id = (string)j["id"] ?? "m1"; int x = (int)j["x"], y = (int)j["y"];
+			var have = AgentRegistry.ById(id);
+			if (have != null) return new JObject { ["token"] = have.Token, ["id"] = id, ["levy_id"] = have.LevyId };
+			var rec = AgentAdmin.NewLevy((string)j["name"] ?? "Pvt. Mover", new Vector2(x * 16 + 8, y * 16 + 16), ItemID.CopperShortsword, false);
+			if (rec == null) throw new InvalidOperationException("levy did not spawn");
+			var a = AgentRegistry.Add(id, rec.Name, rec.Id, null);
+			AgentRunRecorder.WriteTokens();
+			if (a.Body == null) throw new InvalidOperationException("no real body for the new agent");
+			return new JObject { ["token"] = a.Token, ["id"] = a.Id, ["levy_id"] = rec.Id };
+		}
+
+		/// <summary>Empties the bag (the held weapon stays) and gives the listed items: [[item, count], ...].</summary>
+		private static object Kit(JObject j)
+		{
+			var a = AgentRegistry.ById((string)j["agent"]); var ab = a?.Body as Body.AgentBody ?? throw new ArgumentException("no real body");
+			for (int i = 0; i < ab.Bag.Length; i++) if (!ab.Bag[i].IsAir && ab.Bag[i].type != ItemID.CopperShortsword) ab.Bag[i].TurnToAir();
+			var o = new JArray();
+			if (j["items"] is JArray items)
+				foreach (var it in items) { var item = new Item(); item.SetDefaults((int)it[0]); item.stack = (int)it[1]; ab.Inv.AddToBag(item); o.Add(item.Name + " x" + item.stack); }
+			return o;
+		}
+
+		// ---------------------------------------------------------------- course
+		private static void Stone(int x, int y) { Tile t = Main.tile[x, y]; t.ClearEverything(); t.HasTile = true; t.TileType = TileID.Stone; t.WallType = WallID.Stone; }
+		private static void Set(int x, int y, ushort type) { Tile t = Main.tile[x, y]; ushort w = t.WallType; t.ClearEverything(); t.HasTile = true; t.TileType = type; t.WallType = w; }
+		private static void Open(int x, int y) { Tile t = Main.tile[x, y]; t.ClearEverything(); t.WallType = WallID.Stone; }
+		private static void Liquid(int x, int y, int kind, int amount = 255) { Tile t = Main.tile[x, y]; t.LiquidType = kind; t.LiquidAmount = (byte)amount; }
+		private static void Box(int x0, int x1, int y0, int y1, Action<int, int> f) { for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) f(x, y); }
+
+		private sealed class St { public string Id; public int X0, W, F; public Point Start, Goal; public JObject Extra = new(); }
+
+		private static object Course(JObject j)
+		{
+			_falls.Clear(); _drains.Clear();
+			int X = (int?)j["x"] ?? 3000, Xmax = (int?)j["x_max"] ?? 3940;
+			int[] rowF = { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
+			var list = new List<St>(); int row = 0, cx = X;
+			// the rows: solid stone first, then each station is carved into its own cell
+			foreach (int f in rowF) Box(X - 3, Xmax + 3, f - Up - 3, f + Down + 3, Stone);
+			St Cell(string id, int w)
+			{
+				if (cx + w + 2 > Xmax) { row++; cx = X; if (row >= rowF.Length) throw new InvalidOperationException("the course does not fit: widen x_max"); }
+				var s = new St { Id = id, X0 = cx, W = w, F = rowF[row] };
+				Box(cx, cx + w - 1, s.F - Up, s.F - 1, Open);
+				cx += w + 3; list.Add(s); return s;
+			}
+			Point P(int x, int y) => new Point(x, y);
+
+			{ // a pit covered by a row of wood platforms (walk across; drop through on purpose)
+				var s = Cell("plat_pit", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 12, x0 + 23, f, f + 11, Open); Box(x0 + 12, x0 + 23, f, f, (x, y) => Set(x, y, TileID.Platforms));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 34, f - 1); s.Extra["bottom"] = new JArray(x0 + 17, f + 11);
+			}
+			{ // a platform ladder up a shaft: a platform every four rows, a ledge at the top
+				var s = Cell("plat_ladder", 26); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 25, f - 20, f - 1, Stone);
+				for (int y = f - 4; y >= f - 20; y -= 4) Box(x0 + 10, x0 + 13, y, y, (x, yy) => Set(x, yy, TileID.Platforms));
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 20, f - 21);
+			}
+			{ // platforms laid as a diagonal staircase (one up, one over), sloped as a player's platform stairs are
+				var s = Cell("plat_stairs", 32); int x0 = s.X0, f = s.F;
+				Box(x0 + 20, x0 + 31, f - 12, f - 1, Stone);
+				for (int k = 0; k < 12; k++) { Set(x0 + 8 + k, f - 1 - k, TileID.Platforms); Tile t = Main.tile[x0 + 8 + k, f - 1 - k]; t.Slope = Terraria.ID.SlopeType.SlopeDownLeft; }
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 25, f - 13);
+			}
+			{ // a rope down a 3-wide shaft 30 deep (a fall that hurts), hanging from the cell's roof
+				var s = Cell("rope_shaft", 24); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 12, f, f + 29, Open);
+				Box(x0 + 11, x0 + 11, f - Up, f + 29, (x, y) => Set(x, y, TileID.Rope));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 11, f + 29); s.Extra["top"] = new JArray(x0 + 4, f - 1); s.Extra["rope_x"] = x0 + 11;
+			}
+			{ // a vine rope (natural-looking climbable) up out of a 2-wide shaft 14 deep
+				var s = Cell("vinerope_shaft", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 9, x0 + 10, f, f + 13, Open);
+				Box(x0 + 9, x0 + 9, f - 2, f + 13, (x, y) => Set(x, y, 353));
+				Box(x0 + 9, x0 + 9, f - 3, f - 3, Stone);
+				s.Start = P(x0 + 9, f + 13); s.Goal = P(x0 + 4, f - 1);
+			}
+			{ // a 2-wide hellevator, dry, 45 deep: a fall that kills
+				var s = Cell("hell2_dry", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 9, x0 + 10, f, f + 44, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 9, f + 44);
+			}
+			{ // the same with six rows of water at the bottom: the water breaks the fall
+				var s = Cell("hell2_water", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 9, x0 + 10, f, f + 44, Open); Box(x0 + 9, x0 + 10, f + 39, f + 44, (x, y) => Liquid(x, y, LiquidID.Water));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 9, f + 44);
+			}
+			{ // a 1-wide shaft 20 deep: the body (20 px) does not fit
+				var s = Cell("hell1", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 9, x0 + 9, f, f + 19, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 9, f + 19);
+			}
+			{ // solid stairs up 10 rows, each step's top sloped
+				var s = Cell("stairs", 32); int x0 = s.X0, f = s.F;
+				for (int k = 0; k < 10; k++) { Box(x0 + 8 + k, x0 + 8 + k, f - 1 - k, f - 1, Stone); Tile t = Main.tile[x0 + 8 + k, f - 1 - k]; t.Slope = Terraria.ID.SlopeType.SlopeDownLeft; }
+				Box(x0 + 18, x0 + 31, f - 10, f - 1, Stone);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 25, f - 11);
+			}
+			{ // half-block steps (half a tile at a time)
+				var s = Cell("half_blocks", 28); int x0 = s.X0, f = s.F;
+				for (int k = 0; k < 8; k++) { int top = f - 1 - k / 2; Box(x0 + 8 + k, x0 + 8 + k, top, f - 1, Stone); if (k % 2 == 1) { Tile t = Main.tile[x0 + 8 + k, top]; t.IsHalfBlock = true; } }
+				Box(x0 + 16, x0 + 27, f - 4, f - 1, Stone);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 22, f - 5);
+			}
+			{ // a 3-tall tunnel 24 long through rock
+				var s = Cell("tunnel3", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 31, f - Up, f - 1, Stone); Box(x0 + 8, x0 + 31, f - 3, f - 1, Open);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 36, f - 1);
+			}
+			{ // a 2-tall tunnel: the body (3 tiles tall) does not fit
+				var s = Cell("tunnel2", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 31, f - Up, f - 1, Stone); Box(x0 + 8, x0 + 31, f - 2, f - 1, Open);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 36, f - 1);
+			}
+			{ // a 2-high step under a low ceiling (5 rows over the low floor)
+				var s = Cell("low_ceiling", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 5, x0 + 29, f - Up, f - 6, Stone); Box(x0 + 15, x0 + 29, f - 2, f - 1, Stone);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 24, f - 3);
+			}
+			{ // a 5-wide gap over a 20-deep pit: a running jump
+				var s = Cell("gap_runup", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 16, x0 + 20, f, f + 19, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 32, f - 1);
+			}
+			{ // a ledge 8 high: too high to jump; blocks, platforms or rope
+				var s = Cell("ledge_high", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 15, x0 + 29, f - 8, f - 1, Stone);
+				s.Start = P(x0 + 5, f - 1); s.Goal = P(x0 + 22, f - 9);
+			}
+			{ // shallow water: a one-row trench full of water across the way
+				var s = Cell("water_shallow", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 21, f, f, Open); Box(x0 + 8, x0 + 21, f, f, (x, y) => Liquid(x, y, LiquidID.Water));
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // deep water: a pool 16 wide and 8 deep to swim across
+				var s = Cell("water_deep", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 25, f, f + 7, Open); Box(x0 + 10, x0 + 25, f, f + 7, (x, y) => Liquid(x, y, LiquidID.Water));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 33, f - 1);
+			}
+			{ // a 3-wide shaft 16 deep full of water: swim up and out
+				var s = Cell("water_shaft", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 10, f, f + 15, Open); Box(x0 + 8, x0 + 10, f, f + 15, (x, y) => Liquid(x, y, LiquidID.Water));
+				s.Start = P(x0 + 9, f + 15); s.Goal = P(x0 + 3, f - 1);
+			}
+			{ // a waterfall across a 6-tall corridor (the lab holds the column full and the floor dry)
+				var s = Cell("waterfall", 30); int x0 = s.X0, f = s.F;
+				Box(x0, x0 + 29, f - Up, f - 7, Stone);
+				_falls.Add((x0 + 15, f - 6, f - 1)); _falls.Add((x0 + 16, f - 6, f - 1)); _drains.Add((x0, x0 + 29, f - 1));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // lava: a 3-wide lava pool in the floor on the way
+				var s = Cell("lava_gap", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 18, x0 + 20, f, f + 2, Open); Box(x0 + 18, x0 + 20, f, f + 2, (x, y) => Liquid(x, y, LiquidID.Lava));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 34, f - 1);
+			}
+			{ // lava next to the way: a lava pit below a ledge beside the walk (the walk itself is dry)
+				var s = Cell("lava_beside", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 26, x0 + 34, f, f + 3, Open); Box(x0 + 26, x0 + 34, f + 2, f + 3, (x, y) => Liquid(x, y, LiquidID.Lava));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 22, f - 1);
+			}
+			{ // honey: a pool 8 wide and 3 deep
+				var s = Cell("honey", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 17, f, f + 2, Open); Box(x0 + 10, x0 + 17, f, f + 2, (x, y) => Liquid(x, y, LiquidID.Honey));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 25, f - 1);
+			}
+			{ // a house with closed doors: out of it, and into it
+				var s = Cell("doors", 44); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 14, f - 9, f - 1, Stone); Box(x0 + 30, x0 + 30, f - 9, f - 1, Stone); Box(x0 + 14, x0 + 30, f - 9, f - 9, Stone);
+				Box(x0 + 14, x0 + 14, f - 3, f - 1, Open); Box(x0 + 30, x0 + 30, f - 3, f - 1, Open);
+				bool d1 = WorldGen.PlaceTile(x0 + 14, f - 2, TileID.ClosedDoor, true, true); bool d2 = WorldGen.PlaceTile(x0 + 30, f - 2, TileID.ClosedDoor, true, true);
+				s.Extra["doors_placed"] = new JArray(d1 && Main.tile[x0 + 14, f - 2].TileType == TileID.ClosedDoor, d2 && Main.tile[x0 + 30, f - 2].TileType == TileID.ClosedDoor);
+				s.Start = P(x0 + 22, f - 1); s.Goal = P(x0 + 39, f - 1); s.Extra["outside_w"] = new JArray(x0 + 4, f - 1);
+			}
+			{ // a tree on grass in the way
+				var s = Cell("tree", 30); int x0 = s.X0, f = s.F;
+				Box(x0, x0 + 29, f, f, (x, y) => Set(x, y, TileID.Grass)); Box(x0, x0 + 29, f + 1, f + 2, (x, y) => Set(x, y, TileID.Dirt));
+				bool tr = WorldGen.GrowTree(x0 + 15, f); s.Extra["tree"] = tr && Main.tile[x0 + 15, f - 1].TileType == TileID.Trees;
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // vines hanging into a 6-tall corridor from a grass roof
+				var s = Cell("vines", 30); int x0 = s.X0, f = s.F;
+				Box(x0, x0 + 29, f - Up, f - 7, Stone); Box(x0, x0 + 29, f - 7, f - 7, (x, y) => Set(x, y, TileID.Grass));
+				Box(x0 + 10, x0 + 20, f - 6, f - 3, (x, y) => Set(x, y, TileID.Vines));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // sand over a tunnel: a sand plug in a 3-tall tunnel with a sand column above it
+				var s = Cell("sand_tunnel", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 30, f - Up, f - 1, Stone); Box(x0 + 10, x0 + 30, f - 3, f - 1, Open);
+				Box(x0 + 17, x0 + 21, f - 12, f - 1, (x, y) => Set(x, y, TileID.Sand));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 35, f - 1);
+			}
+			{ // a minecart track to cross
+				var s = Cell("minecart", 30); int x0 = s.X0, f = s.F;
+				var ok = new JArray(); for (int x = x0 + 10; x <= x0 + 20; x++) ok.Add(WorldGen.PlaceTile(x, f - 1, TileID.MinecartTrack, true, true));
+				s.Extra["track"] = Main.tile[x0 + 15, f - 1].TileType == TileID.MinecartTrack;
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // thin ice over a 15-deep pit; a ledge six up to drop from onto it
+				var s = Cell("thin_ice", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 12, x0 + 27, f, f + 14, Open); Box(x0 + 12, x0 + 27, f, f, (x, y) => Set(x, y, (ushort)162));
+				Box(x0, x0 + 8, f - 6, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 7); s.Goal = P(x0 + 34, f - 1); s.Extra["on_ice"] = new JArray(x0 + 20, f - 1);
+			}
+			{ // a cobweb patch across the way
+				var s = Cell("cobweb", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 19, f - 4, f - 1, (x, y) => Set(x, y, TileID.Cobweb));
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 1);
+			}
+			{ // a deep fall made safe: a platform every eight rows down a 4-wide shaft 45 deep
+				var s = Cell("fall_safe", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 11, f, f + 44, Open);
+				for (int y = f + 7; y < f + 44; y += 8) Box(x0 + 8, x0 + 11, y, y, (x, yy) => Set(x, yy, TileID.Platforms));
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 9, f + 44);
+			}
+			{ // the same fall with nothing to break it: lethal
+				var s = Cell("fall_lethal", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 11, f, f + 44, Open);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 9, f + 44);
+			}
+			{ // trapped at the bottom of a 3-wide pit 8 deep
+				var s = Cell("pit_trapped", 24); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 12, f, f + 7, Open);
+				s.Start = P(x0 + 11, f + 7); s.Goal = P(x0 + 19, f - 1);
+			}
+			{ // standing in shallow water, digging straight down
+				var s = Cell("dig_wet", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 8, x0 + 21, f, f, Open); Box(x0 + 8, x0 + 21, f, f, (x, y) => Liquid(x, y, LiquidID.Water));
+				s.Start = P(x0 + 14, f); s.Goal = P(x0 + 14, f + 12);
+			}
+			{ // a shaft 20 deep to climb out of
+				var s = Cell("shaft20", 20); int x0 = s.X0, f = s.F;
+				Box(x0 + 9, x0 + 10, f, f + 19, Open);
+				s.Start = P(x0 + 9, f + 19); s.Goal = P(x0 + 4, f - 1);
+			}
+			{ // a pit covered by platforms where the far floor is three rows lower: the goal is below the platforms, the way is across them and down the step
+				var s = Cell("plat_pit_low", 42); int x0 = s.X0, f = s.F;
+				Box(x0 + 12, x0 + 23, f, f + 11, Open); Box(x0 + 12, x0 + 23, f, f, (x, y) => Set(x, y, TileID.Platforms)); Box(x0 + 26, x0 + 41, f, f + 2, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 35, f + 2);
+			}
+			{ // a floor with 1-wide holes six deep every four tiles (a cave floor's cracks): the body is wider than a hole
+				var s = Cell("floor_cracks", 40); int x0 = s.X0, f = s.F;
+				for (int x = x0 + 8; x <= x0 + 32; x += 4) Box(x, x, f, f + 5, Open);
+				s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 37, f - 1);
+			}
+			{ // standing over a 1-wide hole ten deep (the body rests on both edges)
+				var s = Cell("perch", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 10, f, f + 9, Open);
+				s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 28, f - 1);
+			}
+			{ // a flat walk (the control)
+				var s = Cell("flat", 30);
+				s.Start = P(s.X0 + 3, s.F - 1); s.Goal = P(s.X0 + 26, s.F - 1);
+			}
+			foreach (var s in list) Box(s.X0 - 2, s.X0 + s.W + 1, s.F - Up - 2, s.F + Down + 2, (x, y) => WorldGen.SquareTileFrame(x, y, false));
+			// framing can turn lab tiles (a platform beside air) into something else: the doors and track are checked after framing
+			return new JObject
+			{
+				["stations"] = new JArray(list.Select(s => new JObject { ["id"] = s.Id, ["x0"] = s.X0, ["w"] = s.W, ["f"] = s.F, ["start"] = new JArray(s.Start.X, s.Start.Y), ["goal"] = new JArray(s.Goal.X, s.Goal.Y), ["extra"] = s.Extra, ["start_standable"] = TileNav.IsStandable(s.Start.X, s.Start.Y), ["goal_standable"] = TileNav.IsStandable(s.Goal.X, s.Goal.Y) })),
+				["box"] = new JArray(X - 3, Xmax + 3, rowF[0] - Up - 3, rowF[1] + Down + 3),
+			};
+		}
+
+		// ---------------------------------------------------------------- real terrain: random start / goal pairs
+		private static bool Dry(int x, int y) => TileNav.IsStandable(x, y) && !Body.AgentWorld.Wet(x, y);
+		private static bool PickIn(Random r, int x0, int x1, int y0, int y1, Func<int, int, bool> ok, out Point p, int tries = 400)
+		{
+			for (int k = 0; k < tries; k++)
+			{
+				int x = r.Next(x0, x1), y = r.Next(y0, y1);
+				for (int dy = 0; dy < 30; dy++) if (TileNav.InBounds(x, y + dy) && ok(x, y + dy)) { p = new Point(x, y + dy); return true; }
+			}
+			p = default; return false;
+		}
+
+		/// <summary>Pairs on the world's own ground, outside the lab boxes: kind "surface", "underground" (dirt layer), "cavern" (rock layer), "chasm" (a start with a drop of 12+ rows within 6 tiles), each with a goal 20-90 tiles away on standable ground.</summary>
+		private static object Pairs(JObject j)
+		{
+			int n = (int?)j["n"] ?? 20, seed = (int?)j["seed"] ?? 1; var r = new Random(seed);
+			var avoid = new List<Rectangle>(); if (j["avoid"] is JArray av) foreach (var b in av) avoid.Add(new Rectangle((int)b[0], (int)b[2], (int)b[1] - (int)b[0], (int)b[3] - (int)b[2]));
+			bool Clear(int x, int y) { foreach (var a in avoid) if (a.Contains(x, y) || Math.Abs(x - a.Center.X) < a.Width / 2 + 25 && y > a.Top - 25 && y < a.Bottom + 25) return false; return true; }
+			int surf = (int)Main.worldSurface, rock = (int)Main.rockLayer, hell = Main.UnderworldLayer;
+			string[] kinds = j["kinds"] is JArray ks ? ks.Select(k => (string)k).ToArray() : new[] { "surface", "underground", "cavern", "chasm" };
+			var o = new JArray();
+			for (int i = 0; i < n * 6 && o.Count < n; i++)
+			{
+				string kind = kinds[o.Count % kinds.Length]; Point s;
+				bool ok = kind switch
+				{
+					"surface" => PickSurface(r, out s),
+					"underground" => PickIn(r, 300, Main.maxTilesX - 300, surf + 5, rock, Dry, out s),
+					"cavern" => PickIn(r, 300, Main.maxTilesX - 300, rock, hell - 60, Dry, out s),
+					_ => PickIn(r, 300, Main.maxTilesX - 300, surf - 60, hell - 80, (x, y) => Dry(x, y) && Drop(x, y) >= 12, out s),
+				};
+				if (!ok || !Clear(s.X, s.Y)) continue;
+				// the goal: standable, dry, 20-90 tiles off, found by a ring search at a random bearing
+				Point g = default; bool gok = false;
+				for (int t = 0; t < 200 && !gok; t++)
+				{
+					double ang = r.NextDouble() * Math.PI * 2, dist = 20 + r.NextDouble() * 70; if (kind == "surface") ang = r.Next(2) == 0 ? -0.15 + r.NextDouble() * 0.3 : Math.PI - 0.15 + r.NextDouble() * 0.3;
+					int gx = s.X + (int)(Math.Cos(ang) * dist), gy = s.Y + (int)(Math.Sin(ang) * dist * (kind == "surface" ? 1 : 0.6));
+					if (kind == "surface") { if (!PickSurfaceAt(gx, out g)) continue; gok = Clear(g.X, g.Y); continue; }
+					for (int dy = -8; dy <= 8 && !gok; dy++) if (TileNav.InBounds(gx, gy + dy) && Dry(gx, gy + dy) && Clear(gx, gy + dy)) { g = new Point(gx, gy + dy); gok = true; }
+				}
+				if (!gok) continue;
+				o.Add(new JObject { ["kind"] = kind, ["start"] = new JArray(s.X, s.Y), ["goal"] = new JArray(g.X, g.Y) });
+			}
+			return o;
+		}
+		private static int Drop(int x, int y)
+		{
+			int best = 0;
+			for (int dx = -6; dx <= 6; dx++) { int c = x + dx, d = 0; if (!TileNav.InBounds(c, y)) continue; if (TileNav.IsFloor(c, y + 1)) continue; while (d < 60 && TileNav.InBounds(c, y + 1 + d) && !TileNav.IsFloor(c, y + 1 + d)) d++; best = Math.Max(best, d); }
+			return best;
+		}
+		private static bool PickSurface(Random r, out Point p) { for (int k = 0; k < 200; k++) if (PickSurfaceAt(r.Next(320, Main.maxTilesX - 320), out p)) return true; p = default; return false; }
+		private static bool PickSurfaceAt(int x, out Point p)
+		{
+			p = default; if (x < 50 || x > Main.maxTilesX - 50) return false;
+			int y = Scripts.BodyScript.SurfaceAt(x);
+			for (int dy = -3; dy <= 6; dy++) if (TileNav.InBounds(x, y + dy) && Dry(x, y + dy)) { p = new Point(x, y + dy); return true; }
+			return false;
+		}
+
+		// ---------------------------------------------------------------- the oracle: what a player with this jump could do (walk, step, jump, gap jump, fall, swim, climb a rope)
+		private static bool Clear3(int x, int y) => TileNav.IsBodyClear(x, y);
+		private static bool Water(int x, int y) { for (int k = 0; k < 3; k++) { if (!TileNav.InBounds(x, y - k)) continue; Tile t = Main.tile[x, y - k]; if (t.LiquidAmount >= 100 && t.LiquidType != LiquidID.Lava) return true; } return false; }
+		private static bool RopeAt(int x, int y) { for (int k = 0; k < 3; k++) if (Body.Ropes.IsRope(x, y - k)) return true; return false; }
+
+		/// <summary>Breadth-first over feet cells within 160 tiles of the two ends. A node is a cell where the body fits (three clear rows, no lava) and that is standable, in water, or on a rope.</summary>
+		public static JObject Oracle(int sx, int sy, int gx, int gy, int jump, int safeFall)
+		{
+			int ox = Math.Min(sx, gx) - 160, oy = Math.Min(sy, gy) - 120, w = Math.Abs(sx - gx) + 321, h = Math.Abs(sy - gy) + 241;
+			var seen = new Dictionary<long, int>(); var q = new Queue<(int X, int Y, int D)>();
+			long K(int x, int y) => ((long)x << 32) | (uint)y;
+			bool InW(int x, int y) => x >= ox && y >= oy && x < ox + w && y < oy + h && TileNav.InBounds(x, y);
+			bool Node(int x, int y) => InW(x, y) && Clear3(x, y) && (TileNav.IsStandable(x, y) || Water(x, y) || RopeAt(x, y));
+			void Add(int x, int y, int d) { if (!Node(x, y)) return; long k = K(x, y); if (seen.ContainsKey(k)) return; seen[k] = d; q.Enqueue((x, y, d)); }
+			Point snap(int x, int y) { if (Node(x, y)) return new Point(x, y); for (int k = 1; k <= 3; k++) if (Node(x, y + k)) return new Point(x, y + k); return new Point(x, y); }
+			var s = snap(sx, sy); var g = snap(gx, gy);
+			Add(s.X, s.Y, 0); int exp = 0;
+			while (q.Count > 0 && exp < 400000)
+			{
+				var (x, y, d) = q.Dequeue(); exp++;
+				if (Math.Abs(x - g.X) <= 1 && Math.Abs(y - g.Y) <= 1) return new JObject { ["reachable"] = true, ["steps"] = d, ["expanded"] = exp };
+				bool stand = TileNav.IsStandable(x, y), wet = Water(x, y), rope = RopeAt(x, y);
+				if (stand)
+				{
+					foreach (int sd in new[] { -1, 1 })
+					{
+						Add(x + sd, y, d + 1);
+						if (!TileNav.IsSolid(x, y - 3)) Add(x + sd, y - 1, d + 1);
+						// walk off the edge: fall in the next column to the first floor or water
+						if (Clear3(x + sd, y) && !TileNav.IsFloor(x + sd, y + 1)) FallTo(x + sd, y, d + 1);
+						// gap jump: up to 4 columns, landing level or one up / down, four clear rows over the span
+						for (int k = 2; k <= 5; k++) { int cx = x + sd * k; bool clr = true; for (int m = 1; m <= k && clr; m++) for (int r2 = 0; r2 <= 3 && clr; r2++) if (TileNav.IsSolid(x + sd * m, y - r2)) clr = false; if (!clr) break; for (int dy = -1; dy <= 1; dy++) if (TileNav.IsStandable(cx, y + dy)) Add(cx, y + dy, d + k + 1); }
+					}
+					if (TileNav.IsPlatform(x, y + 1)) FallTo(x, y + 1, d + 1);
+					// jump: straight up through clear rows, then over up to three columns
+					int clear = 0; for (int k = 1; k <= jump; k++) { if (TileNav.IsSolid(x, y - 2 - k)) break; clear = k; }
+					for (int k = 1; k <= clear; k++) for (int dx = -3; dx <= 3; dx++) { int tx = x + dx, ty = y - k; bool ok = true; for (int m = 1; m <= Math.Abs(dx) && ok; m++) if (!Clear3(x + Math.Sign(dx) * m, ty)) ok = false; if (ok && (TileNav.IsStandable(tx, ty) || RopeAt(tx, ty))) Add(tx, ty, d + k + Math.Abs(dx)); }
+				}
+				if (wet)
+				{
+					for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (dx != 0 || dy != 0) Add(x + dx, y + dy, d + 2);
+					// out of the water's top: a jump from the surface
+					if (!Water(x, y - 1)) for (int k = 1; k <= jump; k++) for (int dx = -3; dx <= 3; dx++) if (TileNav.IsStandable(x + dx, y - k)) Add(x + dx, y - k, d + k + 2);
+					if (!stand && !TileNav.IsFloor(x, y + 1)) Add(x, y + 1, d + 1);
+				}
+				if (rope)
+				{
+					Add(x, y - 1, d + 1); Add(x, y + 1, d + 1);
+					foreach (int sd in new[] { -1, 1 }) for (int dy = -1; dy <= 2; dy++) { if (TileNav.IsStandable(x + sd, y + dy)) Add(x + sd, y + dy, d + 1); if (Clear3(x + sd, y) && !TileNav.IsFloor(x + sd, y + 1)) FallTo(x + sd, y, d + 1); }
+				}
+				if (!stand && !wet && !rope) FallTo(x, y, d);
+			}
+			return new JObject { ["reachable"] = false, ["expanded"] = exp, ["start_node"] = Node(s.X, s.Y), ["goal_node"] = Node(g.X, g.Y) };
+
+			void FallTo(int x, int y, int d)
+			{
+				// down the column until a floor, water or a rope; a dry landing deeper than the safe fall is not taken
+				for (int k = 0; k < 400; k++)
+				{
+					int yy = y + k; if (!InW(x, yy) || !Clear3(x, yy)) return;
+					if (Water(x, yy) || RopeAt(x, yy)) { Add(x, yy, d + 1 + k / 4); return; }
+					if (TileNav.IsFloor(x, yy + 1)) { if (k <= safeFall) Add(x, yy, d + 1 + k / 4); return; }
+				}
+			}
+		}
+	}
+}

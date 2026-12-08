@@ -95,7 +95,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var s0 = b.Npc; var n = s0.NPC;
 			if (_first) { _first = false; _x0 = n.Bottom.X; _y0 = _groundY = n.Bottom.Y; }
-			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = _drop ? 2 : 1; // a held key walks off a ledge, as a player's does, but not into a fall it cannot take unless asked
+			b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.Steer = true; b.KeyDropMode = _drop ? 2 : 1; // a held key walks off a ledge, as a player's does, but not into a fall it cannot take unless asked
 			if (s0.MoveBlocked && s0.BlockWhy == 9 && Age > 2) { var f0 = TileNav.FeetTile(n.Bottom); return Fail($"held {_dirText} and stopped at the edge ({f0.X},{f0.Y}): {WhyStill(b, _dir)}"); }
 			if (_jump)
 			{
@@ -139,7 +139,7 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var n = b.Npc.NPC;
-			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
+			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.Steer = true; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
 			Progress = "in the air";
 			if (Age > 3 && b.Npc.AgentGrounded && n.velocity.Y >= 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
 			{

@@ -674,9 +674,14 @@ namespace Levy.Common.Movement
 				for (int side = -1; side <= 1; side += 2)
 					for (int k = 1; k <= 2; k++)
 					{
-						bool clr = true; for (int m = 1; m <= k && clr; m++) if (!TileNav.IsBodyClear(x + side * m, y)) clr = false;
-						if (!clr) break;
-						for (int dy = -1; dy <= 2; dy++) if (AStand(x + side * k, y + dy) && (dy >= 0 || TileNav.IsBodyClear(x + side * k, y - 1))) { Relax(x + side * k, y + dy, cur, g + 1f + k + (dy < 0 ? 1f : 0f), KindRope); break; }   // (a row up: a hop off the rope's top onto the ledge)
+						bool found = false;
+						for (int dy = -1; dy <= 2 && !found; dy++)
+						{
+							int row = Math.Min(y, y + dy); bool clr = true;   // the body's rows as it passes over: a step a row up is made at that row's height (a hop off the rope's top onto the ledge)
+							for (int m = 1; m <= k && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (clr && AStand(x + side * k, y + dy)) { Relax(x + side * k, y + dy, cur, g + 1f + k + (dy < 0 ? 1f : 0f), KindRope); found = true; }
+						}
+						if (found) break;
 					}
 			}
 			if (!stand && !swim && !rope) AFall(x, y, cur, g);   // a start in the air: where it lands

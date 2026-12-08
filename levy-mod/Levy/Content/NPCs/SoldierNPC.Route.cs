@@ -114,6 +114,7 @@ namespace Levy.Content.NPCs
 			}
 			if (best < 0) return false;
 			float offTiles = Vector2.Distance(pts[best], me) / 16f;
+			if (Abilities.AgentNav && offTiles > RouteOffRouteTiles) offTiles = Math.Min(offTiles, AgentRouteOff(pts, lo, hi, me) / 16f);   // (agent) off the route is off the line between its waypoints: a level walk keeps one waypoint at its far end, 30 tiles off, and the body counted as lost before its first step
 			if (offTiles > RouteOffRouteTiles)
 			{
 				// off the route (knocked away, a fight, a fall): plan again from here, at most a few times

@@ -349,9 +349,10 @@ namespace Levy.Content.NPCs
 				return;
 			}
 			if (h == 1) return; // a single step: Collision.StepUp carries the body over it
-			if (Abilities.AgentNav && grounded && TileNav.IsPlatform(ax, fy) && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy - 2) && !TileNav.IsSolid(ax, fy - 3)) { if (Main.tile[ax, fy].Slope == Terraria.ID.SlopeType.Solid && !Main.tile[ax, fy].IsHalfBlock) jumpTiles = Math.Max(jumpTiles, 2); return; } // (agent) a platform at the feet ahead is a stair step (a player's platform stairs), not a ledge: a sloped one is walked up, a flat one is hopped onto
+			if (Abilities.AgentNav && grounded && TileNav.IsPlatform(ax, fy) && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy - 2) && !TileNav.IsSolid(ax, fy - 3)) { if (dyPx < -8f || (_path.Count > 0 && _path[0].Y < NPC.Bottom.Y - 8f)) jumpTiles = Math.Max(jumpTiles, 2); return; } // (the body passes under a platform from the side: where the way goes up onto it, a hop puts it on top) // (agent) a platform at the feet ahead is a stair step (a player's platform stairs), not a ledge: a sloped one is walked up, a flat one is hopped onto
 
 			// an agent's held key walks off a ledge, but not into a fall it cannot take: the hold stops at the edge and says how deep it is (hold with drop true goes anyway)
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && _pathFromRoute && !AgentKeyDrop && AgentRouteDropOk(ax, fy)) return; // (agent) a drop its route plans here (a player's safe fall, or into water) is walked off
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && AgentJumpHeld && TryGapJump(ax, fy, dir, 0f, ref jumpTiles)) return; // (agent) a held direction with the jump key down jumps a gap it can clear, as a player running with jump held does
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && !AgentKeyDropAny && AgentDropRefused(ax, fy)) { _blocked = true; _blockedHard = true; BlockWhy = 9; return; }
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)

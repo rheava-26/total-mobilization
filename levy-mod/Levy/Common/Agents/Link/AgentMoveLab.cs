@@ -36,6 +36,16 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_move_pairs"] = Pairs;
 			AgentAdmin.Extra["lab_move_oracle"] = j => Oracle((int)j["x0"], (int)j["y0"], (int)j["x1"], (int)j["y1"], (int?)j["jump"] ?? 5, (int?)j["safe_fall"] ?? 25);
 			AgentAdmin.Extra["lab_move_info"] = j => new JObject { ["max_x"] = Main.maxTilesX, ["max_y"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["underworld"] = Main.UnderworldLayer };
+			// the route search run at once for the agent's own abilities, from one tile to another: status, nodes and the waypoints with their kinds
+			AgentAdmin.Extra["lab_move_route"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");
+				var ps = new PathSearch(700, 500);
+				bool began = ps.Begin(TileNav.BottomCentre((int)j["x0"], (int)j["y0"]), TileNav.BottomCentre((int)j["x1"], (int)j["y1"]), s.AgentAbilities, false, 1.2f);
+				if (began) ps.Step((int?)j["nodes"] ?? 200000);
+				var pts = new List<Vector2>(); var kinds = new List<byte>(); bool built = began && ps.BuildPath(pts, kinds);
+				return new JObject { ["began"] = began, ["status"] = ps.Status.ToString(), ["expanded"] = ps.Expanded, ["agent_nav"] = s.AgentAbilities?.AgentNav ?? false, ["pts"] = new JArray(pts.Select((p, i) => new JArray((int)(p.X / 16f), (int)((p.Y - 1f) / 16f), i < kinds.Count ? kinds[i] : -1))) };
+			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");

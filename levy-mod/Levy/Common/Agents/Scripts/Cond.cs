@@ -139,7 +139,7 @@ namespace Levy.Common.Agents.Scripts
 				{
 					int x = c.TileX, y = c.TileY;
 					if (!Terraria.WorldGen.InWorld(x, y, 1)) throw new ArgumentException($"tile({x},{y}) is outside the world");
-					if (a.View == null || !(a.View.Rect.Contains(x, y) || a.Explored.Seen(x, y))) throw new ArgumentException($"tile({x},{y}) is not on your screen and you have not seen it, so you can't test it");
+					if (a.View == null || !(a.View.Rect.Contains(x, y) || MapShare.Seen(a, x, y))) throw new ArgumentException($"tile({x},{y}) is not on your screen and you have not seen it, so you can't test it");
 					var t = Main.tile[x, y];
 					return t.HasTile ? (MapRender.MapName(t.TileType) ?? WorldScan.TileName(t.TileType)) : "air";
 				}

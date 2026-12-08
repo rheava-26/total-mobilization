@@ -62,7 +62,15 @@ namespace Levy.Common.Agents.Link
 				arr.Add(o);
 			}
 			string text = list.Count == 0 ? (all.Count == 0 ? "no chest remembered yet: peek_chest or body_open_chest remembers one" : "no remembered chest matches") : string.Join("\n", list.Select(m => $"chest {m.Chest} at ({m.X},{m.Y}), seen {(int)((now - m.Tick) / 60)} s ago ({m.Clock}, {m.How}): " + (m.Locked ? "locked, contents unknown" : m.Items.Count == 0 ? "empty" : string.Join(", ", m.Items.Select(s => s.Substring(s.IndexOf(':') + 2))))));
-			return new JObject { ["chests"] = arr, ["count"] = arr.Count, ["text"] = text, ["note"] = "what you last saw, not what is there now: another player or agent may have emptied or filled it since. peek_chest looks again." };
+			var res = new JObject { ["chests"] = arr, ["count"] = arr.Count, ["text"] = text, ["note"] = "what you last saw, not what is there now: another player or agent may have emptied or filled it since. peek_chest looks again." };
+			// the Magic Storage networks the agent has looked into (the storage tool), remembered the same way
+			var nets = only >= 0 ? new List<AgentStorage.Memo>() : AgentStorage.Memos(a, item);
+			if (nets.Count > 0)
+			{
+				res["storage_networks"] = new JArray(nets.Select(m => new JObject { ["heart"] = new JArray(m.X, m.Y), ["seen_by"] = m.Where, ["seen_s_ago"] = (int)((now - m.Tick) / 60), ["items"] = new JArray(item.Length > 0 ? m.Items.Where(s => s.IndexOf(item, StringComparison.OrdinalIgnoreCase) >= 0) : m.Items.Take(60)) }));
+				res["text"] = (list.Count == 0 ? "" : text + "\n") + string.Join("\n", nets.Select(m => $"storage network (Storage Heart at ({m.X},{m.Y})), seen {(int)((now - m.Tick) / 60)} s ago at {m.Where}: " + (m.Items.Count == 0 ? "empty" : string.Join(", ", (item.Length > 0 ? m.Items.Where(s => s.IndexOf(item, StringComparison.OrdinalIgnoreCase) >= 0) : m.Items).Take(60)))));
+			}
+			return res;
 		}
 	}
 }

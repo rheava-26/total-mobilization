@@ -63,8 +63,8 @@ namespace Levy.Common.Agents.Perception
 		/// <summary>Seen fraction of the world, in percent.</summary>
 		public double Percent { get { Ensure(); return 100.0 * CellsSeen / Math.Max(1, _cw * _ch); } }
 
-		/// <summary>Coarse explored map as rows of characters (one char per block of cells): '#' explored, '.' unexplored, '@' the body. For the status text.</summary>
-		public List<string> Coarse(Vector2? body, int cols = 60, int rows = 16)
+		/// <summary>Coarse explored map as rows of characters (one char per block of cells): '#' explored, '.' unexplored, '@' the body; with <paramref name="team"/>, '+' seen only by a teammate. For the status text.</summary>
+		public List<string> Coarse(Vector2? body, int cols = 60, int rows = 16, ExploredMap team = null)
 		{
 			Ensure();
 			var outRows = new List<string>(rows);
@@ -79,7 +79,10 @@ namespace Levy.Common.Agents.Perception
 					int seen = 0;
 					for (int yy = r * bh; yy < Math.Min(_ch, (r + 1) * bh) && seen == 0; yy++)
 						for (int xx = c * bw; xx < Math.Min(_cw, (c + 1) * bw); xx++) { int i = yy * _cw + xx; if ((_bits[i >> 6] & (1UL << (i & 63))) != 0) { seen = 1; break; } }
-					sb.Append(seen == 1 ? '#' : '.');
+					if (seen == 0 && team != null && team._bits != null && team._cw == _cw)
+						for (int yy = r * bh; yy < Math.Min(_ch, (r + 1) * bh) && seen == 0; yy++)
+							for (int xx = c * bw; xx < Math.Min(_cw, (c + 1) * bw); xx++) { int i = yy * _cw + xx; if ((team._bits[i >> 6] & (1UL << (i & 63))) != 0) { seen = 2; break; } }
+					sb.Append(seen == 1 ? '#' : seen == 2 ? '+' : '.');
 				}
 				outRows.Add(sb.ToString());
 			}

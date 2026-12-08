@@ -144,7 +144,7 @@ namespace Levy.Common.Agents.Perception
 				var others = v.Beings.Where(b => b.Visible && (b.Kind == "agent" || b.Kind == "player" || b.Kind == "levy")).OrderBy(b => b.Dist).Take(12).ToList();
 				if (others.Count > 0) js["allies"] = new JArray(others.Select(b => $"{b.Kind} {b.Name} {SoundCues.Dir(pos.Value, new Vector2(b.X, b.Y))} {b.Dist:0} tiles ({(int)(b.X / 16)},{(int)(b.Y / 16)})"));
 				var town = v.Beings.Where(b => b.Visible && b.Kind == "town").OrderBy(b => b.Dist).Take(10).ToList();
-				if (town.Count > 0) js["town_npcs"] = new JArray(town.Select(b => $"{b.Name} {SoundCues.Dir(pos.Value, new Vector2(b.X, b.Y))} {b.Dist:0} tiles ({(int)(b.X / 16)},{(int)(b.Y / 16)})"));
+				if (town.Count > 0) js["town_npcs"] = new JArray(town.Select(b => $"{b.Name} (npc {b.Who}{(AgentShop.HasShop(b.Type) ? ", shop" : "")}) {SoundCues.Dir(pos.Value, new Vector2(b.X, b.Y))} {b.Dist:0} tiles ({(int)(b.X / 16)},{(int)(b.Y / 16)})"));
 				var sounds = v.Beings.Where(b => !b.Visible && b.Sound != null).GroupBy(b => b.Sound).Select(g => { var b = g.OrderBy(x => x.Dist).First(); return $"{g.Key} to the {SoundCues.Dir(pos.Value, new Vector2(b.X, b.Y))}, {(b.Dist < 15 ? "close" : b.Dist < 35 ? "near" : "far")}"; }).Take(6).ToList();
 				if (sounds.Count > 0) js["sounds"] = new JArray(sounds);
 				o["screen"] = js;
@@ -156,7 +156,8 @@ namespace Levy.Common.Agents.Perception
 				if (hints.Count > 0) txt.Append("Terrain: " + string.Join("; ", hints) + "\n");
 				txt.Append(enemies.Count > 0 ? "Enemies: " + string.Join("; ", je.Select(x => (string)x)) + "\n" : "Enemies: none in sight\n");
 				if (others.Count > 0) txt.Append("Allies: " + string.Join("; ", js["allies"].Select(x => (string)x)) + "\n");
-				if (town.Count > 0) txt.Append("Town: " + string.Join("; ", js["town_npcs"].Select(x => (string)x)) + "\n");
+				if (town.Count > 0) txt.Append("Town: " + string.Join("; ", js["town_npcs"].Select(x => (string)x)) + (town.Any(t => AgentShop.HasShop(t.Type)) ? " (the shop tool shows what they sell and the prices)" : "") + "\n");
+				string storage = AgentStorage.Near(a); if (storage != null) { js["storage"] = storage; txt.Append("Storage: " + storage + " (the storage tools use it)\n"); }
 				if (sounds.Count > 0) txt.Append("You hear: " + string.Join("; ", sounds) + "\n");
 				// info accessories
 				var acc = new JObject();
@@ -222,7 +223,7 @@ namespace Levy.Common.Agents.Perception
 					if (c == cols / 2 && r == rows / 2) { sb.Append('@'); continue; }
 					if (marks.TryGetValue((c, r), out char mk)) { sb.Append(mk); continue; }
 					int x = cx + (c - cols / 2) * scale, y = cy + (r - rows / 2) * scale;
-					if (x < 1 || y < 1 || x >= Main.maxTilesX - 1 || y >= Main.maxTilesY - 1 || !a.Explored.Seen(x, y)) { sb.Append('?'); continue; }
+					if (x < 1 || y < 1 || x >= Main.maxTilesX - 1 || y >= Main.maxTilesY - 1 || !MapShare.Seen(a, x, y)) { sb.Append('?'); continue; }
 					Tile t = Main.tile[x, y];
 					if (t.LiquidAmount > 0) sb.Append(t.LiquidType == LiquidID.Lava ? '!' : '~');
 					else if (t.HasTile && Main.tileSolidTop[t.TileType]) sb.Append('=');

@@ -2040,6 +2040,7 @@ def e2e_input(tk, adm):
     tk2 = sec["token"]; time.sleep(1.5)
     admin("lab_teleport", agent="r2", x=SX + 44, y=f); time.sleep(0.8)
     wood_a = bag_count(tk, "Wood"); wood_b = bag_count(tk2, "Wood")
+    th0 = (adm_try("lab_input_stats") or {}).get("thrown", 0)
     r = tool(tk, "body_give", bag_slot=slot, to="r2", count=15)
     seen_item = 0; t0 = time.time(); last = ""
     while time.time() - t0 < 60:
@@ -2057,7 +2058,9 @@ def e2e_input(tk, adm):
             note("input give debug: friend status " + json.dumps(tool(sec["token"], "status").get("result", {}).get("body")))
         except Exception as e: note(f"give debug failed {e}")
     check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
-    check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
+    th1 = (adm_try("lab_input_stats") or {}).get("thrown", 0)
+    # the friend may catch it within a tick of the throw (nobody but the thrower waits), quicker than this poll: the server's own count of thrown world items says it went through the world
+    check("input: the give was a real item in the world (no direct transfer: seen on the ground, or one world item thrown for it), and the giver walked up to the friend", (seen_item >= 15 or th1 == th0 + 1) and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, world items thrown {th0}->{th1}, giver x {a1x} friend x {SX + 44}")
     nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)
     check("input: body_give to someone who does not exist is refused with a reason", refused(nobody) and "no squadmate" in json.dumps(nobody), json.dumps(nobody)[:260])
     tool(tk, "queue", steps=[{"action": "give", "bag_slot": slot, "to": "r2", "count": 5}, {"action": "drop", "bag_slot": slot, "count": 1}]); st = qwait(tk, 60)

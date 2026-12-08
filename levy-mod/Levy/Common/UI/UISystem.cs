@@ -161,6 +161,7 @@ namespace Levy.Common.UI
 		public virtual void OpenSoldierLoadout(SoldierRecord rec)
 		{
 			if (Main.dedServ || rec == null || _loadoutUI == null) return;
+			if (global::Levy.Common.Agents.Link.AgentClientTalk.IsAgentRecord(rec)) return; // an agent levy's gear is its own: no loadout panel
 			CloseArmory(); CloseRadial(); CloseManual(); CloseOfficers();
 			CurrentLoadoutId = rec.Id;
 			_loadout.Bind(rec.Id);

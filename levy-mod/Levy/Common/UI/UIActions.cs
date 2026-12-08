@@ -244,7 +244,7 @@ namespace Levy.Common.UI
 		public static void SoldierOrder(SoldierRecord rec, SoldierOrder order)
 		{
 			if (rec == null || rec.Reserve) return; // a soldier in reserve takes no orders
-			if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master) return; // an agent body takes no Levy order
+			if (global::Levy.Common.Agents.Link.AgentClientTalk.IsAgentRecord(rec)) return; // an agent body takes no Levy order (a client knows it from the server's agent roster)
 			if (Single)
 			{
 				var body = BodyOf(rec);

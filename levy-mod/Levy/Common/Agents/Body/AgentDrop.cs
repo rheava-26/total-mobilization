@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -10,7 +11,7 @@ namespace Levy.Common.Agents.Body
 {
 	public sealed partial class AgentBody
 	{
-		[AgentDoc("Throw items from a bag slot onto the ground, as a player does with the drop key: a real item that leaves your hands with a short toss in the direction you face. Anyone nearby, a friend or a player, picks it up by walking over it after a moment; you cannot pick it back up yourself for 8 seconds. Count 0 throws the whole stack. Ends at once.")]
+		[AgentDoc("Throw items from a bag slot onto the ground, as a player does with the drop key: a real item that leaves your hands with a short toss in the direction you face. Anyone else nearby, a friend or a player, can pick it up at once, even as it flies past them; you cannot pick it back up yourself for 8 seconds. Count 0 throws the whole stack. Ends at once.")]
 		public AgentActionResult Drop([AgentParam("bag slot 0..57 (the bag, the coins and the ammo slots)")] int bagSlot, [AgentParam("how many to throw; 0 or empty throws the whole stack")] int count = 0) => Begin(new DropAction(bagSlot, count));
 
 		[AgentDoc("Give items to a friend or a nearby player the way a player does: walk up to them, then throw the stack toward their feet. They pick it up like any item; nothing moves between bags. The answer says whether they picked it up. to is an agent id (a2), an agent's name, or a player's name.")]
@@ -21,10 +22,10 @@ namespace Levy.Common.Agents.Body
 	internal static class Throwing
 	{
 		public static long Thrown;
-		/// <summary>How long the thrower cannot pick its own throw back up (a player's own drop is blocked by the 100-tick grab delay; an agent that stands still would take it straight back once that ended).</summary>
+		/// <summary>How long the thrower cannot pick its own throw back up (in multiplayer the server keeps a player off their own throw for 100 ticks; an agent that stands still would take it straight back once that ended).</summary>
 		public const int ThrowerLockTicks = 480;
 
-		/// <summary>Vanilla's drop (Player.DropItem): a copy of the stack at the body with an upward toss and a sideways throw of 4 pixels a tick in the facing direction plus the body's own speed, and the 100-tick grab delay.</summary>
+		/// <summary>Vanilla's drop (Player.DropSelectedItem): a copy of the stack at the body with an upward toss and a sideways throw of 4 pixels a tick in the facing direction plus the body's own speed, under the multiplayer rule: nobody owns it yet and only the thrower is kept off it.</summary>
 		public static int Throw(AgentBody b, int slot, int count, int dir, float sideSpeed, out Item thrown)
 		{
 			thrown = null;
@@ -36,7 +37,12 @@ namespace Levy.Common.Agents.Body
 			if (k < 0 || k >= Main.maxItems) return -1;
 			var it = Main.item[k];
 			it.velocity = new Vector2(dir * sideSpeed + n.velocity.X, -2f);
-			it.noGrabDelay = 100;
+			// A player's throw in multiplayer (MessageBuffer 21 from the thrower's client): nobody owns it yet, so the server hands it to the nearest player that can take it and tells that player's client (ItemOwner),
+			// and only the thrower is kept off it for a while (the server's ownIgnore; here DroppedBy). The copy comes from the bag, which keeps the fields a world item had when it was picked up:
+			// an owner the server had reserved it for (the client never hears of that, so it never takes it), a keep timer, a grab flag. Those are cleared, and nobody else waits to take it.
+			it.playerIndexTheItemIsReservedFor = Main.netMode == NetmodeID.Server ? 255 : Main.myPlayer;
+			it.keepTime = 0; it.ownIgnore = -1; it.ownTime = 0; it.beingGrabbed = false;
+			it.noGrabDelay = 0;
 			AgentBodySystem.DroppedBy[k] = (b.LevyId, Main.GameUpdateCount + (uint)ThrowerLockTicks, it.type);
 			src.stack -= take; if (src.stack <= 0) b.Inv.Inventory[slot] = new Item();
 			AgentInventory.Fix(b.Inv.Inventory);
@@ -72,7 +78,7 @@ namespace Levy.Common.Agents.Body
 			int k = Throwing.Throw(b, _slot, _count, dir, 4f, out Item it);
 			if (k < 0) return Fail("the throw did not start: the world has no room for another item on the ground");
 			int left = b.Bag[_slot].IsAir ? 0 : b.Bag[_slot].stack;
-			return Ok($"threw {it.stack} x {name} {(dir > 0 ? "right" : "left")} onto the ground ({left} left in slot {_slot}); it can be picked up in about 2 seconds, not by you for 8");
+			return Ok($"threw {it.stack} x {name} {(dir > 0 ? "right" : "left")} onto the ground ({left} left in slot {_slot}); anyone else can pick it up at once, you can after 8 seconds");
 		}
 	}
 
@@ -81,6 +87,27 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly int _slot, _count; private readonly string _to;
 		private Walker _w; private Func<Tgt?> _who; private string _whoName; private int _k = -1, _type, _thrownStack, _phaseAt; private bool _thrown; private float _x0; private int _settle;
+		/// <summary>How many of the item type the receiver holds (an agent's bag, a player's inventory as the server knows it from the client's slot sync); the give counts what the receiver gained after the throw.</summary>
+		private Func<int> _holds; private int _had, _goneAt = -1, _trackStack; private Vector2 _lastPos;
+		/// <summary>The receiver's levy id (an agent), or -1 (a player): the stack is kept for them for <see cref="KeepForReceiverTicks"/>, as the server keeps an item for the nearest player, so a squadmate standing beside the receiver does not catch it first.</summary>
+		private int _forLevy = -1;
+		public const int KeepForReceiverTicks = 180;
+		/// <summary>What everyone else held of the item type at the throw (agents by levy id, players by slot): a stack that goes to someone else is reported with their name.</summary>
+		private Dictionary<int, int> _othersAgents, _othersPlayers;
+		private void SnapshotOthers()
+		{
+			_othersAgents = new Dictionary<int, int>(); _othersPlayers = new Dictionary<int, int>();
+			foreach (var x in AgentRegistry.Snapshot()) { var bag = x.Body?.Bag; if (bag != null) _othersAgents[x.LevyId] = CountIn(bag, AgentInventory.CursorSlot, _type); }
+			for (int i = 0; i < Main.maxPlayers; i++) { var p = Main.player[i]; if (p != null && p.active) _othersPlayers[i] = CountIn(p.inventory, 58, _type); }
+		}
+		private string WhoTookIt()
+		{
+			string who = null; int best = 0;
+			if (_othersAgents != null) foreach (var x in AgentRegistry.Snapshot()) { var bag = x.Body?.Bag; if (bag == null || !_othersAgents.TryGetValue(x.LevyId, out int was)) continue; int d = CountIn(bag, AgentInventory.CursorSlot, _type) - was; if (d > best) { best = d; who = x.Name; } }
+			if (_othersPlayers != null) foreach (var kv in _othersPlayers) { var p = Main.player[kv.Key]; if (p == null || !p.active) continue; int d = CountIn(p.inventory, 58, _type) - kv.Value; if (d > best) { best = d; who = p.name; } }
+			return who;
+		}
+		private static int CountIn(Item[] items, int n, int type) { int c = 0; for (int i = 0; i < n && i < items.Length; i++) { var it = items[i]; if (it != null && !it.IsAir && it.type == type) c += it.stack; } return c; }
 		public GiveAction(int slot, string to, int count) { _slot = slot; _to = (to ?? "").Trim(); _count = count; }
 		public override string Name => "give";
 		public override int MaxTicks => 60 * 90;
@@ -100,7 +127,8 @@ namespace Levy.Common.Agents.Body
 			if (a != null)
 			{
 				if (a.LevyId == b.LevyId) return Fail("that is you");
-				var an = a; _whoName = a.Name; _who = () => { var q = an.Npc; return q == null || !q.active ? (Tgt?)null : new Tgt(q.Center, q.Bottom); };
+				var an = a; _whoName = a.Name; _forLevy = a.LevyId; _who = () => { var q = an.Npc; return q == null || !q.active ? (Tgt?)null : new Tgt(q.Center, q.Bottom); };
+				_holds = () => { var bag = an.Body?.Bag; return bag == null ? 0 : CountIn(bag, AgentInventory.CursorSlot, _type); };
 			}
 			else
 			{
@@ -108,11 +136,18 @@ namespace Levy.Common.Agents.Body
 				for (int i = 0; i < Main.maxPlayers; i++) { var p = Main.player[i]; if (p.active && !p.dead && string.Equals(p.name, _to, StringComparison.OrdinalIgnoreCase)) { pi = i; break; } }
 				if (pi < 0) return Fail($"no squadmate or player named '{_to}' (agents are named in status; use an agent id such as a2)");
 				_whoName = Main.player[pi].name; int pj = pi; _who = () => { var p = Main.player[pj]; return p.active && !p.dead ? new Tgt(p.Center, p.Bottom) : (Tgt?)null; };
+				_holds = () => CountIn(Main.player[pj].inventory, 58, _type);
 			}
 			var t = _who(); if (t == null) return Fail($"{_whoName} is not in the world right now");
 			_type = src.type;
 			if (Close(b, t.Value)) return null;
 			return Retarget(b, t.Value);
+		}
+
+		private int MergedNear(Vector2 at)
+		{
+			for (int i = 0; i < Main.maxItems; i++) { var it = Main.item[i]; if (i != _k && it.active && !it.IsAir && it.type == _type && Vector2.Distance(it.Center, at) < 2.5f * 16f) return i; }
+			return -1;
 		}
 
 		private static bool Close(AgentBody b, Tgt t) { var n = b.Npc.NPC; return Math.Abs(n.Center.X - t.Center.X) <= Near && Math.Abs(n.Center.Y - t.Center.Y) <= 2.5f * 16f; }
@@ -150,9 +185,11 @@ namespace Levy.Common.Agents.Body
 				float dxPx = Math.Abs(t.Center.X - n.Center.X);
 				float speed = MathHelper.Clamp(dxPx / 20f, 0.6f, 4f); // a toss carries about 20 pixels for each pixel a tick (the item's air drag): it lands at their feet, not over their head
 				string nm = src.Name;
+				_had = _holds?.Invoke() ?? 0; SnapshotOthers();
 				_k = Throwing.Throw(b, _slot, _count, dir, speed, out Item it);
 				if (_k < 0) return Fail("the throw did not start: the world has no room for another item on the ground");
-				_thrown = true; _thrownStack = it.stack; _phaseAt = Age; _x0 = it.Center.X;
+				AgentBodySystem.ReservedFor[_k] = (_forLevy, Main.GameUpdateCount + (uint)KeepForReceiverTicks); // handed to them: no other agent body takes it for 3 s (a player receiver's client takes it through the server's ItemOwner)
+				_thrown = true; _thrownStack = it.stack; _trackStack = it.stack; _phaseAt = Age; _x0 = it.Center.X;
 				Progress = "waiting for " + _whoName + " to pick it up";
 				return null;
 			}
@@ -160,11 +197,20 @@ namespace Levy.Common.Agents.Body
 			b.Goal = null; b.Still = true;
 			var wi = Main.item[_k];
 			bool there = wi.active && !wi.IsAir && wi.type == _type;
+			if (there) _lastPos = wi.Center;
+			else if (AgentBodySystem.ReservedFor.TryGetValue(_k, out var kept) && kept.levy == _forLevy) AgentBodySystem.ReservedFor.Remove(_k); // the slot may hold a new item soon: the keep was for this stack only
 			string what = $"{_thrownStack} x {AgentWorld.ItemName(_type)}";
-			if (!there || wi.stack < _thrownStack)
+			int gained = Math.Min(_thrownStack, (_holds?.Invoke() ?? 0) - _had);
+			if (gained > 0 && (!there || wi.stack < _trackStack))
+				return Ok($"gave {_whoName} {gained} x {AgentWorld.ItemName(_type)}: thrown toward them from {Math.Round(Math.Abs(n.Center.X - t.Center.X) / 16f, 1)} tiles away, picked up {(Age - _phaseAt) / 60.0:0.0} s later");
+			if (!there)
 			{
-				int got = there ? _thrownStack - wi.stack : _thrownStack;
-				return Ok($"gave {_whoName} {got} x {AgentWorld.ItemName(_type)}: thrown toward them from {Math.Round(Math.Abs(n.Center.X - t.Center.X) / 16f, 1)} tiles away, picked up {(Age - _phaseAt) / 60.0:0.0} s later");
+				// gone without reaching them yet: a player's pickup reaches the server a moment later, or the stack joined another one lying beside it, or someone else took it
+				int m = MergedNear(_lastPos);
+				if (m >= 0) { _k = m; _trackStack = Main.item[m].stack; return null; }
+				if (_goneAt < 0) _goneAt = Age;
+				if (Age - _goneAt > 90) { string other = WhoTookIt(); return Fail($"gave nothing: threw {what} toward {_whoName}, but {(other ?? "someone else")} picked it up before they did"); }
+				return null;
 			}
 			if (Age - _phaseAt > 60 * 6)
 			{

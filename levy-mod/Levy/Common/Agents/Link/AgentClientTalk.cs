@@ -32,6 +32,20 @@ namespace Levy.Common.Agents.Link
 		public static string Prefill(string name) => "@" + (name ?? "") + " ";
 
 		public static bool IsAgentLevy(NPC n) => n != null && n.active && n.ModNPC is SoldierNPC s && s.Record != null && Ids.Contains(s.Record.Id);
+
+		/// <summary>True for the record of an agent levy: on a client or in single player by the server's agent roster, in a process that runs agent mode by the record's own flag. The human-facing order and gear windows are not offered for it.</summary>
+		public static bool IsAgentRecord(global::Levy.Common.Soldiers.SoldierRecord r) => r != null && (Ids.Contains(r.Id) || (r.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master));
+
+		/// <summary>The line shown for an agent levy where a levy's talk window would open.</summary>
+		public static string Hint(string name) => $"{(string.IsNullOrEmpty(name) ? "This levy" : name)} is played by an agent. Right-click to chat.";
+
+		/// <summary>The hover text over an agent levy: its name and life, then how to talk to it.</summary>
+		public static string HoverText(NPC n)
+		{
+			string name = (n?.ModNPC as SoldierNPC)?.Record?.Name ?? n?.GivenOrTypeName ?? "";
+			string life = n != null && n.lifeMax > 1 ? $": {n.life}/{n.lifeMax}" : "";
+			return name + life + "\nRight-click to chat";
+		}
 	}
 
 	/// <summary>The local player right-clicks a levy that is an agent levy (in reach or not): the chat opens with "@name " typed in, and the levy's own talk window is not opened.</summary>

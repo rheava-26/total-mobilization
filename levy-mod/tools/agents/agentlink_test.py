@@ -3171,6 +3171,17 @@ def move_walk(tk, adm, course_box):
             log(f"MOVE walk{i} threw {type(e).__name__}: {e}")
 
 
+def move_digs(tk, adm, course_box):
+    """Only the dig trials from the real-terrain cave starts (the same pairs as the real part)."""
+    avoid = [course_box, [2150, 3000, 250, 420]]
+    pairs = admin("lab_move_pairs", n=A.move_pairs, seed=A.move_seed, avoid=avoid)
+    caves = [p for p in pairs if p["kind"] in ("cavern", "underground")]
+    for i, p in enumerate(caves[:4]):
+        s0 = p["start"]
+        try: mv_trial(tk, adm, f"real-dig{i}", "dig_to", "body_dig_to", {}, KD, 90, s0, [s0[0] + 14, s0[1] + 10], {"expect": "either", "kind": "dig_to"})
+        except Exception as e: log(f"MOVE dig {i} threw {type(e).__name__}: {e}")
+
+
 def e2e_move():
     global MV_OUT
     MV_OUT = os.path.join(A.out, "move_results.jsonl")
@@ -3186,6 +3197,10 @@ def e2e_move():
         try: move_course(tk, adm, c)
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move course threw {type(e).__name__}: {e}")
+    if "digs" in parts:
+        try: move_digs(tk, adm, c["box"])
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move digs threw {type(e).__name__}: {e}")
     if "walk" in parts:
         try: move_walk(tk, adm, c["box"])
         except Exception as e:

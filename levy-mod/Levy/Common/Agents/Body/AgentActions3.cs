@@ -99,6 +99,8 @@ namespace Levy.Common.Agents.Body
 			else
 			{
 				int dir = _goal.X > f.X ? 1 : _goal.X < f.X ? -1 : 1;
+				// a goal nearly straight overhead: the stairs keep going one way (flipping each step walked back along the same row and never climbed); a switchback only once they are 4 off
+				if (_goal.Y < f.Y - 1 && Math.Abs(_goal.X - f.X) <= 3 && _upDir != 0) dir = _upDir; else _upDir = dir;
 				int cx = dir > 0 ? rx + 1 : lx - 1;
 				bool up = _goal.Y < f.Y - 1 || (_goal.Y < f.Y && Math.Abs(_goal.X - f.X) <= 2);
 				bool down = _goal.Y > f.Y + 1;
@@ -193,12 +195,19 @@ namespace Levy.Common.Agents.Body
 				if (!TileNav.IsStandable(st.X, st.Y)) { if (!AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet)) { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "")); } }
 				_walk = new Walker(st, 0, 0) { AnyInTile = true }; // arrived when the feet are in the step's tile: 'a tile early' had the dig plan the same row twice before the body dropped
 			}
+			b.Steer = true; // a dig step is a tile or two through the passage the dig cut: walked straight, not routed (a route to it wandered 300 tiles in a real cave)
 			var w = _walk.Step(b);
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
 			_walk = null; b.Goal = null;
+			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out
+			var fe = b.FeetTile;
+			if (w == null && fe == _lastFeet && _mined == _lastMined) { if (++_samePlans >= 3) return Fail($"dig stuck at ({fe.X},{fe.Y}): the body cannot get onto the next step ({_next.X},{_next.Y}) ({_steps} steps, {_mined} blocks mined). Dig another way (body_dig_hold), or build up a step"); }
+			else _samePlans = 0;
+			_lastFeet = fe; _lastMined = _mined;
 			return Plan(b);
 		}
+		private int _upDir, _samePlans, _lastMined = -1; private Point _lastFeet = new Point(-1, -1);
 	}
 
 	// =============================================================================================== BridgeTo

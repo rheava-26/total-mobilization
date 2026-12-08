@@ -591,11 +591,23 @@ namespace Levy.Content.NPCs
 		// ---- chat ----
 		// Officer avatars stay chattable so a click on an officer always lands, whichever of the two co-located bodies the cursor picks (this one, or the parked
 		// town NPC vanilla draws); a click that lands here is immediately re-pointed at the town NPC by RedirectOfficerShopTalk, so its own shop/chat opens as normal.
-		public override bool CanChat() => Record != null && (OfficerMode || (IsRegular && State != SoldierState.Routed)); // a levy can be talked to mid-fight; only a routed one (panicked, running) cannot
-		public override string GetChat() => OfficerMode ? "" : DialogueSystem.ChatLine(this);
+		public override bool CanChat() => Record != null && !AgentLevyOnScreen && (OfficerMode || (IsRegular && State != SoldierState.Routed)); // a levy can be talked to mid-fight; only a routed one (panicked, running) cannot. An agent levy has no talk window: a right-click opens the chat box (AgentClientTalk)
+		public override string GetChat() => OfficerMode ? "" : AgentLevyOnScreen ? global::Levy.Common.Agents.Link.AgentClientTalk.Hint(Record?.Name) : DialogueSystem.ChatLine(this);
+
+		/// <summary>True on a client or in single player when this levy is an agent levy (the server's agent roster lists it): the talk window, Levy orders and the gear window are not offered for it. Always false for an ordinary levy.</summary>
+		private bool AgentLevyOnScreen => global::Levy.Common.Agents.Link.AgentClientTalk.IsAgentLevy(NPC);
+
+		/// <summary>Hovering an agent levy shows its name, its life and how to talk to it; the vanilla hover (name and life, the talk cursor) is kept for every other levy.</summary>
+		public override bool PreHoverInteract(bool mouseIntersects)
+		{
+			if (!AgentLevyOnScreen) return true;
+			if (mouseIntersects && !Main.LocalPlayer.mouseInterface && !Main.mouseText) { Main.instance.MouseTextHackZoom(global::Levy.Common.Agents.Link.AgentClientTalk.HoverText(NPC)); Main.mouseText = true; }
+			return false;
+		}
 		public override void SetChatButtons(ref string button, ref string button2)
 		{
 			if (OfficerMode) return; // the town NPC the talk is redirected to supplies its own buttons
+			if (AgentLevyOnScreen) { button = ""; button2 = ""; return; } // an agent levy takes no Levy order and no gear swap
 			button = LevyUtil.T("UI.ChatOrders");
 			button2 = AcceptsAmmo(Main.LocalPlayer.HeldItem) ? LevyUtil.T("UI.ChatHandAmmo") : LevyUtil.T("UI.ChatGear");
 		}
@@ -629,6 +641,7 @@ namespace Levy.Content.NPCs
 		public override void OnChatButtonClicked(bool firstButton, ref string shopName)
 		{
 			if (OfficerMode) return; // never the soldier radial for an officer; the redirect hands talk to the town NPC instead
+			if (AgentLevyOnScreen) return; // an agent levy: no orders radial, no gear window, no ammo handed into a Levy pouch
 			if (firstButton) { Common.UI.UISystem.Instance.ToggleRadial(); return; }
 			var held = Main.LocalPlayer.HeldItem;
 			if (!AcceptsAmmo(held)) { Common.UI.LevyInventorySystem.Open(Record); return; } // second button with nothing to hand over: the levy's gear window

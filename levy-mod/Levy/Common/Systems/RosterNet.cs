@@ -61,6 +61,9 @@ namespace Levy.Common.Systems
 			return rec != null && rec.CommanderName == sender.name ? rec : null;
 		}
 
+		/// <summary>An agent levy (agent mode on, record flagged): its gear is its own and it walks only by its agent, so a human's gear swap, dye swap, handed ammo or call-over is refused for it. Always false for an ordinary levy.</summary>
+		private static bool AgentOwnsBody(SoldierRecord rec) => rec != null && rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master;
+
 		private static void OnEnlist(BinaryReader r, int whoAmI)
 		{
 			int barracksId = r.ReadInt32(); byte grade = r.ReadByte();
@@ -235,6 +238,7 @@ namespace Levy.Common.Systems
 			if (sender == null || npcIndex < 0 || npcIndex >= Main.maxNPCs || type <= 0 || count <= 0) return;
 			var npc = Main.npc[npcIndex];
 			if (!npc.active || npc.ModNPC is not SoldierNPC body || body.Record == null) return;
+			if (AgentOwnsBody(body.Record)) { sender.QuickSpawnItem(sender.GetSource_Misc("Levy:HandAmmo"), type, count); return; } // the client already consumed the stack: an agent levy takes no ammo into a Levy pouch, so it goes back
 			// the client already consumed the stack; add what fits and hand any overflow back to the sender
 			int left = body.GiveAmmo(type, count);
 			if (left > 0) sender.QuickSpawnItem(sender.GetSource_Misc("Levy:HandAmmo"), type, left);
@@ -285,7 +289,7 @@ namespace Levy.Common.Systems
 			if (sender == null) return;
 			var rec = Owned(soldierId, sender);
 			Item extra = null;
-			bool ok = rec != null && ApplyGearSlot(rec, slot, item, out extra);
+			bool ok = rec != null && !AgentOwnsBody(rec) && ApplyGearSlot(rec, slot, item, out extra);
 			if (!ok) Return(sender, item);
 			else Return(sender, extra);
 		}
@@ -299,7 +303,7 @@ namespace Levy.Common.Systems
 			if (sender == null) return;
 			var rec = Owned(soldierId, sender);
 			Item extra = null;
-			bool ok = rec != null && ApplyDyeSlot(rec, dyeSlot, item, out extra);
+			bool ok = rec != null && !AgentOwnsBody(rec) && ApplyDyeSlot(rec, dyeSlot, item, out extra);
 			if (!ok) Return(sender, item);
 			else Return(sender, extra);
 		}
@@ -322,7 +326,7 @@ namespace Levy.Common.Systems
 			if (!LevyUtil.IsServer) return;
 			var sender = Sender(whoAmI);
 			var rec = Owned(soldierId, sender);
-			if (rec != null && rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC body) body.ReceiveTalkCall(sender.whoAmI);
+			if (rec != null && !AgentOwnsBody(rec) && rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC body) body.ReceiveTalkCall(sender.whoAmI);
 		}
 
 		private static void Return(Player sender, Item it)

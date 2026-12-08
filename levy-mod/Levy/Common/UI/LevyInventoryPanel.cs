@@ -46,6 +46,7 @@ namespace Levy.Common.UI
 		{
 			var s = Instance;
 			if (Main.dedServ || s?._ui == null || rec == null || rec.Kind != SoldierKind.Regular || rec.CommanderName != Main.LocalPlayer.name) return;
+			if (global::Levy.Common.Agents.Link.AgentClientTalk.IsAgentRecord(rec)) return; // an agent levy's gear is its own: no gear window
 			// the chat window is done: close it (the soldier stays beside us through the call-over) and show the pack next to the window
 			if (Main.LocalPlayer.talkNPC >= 0) Main.LocalPlayer.SetTalkNPC(-1);
 			Main.npcChatText = "";

@@ -690,7 +690,11 @@ def poll_script(tk, max_s, kinds=("script_done", "script_stuck", "script_cancell
         evs = events(tk, 1.0, list(kinds))
         st = tool(tk, "status")["result"]
         b = st["body"]; sc = (st.get("script") or {}).get("status", "")
-        samples.append((st["tick"], b.get("x"), b.get("y"), sc))
+        extra = None
+        if sample:
+            try: extra = sample()
+            except Exception as e: extra = str(e)[:60]
+        samples.append((st["tick"], b.get("x"), b.get("y"), sc, b.get("hp"), str((st.get("script") or {}).get("note", ""))[:60], extra))
         for e in evs:
             if e["kind"] in kinds: return e, samples
     return None, samples
@@ -704,12 +708,57 @@ def settle(tk, max_s=20):
     return wait_idle(tk, max_s)
 
 
+def e2e_travel(tk, adm, times):
+    """agentfix 2: go_to over 150 tiles with five slimes on the road, in travel mode and in the old mode."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]
+    for _rep in range(times):
+        admin("lab_fix_scene", kind="strip")
+        start, goal = x0 + 155, x0 + 305
+        def trip(travel):
+            tp(adm, start, y0 - 1); admin("lab_heal")
+            before = adm_try("lab_hostiles_near", x=start + 75, y=y0 - 1, r=110)
+            slimes = [admin("lab_spawn_enemy", type=1, x=start + 18 + 25 * k, y=y0 - 2)["who"] for k in range(5)]
+            time.sleep(0.5)
+            note(f"agentfix trip travel={travel}: hostiles on the strip before the slimes were placed: {before}; body {body(tk)}")
+            tick0 = tool(tk, "status")["result"]["tick"]; t0 = time.time()
+            r = tool(tk, "run_script", name="go_to", args={"place": f"{goal},{y0 - 1}", "travel": travel})
+            ev, smp = poll_script(tk, 300, sample=lambda: (lambda q: (q["state"], q["why"], q["target"], q["fear"], q["vx"], q["immune"]))(admin("lab_body_brain", agent=aid)))
+            tick1 = tool(tk, "status")["result"]["tick"]
+            xs = [s[1] for s in smp if s[1] is not None]
+            susp = sum(1 for s in smp if "suspended" in str(s[3]))
+            west = 0; mx = start
+            for xv in xs:
+                mx = max(mx, xv); west = max(west, mx - xv)
+            alive = sum(1 for w in slimes if admin("lab_enemy_pos", who=w)["active"])
+            for w in slimes:
+                try: admin("lab_release_npc", who=w)
+                except Exception: pass
+            b = body(tk)
+            trace = [(sm[1], 1 if "suspended" in str(sm[3]) else 0, sm[4]) for sm in smp[::3]]
+            note(f"agentfix trip travel={travel} trace (x, suspended, hp) every 3rd poll: {trace}")
+            note(f"agentfix trip travel={travel} first polls (tick, x, status, hp, note, brain (state, why, target, fear, vx, immune)): {[(sm[0], sm[1], sm[3], sm[4], sm[5], sm[6]) for sm in smp[:16]]}")
+            return dict(ev=ev, ticks=tick1 - tick0, wall=time.time() - t0, samples=len(smp), suspended_polls=susp, west=west, x_end=b["x"], hp=b["hp"], slimes_alive=alive, start=r.get("result", r))
+        a = trip(True)
+        note(f"agentfix travel (travel=true default): {a['ev'] and a['ev']['kind']} {a['ev'] and a['ev']['text'][:120]} | {a['ticks']} game ticks ({a['ticks'] / 60:.0f} game s), {a['wall']:.0f} wall s, polls {a['samples']}, 'suspended (fighting)' polls {a['suspended_polls']}, max westward drift {a['west']} tiles, ended x {a['x_end']}, hp {a['hp']}, slimes still alive {a['slimes_alive']}/5")
+        arrived = lambda t: t["ev"] is not None and t["ev"]["kind"] == "script_done" and abs(t["x_end"] - goal) <= 5
+        check("agentfix: go_to across 150 tiles of surface with 5 slimes on the road arrives (travel mode)", arrived(a), str({k: v for k, v in a.items() if k != 'ev'}) + " ev=" + str(a["ev"] and a["ev"]["text"][:200]))
+        c = trip(False)
+        note(f"agentfix travel (travel=false, the old behaviour): {c['ev'] and c['ev']['kind']} {c['ev'] and c['ev']['text'][:120]} | {c['ticks']} game ticks ({c['ticks'] / 60:.0f} game s), {c['wall']:.0f} wall s, 'suspended (fighting)' polls {c['suspended_polls']}, max westward drift {c['west']} tiles, ended x {c['x_end']}, slimes still alive {c['slimes_alive']}/5")
+        check("agentfix: with travel:false the fight AI still takes over (the script is suspended while it fights), as before", (c["suspended_polls"] > 0 or c["slimes_alive"] < 5), str({k: v for k, v in c.items() if k != 'ev'}))
+        check("agentfix: travel mode is suspended for fewer polls and takes fewer ticks than the old behaviour (drift is reported)", a["suspended_polls"] < c["suspended_polls"] and a["ticks"] < c["ticks"], f"travel: susp {a['suspended_polls']} west {a['west']} ticks {a['ticks']} | old: susp {c['suspended_polls']} west {c['west']} ticks {c['ticks']}")
+        hf = admin("lab_holdfire", agent=aid)
+        check("agentfix: hold-fire is off again after the trips (the stance is restored when a script ends)", hf.get("hold_fire") is False, str(hf))
+
+
+
 def e2e_agentfix(tk, adm):
     """The agentfix checks on the real body: climbing out of a shaft (return_home, go_to, climb_out), travel past enemies, crafting at a placed station, build_room warnings, explore stops, pause defaults, dig_to decor and own stations."""
     x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; bx, by = adm["build"]
     admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
     clock0 = admin("lab_set_time")   # the lab's own clock, put back at the end: daylight changes what the older checks can see
+    travel_only = int(os.environ.get("AL_TRAVEL_ONLY", "0") or 0)   # investigation: only the travel pair, this many times
     # ---------------------------------------------------------------- 1. climb out of a 30-deep shaft
+    if travel_only: return e2e_travel(tk, adm, travel_only)
     sc = admin("lab_fix_scene", kind="shaft"); sx, fy = sc["shaft_x"][0], sc["floor_feet_y"]
     note(f"agentfix shaft scene: {sc}")
     home_x = sc["home_x"]
@@ -737,50 +786,22 @@ def e2e_agentfix(tk, adm):
 
     # no wood, no pickaxe: says what is missing
     setitem(adm, COPPERPICK, 0)
-    for blk in (2, 3): setitem(adm, blk, 0)   # solid blocks (Dirt, Stone) now carry a climb too; this check is about having nothing at all
+    # this check is about having nothing at all to climb with: every climbing aid the bag still holds from the earlier sections (rope from the queue checks, other pickaxes, blocks, a hook) is put aside for it and given back after
+    aids = admin("lab_climb_aids", agent=aid, clear=True); left = admin("lab_climb_aids", agent=aid)
+    note(f"agentfix climb_out with nothing: climbing aids put aside {aids['removed']}; left in the bag {left['aids']}")
+    check("agentfix: the climb_out-with-nothing scene really has nothing to climb with (no rope, platforms, Wood, pickaxe, blocks or hook in the bag)", left["aids"] == [], str(left["aids"]))
     tp(adm, sx, fy)
     r = tool(tk, "run_script", name="climb_out")
     ev, smp = poll_script(tk, 120)
     note(f"agentfix climb_out with nothing to climb with: {ev and ev['kind']} {ev and ev['text'][:300]}")
     check("agentfix: climb_out with no platforms, no Wood and no pickaxe stops and says what is missing (Wood or a pickaxe)", ev is not None and ev["kind"] == "script_stuck" and "Wood" in ev["text"] and "pickaxe" in ev["text"], f"{ev and ev['text'][:200]}")
+    admin("lab_climb_aids", agent=aid, restore=True)
+    for blk in (2, 3): setitem(adm, blk, 0)   # the bag the later checks start from, as before this scene (Dirt and Stone gone, the rest given back)
     setitem(adm, COPPERPICK, 1); setitem(adm, WOOD, 100)
     tp(adm, x0 + 60, y0 - 1)
     admin("lab_fix_scene", kind="fill_shaft")
 
-    # ---------------------------------------------------------------- 2. travel: 150 tiles with slimes on the road
-    admin("lab_fix_scene", kind="strip")
-    start, goal = x0 + 155, x0 + 305
-    def trip(travel):
-        tp(adm, start, y0 - 1); admin("lab_heal")
-        slimes = [admin("lab_spawn_enemy", type=1, x=start + 18 + 25 * k, y=y0 - 2)["who"] for k in range(5)]
-        time.sleep(0.5)
-        tick0 = tool(tk, "status")["result"]["tick"]; t0 = time.time()
-        r = tool(tk, "run_script", name="go_to", args={"place": f"{goal},{y0 - 1}", "travel": travel})
-        ev, smp = poll_script(tk, 300)
-        tick1 = tool(tk, "status")["result"]["tick"]
-        xs = [s[1] for s in smp if s[1] is not None]
-        susp = sum(1 for s in smp if "suspended" in str(s[3]))
-        west = 0; mx = start
-        for xv in xs:
-            mx = max(mx, xv); west = max(west, mx - xv)
-        alive = sum(1 for w in slimes if admin("lab_enemy_pos", who=w)["active"])
-        for w in slimes:
-            try: admin("lab_release_npc", who=w)
-            except Exception: pass
-        b = body(tk)
-        trace = [(sm[1], 1 if "suspended" in str(sm[3]) else 0) for sm in smp[::3]]
-        note(f"agentfix trip travel={travel} trace (x, suspended) every 3rd poll: {trace}")
-        return dict(ev=ev, ticks=tick1 - tick0, wall=time.time() - t0, samples=len(smp), suspended_polls=susp, west=west, x_end=b["x"], hp=b["hp"], slimes_alive=alive, start=r.get("result", r))
-    a = trip(True)
-    note(f"agentfix travel (travel=true default): {a['ev'] and a['ev']['kind']} {a['ev'] and a['ev']['text'][:120]} | {a['ticks']} game ticks ({a['ticks'] / 60:.0f} game s), {a['wall']:.0f} wall s, polls {a['samples']}, 'suspended (fighting)' polls {a['suspended_polls']}, max westward drift {a['west']} tiles, ended x {a['x_end']}, hp {a['hp']}, slimes still alive {a['slimes_alive']}/5")
-    arrived = lambda t: t["ev"] is not None and t["ev"]["kind"] == "script_done" and abs(t["x_end"] - goal) <= 5
-    check("agentfix: go_to across 150 tiles of surface with 5 slimes on the road arrives (travel mode)", arrived(a), str({k: v for k, v in a.items() if k != 'ev'}) + " ev=" + str(a["ev"] and a["ev"]["text"][:200]))
-    c = trip(False)
-    note(f"agentfix travel (travel=false, the old behaviour): {c['ev'] and c['ev']['kind']} {c['ev'] and c['ev']['text'][:120]} | {c['ticks']} game ticks ({c['ticks'] / 60:.0f} game s), {c['wall']:.0f} wall s, 'suspended (fighting)' polls {c['suspended_polls']}, max westward drift {c['west']} tiles, ended x {c['x_end']}, slimes still alive {c['slimes_alive']}/5")
-    check("agentfix: with travel:false the fight AI still takes over (the script is suspended while it fights), as before", (c["suspended_polls"] > 0 or c["slimes_alive"] < 5), str({k: v for k, v in c.items() if k != 'ev'}))
-    check("agentfix: travel mode is suspended for fewer polls and takes fewer ticks than the old behaviour (drift is reported)", a["suspended_polls"] < c["suspended_polls"] and a["ticks"] < c["ticks"], f"travel: susp {a['suspended_polls']} west {a['west']} ticks {a['ticks']} | old: susp {c['suspended_polls']} west {c['west']} ticks {c['ticks']}")
-    hf = admin("lab_holdfire", agent=aid)
-    check("agentfix: hold-fire is off again after the trips (the stance is restored when a script ends)", hf.get("hold_fire") is False, str(hf))
+    e2e_travel(tk, adm, 1)
 
     # ---------------------------------------------------------------- 3. craft walks to a placed bench
     admin("lab_raw_tiles", tiles=[[x0 + 170, y0 - 1, WORKBENCH_TILE]])   # a bench of our own on the strip: the lab room's has been rebuilt and broken by the older checks
@@ -1380,7 +1401,7 @@ def e2e_craft(tk, adm):
     while time.time() - t0 < 60:
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
         time.sleep(1.0)
-    ids = {"torch": 8, "rope": 2340, "wood": 9, "platform": 94}
+    ids = {"torch": 8, "rope": 965, "vine_rope": 2996, "silk_rope": 3077, "web_rope": 3078, "wood": 9, "platform": 94}   # Rope is 965 (2340 is Minecart Track: the old id never cleared the rope)
 
     def clear_bag():
         for k in ids.values(): admin("lab_set_item", agent=aid, item=k, count=0)
@@ -1990,7 +2011,7 @@ def e2e_input(tk, adm):
     tpx(adm, SX + 8, f); time.sleep(0.6)
     wood0 = bag_count(tk, "Wood")
     inv = tool(tk, "look", what="inventory")["result"]["bag"]
-    slot = next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].startswith("Wood")), None)
+    slot = next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].split(" x")[0] == "Wood"), None)
     note(f"input bag slot of Wood: {slot} ({[l for l in inv if 'Wood' in l][:2]})")
     if slot is None: check("input: the bag has Wood to drop", False, str(inv)[:300]); return
     r = tool(tk, "body_drop", bag_slot=slot, count=10)
@@ -1998,7 +2019,8 @@ def e2e_input(tk, adm):
     near = admin("lab_items_near", x=SX + 8, y=f, r=14, type=9)
     w1 = bag_count(tk, "Wood")
     note(f"input drop 10 Wood: {json.dumps(r.get('result') or r.get('error'))[:260]}; bag {wood0}->{w1}; items near {near}")
-    check("input: body_drop throws a real world item (stack 10, with a grab delay) and takes it from the bag", not refused(r) and w1 == wood0 - 10 and sum(i["stack"] for i in near) == 10 and all(i["grab_delay"] > 0 for i in near), f"{near} bag {wood0}->{w1}")
+    own = [adm_try("lab_item_info", slot=i["slot"]) or {} for i in near]
+    check("input: body_drop throws a real world item (stack 10) and takes it from the bag; as a throw in multiplayer nobody owns it yet and nobody but the thrower waits to take it (no grab delay, owner 255)", not refused(r) and w1 == wood0 - 10 and sum(i["stack"] for i in near) == 10 and all(i["grab_delay"] == 0 for i in near) and all(o.get("owner") == 255 for o in own), f"{near} {own} bag {wood0}->{w1}")
     time.sleep(4.0)
     near2 = admin("lab_items_near", x=SX + 8, y=f, r=14, type=9); w2 = bag_count(tk, "Wood")
     check("input: the dropper does not pick its own drop straight back up (4 s later it is still on the ground, bag unchanged)", sum(i["stack"] for i in near2) == 10 and w2 == wood0 - 10, f"{near2} bag {w2}")
@@ -2018,6 +2040,7 @@ def e2e_input(tk, adm):
     tk2 = sec["token"]; time.sleep(1.5)
     admin("lab_teleport", agent="r2", x=SX + 44, y=f); time.sleep(0.8)
     wood_a = bag_count(tk, "Wood"); wood_b = bag_count(tk2, "Wood")
+    th0 = (adm_try("lab_input_stats") or {}).get("thrown", 0)
     r = tool(tk, "body_give", bag_slot=slot, to="r2", count=15)
     seen_item = 0; t0 = time.time(); last = ""
     while time.time() - t0 < 60:
@@ -2035,12 +2058,104 @@ def e2e_input(tk, adm):
             note("input give debug: friend status " + json.dumps(tool(sec["token"], "status").get("result", {}).get("body")))
         except Exception as e: note(f"give debug failed {e}")
     check("input: body_give walks up to the friend and throws the stack: the friend ends up with 15 more, the giver 15 fewer", not refused(r) and wa == wood_a - 15 and wb == wood_b + 15 and "gave" in last, f"{last[:200]} a {wood_a}->{wa} b {wood_b}->{wb}")
-    check("input: the give was a real item on the ground for a while (no direct transfer), and the giver walked up to the friend", seen_item >= 15 and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, giver x {a1x} friend x {SX + 44}")
+    th1 = (adm_try("lab_input_stats") or {}).get("thrown", 0)
+    # the friend may catch it within a tick of the throw (nobody but the thrower waits), quicker than this poll: the server's own count of thrown world items says it went through the world
+    check("input: the give was a real item in the world (no direct transfer: seen on the ground, or one world item thrown for it), and the giver walked up to the friend", (seen_item >= 15 or th1 == th0 + 1) and abs(a1x - (SX + 44)) <= 5, f"on ground {seen_item}, world items thrown {th0}->{th1}, giver x {a1x} friend x {SX + 44}")
     nobody = tool(tk, "body_give", bag_slot=slot, to="nobody", count=1)
     check("input: body_give to someone who does not exist is refused with a reason", refused(nobody) and "no squadmate" in json.dumps(nobody), json.dumps(nobody)[:260])
     tool(tk, "queue", steps=[{"action": "give", "bag_slot": slot, "to": "r2", "count": 5}, {"action": "drop", "bag_slot": slot, "count": 1}]); st = qwait(tk, 60)
     check("input: give and drop are queue steps", st.get("status") == "done", json.dumps(st)[:300])
+    try: give_scenes(tk, tk2, adm, SX, f, y0, slot)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("input give scenes completed", False, f"{type(e).__name__}: {e}")
     if has["body_dig_hold"]: note(f"input stats at the end: {admin('lab_input_stats')}")
+
+
+def give_scenes(tk, tk2, adm, SX, f, y0, slot):
+    """Giving between agents and to a human the way players hand items to each other, in the scenes a real game has: a friend walking past, a friend on a ledge, a human standing near the pair,
+    a human as the receiver (items fresh from the admin, and items picked up in a world with a human in it, which the server had reserved for that human), and a plain drop in front of a friend.
+    The human is the stand-in in slot 8; with lab_sim_client on, its client takes what a real client would: an item the server told it it owns (ItemOwner) that is within its grab range."""
+    aid = adm["id"]; HUMAN = 8
+    def wood(t): return bag_count(t, "Wood")
+    def wslot():
+        inv = tool(tk, "look", what="inventory")["result"]["bag"]
+        return next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].split(" x")[0] == "Wood"), slot)
+    def give(to, n=5, max_s=40):
+        r = tool(tk, "body_give", bag_slot=wslot(), to=to, count=n); t0 = time.time(); last = ""; seen = []
+        while time.time() - t0 < max_s:
+            for it in admin("lab_items_near", x=SX + 70, y=f, r=60, type=9):
+                if it["slot"] not in seen: seen.append(it["slot"])
+            b = body(tk)
+            if not b.get("busy"): last = b.get("last_result", ""); break
+            time.sleep(0.15)
+        return r, last, [admin("lab_item_info", slot=s) for s in seen[-2:]]
+    def calm():
+        admin("lab_clear_hostiles"); admin("lab_heal"); tool(tk, "cancel_action"); tool(tk2, "cancel_action"); drain(tk, tk2)
+    set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 6, 1))
+    admin("give", agent=aid, item="Wood", count=200)
+    # ---- 1. a friend walking past: it walks toward the giver, the stack is thrown as it comes
+    calm(); admin("lab_teleport", agent=aid, x=SX + 60, y=f); admin("lab_teleport", agent="r2", x=SX + 76, y=f); time.sleep(0.8)
+    w0 = wood(tk2); tool(tk2, "body_hold", direction="left", ticks=200)
+    r, last, items = give("r2"); time.sleep(1.5); tool(tk2, "cancel_action"); time.sleep(0.5); w1 = wood(tk2)
+    note(f"give scene 1 (friend walking past): {last[:220]} | friend Wood {w0}->{w1} | items {items}")
+    check("give 1: a friend walking past the giver picks the thrown stack up on the way, as a player running past a thrown item does", "gave" in last and w1 == w0 + 5, f"{last[:200]} friend {w0}->{w1}")
+    # ---- 2. a friend standing on a ledge two tiles up
+    calm(); set_tiles(box_tiles(SX + 82, SX + 92, f - 1, f, 1))
+    admin("lab_teleport", agent=aid, x=SX + 70, y=f); admin("lab_teleport", agent="r2", x=SX + 85, y=f - 2); time.sleep(1.0)
+    w0 = wood(tk2); r, last, items = give("r2"); time.sleep(0.5); w1 = wood(tk2)
+    note(f"give scene 2 (friend on a 2-tile ledge): {last[:220]} | friend Wood {w0}->{w1} | giver at {body(tk)['x']},{body(tk)['y']} | items {items}")
+    check("give 2: a friend standing on a ledge two tiles up gets the stack", "gave" in last and w1 == w0 + 5, f"{last[:200]} friend {w0}->{w1}")
+    set_tiles(box_tiles(SX + 82, SX + 92, f - 1, f, -1))
+    # ---- 3. a human stands near the pair (the server reserves world items for the nearest player): the friend still gets it
+    calm(); admin("lab_fake_human", slot=HUMAN, name="Eve", on=True); admin("lab_human_set", slot=HUMAN, x=SX + 46, y=f - 1)
+    admin("lab_sim_client", slot=HUMAN, on=True)
+    admin("lab_teleport", agent=aid, x=SX + 52, y=f); admin("lab_teleport", agent="r2", x=SX + 58, y=f); time.sleep(1.0)
+    w0 = wood(tk2); r, last, items = give("r2"); time.sleep(0.5); w1 = wood(tk2); ev = admin("lab_sim_client", slot=HUMAN, on=True, reset=False)
+    note(f"give scene 3 (friend, a human 12 tiles away): {last[:220]} | friend Wood {w0}->{w1} | the human's client took {ev['taken']} | items {items}")
+    check("give 3: with a human standing near the pair, the friend gets the stack (not the human)", "gave" in last and w1 == w0 + 5 and not ev["taken"], f"{last[:200]} friend {w0}->{w1} human {ev['taken']}")
+    # ---- 4. to the human: items fresh from the admin
+    calm(); admin("lab_sim_client", slot=HUMAN, on=True)
+    admin("lab_human_set", slot=HUMAN, x=SX + 66, y=f - 1); admin("lab_teleport", agent=aid, x=SX + 54, y=f); time.sleep(0.8)
+    r, last, items = give("Eve"); time.sleep(0.5); ev = admin("lab_sim_client", slot=HUMAN, on=True, reset=False)
+    note(f"give scene 4 (to the human, fresh items): {last[:220]} | the human's client took {ev['taken']} | items {items}")
+    check("give 4: body_give to a human: the server hands the stack to the human's client (ItemOwner) and the client's pickup is reported as given", "gave" in last and ev["taken"].get("Wood") == 5, f"{last[:200]} human {ev['taken']} items {items}")
+    # ---- 5. to the human: items the agent had picked up while the server reserved them for that human
+    calm(); admin("lab_sim_client", slot=HUMAN, on=True); admin("lab_bag_owner", agent=aid, owner=HUMAN)
+    admin("lab_teleport", agent=aid, x=SX + 54, y=f); time.sleep(0.8)
+    r, last, items = give("Eve"); time.sleep(0.5); ev = admin("lab_sim_client", slot=HUMAN, on=True, reset=False)
+    note(f"give scene 5 (to the human, bag items reserved for that human): {last[:220]} | the human's client took {ev['taken']} | items {items}")
+    import re as _re5
+    m5 = _re5.search(r"picked up ([0-9.]+) s later", last); t5 = float(m5.group(1)) if m5 else 99.0
+    check("give 5: items in the bag that the server had reserved for the human are handed to the human's client at once (within 2 s of the throw, not after the server's 5 s reservation)", "gave" in last and ev["taken"].get("Wood") == 5 and t5 <= 2.0, f"{last[:200]} human {ev['taken']} after {t5} s items {items}")
+    admin("lab_bag_owner", agent=aid, owner=255)
+    # ---- 7. to the human, with a squadmate standing just past her: the stack is hers, the squadmate does not catch it on the way
+    calm(); admin("lab_sim_client", slot=HUMAN, on=True)
+    admin("lab_human_set", slot=HUMAN, x=SX + 66, y=f - 1); admin("lab_teleport", agent="r2", x=SX + 68, y=f); admin("lab_teleport", agent=aid, x=SX + 56, y=f); time.sleep(0.8)
+    w0 = wood(tk2); r, last, items = give("Eve"); time.sleep(0.5); ev = admin("lab_sim_client", slot=HUMAN, on=True, reset=False); w1 = wood(tk2)
+    note(f"give scene 7 (to the human, a squadmate 2 tiles past her): {last[:220]} | the human's client took {ev['taken']} | squadmate Wood {w0}->{w1}")
+    check("give 7: a stack handed to the human is hers: a squadmate standing beside her does not catch it first", "gave Eve" in last and ev["taken"].get("Wood") == 5 and w1 == w0, f"{last[:200]} human {ev['taken']} squadmate {w0}->{w1}")
+    admin("lab_sim_client", slot=HUMAN, on=False); admin("lab_fake_human", slot=HUMAN, on=False)
+    # ---- 8. to a squadmate, with a third agent standing just past it
+    third = adm_try("lab_second_agent", id="r3", name="Pvt. Third", x=SX + 66, y=f)
+    if third:
+        tk3 = third["token"]; time.sleep(1.0)
+        calm(); admin("lab_teleport", agent="r3", x=SX + 66, y=f); admin("lab_teleport", agent="r2", x=SX + 64, y=f); admin("lab_teleport", agent=aid, x=SX + 52, y=f); time.sleep(0.8)
+        w0, t0w = wood(tk2), wood(tk3); r, last, items = give("r2"); time.sleep(0.5); w1, t1w = wood(tk2), wood(tk3)
+        note(f"give scene 8 (to a squadmate, a third agent 2 tiles past it): {last[:220]} | receiver Wood {w0}->{w1} | third {t0w}->{t1w}")
+        check("give 8: a stack handed to a squadmate is theirs: a third agent standing beside them does not catch it first", "gave Pvt. Friend" in last and w1 == w0 + 5 and t1w == t0w, f"{last[:200]} receiver {w0}->{w1} third {t0w}->{t1w}")
+        admin("lab_teleport", agent="r3", x=SX + 120, y=f)
+    # ---- 6. a plain drop in front of a friend two tiles away
+    calm(); admin("lab_teleport", agent=aid, x=SX + 60, y=f); admin("lab_teleport", agent="r2", x=SX + 62, y=f); time.sleep(0.8)
+    tool(tk, "body_face", tile=[SX + 70, f - 1]); time.sleep(0.3)
+    w0 = wood(tk2); rd = tool(tk, "body_drop", bag_slot=wslot(), count=5); time.sleep(4.0); w1 = wood(tk2)
+    its = admin("lab_items_near", x=SX + 62, y=f, r=14, type=9)
+    note(f"give scene 6 (drop toward a friend 2 tiles away): {json.dumps(rd.get('result'))[:160]} | friend Wood after 4 s {w0}->{w1} | on the ground {[(i['x'], i['y'], i['stack']) for i in its]}")
+    check("give 6: a stack dropped toward a friend two tiles away is picked up by the friend as it flies past (no walking needed)", w1 == w0 + 5, f"friend {w0}->{w1} ground {its}")
+    if w1 < w0 + 5 and its:
+        act(tk2, "body_go_to", tile=[int(its[0]["x"]), f], max_s=30); time.sleep(1.0); w2 = wood(tk2)
+        note(f"give scene 6: the friend walked onto it: Wood {w1}->{w2}")
+    calm()
 
 
 # ====================================================================================================== the companion checks: finds, people, emotes, check-in, quick chat, the prompt, loot detours
@@ -2954,6 +3069,27 @@ def e2e_player(tk, adm):
     pr = tool(tk, "peek_chest", chest=far["chest"], radius=500) if far else {}
     if far: check("player 5: a radius over the limit is clamped to 120, not an error: a chest 96 tiles away that was never seen is refused as unseen or listed, never as 'radius'", "radius must" not in json.dumps(pr), json.dumps(pr)[:240])
     admin("lab_attach", on=False)
+    try: player_ui(adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("player 6 checks completed", False, f"{type(e).__name__}: {e}")
+
+
+def player_ui(adm):
+    """6. The human's right-click on a levy, decided as the client decides it (the server's agent roster in the client's list): an agent levy opens no talk window and offers no Levy orders and no gear
+    window, its hover says to right-click to chat; an ordinary levy keeps its talk window with Orders and Gear. The chat prefill the right-click opens is unchanged."""
+    aid = adm["id"]
+    r = admin("lab_coop_levy", body=True, n=1, name="Pvt. Plain"); lid = r["levy_ids"][0]; time.sleep(1.0)
+    u = admin("lab_agent_ui", agent=aid, levy_id=lid)
+    note(f"player 6: client decisions {json.dumps(u)[:900]}")
+    ag, od, nr = u["agent"], u["ordinary"], u["no_roster"]
+    check("player 6: a right-click on an agent levy opens no talk window (CanChat false) and its talk hooks offer no Orders and no Gear button", ag["agent_levy"] and ag["can_chat"] is False and ag["button1"] == "" and ag["button2"] == "", json.dumps(ag)[:300])
+    check("player 6: where a talk window would show, an agent levy says its name and that a right-click opens chat; the hover shows name, life and the same hint", "Right-click to chat" in ag["chat_text"] and (ag["levy"] or "") in ag["chat_text"] and "Right-click to chat" in u["hover"] and (ag["levy"] or "") in u["hover"], f"{ag['chat_text']} | {u['hover']}")
+    check("player 6: a click on an agent levy's chat buttons throws nothing (the radial and gear window a client would open are not seen on a server)", u["click_threw"] is None, str(u["click_threw"]))
+    check("player 6: the gear and order windows refuse an agent record, also a client's copy that carries only the id (the roster decides)", ag["agent_record"] and u["client_copy_agent_record"], json.dumps(u)[:200])
+    check("player 6: the right-click still opens the chat box holding '@name '", u["prefill"] == "@" + (ag["levy"] or "") + " ", u["prefill"])
+    check("player 6: an ordinary levy is unchanged: talk window, its own line, Orders and Gear buttons", od["agent_levy"] is False and od["can_chat"] is True and od["button1"] not in ("", "x") and od["button2"] not in ("", "x") and "Right-click to chat" not in od["chat_text"] and od["agent_record"] is False, json.dumps(od)[:300])
+    check("player 6: with no agent roster on the client (agent mode off) an agent levy's body is talked to as any levy", nr["can_chat"] is True and nr["button1"] not in ("", "x"), json.dumps(nr)[:300])
 
 
 

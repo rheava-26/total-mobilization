@@ -32,6 +32,7 @@ namespace Levy.Common.Agents.Link
 				"say" => () => HighCommandSay(j),
 				"add_agent" => () => AddAgent(j),
 				"spawn_agent" => () => SpawnAgent(j),
+				"set_appearance" => () => SetAppearance(j),
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
 				"map_snapshot" => () => new JObject { ["path"] = AgentRunRecorder.MapSnapshot("request", (int?)j["scale"] ?? 2, (bool?)j["explored_only"] ?? false) },
 				"perf" => () => Perf(),
@@ -92,6 +93,27 @@ namespace Levy.Common.Agents.Link
 			AgentRunRecorder.WriteTokens();
 			if (rejoined) AgentRegistry.Emit(a, "rejoined", a.Name + " rejoined the world " + where + ".");
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name, ["rejoined"] = rejoined, ["appearance"] = rec != null ? Body.AgentAppearance.Describe(rec) : null };
+		}
+
+		/// <summary>
+		/// Operator: changes an agent's look any time, as a character creator would: <c>{ "agent": "a1", "appearance": {gender | male, skin_variant, skin_color, hair, hair_color, eye_color, shirt_color, undershirt_color, pants_color, shoe_color} }</c>,
+		/// or the fields flat in the call, or <c>"preset": true</c> (the table in AgentAppearance.Presets by agent id) / <c>"preset": "a3"</c>, or <c>"appearance": "random"</c>. What is left out stays as it is. Saved on the record, sent to clients; the hurt sound follows gender.
+		/// An ordinary levy's look is never changed here.
+		/// </summary>
+		private static object SetAppearance(JObject j)
+		{
+			Soldiers.SoldierRecord rec;
+			string agentId = (string)j["agent"];
+			if (agentId != null) rec = (AgentRegistry.ById(agentId) ?? throw new ArgumentException("no agent " + agentId)).Record;
+			else { int levy = (int?)j["levy_id"] ?? throw new ArgumentException("agent (an agent id) or levy_id"); rec = RosterSystem.Instance.Regulars.FirstOrDefault(r => r.Id == levy); }
+			if (rec == null) throw new ArgumentException("no such levy");
+			if (!rec.AgentMode) throw new ArgumentException("this levy is not an agent body: an ordinary levy keeps the look it enlisted with");
+			JToken spec = j["appearance"];
+			if (spec == null && j["preset"] != null) spec = j["preset"].Type == JTokenType.Boolean ? (((bool)j["preset"]) ? (JToken)(agentId ?? throw new ArgumentException("preset: true needs agent")) : null) : j["preset"];
+			if (spec == null) { var flat = new JObject(); foreach (var kv in j) if (kv.Key != "agent" && kv.Key != "levy_id") flat[kv.Key] = kv.Value; spec = flat; }
+			Body.AgentAppearance.Apply(rec, spec);
+			Body.AgentAppearance.Refresh(rec);
+			return new JObject { ["levy_id"] = rec.Id, ["name"] = rec.Name, ["appearance"] = Body.AgentAppearance.Describe(rec) };
 		}
 
 		/// <summary>Brings a saved agent levy that has no body into the world: at its bed when the bed is still valid, else at the world spawn. Full health if the record was saved at zero.</summary>

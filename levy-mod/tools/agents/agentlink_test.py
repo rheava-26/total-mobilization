@@ -1576,6 +1576,12 @@ def agent_looks():
     a1, a2, a3 = r1.get("appearance") or {}, r2.get("appearance") or {}, r3.get("appearance") or {}
     check("looks: two new agents get different looks (they were identical)", bool(a1) and bool(a2) and a1 != a2, f"{a1} | {a2}")
     check("looks: the operator's appearance object is applied (male, hair style, colours as hex or r,g,b); the rest is rolled", a3.get("male") is False and a3.get("hair") == 7 and a3.get("hair_color") == "#112233" and a3.get("shirt_color") == "#c80a14" and a3.get("skin_variant") in (4, 5, 6, 7, 9), str(a3))
+    s1 = admin("set_appearance", agent="look1", preset="a1")["appearance"]
+    check("looks: set_appearance applies the table's look (Pvt. Ada: a woman, auburn bob, olive tunic) to a running agent", s1.get("male") is False and s1.get("hair_color") == "#5a2a1c" and s1.get("shirt_color") == "#5f6b3a" and s1.get("hair") == 8, str(s1))
+    s2 = admin("set_appearance", agent="look1", gender="male", hair=3)["appearance"]
+    check("looks: set_appearance changes only what is named, and a gender change puts the skin variant on that gender's list", s2.get("male") is True and s2.get("hair") == 3 and s2.get("shirt_color") == "#5f6b3a" and s2.get("skin_variant") in (0, 1, 2, 3, 8), str(s2))
+    r5 = admin("spawn_agent", id="look5", name="Pvt. Look5", start_kit=False, appearance="a5")["appearance"]
+    check("looks: spawn_agent appearance \"a5\" takes the table's look", r5.get("male") is False and r5.get("shirt_color") == "#7a7a4a", str(r5))
     bad = call("/admin/spawn_agent", {"id": "look4", "appearance": {"hair": 999}}, A.admin)
     check("looks: an appearance that is not a look is refused and makes no agent", bad[1].get("ok") is False and "hair" in json.dumps(bad[1]), str(bad)[:200])
 

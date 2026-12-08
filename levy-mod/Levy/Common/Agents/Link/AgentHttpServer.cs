@@ -71,6 +71,7 @@ namespace Levy.Common.Agents.Link
 						string body = await sr.ReadToEndAsync();
 						if (!string.IsNullOrWhiteSpace(body)) args = JObject.Parse(body);
 					}
+					if (path.StartsWith("admin/")) foreach (string qk in req.QueryString.AllKeys) if (qk != null && args[qk] == null) args[qk] = req.QueryString[qk];   // GET /admin/speech?since=N: query values act as arguments
 					if (!AgentMode.On || !AgentWorldDriver.WorldUp) { code = 503; reply = Err("no world loaded"); }
 					else if (path == "health") reply = new JObject { ["ok"] = true, ["agents"] = AgentRegistry.Snapshot().Count, ["paused"] = AgentWorldDriver.WorldHeld, ["player_paused"] = AgentSp.PlayerPaused, ["single_player"] = AgentSp.Active, ["attended"] = AgentWorldDriver.Attended, ["pause_on"] = new JArray(AgentMode.PauseOn), ["pause_timeout_s"] = AgentMode.PauseTimeoutSec, ["humans"] = AgentWorldDriver.HumanNames().Count, ["time_note"] = AgentMode.TimeNote(), ["ticks"] = (long)Terraria.Main.GameUpdateCount };
 					else if (path.StartsWith("admin/"))

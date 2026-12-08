@@ -244,7 +244,7 @@ namespace Levy.Content.NPCs
 			Dummy.difficulty = 0;
 		}
 
-		private void ApplyLooks()
+		internal void ApplyLooks()
 		{
 			if (Record == null) return;
 			Dummy.name = Record.Name;

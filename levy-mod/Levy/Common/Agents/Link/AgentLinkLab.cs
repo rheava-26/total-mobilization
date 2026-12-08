@@ -284,7 +284,8 @@ namespace Levy.Common.Agents.Link
 				return k;
 			};
 			AgentAdmin.Extra["lab_item_probe"] = j => { var m = Main.item[(int)j["item"]]; return new JObject { ["active"] = m.active && !m.IsAir, ["x"] = m.Center.X, ["y"] = m.Center.Y, ["vx"] = m.velocity.X, ["vy"] = m.velocity.Y, ["grabbed"] = m.beingGrabbed, ["delay"] = m.noGrabDelay, ["stack"] = m.stack }; };
-			AgentAdmin.Extra["lab_pickup_stats"] = j => new JObject { ["pulled"] = Body.AgentBodySystem.Pulled, ["popups"] = Body.AgentBodySystem.PopupsSent, ["last_popup"] = Body.AgentBodySystem.LastPopup };
+			AgentAdmin.Extra["lab_pickup_stats"] = j => new JObject { ["pulled"] = Body.AgentBodySystem.Pulled, ["popups"] = Body.AgentBodySystem.PopupsSent, ["last_popup"] = Body.AgentBodySystem.LastPopup, ["server_rare0_rgb"] = new JArray((int)Terraria.GameContent.UI.ItemRarity.GetColor(0).R, (int)Terraria.GameContent.UI.ItemRarity.GetColor(0).G, (int)Terraria.GameContent.UI.ItemRarity.GetColor(0).B), ["server_rare1_rgb"] = new JArray((int)Terraria.GameContent.UI.ItemRarity.GetColor(1).R, (int)Terraria.GameContent.UI.ItemRarity.GetColor(1).G, (int)Terraria.GameContent.UI.ItemRarity.GetColor(1).B), ["last_popup_rgb"] = new JArray((int)Body.AgentBodySystem.LastPopupColor.R, (int)Body.AgentBodySystem.LastPopupColor.G, (int)Body.AgentBodySystem.LastPopupColor.B) };
+			AgentAdmin.Extra["lab_fx_stats"] = j => new JObject { ["sounds"] = Body.AgentSoundRelay.SoundsRelayed, ["dust"] = Body.AgentSoundRelay.DustRelayed, ["packets"] = Body.AgentSoundRelay.PacketsSent, ["last_sound"] = Body.AgentSoundRelay.LastSound };
 			AgentAdmin.Extra["lab_stale_thrown"] = j =>
 			{
 				// an item the body threw is gone, and its slot index is still on the thrown list; the next item to land in that slot is a human's
@@ -320,6 +321,15 @@ namespace Levy.Common.Agents.Link
 				}
 				global::Levy.Common.Targeting.EnemyTargeting.EnsureSlotRestored();
 				return new JObject { ["swaps"] = n, ["faults"] = global::Levy.Common.Owner.NetThreadGuard.ContainedFaults - f0, ["clobbered"] = global::Levy.Common.Targeting.EnemyTargeting.SwapClobbered - c0, ["hook_calls"] = LabDisconnectProbe.Calls - h0, ["skipped_passes"] = global::Levy.Common.Owner.NetThreadGuard.SkippedPasses };
+			};
+			// the voice on the record: saved and loaded through the record's own TagCompound (a world save and a restart), and an ordinary record saves with no voice key; "unbind" drops the agent from the registry so add_agent can bind its levy again
+			AgentAdmin.Extra["lab_voice_roundtrip"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); var rec = a.Record ?? throw new ArgumentException("no record");
+				var tag = rec.Save(); var back = global::Levy.Common.Soldiers.SoldierRecord.Load(tag);
+				var plain = new global::Levy.Common.Soldiers.SoldierRecord().Save();
+				if ((bool?)j["unbind"] == true) lock (AgentRegistry.Agents) AgentRegistry.Agents.Remove(a);
+				return new JObject { ["saved"] = tag.ContainsKey("voice") ? tag.GetString("voice") : null, ["loaded"] = back.Voice, ["plain_has_key"] = plain.ContainsKey("voice"), ["levy_id"] = rec.Id };
 			};
 			AgentAdmin.Extra["lab_player_instances"] = j =>
 			{

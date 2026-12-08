@@ -23,7 +23,7 @@ namespace Levy.Common.Agents.Body
 		private readonly Point _t; private readonly int _max; private readonly bool _walk;
 		private int _type, _bagBefore, _mined, _skipped, _vein, _retryAt = -1; private string _what = "ore";
 		private readonly List<Point> _todo = new(), _all = new(), _unreachable = new();
-		private readonly List<string> _whys = new(); private MineAction _child; private Point _childAt; private Walker _sweep; private int _sweepN; private readonly List<Point> _mineLog = new();
+		private readonly List<string> _whys = new(); private MineAction _child; private Point _childAt; private Walker _sweep; private int _sweepN, _settle; private readonly List<Point> _mineLog = new();
 		public static long VeinsMined, BlocksMined;
 		public MineVeinAction(Point t, int max, bool walk) { _t = t; _max = max; _walk = walk; }
 		public override string Name => "mine_vein";
@@ -151,6 +151,8 @@ namespace Levy.Common.Agents.Body
 					if (AgentWorld.StandFor(n.Bottom, it.X, it.Y, 0, false, out Point st)) { _sweep = new Walker(st, 1, 1) { NoProgressTicks = 60 * 4 }; return null; }
 				}
 			}
+			// the last drops are still flying to the body (the player's pull takes a few ticks): a player does not call a vein done with ore in the air
+			if (_walk && _mineLog.Count > 0 && _settle < 90 && AgentBodySystem.PullPending(b, b.Npc)) { _settle++; Progress = "collecting the drops"; return null; }
 			return Finish(b);
 		}
 	}

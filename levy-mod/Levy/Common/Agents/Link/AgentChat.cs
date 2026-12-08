@@ -31,6 +31,19 @@ namespace Levy.Common.Agents.Link
 		public static string Line(Agent a, string text) => "[c/" + Hex(a.LevyId) + ":" + LevyChatTags.Clean(a.Name) + "]: " + Safe(text);
 		public static string HighCommandLine(string text) => "[c/" + HighCommandHex + ":" + HighCommandName + "]: " + Safe(text);
 
+		/// <summary>A long line as several lines of at most <paramref name="max"/> characters, cut at word boundaries (a word longer than the limit is cut where it is).</summary>
+		public static List<string> SplitLines(string text, int max = 280)
+		{
+			var l = new List<string>(); string t = Regex.Replace((text ?? "").Trim(), @"\s+", " ");
+			while (t.Length > max)
+			{
+				int cut = t.LastIndexOf(' ', max); if (cut < max / 3) cut = max;
+				l.Add(t.Substring(0, cut).TrimEnd()); t = t.Substring(cut).TrimStart();
+			}
+			if (t.Length > 0 || l.Count == 0) l.Add(t);
+			return l;
+		}
+
 		/// <summary>The text over the head: one tidy line of at most <see cref="BubbleMax"/> characters (the chat line carries the whole text); a cut ends at a word with "...".</summary>
 		public const int BubbleMax = 140;
 		public static string BubbleText(string text)

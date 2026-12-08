@@ -33,9 +33,40 @@ print(d["url"], a["token"], a["name"].replace(" ", "_"))
 EOF
 )
 HOME_DIR=$(mktemp -d "${TMPDIR:-/tmp}/levy-agent-$ID.XXXXXX")
+# the pid file stop_agent.sh reads: "role pid kind" per line (kind: posix, msys = a Git Bash pid whose Windows pid is /proc/<pid>/winpid, native = a Windows pid). The MCP bridge appends its own line.
+PIDDIR="${LEVY_AGENT_PIDDIR:-${TMPDIR:-/tmp}/levy-agent-pids}"; mkdir -p "$PIDDIR"; PIDFILE="$PIDDIR/$ID.pids"; : > "$PIDFILE"
+PIDKIND=posix; PIDFILE_NATIVE="$PIDFILE"
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) PIDKIND=msys; PIDFILE_NATIVE="$(cygpath -m "$PIDFILE" 2>/dev/null || echo "$PIDFILE")" ;; esac
+note_pid() { echo "$1 $2 $PIDKIND" >> "$PIDFILE"; }
+note_pid supervisor $$
+echo "home $HOME_DIR" >> "$PIDFILE"
+PIDFILE_JSON="$PIDFILE_NATIVE"
 cat > "$HOME_DIR/mcp.json" <<EOF
-{"mcpServers": {"levy": {"command": $PYCMD, "$MCPPY"], "env": {"LEVY_AGENT_URL": "$URL", "LEVY_AGENT_TOKEN": "$TOKEN"}}}}
+{"mcpServers": {"levy": {"command": $PYCMD, "$MCPPY"], "env": {"LEVY_AGENT_URL": "$URL", "LEVY_AGENT_TOKEN": "$TOKEN", "LEVY_AGENT_PIDFILE": "$PIDFILE_JSON"}}}}
 EOF
+# has the operator stopped this agent (POST /admin/stop_agent)? asks /ping with the agent's own token
+stopped_now() {
+  python3 -I - "$URL" "$TOKEN" <<'EOF' 2>/dev/null
+import json, sys, urllib.error, urllib.request
+req = urllib.request.Request(sys.argv[1].rstrip("/") + "/ping", method="GET"); req.add_header("Authorization", "Bearer " + sys.argv[2])
+try: d = json.load(urllib.request.urlopen(req, timeout=5))
+except urllib.error.HTTPError as e:
+    try: d = json.loads(e.read())
+    except Exception: d = {}
+except Exception: d = {}
+print("yes" if d.get("stopped") else "no")
+EOF
+}
+# a watcher: when the game says the agent is stopped, end the claude session (and its bridge) without touching the supervisor, which then sees the stop and exits
+( while sleep "${STOP_POLL_S:-10}"; do
+    if [ "$(stopped_now)" = yes ]; then
+      echo "[supervisor $(date +%H:%M:%S)] the operator stopped $ID: ending its session"
+      STOP_ROLES="claude bridge tee" LEVY_AGENT_PIDDIR="$PIDDIR" bash "$HERE/stop_agent.sh" "$ID"
+      sleep 3600
+    fi
+  done ) >> "$HOME_DIR/watcher.log" 2>&1 < /dev/null & WATCH=$!
+echo "watcher $WATCH $PIDKIND" >> "$PIDFILE"
+trap 'kill $(ps -o pid= --ppid "$WATCH" 2>/dev/null) "$WATCH" 2>/dev/null; rm -f "$PIDFILE"' EXIT
 # --tools picks which built-in tools exist; --allowedTools is what runs without a permission prompt (headless -p has nobody to ask, so a tool that is not allowed never runs)
 TOOLS=""; ALLOWED="mcp__levy"
 if [ "${WIKI:-0}" = 1 ]; then TOOLS="WebFetch,WebSearch"; ALLOWED="mcp__levy,WebFetch,WebSearch"; fi
@@ -44,7 +75,7 @@ export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"
 ARGS=(--strict-mcp-config --mcp-config "$HOME_DIR/mcp.json" --tools "$TOOLS" --allowedTools "$ALLOWED" --setting-sources "")
 [ -n "${MODEL:-}" ] && ARGS+=(--model "$MODEL")
 [ -n "${EFFORT:-}" ] && ARGS+=(--effort "$EFFORT")
-GUIDE="This game is about exploring and finding loot. A loose direction beats a fixed plan, and a detour for anything interesting is the point: a chest, a crystal, a cave, a strange place. Death is cheap (some coins and a walk back), so take the chance, then regroup and use what you found. A human player in the world is a fellow player and a companion, not only a commander: explore with them and share what you find. React out loud in your own voice (excitement at a find, annoyance, curiosity, a joke) with say and emote, and start a conversation when something happens, without spamming. Keep notes with the notes tool, in three parts: lessons with their context (what happened, where, with what gear; a danger is a cost to weigh again as your gear improves), people and world (the squad and humans by name, places, things to try), and a short loose wish list, never chains of next steps and no NEVER rules. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck. Underground play is the same by day and night."
+GUIDE="This game is about exploring and finding loot. A loose direction beats a fixed plan, and a detour for anything interesting is the point: a chest, a crystal, a cave, a strange place. Death is cheap (some coins and a walk back), so take the chance, then regroup and use what you found. A human player in the world is a fellow player and a companion, not only a commander: explore with them and share what you find. React out loud in your own voice (excitement at a find, annoyance, curiosity, a joke) with say and emote, and start a conversation when something happens, without spamming. Talk in chat like a player in a game: short, when you have something to say or ask; do not announce your plan, coordinates or each step unless someone asks (keep coordinates for when someone needs to find you). Keep notes with the notes tool, in three parts: lessons with their context (what happened, where, with what gear; a danger is a cost to weigh again as your gear improves), people and world (the squad and humans by name, places, things to try), and a short loose wish list, never chains of next steps and no NEVER rules. Give orders that run for minutes (scripts and queues) and check back every few minutes; steer tile by tile only when stuck. Underground play is the same by day and night."
 [ "${WIKI:-0}" = 1 ] && GUIDE="$GUIDE The wiki tools (WebFetch and WebSearch on terraria.wiki.gg and calamitymod.wiki.gg) are there to look things up."
 [ -n "${TEAM:-}" ] && GUIDE="$GUIDE Your squad: $TEAM. Talk to them with say and @id."
 # the live truth about time, read from the running server (/health): whether the world ever freezes for the agent (AgentMode.PauseOn), and that a human player sees everything in real time. status repeats it.
@@ -62,7 +93,7 @@ GUIDE="$GUIDE $(time_note) Say works even while you are dead; status shows the s
 GUIDE="$GUIDE You can pick the voice your chat lines are spoken in with set_voice, once; the human hears it on their own computer."
 GUIDE="$(echo "$GUIDE" | tr -s ' ')"
 PROMPT="${*:-You are $NAME, a soldier in a Terraria world (Calamity mod). Your only way to act is the levy tools: start with status, then decide. $GUIDE}"
-if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run lasts until the wall clock ends, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing until you are told time is up."; fi
+if [ $# -eq 0 ] && [ "${SUPERVISE:-0}" = 1 ]; then PROMPT="$PROMPT The run goes on until the operator stops it, whatever you do: ending your turn does not finish the game, it only wastes time. Keep playing."; fi
 cd "$HOME_DIR"
 SESSION_NO=0
 run_once() { # run_once PROMPT [SECONDS_LIMIT]; headless sessions write session-N.stream.jsonl and session-N.result.json
@@ -71,8 +102,11 @@ run_once() { # run_once PROMPT [SECONDS_LIMIT]; headless sessions write session-
   if [ "${HEADLESS:-0}" = 1 ]; then cmd+=(-p "$p" --output-format stream-json --verbose); else cmd+=("$p"); fi
   # headless: timeout takes the whole process group down at the limit; interactive needs --foreground to keep the terminal
   if [ "${HEADLESS:-0}" = 1 ]; then
-    if [ -n "$lim" ]; then timeout -k 20 "$lim" "${cmd[@]}" | tee "$sf"; else "${cmd[@]}" | tee "$sf"; fi
-    rc=${PIPESTATUS[0]}
+    # started in the background so its pid can be recorded (stop_agent.sh ends it and the tee with the rest of the tree)
+    if [ -n "$lim" ]; then timeout -k 20 "$lim" "${cmd[@]}" > >(tee "$sf") & else "${cmd[@]}" > >(tee "$sf") & fi
+    CPID=$!; note_pid claude "$CPID"
+    rc=0; wait "$CPID" || rc=$?
+    sleep 0.3
     write_result "$SESSION_NO" "$sf" "$rc" "$t0" || true
     return "$rc"
   fi
@@ -118,7 +152,8 @@ fi
 WALL_S=${WALL_S:-3600}; MAX_RELAUNCH=${MAX_RELAUNCH:-100}; RELAUNCH_WAIT=${RELAUNCH_WAIT:-5}; MIN_SESSION_S=${MIN_SESSION_S:-60}; CRASH_CAP=${CRASH_CAP:-8}
 SLOG="$HOME_DIR/supervisor.log"; T0=$(date +%s); N=0; SHORT=0; CRASH=0
 slog() { echo "[supervisor $(date +%H:%M:%S) +$(( $(date +%s) - T0 ))s] $*" | tee -a "$SLOG" >&2; }
-cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run keeps going until the wall clock ends (about $(( $1 / 60 )) minutes left), whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing. $GUIDE"; }
+# The agent is never told how much time is left (an agent that knows the clock is nearly out ends its turns sooner and sooner): only the supervisor ends the run.
+cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run goes on until the operator stops it, whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing. $GUIDE"; }
 CUR="$PROMPT"
 while :; do
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
@@ -127,6 +162,7 @@ while :; do
   S0=$(date +%s)
   set +e; run_once "$CUR" "$LEFT"; RC=$?; set -e
   DUR=$(( $(date +%s) - S0 ))
+  if [ "$(stopped_now)" = yes ]; then slog "the operator stopped $ID: not relaunching"; break; fi
   if [ -f "$HOME_DIR/session-$SESSION_NO.result.json" ]; then slog "session $SESSION_NO result: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); r=d.get("result") or {}; t=d.get("tokens") or {}; print("model", d.get("model_init") or list(d.get("models_seen") or {}), "cost", r.get("total_cost_usd") if r.get("total_cost_usd") is not None else "n/a (session cut)", "tokens in", t.get("input_tokens"), "out", t.get("output_tokens"), "cache_write", t.get("cache_creation_input_tokens"), "cache_read", t.get("cache_read_input_tokens"), "(" + str(d.get("tokens_source")) + ")", "turns", r.get("num_turns"), "wall_s", d.get("wall_s"))' "$HOME_DIR/session-$SESSION_NO.result.json" 2>/dev/null)"; fi
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
   if [ "$RC" = 124 ] || [ "$RC" = 137 ] || [ "$LEFT" -le 5 ]; then slog "session $SESSION_NO ended at the wall limit (rc=$RC)"; break; fi

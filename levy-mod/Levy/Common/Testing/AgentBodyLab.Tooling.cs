@@ -93,8 +93,8 @@ namespace Levy.Common.Testing
 				// the lab's stand-in cleanup: the platform column the climb left in the arena comes down and the body goes back to the ground for the scenes after this one
 				for (int cxx = X0 + 134; cxx <= X0 + 146; cxx++) for (int cyy = Y0 - 20; cyy < Y0; cyy++) if (Main.tile[cxx, cyy].HasTile && TileID.Sets.Platforms[Main.tile[cxx, cyy].TileType]) WorldGen.KillTile(cxx, cyy, false, false, true);
 				Put(recA, (X0 + 140) * 16, Y0 - 1); Step(10);
-				var none = Wait(a, ab.BuildUp(3, "Wood"), 10);
-				Check("build_up refuses an item that is not a platform (" + none.Reason + ")", !none.Ok);
+				var none = Wait(a, ab.BuildUp(3, "Torch"), 10);
+				Check("build_up refuses an item that is neither a platform nor a solid block (" + none.Reason + ")", !none.Ok);
 			}
 		}
 	}

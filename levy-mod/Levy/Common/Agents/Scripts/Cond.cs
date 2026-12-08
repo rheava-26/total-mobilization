@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Levy.Common.Agents.Body;
 using Levy.Common.Agents.Link;
@@ -21,8 +22,8 @@ namespace Levy.Common.Agents.Scripts
 	/// </summary>
 	public sealed class Cond
 	{
-		public const string Vocabulary = "terms: hp, hp_pct, mana, mana_pct, x, y (your feet tile), bag:<item name> (how many you carry), enemies (hostiles you see within 30 tiles), enemy_dist (tiles to the nearest, 999 when none), enemy_hp, time (day|night), tile(x,y) (that tile's name, air when empty; on your screen only). Compare with == != < <= > >= (or below, above, is); a % after a number reads hp and mana as percent; join with and / or, for example 'hp < 40%' or 'x == 3150 or enemy_dist < 6'.";
-		private sealed class Cmp { public string Term, Op, Raw; public string Str; public double Num; public bool IsNum; public int TileX, TileY; public List<int> Items; public bool Pct; }
+		public const string Vocabulary = "terms: hp, hp_pct, mana, mana_pct, x, y (your feet tile), bag:<item name> (how many you carry), enemies (hostiles you see within 30 tiles), enemy_dist (tiles to the nearest, 999 when none), enemy_hp, time (day|night), biome (== jungle, forest, caves...), dist:<person> (tiles to a named person, 999 when absent), enemy:<type> (how many of that enemy type you see), tile(x,y) (that tile's name, air when empty; on your screen only). Compare with == != < <= > >= (or below, above, is); a % after a number reads hp and mana as percent; join with and / or, for example 'hp < 40%' or 'x == 3150 or enemy_dist < 6'.";
+		private sealed class Cmp { public string Term, Op, Raw; public string Str; public double Num; public bool IsNum; public int TileX, TileY; public List<int> Items; public bool Pct; public string Name; }
 		private readonly List<List<Cmp>> _or = new();
 		public string Text { get; private set; }
 
@@ -63,6 +64,8 @@ namespace Levy.Common.Agents.Scripts
 			c.Pct = val.EndsWith("%"); if (c.Pct) val = val.Substring(0, val.Length - 1).Trim();
 			var tm = Regex.Match(term, @"^tile\s*\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)$");
 			if (tm.Success) { c.Term = "tile"; c.TileX = int.Parse(tm.Groups[1].Value); c.TileY = int.Parse(tm.Groups[2].Value); }
+			else if (term.StartsWith("dist:") || term.StartsWith("distance:")) { c.Term = "dist"; c.Name = term.Substring(term.IndexOf(':') + 1).Trim(); if (c.Name.Length == 0) throw new ArgumentException($"{where}: dist:<name> needs a person's name"); }
+			else if (term.StartsWith("enemy:")) { c.Term = "enemy_type"; c.Name = term.Substring(6).Trim(); if (c.Name.Length == 0) throw new ArgumentException($"{where}: enemy:<type> needs an enemy name (a part of it is enough)"); }
 			else if (term.StartsWith("bag:") || term.StartsWith("bag "))
 			{
 				var items = RecipeBook.Resolve(term.Substring(4).Trim(), out string why);
@@ -75,11 +78,11 @@ namespace Levy.Common.Agents.Scripts
 				{
 					case "hp": case "life": c.Term = c.Pct ? "hp_pct" : "hp"; break;
 					case "mana": c.Term = c.Pct ? "mana_pct" : "mana"; break;
-					case "hp_pct": case "mana_pct": case "x": case "y": case "enemies": case "enemy_dist": case "enemy_hp": case "time": c.Term = term; break;
+					case "hp_pct": case "mana_pct": case "x": case "y": case "enemies": case "enemy_dist": case "enemy_hp": case "time": case "biome": c.Term = term; break;
 					default: throw new ArgumentException($"{where}: '{term}' is not something to compare. {Vocabulary}");
 				}
 			}
-			bool textTerm = c.Term == "time" || c.Term == "tile";
+			bool textTerm = c.Term == "time" || c.Term == "tile" || c.Term == "biome";
 			if (double.TryParse(val, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double num) && !textTerm) { c.IsNum = true; c.Num = num; }
 			else
 			{
@@ -104,6 +107,20 @@ namespace Levy.Common.Agents.Scripts
 				case "x": return a.Body == null ? 0.0 : a.Body.FeetTile.X;
 				case "y": return a.Body == null ? 0.0 : a.Body.FeetTile.Y;
 				case "time": return Main.dayTime ? "day" : "night";
+				case "biome": { var f = a.Body?.FeetTile; return f == null ? "unknown" : string.Join(", ", Bounds.BiomesAt(f.Value.X, f.Value.Y)); }
+				case "dist":
+				{
+					var pos = a.Position; if (pos == null) return 999.0;
+					var pp = AgentPeople.Find(c.Name); Vector2? at = pp?.Pos;
+					if (at == null) { var ag = AgentRegistry.ById(c.Name) ?? AgentRegistry.Snapshot().FirstOrDefault(x => x != a && x.Name != null && x.Name.IndexOf(c.Name, StringComparison.OrdinalIgnoreCase) >= 0); at = ag?.Position; }
+					return at == null ? 999.0 : (double)(Vector2.Distance(pos.Value, at.Value) / 16f);
+				}
+				case "enemy_type":
+				{
+					int count = 0;
+					if (a.View != null) foreach (var b in a.View.Beings) if ((b.Kind == "enemy" || b.Kind == "boss") && b.Visible && b.Name != null && b.Name.IndexOf(c.Name, StringComparison.OrdinalIgnoreCase) >= 0) count++;
+					return (double)count;
+				}
 				case "bag":
 				{
 					long n = 0; var bag = a.Body?.Bag; if (bag == null) return 0.0;
@@ -136,11 +153,11 @@ namespace Levy.Common.Agents.Scripts
 			if (v is string sv)
 			{
 				now = $"{c.Term}{(c.Term == "tile" ? $"({c.TileX},{c.TileY})" : "")} is {sv}";
-				bool eq = string.Equals(sv, c.Str, StringComparison.OrdinalIgnoreCase) || (c.Term == "tile" && sv.IndexOf(c.Str, StringComparison.OrdinalIgnoreCase) >= 0 && c.Str.Length >= 3);
+				bool eq = string.Equals(sv, c.Str, StringComparison.OrdinalIgnoreCase) || (c.Term == "biome" && sv.IndexOf(c.Str, StringComparison.OrdinalIgnoreCase) >= 0) || (c.Term == "tile" && sv.IndexOf(c.Str, StringComparison.OrdinalIgnoreCase) >= 0 && c.Str.Length >= 3);
 				return c.Op == "==" ? eq : !eq;
 			}
 			double d = (double)v;
-			now = c.Term == "bag" ? $"you carry {d:0} of {(c.Items.Count > 0 ? Lang.GetItemNameValue(c.Items[0]) : "it")}" : $"{c.Term} is {(d == Math.Floor(d) ? d.ToString("0") : d.ToString("0.#"))}";
+			now = c.Term == "dist" ? $"{c.Name} is {d:0} tiles away" : c.Term == "enemy_type" ? $"{d:0} {c.Name} in view" : c.Term == "bag" ? $"you carry {d:0} of {(c.Items.Count > 0 ? Lang.GetItemNameValue(c.Items[0]) : "it")}" : $"{c.Term} is {(d == Math.Floor(d) ? d.ToString("0") : d.ToString("0.#"))}";
 			switch (c.Op)
 			{
 				case "==": return Math.Abs(d - c.Num) < 0.5;

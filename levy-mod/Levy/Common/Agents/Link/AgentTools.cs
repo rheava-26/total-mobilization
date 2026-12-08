@@ -74,6 +74,21 @@ namespace Levy.Common.Agents.Link
 				if (j["report_min"] != null) { a.ReportEveryTicks = (uint)Math.Max(0, (double)j["report_min"] * 3600); a.LastReportTick = Main.GameUpdateCount; }
 				return StatusBuilder.WakeRules(a);
 			} });
+			var timerSchema = Schema(("name", "string", "a name for this timer, so it can be listed and cancelled (default t1, t2...)", false), ("at", "string", "wake at an in-game clock time: dawn (04:30), dusk (19:30), noon, midnight, or HH:MM (24 h)", false), ("in_s", "number", "wake after this many real seconds", false), ("in_game_min", "number", "wake after this many in-game minutes (one is 1 s at normal speed)", false), ("in_game_hours", "number", "wake after this many in-game hours", false),
+				("when", "string", "wake when a condition holds, in the queue's condition language: hp < 40%, dist:Montiago > 40 (tiles to a person), bag:Wood >= 50, enemy:Zombie > 0, enemies == 0, time == day, biome == jungle, x/y, mana", false), ("repeat", "boolean", "true: keep waking (every day at that time, every interval, or each time the condition becomes true anew)", false), ("note", "string", "text delivered with the wake-up, to remind you why", false), ("list", "boolean", "list your timers", false), ("cancel", "string", "the name of a timer to remove, or all", false));
+			Add(new Spec { Name = "timer", Desc = "Wake me later: set a named timer that delivers a 'timer' event, which always wakes wait_for_event. Give ONE of at (dawn|dusk|noon|midnight|HH:MM in-game), in_s (real seconds), in_game_min / in_game_hours, or when (a condition: 'hp < 40%', 'dist:Calypso > 30', 'bag:Iron Ore >= 20', 'enemy:Slime > 0', 'enemies == 0', 'time == night', 'biome == snow'). repeat:true repeats; note is returned with the wake-up. With no arguments (or list:true) it lists your timers; cancel:<name> or cancel:all removes them.", Schema = timerSchema, Run = (a, j) => AgentTimers.Call(a, j) });
+			Add(new Spec { Name = "wake_at", Desc = "The same as timer (an alias): wake me at an in-game time (dawn, dusk, noon, midnight, HH:MM), after real seconds or in-game minutes, or when a condition holds.", Schema = timerSchema, Run = (a, j) => AgentTimers.Call(a, j) });
+			Add(new Spec { Name = "set_bounds", Desc = Bounds.Vocabulary + " Your default leash: every script (explore, mine_until, gather, go_to, follow, join, queue...) and every go_to, go_near, dig_to and dig_hold obeys it unless the script or call gives its own bounds (which are laid over the default field by field; bounds:null or 'none' on a script drops the default for that script). Scripts stop at the bounds and say which one; go_to refuses a route much longer than the straight line (default 3 x + 40 tiles) or one that leaves the bounds. With no arguments it shows your bounds. clear:true removes them.",
+				Schema = Schema(("box", "object", "{x_min, x_max, y_min, y_max} in tiles, any subset", false), ("max_distance", "number", "tiles from the point given by from", false), ("from", "any", "\"start\" (default), \"home\", [x, y], or a person's name", false), ("avoid_biomes", "string[]", "never go into these biomes: corruption, crimson, hallow, jungle, snow, desert, mushroom, dungeon, ocean, underworld, sky", false), ("allow_biomes", "string[]", "only these biomes (forest, caves, jungle...)", false),
+					("max_depth", "integer", "tiles below the row where the script started", false), ("max_drop", "integer", "tallest fall in tiles a route or dig may take", false), ("max_path_ratio", "number", "a walk's route may be at most this x the straight distance + path_slack (default 3; 0 = no cap)", false), ("path_slack", "integer", "extra tiles of route allowed (default 40)", false), ("clear", "boolean", "remove the default bounds first", false)),
+				Run = (a, j) =>
+				{
+					if (j.Properties().All(p => p.Value.Type == JTokenType.Null)) return new JObject { ["bounds"] = a.Bounds == null ? new JObject() : a.Bounds.Describe(), ["note"] = a.Bounds == null || a.Bounds.Empty ? "no default bounds; the path cap (3 x straight + 40 tiles) still applies to walks" : "every script and long walk obeys these unless it carries its own bounds" };
+					bool clear = (bool?)j["clear"] ?? false; var nb = Bounds.Parse(j, "set_bounds");
+					var merged = Bounds.Merge(a.Bounds, nb, clear);
+					a.Bounds = merged.Empty && merged.PathRatio == null && merged.PathSlack == null ? null : merged;
+					return new JObject { ["bounds"] = (a.Bounds ?? new Bounds()).Describe(), ["note"] = a.Bounds == null ? "bounds cleared" : "every script and long walk now obeys these unless it carries its own bounds" };
+				} });
 			Add(new Spec { Name = "resume", Desc = "Let the world run again after a freeze-frame event (any action also does).", Schema = Schema(), Run = (a, j) => { AgentWorldDriver.AgentAnswered(a); return new JObject { ["world_paused"] = AgentWorldDriver.Paused }; } });
 			Add(new Spec { Name = "housing_query", Answers = false, Desc = "The housing query: is the room at (x,y) a valid house for a townsperson, and if not, what is missing. With no x and y it asks about the tile you stand in. Only for a spot on your screen.", Schema = Schema(("x", "integer", "the tile to ask about (default: the tile you stand in)", false), ("y", "integer", "the tile to ask about (default: the tile you stand in)", false)), Run = Housing });
 			Add(new Spec { Name = "notes", Answers = false, Desc = "Your own notes, kept across deaths and context resets. With 'set' replaces them, with 'append' adds a line; always returns them.", Schema = Schema(("set", "string", "", false), ("append", "string", "", false)), Run = Notes });
@@ -102,7 +117,8 @@ namespace Levy.Common.Agents.Link
 						steps = Routines.Fill(rname, (JArray)rt["steps"], j["args"] as JObject);
 					}
 					else steps = j["steps"] as JArray ?? throw new ArgumentException("queue needs steps (a list of {action, ...arguments}) or routine (the name of one you saved)");
-					var r = ScriptEngine.Start(a, "queue", new JObject { ["steps"] = steps, ["routine"] = rname }, j["stop"] as JObject);
+					var qa = new JObject { ["steps"] = steps, ["routine"] = rname }; if (j.Property("bounds") != null) qa["bounds"] = j["bounds"];
+					var r = ScriptEngine.Start(a, "queue", qa, j["stop"] as JObject);
 					return r.Describe();
 				} });
 			Add(new Spec { Name = "routine_save", Desc = "Save a list of queue steps under a name, to run again with queue {routine, args}. Routines are your own and are kept for later runs. Write $name where a value changes between runs, for example tile:['$x','$y'] or '$y-1' for one tile up. A whole number can be added or taken off a parameter ($x+1, $y-2) or another parameter ($a+$b), also inside a longer text such as if: 'tile($x+1,$y) != air'. The steps and their if and until are as in queue.", Schema = Schema(("name", "string", "letters, digits, _ or -, such as rope_column", true), ("steps", "object[]", "the steps, as for queue", true), ("note", "string", "what it does", false)), Run = (a, j) =>
@@ -415,6 +431,8 @@ namespace Levy.Common.Agents.Link
 		{
 			var ps = m.GetParameters();
 			var schema = Schema(ps.Select(p => (Snake(p.Name), p.Name == "itemType" ? "item" : ParamType(p.ParameterType), ParamDoc(p), !p.HasDefaultValue && Nullable.GetUnderlyingType(p.ParameterType) == null)).ToArray());
+			bool leash = BoundsTools.Contains(m.Name);
+			if (leash) ((JObject)schema["properties"])["bounds"] = new JObject { ["type"] = "object", ["description"] = "optional leash for this action (box, max_distance + from, avoid_biomes, allow_biomes, max_depth, max_drop, max_path_ratio, path_slack): it overrides your set_bounds default for this call; an action that would leave it stops and says why" };
 			return new Spec
 			{
 				Name = "body_" + Snake(m.Name),
@@ -426,6 +444,7 @@ namespace Levy.Common.Agents.Link
 					var target = m.DeclaringType.IsInstanceOfType(body) ? body : throw new ArgumentException("this body has no " + m.Name);
 					var vals = ps.Select(p => ConvertArg(p, j[Snake(p.Name)] ?? j[p.Name] ?? (p.Name == "itemType" ? j["item"] : null), a)).ToArray();
 					var ov = OverrideQueue(a, "body_" + Snake(m.Name)); // a hand-started action takes the body from a running queue
+					if (leash && j["bounds"] != null) { var bt = j["bounds"]; bool bc = bt.Type == JTokenType.Null || bt.Type == JTokenType.String && ((string)bt).Trim() is "none" or "off"; a.CallBounds = Bounds.Merge(a.Bounds, bc ? null : Bounds.Parse(bt, "bounds"), bc).Bind(a); a.CallBoundsTick = Main.GameUpdateCount; }
 					var r = (AgentActionResult)m.Invoke(target, vals);
 					var res = new JObject { ["ok"] = r?.Ok ?? false, ["reason"] = r?.Reason ?? "null" };
 					if (ov != null) res["overrode_queue"] = ov;
@@ -433,6 +452,8 @@ namespace Levy.Common.Agents.Link
 				},
 			};
 		}
+		/// <summary>Body actions that take an optional "bounds" (the long movements).</summary>
+		private static readonly HashSet<string> BoundsTools = new() { "GoTo", "GoNear", "DigTo", "DigHold", "BridgeTo", "BuildUp", "RopeUp" };
 		private static string ParamType(Type t)
 		{
 			t = Nullable.GetUnderlyingType(t) ?? t;

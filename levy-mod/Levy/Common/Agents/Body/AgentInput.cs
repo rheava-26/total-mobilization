@@ -81,6 +81,7 @@ namespace Levy.Common.Agents.Body
 				case 6: { int h = 0; while (h < 14 && TileNav.IsSolid(ax, f.Y - h)) h++; return $"a wall {h} tiles high is on the {side}; mine through it (body_mine, body_dig_to) or climb it (body_hold with jump for a low one, else body_build_up)"; }
 			}
 			if (TileNav.IsSolid(ax, f.Y) || TileNav.IsSolid(ax, f.Y - 1)) return "a wall is right beside you on the " + side + "; mine it, or go the other way";
+			string hz = AgentWorld.Hazards(f.X + dir * 2, f.Y - 1, 4); if (hz != null) return $"{hz} is on the {side} side; the body will not walk onto it and a dig does not break it. Dig around it, or break it from range";
 			return "nothing blocks the " + side + " side, but the body did not move; try body_walk or body_jump with a direction";
 		}
 		public override int MaxTicks => 1800 + 60;

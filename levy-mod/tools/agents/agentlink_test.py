@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -224,6 +224,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("wormhole checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_sys(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("sys e2e checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -726,6 +731,7 @@ def e2e_agentfix(tk, adm):
 
     # no wood, no pickaxe: says what is missing
     setitem(adm, COPPERPICK, 0)
+    for blk in (2, 3): setitem(adm, blk, 0)   # solid blocks (Dirt, Stone) now carry a climb too; this check is about having nothing at all
     tp(adm, sx, fy)
     r = tool(tk, "run_script", name="climb_out")
     ev, smp = poll_script(tk, 120)
@@ -2093,7 +2099,7 @@ def companion(toks, setup):
     # ---- 1. the prompt: what the game is for, notes in three parts, the wiki tools (the first prompt and the continuation prompt)
     with section("1. the prompt"):
         out1 = prompt_run({"WIKI": "1"})
-        want = ["exploring and finding loot", "loose direction beats a fixed plan", "detour for anything interesting", "Death is cheap", "companion, not only a commander", "React out loud in your own voice", "start a conversation when something happens, without spamming",
+        want = ["exploring and finding loot", "loose direction beats a fixed plan", "detour for anything interesting", "Death is cheap", "companion, not only a commander", "React out loud in your own voice", "start a conversation when something happens, without spamming", "Talk in chat like a player in a game", "do not announce your plan, coordinates or each step unless someone asks", "keep coordinates for when someone needs to find you",
                 "lessons with their context", "people and world", "short loose wish list", "never chains of next steps", "wiki tools", "are there to look things up"]
         miss = [w for w in want if w not in out1]
         check("companion 1: the first prompt says the game is about exploring and loot, loose direction, detours, cheap death, the human as a companion, reacting out loud, the three kinds of notes and the wiki tools", not miss, "missing " + str(miss) + " | " + out1[-300:].replace("\n", " "))
@@ -2102,6 +2108,7 @@ def companion(toks, setup):
         cont = out2.split("You are continuing as")[-1] if "You are continuing as" in out2 else ""
         miss2 = [w for w in want if w not in cont]
         check("companion 1: the continuation prompt carries the same text", bool(cont) and not miss2, "missing " + str(miss2) + " | " + (cont or out2)[-300:].replace("\n", " "))
+        check("companion 1: neither prompt tells the agent how much time is left", all(w not in (out1 + out2) for w in ("minutes left", "wall clock", "time is up")), (out2 or "")[-200:].replace("\n", " "))
         out3 = prompt_run({}, ())
         check("companion 1: without WIKI=1 the prompt does not mention wiki tools", "wiki" not in out3, out3[-200:].replace("\n", " "))
         gl = [l for l in out1.split("\n") if "This game is about" in l]
@@ -2363,6 +2370,374 @@ def e2e_companion(tk, adm):
     settle(tk)
 
 
+# ====================================================================================================================== agentsys: timers, bounds, tool bugs, tooling
+def sys_wait_timer(tok, name=None, secs=6.0):
+    """The first 'timer' event (named <name> when given) within secs; waits with every kind but timer excluded, which a timer must still wake."""
+    t0 = time.time(); got = []
+    while time.time() - t0 < secs:
+        for e in events(tok, 1.0, ["hit"]):
+            got.append(e)
+            if e["kind"] == "timer" and (name is None or (e.get("data") or {}).get("name") == name): return e, got
+    return None, got
+
+
+def sys_stub(toks, setup):
+    """Timers, bounds, stopping, chat splitting and UTF-8 on the stub agents (no real body needed)."""
+    import subprocess
+    a1, a2, a3, a4, a5, a6, a7, a8, a9 = (toks[f"a{i}"] for i in range(1, 10))
+    for t in toks.values(): events(t, 0.1)
+    admin("lab_heal"); admin("lab_set_time", day=True)
+    names = [t["name"] for t in call("/tools", None, a1)[1].get("result", [])]
+    check("sys: timer, wake_at and set_bounds are tools", all(n in names for n in ("timer", "wake_at", "set_bounds")), str([n for n in ("timer", "wake_at", "set_bounds") if n not in names]))
+
+    # ---------------------------------------------------------------- 1. timers
+    with section("sys-1 timers"):
+        tool(a2, "wake_rules", kinds=["hit"])   # narrowed: a timer must wake anyway
+        r = tool(a2, "timer", name="soon", in_s=2, note="check the furnace")
+        check("timer: in_s sets a named timer and says when it fires", r.get("ok") and (r["result"] or {}).get("timer") == "soon", str(r)[:300])
+        e, got = sys_wait_timer(a2, "soon", 6)
+        check("timer: after 2 real seconds a 'timer' event wakes the agent even with wake_rules narrowed to hit", e is not None and "check the furnace" in e["text"], str([x["kind"] for x in got]))
+        tool(a2, "wake_rules", kinds=[])
+        r = tool(a3, "timer", name="gm", in_game_min=1)
+        e, got = sys_wait_timer(a3, "gm", 20)
+        check("timer: in_game_min=1 fires after 60 world ticks", e is not None, str([x["kind"] for x in got]) + " " + str(r)[:200])
+        # dawn: the clock reads 04:30 when the sun comes up; set the night's last seconds and wait for the crossing
+        admin("lab_set_time", day=False, time=32300)
+        r = tool(a4, "timer", name="dawn", at="dawn")
+        check("timer: at='dawn' is accepted and names the in-game clock", r.get("ok") and "04:30" in json.dumps(r.get("result")), str(r)[:300])
+        e, got = sys_wait_timer(a4, "dawn", 12)
+        check("timer: a dawn timer fires when the sun comes up", e is not None and "04:30" in e["text"], str([x["kind"] for x in got]))
+        admin("lab_set_time", day=True)
+        bad = tool(a4, "timer", name="x", at="teatime")
+        check("timer: an unreadable time is refused in plain words naming dawn/dusk/noon/midnight/HH:MM", not bad.get("ok") and "HH:MM" in json.dumps(bad), str(bad)[:300])
+        check("timer: 7:30pm reads as the dusk clock", tool(a4, "timer", name="pm", at="7:30pm").get("ok"))
+        # conditions (the queue's condition language, plus dist:, enemy:, biome)
+        r = tool(a5, "timer", name="potions", when="bag:Lesser Healing Potion >= 3")
+        check("timer: a bag-count condition is accepted", r.get("ok"), str(r)[:300])
+        admin("lab_give", agent="a5", item=28, count=3)
+        e, got = sys_wait_timer(a5, "potions", 8)
+        check("timer: bag:<item> >= 3 fires when the bag reaches 3", e is not None and "Potion" in e["text"], str([x["kind"] for x in got]))
+        tool(a6, "timer", name="hurt", when="hp < 50%")
+        admin("lab_hurt", agent="a6", damage=70)
+        e, got = sys_wait_timer(a6, "hurt", 8)
+        check("timer: hp < 50% fires when the agent is hurt", e is not None, str([x["kind"] for x in got]))
+        admin("lab_heal")
+        for t in toks.values(): events(t, 0.1)
+        tool(a7, "timer", name="near", when="dist:a8 < 4")
+        q, ev = sys_wait_timer(a7, "near", 2.5)
+        tool(a7, "timer", name="far", when="dist:a8 > 4")
+        check("timer: dist:<person> < 4 does not fire while they are far", q is None, str([x["kind"] for x in ev]))
+        e, got = sys_wait_timer(a7, "far", 4)
+        check("timer: dist:<person> > 4 fires while they are far", e is not None, str([x["kind"] for x in got]))
+        tool(a7, "timer", name="self", when="dist:a7 < 4")
+        e, got = sys_wait_timer(a7, "self", 4)
+        check("timer: dist:<person> < 4 fires when the named person is within 4 tiles (an agent's own id is 0 tiles away)", e is not None, str([x["kind"] for x in got]))
+        for cnd in ("enemy:Slime > 0", "enemies == 0", "time == night", "biome == jungle", "x > 100"):
+            r = tool(a9, "timer", name="c" + str(abs(hash(cnd)) % 99), when=cnd)
+            check(f"timer: when '{cnd}' is accepted", r.get("ok"), str(r)[:240])
+        bad = tool(a9, "timer", name="bad", when="banana > 3")
+        check("timer: an unknown condition term is refused and lists the terms", not bad.get("ok") and "terms:" in json.dumps(bad), str(bad)[:300])
+        # repeat, list, cancel
+        tool(a1, "timer", name="rep", in_s=1, repeat=True)
+        n_rep = 0; t0 = time.time()
+        while time.time() - t0 < 4.5:
+            for e in events(a1, 1.0, ["hit"]):
+                if e["kind"] == "timer": n_rep += 1
+        lst = tool(a1, "timer", list=True)["result"]
+        check("timer: a repeating timer fires again and again and is listed", n_rep >= 2 and any(t["name"] == "rep" and t["repeat"] for t in lst["timers"]), f"fired {n_rep} {lst}"[:300])
+        c = tool(a1, "timer", cancel="rep")
+        for e in events(a1, 0.1): pass
+        q, ev = sys_wait_timer(a1, "rep", 2.5)
+        check("timer: cancel removes a timer and it stops firing", c.get("ok") and q is None and not tool(a1, "timer", list=True)["result"]["timers"], str(c)[:200] + str([x["kind"] for x in ev]))
+        nocan = tool(a1, "timer", cancel="nothing-here")
+        check("timer: cancelling a name you do not have says so", not nocan.get("ok") and "no timer" in json.dumps(nocan), str(nocan)[:200])
+        tool(a9, "timer", cancel="all")
+
+    # ---------------------------------------------------------------- 2. bounds on scripts (stub bodies move when told to)
+    with section("sys-2 bounds"):
+        sb = tool(a1, "set_bounds")
+        check("set_bounds with no arguments shows the bounds", sb.get("ok") and "bounds" in sb["result"], str(sb)[:200])
+        bad = tool(a1, "set_bounds", avoid_biomes=["narnia"])
+        check("set_bounds: an unknown biome is refused and lists the known ones", not bad.get("ok") and "jungle" in json.dumps(bad), str(bad)[:300])
+        bad = tool(a1, "run_script", name="explore", args={"direction": "E", "bounds": {"colour": 3}})
+        check("run_script: an unknown bounds field is refused and lists the fields", not bad.get("ok") and "box" in json.dumps(bad), str(bad)[:300])
+        p = tool(a1, "status")["result"]["body"]
+        for t in toks.values(): events(t, 0.1)
+        rs = tool(a1, "run_script", name="explore", args={"direction": "E", "stop_at_night": False, "bounds": {"max_distance": 14}}, stop={"time_s": 60})
+        d = None; t0 = time.time()
+        while time.time() - t0 < 80 and d is None:
+            for e in events(a1, 10, ["script_done", "script_stuck", "script_cancelled"]):
+                if e["kind"].startswith("script_"): d = e
+        p2 = tool(a1, "status")["result"]["body"]
+        check("bounds: explore with max_distance 14 stops at the leash and says which bound", d is not None and "bounds" in d["text"] and abs(p2["x"] - p["x"]) <= 22, f"{d and d['text'][:260]} | x {p['x']} -> {p2['x']}")
+        ss = tool(a1, "script_status")
+        ssj = json.dumps(ss.get("result"))
+        check("explore: the finished script reports real progress (tiles walked, seconds suspended for fights, the number of fights, active seconds)", all(k in ssj for k in ("walked_tiles", "suspended_s", "fights", "active_s")) and "tiles walked" in ssj, ssj[:400])
+        # the agent default is inherited, a script's own bounds override it, 'none' drops it for that script
+        tool(a1, "cancel_script"); tool(a1, "set_bounds", clear=True, max_distance=10)
+        p = tool(a1, "status")["result"]["body"]
+        tool(a1, "run_script", name="explore", args={"direction": "E", "stop_at_night": False}, stop={"time_s": 60})
+        d = None; t0 = time.time()
+        while time.time() - t0 < 80 and d is None:
+            for e in events(a1, 10, ["script_done", "script_stuck"]):
+                if e["kind"].startswith("script_"): d = e
+        p2 = tool(a1, "status")["result"]["body"]
+        check("bounds: set_bounds is the default every script inherits (explore stops at 10 tiles)", d is not None and "bounds" in d["text"] and abs(p2["x"] - p["x"]) <= 18, f"{d and d['text'][:200]} | x {p['x']} -> {p2['x']}")
+        far = [p["x"] + 80, p["y"]]
+        r = tool(a1, "run_script", name="go_to", args={"place": far})
+        d = None; t0 = time.time()
+        while time.time() - t0 < 20 and d is None:
+            for e in events(a1, 5, ["script_done", "script_stuck"]):
+                if e["kind"].startswith("script_"): d = e
+        check("bounds: go_to a goal outside the default bounds is refused with the reason", d is not None and "outside your bounds" in d["text"], f"{d and d['text'][:260]}")
+        r = tool(a1, "run_script", name="go_to", args={"place": [p["x"] + 6, p["y"]], "bounds": "none"})
+        check("bounds: bounds:'none' on a script drops the default for that script", r.get("ok"), str(r)[:200])
+        tool(a1, "cancel_script"); tool(a1, "set_bounds", clear=True)
+        sb = tool(a1, "set_bounds")["result"]
+        check("set_bounds clear:true removes the default", not any(k in sb["bounds"] for k in ("max_distance", "box")), str(sb)[:200])
+
+    # ---------------------------------------------------------------- 3. stopping an agent
+    with section("sys-3 stop"):
+        st0 = call("/ping", None, a9)[1]
+        check("stop: /ping tells an agent token whether it was stopped", st0.get("ok") and st0.get("stopped") is False, str(st0))
+        sr = admin("stop_agent", id="a9")
+        c, r = call("/tool/status", {}, a9)
+        pg = call("/ping", None, a9)[1]
+        check("stop: /admin/stop_agent refuses every further tool call of that agent (HTTP 403, stopped:true)", sr.get("stopped") is True and c == 403 and r.get("stopped") is True, f"{c} {r}"[:300])
+        check("stop: /ping still answers a stopped agent (so a supervisor can see it)", pg.get("stopped") is True, str(pg))
+        c8, r8 = call("/tool/status", {}, a8)
+        check("stop: other agents are untouched", c8 == 200 and r8.get("ok"), str(c8))
+        admin("stop_agent", id="a9", undo=True)
+        c, r = call("/tool/status", {}, a9)
+        check("stop: undo lets the agent play again", c == 200 and r.get("ok"), str(c))
+
+    # ---------------------------------------------------------------- 4. /admin/say splits long lines
+    with section("sys-4 say split"):
+        words = " ".join(f"word{i:03d}" for i in range(160))   # 1280 characters
+        drain(a2); tool(a2, "read_chat")
+        sr = admin("say", text=words)
+        time.sleep(0.8)
+        lines = [l for l in tool(a2, "read_chat")["result"]["lines"] if "High Command" in l]
+        import re as _re2
+        body_of = lambda l: _re2.sub(r"^.*?High Command[\]>]*:?\s*", "", l)
+        joined = " ".join(body_of(l) for l in lines).split()
+        check("say: a 1280-character admin line becomes several chat lines (each cut at a word boundary)", sr.get("lines", 1) >= 4 and len(lines) >= 4 and joined == words.split(), f"lines {sr.get('lines')} chat lines {len(lines)} words {len(joined)}/160 longest {max([len(l) for l in lines] or [0])}")
+        check("say: no chat line is longer than the limit", all(len(body_of(l)) <= 280 for l in lines), str([len(l) for l in lines]))
+
+    # ---------------------------------------------------------------- 5. UTF-8 through the HTTP link and the MCP bridge
+    with section("sys-5 utf8"):
+        txt = "dash — quote “q” accent café emoji \U0001F600 sparkle ✨"
+        req = urllib.request.Request(A.url + "/tool/say", data=json.dumps({"text": txt}, ensure_ascii=False).encode("utf-8"), method="POST")
+        req.add_header("Content-Type", "application/json"); req.add_header("Authorization", "Bearer " + a2)
+        said = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+        check("utf8: raw UTF-8 bytes in a request body reach the game intact (em dash, curly quotes, accent, emoji)", (said.get("result") or {}).get("said") == txt, repr((said.get("result") or {}).get("said")))
+        # the bridge as it runs on Windows: stdin and stdout default to the locale's code page (cp1252), simulated by wrapping them before the script starts
+        shim = "import sys, io, runpy\nsys.stdin = io.TextIOWrapper(sys.stdin.buffer, encoding='cp1252', newline=None)\nsys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='cp1252', newline='\\n', write_through=True)\nrunpy.run_path(sys.argv[1], run_name='__main__')\n"
+        env = dict(os.environ, LEVY_AGENT_URL=A.url, LEVY_AGENT_TOKEN=a3)
+        mcp_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "levy_agent_mcp.py")
+        pr = subprocess.Popen([sys.executable, "-I", "-c", shim, mcp_path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+        def rpc8(i, method, params=None):
+            pr.stdin.write((json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params or {}}, ensure_ascii=False) + "\n").encode("utf-8")); pr.stdin.flush()
+            return json.loads(pr.stdout.readline().decode("utf-8"))
+        rpc8(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "lab", "version": "0"}})
+        tool(a3, "read_chat")
+        out = rpc8(2, "tools/call", {"name": "say", "arguments": {"text": txt}})
+        rc = tool(a3, "read_chat")["result"]["lines"]
+        pr.stdin.close(); pr.wait(timeout=10)
+        check("utf8: the MCP bridge on a cp1252 console passes an em dash and an emoji to the game unchanged", any(txt in l for l in rc), f"{out} | {rc}"[:400])
+
+    # ---------------------------------------------------------------- 6. stop_agent.sh ends the whole tree; /admin/stop_agent ends a supervised run
+    with section("sys-6 stop"):
+        here = os.path.dirname(os.path.abspath(__file__))
+        toksf = None
+        for root, _, files in os.walk(os.path.join(A.out, "out")):
+            if "tokens.json" in files: toksf = os.path.join(root, "tokens.json")
+        stub = os.path.join(A.out, "stubsleep"); os.makedirs(stub, exist_ok=True)
+        open(os.path.join(stub, "claude"), "w").write("#!/bin/sh\nexec sleep 299.77\n"); os.chmod(os.path.join(stub, "claude"), 0o755)
+        piddir = os.path.join(A.out, "pids"); os.makedirs(piddir, exist_ok=True)
+        env6 = dict(os.environ, PATH=stub + os.pathsep + os.environ["PATH"], TMPDIR=A.out, LEVY_AGENT_PIDDIR=piddir, HEADLESS="1", SUPERVISE="1", WALL_S="150", STOP_POLL_S="2")
+        def marker():
+            n = 0
+            for d in os.listdir("/proc"):
+                if d.isdigit():
+                    try:
+                        if b"299.77" in open(f"/proc/{d}/cmdline", "rb").read(): n += 1
+                    except Exception: pass
+            return n
+        def start6():
+            pr = subprocess.Popen(["bash", os.path.join(here, "run_agent.sh"), toksf, "a9"], env=env6, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            pf = os.path.join(piddir, "a9.pids"); t0 = time.time()
+            while time.time() - t0 < 25 and not (os.path.exists(pf) and "claude" in open(pf).read() and marker() > 0): time.sleep(0.3)
+            return pr, pf
+        pr, pf = start6()
+        roles = [l.split()[0] for l in (open(pf).read().splitlines() if os.path.exists(pf) else [])]
+        check("stop: run_agent.sh writes a pid file with the supervisor, the claude session and a watcher", all(r in roles for r in ("supervisor", "claude", "watcher")) and marker() > 0, f"{roles} marker {marker()}")
+        rc = subprocess.run(["bash", os.path.join(here, "stop_agent.sh"), "a9"], env=env6, capture_output=True, text=True, timeout=30)
+        t0 = time.time()
+        while time.time() - t0 < 10 and (marker() > 0 or pr.poll() is None): time.sleep(0.3)
+        check("stop: stop_agent.sh ends the supervisor, the claude session and everything under it, and removes the pid file", marker() == 0 and pr.poll() is not None and not os.path.exists(pf), f"rc {rc.returncode} marker {marker()} supervisor {pr.poll()} pidfile {os.path.exists(pf)} | {rc.stdout[-300:]}")
+        pr, pf = start6()
+        admin("stop_agent", id="a9")
+        t0 = time.time()
+        while time.time() - t0 < 30 and (marker() > 0 or pr.poll() is None): time.sleep(0.5)
+        check("stop: /admin/stop_agent ends a supervised run (the session is killed, the supervisor exits and does not relaunch)", marker() == 0 and pr.poll() is not None, f"marker {marker()} supervisor {pr.poll()}")
+        if pr.poll() is None: pr.kill()
+        admin("stop_agent", id="a9", undo=True)
+        pf2 = os.path.join(piddir, "bridge.pids")
+        env7 = dict(os.environ, LEVY_AGENT_URL=A.url, LEVY_AGENT_TOKEN=a9, LEVY_AGENT_PIDFILE=pf2)
+        pb = subprocess.Popen([sys.executable, "-I", os.path.join(here, "levy_agent_mcp.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env7)
+        time.sleep(1.0); pb.stdin.close(); pb.wait(timeout=10)
+        check("stop: the MCP bridge records its own pid in the pid file", os.path.exists(pf2) and open(pf2).read().startswith("bridge "), open(pf2).read() if os.path.exists(pf2) else "no file")
+        admin("stop_agent", id="a9")
+        pb = subprocess.Popen([sys.executable, "-I", os.path.join(here, "levy_agent_mcp.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env7)
+        pb.stdin.write((json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "status", "arguments": {}}}) + "\n").encode()); pb.stdin.flush()
+        out = json.loads(pb.stdout.readline().decode()); 
+        try: pb.wait(timeout=10); gone = True
+        except Exception: gone = False; pb.kill()
+        admin("stop_agent", id="a9", undo=True)
+        check("stop: a stopped agent's MCP bridge refuses the call and exits", out.get("result", {}).get("isError") and "stopped" in json.dumps(out) and gone, json.dumps(out)[:300])
+
+
+def e2e_sys(tk, adm):
+    """The agentsys checks on the real body in a stone stage: path cap, goals in blocks, bounds on digs and walks, dig_hold on walls and critters, down on grass, ropes, building up with blocks, veins, traps, water."""
+    import re as _re
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    settle(tk); tool(tk, "cancel_script"); tool(tk, "set_bounds", clear=True)
+    admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    admin("lab_clear_hostiles")
+    for it, n in (("Wood", 60), ("Molten Pickaxe", 1), ("Copper Pickaxe", 1), ("Dirt Block", 90), ("Rope", 40)): admin("give", agent=aid, item=it, count=n)
+    def stage(extra=None, walls=False):
+        set_tiles(box_tiles(SX - 6, SX + 124, f - 30, f, -1) + box_tiles(SX - 6, SX + 124, y0, y0 + 36, 1) + (extra or []))
+        admin("lab_set_walls", x0=SX - 6, x1=SX + 124, y0=f - 30, y1=y0 + 36, wall=0)
+        if walls: admin("lab_set_walls", x0=SX + 30, x1=SX + 112, y0=f - 14, y1=y0 + 36, wall=2)
+    stage(); admin("lab_clear_hostiles"); time.sleep(0.5)
+    def at(x, y): tpx(adm, x, y); time.sleep(0.7)
+    def pos(): b = body(tk); return b["x"], b["y"]
+
+    # ---- 1. go_to: the path cap, a goal inside a block, a goal outside the bounds
+    with section("sys-e2e 1 go_to"):
+        at(SX + 4, f)
+        r, last, b = act(tk, "body_go_to", tile=[SX + 90, f], max_s=60, bounds={"max_path_ratio": 0.3, "path_slack": 0})
+        check("go_to: a route longer than the configured cap (0.3 x the straight distance) is refused saying how long it is and why", ("cap" in last and "route" in last) or ("cap" in json.dumps(r)), last[:300])
+        at(SX + 4, f)
+        r, last, b = act(tk, "body_go_to", tile=[SX + 40, f], max_s=60)
+        check("go_to: with the default cap a plain 36-tile walk is not refused", "arrived" in last or b["x"] >= SX + 38, last[:200])
+        at(SX + 4, f)
+        r, last, b = act(tk, "body_go_to", tile=[SX + 12, y0 + 3], max_s=40)
+        check("go_to: a goal inside solid stone walks to the nearest standable tile and says so", (not refused(r)) and "nearest standable" in (last + json.dumps(r)), f"{last[:200]} | {json.dumps(r)[:200]}")
+        at(SX + 4, f)
+        r, last, b = act(tk, "body_go_to", tile=[SX + 60, f], max_s=30, bounds={"box": {"x_max": SX + 20}})
+        check("bounds: go_to a goal outside the box is refused naming the box edge", refused(r) and "bounds" in json.dumps(r) or "bounds" in last, f"{last[:200]} | {json.dumps(r)[:200]}")
+        # a biome the route's goal stands in
+        set_tiles(box_tiles(SX + 70, SX + 88, f - 8, f, 53))
+        at(SX + 60, f)
+        r, last, b = act(tk, "body_go_to", tile=[SX + 79, f - 9], max_s=30, bounds={"avoid_biomes": ["desert"]})
+        check("bounds: avoid_biomes ['desert'] refuses a goal on a sand patch", "desert" in (last + json.dumps(r)), f"{last[:200]} | {json.dumps(r)[:200]}")
+        stage()
+
+    # ---- 2. dig_hold on walls, beside a critter, down on grass; the bounds of a dig
+    with section("sys-e2e 2 dig_hold"):
+        def mass(extra=None, walls=False):
+            set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + (extra or []))
+            admin("lab_set_walls", x0=SX + 30, x1=SX + 112, y0=f - 14, y1=y0 + 36, wall=2 if walls else 0)
+        mass(); at(SX + 36, f)
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=12, max_s=40)
+        m0 = _re.search(r"mined (\d+) block", last); n0 = int(m0.group(1)) if m0 else 0; mv0 = _re.search(r"moved (\d+) tiles? right", last); d0 = int(mv0.group(1)) if mv0 else 0
+        note(f"sys dig_hold right 12 s, no walls: mined {n0}, moved {d0}: {last[:160]}")
+        mass(walls=True); at(SX + 36, f)
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=12, max_s=40)
+        m1 = _re.search(r"mined (\d+) block", last); n1 = int(m1.group(1)) if m1 else 0; mv1 = _re.search(r"moved (\d+) tiles? right", last); d1 = int(mv1.group(1)) if mv1 else 0
+        check("dig_hold: background walls (Dirt Unsafe Wall) behind the dig do not stall it (mines and moves as without walls)", n1 >= max(4, n0 - 3) and d1 >= max(3, d0 - 3), f"no walls mined {n0} moved {d0}; walls mined {n1} moved {d1}: {last[:200]}")
+        mass(); at(SX + 36, f)
+        sp = adm_try("lab_spawn_enemy", type=298, x=SX + 38, y=f - 1)
+        note(f"sys critter spawned: {sp}")
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=12, max_s=40)
+        m2 = _re.search(r"mined (\d+) block", last); n2 = int(m2.group(1)) if m2 else 0; mv2 = _re.search(r"moved (\d+) tiles? right", last); d2 = int(mv2.group(1)) if mv2 else 0
+        check("dig_hold: a critter (a Cardinal) beside the dig does not stop it", sp is not None and n2 >= max(4, n0 - 3) and d2 >= max(3, d0 - 3), f"critter {sp} mined {n2} moved {d2}: {last[:200]}")
+        admin("lab_clear_hostiles")
+        # down on surface grass
+        mass(extra=box_tiles(SX + 30, SX + 112, y0, y0, 2) + box_tiles(SX + 30, SX + 112, y0 + 1, y0 + 12, 0)); at(SX + 50, f)
+        px, py = pos()
+        r, last, b = act(tk, "body_dig_hold", direction="down", seconds=10, max_s=40)
+        qx, qy = pos()
+        check("dig_hold: on surface grass 'down' goes down (not sideways)", qy - py >= 4 and abs(qx - px) <= 2, f"({px},{py}) -> ({qx},{qy}): {last[:200]}")
+        # the bounds of a dig
+        mass(); at(SX + 36, f)
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=15, max_s=40, bounds={"box": {"x_max": SX + 46}})
+        qx, qy = pos()
+        check("bounds: dig_hold stops at the box edge and says 'bounds'", "bounds" in last and qx <= SX + 47, f"x {qx} (edge {SX + 46}): {last[:240]}")
+        at(SX + 36, f)
+        r, last, b = act(tk, "body_dig_to", tile=[SX + 60, f], max_s=60, bounds={"box": {"x_max": SX + 46}})
+        qx, qy = pos()
+        check("bounds: dig_to stops at the box edge and says 'bounds'", "bounds" in last and qx <= SX + 48, f"x {qx}: {last[:240]}")
+
+    # ---- 3. veins and what a dig names
+    with section("sys-e2e 3 veins and traps"):
+        mass_iron = box_tiles(SX + 46, SX + 51, f - 2, f - 1, 6)
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + box_tiles(SX + 38, SX + 45, f - 2, f, -1) + mass_iron)
+        at(SX + 40, f); i0 = bag_count(tk, "Iron Ore")
+        r, last, b = act(tk, "body_mine_vein", tile=[SX + 46, f - 1], max_s=90)
+        i1 = bag_count(tk, "Iron Ore")
+        note(f"sys mine_vein iron: bag {i0} -> {i1}: {last[:900]}")
+        check("mine_vein: an Iron vein of 12 blocks yields Iron Ore in the bag and the result reports the bag", i1 - i0 >= 6 and "bag" in last and (i1 - i0 >= 10 or "lie on the ground" in last), f"bag {i0} -> {i1}: {last[:260]}")
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + box_tiles(SX + 44, SX + 49, f - 2, f - 1, 6))
+        at(SX + 36, f); i0 = bag_count(tk, "Iron Ore")
+        r, last, b = act(tk, "body_dig_hold", direction="right", seconds=14, max_s=50)
+        i1 = bag_count(tk, "Iron Ore")
+        check("dig_hold: digging through an Iron vein reports the bag change (Iron Ore) in its result", ("Iron" in last) and ("bag" in last.lower()) and i1 > i0, f"bag {i0} -> {i1}: {last[:300]}")
+        # a trap in the way: say what blocks
+        set_tiles(box_tiles(SX + 30, SX + 112, f - 14, f, -1) + box_tiles(SX + 30, SX + 112, y0, y0 + 36, 1) + box_tiles(SX + 40, SX + 90, f - 9, f, 1) + box_tiles(SX + 40, SX + 46, f - 2, f, -1) + [[SX + 47, f - 1, 141]])
+        at(SX + 42, f)
+        r, last, b = act(tk, "body_dig_to", tile=[SX + 56, f - 1], max_s=60)
+        note(f"sys dig_to past an Explosives tile: {last[:300]}")
+        check("dig_to: an Explosives trap in the way is named (or the dig goes through it and says so)", "Explosives" in last or "explos" in last.lower(), last[:300])
+
+    # ---- 4. water: go_near picks dry ground
+    with section("sys-e2e 4 water"):
+        stage(); PX = SX + 70
+        set_tiles(box_tiles(PX, PX + 5, y0, y0 + 6, -1)); admin("lab_liquid", kind="water", tiles=[[x, y] for x in range(PX, PX + 6) for y in range(y0, y0 + 7)])
+        at(SX + 60, f)
+        r, last, b = act(tk, "body_go_near", tile=[PX + 2, y0 + 5], reach_tiles=6, max_s=40)
+        qx, qy = pos()
+        check("go_near: a goal in a water pool is approached from dry ground (the body does not end in the water)", not (PX <= qx <= PX + 5 and qy >= y0), f"({qx},{qy}) pool x {PX}..{PX + 5} from y {y0}: {last[:200]}")
+        stage()
+
+    # ---- 5. ropes and building up
+    with section("sys-e2e 5 climbing"):
+        RX = SX + 60
+        set_tiles(box_tiles(RX - 2, RX + 2, f - 16, f - 15, 1) + box_tiles(RX, RX, f - 14, f - 3, 213) + box_tiles(RX - 4, RX - 1, f - 7, f - 7, 1))
+        at(RX - 1, f - 8); time.sleep(0.2)
+        y_a = pos()[1]
+        r, smp, last = sample_hold(tk, "body_climb_rope", tiles=-4, max_s=30)
+        y_b = min([y for (_, _, y) in smp] or [y_a])
+        check("climb_rope: from the middle of a rope (not its bottom) the body climbs", y_a - y_b >= 3 and "climbed" in last, f"y {y_a} -> {y_b}: {last[:200]}")
+        stage()
+        at(SX + 50, f)
+        y_a = pos()[1]
+        r, last, b = act(tk, "body_build_up", tiles=6, item="Dirt Block", max_s=90)
+        y_b = pos()[1]
+        check("build_up: with only Dirt Blocks it pillars up (platforms preferred, then blocks)", y_a - y_b >= 5, f"y {y_a} -> {y_b}: {last[:300]}")
+        stage()
+        at(SX + 52, f)
+        y_a = pos()[1]
+        r, last, b = act(tk, "body_rope_up", tiles=6, max_s=90)
+        y_b = pos()[1]
+        check("rope_up: in the open with no ceiling (rope cannot hang) it still climbs, on blocks, and says so", y_a - y_b >= 5, f"y {y_a} -> {y_b}: {last[:300]}")
+        stage()
+        # rope hung from a ceiling: the body climbs what it hangs (placed rope is also climbed)
+        set_tiles(box_tiles(SX + 48, SX + 54, f - 12, f - 11, 1))
+        at(SX + 51, f); y_a = pos()[1]
+        r, last, b = act(tk, "body_rope_up", tiles=6, max_s=90)
+        y_b = pos()[1]
+        check("rope_up: under a ceiling it hangs rope and climbs it (the climb is not left at the bottom)", y_a - y_b >= 5, f"y {y_a} -> {y_b}: {last[:300]}")
+        stage()
+
+
+
 def main():
     for _ in range(60):
         try:
@@ -2371,6 +2746,18 @@ def main():
         except Exception as e: code, h = 0, {"error": str(e)}
         time.sleep(0.5)
     check("health answers on loopback", code == 200 and h.get("ok"), str(h))
+    if A.only_sys:
+        setup = admin("lab_setup", agents=10, real_last=True); toks = {a["id"]: a["token"] for a in setup["agents"]}; time.sleep(1.0)
+        try: sys_stub(toks, setup)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("sys stub checks completed", False, f"{type(e).__name__}: {e}")
+        try:
+            adm = admin("lab_real_setup"); time.sleep(1.0); e2e_sys(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("sys e2e checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_sp:
         spmode(); log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_coop:
@@ -2582,6 +2969,12 @@ def main():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("companion checks completed", False, f"{type(e).__name__}: {e}")
+
+    # ---- agentsys: timers, bounds, stopping, chat splitting, UTF-8
+    try: sys_stub(toks, setup)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("sys stub checks completed", False, f"{type(e).__name__}: {e}")
 
     # ---- the MCP wrapper a Claude Code session loads (stdio JSON-RPC)
     import subprocess

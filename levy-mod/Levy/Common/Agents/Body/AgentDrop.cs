@@ -89,9 +89,11 @@ namespace Levy.Common.Agents.Body
 		private Walker _w; private Func<Tgt?> _who; private string _whoName; private int _k = -1, _type, _thrownStack, _phaseAt; private bool _thrown; private float _x0; private int _settle;
 		/// <summary>How many of the item type the receiver holds (an agent's bag, a player's inventory as the server knows it from the client's slot sync); the give counts what the receiver gained after the throw.</summary>
 		private Func<int> _holds; private int _had, _goneAt = -1, _trackStack; private Vector2 _lastPos;
-		/// <summary>The receiver's levy id (an agent), or -1 (a player): the stack is kept for them for <see cref="KeepForReceiverTicks"/>, as the server keeps an item for the nearest player, so a squadmate standing beside the receiver does not catch it first.</summary>
+		/// <summary>The receiver's levy id (an agent), or -1 (a player): the stack is kept for them while the give waits for them (<see cref="KeepForReceiverTicks"/>), as the server keeps an item for the player it gave it to, so a squadmate standing beside the receiver does not take it first.</summary>
 		private int _forLevy = -1;
-		public const int KeepForReceiverTicks = 180;
+		public const int KeepForReceiverTicks = WaitTicks + 30;
+		/// <summary>How long the give waits for the receiver to pick the stack up.</summary>
+		public const int WaitTicks = 60 * 6;
 		/// <summary>What everyone else held of the item type at the throw (agents by levy id, players by slot): a stack that goes to someone else is reported with their name.</summary>
 		private Dictionary<int, int> _othersAgents, _othersPlayers;
 		private void SnapshotOthers()
@@ -188,7 +190,7 @@ namespace Levy.Common.Agents.Body
 				_had = _holds?.Invoke() ?? 0; SnapshotOthers();
 				_k = Throwing.Throw(b, _slot, _count, dir, speed, out Item it);
 				if (_k < 0) return Fail("the throw did not start: the world has no room for another item on the ground");
-				AgentBodySystem.ReservedFor[_k] = (_forLevy, Main.GameUpdateCount + (uint)KeepForReceiverTicks); // handed to them: no other agent body takes it for 3 s (a player receiver's client takes it through the server's ItemOwner)
+				AgentBodySystem.ReservedFor[_k] = (_forLevy, Main.GameUpdateCount + (uint)KeepForReceiverTicks); // handed to them: no other agent body takes it while the give waits (a player receiver's client takes it through the server's ItemOwner)
 				_thrown = true; _thrownStack = it.stack; _trackStack = it.stack; _phaseAt = Age; _x0 = it.Center.X;
 				Progress = "waiting for " + _whoName + " to pick it up";
 				return null;
@@ -212,8 +214,9 @@ namespace Levy.Common.Agents.Body
 				if (Age - _goneAt > 90) { string other = WhoTookIt(); return Fail($"gave nothing: threw {what} toward {_whoName}, but {(other ?? "someone else")} picked it up before they did"); }
 				return null;
 			}
-			if (Age - _phaseAt > 60 * 6)
+			if (Age - _phaseAt > WaitTicks)
 			{
+				if (AgentBodySystem.ReservedFor.TryGetValue(_k, out var keep) && keep.levy == _forLevy) AgentBodySystem.ReservedFor.Remove(_k); // the give is over: the stack is anyone's
 				var tf = TileNav.FeetTile(wi.Bottom);
 				return Fail($"gave nothing: threw {what} to {_whoName}, but it is still on the ground at ({tf.X},{tf.Y}) after 6 s: they have not picked it up (a full bag, or they are not in reach of it). It is no longer in your bag; pick it up again by walking over it");
 			}

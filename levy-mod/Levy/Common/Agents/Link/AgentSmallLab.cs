@@ -27,7 +27,7 @@ namespace Levy.Common.Agents.Link
 		private static readonly HashSet<int> SimSlots = new();
 		private static readonly Dictionary<int, Dictionary<int, int>> SimTaken = new();
 		private static readonly Dictionary<int, int> InRange = new();
-		private static readonly Dictionary<string, List<Item>> Stash = new();
+		private static readonly Dictionary<string, List<(int slot, Item item)>> Stash = new();
 		private static bool _hooked;
 		public override void Unload() { if (_hooked) { On_NetMessage.SendData -= Spy; _hooked = false; } }
 
@@ -135,7 +135,7 @@ namespace Levy.Common.Agents.Link
 			var o = new JObject();
 			if (restore)
 			{
-				int back = 0; if (Stash.TryGetValue(a.Id, out var list)) { foreach (var it in list) { ab.Inv.AddToBag(it); back += it.stack; } Stash.Remove(a.Id); }
+				int back = 0; if (Stash.TryGetValue(a.Id, out var list)) { foreach (var (slot, it) in list) { if (ab.Inv.Inventory[slot].IsAir) ab.Inv.Inventory[slot] = it; else ab.Inv.AddToBag(it); back += it.stack; } Stash.Remove(a.Id); AgentInventory.Fix(ab.Inv.Inventory); } // each back in its own slot: the later checks find the bag as it was
 				o["restored"] = back;
 			}
 			RecipeGroup wood = null; try { if (RecipeGroup.recipeGroupIDs.TryGetValue("Wood", out int id)) wood = RecipeGroup.recipeGroups[id]; } catch (Exception) { }
@@ -147,7 +147,7 @@ namespace Levy.Common.Agents.Link
 					: it.createTile >= 0 && Main.tileSolid[it.createTile] && !Main.tileSolidTop[it.createTile] ? "block" : it.shoot > 0 && Main.projHook[it.shoot] ? "hook" : null;
 				if (why == null) continue;
 				aids.Add($"{it.Name} x{it.stack} ({why})");
-				if (clear) { if (!Stash.TryGetValue(a.Id, out var st)) Stash[a.Id] = st = new List<Item>(); st.Add(it.Clone()); removed.Add($"{it.Name} x{it.stack}"); ab.Inv.Inventory[i] = new Item(); }
+				if (clear) { if (!Stash.TryGetValue(a.Id, out var st)) Stash[a.Id] = st = new List<(int, Item)>(); st.Add((i, it.Clone())); removed.Add($"{it.Name} x{it.stack}"); ab.Inv.Inventory[i] = new Item(); }
 			}
 			if (clear) AgentInventory.Fix(ab.Inv.Inventory);
 			o["aids"] = aids; o["removed"] = removed;

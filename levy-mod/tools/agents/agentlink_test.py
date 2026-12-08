@@ -1401,7 +1401,7 @@ def e2e_craft(tk, adm):
     while time.time() - t0 < 60:
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
         time.sleep(1.0)
-    ids = {"torch": 8, "rope": 2340, "wood": 9, "platform": 94}
+    ids = {"torch": 8, "rope": 965, "vine_rope": 2996, "silk_rope": 3077, "web_rope": 3078, "wood": 9, "platform": 94}   # Rope is 965 (2340 is Minecart Track: the old id never cleared the rope)
 
     def clear_bag():
         for k in ids.values(): admin("lab_set_item", agent=aid, item=k, count=0)
@@ -2011,7 +2011,7 @@ def e2e_input(tk, adm):
     tpx(adm, SX + 8, f); time.sleep(0.6)
     wood0 = bag_count(tk, "Wood")
     inv = tool(tk, "look", what="inventory")["result"]["bag"]
-    slot = next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].startswith("Wood")), None)
+    slot = next((int(l.split(":")[0].replace("slot", "").strip()) for l in inv if l.split(": ", 1)[1].split(" x")[0] == "Wood"), None)
     note(f"input bag slot of Wood: {slot} ({[l for l in inv if 'Wood' in l][:2]})")
     if slot is None: check("input: the bag has Wood to drop", False, str(inv)[:300]); return
     r = tool(tk, "body_drop", bag_slot=slot, count=10)

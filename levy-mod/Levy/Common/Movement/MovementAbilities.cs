@@ -39,7 +39,27 @@ namespace Levy.Common.Movement
 		/// <summary>
 		/// The widest gap (tiles of missing floor) a running jump clears on level ground: a plain jump covers GapJumpMaxTiles; speed carries further (flight time of the jump times the run speed, kept at 60% of that), and an extra jump mid-air adds AirGapBonusTiles.
 		/// </summary>
-		public int GapTiles => Math.Max(LevyConstants.Movement.GapJumpMaxTiles, (int)(MaxRunSpeed * LevyConstants.Movement.GapTilesPerRunSpeed)) + (ExtraJumps > 0 ? LevyConstants.Movement.AirGapBonusTiles : 0);
+		public int GapTiles => AgentGapTiles > 0 ? AgentGapTiles : Math.Max(LevyConstants.Movement.GapJumpMaxTiles, (int)(MaxRunSpeed * LevyConstants.Movement.GapTilesPerRunSpeed)) + (ExtraJumps > 0 ? LevyConstants.Movement.AirGapBonusTiles : 0);
+
+		/// <summary>
+		/// AGENT BODIES ONLY (false and 0 for every ordinary levy; set by <see cref="ApplyAgentNav"/> from the agent's own body): the route search plans what a player does, not what a levy does:
+		/// ropes and vines climbed both ways, water swum (in, across, up and out), falls up to the player's safe fall (and any fall into water), gaps a running player jumps, and a body two columns wide (it cannot enter a 1-wide hole and stands over one).
+		/// </summary>
+		public bool AgentNav;
+		/// <summary>Agent only: the deepest fall (rows) the route search takes onto dry ground: a player's free fall (25 rows, more with the gear's extra fall) less a row; 0 = no fall damage (wings, a horseshoe).</summary>
+		public int AgentSafeFall;
+		/// <summary>Agent only: the widest gap a running player's full jump clears (0 = the levy rule).</summary>
+		public int AgentGapTiles;
+
+		/// <summary>Turns the agent profile on for an agent body (called only for agent bodies, after <see cref="ApplyPlayerJump"/>). The gap is the run speed times the time a full jump keeps the body in the air (up and back down to the same height under the player's gravity), three quarters of it for the run-up and the landing.</summary>
+		public void ApplyAgentNav()
+		{
+			AgentNav = true;
+			AgentSafeFall = NoFallDamage || HasWings ? 0 : 25 + Math.Max(0, ExtraFall) - 1;
+			float rise = PlayerRisePx > 0f ? PlayerRisePx : JumpTiles * 16f;
+			float air = 2f * (float)Math.Sqrt(2f * rise / Player.defaultGravity);
+			AgentGapTiles = Math.Clamp((int)(0.75f * MaxRunSpeed * air / 16f) + (ExtraJumps > 0 ? LevyConstants.Movement.AirGapBonusTiles : 0), LevyConstants.Movement.GapJumpMaxTiles, 12);
+		}
 
 		/// <summary>A usable grappling hook is in the dummy's hook slot (miscEquips[4]); its reach and reel speed in px, and how many hooks it holds.</summary>
 		public bool HasHook; public float HookReachPx, HookPullPx; public int HookCount;

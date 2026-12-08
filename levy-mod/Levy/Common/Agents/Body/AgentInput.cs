@@ -101,8 +101,8 @@ namespace Levy.Common.Agents.Body
 			{
 				b.JumpHeld = true; // a jump the look-ahead asks for (a wall ahead) is the full held jump too
 				var s = b.Npc;
-				if (n.velocity.Y == 0f) _groundY = n.Bottom.Y;
-				if (n.velocity.Y == 0f) s.AgentJump(Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3)); // the jump key held: off the ground again the moment the body lands
+				if (s.AgentGrounded) _groundY = n.Bottom.Y;
+				if (s.AgentGrounded) s.AgentJump(Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3)); // the jump key held: off the ground again the moment the body lands
 			}
 			Progress = $"holding {_dirText}{(_jump ? " and jump" : "")}, {_ticks - Age} ticks left";
 			if (Age >= _ticks)
@@ -129,7 +129,7 @@ namespace Levy.Common.Agents.Body
 			if (_dirText == "left") _dir = -1; else if (_dirText == "right") _dir = 1; else if (_dirText == "" || _dirText == "up" || _dirText == "none") _dir = 0; else return Fail($"direction must be left, right or empty, got '{_dirText}'");
 			if (_hold < 1 || _hold > 15) return Fail("hold_ticks must be 1 to 15 (a player's jump key counts 15 ticks of lift)");
 			var s = b.Npc; var n = s.NPC;
-			if (n.velocity.Y != 0f) return Fail("you are in the air: jump from the ground");
+			if (!s.AgentGrounded) return Fail("you are in the air: jump from the ground");
 			int full = Math.Max(1, s.AgentAbilities?.JumpTiles ?? 3);
 			int tiles = Math.Clamp((int)Math.Ceiling(full * _hold / 15f), 1, full);
 			if (!s.AgentJump(tiles)) return Fail("the jump did not start: something overhead is in the way or you are not standing on the ground");
@@ -141,7 +141,7 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			if (_dir != 0) { b.Goal = new Vector2(n.Bottom.X + _dir * 16f * 30f, n.Bottom.Y); b.Still = false; b.KeyDropMode = 1; } else { b.Goal = null; b.Still = true; }
 			Progress = "in the air";
-			if (Age > 3 && n.velocity.Y == 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
+			if (Age > 3 && b.Npc.AgentGrounded && n.velocity.Y >= 0f && (n.collideY || Math.Abs(n.Bottom.Y - _y0) < 2f))
 			{
 				var f = TileNav.FeetTile(n.Bottom);
 				return Ok($"jumped and landed at ({f.X},{f.Y})");

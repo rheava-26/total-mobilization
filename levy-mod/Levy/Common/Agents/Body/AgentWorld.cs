@@ -76,7 +76,10 @@ namespace Levy.Common.Agents.Body
 				for (int i = 1; i < ItemLoader.ItemCount; i++) if (ContentSamples.ItemsByType.TryGetValue(i, out Item smp) && smp != null && smp.createTile >= 0 && !d.ContainsKey(smp.createTile)) d[smp.createTile] = smp.Name;
 				_tileItemName = d;
 			}
-			if (_tileItemName.TryGetValue(type, out string byItem)) return byItem; // the item that places it: "Work Bench", "Hellstone" (a dedicated server has no map names)
+			// grass and cactus are placed by seeds and odd items ("Jungle Grass Seeds", "Rolling Cactus"): the tile's own name reads right
+			if (type >= 0 && type < TileID.Count && (TileID.Sets.Grass[type] || type == TileID.Cactus) && TileID.Search.TryGetName(type, out string gname)) return System.Text.RegularExpressions.Regex.Replace(gname, "(?<=[a-z])(?=[A-Z])", " ");
+			if (_tileItemName.TryGetValue(type, out string byItem) && (byItem.EndsWith(" Wand") || byItem.EndsWith(" Seeds")) && type < TileID.Count && TileID.Search.TryGetName(type, out string wname)) return System.Text.RegularExpressions.Regex.Replace(wname, "(?<=[a-z])(?=[A-Z])", " "); // a tile placed by a wand or seeds (Living Wood, Leaf Block, grass): its own name
+			if (byItem != null) return byItem; // the item that places it: "Work Bench", "Hellstone" (a dedicated server has no map names)
 			var mt = TileLoader.GetTile(type);
 			if (mt != null) return mt.Name;
 			return TileID.Search.TryGetName(type, out string s) ? s : "tile " + type;
@@ -198,7 +201,7 @@ namespace Levy.Common.Agents.Body
 				if (solid >= 2)
 				{
 					int h = 0; for (int yy = y; yy > y - 60 && TileNav.InBounds(x, yy) && TileNav.IsSolid(x, yy); yy--) h++;
-					return $"no path: a wall of {TileName(x, y - 1)} at ({x},{y - 1}) is {h} tiles high and the body jumps {jumpTiles}; mine through it (body_mine, body_dig_to), or climb it with body_build_up";
+					if (h > jumpTiles || h >= 60) return $"no path: a wall of {TileName(x, y - 1)} at ({x},{y - 1}) is {h} tiles high and the body jumps {jumpTiles}; mine through it (body_mine, body_dig_to), or climb it with body_build_up";   // (a wall the body jumps is not the reason)
 				}
 				// a gap with no floor for 3+ tiles on the way
 				int gapStart = x, gap = 0;

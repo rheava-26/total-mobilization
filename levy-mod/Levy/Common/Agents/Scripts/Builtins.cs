@@ -228,6 +228,9 @@ namespace Levy.Common.Agents.Scripts
 			}
 			if (bestS > double.MinValue)
 			{
+				// the body's own short search says whether it can get there on foot: a frontier tile behind a wall it cannot climb is passed over for the next best (three tries; then the walk is tried anyway)
+				if (_reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
+				_reachTries = 0;
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
 				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
 				return true;
@@ -255,6 +258,16 @@ namespace Levy.Common.Agents.Scripts
 			_planKey = Key(dig.X, dig.Y);
 			Enqueue($"dig toward ({dig.X},{dig.Y})", b => b is AgentBody ab ? ab.DigToLit(dig) : b.DigTo(dig));
 			return true;
+		}
+
+		private int _reachTries;
+		private readonly List<Vector2> _reachPath = new();
+		/// <summary>The short route search (the body's own abilities, a few thousand nodes) finds a way on foot to the tile. A body that is not a real agent body always passes.</summary>
+		private bool QuickReach(IAgentBody body, Point t)
+		{
+			var s = (body as AgentBody)?.Npc; if (s == null) { _reachTries = 0; return true; }
+			try { return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000); }
+			catch (Exception) { return true; }
 		}
 
 		private static int OpenAround(LightField f, int x, int y)

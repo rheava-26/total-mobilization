@@ -24,7 +24,7 @@ namespace Levy.Common.Agents.Scripts
 		private readonly ScriptRun _o;
 		public string Why = "", Status = "";
 		private int _goalY, _dir = 1, _stall, _lastY, _buildFails, _cycles, _startY, _craftedPlatforms, _builds, _digs, _crafts;
-		private bool _issued, _lastWasBuild, _noBuild; private int _markX = int.MinValue, _markY;
+		private bool _issued, _lastWasBuild, _noBuild, _ropeTried; private int _markX = int.MinValue, _markY;
 		private string _last = "";
 		public Climber(ScriptRun owner) { _o = owner; }
 
@@ -88,6 +88,13 @@ namespace Levy.Common.Agents.Scripts
 				if (cr.Ok) { _craftedPlatforms += crafts * 2; _crafts++; plat = Platforms(body); _o.NoteProgress(); } else _last = cr.Reason;
 			}
 			_lastY = f.Y; _cycles++;
+			// a rope or vine that already hangs at the body (the shaft's own rope): a player climbs it before building anything
+			if (!_ropeTried && ab.Npc != null && ClimbRopeAction.Touches(ab.Npc.NPC))
+			{
+				_ropeTried = true; _issued = true; _lastWasBuild = false; _builds++;
+				if (_o.DoAction($"climb the rope that hangs here ({need} tiles up)", () => ab.ClimbRope(-need))) return R.Running;
+				_issued = false;
+			}
 			if (!_noBuild && (plat > 0 || rope > 0))
 			{
 				_issued = true; _lastWasBuild = true; _builds++;

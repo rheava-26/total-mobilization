@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -2974,12 +2974,14 @@ def mv_trials(st):
     sgo = lambda kit=KD, expect="reach", start=None, goal=None, max_s=60, name="script_go_to": (name, "script:go_to", {}, kit, max_s, expect, start, goal)
     hold = lambda d="right", ticks=200, jump=False, name="hold", expect="reach": (name, "body_hold", {"direction": d, "ticks": ticks, "jump": jump}, KD, 20, expect, None, None)
     dig = lambda kit=KD, expect="reach", max_s=90, name="dig_to": (name, "body_dig_to", {}, kit, max_s, expect, None, None)
-    climb = lambda kit=KD, expect="reach", name="climb_out", max_s=90: (name, "script:climb_out", {}, kit, max_s, expect, None, None)
+    climb = lambda kit=KD, expect="reach", name="climb_out", max_s=90: (name, "script:climb_out", {"y": gy}, kit, max_s, expect, None, None)
     T = {
         "flat": [go(), sgo()],
         "plat_pit_low": [go(), sgo(), hold()],
         "floor_cracks": [go(), sgo(), hold()],
         "perch": [go(), sgo(), hold()],
+        "slope_pit": [go(), ("jump", "body_jump", {}, KD, 10, "either", None, None), hold(jump=True, name="hold_jump", expect="either"), ("build_up", "body_build_up", {"tiles": 4}, KP, 40, "reach", None, None), sgo(kit=KW)],
+        "notch": [go(), hold(), hold(d="left", ticks=60, name="hold_left"), ("jump", "body_jump", {}, KD, 10, "either", None, None), ("dig_hold_down", "body_dig_hold", {"direction": "down", "seconds": 4}, KD, 15, "either", None, None), go(name="go_after_dig")],
         "plat_pit": [go(), sgo(), hold(), go(name="drop_through", goal=ex.get("bottom"))],
         "plat_ladder": [go(), sgo()],
         "plat_stairs": [go(), sgo()],
@@ -3022,7 +3024,7 @@ def mv_trials(st):
 
 
 def mv_reset(tk, adm):
-    tool(tk, "cancel_script"); tool(tk, "cancel_action")
+    adm_try("resume"); tool(tk, "cancel_script"); tool(tk, "cancel_action")
     b = body(tk)
     if b.get("dead") or b.get("x") is None:
         adm_try("lab_fast_respawn", agent=adm["id"], ticks=20)
@@ -3039,7 +3041,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
-    t0 = time.time(); text = ""; ended = "timeout"; started = ""
+    t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
     if tl.startswith("script:"):
         sname = tl.split(":", 1)[1]; sargs = dict(args)
         if sname == "go_to": sargs["place"] = [gx, gy]
@@ -3060,12 +3062,18 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
         r = tool(tk, tl, **a2); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
         if refused(r): ended = "refused"; text = started
         else:
-            time.sleep(0.3); n = 0
+            time.sleep(0.3); n = 0; lastpos = None
             while time.time() - t0 < max_s:
                 b = body(tk)
                 if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
                 time.sleep(0.5); n += 1
-                if n % 6 == 0: admin("lab_clear_hostiles")
+                if n % 6 == 0:
+                    admin("lab_clear_hostiles")
+                    pos = (b.get("x"), b.get("y"))
+                    if pos == lastpos and len(dbg) < 4:
+                        d = adm_try("lab_move_debug", agent=aid)
+                        if d: dbg.append({"t": round(time.time() - t0, 1), "pos": pos, "still": d.get("still"), "route": (d.get("route") or "")[:420], "log": d.get("log")})
+                    lastpos = pos
             else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
     secs = round(time.time() - t0, 1)
     rep = admin("lab_move_track", agent=aid, stop=True) or {}
@@ -3073,13 +3081,14 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     feet_y = None if fy is None else fy + 1    # status y is the tile of the body's centre: one above the feet row
     tol = 4 if tl.startswith("script:") else 2
     reached = fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
+    if tl == "script:climb_out": reached = feet_y is not None and feet_y <= gy + 1 and (rep.get("deaths") or 0) == 0   # a climb passes when the feet reached the row
     if tl == "body_hold": reached = fx is not None and (rep.get("max_feet_y") or sy) <= sy + 1 and (rep.get("deaths") or 0) == 0   # a hold passes when the body never dropped below its start row
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
-    rec = {"label": label, "trial": tname, "tool": tl, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
+    rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
     for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y"):
         rec[k] = rep.get(k)
-    rec["samples"] = rep.get("samples", [])[-40:]
+    rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg
     if extra_rec: rec.update(extra_rec)
     with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
     log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")
@@ -3095,6 +3104,7 @@ def move_course(tk, adm, c):
         if only and st["id"] not in only: continue
         for (name, tl, args, kit, max_s, expect, start, goal) in mv_trials(st):
             s0 = start or st["start"]; g0 = goal or st["goal"]
+            if not A.move_keep: admin("lab_move_course")   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
             orc = admin("lab_move_oracle", x0=s0[0], y0=s0[1], x1=g0[0], y1=g0[1], jump=jump or 5)
             try:
                 rec = mv_trial(tk, adm, st["id"], name, tl, args, kit, max_s, s0, g0, {"expect": expect, "oracle": orc.get("reachable"), "station_extra": st.get("extra")})
@@ -3126,6 +3136,7 @@ def move_real(tk, adm, course_box):
             mv_trial(tk, adm, f"real-explore{i}", "explore", "script:explore", {"direction": "cave", "stop_at_night": False}, KW, 40, s0, s0, {"expect": "either", "kind": "explore"})
             mv_trial(tk, adm, f"real-climb{i}", "climb_out", "script:climb_out", {}, KW, 90, s0, s0, {"expect": "either", "kind": "climb_out"})
             mv_trial(tk, adm, f"real-dig{i}", "dig_to", "body_dig_to", {}, KD, 90, s0, [s0[0] + 14, s0[1] + 10], {"expect": "either", "kind": "dig_to"})
+            mv_trial(tk, adm, f"real-dighold{i}", "dig_hold", "body_dig_hold", {"direction": "right" if i % 2 == 0 else "down_left", "seconds": 8}, KD, 20, s0, [s0[0] + 10, s0[1]], {"expect": "either", "kind": "dig_hold"})
         except Exception as e:
             log(f"MOVE real script {i} threw {type(e).__name__}: {e}")
     surf = admin("lab_move_pairs", n=4, seed=A.move_seed + 99, kinds=["surface"], avoid=avoid)
@@ -3145,10 +3156,26 @@ def move_real(tk, adm, course_box):
         log(f"MOVE join threw {type(e).__name__}: {e}")
 
 
+def move_walk(tk, adm, course_box):
+    """Pairs the oracle walks (the goal is a cell reached on foot from the start): the body should arrive."""
+    avoid = [course_box, [2150, 3000, 250, 420]]
+    walk = admin("lab_move_pairs", n=max(6, A.move_pairs // 2), seed=A.move_seed + 17, avoid=avoid, walkable=True, jump=6, kinds=["surface", "underground", "cavern"])
+    note(f"move real walkable: {len(walk)} pairs")
+    for i, p in enumerate(walk):
+        s0, g0 = p["start"], p["goal"]
+        ex = {"expect": "reach", "oracle": True, "kind": "walk-" + p["kind"]}
+        try:
+            mv_trial(tk, adm, f"walk{i:02d}-{p['kind']}", "go", "body_go_to", {}, KW, 45, s0, g0, ex)
+            if i % 2 == 1: mv_trial(tk, adm, f"walk{i:02d}-{p['kind']}", "script_go_to", "script:go_to", {}, KW, 75, s0, g0, ex)
+        except Exception as e:
+            log(f"MOVE walk{i} threw {type(e).__name__}: {e}")
+
+
 def e2e_move():
     global MV_OUT
     MV_OUT = os.path.join(A.out, "move_results.jsonl")
     open(MV_OUT, "w").close()
+    admin("lab_set_pause_on", setting="none")   # an hp_low freeze-frame would stop the world mid-trial (nobody answers it here)
     c = admin("lab_move_course")
     with open(os.path.join(A.out, "move_course.json"), "w") as f: json.dump(c, f, indent=1)
     st0 = c["stations"][-1]
@@ -3159,6 +3186,10 @@ def e2e_move():
         try: move_course(tk, adm, c)
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move course threw {type(e).__name__}: {e}")
+    if "walk" in parts:
+        try: move_walk(tk, adm, c["box"])
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move walk threw {type(e).__name__}: {e}")
     if "real" in parts:
         try: move_real(tk, adm, c["box"])
         except Exception as e:

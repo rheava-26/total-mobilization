@@ -387,7 +387,7 @@ namespace Levy.Content.NPCs
 					Defense = Dummy.statDefense;
 					MoveSpeedMult = Math.Max(0.5f, Dummy.moveSpeed);
 					Abilities = Common.Movement.MovementAbilities.FromDummy(Dummy);
-					if (global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) Abilities.ApplyPlayerJump(Dummy); // an agent jumps with a player's own jump numbers
+					if (global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) { Abilities.ApplyPlayerJump(Dummy); if (Common.Movement.PathSearch.AgentNavOn) Abilities.ApplyAgentNav(); } // an agent jumps with a player's own jump numbers, and plans its routes as a player moves (ropes, water, falls, gaps)
 					if (Par != null) { Par.LavaAllow = Abilities.LavaAllow = Common.Agents.Parity.BodyLava.AllowFor(this); } // PARITY: lava-proof gear opens lava to the planner
 					Aggro = Dummy.aggro; // taunt/stealth gear (Flesh Knuckles +400, Putrid Scent -400, etc.) — EnemyTargeting weighs this exactly like a player's aggro
 					ok = true;

@@ -353,6 +353,18 @@ namespace Levy.Common.Agents.Link
 				Box(x0 + 10, x0 + 10, f, f + 9, Open);
 				s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 28, f - 1);
 			}
+			{ // a 2-wide notch two deep in the floor; the body is put down over its near column, held up by the edge of the floor beside it (Ada's 'drop of 2 tiles below but the body never falls')
+				var s = Cell("notch", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 11, f, f + 1, Open);
+				s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 26, f - 1); s.Extra["notch_x"] = new JArray(x0 + 10, x0 + 11);
+			}
+			{ // a 3-deep pocket whose floor is sloped (world gen slopes cave floors): the body rests on a slope, off the tile grid, and must jump out
+				var s = Cell("slope_pit", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 10, x0 + 13, f, f + 2, Open);
+				{ Tile t = Main.tile[x0 + 10, f + 3]; t.Slope = Terraria.ID.SlopeType.SlopeDownRight; } { Tile t = Main.tile[x0 + 11, f + 3]; t.Slope = Terraria.ID.SlopeType.SlopeDownRight; }
+				{ Tile t = Main.tile[x0 + 12, f + 3]; t.Slope = Terraria.ID.SlopeType.SlopeDownLeft; } { Tile t = Main.tile[x0 + 13, f + 3]; t.Slope = Terraria.ID.SlopeType.SlopeDownLeft; }
+				s.Start = P(x0 + 11, f + 2); s.Goal = P(x0 + 24, f - 1);
+			}
 			{ // a flat walk (the control)
 				var s = Cell("flat", 30);
 				s.Start = P(s.X0 + 3, s.F - 1); s.Goal = P(s.X0 + 26, s.F - 1);
@@ -398,8 +410,17 @@ namespace Levy.Common.Agents.Link
 					_ => PickIn(r, 300, Main.maxTilesX - 300, surf - 60, hell - 80, (x, y) => Dry(x, y) && Drop(x, y) >= 12, out s),
 				};
 				if (!ok || !Clear(s.X, s.Y)) continue;
-				// the goal: standable, dry, 20-90 tiles off, found by a ring search at a random bearing
+				// the goal: standable, dry, 20-90 tiles off, found by a ring search at a random bearing (walkable: a cell the oracle reaches from the start on foot)
 				Point g = default; bool gok = false;
+				if ((bool?)j["walkable"] == true)
+				{
+					var cells = new List<Point>(); Oracle(s.X, s.Y, s.X, s.Y, (int?)j["jump"] ?? 6, (int?)j["safe_fall"] ?? 24, cells);
+					var far = cells.Where(c => { double dd = Math.Sqrt((c.X - s.X) * (c.X - s.X) + (c.Y - s.Y) * (c.Y - s.Y)); return dd >= 20 && dd <= 90 && Clear(c.X, c.Y); }).ToList();
+					if (far.Count == 0) continue;
+					g = far[r.Next(far.Count)];
+					o.Add(new JObject { ["kind"] = kind, ["start"] = new JArray(s.X, s.Y), ["goal"] = new JArray(g.X, g.Y), ["walkable"] = true });
+					continue;
+				}
 				for (int t = 0; t < 200 && !gok; t++)
 				{
 					double ang = r.NextDouble() * Math.PI * 2, dist = 20 + r.NextDouble() * 70; if (kind == "surface") ang = r.Next(2) == 0 ? -0.15 + r.NextDouble() * 0.3 : Math.PI - 0.15 + r.NextDouble() * 0.3;
@@ -428,12 +449,12 @@ namespace Levy.Common.Agents.Link
 		}
 
 		// ---------------------------------------------------------------- the oracle: what a player with this jump could do (walk, step, jump, gap jump, fall, swim, climb a rope)
-		private static bool Clear3(int x, int y) => TileNav.IsBodyClear(x, y);
+		private static bool Clear3(int x, int y) => TileNav.IsBodyClear(x, y) && (TileNav.IsBodyClear(x - 1, y) || TileNav.IsBodyClear(x + 1, y));   // a player is 20 px wide: a 1-wide gap is closed to it
 		private static bool Water(int x, int y) { for (int k = 0; k < 3; k++) { if (!TileNav.InBounds(x, y - k)) continue; Tile t = Main.tile[x, y - k]; if (t.LiquidAmount >= 100 && t.LiquidType != LiquidID.Lava) return true; } return false; }
 		private static bool RopeAt(int x, int y) { for (int k = 0; k < 3; k++) if (Body.Ropes.IsRope(x, y - k)) return true; return false; }
 
 		/// <summary>Breadth-first over feet cells within 160 tiles of the two ends. A node is a cell where the body fits (three clear rows, no lava) and that is standable, in water, or on a rope.</summary>
-		public static JObject Oracle(int sx, int sy, int gx, int gy, int jump, int safeFall)
+		public static JObject Oracle(int sx, int sy, int gx, int gy, int jump, int safeFall, List<Point> collect = null)
 		{
 			int ox = Math.Min(sx, gx) - 160, oy = Math.Min(sy, gy) - 120, w = Math.Abs(sx - gx) + 321, h = Math.Abs(sy - gy) + 241;
 			var seen = new Dictionary<long, int>(); var q = new Queue<(int X, int Y, int D)>();
@@ -447,7 +468,8 @@ namespace Levy.Common.Agents.Link
 			while (q.Count > 0 && exp < 400000)
 			{
 				var (x, y, d) = q.Dequeue(); exp++;
-				if (Math.Abs(x - g.X) <= 1 && Math.Abs(y - g.Y) <= 1) return new JObject { ["reachable"] = true, ["steps"] = d, ["expanded"] = exp };
+				if (collect == null && Math.Abs(x - g.X) <= 1 && Math.Abs(y - g.Y) <= 1) return new JObject { ["reachable"] = true, ["steps"] = d, ["expanded"] = exp };
+				if (collect != null && TileNav.IsStandable(x, y) && !Water(x, y)) collect.Add(new Point(x, y));
 				bool stand = TileNav.IsStandable(x, y), wet = Water(x, y), rope = RopeAt(x, y);
 				if (stand)
 				{

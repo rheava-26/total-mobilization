@@ -56,10 +56,11 @@ namespace Levy.Common.Movement
 			Point s = TileNav.FeetTile(fromBottom), t = TileNav.FeetTile(toBottom);
 			int hookTiles = !TravelLegacy.On && !ab.HasWings && ab.HasHook && ab.HookReachPx >= HookMinReachTiles * 16f ? Math.Min(31, (int)(ab.HookReachPx / 16f)) : 0;
 			bool climb = !TravelLegacy.On && ab.CanWallClimb;
-			int banHash = 0; if ((hookTiles > 0 || climb) && hookBan != null) foreach (long b in hookBan) banHash = banHash * 31 + (int)(b ^ (b >> 29));
+			int banHash = 0; if ((hookTiles > 0 || climb || ab.AgentNav) && hookBan != null) foreach (long b in hookBan) banHash = banHash * 31 + (int)(b ^ (b >> 29));
 			int wingKey = ab.HasWings ? 1 + Math.Min(7, ab.WingTimeMax / 35) + (ab.MaxRunSpeed > 4.5f ? 8 : 0) : 0;   // the wing tank and the run speed set how far an arc reaches
 			long key = Key(t, s, ab.JumpTiles, wingKey, variant, hookTiles, banHash & 0xFFFF, climb);
 			if (ab.LavaAllow != 0) key = key * 1000003 + ab.LavaAllow; // PARITY: a lava-proof body plans over lava, so its routes are not shared with a body that cannot
+			if (ab.AgentNav) key = key * 1000003 + 7919 + ab.AgentSafeFall * 31 + ab.AgentGapTiles; // an agent body plans ropes, water and wider gaps: never shared with an ordinary levy
 			uint now = Main.GameUpdateCount;
 			if (_routes.TryGetValue(key, out var r))
 			{
@@ -71,7 +72,7 @@ namespace Levy.Common.Movement
 			if (_queue.Count >= RouteQueueMax) return null;
 			if (_routes.Count >= RouteCacheMax) Evict(now);
 			r = new Route { Start = s, Goal = t, Variant = variant, Born = now, Jump = ab.JumpTiles, Wings = ab.HasWings, HookTiles = hookTiles, Climb = climb };
-			if ((hookTiles > 0 || climb) && hookBan != null && hookBan.Count > 0) _pendingBan[r] = new HashSet<long>(hookBan);
+			if ((hookTiles > 0 || climb || ab.AgentNav) && hookBan != null && hookBan.Count > 0) _pendingBan[r] = new HashSet<long>(hookBan);
 			_routes[key] = r;
 			r.State = Route.S.Pending;
 			_pendingAbilities[r] = ab; _pendingFrom[r] = fromBottom; _pendingTo[r] = toBottom;

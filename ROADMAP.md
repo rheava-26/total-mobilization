@@ -386,6 +386,18 @@
   - ✅ Full lab -b on d7cdc59: 485/2 (climb_out-with-nothing stale check; dig_to own Work Bench 'under water', note 'bench tiles []' = bench may not be there). ✅ boot suite A: vanilla/Calamity/WotG/MS all exc=0; MS world craft 36/0; only known flickers (summon-staff pick, Apathanull tier). ✅ shipworld B: identical to 3.1.24 (exc 7/87; IdentityWorld rocket boots + HoldoutWorld IonBlaster known flickers). Part C (WotG world) skipped as for 3.1.24. ✅ MERGED `digbench` (3e1fe9b → ec5b56f): LAB-ONLY — ShipWorld water from the east hill floods the shaft scene; refusal depends on row y0-2 water ≥60; stand-still bodies dig 3 cols wide → drain more. Fix: full-height GrayBrick walls in FixScene("shaft") + 'scene is dry' check. agentfix 24/0 x2, mine 44/0, player 40/0.
   - TICKET (design call, ask Eve?): DigToAction Walker(st,0,1) calls 'arrived' before the body drops → plans twice per row; ankle-deep agent digging down gets misleading 'dig stopped on dry ground … under water'. TICKET: agentfix 'travel mode fewer polls/ticks' check flaky (2 of ~6).
   - ✅ SHIPPED 3.1.25 (tag levy-3.1.25): tmod + CHANGELOG sent. Co-op Log doc updated (rev 8: current build, 3.1.25 row, tickets ticked + 5 new, shallow-water question). Next: Eve's SP test + voice setup on her PC; then movement planner.
+### ⭐ LEVY WORKING STYLE (Eve, 2026-12-08, standing)
+- Eve thinks out loud. Ideas and symptoms she mentions are NOT confirmed asks or diagnoses. Don't turn an idea into an assignment, and don't read "X is broken" as "fix exactly X". Treat it as "something's off around here, go look".
+- Find CAUSES, not the one visible symptom. Keep several hypotheses; don't blame a single issue. Builder briefs must say this.
+- She prefers big work done overnight while she sleeps; it's fine to start things without waiting.
+- Shallow-water dig decision: ALLOW digging while standing in water; TELL the agent they'll be in water (side trench drains it).
+- /nonexistent.json: Eve OK'd deleting it (and called it her favourite file). Claude Code's own rm safety check refused it again → leave it; only she can remove it.
+
+### OVERNIGHT 2026-12-08 (3 builders)
+- ▶ `movepass` (9570-9579): measure first (obstacle course + random real-terrain pairs, MOVEMENT_AUDIT.md taxonomy), then fix causes, agent-only; shallow-water dig allowed with a warning; ordinary-levy movement changes → proposals only.
+- ▶ `agentsmall` (9580-9589): body_give root cause, client right-click order menu for agents, stale climb_out check, flaky travel-mode check.
+- ▶ `agentstore` (9590-9599): Magic Storage use, why shopping goes unused, shared team map vision.
+- Disk: removing ~94 merged builder worktrees (5.6 GB).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.
     - Lab 380/2 (go_to 150 tiles with slimes; peek chest 4 tiles: known flickers). 12 voices (~760 MB, ~63 MB each); Windows playback + the piper_windows_amd64.zip asset name UNVERIFIED (needs Eve's PC). Voice descriptions are guesses from model names.
     - Stray 80-byte /nonexistent.json at filesystem root from the builder's test; its delete was refused by a safety check: ask Eve, don't work around.

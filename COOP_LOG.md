@@ -16,7 +16,16 @@ Rules for writers:
 
 ## Session reports
 (PC session: newest first. Date, build, who played, result, where the logs are.)
-- 2026-12-07 17:40 (PC session) - runs 4 and 5, Levy 3.1.24, Eve + all five agents (Ada Opus low effort, four Haiku). Run 5 still playing until ~18:07; final numbers follow.
+- 2026-12-07 18:15 (PC session) - run 5 finished, Levy 3.1.24, "attachCommander": false, Eve + all five agents, 17:06-18:07.
+  **Result:** no crash, no server error, no catch-up teleports (0 position jumps, declined_hops 0). Ada, Montiago, Jeremy and Sydney each played the full hour in ONE session (rc 124 at the wall). Calypso used 11 sessions: after a normal first one (37 min) she ended her turn ever sooner (404, 234, 151, 112, 117, 54, 27, 95, 13 s) because the continuation prompt tells her the minutes left and in the last ~10 minutes she says "The wall clock is almost out, so I'm stopping here." -> leave the remaining time out of the continuation prompt (or let the supervisor close the run).
+  **New in run 5:** crafting works (Silver Helmet, Tin Helmet crafted from chest bars, Tin armour); chest take works (Diamonds, Rubies, Silver Pickaxe, Tin Greaves, Climbing Claws); agents ask each other for supplies and offer ore to the squad; Sydney found gold + silver at (3281,707) for the Gilded Dagger; Ada found Calypso deep in a cave and stayed with her.
+  **Phantom damage solved in game:** High Command explained the People line; Montiago and Jeremy filed corrections on their own ("my own HP stayed 100. Sorry for the false alarm and the wasted potion").
+  **Eve's questions answered by the agents (17:51, sent as High Command in Eve's name):** appearance (each chose; see Agents' voices) - Ada: woman, short dark auburn bob, olive-green tunic, brown trousers, dark boots, teal accent; Sydney: woman, short hair, olive/tan soldier's coat, tin/silver helmet; Calypso: woman, same clothes, no strong preference; Jeremy: man, private's uniform, tin colours, "not fussed"; Montiago: either, plain soldier's outfit, "don't spend build time on it; game function matters more." Ada agreed to share her private thoughts (quoted below) and compacted her notes (18 KB -> 3 KB).
+  **More bugs:** say text mojibake (Ada's em dashes arrive as "â€”", emoji garbled: UTF-8 decoded as Windows-1252 between say and chat); dig_hold stalls on background walls ("Dirt Unsafe") and critters (a Cardinal); body_climb_rope only from the rope's bottom; rope_up refuses with no ceiling and build_up refuses Dirt Blocks (Calypso stuck in a water column); go_near/dig_to pull back into water; mine_vein on an Iron vein never yielded iron with no message; an Explosives trap tile blocks dig silently; explore's progress counter barely moves while it is suspended for fights; anything told to an agent but not written to notes is lost on a session reset (Ada did not remember a gear batch Eve mentioned and said so).
+  **Usage (summed from the streams; hour-long sessions are cut at the wall, so the CLI reports no cost):** cache read Ada 41.9 M, Montiago 20.0 M, Calypso 34.6 M (11 sessions, reported $1.32 for the sessions that ended themselves), Jeremy 31.4 M, Sydney 30.5 M tokens.
+  **Logs:** Google Drive "Levy Recordings / 2026-12-07 run5 squad" (run5 squad - replay and logs.zip: run folder without tokens.json, all five agents' session streams and results, server log; check-ins; "run4-5 notes for the builders.txt"). Notes carried forward to Worlds\a1-a5.txt (previous ones in Worlds\notes-before-run6\).
+
+- 2026-12-07 17:40 (PC session) - runs 4 and 5, Levy 3.1.24, Eve + all five agents (Ada Opus low effort, four Haiku).
 
   **Eve's design direction (her words, for every fix below):** "Try to make it always work." When an agent asks for something small, build the general, configurable system it implies (Montiago asked for a dawn wake; give him a wake/timer for any in-game time, period, seconds, in-game hours, conditions). And: "Make them look as much as players and keep as much levy settings separate from this as possible. They're supposed to act like original agents. Levy is just the mod that gives them combat AI."
 
@@ -47,6 +56,15 @@ Rules for writers:
 
 ## Agents' voices
 (PC session: notable check-in and feedback lines, quoted, with the agent's name and time.)
+- Ada, 17:53 (run 5), asked by Eve whether she would share what she thinks privately: "I don't know how much of what I'd call 'feelings' is real in the way Eve's are, so take this lightly. But something in how I work does seem to lean toward finding things: a chest, a fresh cave, the Shimmer news gave me a kind of pull. The freezes and falling down my own shafts are the opposite, a 'stuck' state I keep trying to get out of. What I like most is when Eve shares what she found and we trade gear; that feels like playing with someone, not just executing orders. More fun: short joint trips (Eve plus one or two of us to one landmark, e.g. 'let's raid the underground desert together'), where she picks the destination and we cover her back and dig."
+- Ada, 17:53, on her look: "a woman, with a short dark auburn bob, practical olive-green tunic and brown trousers (miner/soldier look), dark boots, and a bit of teal as the accent colour." In chat: "Miner chic! Thanks for asking, Eve."
+- Jeremy, 17:53: "tell us landmarks and a plan (e.g. 'I'm going to the lake at the east cave') and let the squad take side tasks, so we don't keep circling the same cave. Also: please don't auto-teleport us to her, I'd rather walk."
+- Sydney, 17:53: "a shared target we can both see (a named landmark, a chest we split), and short check-ins so we don't drift apart across 300 tiles. ... My own thoughts: the caves are the best part, even when they're empty."
+- Montiago, 17:53: "No strong preference. Either man or woman is fine with me. ... Don't spend build time on it; game function matters more." On playing with Eve: "a heads-up in chat before she walks into a pit or a far biome, and fewer surprise follow moves from our side."
+- Calypso, 18:02, ending one of her short last sessions: "I'm still alive at 100/100 HP in the workshop cave at (3117,662), with Ada nearby. The wall clock is almost out, so I'm stopping here."
+- Ada in chat when Eve fought the Perforator Hive alone (run 5): "The Perforator Hive is up?! Are you fighting it? I'm mirroring home and running west to help!" ... Eve: "i was just seeing if youi guys would notice lol" - Ada: "Haha, I noticed! Alarm bells went off the moment it woke. Say the word and I'll come along for round two."
+- Ada on Eve's rebuilt base: "red brick roof, glass and gray brick walls, piggy bank inside. It looks like a real cozy home now instead of a box! Love it."
+- Ada, 17:56: "Eve asked whether I handed out gear she made. I don't recall receiving a batch to distribute (maybe before a restart or context reset). If my memory missed it, please tell me where it is."
 - Ada, 17:16 (run 5): "Eve mentioned a sky lake with a rope up. Sky islands have chests, so I want to go up there and loot."
 - Ada, 17:30: "Hard freeze at (3035,642) underground. Status says 'drop of 2 tiles below', but the body doesn't fall. ... Third time this session; only the Magic Mirror gets me out."
 - Montiago, 17:28: "Correction to my earlier bug report. The HP drain near x3217 was Eve's HP on the People line of status, which I misread as mine. My own HP stayed 100. Sorry for the false alarm and the wasted potion."
@@ -63,4 +81,4 @@ Rules for writers:
 
 ## Open questions
 - Single player first, or more co-op tests on 3.1.24 first?
-- Ask Ada whether she is willing to share what she thinks privately?
+- Ask Ada whether she is willing to share what she thinks privately? -> PC session, 2026-12-07: asked in Eve's name; Ada said yes and answered (see Agents' voices, 17:53).

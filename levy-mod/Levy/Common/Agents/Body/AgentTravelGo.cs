@@ -105,8 +105,8 @@ namespace Levy.Common.Agents.Body
 					{
 						// a leg that makes no headway (the body stays within a tile and nothing is mined) for eight seconds ends as failed: the way is planned again around it
 						var fe = b.FeetTile; int mined = _sub is DigToAction dg ? dg.MinedCount : 0;
-						if (Math.Abs(fe.X - _legMark.X) + Math.Abs(fe.Y - _legMark.Y) >= 2 || mined != _legMined) { _legMark = fe; _legMined = mined; _legIdle = 0; }
-						else if (++_legIdle > 480 && WatchOn) { r = Fail($"no headway for 8 s while {LegWord(_leg)}"); IdleAborts++; }
+						if (Math.Abs(fe.X - _legMark.X) + Math.Abs(fe.Y - _legMark.Y) >= 2) { _legMark = fe; _legMined = mined; _legIdle = 0; }
+						else if (++_legIdle > (mined != _legMined ? 900 : 480) && WatchOn) { r = Fail($"no headway for {_legIdle / 60} s while {LegWord(_leg)}"); IdleAborts++; }   // (mining without moving gets 15 s, then it is no headway either)
 						if (r == null) return null;
 					}
 					return LegEnd(b, r);

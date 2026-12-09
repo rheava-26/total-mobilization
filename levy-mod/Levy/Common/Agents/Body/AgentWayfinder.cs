@@ -135,7 +135,7 @@ namespace Levy.Common.Agents.Body
 		private static bool RopeTile(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Tile t = Main.tile[x, y]; return t.HasTile && Main.tileRope[t.TileType] && t.TileType != TileID.MinecartTrack; }
 		private static bool AFit(int x, int y) => TileNav.IsBodyClear(x, y) && (TileNav.IsBodyClear(x - 1, y) || TileNav.IsBodyClear(x + 1, y));
 		private static bool FloorUnder(int x, int y) => !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1)));
-		private static bool AStand(int x, int y) => AFit(x, y) && FloorUnder(x, y);
+		private static bool AStand(int x, int y) => AFit(x, y) && FloorUnder(x, y) && !(PathSearch.AgentHazardOn && PathSearch.AHazard(x, y));
 		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
 		private static bool ARope(int x, int y) => AFit(x, y) && (RopeTile(x, y - 1) || RopeTile(x, y - 2));
 
@@ -159,8 +159,9 @@ namespace Levy.Common.Agents.Body
 			Tile t = Main.tile[x, y]; ushort ty = t.TileType;
 			if (ty == TileID.Traps || ty == TileID.Explosives || ty == TileID.LandMine || ty == TileID.PressurePlates || ty == TileID.Containers || ty == TileID.Containers2) return float.PositiveInfinity;
 			if (DigToAction.Protects(x, y, out _, out _, _inv)) return float.PositiveInfinity;
+			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) { if (!TileNav.InBounds(x + dx, y + dy)) continue; Tile st = Main.tile[x + dx, y + dy]; if (st.HasTile && (st.TileType == TileID.Spikes || st.TileType == TileID.WoodenSpikes)) return float.PositiveInfinity; }   // a dig beside spikes brushes them
 			if (_houses.Count > 0 && InHouse(x, y)) return float.PositiveInfinity;
-			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (TileNav.HasLava(x + dx, y + dy)) return float.PositiveInfinity;   // a block that holds lava back stays
+			for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 2; dy++) if (TileNav.HasLava(x + dx, y + dy)) return float.PositiveInfinity;   // a block near lava stays: lava flows into a hole opened beside it or under it (lava_gap: a dig under the pool filled with lava)
 			if (!_typeCost.TryGetValue(ty, out float c))
 			{
 				c = float.PositiveInfinity;

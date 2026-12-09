@@ -101,11 +101,22 @@ namespace Levy.Common.Agents.Body
 						if (r == null && _sub.Age > _sub.MaxTicks) r = Fail(_sub.Name + " timed out" + (_sub.Progress != null ? " (" + _sub.Progress + ")" : ""));
 						Progress = $"{LegWord(_leg)} on the way to {P(_stand)}" + (_sub.Progress != null ? ": " + _sub.Progress : "");
 					}
-					if (r == null) return null;
+					if (r == null)
+					{
+						// a leg that makes no headway (the body stays within a tile and nothing is mined) for eight seconds ends as failed: the way is planned again around it
+						var fe = b.FeetTile; int mined = _sub is DigToAction dg ? dg.MinedCount : 0;
+						if (Math.Abs(fe.X - _legMark.X) + Math.Abs(fe.Y - _legMark.Y) >= 2 || mined != _legMined) { _legMark = fe; _legMined = mined; _legIdle = 0; }
+						else if (++_legIdle > 480 && WatchOn) { r = Fail($"no headway for 8 s while {LegWord(_leg)}"); IdleAborts++; }
+						if (r == null) return null;
+					}
 					return LegEnd(b, r);
 				}
 			}
 		}
+		private Point _legMark; private int _legMined, _legIdle; public static long IdleAborts;
+		public static long Hops => global::Levy.Content.NPCs.SoldierNPC.AgentHops;
+		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
+		internal static readonly bool WatchOn = Environment.GetEnvironmentVariable("LEVY_TRAVELWATCH") != "0";
 
 		private static bool CanWork(AgentBody b) => AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0 || Ropes.Count(b) > 0 || ClimbUpAction.HasPlatform(b, 0) || PillarUpAction.HasBlocks(b, 0);
 
@@ -153,7 +164,7 @@ namespace Levy.Common.Agents.Body
 
 		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
 		{
-			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile;
+			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile; _legMark = _legFeet; _legMined = 0; _legIdle = 0;
 			switch (leg.Kind)
 			{
 				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;

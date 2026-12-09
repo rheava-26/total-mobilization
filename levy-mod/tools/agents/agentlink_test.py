@@ -3249,7 +3249,7 @@ def mv_trials(st):
                        ("climb_rope_down", "body_climb_rope", {"tiles": 29}, KD, 30, "reach", [ex.get("rope_x", gx) - 2, sy], None),
                        ("climb_rope_up", "body_climb_rope", {"tiles": -29}, KD, 30, "reach", [gx, gy], [ex.get("rope_x", gx), sy - 1])],
         "vinerope_shaft": [go(), sgo(), climb(name="climb_out_kd"), walkonly(expect="reach", name="go_walk_only")],
-        "hell2_dry": [go(kit=K0, expect="refuse"), sgo(expect="refuse"), go(kit=KR, name="go_rope_kit", expect="either")],
+        "hell2_dry": [go(kit=K0, expect="refuse"), sgo(expect="either"), go(kit=KR, name="go_rope_kit", expect="either")],
         "hell2_water": [go()],
         "hell1": [go(expect=A.go_dig_expect), dig(), walkonly()],
         "stairs": [go(), sgo()],

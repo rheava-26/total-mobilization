@@ -416,7 +416,15 @@
   - NEXT (agent-only, can go to a builder): slime jump-over (travel), vinerope_shaft rope run, desert dig wander, go_to digging when goal level/lower, explore stalls, return_home lab pairs, lab leaves run_agent.sh loops polling dead servers.
   - LESSON: on a usage-limit stop, schedule send_later at the reset time.
 - EVE 12-09: not playing today; "keep working — just get their pathfinding functional, that's what's limiting the most." Ordinary-levy proposals and PC tests can wait for her.
-  - ▶ `realmoves` (9600-9609, lab /home/user/realmoves-lab): benchmark from REAL agents' recorded movement calls (/home/user/long seg1-3 + squad, /home/user/cmp; 165 script_stuck events) replayed on the real AdaCmp saves, with player-oracle labels; 3.1.25 vs 3.1.26 numbers. Measurement only.
+  - ✅ `realmoves` merged (00dc8ab). 361 real calls replayed on the real worlds (`AL_ONLY_REALMOVE=1`, tools/agents/realmoves/REALMOVES.md). OBSERVED:
+    - Reached: real run 70, 3.1.25 102, 3.1.26 107.
+    - Of 149 cases a player could walk, 3.1.26 reaches 63.
+    - Flips repeat on rerun: about 20 cases won, about 14 lost.
+    - New 3.1.26 failures: "cannot get onto the next step" (37 times) and "a way exists but the body could not get past" (40 times).
+    - seg2-042: explore walks into a 40-deep shaft and dies.
+    - Ada's house and the pit east of it (x3185-3226, y403-412) account for 6 of the 15 worst cases, which matches her doorway complaints.
+    - Full lab: 514/0.
+    - Handed to movepass2 to measure against.
   - ▶ `movepass2` (9610-9619, lab /home/user/movepass2-lab): go_to that travels like a player (dig, pillar, platform, rope, bridge with what's in the bag; prefers walking; walk_only opt-out; never digs furniture/doors/houses; bounds + path cap), go_to digs when goal level/lower, the audit's still-failing cases, slime jump-over, freeze repro. Agent-only (AgentNav); ordinary-levy changes → proposals. When realmoves lands, send it its branch.
   - My call (agent-only, so not asked): auto-dig/build in go_to is on by default. A player does it; agents chaining tools by hand is where real runs stall.
 - Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).

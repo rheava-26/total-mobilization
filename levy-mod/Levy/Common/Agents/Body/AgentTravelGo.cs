@@ -82,7 +82,7 @@ namespace Levy.Common.Agents.Body
 					if (r == null) return null;
 					if (r.Ok) return Done(b, r.Reason);
 					_lastWhy = r.Reason;
-					if (!CanWork(b) || r.Reason.StartsWith("refused") || r.Reason.StartsWith("stopped at your bounds") || _stuckBans >= 3) return Fail(Stopped(b, r.Reason));
+					if (!CanWork(b) || (r.Reason.StartsWith("refused") && !r.Reason.StartsWith("refused: the planned route")) || r.Reason.StartsWith("stopped at your bounds") || _stuckBans >= 3) return Fail(Stopped(b, r.Reason));   // (a walk the path cap refuses is planned again with work)
 					_walkStuck = true; _walk = null; b.Goal = null;
 					return Plan(b, false);
 				}
@@ -200,6 +200,7 @@ namespace Levy.Common.Agents.Body
 			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
 			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
 			if (r.Ok && idle) r = Fail($"the dig toward {P(leg.To)} mined nothing and the body did not move");
+			if (r.Ok && leg.Kind == Wayfinder.EClimb && b.FeetTile.Y >= _legFeet.Y) r = Fail($"the climb at ({_legFeet.X},{_legFeet.Y}) did not raise the body: {r.Reason}");   // (a build-up that ends at once without rising looped the plan 40 times: squad-068)
 			if (r.Ok)
 			{
 				if (leg.Kind == Wayfinder.EClimb) _climbed += leg.Rows;
@@ -210,7 +211,8 @@ namespace Levy.Common.Agents.Body
 				return Plan(b, leg.Kind != Wayfinder.EWalk);
 			}
 			LegFails++; _lastWhy = r.Reason; LabLog($"leg failed at ({b.FeetTile.X},{b.FeetTile.Y}): {LegWord(leg)}: {r.Reason}");
-			if (r.Reason.StartsWith("refused") || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
+			bool capRefusal = wasWalk && r.Reason.StartsWith("refused: the planned route");   // a walk leg whose route on foot is a long way round: a failed walk, planned again (with work) from here
+			if ((r.Reason.StartsWith("refused") && !capRefusal) || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
 			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
 			if (leg.Kind == Wayfinder.EClimb) _climbFails++; if (leg.Kind == Wayfinder.EBridge) _bridgeFails++;   // two failed climbs (or bridges) and the rest of the trip goes without them: dig or walk

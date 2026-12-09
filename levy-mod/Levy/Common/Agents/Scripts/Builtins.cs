@@ -276,6 +276,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				if (!WayReachOn) return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000);
 				// the agent's own walk model (ropes, water, gaps, a body two columns wide) over the box of the trip, a larger budget: a detour or a rope-only way counts; a search that runs out of budget is left to the walk
+				if (!global::Levy.Common.Movement.TileNav.IsStandable(t.X, t.Y) && !global::Levy.Common.Movement.TileNav.NearestStandable(t.X, t.Y, global::Levy.Common.LevyConstants.Movement.GoalSnapTiles, out t)) return false;   // (a chest, an ore tile: the ground next to it, as the short search snaps it)
 				var wf = new Wayfinder(null, null);
 				if (!wf.Begin((AgentBody)body, body.FeetTile, t, false)) return true;
 				var st = wf.Step(20000);

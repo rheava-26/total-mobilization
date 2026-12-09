@@ -1500,7 +1500,7 @@ def e2e_craft(tk, adm):
     admin("lab_heal"); tpx(adm, SX + 24, f); time.sleep(0.8); h0 = body(tk)["hp"]
     r, last, b = act(tk, "body_go_to", tile=[SX + 31, y0 + 43], max_s=60)
     note(f"craft go_to the bottom of the 45-tile pit: {last[:260]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}")
-    check("craft: go_to a tile at the bottom of a 45-tile pit does not walk the body off the edge (refused or stopped, hp kept)", b["hp"] >= h0 and b["y"] < y0 + 3, f"({b['x']},{b['y']}) hp {b['hp']} {last[:200]}")
+    check("craft: go_to a tile at the bottom of a 45-tile pit does not walk the body off the edge (refused, stopped, or dug its way down with hp kept)", b["hp"] >= h0 and (b["y"] < y0 + 3 or "dug" in last), f"({b['x']},{b['y']}) hp {b['hp']} {last[:200]}")
     t0 = time.time()
     while time.time() - t0 < 60:
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break

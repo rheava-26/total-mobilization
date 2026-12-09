@@ -331,3 +331,210 @@ lab's own refused arguments and thrown recipe hooks (the same count on both full
 - A usage-limit stop paused the work for about nine hours.
 - Each full agentlink run left `run_agent.sh` supervisor loops behind (six, sleeping 10 s and polling a server that had
   exited); stopped by PID. Worth a look in the lab's own agent-launch checks.
+
+# movepass2 (from 3.1.26, be125a6): go_to that travels like a player
+
+Goal (Eve): get agent pathfinding working. The previous pass made the walk sound; what still stalled real runs was that
+`go_to` only walked: when no walk existed it refused with a hint ("the goal is 24 tiles up ... climb with body_build_up")
+and the agent had to chain dig, build and bridge calls by hand. Measured the same way as above (`AL_ONLY_MOVE=1`, the
+same course, the same seeds), but with the client's default of a fresh course per trial (no `--move-keep`), so the
+baseline was run again on be125a6 (`base`, 175 trials) and the after run (`after`) on this branch's final build.
+
+## What changed (all agent-only)
+
+Every change is in agent code (`Common/Agents`), behind `MovementAbilities.AgentNav` / an agent controller, or inside
+`PathSearch.ExpandAgent` (agent profile only). Each has a `LEVY_*=0` switch for A/B in one build.
+
+1. **go_to travels** (`Body/AgentWayfinder.cs`, `Body/AgentTravelGo.cs`; `LEVY_TRAVELWORK=0` = walk only). One A* over
+   tiles: the agent walk model (walk, step, jump, fall to the safe fall, gaps, swim, ropes, a body two columns wide) plus
+   work edges: a tunnel (the next column's three body cells mined), stairs up and down, a shaft (both body columns, then
+   the fall to the next floor), a climb (one rope, platform or block a row; rope alone only under something it can hang
+   from, and the body then steps off sideways) and a bridge piece (a platform or block under the next column). Costs are
+   tiles of walking: a mined block costs the bag pickaxe's real hits (vanilla's `GetPickaxeDamage` at its pick power)
+   times its use time over the body's run speed, plus the whole column of sand or silt that falls in when it opens; a
+   climbed row or bridge piece about 3.5 tiles; work is weighted 1.2 so a walk wins when it is about as quick. A wide jump
+   over a drop that kills costs as much as a bridge when the bag can bridge. Never mined: furniture (the agent's own too)
+   and the block it stands on or hangs from, chests, doors, traps, pressure plates, explosives, tiles of a housed town
+   NPC's room (vanilla's room check from each home), blocks within two tiles of lava, blocks beside a tile that hurts on
+   touch, blocks the pickaxe cannot break. Platforms are never mined (a dig only takes solid blocks). The plan respects
+   the agent's bounds (box, max_drop, the path cap).
+   - Walking first: the route planner's own walk to the goal is asked for at the same time; when it exists, fits the path
+     cap and is no longer than 1.15 x the plan's cost + 6 tiles, the body just walks it (exactly the old go_to). Otherwise
+     the plan's legs run one at a time: walk (the route planner), dig (`DigToAction`, aimed a step past the leg's end),
+     climb (`BuildUpAction` with platforms, `PillarUpAction` with blocks, else rope), bridge (`BridgeAction`), and the way
+     is planned again after every work leg. A walk that gets stuck hands over to a plan from where it stopped, with the
+     stuck steps closed to walking; a leg that makes no headway for 8 s fails and its target is closed to that kind of
+     work; a trip ends after 40 plans, 4 failed legs in a row, or 10 minutes.
+   - `walk_only: true` keeps the plain walk. Scripts that only walk (explore, gather, guard, build, loot, the
+     mining-claim workers, the C# labs) pass it; the go_to / return_home scripts and `queue` steps travel.
+   - The answer names the work: "arrived at (x,y); on the way it dug 12 blocks, built up 6 tiles, bridged 11 tiles (bag:
+     +12 Stone Block, -11 Wood Platform)". A goal level with or lower than the body digs as readily as one above it.
+   - Planning cost: about 2000 nodes a tick (a few ms), a trip's plans 5-15 ms each on the course, up to ~40 ms on long
+     real trips (`travel` / `planMs` in each trial record).
+2. **dig_to**: where the step up is open air (the dig came out into a cave under its goal) a block from the bag is placed
+   there and stepped onto (`LEVY_STAIRBLOCKS=0`); where the step down opens onto a drop the body takes unhurt (and not
+   onto anything that hurts) it walks off into it instead of stopping (`LEVY_DIGDROP=0`); a step short of a ledge is
+   walked even though the look-ahead sees the drop beyond it (`LEVY_SHORTSTEP=0`).
+3. **Hazards**: agent routes do not stand on or beside tiles that hurt on touch (vanilla's touch-damage sets: spikes,
+   thorns, cactus, hot tiles) or on a pressure plate (`LEVY_AGENTHAZARD=0`); travel digs keep two tiles from lava.
+4. **Ropes**: a step off a rope a row up needs the rope's own column clear at the new head row (the body rises in it
+   before it moves over). The rope run holds the body on the rope's centre, off a shaft wall it would overlap
+   (`LEVY_ROPECENTRE=0`).
+5. **Slimes on the road**: a walking agent body (not fighting) jumps a hostile standing in the next ~2.5 tiles on its own
+   rows with a player's full jump (`LEVY_AGENTHOP=0`); three hits within 8 s on a go_to / return_home trip give the road
+   to the fight AI for 5 s (`LEVY_ROADFIGHT=0`).
+6. **A body perched on a hole's edge** where its route falls straight down the hole steps off the edge into it
+   (`LEVY_HOLENUDGE=0`).
+7. **explore** checks a frontier target with the agent walk model (ropes, water, gaps, two columns wide) over the trip's
+   box with 20000 nodes, instead of the 3000-node centred short search without ropes (`LEVY_WAYREACH=0`).
+
+Lab additions: five stations (`wall_thick`; `pocket_low`; `cliff_up` with wood, rope, a pickaxe, platforms; `bridge_gap`
+with platforms, wood, nothing; `walk_round`), `walk_only` trials on the dig stations, `--move-part freeze`
+(`lab_move_freeze`: Ada's freeze candidates), `lab_move_hazards` and the death event's cause in each trial record, the
+last plans per trial (`plans`), and return_home pairs a player walks both ways (`real-home2-*`).
+
+## Numbers (base = be125a6, final = this branch's last commit; same course, seeds and client)
+
+`AL_ONLY_MOVE=1 AL_MOVE_ARGS="--move-part course,walk,real,freeze"`, one run each. Pass rule = `mvreport.py`'s, each
+run judged by its own expectation (three dig stations expect a refusal from go_to in base and an arrival after:
+`tunnel2`, `hell1`, `sand_tunnel` go; `hell2_dry` script expects either). A go trial is cut at 45 s (scripts 60-90 s),
+as before; a trip still digging then counts as a timeout, which the pass rule counts as a failure.
+
+The same 142 trials as the first audit (base2):
+
+| part | trials | passed base -> final | reached | deaths | stuck spells | timeouts | trial time |
+|---|---|---|---|---|---|---|---|
+| course | 87 | 81 -> 78 | 66 -> **71** | 0 -> 0 | 84 -> 133 | 0 -> 5 | 701 s -> 996 s |
+| real `go` (random pairs) | 36 | 33 -> 21 | 7 -> **11** | 3 -> 3 | 36 -> 135 | 0 -> 12 | 407 s -> 1201 s |
+| real scripts | 19 | 11 -> **16** | 6 -> **9** | 3 -> **1** | 79 -> 99 | 1 -> 0 | 828 s -> 857 s |
+| all 142 | 142 | 125 -> 115 | 79 -> **91** | 6 -> **4** | 199 -> 367 | 1 -> 17 | 1936 s -> 3053 s |
+
+All 175 trials both runs share: passed 153 -> 145, reached 100 -> **114**, deaths 7 -> **4**, timeouts 1 -> 18.
+Walkable pairs (the oracle walks them): reached 14/18 -> **16/18**, deaths 1 -> **0** (walk10 and walk07's script
+arrive; walk02 is refused-or-worked-round instead of dying on spikes; walk05's script ran out of time once).
+New trials (25: the five stations, the walk_only trials, the return_home pairs): **24 pass**; the one failure is
+vinerope_shaft walk_only (expected to reach; the exit is closed, see below).
+
+Reading them honestly:
+- **Reached goes up everywhere; "passed" goes down on real go** because 12 of those trials used to pass by refusing in
+  2-5 s and now dig or build for the whole 45 s. In the final run 11 of the 18 timeouts had cut the distance to the goal
+  by a third or more when the trial was cut (hell1 21 -> 1, real13 45 -> 10, real20 93 -> 29, real19 80 -> 31, the two
+  45-deep shafts 45 -> 4 and 45 -> 13); 6 made no headway (real01, real02, real08, real17, real18, real23).
+- **Deaths**: the four left are two Rolling Cactus deaths at the start tile of a real pair (real03 at (845,640), real05
+  at (827,382): the lab put the body down touching it), the go_to script of real02 (in the cave with 57 Rolling Cactus;
+  a script trial does not capture the death event, cause not recorded) and one explore death at a cave start. No fall
+  or lava death in any run; no spike death on a planned route in the final run (walk02 and real14 died on spikes in base).
+- **Stuck spells and time** go up because the body now works where it used to give up (mining is a "stuck spell" to the
+  tracker: it stays within a tile for 2 s).
+- Course stations that now arrive: `tunnel2`, `hell1` (go digs), `ledge_high` script with a pickaxe, `hell2_dry` and
+  `fall_lethal` scripts (dig down beside the drop), and on the new stations `wall_thick` (12 blocks, 13 s),
+  `pocket_low` (43 blocks, 42-50 s), `cliff_up` with wood (6 tiles built up, 8 s), platforms (12 s), a pickaxe or rope
+  (stairs, 47 s), `bridge_gap` with platforms or wood (11 pieces, 12 s). `walk_round` walks round (no digging) and
+  every `walk_only` and empty-bag trial is refused with the old reason.
+- Real pairs that now arrive by work: real04 (bridged 4 + built up 1), real09 (dug 41), real11 (built up 33, first
+  after-run), real16 / real18 / real22 scripts; the two old return_home pairs whose home sat across a 17-wide gap and on
+  a ledge arrive (they bridge); the new return_home pairs (walkable both ways) arrive 4/4.
+
+Slimes on the road (`AL_ONLY_AGENTFIX=1 AL_TRAVEL_ONLY=3`, the agentfix strip: 150 tiles, five slimes, travel mode),
+three trips each:
+
+| | ticks | polls suspended for a fight | HP at the end | westward drift | slimes left |
+|---|---|---|---|---|---|
+| hop and road fight off (`LEVY_AGENTHOP=0 LEVY_ROADFIGHT=0`) | 3080, 1988, 2516 | 26, 11, 20 | 43, 47, 73 | 21, 6, 21 | 1, 1, 0 |
+| on | **768, 847, 761** | **0, 0, 0** | **92, 93, 100** | 0, 2, 0 | 5, 5, 5 |
+
+Ordinary levies (CombatHarness `LEVY_HARNESS_SCENARIO=travel`, the 960-tile walk course carved into a ShipWorld copy,
+15 levies: none, boots, wings, hooks; `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20 NOHOP=1`):
+
+| run | arrived | mean / max arrival | route nodes | planner routes | pathfinder calls | stuck | exceptions |
+|---|---|---|---|---|---|---|---|
+| be125a6 run 1 | 15/15 | 77.4 / 93.4 s | 84218 | 105 found | 83 | 0 | 0 |
+| be125a6 run 2 | 15/15 | 77.2 / 93.2 s | 84121 | 105 found | 84 | 0 | 0 |
+| mid-pass build | 15/15 | 77.5 / 93.0 s | 84362 | 105 found | 80 | 0 | 0 |
+| final | 15/15 | 77.2 / 93.3 s | 83699 | 105 found | 84 | 0 | 0 |
+
+The final build sits inside the baseline's run-to-run spread (spawn positions jitter). (The world this scenario used to
+run on, LevyTest.wld, is not on this machine; `harness.sh` in the lab dir ran it on a ShipWorld copy, so these numbers
+are not comparable with the first audit's 5810-tick table, only with each other.)
+
+Agent-only by construction: the shared files changed are `Pathfinder.cs` (inside `ExpandAgent` and its `AStand`, used
+only by the agent profile) and `SoldierNPC.Movement.cs` (three lines, each behind `Abilities.AgentNav`); the rest is in
+`Common/Agents`.
+
+## What the earlier open cases turned out to be
+
+- **walk02 deaths** (OBSERVED): spikes. The hazard scan finds 13 spike tiles around the pair and the death event says
+  "died of a hazardous tile (spikes, a trap or similar) at (3750,857)". The oracle and the route search both treated
+  spikes as floor. `real14` is the same (36 spike tiles; it was booked as a hostile kill before). `real02`, `real03` and
+  the desert digs die on Rolling Cactus (tile 484, 26-66 of them around those starts). Agent routes now keep off every
+  tile that hurts on touch; a pair whose only walk crosses spikes is refused or worked round.
+- **walk10** (OBSERVED, fixed): the route falls straight down the column under the body (`p0=(0,8)`), the body rests on
+  the hole's edge (`dropWhy=solid-under-edge`, no platform, so the platform nudge does not apply) and stands still. The
+  agent nudge off the edge fixes it (walk10 arrives in both after runs).
+- **vinerope_shaft** (OBSERVED): not a rope-run bug. The stone cap over the vine sits at head height for the step off the
+  rope onto the ledge: from the rope's top (feet a row below the ledge) the body has to rise a row, and in the rope's
+  column that row is the cap. The route planned the exit because the rope's row-up exit only checked the destination
+  column; the hop off hit the cap and the body fell back down the shaft every time (the "stall, ban, replan" loop; the
+  rope run itself climbs fine). `climb_out` and `climb_rope` end the same way ("the hop off ... fell short"). The exit
+  rule now checks the rope column too; the route is then partial, which is the truth. With a pickaxe a player mines the
+  cap (one block): the trip planner does not plan that yet (rope cells have no dig edges), so `vinerope_shaft` go still
+  fails (it now tries stairs up the shaft wall and runs out of time). The centring of the rope run off the shaft wall is
+  kept (INFERRED harmless; it is not what blocked the climb).
+- **desert-cave digs** (`real-dig1`, `real-dig3`, OBSERVED from the traces): hypothesis (b) holds: the dig opens into a
+  cave and the body drops below its goal row (real-dig1 ended 11-13 rows under it); then the "up" step has no block to
+  step onto in open air, so the stairs go level and the body walks back and forth under the goal (the 300-450 tiles of
+  "wandering"). Hypothesis (a) (sand refilling) adds to it (sand columns over the dig), (c) was not seen. Fixed in
+  `dig_to`: a block is placed for the step, and a step that opens onto a safe drop is walked off. real-dig1 is now
+  no longer wander (real-dig1 path 398 -> 0 tiles, 90 s -> 7 s; real-dig3 441 -> 27 tiles in the last after-run) but
+  they still do not arrive: both end "gave up after 401 steps" (see below).
+- **return_home pairs**: the old pairs put home on a sky island and behind cliffs (the world spawn the lab sets). With the
+  travel planner two of the four old pairs now arrive (one by bridging a 17-wide gap). The new pairs (`real-home2-*`, on
+  the surface, walkable both ways by the oracle): 4/4 after the first after-run, 3/4 in the second (home2-1 failed on a
+  desert surface with cacti: the hazard rule then counted cactus, which does not hurt in a normal world), 4/4 in the
+  final run.
+- **Slimes on the road** (OBSERVED, `AL_ONLY_AGENTFIX=1 AL_TRAVEL_ONLY=3`, the 150-tile strip with 5 slimes, travel
+  mode): with the hop and the road fight off (`LEVY_AGENTHOP=0 LEVY_ROADFIGHT=0`) the three trips took 3080, 1988 and
+  2516 ticks, 11-26 polls suspended for a fight, HP at the end 43, 47, 73, westward drift up to 21 tiles. With them on:
+  768, 847 and 761 ticks, no fight at all, HP 92, 93, 100, drift 0-2 tiles, the five slimes left alive. All agentfix
+  travel checks pass both ways.
+- **Ada's freezes** (lab `--move-part freeze`, two runs): none of the candidates freezes the body. A stone block in the
+  body's head row or feet row (the box overlaps a solid tile), three sand blocks dropped on its head, the body put over
+  a 2-wide hole resting 3 px on the edge, and a sloped floor: in each, hold right walks 8-15 tiles, jump lands, go_to
+  arrives. So the remaining candidates are the ones not reproduced here: a latched grappling hook (not attempted: needs
+  a hook in the agent's slot and a cast), and states the lab cannot set up by hand (a body inside a tile after a
+  world event, a held-key state left over from a cancelled action). INFERRED: the slope fix of the last pass was the
+  likely cause of run 5.
+
+## What still fails (hypotheses)
+
+- **Long trips through rock take longer than the lab's 45 s go trial** (real go: 12 timeouts in the final run).
+  Half are productive (real06 56 -> 28 tiles from the goal, real13 45 -> 10, real16 65 -> 44, real19 80 -> 31, real20
+  93 -> 29, real22 42 -> 17 when cut); half sit (real01, real02, real08, real17, real18, real23). Hypotheses for the
+  ones that sit: (a) a dig leg's step the body cannot get onto in a cave (the desert-dig failure below); (b) build-up
+  legs in open caves wobble (paths of 260-400 tiles while climbing a few rows); (c) the plan is redone after each leg and
+  can alternate between two ways round (no hysteresis yet). The no-headway rule (8 s, 15 s while mining in place) keeps
+  each stall short but they add up.
+- **vinerope_shaft with a pickaxe**: needs dig edges from rope cells (climb the rope, mine the cap, step off).
+- **A deep dry shaft with rope** (`hell2_dry` / `fall_lethal` with the rope kit): a player hangs rope down a shaft; the
+  planner has no "rope down" edge, so it digs a shaft beside it (it reaches the bottom at about 45 s, the trial's
+  limit). Proposal: a rope-down edge (rope from the edge to the floor, as `dig_hold` already hangs rope behind it).
+- **sand_tunnel go**: digs under the sand plug and loses time to sand falling into the steps; reaches within 11 tiles in
+  40 s. The falling-column cost makes the planner avoid the plug; DigTo's own steps still open the sand above.
+- **The desert digs** (real-dig1, real-dig3) end "gave up after 401 steps" within 7-28 s with the body barely moving:
+  the step plan repeats without a step being made. Hypotheses: (a) the stair block's placement fails (the step tile
+  overlaps the body's own box by 2 px, or nothing beside it to place against) and the fallback plans the same level step
+  again; (b) the safe-drop landing is refused (a Rolling Cactus beside it) and the step is planned again; (c) sand from
+  above refills the step every plan. INFERRED; the trace to tell them apart is the dig's own steps, not logged yet.
+- **Planning cost on long real trips**: up to a few hundred ms in total for a trip (spread at 2000 nodes a tick); the
+  plan is made again after every work leg (5-15 a trip).
+
+## Proposals that touch ordinary levies (not applied)
+
+1. **Touch-damage tiles in `PathSearch`**: levies plan over spikes, thorns and Rolling Cactus the same way (the
+   `SoldiersTakeTileHazards` config is on by default, so they bleed on them). The agent rule (`PathSearch.AHazard`) is
+   ready to share.
+2. **A body perched on a hole's edge** where the route falls down the hole: the agent nudge (`AgentHoleNudge`) applies
+   to any route-following body; the platform-only nudge leaves levies standing there too.
+3. **Rope row-up exit**: only agent routes have rope edges; nothing to change for levies.
+4. **Hop over a hostile on the road**: levies fight what they meet, so it matters less; for a levy under a Hold-fire or
+   a travel order the same rule would stop the walk-into-a-slime knockback loop.

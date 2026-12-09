@@ -94,8 +94,8 @@ namespace Levy.Common.Agents.Body
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
-				// straight down: a shaft the body's width
-				for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1)) _todo.Enqueue(new Point(x, f.Y + 1));
+				// straight down: a shaft the body's width (a platform under the feet too: the body stands on it, and the step down was never reached)
+				for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1) || (ShaftPlatformsOn && TileNav.IsPlatform(x, f.Y + 1) && !Protects(x, f.Y + 1, out _, out _, b.Inv))) _todo.Enqueue(new Point(x, f.Y + 1));
 				next = new Point(f.X, f.Y + 1);
 			}
 			else
@@ -153,6 +153,8 @@ namespace Levy.Common.Agents.Body
 			return null;
 		}
 		private Point _next; private bool _beside; private string _waterNote;
+		/// <summary>Lab switch: LEVY_SHAFTPLATFORMS=0 leaves a platform under a straight-down dig standing (the step down is then never reached).</summary>
+		internal static readonly bool ShaftPlatformsOn = Environment.GetEnvironmentVariable("LEVY_SHAFTPLATFORMS") != "0";
 		private Point? _placeAt; private int _placeType, _stairBlocks; private PlaceAction _place;
 		/// <summary>Lab switch: LEVY_STAIRBLOCKS=0 keeps the old stairs (no block placed where the step is open air).</summary>
 		internal static readonly bool StairBlocksOn = Environment.GetEnvironmentVariable("LEVY_STAIRBLOCKS") != "0";
@@ -189,7 +191,7 @@ namespace Levy.Common.Agents.Body
 			while (_todo.Count > 0)
 			{
 				Point p = _todo.Dequeue();
-				if (!Blocks(p.X, p.Y)) continue;
+				if (!Blocks(p.X, p.Y) && !TileNav.IsPlatform(p.X, p.Y)) continue;
 				_mine = new MineAction(p, false);
 				var r = _mine.Start(b);
 				if (r == null) return null;

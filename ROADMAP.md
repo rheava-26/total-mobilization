@@ -431,6 +431,16 @@
     - Builder's lab: 512/2. Its last 4 commits were only spot-checked.
     - Proposals for ordinary levies (awaiting Eve): avoid spikes in pathing; step off a hole's edge when the route drops into it.
   - ▶ Verifying 3.1.27, in order: full lab (-b) → boot A → shipworld B.
+  - ▶ `movepass3` (from c412095, ports 9620-9629, lab /home/user/movepass3-lab), in priority order:
+    1. Re-baseline the real-move benchmark.
+    2. Make Ada's house pit cases succeed reliably (find why they vary between runs).
+    3. Planner/executor disagreements ("a way exists", 26 cases).
+    4. dig_to "next step" failures (32).
+    5. Still busy at the time limit (32): tell real progress from flailing, and fix flailing.
+    6. go_near gets go_to's travel.
+    7. Cave deaths.
+    8. The flaky companion 3 join in the full lab.
+    Agent-only.
   - My call (agent-only, so not asked): auto-dig/build in go_to is on by default. A player does it; agents chaining tools by hand is where real runs stall.
 - Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.

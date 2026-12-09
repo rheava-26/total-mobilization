@@ -214,3 +214,10 @@ door (long against the straight distance), and the pit's exits are single steps 
   a fall that kills (seg2-042).
 - **Not run**: hostiles as-is; the cmp runs (`/home/user/cmp`: no view record, so no kit or rewind, and their end
   worlds are gone); nudges (walk, hold, jump) and gather; the 86 cases outside the sample.
+
+## The rest of the lab
+
+The full agentlink lab on this branch (3.1.26 plus this lab, `agentlink_lab.sh -b -t 08`, AL_TIMEOUT=6000, 2026-12-09):
+**514 pass / 0 fail**, 74 exception lines (the lab's own thrown recipe hooks and refused arguments, as before). The real-move
+lab adds commands only; nothing outside `--only-realmove` calls them. Three `run_agent.sh` supervisor loops outlived the
+run again (MOVEMENT_AUDIT.md, process notes) and were stopped by PID.

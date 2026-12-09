@@ -222,6 +222,20 @@ namespace Levy.Content.NPCs
 		/// <summary>Lab switch: LEVY_SHORTSTEP=0 keeps the ledge refusal for a dig's step beside a drop (A/B).</summary>
 		internal static readonly bool AgentShortStepOn = Environment.GetEnvironmentVariable("LEVY_SHORTSTEP") != "0";
 
+		/// <summary>(agent) The body stands with one edge of its box on the floor and the other over an open hole: the side to step toward to drop into it (0 = none). Only where the route goes down.</summary>
+		internal int AgentHoleNudge()
+		{
+			if (!AgentHoleNudgeOn) return 0;
+			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f);
+			if (x0 >= x1) return 0;
+			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
+			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
+			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
+			return 0;
+		}
+		/// <summary>Lab switch: LEVY_HOLENUDGE=0 leaves a body perched on a hole's edge where it stands (A/B).</summary>
+		internal static readonly bool AgentHoleNudgeOn = Environment.GetEnvironmentVariable("LEVY_HOLENUDGE") != "0";
+
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()
 		{

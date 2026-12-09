@@ -90,7 +90,7 @@ namespace Levy.Common.Agents.Body
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
 			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
-			_todo.Clear();
+			_todo.Clear(); _placeAt = null;
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
@@ -112,6 +112,9 @@ namespace Levy.Common.Agents.Body
 					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y - 3)) _todo.Enqueue(new Point(x, f.Y - 3)); // head room for the hop
 					for (int y = f.Y - 3; y <= f.Y - 1; y++) if (Blocks(cx, y)) _todo.Enqueue(new Point(cx, y));
 					next = new Point(cx, Blocks(cx, f.Y) || TileNav.IsFloor(cx, f.Y) ? f.Y - 1 : f.Y);
+					// open air where the step should be (the dig came out into a cave under the goal): a player puts a block down there and steps up onto it, from the blocks the dig filled the bag with
+					if (StairBlocksOn && next.Y == f.Y && _goal.Y < f.Y - 1 && !TileNav.IsSolid(cx, f.Y) && TileNav.IsFloor(cx, f.Y + 1) && !TileNav.HasLava(cx, f.Y) && PillarUpAction.BlockSlot(b, 0) is int bs && bs >= 0)
+					{ _placeAt = new Point(cx, f.Y); _placeType = b.Bag[bs].type; next = new Point(cx, f.Y - 1); }
 					for (int y = next.Y - 3; y <= next.Y - 1; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
 				}
 				else if (down && !TileNav.IsFloor(cx, f.Y + 2) && !Blocks(cx, f.Y + 1) && !Blocks(cx, f.Y + 2))
@@ -134,6 +137,7 @@ namespace Levy.Common.Agents.Body
 					for (int y = f.Y - 2; y <= f.Y; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
 				}
 			}
+			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) _placeAt = null;
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
 			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
@@ -149,6 +153,9 @@ namespace Levy.Common.Agents.Body
 			return null;
 		}
 		private Point _next; private bool _beside; private string _waterNote;
+		private Point? _placeAt; private int _placeType, _stairBlocks; private PlaceAction _place;
+		/// <summary>Lab switch: LEVY_STAIRBLOCKS=0 keeps the old stairs (no block placed where the step is open air).</summary>
+		internal static readonly bool StairBlocksOn = Environment.GetEnvironmentVariable("LEVY_STAIRBLOCKS") != "0";
 		/// <summary>Water at the feet, beside them, or in the tiles the step opens: the dig will be wet.</summary>
 		private static bool WaterBy(Point f, Point next)
 		{
@@ -190,24 +197,63 @@ namespace Levy.Common.Agents.Body
 				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
 				_mined++;
 			}
+			if (_place != null)
+			{
+				_place.Age++; var pr = _place.Tick(b);
+				if (pr == null && _place.Age < _place.MaxTicks) { Progress = "placing a step"; return null; }
+				_place = null; if (pr != null && pr.Ok) _stairBlocks++; else { _placeAt = null; _next = new Point(_next.X, _next.Y + 1); }
+			}
+			else if (_placeAt.HasValue && _walk == null)
+			{
+				var pa = _placeAt.Value; _placeAt = null;
+				if (!TileNav.IsSolid(pa.X, pa.Y))
+				{
+					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
+					if (pr == null) { Progress = "placing a step"; return null; }
+					_place = null; if (pr.Ok) _stairBlocks++; else _next = new Point(_next.X, _next.Y + 1);
+				}
+			}
 			// walk onto the step (a short hop: the movement code steps up one tile and drops down a shaft by itself)
 			if (_walk == null)
 			{
 				Point st = _next;
-				if (!TileNav.IsStandable(st.X, st.Y)) { if (!AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet)) { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "")); } }
+				if (!TileNav.IsStandable(st.X, st.Y) && !AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet))
+				{
+					// the step opens onto a drop (a cave under the dig): a fall the body takes unhurt onto a floor is walked off, as a player drops into the cave
+					if (SafeDropOn && SafeLanding(b, _next, out Point land)) { st = land; _dropping = true; }
+					else { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "")); }
+				}
 				_walk = new Walker(st, 0, 0) { AnyInTile = true }; // arrived when the feet are in the step's tile: 'a tile early' had the dig plan the same row twice before the body dropped
 			}
+			if (_dropping) b.KeyDropMode = 1;   // the held key walks off the edge (a drop deeper than a safe fall is still refused)
 			b.Steer = true; // a dig step is a tile or two through the passage the dig cut: walked straight, not routed (a route to it wandered 300 tiles in a real cave)
 			var w = _walk.Step(b);
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
-			_walk = null; b.Goal = null;
+			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
 			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out
 			var fe = b.FeetTile;
 			if (w == null && fe == _lastFeet && _mined == _lastMined) { if (++_samePlans >= 3) return Fail($"dig stuck at ({fe.X},{fe.Y}): the body cannot get onto the next step ({_next.X},{_next.Y}) ({_steps} steps, {_mined} blocks mined). Dig another way (body_dig_hold), or build up a step"); }
 			else _samePlans = 0;
 			_lastFeet = fe; _lastMined = _mined;
 			return Plan(b);
+		}
+		private bool _dropping;
+		/// <summary>Lab switch: LEVY_DIGDROP=0 stops a dig whose step opens onto a drop, as before.</summary>
+		internal static readonly bool SafeDropOn = Environment.GetEnvironmentVariable("LEVY_DIGDROP") != "0";
+		/// <summary>The floor the body lands on dropping down column <paramref name="at"/>.X from the step's row: no deeper than a fall it takes unhurt (or into water), no lava.</summary>
+		private static bool SafeLanding(AgentBody b, Point at, out Point land)
+		{
+			land = default; var ab = b.Npc.AgentAbilities;
+			int safe = ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.FallDamageEnabled ? 200 : 25 + (ab?.ExtraFall ?? 0) - 3;
+			for (int d = 0; d <= safe && TileNav.InBounds(at.X, at.Y + d); d++)
+			{
+				int y = at.Y + d;
+				if (TileNav.HasLava(at.X, y)) return false;
+				if (TileNav.IsSolid(at.X, y)) return false;
+				if (TileNav.IsDeepWater(at.X, y) || TileNav.IsStandable(at.X, y)) { land = new Point(at.X, y); return true; }
+			}
+			return false;
 		}
 		private int _upDir, _samePlans, _lastMined = -1; private Point _lastFeet = new Point(-1, -1);
 	}

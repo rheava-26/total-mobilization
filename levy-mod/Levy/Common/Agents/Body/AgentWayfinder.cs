@@ -179,7 +179,7 @@ namespace Levy.Common.Agents.Body
 			}
 			if (float.IsPositiveInfinity(c)) return c;
 			// sand, silt or slush overhead falls into the hole as it opens: the dig has to clear it again
-			if (TileNav.InBounds(x, y - 1)) { Tile up = Main.tile[x, y - 1]; if (up.HasTile && TileID.Sets.Falling[up.TileType]) c += 3f * (hitsOf(up.TileType)); }
+			for (int k = 1; k <= 30 && TileNav.InBounds(x, y - k); k++) { Tile up = Main.tile[x, y - k]; if (!up.HasTile || !TileID.Sets.Falling[up.TileType]) break; c += hitsOf(up.TileType) + 1f; }   // the whole column of it comes down
 			return c;
 		}
 		private float hitsOf(ushort ty) => _typeCost.TryGetValue(ty, out float c) && !float.IsPositiveInfinity(c) ? c : 6f;
@@ -239,7 +239,7 @@ namespace Levy.Common.Agents.Body
 			if (k == EClimb && _ropeOnly)
 			{
 				// hanging on rope it hung: on up, or off sideways onto ground beside it (as the rope climb steps off)
-				if (used < _climbCap) { float hr = Block(x, y - 3); if (!float.IsPositiveInfinity(hr)) Relax(x, y - 1, cur, g + (ClimbTile + hr) * WorkAversion, EClimb, used + 1); }
+				if (used < _climbCap) { float hr = ClimbHead(x, y); if (!float.IsPositiveInfinity(hr)) Relax(x, y - 1, cur, g + (ClimbTile + hr) * WorkAversion, EClimb, used + 1); }
 				for (int side = -1; side <= 1; side += 2)
 					for (int kk = 1; kk <= 2; kk++)
 						for (int dy = -1; dy <= 1; dy++)
@@ -281,7 +281,7 @@ namespace Levy.Common.Agents.Body
 						// stairs down: the next column's cells a row down
 						if (FloorUnder(nx, y + 1) && !AStand(nx, y + 1))
 						{
-							float c = Col(nx, y - 1, y + 1);
+							float c = Col(nx, y - 2, y + 1);   // (the dig's step down clears the column from a row over the head to the new feet)
 							if (c > 0f && !float.IsPositiveInfinity(c)) Relax(nx, y + 1, cur, g + 1.4f + (DigStep + c) * WorkAversion, EDig, used);
 						}
 					}
@@ -318,7 +318,7 @@ namespace Levy.Common.Agents.Body
 				// climbing: a piece (rope, platform, block) per row, the block over the head mined
 				if (used < _climbCap)
 				{
-					float hr = Block(x, y - 3);
+					float hr = ClimbHead(x, y);
 					if (!float.IsPositiveInfinity(hr) && !AStand(x, y - 1)) Relax(x, y - 1, cur, g + (ClimbTile + hr) * WorkAversion, EClimb, used + 1);
 				}
 			}
@@ -357,6 +357,21 @@ namespace Levy.Common.Agents.Body
 					}
 			}
 			if (!stand && !swim && !rope && !own) Fall(x, y, cur, g, EWalk, used);
+		}
+
+		/// <summary>The cost of the row a climb from (x, y) moves the head into: the block over the head and the cheaper side column (the body is two columns wide). Rope alone needs something to hang from: a block or rope within five rows over the head.</summary>
+		private float ClimbHead(int x, int y)
+		{
+			float c = Block(x, y - 3); if (float.IsPositiveInfinity(c)) return c;
+			float side = Math.Min(Block(x - 1, y - 3) + (TileNav.IsBodyClear(x - 1, y - 1) ? 0f : 50f), Block(x + 1, y - 3) + (TileNav.IsBodyClear(x + 1, y - 1) ? 0f : 50f));
+			if (float.IsPositiveInfinity(side)) return side;
+			if (_ropeOnly)
+			{
+				bool hang = false;
+				for (int k = 1; k <= 5 && !hang; k++) if (TileNav.IsSolid(x, y - 3 - k) || RopeTile(x, y - 3 - k)) hang = true;
+				if (!hang) return float.PositiveInfinity;
+			}
+			return c + side;
 		}
 
 		/// <summary>Down the column from (x, y) to where the body lands: water, a rope, or a floor within the safe fall.</summary>
@@ -398,7 +413,7 @@ namespace Levy.Common.Agents.Body
 				for (int r = 0; r <= rows; r++) if (TileNav.IsSolid(cx, y - r)) return;
 				if (TileNav.HasLava(cx, y) || TileNav.HasLava(cx, y + 1)) return;
 				if (w < 2 || !TileNav.IsFloor(cx, y + 1)) continue;
-				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost + (_bridgeCap > 0 && GapDeadly(x + side, y) ? 12f : 0f), EWalk, used);   // a jump over a drop that kills is worth a bridge when the bag has one
+				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost + (_bridgeCap > 0 && GapDeadly(x + side, y) ? (w - 1 >= 4 ? 60f : 8f) : 0f), EWalk, used);   // a jump over a drop that kills is worth a bridge when the bag has one
 				return;
 			}
 		}

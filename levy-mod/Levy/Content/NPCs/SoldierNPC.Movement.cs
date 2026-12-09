@@ -337,7 +337,7 @@ namespace Levy.Content.NPCs
 			if (h == 0 && (TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2)))
 			{
 				// (agent) a body perched one row above the ground ahead (on a platform's edge, a ledge) steps down first, and the overhang is then over its head, not in its way
-				if (Abilities.AgentNav && AgentStepDownOn && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2)) return;
+				if (Abilities.AgentNav && AgentStepDownOn && _pathFromRoute && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2)) return;
 				// an overhang at chest or head height: the body cannot duck under it and cannot jump onto it
 				_blocked = true; _blockedHard = true; BlockWhy = 5;
 				if (Abilities.HasWings) { wantFly = true; flyUp = true; FlyWhy = 5; } else HookTrigger(HookReason.Wall);
@@ -398,7 +398,21 @@ namespace Levy.Content.NPCs
 			for (int w = 0; w <= maxW; w++)
 			{
 				int cx = ax + dir * w;
-				for (int r = 0; r <= GapJumpClearRows; r++) if (TileNav.IsSolid(cx, fy - r)) return false;
+				bool upLanding = false;
+				for (int r = 0; r <= GapJumpClearRows; r++)
+					if (TileNav.IsSolid(cx, fy - r))
+					{
+						// (agent) a ledge a few rows higher across the gap: a player jumps up onto it. Its top is the floor; the three rows over it are clear and it is within the jump
+						if (Abilities.AgentNav && AgentLowLandingOn && w >= 1 && r + 1 < Abilities.JumpTiles && !TileNav.HasLava(cx, fy - r - 1)) { upLanding = true; for (int q = 1; q <= 3 && upLanding; q++) if (TileNav.IsSolid(cx, fy - r - q)) upLanding = false; }
+						if (!upLanding) return false;
+						break;
+					}
+				if (upLanding)
+				{
+					int up = Abilities.JumpTiles; if (up > jumpTiles) jumpTiles = up;
+					if (Abilities.ExtraJumps > 0 || Abilities.HasWings || _kitRocketMax > 0) _gapAssist = GapAssistTicks;
+					return true;
+				}
 				if (TileNav.HasLava(cx, fy) || TileNav.HasLava(cx, fy - 1)) return false;
 				bool lowerLanding = false;
 				if (!TileNav.IsFloor(cx, fy + 1) && Abilities.AgentNav && AgentLowLandingOn && w > 0)

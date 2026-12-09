@@ -3650,7 +3650,7 @@ def rm_trial(tk, adm, c, terr, jump):
             rec["map"] = admin("lab_rm_classes", box=[sx - 34, sx + 34, sy - 14, sy + 8])
             if goal: rec["route"] = adm_try("lab_move_route", agent=aid, x0=sx, y0=sy, x1=gx, y1=gy)
             if A.rm_probe_box:
-                bx0, bx1, by0, by1 = [int(v) for v in A.rm_probe_box.split(":")]
+                bx0, bx1, by0, by1 = (sx - 12, sx + 12, sy - 5, sy + 6) if A.rm_probe_box == "start" else [int(v) for v in A.rm_probe_box.split(":")]
                 pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
         events(tk, 0.05)

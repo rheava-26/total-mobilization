@@ -724,7 +724,7 @@ namespace Levy.Common.Movement
 				int fy = y + d;
 				if (!InWindow(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
-				if (ASwim(x, fy)) { Relax(x, fy, cur, c, KindFall); return; }
+				if (ASwim(x, fy)) { if (d <= lim || APool(x, fy)) Relax(x, fy, cur, c, KindFall); return; }   // (a fall past the safe fall only into a settled pool: a stream or a puddle does not break it)
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
@@ -732,6 +732,14 @@ namespace Levy.Common.Movement
 					return;
 				}
 			}
+		}
+
+		/// <summary>Agent: water that breaks a long fall: deep at the landing and the row over it, and deep all the way down to its floor (a pool that has settled, not water still falling or a puddle).</summary>
+		public static bool APool(int x, int fy)
+		{
+			if (!TileNav.IsDeepWater(x, fy) || !TileNav.IsDeepWater(x, fy - 1)) return false;
+			for (int k = 1; k <= 40; k++) { if (TileNav.IsFloor(x, fy + k)) return true; if (!TileNav.IsDeepWater(x, fy + k)) return false; }
+			return true;
 		}
 
 		/// <summary>Agent: a running jump over a gap up to the player's gap width, landing level; a wider gap needs more head room for the arc.</summary>

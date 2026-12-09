@@ -388,7 +388,7 @@ namespace Levy.Common.Agents.Body
 				int fy = y + d;
 				if (!In(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
-				if (ASwim(x, fy)) { Relax(x, fy, cur, c, kind, used); return; }
+				if (ASwim(x, fy)) { if (d <= _safe || PathSearch.APool(x, fy)) Relax(x, fy, cur, c, kind, used); return; }
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, kind, used);
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
@@ -406,7 +406,7 @@ namespace Levy.Common.Agents.Body
 			{
 				int fy = y + d;
 				if (!In(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy)) return;
-				if (TileNav.IsDeepWater(x, fy)) { Relax(x, fy, cur, g + 1f + d * FallEdgeCost, EDig, used); return; }
+				if (TileNav.IsDeepWater(x, fy)) { if (d <= _safe || PathSearch.APool(x, fy)) Relax(x, fy, cur, g + 1f + d * FallEdgeCost, EDig, used); return; }
 				if (FloorUnder(x, fy)) { if (d <= _safe) Relax(x, fy, cur, g + 1f + d * FallEdgeCost, EDig, used); return; }
 			}
 		}

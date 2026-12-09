@@ -679,6 +679,7 @@ namespace Levy.Common.Movement
 						{
 							int row = Math.Min(y, y + dy); bool clr = true;   // the body's rows as it passes over: a step a row up is made at that row's height (a hop off the rope's top onto the ledge)
 							for (int m = 1; m <= k && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (dy < 0 && TileNav.IsSolid(x, y + dy - 2)) clr = false;   // (a step a row up rises in the rope's own column first: a block over the head there closes it, as a cap over a vine does)
 							if (clr && AStand(x + side * k, y + dy)) { Relax(x + side * k, y + dy, cur, g + 1f + k + (dy < 0 ? 1f : 0f), KindRope); found = true; }
 						}
 						if (found) break;

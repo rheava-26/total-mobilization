@@ -246,6 +246,7 @@ namespace Levy.Common.Agents.Body
 						{
 							int row = Math.Min(y, y + dy); bool clr = true;
 							for (int m = 1; m <= kk && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (dy < 0 && TileNav.IsSolid(x, y + dy - 2)) clr = false;   // (a step a row up rises in the rope's own column first: a block over the head there closes it, as a cap over a vine does)
 							if (clr && AStand(x + side * kk, y + dy)) Relax(x + side * kk, y + dy, cur, g + 1f + kk, EWalk, used);
 						}
 				return;
@@ -351,6 +352,7 @@ namespace Levy.Common.Agents.Body
 						{
 							int row = Math.Min(y, y + dy); bool clr = true;
 							for (int m = 1; m <= kk && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (dy < 0 && TileNav.IsSolid(x, y + dy - 2)) clr = false;   // (a step a row up rises in the rope's own column first: a block over the head there closes it, as a cap over a vine does)
 							if (clr && AStand(x + side * kk, y + dy)) { Relax(x + side * kk, y + dy, cur, g + 1f + kk + (dy < 0 ? 1f : 0f), EWalk, used); found = true; }
 						}
 						if (found) break;

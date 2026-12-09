@@ -3618,9 +3618,11 @@ def rm_trial(tk, adm, c, terr, jump):
         b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1
         tol = 4 if c["call"].startswith("script:") else (int(c["args"].get("reach_tiles", 4)) + 1 if c["call"] == "go_near" else 2)
         reached = goal is not None and fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
-        if c["call"] == "build_up": reached = feet_y is not None and feet_y <= gy + 1
-        if c["call"] == "script:climb_out": reached = feet_y is not None and ((goal and feet_y <= gy + 1) or (not goal and ended == "script_done"))
-        if goal is None and c["call"] != "script:climb_out": reached = ended == "script_done"
+        time_stop = "stop condition: time limit" in (text or "")
+        if c["call"] == "build_up": reached = feet_y is not None and sy - feet_y >= max(1, int(c["args"].get("tiles", 1)) - 1)
+        if c["call"] == "script:climb_out": reached = feet_y is not None and ((goal and feet_y <= gy + 1) or (not goal and ended == "script_done" and not time_stop))
+        if c["call"] in ("script:explore", "script:mine_until"): reached = ended == "script_done"   # these run to the time limit; a stuck or died end is the failure
+        elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
         reached = bool(reached) and (rep.get("deaths") or 0) == 0
         rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
         for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y"):

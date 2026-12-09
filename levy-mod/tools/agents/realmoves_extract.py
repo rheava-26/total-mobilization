@@ -169,6 +169,7 @@ def extract(name, d, rd):
                 cur = 0; anchor = (s[1], s[2])
         if cur >= 4: spells += 1
         reached = goal is not None and abs(fx - goal[0]) <= tol and abs(fy - goal[1]) <= tol
+        if kind == "build_up": reached = sy - fy >= max(1, (sy - goal[1]) - 1)
         if died: outcome = "died"
         elif cut is not None: outcome = "cancelled" if cut["tool"] in ("cancel_action", "cancel_script") else "replaced"
         elif goal is None: outcome = "ended"
@@ -238,6 +239,8 @@ def extract(name, d, rd):
             if cur >= 4: spells += 1
             reached = goal is not None and abs(fx - goal[0]) <= 4 and abs(fy - goal[1]) <= 4
             if sname == "climb_out" and goal is not None: reached = fy <= goal[1] + 1
+            if goal is None:   # explore and mine_until run to a stop condition; return_home and climb_out must end done before their time runs out
+                reached = bool(end) and end["kind"] == "script_done" and (sname in ("explore", "mine_until", "gather") or "stop condition: time limit" not in end.get("text", ""))
             oc = {"script_done": "done", "script_stuck": "stuck", "script_cancelled": "cancelled", "script_died": "died"}.get(end["kind"], "?") if end else "unended"
             c.update(end=[fx, fy], secs=round((et - t0) / 60.0, 1), reached=reached, outcome=oc, message=(end or {}).get("text", "")[:300], path_tiles=round(path, 1), stuck_spells=spells)
             calls.append(c)
@@ -281,6 +284,7 @@ def extract(name, d, rd):
                     se = after(a, seg[2][0])[:1] or [seg[2]]; fs = se[0]; fx, fy = int(math.floor(fs[1])), feet(fs[2])
                     tol = 2 if kind != "go_near" else int(s.get("reach_tiles", 4)) + 1
                     reached = goal is not None and abs(fx - goal[0]) <= tol and abs(fy - goal[1]) <= tol
+                    if kind == "build_up": reached = sy - fy >= max(1, (sy - goal[1]) - 1)
                     failed_here = stuck_step == i
                     c.update(end=[fx, fy], secs=round((fs[0] - st_tick) / 60.0, 1), reached=reached, outcome=("stuck" if failed_here else ("done" if reached or goal is None else "ended_short")),
                              message=end.get("text", "")[:300] if failed_here else None)

@@ -106,6 +106,7 @@ namespace Levy.Common.Agents.Link
 				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
 			};
+			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
 			if (sol != null) { o["route_dbg"] = sol.DebugRoute(); o["life"] = sol.NPC.life; o["life_max"] = sol.NPC.lifeMax; o["jump_tiles"] = sol.AgentAbilities?.JumpTiles ?? -1; o["gap_tiles"] = sol.AgentAbilities?.GapTiles ?? -1; o["run"] = sol.AgentAbilities?.MaxRunSpeed ?? -1f; }
 			return o;
 		}
@@ -378,6 +379,35 @@ namespace Levy.Common.Agents.Link
 			{ // a flat walk (the control)
 				var s = Cell("flat", 30);
 				s.Start = P(s.X0 + 3, s.F - 1); s.Goal = P(s.X0 + 26, s.F - 1);
+			}
+			// ---- travel that needs work (movepass2): a player digs, builds up or bridges with what the bag holds
+			{ // a stone wall four thick from floor to ceiling across the corridor: no way round
+				var s = Cell("wall_thick", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 16, x0 + 19, f - Up, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 34, f - 1);
+			}
+			{ // the goal in a sealed pocket ten rows under the floor, off to the side: lower, and only reached by digging
+				var s = Cell("pocket_low", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 20, x0 + 24, f + 8, f + 10, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 22, f + 10);
+			}
+			{ // a sheer cliff 12 high with the goal on top and no way up: build up (rope, platforms, blocks) or dig stairs into it
+				var s = Cell("cliff_up", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 33, f - 12, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 13);
+			}
+			{ // a 14-wide gap over a 34-deep pit (a fall that hurts, and no way out of the bottom): bridge it
+				var s = Cell("bridge_gap", 44); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 27, f, f + 33, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 38, f - 1);
+			}
+			{ // a two-thick wall with a walk round under it (down a step-pit and up stairs): the walk is about as quick, so the body walks
+				var s = Cell("walk_round", 44); int x0 = s.X0, f = s.F;
+				Box(x0 + 20, x0 + 21, f - Up, f - 1, Stone);
+				Box(x0 + 12, x0 + 29, f, f + 3, Open);
+				for (int k = 0; k < 3; k++) Box(x0 + 26 + k, x0 + 26 + k, f + 3 - k, f + 3, Stone);
+				for (int k = 0; k < 3; k++) Box(x0 + 13 - k + 2, x0 + 13 - k + 2, f + 3 - k, f + 3, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 38, f - 1);
 			}
 			foreach (var s in list) Box(s.X0 - 2, s.X0 + s.W + 1, s.F - Up - 2, s.F + Down + 2, (x, y) => WorldGen.SquareTileFrame(x, y, false));
 			// framing can turn lab tiles (a platform beside air) into something else: the doors and track are checked after framing

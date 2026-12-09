@@ -289,7 +289,7 @@ namespace Levy.Common.Agents.Body
 				// climbing: a piece (rope, platform, block) per row, the block over the head mined
 				if (used < _climbCap)
 				{
-					float hr = Math.Min(Block(x, y - 3), Math.Max(Block(x - 1, y - 3), 0f) + Block(x, y - 3));
+					float hr = Block(x, y - 3);
 					if (!float.IsPositiveInfinity(hr) && !AStand(x, y - 1)) Relax(x, y - 1, cur, g + (ClimbTile + hr) * WorkAversion, EClimb, used + 1);
 				}
 			}

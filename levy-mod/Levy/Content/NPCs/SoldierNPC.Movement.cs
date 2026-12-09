@@ -180,6 +180,7 @@ namespace Levy.Content.NPCs
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
 				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
+				if (Abilities.AgentNav && grounded && !_blocked && jumpTiles == 0 && State == SoldierState.Follow && AgentHopHostile(dir, feet)) jumpTiles = Abilities.JumpTiles; // (agent) a hostile standing on the road ahead is jumped over, as a player jumps a slime
 			}
 
 			// goal above and close: jump to it, fly to it, or admit it is out of reach

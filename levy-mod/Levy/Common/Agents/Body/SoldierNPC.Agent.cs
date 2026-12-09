@@ -172,6 +172,32 @@ namespace Levy.Content.NPCs
 			RouteHookGiveUp(to);
 		}
 
+		/// <summary>
+		/// (agent profile) A hostile on the ground in the next few tiles of the walk, no taller than the body, with head room over the body for a full jump: the walk jumps it, as a player jumps a slime on the road instead of
+		/// walking into it (each touch knocked the body back and it walked in again). Only while the body walks somewhere (Follow), never in a fight.
+		/// </summary>
+		internal bool AgentHopHostile(int dir, Point feet)
+		{
+			var me = NPC; if (!AgentHopOn) return false; if (_agentHopCd > 0) { _agentHopCd--; return false; }
+			float front = dir > 0 ? me.Right.X : me.Left.X;
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				var t = Main.npc[i];
+				if (!t.active || t.friendly || t.townNPC || t.damage <= 0 || t.dontTakeDamage || t.lifeMax <= 5 || t.noTileCollide && t.noGravity) continue;
+				if (t.height > 56 || t.Bottom.Y < me.Top.Y + 10f || t.Top.Y > me.Bottom.Y - 2f) continue;   // taller than a jump clears, or not on the body's rows
+				float gap = dir > 0 ? t.Left.X - front : front - t.Right.X;
+				if (gap < -6f || gap > 44f) continue;
+				int clear = 0; for (int k = 1; k <= Abilities.JumpTiles; k++) { if (TileNav.IsSolid(feet.X, feet.Y - 2 - k)) break; clear = k; }
+				if (clear < 3) return false;
+				_agentHopCd = 20; AgentHops++;
+				return true;
+			}
+			return false;
+		}
+		private int _agentHopCd; internal static long AgentHops;
+		/// <summary>Lab switch: LEVY_AGENTHOP=0 turns the hop over a hostile on the road off (A/B in one build).</summary>
+		internal static readonly bool AgentHopOn = Environment.GetEnvironmentVariable("LEVY_AGENTHOP") != "0";
+
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()
 		{

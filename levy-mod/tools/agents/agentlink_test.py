@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -3222,12 +3222,15 @@ KW = KD + [[9, 40]]                               # + Wood
 KR = KD + [[965, 60]]                             # + Rope
 KP = KD + [[94, 40]]                              # + Wood Platforms
 K0 = []
+KWO = [[9, 40]]                                   # Wood only (blocks to pillar or bridge with)
+KPO = [[94, 40]]                                  # Wood Platforms only
 
 
 def mv_trials(st):
     """The trials of one course station: (name, tool, args, kit, max_s, expect, start override or None, goal override or None)."""
     sid, (gx, gy), (sx, sy), ex = st["id"], st["goal"], st["start"], st.get("extra", {})
     go = lambda kit=KD, expect="reach", start=None, goal=None, max_s=40, name="go": (name, "body_go_to", {}, kit, max_s, expect, start, goal)
+    walkonly = lambda kit=KD, expect="refuse", name="go_walk_only": (name, "body_go_to", {"walk_only": True}, kit, 30, expect, None, None)
     sgo = lambda kit=KD, expect="reach", start=None, goal=None, max_s=60, name="script_go_to": (name, "script:go_to", {}, kit, max_s, expect, start, goal)
     hold = lambda d="right", ticks=200, jump=False, name="hold", expect="reach": (name, "body_hold", {"direction": d, "ticks": ticks, "jump": jump}, KD, 20, expect, None, None)
     dig = lambda kit=KD, expect="reach", max_s=90, name="dig_to": (name, "body_dig_to", {}, kit, max_s, expect, None, None)
@@ -3248,11 +3251,11 @@ def mv_trials(st):
         "vinerope_shaft": [go(), sgo(), climb(name="climb_out_kd")],
         "hell2_dry": [go(kit=K0, expect="refuse"), sgo(expect="refuse"), go(kit=KR, name="go_rope_kit", expect="either")],
         "hell2_water": [go()],
-        "hell1": [go(expect="refuse"), dig()],
+        "hell1": [go(expect=A.go_dig_expect), dig(), walkonly()],
         "stairs": [go(), sgo()],
         "half_blocks": [go()],
         "tunnel3": [go(), hold()],
-        "tunnel2": [go(expect="refuse"), dig()],
+        "tunnel2": [go(expect=A.go_dig_expect), dig(), walkonly()],
         "low_ceiling": [go(), hold(jump=True, name="hold_jump")],
         "gap_runup": [go(), sgo(), hold(jump=True, name="hold_jump")],
         "ledge_high": [go(kit=K0, expect="refuse"), sgo(kit=KW, name="script_wood"), sgo(kit=KR, name="script_rope"), sgo(kit=KD, name="script_pick"),
@@ -3267,7 +3270,7 @@ def mv_trials(st):
         "doors": [go(name="go_out"), go(name="go_in", start=ex.get("outside_w"), goal=[sx, sy])],
         "tree": [go()],
         "vines": [go()],
-        "sand_tunnel": [go(expect="refuse"), dig()],
+        "sand_tunnel": [go(expect=A.go_dig_expect), dig(), walkonly()],
         "minecart": [go()],
         "thin_ice": [go(), go(name="go_onto_ice", goal=ex.get("on_ice"))],
         "cobweb": [go()],
@@ -3276,6 +3279,12 @@ def mv_trials(st):
         "pit_trapped": [go(kit=K0, expect="refuse"), sgo(kit=KW, name="script_wood"), climb(kit=KW, name="climb_out_wood"), climb(kit=K0, name="climb_out_nothing", expect="refuse"), climb(kit=KD, name="climb_out_pick")],
         "dig_wet": [dig(), ("dig_hold_down", "body_dig_hold", {"direction": "down", "seconds": 6}, KD, 20, "either", None, None)],
         "shaft20": [climb(kit=KD, name="climb_out_pick"), climb(kit=KW, name="climb_out_wood"), climb(kit=KR, name="climb_out_rope"), go(kit=K0, expect="refuse")],
+        # travel that needs work: dig, build up, bridge (movepass2)
+        "wall_thick": [go(max_s=60), go(kit=K0, expect="refuse", name="go_nothing"), walkonly(), sgo(max_s=90)],
+        "pocket_low": [go(max_s=90), sgo(max_s=120), walkonly()],
+        "cliff_up": [go(kit=KWO, name="go_wood", max_s=60), go(kit=KR, name="go_rope", max_s=60), go(kit=KD, name="go_pick", max_s=90), go(kit=KPO, name="go_platforms", max_s=60), walkonly(kit=KW)],
+        "bridge_gap": [go(kit=KPO, name="go_platforms", max_s=60), go(kit=KWO, name="go_wood", max_s=60), go(kit=K0, expect="refuse", name="go_nothing")],
+        "walk_round": [go(), sgo()],
     }
     return T.get(sid, [go()])
 
@@ -3343,7 +3352,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg
     if extra_rec: rec.update(extra_rec)

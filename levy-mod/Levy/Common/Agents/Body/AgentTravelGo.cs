@@ -21,7 +21,7 @@ namespace Levy.Common.Agents.Body
 		private Ph _ph; private Wayfinder _wf; private readonly HashSet<long> _banWalk = new(), _banAll = new(); private global::Levy.Common.Movement.Route _probe; private int _planTicks;
 		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private bool _walkStuck; private int _stuckBans;
 		private int _plans, _fails, _mined, _climbed, _bridged, _digLegs, _climbLegs, _bridgeLegs; private string _lastWhy; private Dictionary<int, int> _bag0;
-		public static long Trips, WorkTrips, Walked, LegsRun, LegFails;
+		public static long Trips, WorkTrips, Walked, LegsRun, LegFails; public static double PlanMs;
 		/// <summary>Lab switch: LEVY_TRAVELWORK=0 makes every go_to walk only (the plain walk), for before / after runs in one build.</summary>
 		public static readonly bool On = Environment.GetEnvironmentVariable("LEVY_TRAVELWORK") != "0";
 		/// <summary>The last plan, for the lab ("walk>(x,y) dig>(x,y)x3").</summary>
@@ -69,7 +69,7 @@ namespace Levy.Common.Agents.Body
 				case Ph.Plan:
 				{
 					_planTicks++;
-					if (_wf != null && _wf.Status == Wayfinder.St.Running) _wf.Step(5000);
+					if (_wf != null && _wf.Status == Wayfinder.St.Running) { long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); _wf.Step(2000); PlanMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
 					bool probeWait = _probe != null && _probe.State == global::Levy.Common.Movement.Route.S.Pending && _planTicks < 240;
 					if ((_wf != null && _wf.Status == Wayfinder.St.Running) || probeWait) { Progress = "planning the way"; b.Goal = null; b.Still = true; return null; }
 					b.Still = false;

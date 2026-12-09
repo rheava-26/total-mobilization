@@ -76,7 +76,7 @@ namespace Levy.Common.Agents.Link
 				{
 					if (!TileNav.InBounds(x, y)) continue; Tile t = Main.tile[x, y]; string k = null;
 					if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) k = "lava";
-					else if (t.HasTile) switch (t.TileType) { case TileID.Spikes: case TileID.WoodenSpikes: k = "spikes"; break; case TileID.Traps: k = "trap"; break; case TileID.PressurePlates: k = "pressure_plate"; break; case TileID.Boulder: k = "boulder"; break; case TileID.Explosives: k = "explosives"; break; case TileID.LandMine: k = "land_mine"; break; case TileID.GeyserTrap: k = "geyser"; break; }
+					else if (t.HasTile) switch (t.TileType) { case TileID.Spikes: case TileID.WoodenSpikes: k = "spikes"; break; case TileID.Traps: k = "trap"; break; case TileID.PressurePlates: k = "pressure_plate"; break; case TileID.Boulder: k = "boulder"; break; case TileID.Explosives: k = "explosives"; break; case TileID.LandMine: k = "land_mine"; break; case TileID.GeyserTrap: k = "geyser"; break; } if (k == null && t.HasTile && PathSearch.Spike(x, y)) k = "touch_damage:" + t.TileType;
 					if (k == null) continue; tiles[k] = (tiles.TryGetValue(k, out int c) ? c : 0) + 1; if (!first.ContainsKey(k)) first[k] = $"({x},{y})";
 				}
 				var mobs = new JArray();

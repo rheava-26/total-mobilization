@@ -610,7 +610,7 @@ namespace Levy.Common.Movement
 		private static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1))) && !(AgentHazardOn && AHazard(x, y));
 		/// <summary>Lab switch: LEVY_AGENTHAZARD=0 lets agent routes stand on or beside spikes and pressure plates (A/B).</summary>
 		public static readonly bool AgentHazardOn = Environment.GetEnvironmentVariable("LEVY_AGENTHAZARD") != "0";
-		/// <summary>(agent profile) Spikes under or beside the body standing at (x, y), or a pressure plate at its feet (a dart or boulder trap's trigger): a player does not walk there (walk02 and real14 died on spikes).</summary>
+		/// <summary>(agent profile) Tiles that hurt on touch under or beside the body standing at (x, y), or a pressure plate at its feet (a dart or boulder trap's trigger): a player does not walk there (walk02 and real14 died on spikes).</summary>
 		public static bool AHazard(int x, int y)
 		{
 			for (int dx = -1; dx <= 1; dx++)
@@ -621,7 +621,8 @@ namespace Levy.Common.Movement
 			}
 			return Spike(x, y - 3);
 		}
-		private static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasTile && (t.TileType == Terraria.ID.TileID.Spikes || t.TileType == Terraria.ID.TileID.WoodenSpikes); }
+		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, cactus, hot tiles): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
+		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
 		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
 		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
 		/// <summary>The body hangs on a rope or vine: it fits and the rope is at its chest or head.</summary>

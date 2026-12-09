@@ -538,3 +538,77 @@ only by the agent profile) and `SoldierNPC.Movement.cs` (three lines, each behin
 3. **Rope row-up exit**: only agent routes have rope edges; nothing to change for levies.
 4. **Hop over a hostile on the road**: levies fight what they meet, so it matters less; for a levy under a Hold-fire or
    a travel order the same rule would stop the walk-into-a-slime knockback loop.
+
+## The agentlink lab (movepass2)
+
+Full run with `-b`, `AL_TIMEOUT=6000`:
+- first run (build of 800a19c): 504 pass / 10 fail. Seven were checks that asked go_to to refuse what it now does (dig
+  down a 45-tile pit with hp kept, build out of a nine-deep pit, climb out of a sealed cell to the nearest ground) or the
+  loot detours, whose reach check did not snap a chest or ore target to the ground beside it (fixed: `QuickReach` snaps it
+  as the short search did; `AL_ONLY_COMPANION=1` 52 / 0 after). The three refusal checks now ask a `walk_only` go_to (the
+  45-tile pit check also accepts a safe dig down).
+- final run (build of bb3d825): **512 pass / 2 fail**, 74 exception lines (the lab's own refused arguments and thrown
+  recipe hooks; 72 in the first audit's run):
+  - `companion 3: join takes the agent to the human ... (running, near them)`: the body is 48 tiles from the stand-in
+    human 8 s after join starts. It passes when the companion section runs alone (52 / 0) and failed in both full runs:
+    INFERRED order-dependent (the join's first move is a walk-only go_near; the explore reach check it runs between moves
+    is the one changed here). Open.
+  - `agentfix: go_to from the bottom of the shaft with a pickaxe and no Wood digs stairs out and arrives`: it passes when
+    the agentfix section runs alone (25 / 0). In the full run the bag held blocks from earlier sections, the plan built up
+    the 2-wide shaft, and every climb leg made no headway for 8 s (four of them, then the script's 40 s no-progress stop).
+    Fixed after the run: two failed climbs (or bridges) and the rest of the trip plans without them, so it digs stairs.
+    Not re-run in a full lab.
+
+## Real moves (merged from `realmoves`, 361 cases of Ada's and the squad's own movement calls on their own worlds)
+
+`tools/agents/realmoves/run_bench.sh` on this branch at d1033f0, the same 361 cases, worlds, rewind and report script
+as the benchmark's base (3.1.25) and head (3.1.26) runs. squad ran in two boots (the bench's shell was stopped after
+110 of its 173 cases by a 2-hour tool limit; the other 63 ran with `--rm-only` on the same build and world). Data:
+`docs/agents/realmoves/movepass2.jsonl.gz`;
+`python3 tools/agents/realmoves_report.py docs/agents/realmoves/head.jsonl.gz docs/agents/realmoves/movepass2.jsonl.gz`.
+
+| | cases | real run | base 3.1.25 | head 3.1.26 | movepass2 |
+|---|---|---|---|---|---|
+| **all** | 361 | 70 | 102 (calls 118/418) | 107 (calls 125/418) | **138 (calls 163/418)** |
+| dig_to | 123 | 29 | 20 | 25 | **41** |
+| go_to | 108 | 10 | 33 | 35 | **46** |
+| go_to script | 25 | 2 | 9 | 10 | **12** |
+| build_up | 28 | 11 | 9 | 9 | 10 |
+| go_near (walks only) | 23 | 6 | 9 | 6 | 6 |
+| bridge_to | 15 | 4 | 4 | 4 | 4 |
+| explore (ends done) | 14 | 2 | 10 | 9 | 9 |
+| return_home | 13 | 2 | 1 | 0 | 1 |
+| mine_until (ends done) | 7 | 1 | 4 | 6 | 6 |
+| climb_out | 5 | 3 | 3 | 3 | 3 |
+| oracle **foot** (a player walks it) | 149 | 32 | 57 | 63 | **72** |
+| oracle **dig** | 138 | 29 | 28 | 26 | **40** |
+| oracle **build** | 32 | 2 | 2 | 2 | **9** |
+
+- Against head: 31 cases fail on head and reach here, **none** reach on head and fail here. Against base: 49 gained, 13
+  lost, and all 13 are cases head already lost ( seg2-026/027 go_near to a flooded floor, which walks only;
+  seg2-042 / seg1-059 / seg2-021 explore; seg3-030 and seg2-010 digs; squad-029/030 / squad-058 / seg1-018 in and by
+  Ada's house; seg2-039 return_home; squad-158 the go_to script); of head's 15 losses two are won back here (seg1-073 dig, seg2-020).
+- End classes (head -> movepass2): "stuck at ... a way exists, but the body could not get past" 40 -> 26, "no path"
+  34 -> 11, dig "cannot get onto the next step" 37 -> 32, dig "gave up after 401 steps" 31 -> 36, still busy at the
+  limit 16 -> 32 (long digs and builds; the bench's go_to limit is 20 s + 0.6 s a tile), deaths 1 -> 3.
+- The three deaths (seg1-037/038/039: go_to from a pond shaft 40-50 rows down) were planned falls into water that was
+  still running down the shaft (the rewind puts water back as full tiles; it drains while the body falls): the body met
+  the floor before the water. Fixed after the bench (78ddc49): a fall past the safe fall needs a settled pool (deep at
+  the landing and the row over it, deep down to its floor), in the trip planner and the agent route search. Re-run of
+  those three on the fixed build: no death, all three arrive at (3200,603) by digging 15-51 blocks and bridging 2 (the
+  bench counts them as not reached: its goal row is 601, the stand the go_to picked is 603).
+- Ada's house and the pit east of it (squad-005/026/062/084/100/108/204/210, seg1-018, squad-058): still mostly failing,
+  and not consistently between runs (on the fixed build, nine of them re-run twice: squad-029/030/062 reached in one or
+  both, squad-100 lost the bridge it made in the bench). OBSERVED: the route planner finds a walk the walker cannot
+  carry out at (3215,403) ("a gap ahead with no floor in reach") and at (3198,404); the travel planner's own walk model
+  agrees with the route there, so the stuck walk is planned again on foot until its bans run out. Two changes after the
+  bench (8cd9ca8, measured only on those nine): a walk leg the path cap refuses (squad-030/062: "181 tiles for a goal
+  10 away") is planned again with work instead of ending, and a climb that returns without raising the body fails
+  instead of looping the plan (squad-068: 40 plans in 3 s). Hypotheses for the gap at (3215,403): (a) the gap-jump
+  executor needs a run-up the house wall does not leave; (b) the body's 2-column width at a 1-wide floor gap under a
+  platform; (c) a door frame or furniture tile the route counts as passable. INFERRED.
+- seg3-030 / seg2-010 (dig "cannot get onto the next step" straight down): the straight-down dig now mines a platform
+  under the feet (d1033f0, measured in the bench: seg3-030 still fails, so a platform was not (only) the cause there;
+  INFERRED next candidates: the rope ladder in that shaft, or the step's column 2 wide with one side a wall the body
+  overlaps).
+- go_near is unchanged (it walks only, as the scripts' loot detours and joins need); its cases stay at 6/23.

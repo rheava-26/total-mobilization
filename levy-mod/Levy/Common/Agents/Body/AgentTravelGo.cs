@@ -124,6 +124,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var wf = _wf; bool usable = wf != null && (wf.Status == Wayfinder.St.Found || wf.Status == Wayfinder.St.Partial) && wf.Legs.Count > 0;
 			bool work = usable && wf.Legs.Any(l => l.Kind != Wayfinder.EWalk);
+			if (wf == null || wf.Status == Wayfinder.St.Failed) LabLog("plan failed: " + (wf == null ? "no window" : wf.Debug()));
 			LastPlan = wf == null ? "no plan" : $"{wf.Status} cost {wf.Cost:0} nodes {wf.Expanded}: {wf.Describe()}";
 			if (_walkStuck && usable && !work && _stuckBans < 3)
 			{
@@ -141,7 +142,7 @@ namespace Levy.Common.Agents.Body
 				if (_walkStuck && !work) return Fail(Stopped(b, _lastWhy ?? "the walk stopped and no other way was found"));
 				Walked++; _walk = new Walker(_stand, 1, 1); _ph = Ph.WalkAll; LabLog($"walk from ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: route {walk:0} tiles, plan {(wf == null ? "none" : wf.Status + " cost " + wf.Cost.ToString("0") + (work ? " with work" : ""))}"); return null;
 			}
-			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the way to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
+			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the route to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
 			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
 			_walkStuck = false;
 			_legs.Clear(); _legs.AddRange(wf.Legs); _li = 0;
@@ -174,8 +175,26 @@ namespace Levy.Common.Agents.Body
 				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;
-					// platforms, then blocks: the body ends standing on what it built (the plan steps or jumps off the top); rope alone hangs it on the rope, and the plan steps off it at the top
-					if (ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
+					// the method the plan counted on (Wayfinder.ClimbPlan): platforms (made by hand from Wood in the bag when there are none), blocks, or rope; the body ends standing on what it built (the plan steps or jumps off the top); rope alone hangs it on the rope, and the plan steps off it at the top
+					Wayfinder.ClimbPlan(b, out var cm);
+					if (cm == Wayfinder.ClimbMethod.Platform && !ClimbUpAction.HasPlatform(b, 0))
+					{
+						int wood = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b);
+						bool crafted = false;
+						try
+						{
+							var types = RecipeBook.Resolve("Wood Platform", out _); var idx = types == null ? null : RecipeBook.Find(types, false); var es = idx == null || idx.Count == 0 ? null : RecipeBook.Evaluate(b, idx, out _);
+							var okr = es?.FirstOrDefault(e => e.Craftable);
+							// the craft runs inside this action (CraftAction.Start is immediate); the body's own craft call would replace the trip
+							if (okr != null) { var cr = new CraftAction(okr.Index, Math.Max(1, Math.Min(wood, (leg.Rows + 2) / 2 + 1))).Start(b); crafted = cr != null && cr.Ok; }
+						}
+						catch (Exception) { }
+						if (!crafted) cm = PillarUpAction.HasBlocks(b, 0) ? Wayfinder.ClimbMethod.Block : Wayfinder.ClimbMethod.Rope;
+					}
+					if (cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
+					else if (cm == Wayfinder.ClimbMethod.Block && PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
+					else if (cm == Wayfinder.ClimbMethod.Rope) _sub = new ClimbUpAction(leg.Rows, 0);
+					else if (ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
 					else if (PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
 					else _sub = new ClimbUpAction(leg.Rows, 0);
 					break;

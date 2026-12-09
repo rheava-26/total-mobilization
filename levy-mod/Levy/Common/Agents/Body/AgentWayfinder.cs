@@ -46,7 +46,7 @@ namespace Levy.Common.Agents.Body
 		private sbyte[] _cellCost; private float[] _cellVal; private sbyte[] _bndOk;
 		private int _gen = 1; private float[] _hf; private int[] _hi; private int _hn;
 		private void Release() { if (_buf == null) return; _buf.Gen = _gen; _buf.Hf = _hf; _buf.Hi = _hi; if (_pool.Count < 4) _pool.Push(_buf); _buf = null; }
-		private int _best; private float _bestH;
+		private int _best; private float _bestH; private int _startIdx = -1;
 		public St Status { get; private set; } = St.Failed;
 		public int Expanded { get; private set; }
 		public const int MaxNodes = 90000;
@@ -57,6 +57,36 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The trip found building up (or bridging) does not work here: plan without it.</summary>
 		public bool NoClimb, NoBridge;
 		public Wayfinder(HashSet<long> banWalk, HashSet<long> banAll) { _ban = banWalk ?? new HashSet<long>(); _banAll = banAll ?? new HashSet<long>(); }
+
+		public enum ClimbMethod { None, Platform, Block, Rope }
+		/// <summary>How a climb leg is done with this bag, and how many rows it can climb: platforms (those in the bag, about 3 rows a platform, and those Wood in the bag makes by hand, a row a platform), else blocks (a row a block), else rope (a row a piece). The first of those that reaches 8 rows is used, else the one that reaches furthest. The plan and the leg that carries it out both use this, so the plan never counts on a method the leg will not use.</summary>
+		public static int ClimbPlan(AgentBody b, out ClimbMethod method)
+		{
+			int rope = Ropes.Count(b), plat = 0, blocks = 0;
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++)
+			{
+				var it = b.Bag[i]; if (it == null || it.IsAir) continue;
+				if (it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) plat += it.stack;
+				else if (PillarUpAction.IsBlockItem(it)) blocks += it.stack;
+			}
+			int wood = 0; try { wood = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b); } catch (Exception) { }
+			int pc = plat * 3 + wood * 2, bc = blocks, rc = rope;
+			method = ClimbMethod.None; int cap = 0;
+			if (pc >= 8) { method = ClimbMethod.Platform; cap = pc; }
+			else if (bc >= 8) { method = ClimbMethod.Block; cap = bc; }
+			else if (rc >= 8) { method = ClimbMethod.Rope; cap = rc; }
+			else if (pc > 0 || bc > 0 || rc > 0) { if (pc >= bc && pc >= rc) { method = ClimbMethod.Platform; cap = pc; } else if (bc >= rc) { method = ClimbMethod.Block; cap = bc; } else { method = ClimbMethod.Rope; cap = rc; } }
+			return cap;
+		}
+
+		/// <summary>What the last Begin read about the body, its bag and the start (lab log).</summary>
+		public string Debug() => $"dig {_dig} pick {_pick} climbCap {_climbCap} bridgeCap {_bridgeCap} ropeOnly {_ropeOnly} noClimb {NoClimb} noBridge {NoBridge} window ({_ox},{_oy}) {_w}x{_h} start {_s.X},{_s.Y} fit {AFit(_s.X, _s.Y)} stand {AStand(_s.X, _s.Y)} floorUnder {FloorUnder(_s.X, _s.Y)} nodes {Expanded} cells {Cells()}";
+		private string Cells()
+		{
+			var sb = new System.Text.StringBuilder();
+			for (int dy = -3; dy <= 1; dy++) { sb.Append('|'); for (int dx = -2; dx <= 2; dx++) { int x = _s.X + dx, y = _s.Y + dy; var t = Main.tile[x, y]; sb.Append(!t.HasTile ? '.' : TileNav.IsSolid(x, y) ? '#' : TileID.Sets.Platforms[t.TileType] ? 'p' : Main.tileRope[t.TileType] ? 'r' : 'o'); } }
+			return sb.ToString();
+		}
 
 		public static long Key(int x, int y) => ((long)x << 24) | (uint)y;
 
@@ -74,17 +104,18 @@ namespace Levy.Common.Agents.Body
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
 			_pick = ps >= 0 ? b.Bag[ps].pick : 0;
 			_hitTicks = ps >= 0 ? Math.Max(4f, b.Bag[ps].useTime * (_d?.pickSpeed ?? 1f)) : 20f;
-			int rope = Ropes.Count(b), plat = 0, blocks = 0;
+			var cm = ClimbMethod.None; int capc = ClimbPlan(b, out cm);
+			_climbCap = work ? Math.Min(400, capc) : 0;
+			_ropeOnly = cm == ClimbMethod.Rope;
+			if (NoClimb) _climbCap = 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
+			int platN = 0, blockN = 0;
 			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++)
 			{
 				var it = b.Bag[i]; if (it == null || it.IsAir) continue;
-				if (it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) plat += it.stack;
-				else if (PillarUpAction.IsBlockItem(it)) blocks += it.stack;
+				if (it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) platN += it.stack;
+				else if (PillarUpAction.IsBlockItem(it)) blockN += it.stack;
 			}
-			_climbCap = work ? Math.Min(400, rope + plat * 3 + blocks) : 0;
-			_ropeOnly = rope > 0 && plat == 0 && blocks == 0;
-			if (NoClimb) _climbCap = 0; if (NoBridge) _bridgeCap = 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
-			_bridgeCap = work ? Math.Min(400, plat + blocks) : 0;
+			_bridgeCap = work && !NoBridge ? Math.Min(400, platN + blockN) : 0;
 			_typeCost.Clear();
 			_houses.Clear(); if (work) ReadHouses(from, to);
 			_s = from; _t = to;
@@ -104,7 +135,7 @@ namespace Levy.Common.Agents.Body
 			Array.Clear(_cellCost, 0, cells); Array.Clear(_bndOk, 0, cells);
 			if (!In(from.X, from.Y) || !In(to.X, to.Y)) { Release(); return false; }
 			_hn = 0;
-			int si = Idx(from.X, from.Y);
+			int si = Idx(from.X, from.Y); _startIdx = si;
 			_stamp[si] = _gen; _closed[si] = false; _g[si] = 0; _from[si] = -1; _kind[si] = EWalk; _used[si] = 0; Push(H(from.X, from.Y), si);
 			_best = si; _bestH = H(from.X, from.Y);
 			Status = St.Running; Plans++;
@@ -255,7 +286,8 @@ namespace Levy.Common.Agents.Body
 						}
 				return;
 			}
-			bool stand = placedFloor || (own ? FloorUnder(x, y) : AStand(x, y));
+			bool wedged = !own && cur == _startIdx && !AStand(x, y) && FloorUnder(x, y) && TileNav.IsBodyClear(x, y);   // the body is standing here though a 20 px body does not fit (a gap one tile wide after a trip placed a block beside it): a player mines the block, so the start counts as a stand
+			bool stand = placedFloor || (own ? FloorUnder(x, y) : (AStand(x, y) || wedged));
 			bool swim = !own && ASwim(x, y), rope = !own && ARope(x, y);
 			if (stand)
 			{

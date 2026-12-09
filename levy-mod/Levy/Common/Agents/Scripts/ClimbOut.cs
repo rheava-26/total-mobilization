@@ -24,7 +24,9 @@ namespace Levy.Common.Agents.Scripts
 		private readonly ScriptRun _o;
 		public string Why = "", Status = "";
 		private int _goalY, _dir = 1, _stall, _lastY, _buildFails, _cycles, _startY, _craftedPlatforms, _builds, _digs, _crafts;
-		private bool _issued, _lastWasBuild, _noBuild, _ropeTried; private int _markX = int.MinValue, _markY;
+		private int _busyY = int.MaxValue, _busyTicks; private bool _issued, _lastWasBuild, _noBuild, _ropeTried;
+		/// <summary>Lab switch: LEVY_CLIMBWATCH=0 lets a rope or platform climb run on without headway (A/B).</summary>
+		internal static readonly bool ClimbWatchOn = Environment.GetEnvironmentVariable("LEVY_CLIMBWATCH") != "0"; private int _markX = int.MinValue, _markY;
 		private string _last = "";
 		public Climber(ScriptRun owner) { _o = owner; }
 
@@ -63,7 +65,17 @@ namespace Levy.Common.Agents.Scripts
 			if (ab == null) { Why = "this body cannot climb"; return R.Failed; }
 			// a stair dig or a platform climb that is moving the body is progress even before the row changes: the script's no-progress clock restarts whenever the body is 3 tiles from where it last counted
 			{ var pf = body.FeetTile; if (_markX == int.MinValue || Math.Abs(pf.X - _markX) + Math.Abs(pf.Y - _markY) >= 3) { _markX = pf.X; _markY = pf.Y; _o.NoteProgress(); } }
-			if (body.IsBusy) return R.Running;
+			if (body.IsBusy)
+			{
+				// a rope or platform climb whose body has not risen to a new row for eight seconds is not working here (a rope with nothing to hang from, a shaft too narrow for the platforms): it is cancelled and the stairs are dug instead
+				if (_issued && _lastWasBuild && ClimbWatchOn)
+				{
+					int fy = body.FeetTile.Y;
+					if (fy < _busyY) { _busyY = fy; _busyTicks = 0; }
+					else if (++_busyTicks > 480) { _busyTicks = 0; _noBuild = true; _last = "the climb made no headway for 8 s"; body.Cancel(); }
+				}
+				return R.Running;
+			}
 			Point f = body.FeetTile;
 			if (f.Y <= _goalY + 1) { Status = "climbed " + Describe(body); return R.Done; }
 			if (_issued)
@@ -91,13 +103,13 @@ namespace Levy.Common.Agents.Scripts
 			// a rope or vine that already hangs at the body (the shaft's own rope): a player climbs it before building anything
 			if (!_ropeTried && ab.Npc != null && ClimbRopeAction.Touches(ab.Npc.NPC))
 			{
-				_ropeTried = true; _issued = true; _lastWasBuild = false; _builds++;
+				_ropeTried = true; _issued = true; _lastWasBuild = true; _builds++; _busyY = int.MaxValue; _busyTicks = 0;
 				if (_o.DoAction($"climb the rope that hangs here ({need} tiles up)", () => ab.ClimbRope(-need))) return R.Running;
 				_issued = false;
 			}
 			if (!_noBuild && (plat > 0 || rope > 0))
 			{
-				_issued = true; _lastWasBuild = true; _builds++;
+				_issued = true; _lastWasBuild = true; _builds++; _busyY = int.MaxValue; _busyTicks = 0;
 				if (_o.DoAction(rope > 0 ? $"climb {need} tiles with rope" : $"build up {need} tiles with platforms", () => ab.BuildUp(need))) return R.Running;
 				_issued = false; _noBuild = true; _last = body.LastResult?.Reason ?? _last;
 			}

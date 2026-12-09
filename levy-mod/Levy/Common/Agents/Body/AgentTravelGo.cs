@@ -208,7 +208,7 @@ namespace Levy.Common.Agents.Body
 			}
 			LegFails++; _lastWhy = r.Reason;
 			if (r.Reason.StartsWith("refused") || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
-			if (wasWalk) { _walkStuck = true; return Plan(b, false); }
+			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
 			return Plan(b, false);
 		}

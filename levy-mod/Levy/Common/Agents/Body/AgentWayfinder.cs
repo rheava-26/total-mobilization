@@ -431,7 +431,9 @@ namespace Levy.Common.Agents.Body
 		private void Relax(int x, int y, int from, float g, byte kind, int used)
 		{
 			if (!In(x, y)) return;
-			if (!_wings && kind != EWalk && LavaNear(x, y)) return;
+			if (!_wings && LavaNear(x, y)) return;                                   // (no stand beside lava, as the route search plans)
+			if (PathSearch.AgentHazardOn && PathSearch.AHazard(x, y) && kind != EBridge && kind != EClimb) return;   // (nor beside spikes, thorns or a pressure plate)
+			if ((kind == EBridge || kind == EClimb) && PathSearch.AgentHazardOn && HazardBeside(x, y)) return;
 			if (kind == EWalk ? _ban.Contains(Key(x, y)) : _banAll.Contains(Key(x, y))) return;
 			if (!BndOk(x, y)) return;
 			int i = Idx(x, y);
@@ -440,6 +442,8 @@ namespace Levy.Common.Agents.Body
 			Push(g + 1.15f * H(x, y), i);
 		}
 
+		/// <summary>A tile that hurts on touch beside or over a body at (x, y) (its own floor is a placed piece).</summary>
+		private static bool HazardBeside(int x, int y) { for (int r = y - 3; r <= y; r++) for (int dx = -1; dx <= 1; dx++) if (PathSearch.Spike(x + dx, r)) return true; return PathSearch.Spike(x - 1, y + 1) || PathSearch.Spike(x + 1, y + 1); }
 		private static bool LavaNear(int x, int y) => TileNav.HasLava(x - 1, y) || TileNav.HasLava(x + 1, y) || TileNav.HasLava(x - 1, y + 1) || TileNav.HasLava(x + 1, y + 1) || TileNav.HasLava(x, y + 1);
 
 		// ---- the result

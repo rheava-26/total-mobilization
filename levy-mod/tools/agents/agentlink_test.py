@@ -3009,7 +3009,7 @@ def e2e_player(tk, adm):
     check("player 4: body_put_in_chest says what moved (answer or action_done event)", not refused(r) and ("put " in json.dumps(r) or (len(ev) == 1 and ev[0]["kind"] == "action_done" and "put" in ev[0]["text"])), f"{json.dumps(r.get('result'))[:140]} {[e['text'] for e in ev]}")
     # a sealed cell: no path, the failure arrives as an event with the reason
     set_tiles(box_tiles(SX + 90, SX + 96, f - 8, f - 3, 1) + box_tiles(SX + 92, SX + 94, f - 6, f - 5, -1))
-    r = tool(tk, "body_go_to", tile=[SX + 93, f - 5]); evs = []
+    r = tool(tk, "body_go_to", tile=[SX + 93, f - 5], walk_only=True); evs = []   # (walk_only: a go_to that may build climbs to the ground nearest the cell)
     t = time.time()
     while time.time() - t < 40 and not [e for e in evs if e["kind"] in ("action_done", "action_failed")]: evs += events(tk, 2.0)
     done = [e for e in evs if e["kind"] in ("action_done", "action_failed")]

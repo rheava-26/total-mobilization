@@ -139,13 +139,14 @@ namespace Levy.Common.Agents.Body
 			if (!work || (!_walkStuck && walkFits && walk <= wf.Cost * 1.15 + 6))
 			{
 				if (_walkStuck && !work) return Fail(Stopped(b, _lastWhy ?? "the walk stopped and no other way was found"));
-				Walked++; _walk = new Walker(_stand, 1, 1); _ph = Ph.WalkAll; return null;
+				Walked++; _walk = new Walker(_stand, 1, 1); _ph = Ph.WalkAll; LabLog($"walk from ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: route {walk:0} tiles, plan {(wf == null ? "none" : wf.Status + " cost " + wf.Cost.ToString("0") + (work ? " with work" : ""))}"); return null;
 			}
 			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the way to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
 			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
 			_walkStuck = false;
 			_legs.Clear(); _legs.AddRange(wf.Legs); _li = 0;
 			PlanLog.Add($"t{Main.GameUpdateCount} at ({b.FeetTile.X},{b.FeetTile.Y}): {wf.Describe()}"); if (PlanLog.Count > 40) PlanLog.RemoveAt(0);
+			LabLog($"plan at ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: {wf.Status} cost {wf.Cost:0}: {wf.Describe()}");
 			return NextLeg(b);
 		}
 
@@ -160,6 +161,8 @@ namespace Levy.Common.Agents.Body
 			return StartLeg(b, _legs[_li++]);
 		}
 
+		/// <summary>The lab's server log gets every plan and failed leg of a trip (LEVY_AGENTLINK_LAB only).</summary>
+		private static void LabLog(string line) { if (!AgentLinkLab.On) return; try { Terraria.ModLoader.ModContent.GetInstance<AgentMoveLab>().Mod.Logger.Info("[Travel] " + (line.Length > 400 ? line.Substring(0, 400) : line)); } catch (Exception) { } }
 		private static string LegWord(Wayfinder.Leg l) => l.Kind switch { Wayfinder.EDig => $"digging to {P(l.To)}", Wayfinder.EClimb => $"climbing {l.Rows} tiles", Wayfinder.EBridge => $"bridging to {P(l.To)}", _ => $"walking to {P(l.To)}" };
 
 		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
@@ -206,7 +209,7 @@ namespace Levy.Common.Agents.Body
 				if (leg.Kind == Wayfinder.EWalk && _li < _legs.Count) return NextLeg(b);   // a walk to where the work starts: the work follows at once
 				return Plan(b, leg.Kind != Wayfinder.EWalk);
 			}
-			LegFails++; _lastWhy = r.Reason;
+			LegFails++; _lastWhy = r.Reason; LabLog($"leg failed at ({b.FeetTile.X},{b.FeetTile.Y}): {LegWord(leg)}: {r.Reason}");
 			if (r.Reason.StartsWith("refused") || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
 			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way

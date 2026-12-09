@@ -512,9 +512,9 @@ def e2e_tooling(tk, adm):
     # ---- climbing out of a pit by building
     px = sc["pit_x"][0]
     go(tk, px, sc["pit_floor_feet_y"], 60); bp = body(tk)
-    gu, bg = go(tk, sc["top_x"], y0 - 1, 60)
+    gu = tool(tk, "body_go_to", tile=[sc["top_x"], y0 - 1], walk_only=True); bg = wait_idle(tk, 60)   # (walk_only: a plain go_to builds up out of the pit with the bag's blocks)
     note(f"tooling pit: in at y {bp['y']}; go_to out: {gu.get('result')} last {bg.get('last_result')}")
-    check("tooling: go_to out of a pit nine tiles deep is refused with body_build_up named", bp["y"] >= y0 + 6 and "body_build_up" in str(bg.get("last_result")), f"y={bp['y']} {bg.get('last_result')}")
+    check("tooling: go_to walk_only out of a pit nine tiles deep is refused with body_build_up named", bp["y"] >= y0 + 6 and "body_build_up" in str(bg.get("last_result")), f"y={bp['y']} {bg.get('last_result')}")
     cp = tool(tk, "body_craft", item="Wood Platform", times=6); plat = bag_count(tk, "Wood Platform")
     bu = tool(tk, "body_build_up", tiles=bp["y"] - (y0 - 1)); bb = wait_idle(tk, 90)
     note(f"tooling craft platforms: {cp.get('result')} ({plat}); build_up: {bu.get('result')} -> y {bb['y']} last {bb.get('last_result')}; platforms left {bag_count(tk, 'Wood Platform')}")

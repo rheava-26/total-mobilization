@@ -434,13 +434,13 @@ namespace Levy.Common.Testing
 				Note($"lava section: the body holds where it is put under a Hold order (200 idle ticks: {a.FeetTile})");
 				Check("lava section: the body stays on the spot the lab put it on (Hold order), so the route is planned from there", Math.Abs(a.FeetTile.X - (X0 + 134)) <= 2);
 				Place(X0 + 134);
-				var no = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 40);
+				var no = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1), true), 60 * 40);
 				Note("go_to across 12 tiles of lava, no protection: " + R(no) + $" | body at {a.FeetTile}");
 				Check("lava route: without lava protection the planner refuses to cross and says lava", !no.Ok && no.Reason.IndexOf("lava", StringComparison.OrdinalIgnoreCase) >= 0 && a.FeetTile.X < LX0);
 				Place(X0 + 134); long lt0 = BodyParity.LavaTicks;
 				nA.AddBuff(BuffID.ObsidianSkin, 60 * 120); Step(65);
 				Note($"Obsidian Skin: LavaAllow={sA.Par?.LavaAllow} immune={sA.Par?.LavaImmune}");
-				var yes = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1)), 60 * 60);
+				var yes = Wait(a, a.GoTo(new Point(X0 + 154, Y0 - 1), true), 60 * 60);
 				Note("go_to across 12 tiles of lava, Obsidian Skin: " + R(yes) + $" | body at {a.FeetTile}, life {nA.life}/{nA.lifeMax}, lava ticks +{BodyParity.LavaTicks - lt0}");
 				Check("lava route: with Obsidian Skin the planner takes the body across the lava", yes.Ok && a.FeetTile.X >= X0 + 152);
 				Check("lava route: the crossing was through lava and the body took no lava damage", BodyParity.LavaTicks - lt0 > 20 && nA.life >= nA.lifeMax * 9 / 10);
@@ -493,7 +493,7 @@ namespace Levy.Common.Testing
 				var flip = a.FlipGravity(); Step(90);
 				Note($"flip_gravity: {R(flip)} | body top row {(int)(nA.position.Y / 16)} (ceiling row {Y0 - 16}), on ceiling {BodyGravity.OnCeiling(nA)}, life {nA.life}");
 				Check("gravity: with the potion the body falls up to the ceiling and stays on it", flip.Ok && BodyGravity.OnCeiling(nA) && nA.position.Y / 16f < Y0 - 14);
-				var goto0 = a.GoTo(new Point(X0, Y0 - 1)); Check("gravity: floor walking is refused while flipped and says what to do", !goto0.Ok && goto0.Reason.Contains("flip_gravity"));
+				var goto0 = a.GoTo(new Point(X0, Y0 - 1), true); Check("gravity: floor walking is refused while flipped and says what to do", !goto0.Ok && goto0.Reason.Contains("flip_gravity"));
 				float x0c = nA.Center.X;
 				var wc = Wait(a, a.WalkCeiling(X0 + 6), 60 * 30);
 				Note($"walk_ceiling: {R(wc)} | body x {x0c / 16f:0.0} -> {nA.Center.X / 16f:0.0}");

@@ -132,7 +132,7 @@ namespace Levy.Common.Testing
 				bool outside = feet.X < fx || feet.X > x1 || Math.Abs(feet.X - fx) <= 1;
 				Check($"{name}: the body ends outside the room or at its door ({feet})", outside);
 				// where a player would go: through the door and back out
-				int wx = extra == "right" ? x1 + 4 : fx - 4; var back = body.GoTo(new Point(wx, ground(wx) - 1)); int g = 0; while (body.IsBusy && g++ < 60 * 30) Step(1);
+				int wx = extra == "right" ? x1 + 4 : fx - 4; var back = body.GoTo(new Point(wx, ground(wx) - 1), true); int g = 0; while (body.IsBusy && g++ < 60 * 30) Step(1);
 				Check($"{name}: the body can walk away from the room afterwards", back.Ok && Math.Abs(body.FeetTile.X - wx) <= 2);
 			}
 		}

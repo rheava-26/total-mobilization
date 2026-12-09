@@ -151,7 +151,7 @@ namespace Levy.Common.Agents.Scripts
 		private AgentActionResult LeaveRoom(IAgentBody b)
 		{
 			if (!InsideRoom(b.Position)) { _exitNote = "outside"; return AgentActionResult.Success("already outside"); }
-			var r = b.GoTo(OutsideSpot());
+			var r = b.GoTo(OutsideSpot(), true);
 			if (!r.Ok) _exitNote = "could not leave: " + r.Reason;
 			return r;
 		}

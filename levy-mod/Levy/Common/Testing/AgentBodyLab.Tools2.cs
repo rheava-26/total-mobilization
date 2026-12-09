@@ -42,8 +42,8 @@ namespace Levy.Common.Testing
 				var r = Wait(a, ab.BuildUp(y0 - (Y0 - 9)), 60 * 400);
 				int yEnd = a.FeetTile.Y;
 				Note($"build_up 2-wide shaft: {R(r)} | feet y {y0} -> {yEnd} (top of the rock is row {Y0 - 8}), platforms {p0} -> {CountType(bag, ItemID.WoodPlatform)}, stone in the bag {CountType(bag, ItemID.StoneBlock)}");
-				{ var nn = Main.npc[recA.BodyIndex]; int py = a.FeetTile.Y - 3; Note($"diag 2-wide: body at {a.FeetTile} px ({nn.position.X:0.0},{nn.position.Y:0.0}) plat row {py}: tiles " + string.Join(",", Enumerable.Range(SX + 8, 4).Select(x => x + ":" + (Main.tile[x, py].HasTile ? Main.tile[x, py].TileType.ToString() : "-")))); var g1 = Wait(a, a.GoTo(new Point(a.FeetTile.X, py - 1)), 60 * 20); Note("diag goto above platform: " + R(g1) + " at " + a.FeetTile + " | history " + string.Join(" || ", ab.History.TakeLast(4))); }
-				var o = Wait(a, a.GoTo(new Point(SX + 4, Y0 - 9)), 60 * 40);
+				{ var nn = Main.npc[recA.BodyIndex]; int py = a.FeetTile.Y - 3; Note($"diag 2-wide: body at {a.FeetTile} px ({nn.position.X:0.0},{nn.position.Y:0.0}) plat row {py}: tiles " + string.Join(",", Enumerable.Range(SX + 8, 4).Select(x => x + ":" + (Main.tile[x, py].HasTile ? Main.tile[x, py].TileType.ToString() : "-")))); var g1 = Wait(a, a.GoTo(new Point(a.FeetTile.X, py - 1), true), 60 * 20); Note("diag goto above platform: " + R(g1) + " at " + a.FeetTile + " | history " + string.Join(" || ", ab.History.TakeLast(4))); }
+				var o = Wait(a, a.GoTo(new Point(SX + 4, Y0 - 9), true), 60 * 40);
 				Note("walk off the top: " + R(o) + " at " + a.FeetTile);
 				Check($"build_up climbs a 2-wide shaft thirty tiles deep and mines through the rock ceiling to the top (feet y {y0} -> {yEnd}, top {Y0 - 9})", r.Ok && yEnd <= Y0 - 8 && o.Ok);
 			}

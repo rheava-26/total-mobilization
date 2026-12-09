@@ -236,7 +236,7 @@ namespace Levy.Common.Agents.Scripts
 				if (_reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
 				_reachTries = 0;
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
-				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target));
+				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target, true));
 				return true;
 			}
 			if (NoDig) return false;
@@ -250,7 +250,7 @@ namespace Levy.Common.Agents.Scripts
 				{
 					var t = g.Value; if (Math.Sign(t.X - bx) != Dir) Dir = -Dir;
 					_planKey = Key(t.X, t.Y); Bad.Add(_planKey);
-					Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t));
+					Enqueue($"walk {(Dir < 0 ? "W" : "E")} to ({t.X},{t.Y})", b => b.GoTo(t, true));
 					return true;
 				}
 				// no standing ground to either side within reach: dig sideways like a cave explorer
@@ -266,11 +266,22 @@ namespace Levy.Common.Agents.Scripts
 
 		private int _reachTries;
 		private readonly List<Vector2> _reachPath = new();
+		/// <summary>Lab switch: LEVY_WAYREACH=0 checks explore targets with the old 3000-node short search.</summary>
+		internal static readonly bool WayReachOn = Environment.GetEnvironmentVariable("LEVY_WAYREACH") != "0";
 		/// <summary>The short route search (the body's own abilities, a few thousand nodes) finds a way on foot to the tile. A body that is not a real agent body always passes.</summary>
 		private bool QuickReach(IAgentBody body, Point t)
 		{
 			var s = (body as AgentBody)?.Npc; if (s == null) { _reachTries = 0; return true; }
-			try { return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000); }
+			try
+			{
+				if (!WayReachOn) return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000);
+				// the agent's own walk model (ropes, water, gaps, a body two columns wide) over the box of the trip, a larger budget: a detour or a rope-only way counts; a search that runs out of budget is left to the walk
+				if (!global::Levy.Common.Movement.TileNav.IsStandable(t.X, t.Y) && !global::Levy.Common.Movement.TileNav.NearestStandable(t.X, t.Y, global::Levy.Common.LevyConstants.Movement.GoalSnapTiles, out t)) return false;   // (a chest, an ore tile: the ground next to it, as the short search snaps it)
+				var wf = new Wayfinder(null, null);
+				if (!wf.Begin((AgentBody)body, body.FeetTile, t, false)) return true;
+				var st = wf.Step(20000);
+				return st == Wayfinder.St.Found || st == Wayfinder.St.Running;
+			}
 			catch (Exception) { return true; }
 		}
 
@@ -413,7 +424,7 @@ namespace Levy.Common.Agents.Scripts
 			if (t != null)
 			{
 				var pt = new Point(t.X, t.Y); _planKey = Key(t.X, t.Y); Bad.Add(_planKey);
-				if (kind == "fallen_star") Enqueue($"pick up Fallen Star at ({pt.X},{pt.Y})", b => b.GoTo(pt));
+				if (kind == "fallen_star") Enqueue($"pick up Fallen Star at ({pt.X},{pt.Y})", b => b.GoTo(pt, true));
 				else { Enqueue($"go to {t.Name} ({pt.X},{pt.Y})", b => b.GoNear(pt, 3)); Enqueue($"{(kind == "tree" ? "chop" : "cut")} {t.Name} ({pt.X},{pt.Y})", b => { var r = b.Mine(pt); if (r.Ok) Progressed(); return r; }); }
 				return null;
 			}
@@ -529,7 +540,7 @@ namespace Levy.Common.Agents.Scripts
 			Progressed(); // standing guard is the job
 			if (_secs > 0 && (Main.GameUpdateCount - Started) / 60.0 >= _secs) return $"guarded ({_at.X},{_at.Y}) for {_secs:0} s";
 			if (body.IsBusy) return null;
-			if (Vector2.Distance(body.Position / 16f, _at.ToVector2()) > _r) Do("return to post", () => body.GoTo(_at));
+			if (Vector2.Distance(body.Position / 16f, _at.ToVector2()) > _r) Do("return to post", () => body.GoTo(_at, true));
 			return null;
 		}
 		public override string Progress() => $"guarding ({_at.X},{_at.Y}) r{_r}, {(A.Record?.Kills ?? 0) - _kills0} kills";

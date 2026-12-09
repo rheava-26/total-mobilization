@@ -607,7 +607,22 @@ namespace Levy.Common.Movement
 		/// <summary>The body fits with its feet in (x, y): the column is clear and so is one beside it (the body is 20 px; centred on a tile it reaches 2 px into each neighbour, and leans to the clear side).</summary>
 		private static bool AFit(int x, int y) => TileNav.IsBodyClear(x, y) && (TileNav.IsBodyClear(x - 1, y) || TileNav.IsBodyClear(x + 1, y));
 		/// <summary>The body stands with its feet in (x, y): it fits, and a floor holds it (under the column, or under both neighbours of a 1-wide crack), not lava.</summary>
-		private static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1)));
+		private static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1))) && !(AgentHazardOn && AHazard(x, y));
+		/// <summary>Lab switch: LEVY_AGENTHAZARD=0 lets agent routes stand on or beside spikes and pressure plates (A/B).</summary>
+		public static readonly bool AgentHazardOn = Environment.GetEnvironmentVariable("LEVY_AGENTHAZARD") != "0";
+		/// <summary>(agent profile) Tiles that hurt on touch under or beside the body standing at (x, y), or a pressure plate at its feet (a dart or boulder trap's trigger): a player does not walk there (walk02 and real14 died on spikes).</summary>
+		public static bool AHazard(int x, int y)
+		{
+			for (int dx = -1; dx <= 1; dx++)
+			{
+				if (Spike(x + dx, y + 1)) return true;
+				if (dx != 0 && (Spike(x + dx, y) || Spike(x + dx, y - 1) || Spike(x + dx, y - 2))) return true;
+				if (TileNav.InBounds(x + dx, y)) { var t = Terraria.Main.tile[x + dx, y]; if (t.HasTile && t.TileType == Terraria.ID.TileID.PressurePlates) return true; }
+			}
+			return Spike(x, y - 3);
+		}
+		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, hot tiles; cactus only in the worlds where vanilla makes it hurt): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
+		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; if (ty == Terraria.ID.TileID.Cactus && !Terraria.Main.dontStarveWorld && !Terraria.Main.getGoodWorld) return false; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
 		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
 		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
 		/// <summary>The body hangs on a rope or vine: it fits and the rope is at its chest or head.</summary>
@@ -679,6 +694,7 @@ namespace Levy.Common.Movement
 						{
 							int row = Math.Min(y, y + dy); bool clr = true;   // the body's rows as it passes over: a step a row up is made at that row's height (a hop off the rope's top onto the ledge)
 							for (int m = 1; m <= k && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (dy < 0 && TileNav.IsSolid(x, y + dy - 2)) clr = false;   // (a step a row up rises in the rope's own column first: a block over the head there closes it, as a cap over a vine does)
 							if (clr && AStand(x + side * k, y + dy)) { Relax(x + side * k, y + dy, cur, g + 1f + k + (dy < 0 ? 1f : 0f), KindRope); found = true; }
 						}
 						if (found) break;
@@ -708,7 +724,7 @@ namespace Levy.Common.Movement
 				int fy = y + d;
 				if (!InWindow(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
-				if (ASwim(x, fy)) { Relax(x, fy, cur, c, KindFall); return; }
+				if (ASwim(x, fy)) { if (d <= lim || APool(x, fy)) Relax(x, fy, cur, c, KindFall); return; }   // (a fall past the safe fall only into a settled pool: a stream or a puddle does not break it)
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
@@ -716,6 +732,14 @@ namespace Levy.Common.Movement
 					return;
 				}
 			}
+		}
+
+		/// <summary>Agent: water that breaks a long fall: deep at the landing and the row over it, and deep all the way down to its floor (a pool that has settled, not water still falling or a puddle).</summary>
+		public static bool APool(int x, int fy)
+		{
+			if (!TileNav.IsDeepWater(x, fy) || !TileNav.IsDeepWater(x, fy - 1)) return false;
+			for (int k = 1; k <= 40; k++) { if (TileNav.IsFloor(x, fy + k)) return true; if (!TileNav.IsDeepWater(x, fy + k)) return false; }
+			return true;
 		}
 
 		/// <summary>Agent: a running jump over a gap up to the player's gap width, landing level; a wider gap needs more head room for the arc.</summary>

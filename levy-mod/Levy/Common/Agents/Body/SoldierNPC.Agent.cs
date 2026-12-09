@@ -157,12 +157,24 @@ namespace Levy.Content.NPCs
 					if (last) { _arPts = null; n.noGravity = false; n.velocity = Vector2.Zero; AgentFallReset(); AgentRopeDone++; return false; }
 					_arI++; return AgentRopeTick();
 				}
+				if (Math.Abs(dx) < 10f && AgentRopeCentreOn) { float cx = AgentRopeCentreX(tp.X); if (Math.Abs(cx - n.position.X) <= 10f) n.position.X = cx; dx = 0f; }   // held on the rope's centre, off a shaft wall the 20 px body would overlap (it stood on the wall's edge and the climb stalled: vinerope_shaft)
 				n.velocity = new Vector2(Math.Abs(dx) < 10f ? 0f : MathHelper.Clamp(dx, -RopeSidePx, RopeSidePx), MathHelper.Clamp(dy, -RopeClimbPx, RopeClimbPx));   // on the rope's column already: no push sideways (in a 2-wide shaft the push went into the wall and the climb stalled)
 			}
 			if (Vector2.Distance(n.Center, _arLast) < 0.5f) { if (++_arStall > 45) { AgentRopeGiveUp(); return false; } } else _arStall = 0;
 			_arLast = n.Center;
 			return true;
 		}
+
+		/// <summary>The left edge (position.X) that holds the body on the rope in column <paramref name="ropeX"/>: the tile's centre, moved off a wall beside it that the body would overlap (a shaft two tiles wide), as climb_rope does.</summary>
+		private float AgentRopeCentreX(int ropeX)
+		{
+			var n = NPC; float cx = ropeX * 16 + 8; int r0 = (int)(n.position.Y / 16f), r1 = (int)((n.Bottom.Y - 1f) / 16f); bool wl = false, wr = false;
+			for (int y = r0 - 1; y <= r1; y++) { if (TileNav.IsSolid(ropeX - 1, y)) wl = true; if (TileNav.IsSolid(ropeX + 1, y)) wr = true; }
+			if (n.width / 2f > 8f) { if (wl && !wr) cx = ropeX * 16 + n.width / 2f + 0.5f; else if (wr && !wl) cx = (ropeX + 1) * 16 - n.width / 2f - 0.5f; }
+			return cx - n.width / 2f;
+		}
+		/// <summary>Lab switch: LEVY_ROPECENTRE=0 leaves the rope run's side position alone (A/B).</summary>
+		internal static readonly bool AgentRopeCentreOn = Environment.GetEnvironmentVariable("LEVY_ROPECENTRE") != "0";
 
 		/// <summary>The rope run came to nothing (a wall, a broken rope): let go, ban the step it was making for, and ask for a new route from here.</summary>
 		private void AgentRopeGiveUp()
@@ -171,6 +183,58 @@ namespace Levy.Content.NPCs
 			_arPts = null; NPC.noGravity = false; AgentFallReset(); AgentRopeAborts++;
 			RouteHookGiveUp(to);
 		}
+
+		/// <summary>
+		/// (agent profile) A hostile on the ground in the next few tiles of the walk, no taller than the body, with head room over the body for a full jump: the walk jumps it, as a player jumps a slime on the road instead of
+		/// walking into it (each touch knocked the body back and it walked in again). Only while the body walks somewhere (Follow), never in a fight.
+		/// </summary>
+		internal bool AgentHopHostile(int dir, Point feet)
+		{
+			var me = NPC; if (!AgentHopOn) return false; if (_agentHopCd > 0) { _agentHopCd--; return false; }
+			float front = dir > 0 ? me.Right.X : me.Left.X;
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				var t = Main.npc[i];
+				if (!t.active || t.friendly || t.townNPC || t.damage <= 0 || t.dontTakeDamage || t.lifeMax <= 5 || t.noTileCollide && t.noGravity) continue;
+				if (t.height > 56 || t.Bottom.Y < me.Top.Y + 10f || t.Top.Y > me.Bottom.Y - 2f) continue;   // taller than a jump clears, or not on the body's rows
+				float gap = dir > 0 ? t.Left.X - front : front - t.Right.X;
+				if (gap < -6f || gap > 44f) continue;
+				int clear = 0; for (int k = 1; k <= Abilities.JumpTiles; k++) { if (TileNav.IsSolid(feet.X, feet.Y - 2 - k)) break; clear = k; }
+				if (clear < 3) return false;
+				_agentHopCd = 20; AgentHops++;
+				return true;
+			}
+			return false;
+		}
+		private int _agentHopCd; internal static long AgentHops;
+		/// <summary>Lab switch: LEVY_AGENTHOP=0 turns the hop over a hostile on the road off (A/B in one build).</summary>
+		internal static readonly bool AgentHopOn = Environment.GetEnvironmentVariable("LEVY_AGENTHOP") != "0";
+
+		/// <summary>(agent) The body steers (a held key, a dig's step) to a goal less than a tile ahead whose column is not the ledge column <paramref name="ax"/> and that has a floor: the look-ahead's drop beyond it is not in the way.</summary>
+		internal bool AgentShortStep(int ax, int dir)
+		{
+			var c = AgentCtl; if (c == null || !c.Steer || !c.Goal.HasValue || !AgentShortStepOn) return false;
+			Vector2 g = c.Goal.Value; int gx = (int)(g.X / 16f), gy = (int)((g.Y - 1f) / 16f);
+			if (gx == ax || !TileNav.IsFloor(gx, gy + 1)) return false;
+			float d = (g.X - NPC.Center.X) * dir;
+			return d > 0f && d < 20f;
+		}
+		/// <summary>Lab switch: LEVY_SHORTSTEP=0 keeps the ledge refusal for a dig's step beside a drop (A/B).</summary>
+		internal static readonly bool AgentShortStepOn = Environment.GetEnvironmentVariable("LEVY_SHORTSTEP") != "0";
+
+		/// <summary>(agent) The body stands with one edge of its box on the floor and the other over an open hole: the side to step toward to drop into it (0 = none). Only where the route goes down.</summary>
+		internal int AgentHoleNudge()
+		{
+			if (!AgentHoleNudgeOn) return 0;
+			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f);
+			if (x0 >= x1) return 0;
+			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
+			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
+			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
+			return 0;
+		}
+		/// <summary>Lab switch: LEVY_HOLENUDGE=0 leaves a body perched on a hole's edge where it stands (A/B).</summary>
+		internal static readonly bool AgentHoleNudgeOn = Environment.GetEnvironmentVariable("LEVY_HOLENUDGE") != "0";
 
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()

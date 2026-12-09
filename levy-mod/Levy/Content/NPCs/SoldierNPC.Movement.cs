@@ -180,6 +180,7 @@ namespace Levy.Content.NPCs
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
 				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
+				if (Abilities.AgentNav && grounded && !_blocked && jumpTiles == 0 && State == SoldierState.Follow && AgentHopHostile(dir, feet)) jumpTiles = Abilities.JumpTiles; // (agent) a hostile standing on the road ahead is jumped over, as a player jumps a slime
 			}
 
 			// goal above and close: jump to it, fly to it, or admit it is out of reach
@@ -206,6 +207,7 @@ namespace Levy.Content.NPCs
 				if (PlatformDropIsSafe()) { _fallThroughTicks = PlatformDropTicks; WantsToFallThrough = true; }
 				else if (_dropNudge != 0 && !Collision.SolidCollision(new Vector2(npc.position.X + _dropNudge * 1.5f, npc.position.Y), npc.width, npc.height - 2)) { npc.position.X += _dropNudge * 1.5f; dropNudged = true; }   // off the solid edge, then the next tick drops
 			}
+			if (!dropNudged && !air && grounded && !horizontal && Abilities.AgentNav && _pathFromRoute && dy > 2f * 16f) { int nd = AgentHoleNudge(); if (nd != 0 && !Collision.SolidCollision(new Vector2(npc.position.X + nd * 1.5f, npc.position.Y), npc.width, npc.height - 2)) { npc.position.X += nd * 1.5f; _dropNudge = nd; dropNudged = true; } }   // (agent) the route falls down the hole under the body, which rests on its edge: step off the edge into it (walk10)
 			if (Abilities.HasWings && dy < -(Abilities.JumpTiles * 16f)) { wantFly = true; FlyWhy = 2; }
 			if (!TravelLegacy.On && _pathFromRoute && Abilities.HasWings && _wingTime > 0 && dy < -(Math.Abs(dx) < 24f && PathSearch.Travel6On ? ArriveYPx : RouteFlyRisePx)) { wantFly = true; FlyWhy = 3; }   // (a waypoint straight overhead, between 'arrived' and the flight threshold, used to leave the body standing under it until the wedge jump) // a planned route climbs by wing (a flight edge), not by hopping at the foot of the climb
 			if (!TravelLegacy.On && _pathFromRoute && Abilities.HasWings && RouteFlying) { if (_wingTime > 0) { wantFly = true; flyUp = false; FlyWhy = 4; } else if (!grounded) StatArcFuelOutNote(); } // a planned arc: thrust toward the next air point while the tank lasts, a glide after
@@ -355,6 +357,7 @@ namespace Levy.Content.NPCs
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && _pathFromRoute && !AgentKeyDrop && AgentRouteDropOk(ax, fy)) return; // (agent) a drop its route plans here (a player's safe fall, or into water) is walked off
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && AgentJumpHeld && TryGapJump(ax, fy, dir, 0f, ref jumpTiles)) return; // (agent) a held direction with the jump key down jumps a gap it can clear, as a player running with jump held does
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && !AgentKeyDropAny && AgentDropRefused(ax, fy)) { _blocked = true; _blockedHard = true; BlockWhy = 9; return; }
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && AgentShortStep(ax, dir)) return; // (agent) a held step to a tile short of the ledge (a dig's next step beside a cave's drop) is walked: the drop is past the goal
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && !AgentKeyDrop) // (an agent holding a direction key walks off a ledge as a player does: see SoldierNPC.Agent.cs)
 			{

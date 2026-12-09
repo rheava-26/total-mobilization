@@ -117,7 +117,7 @@ namespace Levy.Common.Agents.Scripts
 			if (body == null) { Finish("stuck", "this agent has no body (agent mode body not attached)"); return; }
 			var rec = A.Record;
 			if (rec != null && rec.Dead) { Died(); return; }
-			TravelStance(rec);
+			RoadHits(); TravelStance(rec);
 			// fights belong to Levy's AI (a travelling script walks on past them while the body is healthy: see Travelling)
 			if (InFight() && !TravelPasses())
 			{
@@ -185,7 +185,20 @@ namespace Levy.Common.Agents.Scripts
 		public virtual bool Travelling => false;
 		public const int TravelMinHpPct = 50;
 		private bool _heldFire, _prevHoldFire;
-		private bool TravelHealthy() { var n = A.Npc; return n == null || n.life * 100 >= TravelMinHpPct * n.lifeMax; }
+		private bool TravelHealthy() { var n = A.Npc; return n == null || (n.life * 100 >= TravelMinHpPct * n.lifeMax && Main.GameUpdateCount >= _roadFightUntil); }
+		/// <summary>Hits taken on the road: three within eight seconds (a slime the walk keeps meeting) hand the road to the fight AI for five seconds, as a player stops to kill what blocks the way.</summary>
+		private readonly System.Collections.Generic.Queue<uint> _roadHits = new(); private int _roadLife = -1; private uint _roadFightUntil; public static long RoadFights;
+		/// <summary>Lab switch: LEVY_ROADFIGHT=0 keeps travel's hold-fire on through repeated hits (A/B).</summary>
+		public static readonly bool RoadFightOn = Environment.GetEnvironmentVariable("LEVY_ROADFIGHT") != "0";
+		private void RoadHits()
+		{
+			var n = A.Npc; if (n == null || !Travelling) { _roadLife = -1; return; }
+			uint now = Main.GameUpdateCount;
+			if (_roadLife >= 0 && n.life < _roadLife - 1) _roadHits.Enqueue(now);
+			_roadLife = n.life;
+			while (_roadHits.Count > 0 && now - _roadHits.Peek() > 480) _roadHits.Dequeue();
+			if (RoadFightOn && _roadHits.Count >= 3 && now >= _roadFightUntil) { _roadFightUntil = now + 300; _roadHits.Clear(); RoadFights++; }
+		}
 		private bool TravelPasses() => Travelling && TravelHealthy();
 		private void TravelStance(global::Levy.Common.Soldiers.SoldierRecord rec)
 		{

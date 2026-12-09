@@ -46,6 +46,43 @@ namespace Levy.Common.Agents.Link
 				var pts = new List<Vector2>(); var kinds = new List<byte>(); bool built = began && ps.BuildPath(pts, kinds);
 				return new JObject { ["began"] = began, ["status"] = ps.Status.ToString(), ["expanded"] = ps.Expanded, ["agent_nav"] = s.AgentAbilities?.AgentNav ?? false, ["pts"] = new JArray(pts.Select((p, i) => new JArray((int)(p.X / 16f), (int)((p.Y - 1f) / 16f), i < kinds.Count ? kinds[i] : -1))) };
 			};
+			// Ada's freezes (movepass2): put the body in one of the candidate states on a flat floor (x, floor row f) and report where it is; the client then tries hold, jump and go_to
+			//  wedge_head: a stone block in the body's top row; wedge_feet: a block in its feet row (a block inside the box, as falling sand or a placed block leaves it); sand: three sand blocks dropped on its head;
+			//  edge: the body put over a 2-wide hole three deep, its box resting by 3 px on the floor's edge; slope: the floor under the body sloped
+			AgentAdmin.Extra["lab_move_freeze"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body"); var n = s.NPC;
+				string mode = (string)j["mode"]; int x = (int)j["x"], f = (int)j["f"];
+				void Frame(int x0, int x1, int y0, int y1) { for (int xx = x0; xx <= x1; xx++) for (int yy = y0; yy <= y1; yy++) WorldGen.SquareTileFrame(xx, yy, true); }
+				s.AgentTeleport(TileNav.BottomCentre(x, f - 1));
+				switch (mode)
+				{
+					case "wedge_head": Stone(x, f - 3); Main.tile[x, f - 3].WallType = 0; Frame(x - 1, x + 1, f - 4, f - 2); break;
+					case "wedge_feet": Stone(x, f - 1); Frame(x - 1, x + 1, f - 2, f); break;
+					case "sand": for (int k = 0; k < 3; k++) { Set(x, f - 6 - k, TileID.Sand); } Frame(x - 1, x + 1, f - 9, f - 5); for (int k = 0; k < 3; k++) WorldGen.SquareTileFrame(x, f - 6 - k, true); break;
+					case "edge": Box(x, x + 1, f, f + 2, Open); Frame(x - 1, x + 2, f - 1, f + 3); n.position.X = x * 16 - 3f; n.position.Y = f * 16 - n.height; n.velocity = Vector2.Zero; break;
+					case "slope": { Tile t = Main.tile[x, f]; t.Slope = Terraria.ID.SlopeType.SlopeDownRight; Tile t2 = Main.tile[x + 1, f]; t2.Slope = Terraria.ID.SlopeType.SlopeDownRight; Frame(x - 1, x + 2, f - 1, f + 1); break; }
+					default: throw new ArgumentException("mode: wedge_head | wedge_feet | sand | edge | slope");
+				}
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, x - 2, f - 10, 6, 14);
+				return new JObject { ["x"] = n.Center.X / 16f, ["feet_y"] = (n.Bottom.Y - 1f) / 16f, ["vy"] = n.velocity.Y, ["solid_in_box"] = Collision.SolidCollision(n.position, n.width, n.height) };
+			};
+			// what could hurt a body on a trip (movepass2: walk02's unexplained deaths): hostiles, traps, spikes, boulders, explosives and lava in the box of start and goal (plus a margin)
+			AgentAdmin.Extra["lab_move_hazards"] = j =>
+			{
+				int x0 = Math.Min((int)j["x0"], (int)j["x1"]) - 12, x1 = Math.Max((int)j["x0"], (int)j["x1"]) + 12, y0 = Math.Min((int)j["y0"], (int)j["y1"]) - 12, y1 = Math.Max((int)j["y0"], (int)j["y1"]) + 12;
+				var tiles = new Dictionary<string, int>(); var first = new Dictionary<string, string>();
+				for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++)
+				{
+					if (!TileNav.InBounds(x, y)) continue; Tile t = Main.tile[x, y]; string k = null;
+					if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) k = "lava";
+					else if (t.HasTile) switch (t.TileType) { case TileID.Spikes: case TileID.WoodenSpikes: k = "spikes"; break; case TileID.Traps: k = "trap"; break; case TileID.PressurePlates: k = "pressure_plate"; break; case TileID.Boulder: k = "boulder"; break; case TileID.Explosives: k = "explosives"; break; case TileID.LandMine: k = "land_mine"; break; case TileID.GeyserTrap: k = "geyser"; break; } if (k == null && t.HasTile && PathSearch.Spike(x, y)) k = "touch_damage:" + t.TileType;
+					if (k == null) continue; tiles[k] = (tiles.TryGetValue(k, out int c) ? c : 0) + 1; if (!first.ContainsKey(k)) first[k] = $"({x},{y})";
+				}
+				var mobs = new JArray();
+				for (int i = 0; i < Main.maxNPCs; i++) { var n = Main.npc[i]; if (!n.active || n.friendly || n.townNPC || n.damage <= 0) continue; int tx = (int)(n.Center.X / 16f), ty = (int)(n.Center.Y / 16f); if (tx >= x0 - 30 && tx <= x1 + 30 && ty >= y0 - 30 && ty <= y1 + 30) mobs.Add($"{n.TypeName} ({tx},{ty}) dmg {n.damage}"); }
+				return new JObject { ["tiles"] = new JObject(tiles.Select(kv => new JProperty(kv.Key, kv.Value + " first " + first[kv.Key]))), ["hostiles"] = mobs };
+			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");
@@ -106,6 +143,8 @@ namespace Levy.Common.Agents.Link
 				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
 			};
+			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
+			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();
 			if (sol != null) { o["route_dbg"] = sol.DebugRoute(); o["life"] = sol.NPC.life; o["life_max"] = sol.NPC.lifeMax; o["jump_tiles"] = sol.AgentAbilities?.JumpTiles ?? -1; o["gap_tiles"] = sol.AgentAbilities?.GapTiles ?? -1; o["run"] = sol.AgentAbilities?.MaxRunSpeed ?? -1f; }
 			return o;
 		}
@@ -378,6 +417,35 @@ namespace Levy.Common.Agents.Link
 			{ // a flat walk (the control)
 				var s = Cell("flat", 30);
 				s.Start = P(s.X0 + 3, s.F - 1); s.Goal = P(s.X0 + 26, s.F - 1);
+			}
+			// ---- travel that needs work (movepass2): a player digs, builds up or bridges with what the bag holds
+			{ // a stone wall four thick from floor to ceiling across the corridor: no way round
+				var s = Cell("wall_thick", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 16, x0 + 19, f - Up, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 34, f - 1);
+			}
+			{ // the goal in a sealed pocket ten rows under the floor, off to the side: lower, and only reached by digging
+				var s = Cell("pocket_low", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 20, x0 + 24, f + 8, f + 10, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 22, f + 10);
+			}
+			{ // a sheer cliff 12 high with the goal on top and no way up: build up (rope, platforms, blocks) or dig stairs into it
+				var s = Cell("cliff_up", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 33, f - 12, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 13);
+			}
+			{ // a 14-wide gap over a 34-deep pit (a fall that hurts, and no way out of the bottom): bridge it
+				var s = Cell("bridge_gap", 44); int x0 = s.X0, f = s.F;
+				Box(x0 + 14, x0 + 27, f, f + 33, Open);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 38, f - 1);
+			}
+			{ // a two-thick wall with a walk round under it (down a step-pit and up stairs): the walk is about as quick, so the body walks
+				var s = Cell("walk_round", 44); int x0 = s.X0, f = s.F;
+				Box(x0 + 20, x0 + 21, f - Up, f - 1, Stone);
+				Box(x0 + 12, x0 + 29, f, f + 3, Open);
+				for (int k = 0; k < 3; k++) Box(x0 + 26 + k, x0 + 26 + k, f + 3 - k, f + 3, Stone);
+				for (int k = 0; k < 3; k++) Box(x0 + 13 - k + 2, x0 + 13 - k + 2, f + 3 - k, f + 3, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 38, f - 1);
 			}
 			foreach (var s in list) Box(s.X0 - 2, s.X0 + s.W + 1, s.F - Up - 2, s.F + Down + 2, (x, y) => WorldGen.SquareTileFrame(x, y, false));
 			// framing can turn lab tiles (a platform beside air) into something else: the doors and track are checked after framing

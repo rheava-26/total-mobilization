@@ -191,7 +191,7 @@ namespace Levy.Common.Testing
 
 			// ---- 2. bridge a 6-tile gap ----
 			{
-				var g = Wait(a, a.GoTo(new Point(X0 + 28, Y0 - 1)), 60 * 60);
+				var g = Wait(a, a.GoTo(new Point(X0 + 28, Y0 - 1), true), 60 * 60);
 				Note("walk to the gap: " + R(g));
 				var r = Wait(a, ((AgentBody)a).BridgeTo(new Point(X0 + 38, Y0 - 1)), 60 * 120);
 				int plats = 0; for (int x = X0 + 30; x <= X0 + 35; x++) if (Main.tile[x, Y0].HasTile && TileID.Sets.Platforms[Main.tile[x, Y0].TileType]) plats++;
@@ -202,7 +202,7 @@ namespace Levy.Common.Testing
 			// ---- 3. a room vanilla's housing check accepts ----
 			{
 				int L = X0 + 50, Rr = X0 + 63, top = Y0 - 5;
-				var g = Wait(a, a.GoTo(new Point(X0 + 56, Y0 - 1)), 60 * 60);
+				var g = Wait(a, a.GoTo(new Point(X0 + 56, Y0 - 1), true), 60 * 60);
 				Note("walk to the plot: " + R(g));
 				var fails = new List<string>(); int placed = 0;
 				void P(int x, int y, int type) { var r = Wait(a, a.Place(new Point(x, y), type), 60 * 30); if (r.Ok) placed++; else if (fails.Count < 8) fails.Add($"({x},{y}) {Lang.GetItemNameValue(type)}: {r.Reason}"); }
@@ -272,7 +272,7 @@ namespace Levy.Common.Testing
 				Note($"work bench: {R(pb)} | near: {R(g)} | craft: {R(r)}");
 				Check("it places a work bench and crafts a Wooden Sword there from its own wood", r.Ok && CountType(bag, ItemID.WoodenSword) == 1);
 				// away from the bench: refused with the station named
-				var away = Wait(a, a.GoTo(new Point(X0 + 92, Y0 - 1)), 60 * 30);
+				var away = Wait(a, a.GoTo(new Point(X0 + 92, Y0 - 1), true), 60 * 30);
 				var r2 = ws >= 0 ? Wait(a, a.Craft(ws, 1), 60) : AgentActionResult.Fail("-");
 				Check("away from a work bench the craft is refused naming the station (" + r2.Reason + ")", !r2.Ok && r2.Reason.Contains("Work Bench"));
 				var ph = Wait(a, a.Place(new Point(X0 + 86, Y0 - 1), ItemID.HeavyWorkBench), 60 * 30);
@@ -377,7 +377,7 @@ namespace Levy.Common.Testing
 				if (_dummy != null) _dummyAt = _dummy.position;
 				var tes = TileEntity.ByID.Values.OfType<Terraria.GameContent.Tile_Entities.TETrainingDummy>().ToList();
 				Note("target dummy placed: " + R(pd) + " npc=" + (_dummy != null) + " TEs=" + string.Join(",", tes.Select(te => $"({te.Position.X},{te.Position.Y}) npc={te.npc}")) + $" tile={Main.tile[X0 + 140, Y0 - 1].TileType} cmd={Main.player[0].active}@{Main.player[0].Center / 16}");
-				var g = Wait(a, a.GoTo(new Point(X0 + 128, Y0 - 1)), 60 * 30);
+				var g = Wait(a, a.GoTo(new Point(X0 + 128, Y0 - 1), true), 60 * 30);
 				int bricks0 = Bricks(X0 + 132, X0 + 148);
 				int life0 = Main.npc[recA.BodyIndex].life; long self0 = AgentShotTag.SelfHits;
 				DummyHits = 0; DummyDamage = 0; Watch = true;
@@ -392,7 +392,7 @@ namespace Levy.Common.Testing
 				Note($"dynamite: walk {R(g)} | throw {R(r)} | dummy hits {DummyHits} damage {DummyDamage} | floor bricks near the dummy {bricks0} -> {bricks1} | commander spectator={Spec0()} | damage passes {AgentBodySystem.AgentDamagePasses} with dummies {AgentBodySystem.AgentDummyPasses} dummy friendly={_dummy?.friendly} dontTakeDamage={_dummy?.dontTakeDamage} immortal={_dummy?.immortal} at ({_dummy?.Center.X / 16:0},{_dummy?.Center.Y / 16:0}) | self-hits {AgentShotTag.SelfHits - self0} (body life {life0} -> {life1}, dead={recA.Dead})");
 				// a stick dropped at its own feet: the thrower is in the blast (a player's rule)
 				for (int y = Y0 - 4; y < Y0; y++) SetTile(X0 + 123, y, TileID.Stone); // a rock face one step ahead: the stick bounces back to its feet
-				var g2 = Wait(a, a.GoTo(new Point(X0 + 120, Y0 - 1)), 60 * 30);
+				var g2 = Wait(a, a.GoTo(new Point(X0 + 120, Y0 - 1), true), 60 * 30);
 				int lifeA = Main.npc[recA.BodyIndex].life; long selfB = AgentShotTag.SelfHits;
 				var r2 = Wait(a, a.UseItem(11, new Vector2((X0 + 125) * 16, (Y0 - 2) * 16)), 60);
 				Step(330);
@@ -414,7 +414,7 @@ namespace Levy.Common.Testing
 				// a rope from a beam, placed down to the floor, then climbed
 				int rx = X0 + 44;
 				SetTile(rx, Y0 - 12, TileID.Stone);
-				var gw = Wait(a, a.GoTo(new Point(rx - 2, Y0 - 1)), 60 * 30);
+				var gw = Wait(a, a.GoTo(new Point(rx - 2, Y0 - 1), true), 60 * 30);
 				int ropes = 0; string ropeWhy = "";
 				for (int k = 0; k < 14 && !(Main.tile[rx, Y0 - 1].HasTile && Main.tileRope[Main.tile[rx, Y0 - 1].TileType]); k++)
 				{
@@ -423,7 +423,7 @@ namespace Levy.Common.Testing
 					if (rp.Ok) ropes++; else { ropeWhy = rp.Reason; break; }
 				}
 				Note($"rope: walk {R(gw)}, {ropes} placed {ropeWhy}");
-				var gr = Wait(a, a.GoTo(new Point(rx, Y0 - 1)), 60 * 30);
+				var gr = Wait(a, a.GoTo(new Point(rx, Y0 - 1), true), 60 * 30);
 				int y0 = a.FeetTile.Y;
 				var cl = Wait(a, ab.ClimbRope(-7), 60 * 20);
 				int y1 = a.FeetTile.Y;
@@ -484,7 +484,7 @@ namespace Levy.Common.Testing
 				Note($"crystal ball: place {R(pc)} | use {R(ic)} | buff on body={n.NPC.HasBuff(BuffID.Clairvoyance)}");
 				Check("it right-clicks a Crystal Ball and the buff lands on the body", ic.Ok && n.NPC.HasBuff(BuffID.Clairvoyance));
 				// a hammer takes down a background wall of the house
-				var gh = Wait(a, a.GoTo(new Point(X0 + 57, Y0 - 1)), 60 * 30);
+				var gh = Wait(a, a.GoTo(new Point(X0 + 57, Y0 - 1), true), 60 * 30);
 				var mw = Wait(a, a.Mine(new Point(X0 + 57, Y0 - 3), true), 60 * 30);
 				int wallItems = CountType(bag, ItemID.WoodWall);
 				Note($"wall: walk {R(gh)} | {R(mw)} wall left={Main.tile[X0 + 57, Y0 - 3].WallType} wood walls in bag {wallItems}");

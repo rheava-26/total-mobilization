@@ -28,7 +28,7 @@ namespace Levy.Common.Agents.Body
 		public struct Leg { public byte Kind; public Point From, To; public int Rows; public int Blocks; public int Dx, Dy; }
 
 		// the body and its bag, read at Begin
-		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private float _hitTicks;
+		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
 		private Player _d; private AgentInventory _inv; private Agent _agent; private Bounds _bnd;
 		private readonly Dictionary<int, float> _typeCost = new();
 		private readonly HashSet<long> _ban, _banAll; private readonly List<(int x0, int x1, int y0, int y1)> _houses = new();
@@ -80,6 +80,7 @@ namespace Levy.Common.Agents.Body
 				else if (PillarUpAction.IsBlockItem(it)) blocks += it.stack;
 			}
 			_climbCap = work ? Math.Min(400, rope + plat * 3 + blocks) : 0;
+			_ropeOnly = rope > 0 && plat == 0 && blocks == 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
 			_bridgeCap = work ? Math.Min(400, plat + blocks) : 0;
 			_typeCost.Clear();
 			_houses.Clear(); if (work) ReadHouses(from, to);
@@ -234,7 +235,21 @@ namespace Levy.Common.Agents.Body
 		{
 			float g = _g[cur]; int used = _used[cur]; byte k = _kind[cur];
 			bool own = !TileNav.IsBodyClear(x, y);                       // its cells were mined on the way here (or the start is wedged in a block)
-			bool placedFloor = k == EClimb || k == EBridge;               // the piece the body stands on was placed on the way here
+			bool placedFloor = (k == EClimb && !_ropeOnly) || k == EBridge;   // the piece the body stands on was placed on the way here
+			if (k == EClimb && _ropeOnly)
+			{
+				// hanging on rope it hung: on up, or off sideways onto ground beside it (as the rope climb steps off)
+				if (used < _climbCap) { float hr = Block(x, y - 3); if (!float.IsPositiveInfinity(hr)) Relax(x, y - 1, cur, g + (ClimbTile + hr) * WorkAversion, EClimb, used + 1); }
+				for (int side = -1; side <= 1; side += 2)
+					for (int kk = 1; kk <= 2; kk++)
+						for (int dy = -1; dy <= 1; dy++)
+						{
+							int row = Math.Min(y, y + dy); bool clr = true;
+							for (int m = 1; m <= kk && clr; m++) if (!TileNav.IsBodyClear(x + side * m, row)) clr = false;
+							if (clr && AStand(x + side * kk, y + dy)) Relax(x + side * kk, y + dy, cur, g + 1f + kk, EWalk, used);
+						}
+				return;
+			}
 			bool stand = placedFloor || (own ? FloorUnder(x, y) : AStand(x, y));
 			bool swim = !own && ASwim(x, y), rope = !own && ARope(x, y);
 			if (stand)
@@ -383,9 +398,16 @@ namespace Levy.Common.Agents.Body
 				for (int r = 0; r <= rows; r++) if (TileNav.IsSolid(cx, y - r)) return;
 				if (TileNav.HasLava(cx, y) || TileNav.HasLava(cx, y + 1)) return;
 				if (w < 2 || !TileNav.IsFloor(cx, y + 1)) continue;
-				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost, EWalk, used);
+				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost + (_bridgeCap > 0 && GapDeadly(x + side, y) ? 12f : 0f), EWalk, used);   // a jump over a drop that kills is worth a bridge when the bag has one
 				return;
 			}
+		}
+
+		/// <summary>The drop in column x under row y is deeper than the safe fall (or has no floor, or lava).</summary>
+		private bool GapDeadly(int x, int y)
+		{
+			for (int d = 1; d <= _safe + 1; d++) { if (TileNav.HasLava(x, y + d)) return true; if (TileNav.IsFloor(x, y + d) || TileNav.IsDeepWater(x, y + d)) return false; }
+			return true;
 		}
 
 		private void Relax(int x, int y, int from, float g, byte kind, int used)

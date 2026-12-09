@@ -356,6 +356,7 @@ namespace Levy.Content.NPCs
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && _pathFromRoute && !AgentKeyDrop && AgentRouteDropOk(ax, fy)) return; // (agent) a drop its route plans here (a player's safe fall, or into water) is walked off
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && AgentJumpHeld && TryGapJump(ax, fy, dir, 0f, ref jumpTiles)) return; // (agent) a held direction with the jump key down jumps a gap it can clear, as a player running with jump held does
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && AgentKeyDrop && !AgentKeyDropAny && AgentDropRefused(ax, fy)) { _blocked = true; _blockedHard = true; BlockWhy = 9; return; }
+			if (grounded && !TileNav.IsFloor(ax, fy + 1) && Abilities.AgentNav && AgentShortStep(ax, dir)) return; // (agent) a held step to a tile short of the ledge (a dig's next step beside a cave's drop) is walked: the drop is past the goal
 			// ledge ahead: refuse bottomless drops, lava below, and drops too deep to climb back (wings may fly down)
 			if (grounded && !TileNav.IsFloor(ax, fy + 1) && !AgentKeyDrop) // (an agent holding a direction key walks off a ledge as a player does: see SoldierNPC.Agent.cs)
 			{

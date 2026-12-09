@@ -210,6 +210,18 @@ namespace Levy.Content.NPCs
 		/// <summary>Lab switch: LEVY_AGENTHOP=0 turns the hop over a hostile on the road off (A/B in one build).</summary>
 		internal static readonly bool AgentHopOn = Environment.GetEnvironmentVariable("LEVY_AGENTHOP") != "0";
 
+		/// <summary>(agent) The body steers (a held key, a dig's step) to a goal less than a tile ahead whose column is not the ledge column <paramref name="ax"/> and that has a floor: the look-ahead's drop beyond it is not in the way.</summary>
+		internal bool AgentShortStep(int ax, int dir)
+		{
+			var c = AgentCtl; if (c == null || !c.Steer || !c.Goal.HasValue || !AgentShortStepOn) return false;
+			Vector2 g = c.Goal.Value; int gx = (int)(g.X / 16f), gy = (int)((g.Y - 1f) / 16f);
+			if (gx == ax || !TileNav.IsFloor(gx, gy + 1)) return false;
+			float d = (g.X - NPC.Center.X) * dir;
+			return d > 0f && d < 20f;
+		}
+		/// <summary>Lab switch: LEVY_SHORTSTEP=0 keeps the ledge refusal for a dig's step beside a drop (A/B).</summary>
+		internal static readonly bool AgentShortStepOn = Environment.GetEnvironmentVariable("LEVY_SHORTSTEP") != "0";
+
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()
 		{

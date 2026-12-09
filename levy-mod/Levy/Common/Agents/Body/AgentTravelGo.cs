@@ -133,7 +133,20 @@ namespace Levy.Common.Agents.Body
 			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the way to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
 			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
 			_walkStuck = false;
-			return StartLeg(b, wf.Legs[0]);
+			_legs.Clear(); _legs.AddRange(wf.Legs); _li = 0;
+			PlanLog.Add($"t{Main.GameUpdateCount} at ({b.FeetTile.X},{b.FeetTile.Y}): {wf.Describe()}"); if (PlanLog.Count > 40) PlanLog.RemoveAt(0);
+			return NextLeg(b);
+		}
+
+		private readonly List<Wayfinder.Leg> _legs = new(); private int _li;
+		/// <summary>The last plans made (lab): where the body was and the legs.</summary>
+		public static readonly List<string> PlanLog = new();
+		/// <summary>The plan's next leg; a walk leg the body already stands at is passed over.</summary>
+		private AgentActionResult NextLeg(AgentBody b)
+		{
+			while (_li < _legs.Count && _legs[_li].Kind == Wayfinder.EWalk && _li < _legs.Count - 1 && Walker.At(b.Npc, _legs[_li].To, 1, 1)) _li++;
+			if (_li >= _legs.Count) return Plan(b, true);
+			return StartLeg(b, _legs[_li++]);
 		}
 
 		private static string LegWord(Wayfinder.Leg l) => l.Kind switch { Wayfinder.EDig => $"digging to {P(l.To)}", Wayfinder.EClimb => $"climbing {l.Rows} tiles", Wayfinder.EBridge => $"bridging to {P(l.To)}", _ => $"walking to {P(l.To)}" };
@@ -147,9 +160,10 @@ namespace Levy.Common.Agents.Body
 				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;
-					if (ClimbUpAction.Wants(b, 0)) _sub = new ClimbUpAction(leg.Rows, 0);
-					else if (!ClimbUpAction.HasPlatform(b, 0) && PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
-					else _sub = new BuildUpAction(leg.Rows, 0);
+					// platforms, then blocks: the body ends standing on what it built (the plan steps or jumps off the top); rope alone hangs it on the rope, and the plan steps off it at the top
+					if (ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
+					else if (PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
+					else _sub = new ClimbUpAction(leg.Rows, 0);
 					break;
 				default:
 				{
@@ -178,6 +192,7 @@ namespace Levy.Common.Agents.Body
 				if (leg.Kind == Wayfinder.EBridge) _bridged += leg.Rows;
 				_fails = 0;
 				if (Walker.At(b.Npc, _stand, 1, 1)) return Done(b, "arrived at " + P(_stand));
+				if (leg.Kind == Wayfinder.EWalk && _li < _legs.Count) return NextLeg(b);   // a walk to where the work starts: the work follows at once
 				return Plan(b, leg.Kind != Wayfinder.EWalk);
 			}
 			LegFails++; _lastWhy = r.Reason;

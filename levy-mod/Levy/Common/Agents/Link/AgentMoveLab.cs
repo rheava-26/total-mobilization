@@ -144,6 +144,7 @@ namespace Levy.Common.Agents.Link
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
+			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();
 			if (sol != null) { o["route_dbg"] = sol.DebugRoute(); o["life"] = sol.NPC.life; o["life_max"] = sol.NPC.lifeMax; o["jump_tiles"] = sol.AgentAbilities?.JumpTiles ?? -1; o["gap_tiles"] = sol.AgentAbilities?.GapTiles ?? -1; o["run"] = sol.AgentAbilities?.MaxRunSpeed ?? -1f; }
 			return o;
 		}

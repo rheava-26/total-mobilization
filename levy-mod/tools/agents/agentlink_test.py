@@ -3248,7 +3248,7 @@ def mv_trials(st):
         "rope_shaft": [go(name="go_down"), go(name="go_up", start=[gx, gy], goal=ex.get("top")), sgo(name="script_up", start=[gx, gy], goal=ex.get("top")),
                        ("climb_rope_down", "body_climb_rope", {"tiles": 29}, KD, 30, "reach", [ex.get("rope_x", gx) - 2, sy], None),
                        ("climb_rope_up", "body_climb_rope", {"tiles": -29}, KD, 30, "reach", [gx, gy], [ex.get("rope_x", gx), sy - 1])],
-        "vinerope_shaft": [go(), sgo(), climb(name="climb_out_kd")],
+        "vinerope_shaft": [go(), sgo(), climb(name="climb_out_kd"), walkonly(expect="reach", name="go_walk_only")],
         "hell2_dry": [go(kit=K0, expect="refuse"), sgo(expect="refuse"), go(kit=KR, name="go_rope_kit", expect="either")],
         "hell2_water": [go()],
         "hell1": [go(expect=A.go_dig_expect), dig(), walkonly()],
@@ -3355,7 +3355,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)

@@ -266,11 +266,21 @@ namespace Levy.Common.Agents.Scripts
 
 		private int _reachTries;
 		private readonly List<Vector2> _reachPath = new();
+		/// <summary>Lab switch: LEVY_WAYREACH=0 checks explore targets with the old 3000-node short search.</summary>
+		internal static readonly bool WayReachOn = Environment.GetEnvironmentVariable("LEVY_WAYREACH") != "0";
 		/// <summary>The short route search (the body's own abilities, a few thousand nodes) finds a way on foot to the tile. A body that is not a real agent body always passes.</summary>
 		private bool QuickReach(IAgentBody body, Point t)
 		{
 			var s = (body as AgentBody)?.Npc; if (s == null) { _reachTries = 0; return true; }
-			try { return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000); }
+			try
+			{
+				if (!WayReachOn) return global::Levy.Common.Movement.Pathfinder.FindPath(s.NPC.Bottom, global::Levy.Common.Movement.TileNav.BottomCentre(t.X, t.Y), s.AgentAbilities, _reachPath, 3000);
+				// the agent's own walk model (ropes, water, gaps, a body two columns wide) over the box of the trip, a larger budget: a detour or a rope-only way counts; a search that runs out of budget is left to the walk
+				var wf = new Wayfinder(null, null);
+				if (!wf.Begin((AgentBody)body, body.FeetTile, t, false)) return true;
+				var st = wf.Step(20000);
+				return st == Wayfinder.St.Found || st == Wayfinder.St.Running;
+			}
 			catch (Exception) { return true; }
 		}
 

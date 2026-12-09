@@ -34,9 +34,18 @@ namespace Levy.Common.Agents.Body
 		private readonly HashSet<long> _ban, _banAll; private readonly List<(int x0, int x1, int y0, int y1)> _houses = new();
 
 		private int _ox, _oy, _w, _h; private Point _s, _t;
-		private float[] _g = new float[1]; private int[] _from = new int[1], _stamp = new int[1]; private bool[] _closed = new bool[1]; private byte[] _kind = new byte[1]; private short[] _used = new short[1];
-		private sbyte[] _cellCost = new sbyte[1]; private float[] _cellVal = new float[1]; private sbyte[] _bndOk = new sbyte[1];
-		private int _gen = 1; private float[] _hf = new float[1024]; private int[] _hi = new int[1024]; private int _hn;
+		/// <summary>The search's buffers, pooled: a trip plans over several ticks while another body (or explore's reach check) plans in between, so each search holds its own set until it ends.</summary>
+		private sealed class Buf
+		{
+			public float[] G = new float[1]; public int[] From = new int[1], Stamp = new int[1]; public bool[] Closed = new bool[1]; public byte[] Kind = new byte[1]; public short[] Used = new short[1];
+			public sbyte[] CellCost = new sbyte[1]; public float[] CellVal = new float[1]; public sbyte[] BndOk = new sbyte[1]; public int Gen = 1; public float[] Hf = new float[1024]; public int[] Hi = new int[1024];
+		}
+		private static readonly Stack<Buf> _pool = new();
+		private Buf _buf;
+		private float[] _g; private int[] _from, _stamp; private bool[] _closed; private byte[] _kind; private short[] _used;
+		private sbyte[] _cellCost; private float[] _cellVal; private sbyte[] _bndOk;
+		private int _gen = 1; private float[] _hf; private int[] _hi; private int _hn;
+		private void Release() { if (_buf == null) return; _buf.Gen = _gen; _buf.Hf = _hf; _buf.Hi = _hi; if (_pool.Count < 4) _pool.Push(_buf); _buf = null; }
 		private int _best; private float _bestH;
 		public St Status { get; private set; } = St.Failed;
 		public int Expanded { get; private set; }
@@ -82,10 +91,14 @@ namespace Levy.Common.Agents.Body
 			_ox = x0; _oy = y0; _w = x1 - x0 + 1; _h = y1 - y0 + 1;
 			if (_w <= 2 || _h <= 2 || (long)_w * _h > 400000) return false;
 			int cells = _w * _h;
-			if (_g.Length < cells) { _g = new float[cells]; _from = new int[cells]; _stamp = new int[cells]; _closed = new bool[cells]; _kind = new byte[cells]; _used = new short[cells]; _cellCost = new sbyte[cells]; _cellVal = new float[cells]; _bndOk = new sbyte[cells]; _gen = 1; }
+			Release();
+			_buf = _pool.Count > 0 ? _pool.Pop() : new Buf();
+			var bf = _buf;
+			if (bf.G.Length < cells) { bf.G = new float[cells]; bf.From = new int[cells]; bf.Stamp = new int[cells]; bf.Closed = new bool[cells]; bf.Kind = new byte[cells]; bf.Used = new short[cells]; bf.CellCost = new sbyte[cells]; bf.CellVal = new float[cells]; bf.BndOk = new sbyte[cells]; bf.Gen = 1; }
+			_g = bf.G; _from = bf.From; _stamp = bf.Stamp; _closed = bf.Closed; _kind = bf.Kind; _used = bf.Used; _cellCost = bf.CellCost; _cellVal = bf.CellVal; _bndOk = bf.BndOk; _gen = bf.Gen; _hf = bf.Hf; _hi = bf.Hi;
 			if (++_gen >= int.MaxValue - 2) { Array.Clear(_stamp, 0, _stamp.Length); _gen = 1; }
 			Array.Clear(_cellCost, 0, cells); Array.Clear(_bndOk, 0, cells);
-			if (!In(from.X, from.Y) || !In(to.X, to.Y)) return false;
+			if (!In(from.X, from.Y) || !In(to.X, to.Y)) { Release(); return false; }
 			_hn = 0;
 			int si = Idx(from.X, from.Y);
 			_stamp[si] = _gen; _closed[si] = false; _g[si] = 0; _from[si] = -1; _kind[si] = EWalk; _used[si] = 0; Push(H(from.X, from.Y), si);
@@ -201,7 +214,7 @@ namespace Levy.Common.Agents.Body
 				if (_closed[cur]) continue;
 				_closed[cur] = true;
 				int x = _ox + cur % _w, y = _oy + cur / _w;
-				if (cur == gi) { Status = St.Found; PlansFound++; Finish(cur); return Status; }
+				if (cur == gi) { Status = St.Found; PlansFound++; Finish(cur); Release(); return Status; }
 				float hc = H(x, y);
 				if (hc < _bestH) { _bestH = hc; _best = cur; }
 				Expand(x, y, cur);
@@ -211,6 +224,7 @@ namespace Levy.Common.Agents.Body
 			}
 			if (_best >= 0 && _best != Idx(_s.X, _s.Y)) { Status = St.Partial; Finish(_best); }
 			else Status = St.Failed;
+			Release();
 			return Status;
 		}
 

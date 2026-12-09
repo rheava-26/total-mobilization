@@ -46,6 +46,27 @@ namespace Levy.Common.Agents.Link
 				var pts = new List<Vector2>(); var kinds = new List<byte>(); bool built = began && ps.BuildPath(pts, kinds);
 				return new JObject { ["began"] = began, ["status"] = ps.Status.ToString(), ["expanded"] = ps.Expanded, ["agent_nav"] = s.AgentAbilities?.AgentNav ?? false, ["pts"] = new JArray(pts.Select((p, i) => new JArray((int)(p.X / 16f), (int)((p.Y - 1f) / 16f), i < kinds.Count ? kinds[i] : -1))) };
 			};
+			// Ada's freezes (movepass2): put the body in one of the candidate states on a flat floor (x, floor row f) and report where it is; the client then tries hold, jump and go_to
+			//  wedge_head: a stone block in the body's top row; wedge_feet: a block in its feet row (a block inside the box, as falling sand or a placed block leaves it); sand: three sand blocks dropped on its head;
+			//  edge: the body put over a 2-wide hole three deep, its box resting by 3 px on the floor's edge; slope: the floor under the body sloped
+			AgentAdmin.Extra["lab_move_freeze"] = j =>
+			{
+				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body"); var n = s.NPC;
+				string mode = (string)j["mode"]; int x = (int)j["x"], f = (int)j["f"];
+				void Frame(int x0, int x1, int y0, int y1) { for (int xx = x0; xx <= x1; xx++) for (int yy = y0; yy <= y1; yy++) WorldGen.SquareTileFrame(xx, yy, true); }
+				s.AgentTeleport(TileNav.BottomCentre(x, f - 1));
+				switch (mode)
+				{
+					case "wedge_head": Stone(x, f - 3); Main.tile[x, f - 3].WallType = 0; Frame(x - 1, x + 1, f - 4, f - 2); break;
+					case "wedge_feet": Stone(x, f - 1); Frame(x - 1, x + 1, f - 2, f); break;
+					case "sand": for (int k = 0; k < 3; k++) { Set(x, f - 6 - k, TileID.Sand); } Frame(x - 1, x + 1, f - 9, f - 5); for (int k = 0; k < 3; k++) WorldGen.SquareTileFrame(x, f - 6 - k, true); break;
+					case "edge": Box(x, x + 1, f, f + 2, Open); Frame(x - 1, x + 2, f - 1, f + 3); n.position.X = x * 16 - 3f; n.position.Y = f * 16 - n.height; n.velocity = Vector2.Zero; break;
+					case "slope": { Tile t = Main.tile[x, f]; t.Slope = Terraria.ID.SlopeType.SlopeDownRight; Tile t2 = Main.tile[x + 1, f]; t2.Slope = Terraria.ID.SlopeType.SlopeDownRight; Frame(x - 1, x + 2, f - 1, f + 1); break; }
+					default: throw new ArgumentException("mode: wedge_head | wedge_feet | sand | edge | slope");
+				}
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, x - 2, f - 10, 6, 14);
+				return new JObject { ["x"] = n.Center.X / 16f, ["feet_y"] = (n.Bottom.Y - 1f) / 16f, ["vy"] = n.velocity.Y, ["solid_in_box"] = Collision.SolidCollision(n.position, n.width, n.height) };
+			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");

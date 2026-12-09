@@ -3411,6 +3411,19 @@ def move_real(tk, adm, course_box):
         admin("lab_set_spawn", x=home[0], y=home[1] + 1)
         try: mv_trial(tk, adm, f"real-home{i}", "return_home", "script:return_home", {}, KW, 90, s0, [home[0], home[1] - 1], {"expect": "reach", "kind": "return_home"})
         except Exception as e: log(f"MOVE home {i} threw {type(e).__name__}: {e}")
+    # return_home on pairs a player walks both ways (the oracle reaches the goal from home and home from the goal), on the ground surface (movepass2: the pairs above put home on a sky island or behind cliffs)
+    home2 = admin("lab_move_pairs", n=10, seed=A.move_seed + 123, kinds=["surface"], avoid=avoid, walkable=True, jump=6)
+    good = []
+    for p in home2:
+        back = admin("lab_move_oracle", x0=p["goal"][0], y0=p["goal"][1], x1=p["start"][0], y1=p["start"][1], jump=6)
+        if back.get("reachable"): good.append(p)
+        if len(good) >= 4: break
+    note(f"move return_home pairs (walkable both ways): {len(good)} of {len(home2)}")
+    for i, p in enumerate(good):
+        home = p["start"]; s0 = p["goal"]
+        admin("lab_set_spawn", x=home[0], y=home[1] + 1)
+        try: mv_trial(tk, adm, f"real-home2-{i}", "return_home", "script:return_home", {}, KW, 90, s0, [home[0], home[1] - 1], {"expect": "reach", "kind": "return_home", "oracle": True})
+        except Exception as e: log(f"MOVE home2 {i} threw {type(e).__name__}: {e}")
     try:
         admin("lab_fake_human", slot=12, name="Eve", on=True)
         for i, p in enumerate(pairs[:3]):
@@ -3448,6 +3461,30 @@ def move_digs(tk, adm, course_box):
         except Exception as e: log(f"MOVE dig {i} threw {type(e).__name__}: {e}")
 
 
+def move_freeze(tk, adm, c):
+    """Ada's freeze candidates (movepass2): the body is put in each state on the flat station, then hold right, jump and go_to are tried; a state that stops all three reproduces a freeze."""
+    st = [x for x in c["stations"] if x["id"] == "flat"][0]; x, f = st["x0"] + 10, st["f"]; goal = [st["x0"] + 26, f - 1]
+    for mode in ["wedge_head", "wedge_feet", "sand", "edge", "slope"]:
+        mv_reset(tk, adm); admin("lab_move_course"); admin("lab_clear_hostiles"); admin("lab_heal")
+        admin("lab_move_kit", agent=adm["id"], items=KD); time.sleep(0.3)
+        setup = admin("lab_move_freeze", agent=adm["id"], mode=mode, x=x, f=f); time.sleep(1.5)
+        b0 = body(tk); res = {"mode": mode, "setup": setup, "start": [b0.get("x"), b0.get("y")]}
+        def run(name, **kw):
+            p0 = body(tk); r = tool(tk, name, **kw); t0 = time.time()
+            while time.time() - t0 < 12:
+                time.sleep(0.4)
+                if not body(tk).get("busy"): break
+            else: tool(tk, "cancel_action")
+            p1 = body(tk); moved = abs((p1.get("x") or 0) - (p0.get("x") or 0)) + abs((p1.get("y") or 0) - (p0.get("y") or 0))
+            return {"moved": moved, "end": [p1.get("x"), p1.get("y")], "result": (p1.get("last_result") or json.dumps(r))[:200]}
+        res["hold"] = run("body_hold", direction="right", ticks=90)
+        res["jump"] = run("body_jump")
+        res["go_to"] = run("body_go_to", tile=goal, walk_only=True)
+        res["frozen"] = all(res[k]["moved"] < 1 for k in ("hold", "jump", "go_to"))
+        log(f"MOVE freeze/{mode}: frozen={res['frozen']} setup={setup} hold={res['hold']['moved']} jump={res['jump']['moved']} go={res['go_to']['moved']} :: {res['go_to']['result'][:160]}")
+        with open(os.path.join(A.out, "move_freeze.jsonl"), "a") as fo: fo.write(json.dumps(res) + "\n")
+
+
 def e2e_move():
     global MV_OUT
     MV_OUT = os.path.join(A.out, "move_results.jsonl")
@@ -3471,6 +3508,10 @@ def e2e_move():
         try: move_walk(tk, adm, c["box"])
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move walk threw {type(e).__name__}: {e}")
+    if "freeze" in parts:
+        try: move_freeze(tk, adm, c)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move freeze threw {type(e).__name__}: {e}")
     if "real" in parts:
         try: move_real(tk, adm, c["box"])
         except Exception as e:

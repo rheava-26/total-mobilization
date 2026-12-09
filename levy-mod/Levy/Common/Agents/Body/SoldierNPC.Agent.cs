@@ -157,12 +157,24 @@ namespace Levy.Content.NPCs
 					if (last) { _arPts = null; n.noGravity = false; n.velocity = Vector2.Zero; AgentFallReset(); AgentRopeDone++; return false; }
 					_arI++; return AgentRopeTick();
 				}
+				if (Math.Abs(dx) < 10f && AgentRopeCentreOn) { float cx = AgentRopeCentreX(tp.X); if (Math.Abs(cx - n.position.X) <= 10f) n.position.X = cx; dx = 0f; }   // held on the rope's centre, off a shaft wall the 20 px body would overlap (it stood on the wall's edge and the climb stalled: vinerope_shaft)
 				n.velocity = new Vector2(Math.Abs(dx) < 10f ? 0f : MathHelper.Clamp(dx, -RopeSidePx, RopeSidePx), MathHelper.Clamp(dy, -RopeClimbPx, RopeClimbPx));   // on the rope's column already: no push sideways (in a 2-wide shaft the push went into the wall and the climb stalled)
 			}
 			if (Vector2.Distance(n.Center, _arLast) < 0.5f) { if (++_arStall > 45) { AgentRopeGiveUp(); return false; } } else _arStall = 0;
 			_arLast = n.Center;
 			return true;
 		}
+
+		/// <summary>The left edge (position.X) that holds the body on the rope in column <paramref name="ropeX"/>: the tile's centre, moved off a wall beside it that the body would overlap (a shaft two tiles wide), as climb_rope does.</summary>
+		private float AgentRopeCentreX(int ropeX)
+		{
+			var n = NPC; float cx = ropeX * 16 + 8; int r0 = (int)(n.position.Y / 16f), r1 = (int)((n.Bottom.Y - 1f) / 16f); bool wl = false, wr = false;
+			for (int y = r0 - 1; y <= r1; y++) { if (TileNav.IsSolid(ropeX - 1, y)) wl = true; if (TileNav.IsSolid(ropeX + 1, y)) wr = true; }
+			if (n.width / 2f > 8f) { if (wl && !wr) cx = ropeX * 16 + n.width / 2f + 0.5f; else if (wr && !wl) cx = (ropeX + 1) * 16 - n.width / 2f - 0.5f; }
+			return cx - n.width / 2f;
+		}
+		/// <summary>Lab switch: LEVY_ROPECENTRE=0 leaves the rope run's side position alone (A/B).</summary>
+		internal static readonly bool AgentRopeCentreOn = Environment.GetEnvironmentVariable("LEVY_ROPECENTRE") != "0";
 
 		/// <summary>The rope run came to nothing (a wall, a broken rope): let go, ban the step it was making for, and ask for a new route from here.</summary>
 		private void AgentRopeGiveUp()

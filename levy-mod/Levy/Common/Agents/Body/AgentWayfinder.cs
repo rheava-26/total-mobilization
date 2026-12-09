@@ -54,6 +54,8 @@ namespace Levy.Common.Agents.Body
 		public float Cost, WorkCost; public int MineBlocks, ClimbRows, BridgePieces; public double PathTiles;
 		public static long Plans, PlansFound, PlansWork, NodesTotal;
 
+		/// <summary>The trip found building up (or bridging) does not work here: plan without it.</summary>
+		public bool NoClimb, NoBridge;
 		public Wayfinder(HashSet<long> banWalk, HashSet<long> banAll) { _ban = banWalk ?? new HashSet<long>(); _banAll = banAll ?? new HashSet<long>(); }
 
 		public static long Key(int x, int y) => ((long)x << 24) | (uint)y;
@@ -80,7 +82,8 @@ namespace Levy.Common.Agents.Body
 				else if (PillarUpAction.IsBlockItem(it)) blocks += it.stack;
 			}
 			_climbCap = work ? Math.Min(400, rope + plat * 3 + blocks) : 0;
-			_ropeOnly = rope > 0 && plat == 0 && blocks == 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
+			_ropeOnly = rope > 0 && plat == 0 && blocks == 0;
+			if (NoClimb) _climbCap = 0; if (NoBridge) _bridgeCap = 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
 			_bridgeCap = work ? Math.Min(400, plat + blocks) : 0;
 			_typeCost.Clear();
 			_houses.Clear(); if (work) ReadHouses(from, to);

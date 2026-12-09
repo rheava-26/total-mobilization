@@ -20,7 +20,7 @@ namespace Levy.Common.Agents.Body
 		private enum Ph { Plan, WalkAll, Leg }
 		private Ph _ph; private Wayfinder _wf; private readonly HashSet<long> _banWalk = new(), _banAll = new(); private global::Levy.Common.Movement.Route _probe; private int _planTicks;
 		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private Point _legFeet; private bool _walkStuck; private int _stuckBans;
-		private int _plans, _fails, _mined, _climbed, _bridged, _digLegs, _climbLegs, _bridgeLegs; private string _lastWhy; private Dictionary<int, int> _bag0;
+		private int _climbFails, _bridgeFails, _plans, _fails, _mined, _climbed, _bridged, _digLegs, _climbLegs, _bridgeLegs; private string _lastWhy; private Dictionary<int, int> _bag0;
 		public static long Trips, WorkTrips, Walked, LegsRun, LegFails; public static double PlanMs;
 		/// <summary>Lab switch: LEVY_TRAVELWORK=0 makes every go_to walk only (the plain walk), for before / after runs in one build.</summary>
 		public static readonly bool On = Environment.GetEnvironmentVariable("LEVY_TRAVELWORK") != "0";
@@ -46,7 +46,7 @@ namespace Levy.Common.Agents.Body
 		{
 			if (++_plans > 40) return Fail(Stopped(b, _lastWhy ?? "the way was planned 40 times without arriving"));
 			var n = b.Npc; var feet = b.FeetTile;
-			_wf = new Wayfinder(_banWalk, _banAll);
+			_wf = new Wayfinder(_banWalk, _banAll) { NoClimb = _climbFails >= 2, NoBridge = _bridgeFails >= 2 };
 			if (!_wf.Begin(b, feet, _stand, true)) _wf = null;
 			_probe = probe ? RoutePlanner.Get(n.NPC.Bottom, TileNav.BottomCentre(_stand.X, _stand.Y), n.AgentAbilities, 0, new List<long>()) : null;
 			_planTicks = 0; _ph = Ph.Plan; b.Goal = null; b.Still = true;
@@ -213,6 +213,7 @@ namespace Levy.Common.Agents.Body
 			if (r.Reason.StartsWith("refused") || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
 			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
+			if (leg.Kind == Wayfinder.EClimb) _climbFails++; if (leg.Kind == Wayfinder.EBridge) _bridgeFails++;   // two failed climbs (or bridges) and the rest of the trip goes without them: dig or walk
 			return Plan(b, false);
 		}
 

@@ -67,6 +67,22 @@ namespace Levy.Common.Agents.Link
 				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, x - 2, f - 10, 6, 14);
 				return new JObject { ["x"] = n.Center.X / 16f, ["feet_y"] = (n.Bottom.Y - 1f) / 16f, ["vy"] = n.velocity.Y, ["solid_in_box"] = Collision.SolidCollision(n.position, n.width, n.height) };
 			};
+			// what could hurt a body on a trip (movepass2: walk02's unexplained deaths): hostiles, traps, spikes, boulders, explosives and lava in the box of start and goal (plus a margin)
+			AgentAdmin.Extra["lab_move_hazards"] = j =>
+			{
+				int x0 = Math.Min((int)j["x0"], (int)j["x1"]) - 12, x1 = Math.Max((int)j["x0"], (int)j["x1"]) + 12, y0 = Math.Min((int)j["y0"], (int)j["y1"]) - 12, y1 = Math.Max((int)j["y0"], (int)j["y1"]) + 12;
+				var tiles = new Dictionary<string, int>(); var first = new Dictionary<string, string>();
+				for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++)
+				{
+					if (!TileNav.InBounds(x, y)) continue; Tile t = Main.tile[x, y]; string k = null;
+					if (t.LiquidAmount > 0 && t.LiquidType == LiquidID.Lava) k = "lava";
+					else if (t.HasTile) switch (t.TileType) { case TileID.Spikes: case TileID.WoodenSpikes: k = "spikes"; break; case TileID.Traps: k = "trap"; break; case TileID.PressurePlates: k = "pressure_plate"; break; case TileID.Boulder: k = "boulder"; break; case TileID.Explosives: k = "explosives"; break; case TileID.LandMine: k = "land_mine"; break; case TileID.GeyserTrap: k = "geyser"; break; }
+					if (k == null) continue; tiles[k] = (tiles.TryGetValue(k, out int c) ? c : 0) + 1; if (!first.ContainsKey(k)) first[k] = $"({x},{y})";
+				}
+				var mobs = new JArray();
+				for (int i = 0; i < Main.maxNPCs; i++) { var n = Main.npc[i]; if (!n.active || n.friendly || n.townNPC || n.damage <= 0) continue; int tx = (int)(n.Center.X / 16f), ty = (int)(n.Center.Y / 16f); if (tx >= x0 - 30 && tx <= x1 + 30 && ty >= y0 - 30 && ty <= y1 + 30) mobs.Add($"{n.TypeName} ({tx},{ty}) dmg {n.damage}"); }
+				return new JObject { ["tiles"] = new JObject(tiles.Select(kv => new JProperty(kv.Key, kv.Value + " first " + first[kv.Key]))), ["hostiles"] = mobs };
+			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");

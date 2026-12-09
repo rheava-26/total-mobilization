@@ -3305,6 +3305,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
+    hz = adm_try("lab_move_hazards", x0=sx, y0=sy, x1=gx, y1=gy) if not label.startswith(("plat", "rope", "vine", "hell", "stairs", "half", "tunnel", "low", "gap", "ledge", "water", "lava", "honey", "doors", "tree", "vines", "sand", "minecart", "thin", "cobweb", "fall", "pit", "dig_wet", "shaft", "floor", "perch", "notch", "slope", "flat", "wall", "pocket", "cliff", "bridge")) else None
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
     t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
@@ -3343,6 +3344,8 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
             else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
     secs = round(time.time() - t0, 1)
     rep = admin("lab_move_track", agent=aid, stop=True) or {}
+    try: deaths_ev = [e.get("text", "")[:300] for e in events(tk, 0.05, ["death"])]
+    except Exception: deaths_ev = []
     b = body(tk); fx, fy = b.get("x"), b.get("y")
     feet_y = None if fy is None else fy + 1    # status y is the tile of the body's centre: one above the feet row
     tol = 4 if tl.startswith("script:") else 2
@@ -3354,7 +3357,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
     for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel"):
         rec[k] = rep.get(k)
-    rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg
+    rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
     with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
     log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")

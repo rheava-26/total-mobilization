@@ -19,7 +19,7 @@ namespace Levy.Common.Agents.Body
 		private readonly Point _t; private Point _stand; private string _note;
 		private enum Ph { Plan, WalkAll, Leg }
 		private Ph _ph; private Wayfinder _wf; private readonly HashSet<long> _banWalk = new(), _banAll = new(); private global::Levy.Common.Movement.Route _probe; private int _planTicks;
-		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private bool _walkStuck; private int _stuckBans;
+		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private Point _legFeet; private bool _walkStuck; private int _stuckBans;
 		private int _plans, _fails, _mined, _climbed, _bridged, _digLegs, _climbLegs, _bridgeLegs; private string _lastWhy; private Dictionary<int, int> _bag0;
 		public static long Trips, WorkTrips, Walked, LegsRun, LegFails; public static double PlanMs;
 		/// <summary>Lab switch: LEVY_TRAVELWORK=0 makes every go_to walk only (the plain walk), for before / after runs in one build.</summary>
@@ -140,11 +140,11 @@ namespace Levy.Common.Agents.Body
 
 		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
 		{
-			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++;
+			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile;
 			switch (leg.Kind)
 			{
 				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;
-				case Wayfinder.EDig: _sub = new DigToAction(leg.To, true); _digLegs++; break;
+				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;
 					if (ClimbUpAction.Wants(b, 0)) _sub = new ClimbUpAction(leg.Rows, 0);
@@ -170,7 +170,8 @@ namespace Levy.Common.Agents.Body
 		{
 			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
 			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
-			var leg = _leg; bool wasWalk = _walk != null; _sub = null; _walk = null;
+			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
+			if (r.Ok && idle) r = Fail($"the dig toward {P(leg.To)} mined nothing and the body did not move");
 			if (r.Ok)
 			{
 				if (leg.Kind == Wayfinder.EClimb) _climbed += leg.Rows;

@@ -9,7 +9,7 @@ import argparse, base64, json, os, statistics, sys, threading, time, urllib.erro
 
 P = argparse.ArgumentParser()
 P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
-P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -3646,6 +3646,13 @@ def rm_trial(tk, adm, c, terr, jump):
             return rec
         tp(adm, sx, sy)
         k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
+        if A.rm_probe:   # investigation: the world as the trial sees it (class digits: 0 open, 1 liquid, 2 solid, 3 platform, 4 other) and the route planner's own route start -> goal
+            rec["map"] = admin("lab_rm_classes", box=[sx - 34, sx + 34, sy - 14, sy + 8])
+            if goal: rec["route"] = adm_try("lab_move_route", agent=aid, x0=sx, y0=sy, x1=gx, y1=gy)
+            if A.rm_probe_box:
+                bx0, bx1, by0, by1 = [int(v) for v in A.rm_probe_box.split(":")]
+                pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
+                rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""

@@ -336,6 +336,8 @@ namespace Levy.Content.NPCs
 			while (h < MaxJumpTiles + 3 && TileNav.IsSolid(ax, fy - h)) h++;
 			if (h == 0 && (TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2)))
 			{
+				// (agent) a body perched one row above the ground ahead (on a platform's edge, a ledge) steps down first, and the overhang is then over its head, not in its way
+				if (Abilities.AgentNav && AgentStepDownOn && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2)) return;
 				// an overhang at chest or head height: the body cannot duck under it and cannot jump onto it
 				_blocked = true; _blockedHard = true; BlockWhy = 5;
 				if (Abilities.HasWings) { wantFly = true; flyUp = true; FlyWhy = 5; } else HookTrigger(HookReason.Wall);
@@ -385,6 +387,10 @@ namespace Levy.Content.NPCs
 		/// The column ahead has no floor. If solid floor resumes within <see cref="GapJumpMaxTiles"/> columns on the same level (clear
 		/// headroom over the gap and the landing), ask for a jump. Not when the goal is well below: then dropping is the point.
 		/// </summary>
+		/// <summary>Lab switch: LEVY_STEPDOWN=0 keeps the refusal of an overhang over a one-row step down (A/B).</summary>
+		internal static readonly bool AgentStepDownOn = Environment.GetEnvironmentVariable("LEVY_STEPDOWN") != "0";
+		/// <summary>Lab switch: LEVY_LOWLANDING=0 jumps only gaps whose far side is level (A/B).</summary>
+		internal static readonly bool AgentLowLandingOn = Environment.GetEnvironmentVariable("LEVY_LOWLANDING") != "0";
 		private bool TryGapJump(int ax, int fy, int dir, float dyPx, ref int jumpTiles)
 		{
 			if (dyPx > 2f * 16f) return false;
@@ -394,7 +400,13 @@ namespace Levy.Content.NPCs
 				int cx = ax + dir * w;
 				for (int r = 0; r <= GapJumpClearRows; r++) if (TileNav.IsSolid(cx, fy - r)) return false;
 				if (TileNav.HasLava(cx, fy) || TileNav.HasLava(cx, fy - 1)) return false;
-				if (!TileNav.IsFloor(cx, fy + 1)) continue;
+				bool lowerLanding = false;
+				if (!TileNav.IsFloor(cx, fy + 1) && Abilities.AgentNav && AgentLowLandingOn && w > 0)
+				{
+					// (agent) a player jumps a gap and lands a few rows lower: the floor beyond is within four rows down a clear column
+					for (int k = 1; k <= 4 && !lowerLanding; k++) { if (TileNav.IsSolid(cx, fy + k) || TileNav.HasLava(cx, fy + k)) break; if (TileNav.IsFloor(cx, fy + 1 + k) && !TileNav.HasLava(cx, fy + 1 + k)) lowerLanding = true; }
+				}
+				if (!lowerLanding && !TileNav.IsFloor(cx, fy + 1)) continue;
 				if (w == 0) return false;
 				if (TileNav.HasLava(cx, fy + 1)) return false;
 				int tiles = Abilities.AgentNav ? Abilities.JumpTiles : Math.Min(Abilities.JumpTiles, GapJumpTiles);   // (an agent body jumps a gap with a player's full jump: its gap width is planned for it)

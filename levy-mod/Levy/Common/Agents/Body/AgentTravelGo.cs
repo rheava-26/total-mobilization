@@ -16,7 +16,7 @@ namespace Levy.Common.Agents.Body
 	/// </summary>
 	internal sealed class TravelAction : AgentAction
 	{
-		private readonly Point _t; private Point _stand; private string _note;
+		private readonly Point _t; private readonly int _near; private Point _stand; private string _note;
 		private enum Ph { Plan, WalkAll, Leg }
 		private Ph _ph; private Wayfinder _wf; private readonly HashSet<long> _banWalk = new(), _banAll = new(); private global::Levy.Common.Movement.Route _probe; private int _planTicks;
 		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private Point _legFeet; private bool _walkStuck; private int _stuckBans;
@@ -26,18 +26,18 @@ namespace Levy.Common.Agents.Body
 		public static readonly bool On = Environment.GetEnvironmentVariable("LEVY_TRAVELWORK") != "0";
 		/// <summary>The last plan, for the lab ("walk>(x,y) dig>(x,y)x3").</summary>
 		public static string LastPlan = "";
-		public TravelAction(Point t) { _t = t; }
-		public override string Name => "go_to";
+		public TravelAction(Point t, int near = 0) { _t = t; _near = near; }
+		public override string Name => _near > 0 ? "go_near" : "go_to";
 		public override int MaxTicks => 60 * 600;
 
 		public override AgentActionResult Start(AgentBody b)
 		{
 			bool pick = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0;
-			string fail = GoToAction.ResolveStand(b, _t, 0, out _stand, out _note, pick);
+			string fail = GoToAction.ResolveStand(b, _t, _near, out _stand, out _note, pick && _near == 0);
 			if (fail != null) return Fail(fail);
 			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
 			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, _stand.X, _stand.Y) is string bv) return Fail($"refused: {P(_stand)} is outside your bounds ({bv}); pick a goal inside them or widen them (set_bounds, or the bounds argument)");
-			if (Walker.At(b.Npc, _stand, 1, 1)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(_stand));
+			if (Walker.At(b.Npc, _stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(_stand));
 			_bag0 = DigHoldAction.Snap(b); Trips++;
 			return Plan(b, true);
 		}
@@ -82,6 +82,7 @@ namespace Levy.Common.Agents.Body
 					if (r == null) return null;
 					if (r.Ok) return Done(b, r.Reason);
 					_lastWhy = r.Reason;
+					if (InReach(b)) return Done(b, "within " + _near + " tiles of " + P(_t) + " at " + P(b.FeetTile));   // a go_near that the walk cannot finish at its stand tile but that stands within reach of the target is done
 					if (!CanWork(b) || (r.Reason.StartsWith("refused") && !r.Reason.StartsWith("refused: the planned route")) || r.Reason.StartsWith("stopped at your bounds") || _stuckBans >= 3) return Fail(Stopped(b, r.Reason));   // (a walk the path cap refuses is planned again with work)
 					_walkStuck = true; _walk = null; b.Goal = null;
 					return Plan(b, false);
@@ -118,6 +119,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
 		internal static readonly bool WatchOn = Environment.GetEnvironmentVariable("LEVY_TRAVELWATCH") != "0";
 
+		/// <summary>A go_near stands within its reach of the target (the body is on its feet or swimming, in a tile within <c>reach</c> tiles of the target).</summary>
+		private bool InReach(AgentBody b) => _near > 0 && Vector2.Distance(b.FeetTile.ToVector2(), _t.ToVector2()) <= _near + 0.5f;
 		private static bool CanWork(AgentBody b) => AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0 || Ropes.Count(b) > 0 || ClimbUpAction.HasPlatform(b, 0) || PillarUpAction.HasBlocks(b, 0);
 
 		private AgentActionResult Decide(AgentBody b)
@@ -140,7 +143,7 @@ namespace Levy.Common.Agents.Body
 			if (!work || (!_walkStuck && walkFits && walk <= wf.Cost * 1.15 + 6))
 			{
 				if (_walkStuck && !work) return Fail(Stopped(b, _lastWhy ?? "the walk stopped and no other way was found"));
-				Walked++; _walk = new Walker(_stand, 1, 1); _ph = Ph.WalkAll; LabLog($"walk from ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: route {walk:0} tiles, plan {(wf == null ? "none" : wf.Status + " cost " + wf.Cost.ToString("0") + (work ? " with work" : ""))}"); return null;
+				Walked++; _walk = new Walker(_stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 }; _ph = Ph.WalkAll; LabLog($"walk from ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: route {walk:0} tiles, plan {(wf == null ? "none" : wf.Status + " cost " + wf.Cost.ToString("0") + (work ? " with work" : ""))}"); return null;
 			}
 			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the route to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
 			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
@@ -225,7 +228,7 @@ namespace Levy.Common.Agents.Body
 				if (leg.Kind == Wayfinder.EClimb) _climbed += leg.Rows;
 				if (leg.Kind == Wayfinder.EBridge) _bridged += leg.Rows;
 				_fails = 0;
-				if (Walker.At(b.Npc, _stand, 1, 1)) return Done(b, "arrived at " + P(_stand));
+				if (Walker.At(b.Npc, _stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Done(b, "arrived at " + P(_stand));
 				if (leg.Kind == Wayfinder.EWalk && _li < _legs.Count) return NextLeg(b);   // a walk to where the work starts: the work follows at once
 				return Plan(b, leg.Kind != Wayfinder.EWalk);
 			}

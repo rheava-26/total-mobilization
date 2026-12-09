@@ -2380,7 +2380,7 @@ def companion(toks, setup):
         s2 = tool(a1, "status")["result"]; px2 = s2["body"]["x"]
         check("companion 3: follow keeps up when the human walks away", abs(px2 - (cx - 25)) <= 12, f"agent x {px2} human x {cx - 25}")
         admin("lab_fake_human", slot=9, on=False)
-        hit, allev = await_kind(a1, ["script_done", "script_stuck", "human_left"], 10, scan=False)
+        hit, allev = await_kind(a1, ["script_done", "script_stuck"], 10, scan=False)   # (human_left arrives just before the script ends: waiting on it cut the wait short)
         kinds_seen = [e["kind"] for e in allev]
         check("companion 3: follow ends when the human leaves the world (script_done 'left the world') and the agent hears human_left", any(e["kind"] == "script_done" and "left the world" in e["text"] for e in allev) or ("human_left" in kinds_seen and any(e["kind"] == "script_done" for e in allev)), f"{[(e['kind'], e['text'][:70]) for e in allev]}")
         bad = tool(a1, "run_script", name="follow", args={"who": "Nobody"})

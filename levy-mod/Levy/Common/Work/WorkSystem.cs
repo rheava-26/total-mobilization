@@ -311,7 +311,7 @@ namespace Levy.Common.Work
 				int pi = LevyUtil.FindPlayerByName(rec.CommanderName);
 				Point at = pi >= 0 ? TileNav.FeetTile(Main.player[pi].Bottom) : new Point((int)(rec.HomePos.X), (int)rec.HomePos.Y);
 				w.Status = LevyUtil.T("Work.St.Retreat"); w.Doing = Kind.Retreat;
-				if (Vector2.Distance(n.NPC.Center, new Vector2(at.X * 16, at.Y * 16)) > 6 * 16) ctl.GoNear(at, 4);
+				if (Vector2.Distance(n.NPC.Center, new Vector2(at.X * 16, at.Y * 16)) > 6 * 16) ctl.GoNear(at, 4, true);
 				else w.NextThink = now + 60;
 				return;
 			}

@@ -42,7 +42,7 @@ namespace Levy.Common.Agents
 		/// <summary>The chest this body currently has open, or -1.</summary>
 		int OpenChestIndex { get; }
 		/// <summary>Stand next to a tile (within reach) without reaching it exactly.</summary>
-		AgentActionResult GoNear(Point tile, int reachTiles = 4);
+		AgentActionResult GoNear(Point tile, int reachTiles = 4, bool walkOnly = false);
 		/// <summary>Close the open chest (if any).</summary>
 		AgentActionResult CloseChest();
 		/// <summary>Walk toward a tile digging a body-sized passage (stairs up, a shaft down) with the best pickaxe in the bag.</summary>

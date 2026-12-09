@@ -137,13 +137,13 @@ namespace Levy.Common.Agents.Scripts
 				// loot the body cannot walk to (behind rock, up a cliff) is passed over: a walk to it stood the script still for its whole no-progress clock (three checks a plan; past that the walk is tried)
 				bool wanted = t.Kind is "pot" or "chest" or "life_crystal" or "mana_crystal" or "life_fruit" || ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name) || DetourReach(t) && ValuableOre(t)));
 				if (wanted && reachChecks < 3 && t.Dist > 4) { reachChecks++; if (!QuickReach(body, pt)) { Bad.Add(k); continue; } }
-				if (t.Kind == "pot" && (LootPots || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
-				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && (LootCrystals || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
+				if (t.Kind == "pot" && (LootPots || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to pot ({t.X},{t.Y})", b => b.GoNear(pt, 3, true)); Enqueue($"smash pot ({t.X},{t.Y})", b => { Pots++; Progressed(); return b.Mine(pt); }); return true; }
+				if ((t.Kind == "life_crystal" || t.Kind == "mana_crystal" || t.Kind == "life_fruit") && (LootCrystals || DetourReach(t))) { _planKey = k; Looted.Add(k); Enqueue($"go to {t.Name}", b => b.GoNear(pt, 3, true)); Enqueue($"break {t.Name}", b => { Crystals++; Progressed(); return b.Mine(pt); }); return true; }
 				if (t.Kind == "chest" && (LootChests || DetourReach(t)) && t.Chest >= 0 && !t.Name.StartsWith("Locked") && t.Name != "Trash Can")
 				{
 					if (body is Body.AgentBody mine && mine.Inv.IsOwnChest(t.X, t.Y) || AgentTeam.IsTeamChest(t.X, t.Y)) { Looted.Add(k); continue; } // a chest the agent or its team placed (or one in a valid house, or near the squad's home) is a store, not loot
 					_planKey = k; Looted.Add(k); int ci = t.Chest;
-					Enqueue($"go to chest #{ci}", b => b.GoNear(pt, 3));
+					Enqueue($"go to chest #{ci}", b => b.GoNear(pt, 3, true));
 					Enqueue($"open chest #{ci}", b => b.OpenChest(ci));
 					Enqueue($"empty chest #{ci}", b => { _draining = ci; _drainTries = 0; return AgentActionResult.Success("emptying"); });
 					return true;
@@ -151,7 +151,7 @@ namespace Levy.Common.Agents.Scripts
 				if ((t.Kind == "ore" || t.Kind == "gem") && (AllOre || OreWanted.Contains(t.Name) || DetourReach(t) && ValuableOre(t) && PickOk(body, t)))
 				{
 					_planKey = k; Looted.Add(k);
-					Enqueue($"go to {t.Name} ({t.X},{t.Y})", b => b.GoNear(pt, 4));
+					Enqueue($"go to {t.Name} ({t.X},{t.Y})", b => b.GoNear(pt, 4, true));
 					Enqueue($"mine {t.Name} ({t.X},{t.Y})", b => { var r = b.Mine(pt); if (r.Ok) { OreMined++; Progressed(); } return r; });
 					// the rest of the vein: neighbours of the same type, nearest first
 					foreach (var n in Vein(t.X, t.Y, Main.tile[t.X, t.Y].TileType, 24).Skip(1))
@@ -393,7 +393,7 @@ namespace Levy.Common.Agents.Scripts
 			if (mem != null && Vector2.Distance(new Vector2(mem.X, mem.Y), body.Position / 16f) > 20)
 			{
 				var pt = new Point(mem.X, mem.Y); _planKey = Key(mem.X, mem.Y); Bad.Add(_planKey); mem.Gone = true;
-				Enqueue($"go to remembered {_item} at ({pt.X},{pt.Y})", b => b.GoNear(pt, 6)); return null;
+				Enqueue($"go to remembered {_item} at ({pt.X},{pt.Y})", b => b.GoNear(pt, 6, true)); return null;
 			}
 			if (!PlanExplore(body) && StopReason != null) return StopReason;
 			return null;
@@ -425,7 +425,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				var pt = new Point(t.X, t.Y); _planKey = Key(t.X, t.Y); Bad.Add(_planKey);
 				if (kind == "fallen_star") Enqueue($"pick up Fallen Star at ({pt.X},{pt.Y})", b => b.GoTo(pt, true));
-				else { Enqueue($"go to {t.Name} ({pt.X},{pt.Y})", b => b.GoNear(pt, 3)); Enqueue($"{(kind == "tree" ? "chop" : "cut")} {t.Name} ({pt.X},{pt.Y})", b => { var r = b.Mine(pt); if (r.Ok) Progressed(); return r; }); }
+				else { Enqueue($"go to {t.Name} ({pt.X},{pt.Y})", b => b.GoNear(pt, 3, true)); Enqueue($"{(kind == "tree" ? "chop" : "cut")} {t.Name} ({pt.X},{pt.Y})", b => { var r = b.Mine(pt); if (r.Ok) Progressed(); return r; }); }
 				return null;
 			}
 			if (!PlanExplore(body) && StopReason != null) return StopReason;
@@ -573,12 +573,12 @@ namespace Levy.Common.Agents.Scripts
 					if (!Terrain.InWorld(x, y) || Bad.Contains(Key(x, y))) continue;
 					Tile t = Main.tile[x, y];
 					if (t.HasTile && t.TileType == TileID.BloomingHerbs)
-					{ var pt = new Point(x, y); _planKey = Key(x, y); Bad.Add(_planKey); Enqueue("go to herb", b => b.GoNear(pt, 3)); Enqueue("harvest herb", b => { _harvested++; return b.Mine(pt); }); return null; }
+					{ var pt = new Point(x, y); _planKey = Key(x, y); Bad.Add(_planKey); Enqueue("go to herb", b => b.GoNear(pt, 3, true)); Enqueue("harvest herb", b => { _harvested++; return b.Mine(pt); }); return null; }
 					if (!t.HasTile && Main.tile[x, y + 1].HasTile && (Main.tile[x, y + 1].TileType == TileID.ClayPot || Main.tile[x, y + 1].TileType == TileID.PlanterBox))
 					{
 						int seed = SeedSlot(body); if (seed < 0) continue;
 						var pt = new Point(x, y); int st = body.Bag[seed].type; _planKey = Key(x, y); Bad.Add(_planKey);
-						Enqueue("go to pot", b => b.GoNear(pt, 3)); Enqueue("plant", b => { _planted++; return b.Place(pt, st); }); return null;
+						Enqueue("go to pot", b => b.GoNear(pt, 3, true)); Enqueue("plant", b => { _planted++; return b.Place(pt, st); }); return null;
 					}
 				}
 			if ((Main.GameUpdateCount - Started) % 1800 == 0) Bad.Clear(); // look again every 30 s

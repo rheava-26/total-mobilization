@@ -160,7 +160,7 @@ namespace Levy.Common.Agents.Body
 
 		// ---------------------------------------------------------------- the interface
 		public AgentActionResult GoTo(Point tile, bool walkOnly = false) => Begin(walkOnly || !TravelAction.On ? new GoToAction(tile, 0) : new TravelAction(tile));
-		public AgentActionResult GoNear(Point tile, int reachTiles = 4) => Begin(new GoToAction(tile, Math.Max(1, reachTiles)));
+		public AgentActionResult GoNear(Point tile, int reachTiles = 4, bool walkOnly = false) => Begin(walkOnly || !TravelAction.On ? new GoToAction(tile, Math.Max(1, reachTiles)) : new TravelAction(tile, Math.Max(1, reachTiles)));
 		public AgentActionResult Mine(Point tile, bool wall = false) => Begin(new MineAction(tile, wall) { Approach = true });
 		public AgentActionResult Place(Point tile, int itemType) => Begin(new PlaceAction(tile, itemType));
 		public AgentActionResult OpenChest(int chestIndex) => Begin(new OpenChestAction(chestIndex));

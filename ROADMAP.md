@@ -425,7 +425,12 @@
     - Ada's house and the pit east of it (x3185-3226, y403-412) account for 6 of the 15 worst cases, which matches her doorway complaints.
     - Full lab: 514/0.
     - Handed to movepass2 to measure against.
-  - ▶ `movepass2` (9610-9619, lab /home/user/movepass2-lab): go_to that travels like a player (dig, pillar, platform, rope, bridge with what's in the bag; prefers walking; walk_only opt-out; never digs furniture/doors/houses; bounds + path cap), go_to digs when goal level/lower, the audit's still-failing cases, slime jump-over, freeze repro. Agent-only (AgentNav); ordinary-levy changes → proposals. When realmoves lands, send it its branch.
+  - ✅ `movepass2` merged (c412095). go_to now plans dig, build-up and bridge legs (`walk_only` opts out; the work system keeps walk-only). Other changes: hazard-free agent routes, rope exits, a slime hop, dig_to steps, a settled-pool-only long fall.
+    - Real-move benchmark: 107 → 138/361 reached, with 31 gained and 0 lost against 3.1.26. Walkable cases 63 → 72/149.
+    - Ada's house pit is still failing.
+    - Builder's lab: 512/2. Its last 4 commits were only spot-checked.
+    - Proposals for ordinary levies (awaiting Eve): avoid spikes in pathing; step off a hole's edge when the route drops into it.
+  - ▶ Verifying 3.1.27, in order: full lab (-b) → boot A → shipworld B.
   - My call (agent-only, so not asked): auto-dig/build in go_to is on by default. A player does it; agents chaining tools by hand is where real runs stall.
 - Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.

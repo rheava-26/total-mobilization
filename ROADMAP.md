@@ -435,6 +435,14 @@
     - go_to path-cap refusal wording changed ("way" instead of "route"): fix the message, not the check.
     - companion 3 join flake.
     - All three handed to movepass3 as priority 0. Boot A running on the merge meanwhile; B after it.
+  - Boot A on c412095 matches 3.1.26.
+  - Shipworld B on c412095: 10 FAIL (3.1.26 had 0).
+    - MiningClaim workers: 4 (drops / dup / haul)
+    - IdentityWorld: 2 (Rocket Boots hop 13.6 px; summon loop)
+    - LostFight rally: 1
+    - AmmoWorld Calamity: 2
+    - ChatterWorld: 1
+  - ▶ `shipb327` builder (from c412095): sort each B failure into real or flake, comparing against be125a6. Fix anything that changed ordinary levies or workers.
   - ▶ `movepass3` (from c412095, ports 9620-9629, lab /home/user/movepass3-lab), in priority order:
     1. Re-baseline the real-move benchmark.
     2. Make Ada's house pit cases succeed reliably (find why they vary between runs).

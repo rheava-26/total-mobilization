@@ -442,7 +442,12 @@
     - LostFight rally: 1
     - AmmoWorld Calamity: 2
     - ChatterWorld: 1
-  - ▶ `shipb327` builder (from c412095): sort each B failure into real or flake, comparing against be125a6. Fix anything that changed ordinary levies or workers.
+  - ✅ `shipb327` verdict: c412095 did NOT break ordinary levies or workers.
+    - All 10 B failures were flakes. Each passes on reruns of c412095, and some fail on be125a6 too.
+    - Static review: every movement hunk sits behind AgentNav or in the agent profile, and the walkOnly GoTo is the same action as before.
+    - Final B on c412095: 0 FAIL in both halves.
+  - LESSON: B is load-flaky. Run the final ship verification with no builder's tML server running.
+  - Follow-up (small): MiningClaim once saw 5 stray copper ore already on the ground from an earlier check. Log ground ore to find which check leaves it.
   - ▶ `movepass3` (from c412095, ports 9620-9629, lab /home/user/movepass3-lab), in priority order:
     1. Re-baseline the real-move benchmark.
     2. Make Ada's house pit cases succeed reliably (find why they vary between runs).

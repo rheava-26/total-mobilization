@@ -158,7 +158,7 @@ namespace Levy.Common.Agents.Body
 			if (!_dig) return float.PositiveInfinity;
 			Tile t = Main.tile[x, y]; ushort ty = t.TileType;
 			if (ty == TileID.Traps || ty == TileID.Explosives || ty == TileID.LandMine || ty == TileID.PressurePlates || ty == TileID.Containers || ty == TileID.Containers2) return float.PositiveInfinity;
-			if (DigToAction.Protects(x, y, out _, out _, _inv)) return float.PositiveInfinity;
+			if (DigToAction.Protects(x, y, out _, out _, null) || (_inv != null && (_inv.IsOwnPlaced(x, y) || _inv.IsOwnPlaced(x, y - 1)))) return float.PositiveInfinity;   // a trip never breaks furniture, not even its own, nor what holds it
 			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (PathSearch.Spike(x + dx, y + dy)) return float.PositiveInfinity;   // a dig beside spikes brushes them
 			if (_houses.Count > 0 && InHouse(x, y)) return float.PositiveInfinity;
 			for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 2; dy++) if (TileNav.HasLava(x + dx, y + dy)) return float.PositiveInfinity;   // a block near lava stays: lava flows into a hole opened beside it or under it (lava_gap: a dig under the pool filled with lava)

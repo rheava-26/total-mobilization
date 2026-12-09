@@ -430,7 +430,11 @@
     - Ada's house pit is still failing.
     - Builder's lab: 512/2. Its last 4 commits were only spot-checked.
     - Proposals for ordinary levies (awaiting Eve): avoid spikes in pathing; step off a hole's edge when the route drops into it.
-  - ▶ Verifying 3.1.27, in order: full lab (-b) → boot A → shipworld B.
+  - ⛔ 3.1.27 ship on hold. Full lab on c412095: 511/3 (3.1.26 was 514/0).
+    - REGRESSION: agentfix shaft go_to, with a pickaxe and no wood, climbs and never digs.
+    - go_to path-cap refusal wording changed ("way" instead of "route"): fix the message, not the check.
+    - companion 3 join flake.
+    - All three handed to movepass3 as priority 0. Boot A running on the merge meanwhile; B after it.
   - ▶ `movepass3` (from c412095, ports 9620-9629, lab /home/user/movepass3-lab), in priority order:
     1. Re-baseline the real-move benchmark.
     2. Make Ada's house pit cases succeed reliably (find why they vary between runs).

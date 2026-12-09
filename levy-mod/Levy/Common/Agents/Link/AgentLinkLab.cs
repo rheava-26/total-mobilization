@@ -628,7 +628,7 @@ namespace Levy.Common.Agents.Link
 			private void Finish(AgentActionResult r) { LastResult = r; _action = null; _dig = false; }
 			private bool Near(Point t, float tiles) => Vector2.Distance(_pos / 16f, t.ToVector2() + new Vector2(0.5f)) <= tiles;
 
-			public AgentActionResult GoTo(Point tile) { if (IsBusy) return AgentActionResult.Fail("busy"); _action = "goto"; _reach = 4; _goal = tile.ToVector2() * 16f + new Vector2(8, -13); LastResult = null; return AgentActionResult.Success("walking"); }
+			public AgentActionResult GoTo(Point tile, bool walkOnly = false) { if (IsBusy) return AgentActionResult.Fail("busy"); _action = "goto"; _reach = 4; _goal = tile.ToVector2() * 16f + new Vector2(8, -13); LastResult = null; return AgentActionResult.Success("walking"); }
 			public AgentActionResult GoNear(Point tile, int reachTiles = 4) { if (Near(tile, reachTiles)) { LastResult = AgentActionResult.Success("already in reach"); return LastResult; } if (IsBusy) return AgentActionResult.Fail("busy"); _action = "gonear"; _reach = (reachTiles - 0.5f) * 16f; _goal = tile.ToVector2() * 16f + new Vector2(8, 8); LastResult = null; return AgentActionResult.Success("walking"); }
 			public AgentActionResult Mine(Point tile, bool wall = false)
 			{

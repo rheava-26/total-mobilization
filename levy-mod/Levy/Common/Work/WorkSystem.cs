@@ -394,7 +394,7 @@ namespace Levy.Common.Work
 				return true;
 			}
 			w.Status = LevyUtil.T("Work.St.Travel"); w.Doing = Kind.Travel; w.Target = best;
-			var r = ctl.GoTo(best);
+			var r = ctl.GoTo(best, true);
 			if (r != null && !r.Ok) { s.Ban(best.X, best.Y, 3000); w.Doing = Kind.None; w.NextThink = now + 30; }
 			return true;
 		}
@@ -493,7 +493,7 @@ namespace Levy.Common.Work
 			if (sd == int.MaxValue) { w.CollectTries[bi] = 4; return false; }
 			w.CollectTries[bi] = (w.CollectTries.TryGetValue(bi, out int tr) ? tr : 0) + 1;
 			w.Doing = Kind.Collect; w.Status = LevyUtil.T("Work.St.Collect");
-			var r = ctl.GoTo(st);
+			var r = ctl.GoTo(st, true);
 			if (r != null && !r.Ok) { w.Doing = Kind.None; return false; }
 			return true;
 		}
@@ -517,7 +517,7 @@ namespace Levy.Common.Work
 			if (!found) return false;
 			w.Doing = Kind.Explore; w.Target = best; w.TargetIndex = -1; w.Status = LevyUtil.T("Work.St.Explore");
 			if (Math.Abs(best.X - feet.X) <= 1 && Math.Abs(best.Y - feet.Y) <= 1) { s.Visit(best.X, best.Y); w.Doing = Kind.None; w.NextLook = 0; w.NextThink = now + 2; return true; }
-			var r = ctl.GoTo(best);
+			var r = ctl.GoTo(best, true);
 			if (r != null && !r.Ok) { s.Visit(best.X, best.Y); s.Ban(best.X, best.Y, 2400); w.Doing = Kind.None; w.NextThink = now + 5; }
 			return true;
 		}
@@ -665,7 +665,7 @@ namespace Levy.Common.Work
 				if (!AgentBody.ChestInReach(n, ci, 0))
 				{
 					if (!TileNav.NearestStandable(c.ChestX, c.ChestY, 6, out Point st)) { w.HaulFails = 3; return true; }
-					var rg = ctl.GoTo(st); if (rg != null && !rg.Ok) w.HaulFails++;
+					var rg = ctl.GoTo(st, true); if (rg != null && !rg.Ok) w.HaulFails++;
 					return true;
 				}
 				var it = inv.Inventory[slot]; int type = it.type, stack = it.stack;
@@ -683,7 +683,7 @@ namespace Levy.Common.Work
 			if (Vector2.Distance(n.NPC.Center, pl.Center) > 4 * 16f)
 			{
 				if (!TileNav.NearestStandable((int)(pl.Center.X / 16f), (int)(pl.Bottom.Y / 16f) - 1, 4, out Point st)) { w.HaulFails = 3; return true; }
-				var rg = ctl.GoTo(st); if (rg != null && !rg.Ok) w.HaulFails++;
+				var rg = ctl.GoTo(st, true); if (rg != null && !rg.Ok) w.HaulFails++;
 				return true;
 			}
 			for (int i = 0; i < AgentInventory.MainSlots; i++)

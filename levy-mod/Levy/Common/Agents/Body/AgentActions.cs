@@ -169,11 +169,12 @@ namespace Levy.Common.Agents.Body
 		public GoToAction(Point t, int near) { _t = t; _near = near; }
 		public override string Name => _near > 0 ? "go_near" : "go_to";
 		public override int MaxTicks => 60 * 150;
-		public override AgentActionResult Start(AgentBody b)
+		/// <summary>The tile to stand on for a go_to (<paramref name="near"/> 0) or a go_near: the goal itself, the ground just under it, or the nearest dry standing tile. A goal inside a block with nothing to stand on near it is the goal itself when <paramref name="digTarget"/> (a go_to that may dig: it digs its way in). Null, or the refusal.</summary>
+		internal static string ResolveStand(AgentBody b, Point _t, int _near, out Point stand, out string note, bool digTarget)
 		{
+			note = null; stand = _t;
 			var n = b.Npc.NPC;
-			if (!TileNav.InBounds(_t.X, _t.Y)) return Fail("the tile " + P(_t) + " is outside the world");
-			Point stand;
+			if (!TileNav.InBounds(_t.X, _t.Y)) return ("the tile " + P(_t) + " is outside the world");
 			if (_near > 0)
 			{
 				bool found = false; float best = float.MaxValue; stand = default; bool wetPick = false;
@@ -185,8 +186,8 @@ namespace Levy.Common.Agents.Body
 						if (wet) d += 1e8f; // a stand under water traps the body: any dry stand beats it
 						if (d < best) { best = d; stand = new Point(x, y); found = true; wetPick = wet; }
 					}
-				if (found && wetPick) _note = $"every tile to stand on near {P(_t)} is under water; going to {P(stand)} anyway";
-				if (!found) return Fail($"no tile to stand on within {_near} tiles of {P(_t)}; {AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, false)}");
+				if (found && wetPick) note = $"every tile to stand on near {P(_t)} is under water; going to {P(stand)} anyway";
+				if (!found) return ($"no tile to stand on within {_near} tiles of {P(_t)}; {AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, false)}");
 			}
 			else
 			{
@@ -201,12 +202,20 @@ namespace Levy.Common.Agents.Body
 						string inside = TileNav.IsSolid(_t.X, _t.Y) ? AgentWorld.TileName(_t.X, _t.Y) : null;
 						if (AgentWorld.NearestDry(_t.X, _t.Y, 8, out Point ns, out bool nsWet))
 						{
-							stand = ns; _note = $"the goal {P(_t)} {(inside != null ? "is inside " + inside : "has no floor to stand on")}; walking to the nearest standable tile {P(ns)}{(nsWet ? " (under water)" : "")} instead";
+							stand = ns; note = $"the goal {P(_t)} {(inside != null ? "is inside " + inside : "has no floor to stand on")}; walking to the nearest standable tile {P(ns)}{(nsWet ? " (under water)" : "")} instead";
 						}
-						else return Fail(AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, b.Npc.AgentAbilities?.HasWings ?? false));
+						else if (digTarget && TileNav.IsFloor(_t.X, _t.Y + 1)) { stand = _t; note = $"the goal {P(_t)} {(inside != null ? "is inside " + inside : "has no floor to stand on")}; digging to it"; }
+						else return (AgentWorld.WhyNoPath(n.Bottom, _t, b.Npc.AgentAbilities?.JumpTiles ?? 3, b.Npc.AgentAbilities?.HasWings ?? false));
 					}
 				}
 			}
+			return null;
+		}
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			string fail = ResolveStand(b, _t, _near, out Point stand, out _note, false);
+			if (fail != null) return Fail(fail);
 			_w = new Walker(stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 };
 			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
 			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, stand.X, stand.Y) is string bv) return Fail($"refused: {P(stand)} is outside your bounds ({bv}); pick a goal inside them or widen them (set_bounds, or the bounds argument)");

@@ -45,7 +45,7 @@ namespace Levy.Common.Testing
 			var t = new Trace(); NPC npc = n.NPC;
 			Unpin(npc); npc.velocity = Vector2.Zero; npc.Bottom = Feet(X0 - 20); n.AgentTeleport(Feet(X0 - 20)); Step(30);
 			float x0 = BodyX(npc);
-			var r = a.GoTo(new Point((int)(x0 / 16f) + tiles, Y0 - 1));
+			var r = a.GoTo(new Point((int)(x0 / 16f) + tiles, Y0 - 1), true);
 			if (!r.Ok) { Note("G17 body GoTo refused: " + R(r)); return t; }
 			for (int i = 0; i < ticks; i++) { Step(1); t.X.Add(BodyX(npc)); t.Vx.Add(npc.velocity.X); if (!a.IsBusy && i > 5) { t.Ticks = i + 1; break; } }
 			if (t.Ticks == 0) t.Ticks = ticks;

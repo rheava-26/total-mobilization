@@ -19,6 +19,8 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly Point _goal; private MineAction _mine; private Walker _walk; private readonly Queue<Point> _todo = new(); private int _steps, _mined; private readonly TorchKeeper _torch = new();
 		public DigToAction(Point goal, bool torches = false) { _goal = goal; _torch.On = torches; }
+		/// <summary>Blocks mined so far (a go_to that digs adds them up for its answer).</summary>
+		internal int MinedCount => _mined;
 		public override string Name => "dig_to";
 		public override int MaxTicks => 60 * 600;
 

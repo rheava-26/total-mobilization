@@ -13,7 +13,7 @@ namespace Levy.Common.Agents
 	{
 		int LevyId { get; }
 		Vector2 Position { get; }
-		AgentActionResult GoTo(Point tile);
+		AgentActionResult GoTo(Point tile, [AgentParam("true: walk, jump, swim and climb ropes only, never dig or build (default false)")] bool walkOnly = false);
 		AgentActionResult Mine(Point tile, bool wall = false);
 		AgentActionResult Place(Point tile, int itemType);
 		AgentActionResult OpenChest(int chestIndex);

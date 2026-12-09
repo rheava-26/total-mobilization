@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Levy.Common.Movement;
+using Levy.Common.Agents.Link;
+
+namespace Levy.Common.Agents.Body
+{
+	/// <summary>
+	/// go_to as a player travels (agent bodies; walk_only false): a <see cref="Wayfinder"/> plan, set against the route planner's own walk. When the walk is about as quick as the plan (or the plan has no work in it) the body walks it,
+	/// exactly as a plain go_to does. Otherwise the plan's legs run one at a time (walk, dig, climb, bridge) and the way is planned again from where each leg ends. A walk that gets stuck on the way hands over to a plan from there,
+	/// with the stuck steps closed to walking. The answer says what was mined and placed.
+	/// </summary>
+	internal sealed class TravelAction : AgentAction
+	{
+		private readonly Point _t; private Point _stand; private string _note;
+		private enum Ph { Plan, WalkAll, Leg }
+		private Ph _ph; private Wayfinder _wf; private readonly HashSet<long> _banWalk = new(), _banAll = new(); private global::Levy.Common.Movement.Route _probe; private int _planTicks;
+		private AgentAction _sub; private Walker _walk; private Wayfinder.Leg _leg; private bool _walkStuck; private int _stuckBans;
+		private int _plans, _fails, _mined, _climbed, _bridged, _digLegs, _climbLegs, _bridgeLegs; private string _lastWhy; private Dictionary<int, int> _bag0;
+		public static long Trips, WorkTrips, Walked, LegsRun, LegFails;
+		/// <summary>Lab switch: LEVY_TRAVELWORK=0 makes every go_to walk only (the plain walk), for before / after runs in one build.</summary>
+		public static readonly bool On = Environment.GetEnvironmentVariable("LEVY_TRAVELWORK") != "0";
+		/// <summary>The last plan, for the lab ("walk>(x,y) dig>(x,y)x3").</summary>
+		public static string LastPlan = "";
+		public TravelAction(Point t) { _t = t; }
+		public override string Name => "go_to";
+		public override int MaxTicks => 60 * 600;
+
+		public override AgentActionResult Start(AgentBody b)
+		{
+			bool pick = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0;
+			string fail = GoToAction.ResolveStand(b, _t, 0, out _stand, out _note, pick);
+			if (fail != null) return Fail(fail);
+			var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId);
+			if (bnd != null && !bnd.Empty && ag != null && bnd.Violation(ag, _stand.X, _stand.Y) is string bv) return Fail($"refused: {P(_stand)} is outside your bounds ({bv}); pick a goal inside them or widen them (set_bounds, or the bounds argument)");
+			if (Walker.At(b.Npc, _stand, 1, 1)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(_stand));
+			_bag0 = DigHoldAction.Snap(b); Trips++;
+			return Plan(b, true);
+		}
+
+		private AgentActionResult Plan(AgentBody b, bool probe)
+		{
+			if (++_plans > 40) return Fail(Stopped(b, _lastWhy ?? "the way was planned 40 times without arriving"));
+			var n = b.Npc; var feet = b.FeetTile;
+			_wf = new Wayfinder(_banWalk, _banAll);
+			if (!_wf.Begin(b, feet, _stand, true)) _wf = null;
+			_probe = probe ? RoutePlanner.Get(n.NPC.Bottom, TileNav.BottomCentre(_stand.X, _stand.Y), n.AgentAbilities, 0, new List<long>()) : null;
+			_planTicks = 0; _ph = Ph.Plan; b.Goal = null; b.Still = true;
+			return null;
+		}
+
+		/// <summary>The walk the route planner found, in tiles along its waypoints; -1 when it has none that reaches the goal.</summary>
+		private double ProbeTiles(AgentBody b)
+		{
+			if (_probe == null || _probe.State != global::Levy.Common.Movement.Route.S.Ready || _probe.Pts.Count == 0) return -1;
+			double len = 0; Vector2 prev = b.Npc.NPC.Bottom;
+			foreach (var p in _probe.Pts) { len += Vector2.Distance(prev, p); prev = p; }
+			return len / 16.0;
+		}
+
+		public override AgentActionResult Tick(AgentBody b)
+		{
+			switch (_ph)
+			{
+				case Ph.Plan:
+				{
+					_planTicks++;
+					if (_wf != null && _wf.Status == Wayfinder.St.Running) _wf.Step(5000);
+					bool probeWait = _probe != null && _probe.State == global::Levy.Common.Movement.Route.S.Pending && _planTicks < 240;
+					if ((_wf != null && _wf.Status == Wayfinder.St.Running) || probeWait) { Progress = "planning the way"; b.Goal = null; b.Still = true; return null; }
+					b.Still = false;
+					return Decide(b);
+				}
+				case Ph.WalkAll:
+				{
+					Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_stand.X, _stand.Y)) / 16) + " tiles to go";
+					var r = _walk.Step(b);
+					if (r == null) return null;
+					if (r.Ok) return Done(b, r.Reason);
+					_lastWhy = r.Reason;
+					if (!CanWork(b) || r.Reason.StartsWith("refused") || r.Reason.StartsWith("stopped at your bounds") || _stuckBans >= 3) return Fail(Stopped(b, r.Reason));
+					_walkStuck = true; _walk = null; b.Goal = null;
+					return Plan(b, false);
+				}
+				default:
+				{
+					AgentActionResult r;
+					if (_walk != null)
+					{
+						r = _walk.Step(b);
+						Progress = $"walking to {P(_leg.To)} on the way to {P(_stand)}";
+					}
+					else
+					{
+						_sub.Age++;
+						r = _sub.Tick(b);
+						if (r == null && _sub.Age > _sub.MaxTicks) r = Fail(_sub.Name + " timed out" + (_sub.Progress != null ? " (" + _sub.Progress + ")" : ""));
+						Progress = $"{LegWord(_leg)} on the way to {P(_stand)}" + (_sub.Progress != null ? ": " + _sub.Progress : "");
+					}
+					if (r == null) return null;
+					return LegEnd(b, r);
+				}
+			}
+		}
+
+		private static bool CanWork(AgentBody b) => AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0 || Ropes.Count(b) > 0 || ClimbUpAction.HasPlatform(b, 0) || PillarUpAction.HasBlocks(b, 0);
+
+		private AgentActionResult Decide(AgentBody b)
+		{
+			var wf = _wf; bool usable = wf != null && (wf.Status == Wayfinder.St.Found || wf.Status == Wayfinder.St.Partial) && wf.Legs.Count > 0;
+			bool work = usable && wf.Legs.Any(l => l.Kind != Wayfinder.EWalk);
+			LastPlan = wf == null ? "no plan" : $"{wf.Status} cost {wf.Cost:0} nodes {wf.Expanded}: {wf.Describe()}";
+			if (_walkStuck && usable && !work && _stuckBans < 3)
+			{
+				// the walk could not get past this spot though the plan walks it: close the plan's next steps to walking and plan again (a dig, a climb or another way round)
+				_stuckBans++; int k = 0;
+				foreach (var (p, kd) in wf.Path) { _banWalk.Add(Wayfinder.Key(p.X, p.Y)); if (++k >= 4) break; }
+				return Plan(b, false);
+			}
+			double walk = ProbeTiles(b);
+			var bnd = Bounds.For(b) ?? Bounds.None;
+			double straight = Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_stand.X, _stand.Y)) / 16.0;
+			bool walkFits = walk >= 0 && walk <= bnd.PathCap(straight);
+			if (!work || (!_walkStuck && walkFits && walk <= wf.Cost * 1.15 + 6))
+			{
+				if (_walkStuck && !work) return Fail(Stopped(b, _lastWhy ?? "the walk stopped and no other way was found"));
+				Walked++; _walk = new Walker(_stand, 1, 1); _ph = Ph.WalkAll; return null;
+			}
+			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the way to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
+			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
+			_walkStuck = false;
+			return StartLeg(b, wf.Legs[0]);
+		}
+
+		private static string LegWord(Wayfinder.Leg l) => l.Kind switch { Wayfinder.EDig => $"digging to {P(l.To)}", Wayfinder.EClimb => $"climbing {l.Rows} tiles", Wayfinder.EBridge => $"bridging to {P(l.To)}", _ => $"walking to {P(l.To)}" };
+
+		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
+		{
+			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++;
+			switch (leg.Kind)
+			{
+				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;
+				case Wayfinder.EDig: _sub = new DigToAction(leg.To, true); _digLegs++; break;
+				case Wayfinder.EClimb:
+					_climbLegs++;
+					if (ClimbUpAction.Wants(b, 0)) _sub = new ClimbUpAction(leg.Rows, 0);
+					else if (!ClimbUpAction.HasPlatform(b, 0) && PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
+					else _sub = new BuildUpAction(leg.Rows, 0);
+					break;
+				default:
+				{
+					_bridgeLegs++; int type = 0;
+					for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) { type = it.type; break; } }
+					if (type == 0) { int s = PillarUpAction.BlockSlot(b, 0); if (s >= 0) type = b.Bag[s].type; }
+					_sub = new BridgeAction(leg.To, type);
+					break;
+				}
+			}
+			_sub.Age = 0;
+			var r = _sub.Start(b);
+			if (r == null) return null;
+			return LegEnd(b, r);
+		}
+
+		private AgentActionResult LegEnd(AgentBody b, AgentActionResult r)
+		{
+			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
+			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
+			var leg = _leg; bool wasWalk = _walk != null; _sub = null; _walk = null;
+			if (r.Ok)
+			{
+				if (leg.Kind == Wayfinder.EClimb) _climbed += leg.Rows;
+				if (leg.Kind == Wayfinder.EBridge) _bridged += leg.Rows;
+				_fails = 0;
+				if (Walker.At(b.Npc, _stand, 1, 1)) return Done(b, "arrived at " + P(_stand));
+				return Plan(b, leg.Kind != Wayfinder.EWalk);
+			}
+			LegFails++; _lastWhy = r.Reason;
+			if (r.Reason.StartsWith("refused") || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
+			if (wasWalk) { _walkStuck = true; return Plan(b, false); }
+			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
+			return Plan(b, false);
+		}
+
+		/// <summary>What the trip did: "dug 14 blocks, climbed 9 tiles, bridged 4 tiles (bag: +14 Dirt Block, -9 Rope)".</summary>
+		private string WorkText(AgentBody b)
+		{
+			var parts = new List<string>();
+			if (_mined > 0) parts.Add($"dug {_mined} block{(_mined == 1 ? "" : "s")}");
+			if (_climbed > 0) parts.Add($"built up {_climbed} tile{(_climbed == 1 ? "" : "s")}");
+			if (_bridged > 0) parts.Add($"bridged {_bridged} tile{(_bridged == 1 ? "" : "s")}");
+			if (parts.Count == 0 && _digLegs + _climbLegs + _bridgeLegs == 0) return "";
+			string bag = DigHoldAction.BagChange(b, _bag0, out _);
+			return "; on the way it " + (parts.Count > 0 ? string.Join(", ", parts) : "worked at the way") + (bag.Length > 0 ? " (bag: " + bag + ")" : "");
+		}
+
+		private AgentActionResult Done(AgentBody b, string reason) => Ok(reason + WorkText(b) + (_note != null ? " (" + _note + ")" : ""));
+		private string Stopped(AgentBody b, string why) { var f = b.FeetTile; string w = WorkText(b); return why + (w.Length > 0 ? $" (at ({f.X},{f.Y}){w})" : ""); }
+
+		public override void Cleanup(AgentBody b) { try { _sub?.Cleanup(b); } catch (Exception) { } }
+	}
+}

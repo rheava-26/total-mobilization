@@ -9,6 +9,7 @@ import argparse, base64, json, os, statistics, sys, threading, time, urllib.erro
 
 P = argparse.ArgumentParser()
 P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -3524,6 +3525,195 @@ def e2e_move():
     note(f"move done: {len(rows)} trials, reached {sum(r['reached'] for r in rows)}, deaths {sum((r.get('deaths') or 0) for r in rows)}, falls {sum((r.get('falls') or 0) for r in rows)}")
 
 
+# ================================================================================================ real-move benchmark (--only-realmove)
+# Replays movement calls agents made in real runs (tools/agents/realmoves_extract.py -> realmoves/cases.jsonl) on that run's world (AL_WORLD).
+RM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "realmoves")
+RM_ROPES = {"Rope", "Vine Rope", "Silk Rope", "Web Rope", "Chain"}
+
+
+def rm_load():
+    import gzip
+    cases = [json.loads(l) for l in open(A.rm_cases or os.path.join(RM_DIR, "cases.jsonl"))]
+    terr = {}
+    tp_ = A.rm_terrain or os.path.join(RM_DIR, "terrain.jsonl.gz")
+    if os.path.exists(tp_):
+        with gzip.open(tp_, "rt") as f:
+            for l in f:
+                t = json.loads(l); terr[t["id"]] = t
+    return cases, terr
+
+
+def rm_pick(cases):
+    """The cases of this run (--rm-run), --rm-only ids, then --rm-cap 'call=n,...' (evenly spaced picks per call kind)."""
+    cs = [c for c in cases if not A.rm_run or c["run"] == A.rm_run]
+    if A.rm_only: keep = set(A.rm_only.split(",")); cs = [c for c in cs if c["id"] in keep]
+    caps = dict((k, int(v)) for k, v in (x.split("=") for x in A.rm_cap.split(",") if x)) if A.rm_cap else {}
+    out = []
+    for call in sorted(set(c["call"] for c in cs)):
+        group = [c for c in cs if c["call"] == call]; n = caps.get(call, caps.get("*", len(group)))
+        if n < len(group): step = len(group) / float(n); group = [group[int(i * step)] for i in range(n)]
+        out += group
+    out.sort(key=lambda c: c["tick"])
+    return out[:A.rm_max] if A.rm_max else out
+
+
+def rm_edits(t, world):
+    """Cells where the view record saw something else than the world holds now, as rewind edits [x, y, class, name]."""
+    x0, x1, y0, y1 = t["box"]; wx0, wx1, wy0, wy1 = world["box"]; pal = t["pal"]; edits = []
+    for r, rle in enumerate(t["rows"]):
+        y = y0 + r; x = x0
+        if y < wy0 or y > wy1: continue
+        wrow = world["rows"][y - wy0]
+        for i in range(0, len(rle), 2):
+            v, n = rle[i], rle[i + 1]
+            if v >= 0:
+                kind = v % 8; name = pal.get(str(v // 8), "")
+                vc = 6 if kind == 4 and name in RM_ROPES else kind
+                for xx in range(x, x + n):
+                    if xx < wx0 or xx > wx1: continue
+                    wc = int(wrow[xx - wx0])
+                    if vc == wc: continue
+                    if vc in (0, 1, 4) and wc in (0, 1, 4): continue
+                    if vc in (0, 1) and wc == 2: edits.append([xx, y, 0, ""]); continue
+                    if vc == 4 and wc == 2: continue
+                    if vc == 2 and wc in (2, 4): continue
+                    edits.append([xx, y, vc, name])
+            x += n
+    return edits
+
+
+def rm_kitsum(kit):
+    s = {"block": 0, "platform": 0, "rope": 0}; pick = None
+    for name, n, ty, cls in kit:
+        if cls in s: s[cls] += n
+        if cls == "pickaxe" and pick is None: pick = name
+    if pick: s["pickaxe"] = pick
+    return s
+
+
+def rm_limit(c, dist):
+    call = c["call"]
+    if call in ("go_to", "go_near", "bridge_to"): return min(60, 20 + dist * 0.6)
+    if call == "dig_to": return min(90, 25 + dist * 1.5)
+    if call in ("build_up", "climb_rope"): return 30
+    return {"script:go_to": min(90, 30 + dist), "script:return_home": 75, "script:climb_out": 60}.get(call, 45)
+
+
+def rm_trial(tk, adm, c, terr, jump):
+    aid = adm["id"]; sx, sy = c["start"]; goal = c["goal"]; gx, gy = goal if goal else (sx, sy)
+    dist = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5; max_s = rm_limit(c, dist)
+    rec = {"label": c["id"], "trial": c["call"], "tool": c["call"] if c["call"].startswith("script:") else "body_" + c["call"], "args": c["args"], "run": c["run"], "source": c["source"], "count": c.get("count", 1),
+           "orig": {"outcome": c["outcome"], "reached": c["reached"], "secs": c["secs"], "end": c.get("end"), "message": c.get("message"), "stuck_spells": c.get("stuck_spells"), "originals": c.get("originals")},
+           "start": [sx, sy], "goal": goal, "straight": round(dist, 1), "max_s": max_s, "kit": [k[0] + " x" + str(k[1]) for k in c.get("kit", [])], "wear": c.get("wear", [])}
+    mv_reset(tk, adm)
+    admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+    far = c["call"] in ("script:explore", "script:mine_until", "script:return_home")
+    mx, my = (110, 70) if far else (45, 30)
+    box = [min(sx, gx) - mx, max(sx, gx) + mx, min(sy, gy) - my, max(sy, gy) + my]
+    if c["call"] == "script:return_home" and c.get("spawn"): box = [min(box[0], c["spawn"][0] - 20), max(box[1], c["spawn"][0] + 20), min(box[2], c["spawn"][1] - 20), max(box[3], c["spawn"][1] + 10)]
+    admin("lab_rm_snap", box=box)
+    try:
+        # the terrain as the run's view record knew it at the moment of the call
+        t = terr.get(c["id"]); rec["rewind"] = None
+        if t and not A.rm_no_rewind:
+            w = admin("lab_rm_classes", box=t["box"]); ed = rm_edits(t, w)
+            near = lambda e, px, py: abs(e[0] - px) <= 3 and -3 <= e[1] - py <= 1
+            rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
+                             "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
+            for i in range(0, len(ed), 4000): admin("lab_rm_rewind", edits=ed[i:i + 4000])
+        pr = admin("lab_rm_probe", x=sx, y=sy); rec["start_probe"] = pr
+        if goal: rec["goal_probe"] = admin("lab_rm_probe", x=gx, y=gy, r=2)
+        if not (pr.get("fits") and (pr.get("standable") or pr.get("wet") or pr.get("rope"))):
+            if pr.get("nearest"): sx, sy = pr["nearest"]; rec["start_moved"] = [sx, sy]
+            else: rec["skipped"] = "start inside blocks (no place to stand within 4 tiles)"
+        ks = rm_kitsum(c.get("kit", []))
+        if goal and not rec.get("skipped"):
+            rec["oracle"] = admin("lab_rm_label", x0=sx, y0=sy, x1=gx, y1=gy, jump=jump or 6, kit=ks)
+        if rec.get("skipped"):
+            rec.update({"reached": False, "ended": "skipped", "text": rec["skipped"], "secs": 0})
+            return rec
+        tp(adm, sx, sy)
+        k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
+        events(tk, 0.05)
+        admin("lab_move_track", agent=aid, start=True)
+        t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""
+        if c["call"].startswith("script:"):
+            sname = c["call"][7:]
+            r = tool(tk, "run_script", name=sname, args=c["args"], stop={"time_s": int(max_s)})
+            started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
+            if not r.get("ok"): ended = "refused"; text = started
+            else:
+                while time.time() - t0 < max_s + 8:
+                    done = None
+                    for e in events(tk, 2.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
+                        if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
+                    if done: ended = done["kind"]; text = done.get("text", ""); break
+                    admin("lab_clear_hostiles")
+                else: tool(tk, "cancel_script")
+        else:
+            r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
+            if refused(r): ended = "refused"; text = started
+            else:
+                time.sleep(0.3); n = 0; lastpos = None
+                while time.time() - t0 < max_s:
+                    b = body(tk)
+                    if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
+                    time.sleep(0.5); n += 1
+                    if n % 6 == 0:
+                        admin("lab_clear_hostiles"); pos = (b.get("x"), b.get("y"))
+                        if pos == lastpos and len(dbg) < 3:
+                            d = adm_try("lab_move_debug", agent=aid)
+                            if d: dbg.append({"t": round(time.time() - t0, 1), "pos": pos, "still": d.get("still"), "route": (d.get("route") or "")[:300]})
+                        lastpos = pos
+                else: tool(tk, "cancel_action"); time.sleep(0.3); text = body(tk).get("last_result", "")
+        rec["secs"] = round(time.time() - t0, 1)
+        rep = admin("lab_move_track", agent=aid, stop=True) or {}
+        b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1
+        tol = 4 if c["call"].startswith("script:") else (int(c["args"].get("reach_tiles", 4)) + 1 if c["call"] == "go_near" else 2)
+        reached = goal is not None and fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
+        time_stop = "stop condition: time limit" in (text or "")
+        if c["call"] == "build_up": reached = feet_y is not None and sy - feet_y >= max(1, int(c["args"].get("tiles", 1)) - 1)
+        if c["call"] == "script:climb_out": reached = feet_y is not None and ((goal and feet_y <= gy + 1) or (not goal and ended == "script_done" and not time_stop))
+        if c["call"] in ("script:explore", "script:mine_until"): reached = ended == "script_done"   # these run to the time limit; a stuck or died end is the failure
+        elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
+        reached = bool(reached) and (rep.get("deaths") or 0) == 0
+        rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
+        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y"):
+            rec[kk] = rep.get(kk)
+        rec["samples"] = rep.get("samples", [])[-30:]
+        return rec
+    finally:
+        try: rec["restore"] = admin("lab_rm_restore")
+        except Exception as e: rec["restore"] = str(e)[:100]
+
+
+def e2e_realmove():
+    out = os.path.join(A.out, "realmove_results.jsonl"); open(out, "w").close()
+    admin("lab_set_pause_on", setting="none")
+    w = admin("lab_rm_world"); note("realmove world " + json.dumps(w))
+    cases, terr = rm_load(); cs = rm_pick(cases)
+    if not cs: check("realmove: there are cases to replay", False, f"run {A.rm_run}"); return
+    if w.get("name") != "AdaCmp": note(f"realmove: the loaded world is {w.get('name')}, the cases come from AdaCmp (set AL_WORLD)")
+    note(f"realmove: {len(cs)} cases of {len(cases)} (run {A.rm_run or 'all'}), {sum(1 for c in cs if c['id'] in terr)} with terrain to rewind")
+    s0 = cs[0]["start"]
+    adm = admin("lab_move_setup", id="m1", x=s0[0], y=s0[1]); adm["id"] = "m1"; tk = adm["token"]; time.sleep(1.0)
+    jump = None; n_ok = 0; n = 0
+    for i, c in enumerate(cs):
+        try:
+            rec = rm_trial(tk, adm, c, terr, jump)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"REALMOVE {c['id']} threw {type(e).__name__}: {e}"); continue
+        if jump is None and (rec.get("jump_tiles") or 0) > 0: jump = rec["jump_tiles"]
+        with open(out, "a") as f: f.write(json.dumps(rec) + "\n")
+        n += 1; n_ok += bool(rec.get("reached"))
+        orc = (rec.get("oracle") or {}).get("label", "-")
+        log(f"REALMOVE {i + 1}/{len(cs)} {c['id']} {c['call']} {rec['start']}->{rec['goal']} oracle={orc} reached={rec.get('reached')} ended={rec.get('ended')} {rec.get('secs')}s path={rec.get('path_tiles')} falls={rec.get('falls')} deaths={rec.get('deaths')} stuck={rec.get('stuck_spells')} orig={c['outcome']} :: {(rec.get('text') or '')[:160]}")
+    rows = [json.loads(l) for l in open(out)]
+    note(f"realmove done: {len(rows)} trials, reached {n_ok}, deaths {sum((r.get('deaths') or 0) for r in rows)}, skipped {sum(1 for r in rows if r.get('ended') == 'skipped')}")
+    check("realmove: every picked case ran to a record", len(rows) == len(cs), f"{len(rows)}/{len(cs)}")
+
+
+
 def main():
     for _ in range(60):
         try:
@@ -3578,6 +3768,12 @@ def main():
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_move:
         e2e_move(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_realmove:
+        try: e2e_realmove()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("realmove checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_mine:
         adm = admin("lab_real_setup"); time.sleep(1.0)
         try: e2e_mine(adm["token"], adm)

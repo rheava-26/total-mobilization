@@ -3,7 +3,7 @@
 #   agentlink_lab.sh [-b] [-t 08|10]
 #     -b  build Levy first (into the lab's private save)
 #   AL_ONLY_E2E=1 runs only the real-body section; AL_ONLY_INPUT=1 only the input checks (held jump, dig hold, drop, give); AL_ONLY_CRAFT=1 only the craft checks (torches, rope, drops, motion, veins); AL_ONLY_PLAYER=1 only the agent-player checks (attach and Levy orders, the player box, status people block, action end events, chest memory); AL_ONLY_COMPANION=1 only the companion checks (finds, people, emotes, check-in, prompt, loot detours).; AL_ONLY_SYS=1 runs only the agentsys checks (see agentlink_test.py --only-sys); AL_ONLY_STORE=1 only the store checks (Magic Storage, shops, the shared map).
-#   AL_MODS (tML 08; AL_MODS10 for 10) is the mod list, default Levy: AL_MODS=SerousCommonLib,MagicStorage,Levy loads Magic Storage for the store checks (both are copied into the lab save).; AL_ONLY_MOVE=1 runs the movement course and the real-terrain sample (results in run08/move_results.jsonl; AL_MOVE_ARGS="--move-part course --move-only plat_pit,flat --move-pairs 24 --move-seed 7").
+#   AL_MODS (tML 08; AL_MODS10 for 10) is the mod list, default Levy: AL_MODS=SerousCommonLib,MagicStorage,Levy loads Magic Storage for the store checks (both are copied into the lab save).; AL_ONLY_MOVE=1 runs the movement course and the real-terrain sample (results in run08/move_results.jsonl; AL_MOVE_ARGS="--move-part course --move-only plat_pit,flat --move-pairs 24 --move-seed 7").; AL_ONLY_REALMOVE=1 replays real agents' movement calls (tools/agents/realmoves/REALMOVES.md; AL_WORLD=<the run's .wld>, AL_MOVE_ARGS="--rm-run seg1"; results in run08/realmove_results.jsonl).
 # Ports: tML on $AL_TML_PORT (9230), the agent link on $AL_PORT (9330). Lab root $AL_LAB (/home/user/lab/agentlink).
 # Only processes this script starts are killed (tmlboot.sh owns the server's process group).
 set -u
@@ -25,6 +25,7 @@ RUN=$AL_LAB/run$TC; rm -rf "$RUN"; mkdir -p "$RUN"
 rm -rf "$AL_LAB/tml$TC/tModLoader-Logs"
 WORLD_SRC=${AL_WORLD:-/home/user/lab/shipworld/world/ShipWorld.wld}
 cp -f "$WORLD_SRC" "$RUN/ShipWorld.wld"
+[ -n "${AL_WORLD:-}" ] && [ -f "${WORLD_SRC%.wld}.twld" ] && cp -f "${WORLD_SRC%.wld}.twld" "$RUN/ShipWorld.twld"   # a run's own world keeps its mod data (AL_WORLD only)
 MODS=${AL_MODS:-Levy}; [ "$TC" = 10 ] && MODS=${AL_MODS10:-CalamityModMusic,CalamityMod,Levy}
 ADMIN=lab-admin-$(date +%s%N | sha256sum | cut -c1-24)
 LOG=$AL_LAB/tml$TC/tModLoader-Logs/server.log
@@ -36,7 +37,7 @@ BOOT=$!
 # wait for the lab scene to be ready, then run the client
 for i in $(seq 1 400); do grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null && break; kill -0 $BOOT 2>/dev/null || break; sleep 1; done
 if grep -q '\[AgentLink\] lab ready' "$LOG" 2>/dev/null; then
-  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} ${AL_ONLY_COOP:+--only-coop} ${AL_ONLY_SP:+--only-sp} ${AL_COOP_NOSELF:+--coop-noself} ${AL_ONLY_INPUT:+--only-input} ${AL_ONLY_CRAFT:+--only-craft} ${AL_ONLY_AGENTFIX:+--only-agentfix} ${AL_ONLY_COMPANION:+--only-companion} ${AL_ONLY_MINE:+--only-mine} ${AL_ONLY_PLAYER:+--only-player} ${AL_ONLY_SYS:+--only-sys} ${AL_ONLY_STORE:+--only-store} ${AL_ONLY_MOVE:+--only-move} ${AL_MOVE_ARGS:-} --tml-port "$AL_TML_PORT" --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
+  python3 -I "$HERE/agentlink_test.py" ${AL_ONLY_E2E:+--only-e2e} ${AL_ONLY_COOP:+--only-coop} ${AL_ONLY_SP:+--only-sp} ${AL_COOP_NOSELF:+--coop-noself} ${AL_ONLY_INPUT:+--only-input} ${AL_ONLY_CRAFT:+--only-craft} ${AL_ONLY_AGENTFIX:+--only-agentfix} ${AL_ONLY_COMPANION:+--only-companion} ${AL_ONLY_MINE:+--only-mine} ${AL_ONLY_PLAYER:+--only-player} ${AL_ONLY_SYS:+--only-sys} ${AL_ONLY_STORE:+--only-store} ${AL_ONLY_MOVE:+--only-move} ${AL_ONLY_REALMOVE:+--only-realmove} ${AL_MOVE_ARGS:-} --tml-port "$AL_TML_PORT" --url "http://127.0.0.1:$AL_PORT" --admin "$ADMIN" --out "$RUN" 2>&1 | tee "$RUN/client.out"
 else
   echo "server never reported 'lab ready'"; tail -30 "$AL_LAB/tml$TC/boot.out"
 fi

@@ -489,6 +489,16 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
+    - Results:
+      - Bench 155 → 168/361, deaths 1 → 0.
+      - The bench Work Bench was a lab artifact (the rewind dropped it); fixed in the lab.
+      - Dig "gave up" 37 → 0, but dig "next step" 30 → 64: they fail fast now instead of spinning.
+      - A/B: DIGBRIDGE is the biggest gain. All the switches help except DIGSPIN (neutral). DROPPOOL was not A/B'd.
+    - NOT run, so don't merge yet: AL_ONLY_MOVE, the CombatHarness course, the full lab -b.
+    - Next: build movepass4w (the notch-lean fix), rerun the notch cases, then the three gates. The 5 frozen build_up cases are still unexplained.
+    - Handoff note: the end of MOVEMENT_AUDIT's movepass4 section.
+    - Resume after the usage reset (Mon Dec 14 19:00 UTC) or when Eve says so.
   - USAGE (12-10, Eve is low on her weekly limit):
     - get_session shows rate_limit_info: seven_day, status allowed_warning, resets Mon Dec 14 19:00 UTC. It gives no percentage.
     - The session's API-equivalent cost so far: $8,147, 21.1B cache-read tokens.

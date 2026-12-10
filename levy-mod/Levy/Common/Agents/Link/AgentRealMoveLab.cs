@@ -52,6 +52,7 @@ namespace Levy.Common.Agents.Link
 		{
 			var a = AgentRegistry.ById((string)j["agent"]); var ab = a?.Body as Body.AgentBody ?? throw new ArgumentException("no real body");
 			var rec = ab.Rec ?? throw new ArgumentException("no record");
+			ab.Inv.ClearPlaced();   // each replayed trial starts without the memory of what the earlier ones placed
 			for (int i = 0; i < ab.Bag.Length; i++) if (!ab.Bag[i].IsAir && ab.Bag[i].type != ItemID.CopperShortsword) ab.Bag[i].TurnToAir();
 			var g = rec.Gear;
 			for (int i = 0; i < g.Accessories.Length; i++) g.Accessories[i] = new Item();

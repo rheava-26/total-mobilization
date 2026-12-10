@@ -22,6 +22,8 @@ namespace Levy.Common.Agents.Body
 	{
 		/// <summary>Furniture and stations this agent placed with its own hands (tile and type): a dig goes through them, since the agent put them there (the newest 64).</summary>
 		private readonly List<(int X, int Y, int Type)> _ownPlaced = new();
+		/// <summary>Forgets what this agent placed (the lab starts each replayed trial from a clean memory).</summary>
+		public void ClearPlaced() { _ownPlaced.Clear(); }
 		public void NotePlaced(int x, int y, int type)
 		{
 			if (type >= 0 && type < TileID.Sets.BasicChest.Length && TileID.Sets.BasicChest[type]) { NoteOwnChest(x, y); return; } // a chest stays this agent's for good (the list below keeps only the newest 64 and is not saved)

@@ -26,7 +26,7 @@ namespace Levy.Common.Agents.Scripts
 			if (d <= _dist + 3) { Progressed(); Note = $"beside {_name} ({d:0} tiles)"; _refused = 0; return null; }
 			if (body.IsBusy) { var cur = body.CurrentAction; if (d > _dist + 10 && Main.GameUpdateCount % 60 == 0) { body.Cancel(); } return null; }
 			var t = p.Tile;
-			if (Do($"follow {_name} to ({t.X},{t.Y})", () => body.GoNear(t, _dist))) _refused = 0;
+			if (Do($"follow {_name} to ({t.X},{t.Y})", () => body.GoNear(t, _dist, true))) _refused = 0;
 			else if (++_refused >= 12) Finish("stuck", $"cannot get to {_name} ({d:0} tiles away): {Note}");
 			return null;
 		}
@@ -62,7 +62,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				_arrived = false;
 				var t = p.Tile;
-				if (!Do($"go to {_name} at ({t.X},{t.Y})", () => body.GoNear(t, 8))) { if (++_stuck >= 12) Finish("stuck", $"cannot get to {_name} ({d:0} tiles away): {Note}"); }
+				if (!Do($"go to {_name} at ({t.X},{t.Y})", () => body.GoNear(t, 8, true))) { if (++_stuck >= 12) Finish("stuck", $"cannot get to {_name} ({d:0} tiles away): {Note}"); }
 				else _stuck = 0;
 				return null;
 			}
@@ -71,11 +71,11 @@ namespace Levy.Common.Agents.Scripts
 			if (d > 15 && PlanFollowStep(body, p)) return null;
 			if (PlanExplore(body)) return null;
 			Progressed(); Note = $"waiting by {_name} (nothing new within {_leash} tiles)";
-			if (d > 12) { var t = p.Tile; Do($"close up to {_name}", () => body.GoNear(t, 8)); }
+			if (d > 12) { var t = p.Tile; Do($"close up to {_name}", () => body.GoNear(t, 8, true)); }
 			return null;
 		}
 		/// <summary>Drifts back toward the human when exploring has pulled the body a good way off.</summary>
-		private bool PlanFollowStep(IAgentBody body, AgentPeople.Person p) { if (body.IsBusy) return true; var t = p.Tile; Enqueue($"close up to {_name}", b => b.GoNear(t, 10)); return true; }
+		private bool PlanFollowStep(IAgentBody body, AgentPeople.Person p) { if (body.IsBusy) return true; var t = p.Tile; Enqueue($"close up to {_name}", b => b.GoNear(t, 10, true)); return true; }
 		public override string Progress() { var p = AgentPeople.Find(_name); var pos = A.Position ?? Vector2.Zero; return (p == null ? $"{_name} is not in the world" : $"{Vector2.Distance(pos, p.Pos) / 16f:0} tiles from {_name}") + $"; looted {LootSummary()}"; }
 	}
 }

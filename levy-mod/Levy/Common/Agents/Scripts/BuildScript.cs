@@ -195,7 +195,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				var q = _clear[_ci++]; if (!Solid(q.X, q.Y)) continue;
 				var qt = q;
-				Enqueue($"go near ({qt.X},{qt.Y}) to dig it out", b => Vector2.Distance(b.Position / 16f, qt.ToVector2()) <= 4 ? AgentActionResult.Success("in reach") : b.GoNear(qt, 3));
+				Enqueue($"go near ({qt.X},{qt.Y}) to dig it out", b => Vector2.Distance(b.Position / 16f, qt.ToVector2()) <= 4 ? AgentActionResult.Success("in reach") : b.GoNear(qt, 3, true));
 				Enqueue($"mine ({qt.X},{qt.Y})", b => { var r = b.Mine(qt); if (r.Ok) { _cleared++; Progressed(); } else _clearFail++; return r; });
 				return null;
 			}
@@ -207,7 +207,7 @@ namespace Levy.Common.Agents.Scripts
 					if (Done((p, it, wall))) { _skipped++; _lastSpot = -1; _why.Remove(Key(p.X, p.Y) ^ it); continue; }
 					if (_isRoom && !_exited && it == _doorItem && p == _doorTile) { _exited = true; _i--; _lastSpot = -1; Enqueue("step out of the room", LeaveRoom); return null; } // the door is last: the body is outside before it closes
 					var pt = p; int item = it;
-					Enqueue($"go near ({pt.X},{pt.Y})", b => Vector2.Distance(b.Position / 16f, pt.ToVector2()) <= 5 ? AgentActionResult.Success("in reach") : b.GoNear(pt, 4));
+					Enqueue($"go near ({pt.X},{pt.Y})", b => Vector2.Distance(b.Position / 16f, pt.ToVector2()) <= 5 ? AgentActionResult.Success("in reach") : b.GoNear(pt, 4, true));
 					Enqueue($"place {Lang.GetItemNameValue(item)} at ({pt.X},{pt.Y})", b => { var r = b.Place(pt, item); if (r.Ok) { _placed++; Progressed(); } return r; });
 					return null;
 				}

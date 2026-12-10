@@ -612,3 +612,129 @@ as the benchmark's base (3.1.25) and head (3.1.26) runs. squad ran in two boots 
   INFERRED next candidates: the rope ladder in that shaft, or the step's column 2 wide with one side a wall the body
   overlaps).
 - go_near is unchanged (it walks only, as the scripts' loot detours and joins need); its cases stay at 6/23.
+
+# movepass3 (from c412095: movepass2 + realmoves merged)
+
+Goal: agent movement on real terrain (Ada's house and the pit east of it first). Every number below is re-measured on c412095 (the baseline) and on the
+final commit; one run each unless it says otherwise. Data: `docs/agents/realmoves/{c412095,movepass3}.jsonl.gz`;
+`python3 tools/agents/realmoves_report.py docs/agents/realmoves/c412095.jsonl.gz docs/agents/realmoves/movepass3.jsonl.gz`.
+
+## What changed (all agent-only; each has a `LEVY_*=0` switch)
+
+1. **A body wedged where the planner says it cannot stand** (`Wayfinder`, OBSERVED): after a trip placed a block beside the shaft's floor the body stood in a
+   one-tile gap, `AStand` was false for the start cell, the search expanded one node and returned "Failed". The start cell now counts as a stand when the body
+   is in it and a floor holds it, so the plan mines the block (a player does).
+2. **One climb method, counted the way the leg will use it** (`Wayfinder.ClimbPlan`, `TravelAction.StartLeg`; `LEVY_WOODCRAFT=0`): platforms (those in the bag,
+   about 3 rows each, and platforms made by hand from Wood, a row each), else blocks, else rope. The plan used to add rope, platforms and blocks together while
+   the leg picked one (rope 40 and 2 blocks planned a 24-row climb that ran as a 2-block pillar). A leg with Wood and no platforms now makes them
+   (`CraftAction.Start` directly: `body.Craft` replaces the running trip). Not counted where spikes lie in the plan window (OBSERVED, see Numbers).
+3. **The climb script stops a climb that does not rise** (`Climber`, `LEVY_CLIMBWATCH=0`): a rope or platform climb with no new row in 8 s is cancelled and the
+   stairs are dug (a rope in an open shaft hangs from nothing; the climb sat 40 s at 2 rows).
+4. **go_near travels** (`GoNear(tile, reach, walkOnly)`): same plan as go_to; done when the walk cannot finish at its stand tile but the body is within reach.
+   The scripts (explore, gather, loot detours, follow, join, build) and the work system pass `walkOnly: true` and are unchanged.
+5. **Executor (SoldierNPC.Movement, AgentNav only)**: a gap jump lands on a floor up to 4 rows lower or a ledge up to the jump height higher
+   (`LEVY_LOWLANDING=0`), not on a spike-touching cell; a body perched a row above the ground steps down under an overhang where its planned route goes
+   (`LEVY_STEPDOWN=0`).
+6. The path-cap refusal says "route" again ("refused: the route to (x,y) is 87 tiles long for a goal 86 tiles away (cap 26)"); it is made at plan time,
+   before any digging.
+7. Lab: `--rm-probe`, `--rm-probe-box`, `--e2e-stop-after`, `--fix-bag`, `--shaft-probe`; the real-move lab clears the agent's memory of placed furniture
+   per trial; the companion "follow ends" check waits for the script's end event (human_left arrives just before it).
+
+## Priority 0 (OBSERVED)
+
+- `agentfix: go_to from the bottom of the shaft with a pickaxe and no Wood digs stairs out`: reproduced with `AL_ONLY_E2E=1`. Two causes: (1) the earlier
+  return_home had left a block in the 2-wide shaft; the body stood in a 1-wide gap and the plan failed at its first node (point 1); (2) the bag held rope
+  from earlier sections, the plan counted it for a climb the leg ran with 2 blocks, and the script's rope climb sat without headway (points 2, 3). After the
+  fix return_home climbs on platforms made from the Wood (about 30 s; it took 170 s of digging) and the no-Wood go_to arrives (32-56 s).
+- The path-cap check passes (point 6).
+
+## Numbers
+
+Real-move benchmark, 361 cases (reached):
+
+| | 3.1.25 base | 3.1.26 head | movepass2 d1033f0 | **c412095** | **movepass3** |
+|---|---|---|---|---|---|
+| all | 102 | 107 | 138 | **139** | **155** |
+| dig_to (123) | 20 | 25 | 41 | 40 | 40 |
+| go_to (108) | 33 | 35 | 46 | 50 | **56** |
+| go_to script (25) | 9 | 10 | 12 | 11 | 10 |
+| go_near (23) | 9 | 6 | 6 | 5 | **14** |
+| build_up (28) | 9 | 9 | 10 | 10 | 10 |
+| explore / mine_until / return_home / climb_out / bridge_to | 10/4/1/3/4 | 9/6/0/3/4 | 9/6/1/3/4 | 9/6/1/3/4 | 10/6/2/3/4 |
+| oracle foot (149) | 57 | 63 | 72 | 72 | **84** |
+| oracle dig (138) | 28 | 26 | 40 | 41 | 41 |
+| oracle build (32) | 2 | 2 | 9 | 9 | 11 |
+| no goal (41) | 15 | 16 | - | 17 | 19 |
+
+Flips against c412095: 23 gained (seg1-004/014/018, seg2-009/016/018/026/027/054, seg3-001/015, squad-000/005/026/058/084/085/092/093/136/156/221/223) and 7
+lost (squad-017, 029, 076, 099, 123, 143, 192). End classes (c412095 -> movepass3): "stuck ... a way exists" 25 -> 14, dig "cannot get onto the next step"
+31 -> 30, dig "gave up" 37 -> 37, still busy 37 -> 39, no path 11 -> 3, deaths 0 -> 1 (squad-159, a go_to script).
+An earlier run of the code before the spike rule (Wood counted everywhere) also reached 155 but killed the body on spikes in walk02-cavern, real14 (go and
+script), real18 and real03 of the movement course; `LEVY_WOODCRAFT=0` removed all of them (OBSERVED, A/B on the course); the rule now leaves Wood out of the
+plan where spikes lie in the plan window.
+
+Movement lab (`AL_ONLY_MOVE=1`, course, walk, real, freeze): 200 trials, **170 pass, 122 reached, 2 deaths** (both Rolling Cactus at the start tile:
+real05, explore2), 0 falls. course 107/117 ok (89 reached), walkable pairs 15/20 (15 reached, 0 deaths), real go 24/36, real scripts 24/27.
+
+Full agentlink lab (`-b`, AL_TIMEOUT=6000), final commit: **513 pass / 1 fail**, 74 exception lines. The fail is `companion 3: join` (below). The run of the
+commit before the spike rule: 514 / 0 (first run before the climb fixes had the shaft and path-cap checks failing).
+
+Ordinary levies (CombatHarness travel, 15 levies on the 960-tile course, ShipWorld copy, same env as movepass2): c412095 15/15, 5689 ticks, planner
+84453 nodes, 105 routes found, 81 pathfinder calls; final 15/15, 5689 ticks, 84186 nodes, 105 found, 81 calls. No ordinary-levy code changed: the shared
+files touched are `SoldierNPC.Movement.cs` (each change behind `Abilities.AgentNav`) and `IAgentBody` / `WorkSystem` (the work system passes `walkOnly`).
+
+## Ada's house and the pit east of it (OBSERVED unless marked)
+
+Baseline c412095 on the 46 house cases of the sample: 20 reached; after the changes 25 (squad-005/026/084/085/093/156/058 gained, 017 lost).
+- "a gap ahead with no floor in reach" at (3215,403): the route jumps from the 2-tile bump into the 3-wide shaft (x 3212-3214) and lands on the porch two rows
+  lower; the executor only jumped gaps whose far side was level. Fixed by the lower/higher landing (point 5). The same hole between an agent-built platform
+  ladder and a wall (seg2-016, 018) was the dig's "cannot get onto the next step (x+2, y-1)": a gap whose far side is a row higher.
+- "a low overhang" at the east door (squad-108): the door is 3 tall at x 3197 (y 403-405); the body stood on the platforms (feet row 404, one above the grass)
+  and the look-ahead refused the wall over the door although stepping down one row clears it. Fixed (point 5).
+- "181 tiles for a goal 10 away" (squad-062/066/202/204/210): the body is in the pocket under the west end of the house; the only walk is round the roof.
+  With work the plan climbs 1-2 rows at (3185,406); those climb legs fail ("did not raise the body": a 1-row climb is a step the body cannot take with the
+  platform it holds) and the plan is made again 8-12 times until the bench's 25 s run out. Still failing; INFERRED: the 1-row climb edge should be a jump
+  edge (the planner's jump loop starts at 2 rows) or the leg should hop.
+- Stuck at (3225,406) (squad-034/110/111): the body falls into the notch beside the mound at x 3226-3227 (open to the sky) and the next waypoint is straight
+  up 5 rows past a grass block at (3225,402) that overlaps the 20 px body. INFERRED: the executor should step to the clear side of the ledge before a jump up.
+- Variation between runs (OBSERVED): squad-029/030 (go_to 125 tiles east from (3224,401)) pass alone and in most sequences, and fail ("stuck at (3217,403)
+  on the way to (3217,407)") when squad-021 (a go_to cancelled at the time limit in the pit) runs before them, in 3 of 4 runs; with a route probe added to the
+  trial they passed. The agent's memory of placed furniture is not the cause (cleared per trial, still fails). Not found; INFERRED: state a cancelled trip
+  leaves in the body (route or ban state); the lab's class map of the box is identical in the passing and failing runs, so not the terrain.
+- A table or work bench in the house comes into the bag on 6 arrivals at (3193,404) (squad-084/093/094/100/116, "bag: +1 Work Bench"): a leg mines or
+  replaces furniture standing on the goal cell. OBSERVED, not fixed; it breaks the rule that furniture is never dug.
+- The bench counts arrivals at (3193,404) for goals at (3193,402) (squad-108/129) as not reached by its own two-row rule.
+
+## Stuck "a way exists" and dig "cannot get onto the next step"
+
+- The 38 movepass2 stuck cases by the executor's words: gap with no floor 8, step higher than jump 5, low overhang 3, wall 1, unspecified 11. The gap and
+  overhang ones are fixed in this pass (25 -> 14 stuck in all).
+- Dig steps (33 in movepass2) by shape: (0,+1) straight down 11 (5 start wet), (+-2,0) 9 (a one-wide hole or a ledge between the body and the step; fixed
+  for the platform-ladder cases), the rest diagonals into caves. 30 remain.
+- The remaining "gave up after 401 steps" (37) and "still busy" (39) were not re-classified here; the earlier tracker numbers (tiles and blocks over time) stand.
+
+## go_near, deaths, companion 3
+
+- go_near: 5 -> 14 cases; seg2-026/027 (flooded floor) arrive within reach.
+- The deaths in caves (walk02, real14, real18) are spikes; they come back whenever Wood-made platforms are planned near spikes (above); none in the final
+  course run. The two remaining are the lab putting the body down on a Rolling Cactus.
+- `companion 3`: two checks flake in the full run. (1) "follow ends when the human leaves": a test race (the wait ended on human_left, which arrives just
+  before the script's end event); fixed in the test, passes in both final runs. (2) "join takes the agent to the human": 8 s after the join starts the body is
+  39-48 tiles from Eve and its status says "go to chest #179", "looted 2 chests, 1 crystal, 3 ore tiles, walked 130 tiles": INFERRED, the join script's loot
+  detours take the body away from the human. It passes in some full runs and alone. Not movement; not fixed. The chest check `player 4: a chest that stays in
+  use` failed once in a loaded run (a 75 s wait, empty events) and passed in the others.
+
+## What still fails (biggest first; INFERRED unless marked)
+
+1. Long digs and builds past the bench's limits (39 still busy, 37 dig "gave up after 401 steps"): not re-classified here.
+2. Dig steps (30): into caves, onto a drop or over a one-wide hole; wet starts.
+3. 1-row climb legs that never raise the body (every pocket and ledge of the house, the top of the agentfix shaft): the planner offers a 3.5-tile climb where a
+   hop or a step is right.
+4. The house pocket and the mound notch (above); furniture removed on arrival; the squad-021 -> 029 order effect.
+5. squad-076 (script go_to, lost: "stuck at (3296,485)"), squad-017 (a 4-row go_to in the pit, lost), squad-159 (a death in a go_to script).
+
+## Proposals for ordinary levies (not applied)
+
+- The gap jump to a lower or higher landing and the step-down under an overhang are agent-only; levies reach `TryGapJump` with the same level-only rule and
+  refuse the same gaps.
+- Touch-damage tiles in `PathSearch` (earlier proposal) remain the cause of every spike death seen here.

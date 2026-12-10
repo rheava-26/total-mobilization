@@ -8,8 +8,8 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
-P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -175,6 +175,7 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
+    if A.e2e_stop_after in ("agentfix", "shaft"): return   # investigation: the chain up to the agentfix checks, with the bag those sections leave
     try:
         e2e_night(tk, adm)
     except Exception as e:
@@ -765,8 +766,18 @@ def e2e_agentfix(tk, adm):
     home_x = sc["home_x"]
     admin("lab_set_spawn", x=home_x, y=y0)
     setitem(adm, WOODPLAT, 0); setitem(adm, WOOD, 40)
+    for kv in [k for k in A.fix_bag.split(",") if ":" in k]: setitem(adm, int(kv.split(":")[0]), int(kv.split(":")[1]))   # investigation: items the earlier sections of a full run leave in the bag
     tp(adm, sx, fy); b0 = body(tk)
     note(f"agentfix shaft: body at the bottom ({b0['x']},{b0['y']}), 40 Wood, no platforms, home set to ({home_x},{y0})")
+    if A.shaft_probe:   # investigation: craft platforms and build_up the shaft, sampling the body
+        note(f"probe craft: {tool(tk, 'body_craft', item='Wood Platform', times=20).get('result')}"); time.sleep(0.5)
+        note(f"probe build_up: {tool(tk, 'body_build_up', tiles=24).get('result')}")
+        t0 = time.time(); ys = []
+        while time.time() - t0 < 90:
+            time.sleep(3); bb = tool(tk, "status")["result"]["body"]; ys.append((round(time.time() - t0), bb["x"], bb["y"], bb.get("busy")))
+            if not bb.get("busy"): break
+        note(f"probe samples (s,x,y,busy): {ys}; last {tool(tk, 'status')['result']['body'].get('last_result')}")
+        return
     t0 = time.time(); tick0 = tool(tk, "status")["result"]["tick"]
     r = tool(tk, "run_script", name="return_home")
     ev, smp = poll_script(tk, 420)
@@ -784,6 +795,7 @@ def e2e_agentfix(tk, adm):
     b1 = body(tk); tick1 = tool(tk, "status")["result"]["tick"]
     note(f"agentfix go_to out of the shaft with no Wood (pickaxe only): event {ev and ev['kind']} {ev and ev['text'][:300]} | body ({b1['x']},{b1['y']}), {(tick1 - tick0) / 60:.0f} game s, {time.time() - t0:.0f} wall s")
     check("agentfix: go_to from the bottom of the shaft with a pickaxe and no Wood digs stairs out and arrives", ev is not None and ev["kind"] == "script_done" and b1["y"] <= y0 and abs(b1["x"] - home_x) <= 5, f"{ev and ev['text'][:200]} {b1['x']},{b1['y']}")
+    if A.e2e_stop_after == "shaft": return   # investigation: stop after the shaft checks
 
     # no wood, no pickaxe: says what is missing
     setitem(adm, COPPERPICK, 0)
@@ -2368,7 +2380,7 @@ def companion(toks, setup):
         s2 = tool(a1, "status")["result"]; px2 = s2["body"]["x"]
         check("companion 3: follow keeps up when the human walks away", abs(px2 - (cx - 25)) <= 12, f"agent x {px2} human x {cx - 25}")
         admin("lab_fake_human", slot=9, on=False)
-        hit, allev = await_kind(a1, ["script_done", "script_stuck", "human_left"], 10, scan=False)
+        hit, allev = await_kind(a1, ["script_done", "script_stuck"], 10, scan=False)   # (human_left arrives just before the script ends: waiting on it cut the wait short)
         kinds_seen = [e["kind"] for e in allev]
         check("companion 3: follow ends when the human leaves the world (script_done 'left the world') and the agent hears human_left", any(e["kind"] == "script_done" and "left the world" in e["text"] for e in allev) or ("human_left" in kinds_seen and any(e["kind"] == "script_done" for e in allev)), f"{[(e['kind'], e['text'][:70]) for e in allev]}")
         bad = tool(a1, "run_script", name="follow", args={"who": "Nobody"})
@@ -3634,6 +3646,13 @@ def rm_trial(tk, adm, c, terr, jump):
             return rec
         tp(adm, sx, sy)
         k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
+        if A.rm_probe:   # investigation: the world as the trial sees it (class digits: 0 open, 1 liquid, 2 solid, 3 platform, 4 other) and the route planner's own route start -> goal
+            rec["map"] = admin("lab_rm_classes", box=[sx - 34, sx + 34, sy - 14, sy + 8])
+            if goal: rec["route"] = adm_try("lab_move_route", agent=aid, x0=sx, y0=sy, x1=gx, y1=gy)
+            if A.rm_probe_box:
+                bx0, bx1, by0, by1 = (sx - 12, sx + 12, sy - 5, sy + 6) if A.rm_probe_box == "start" else [int(v) for v in A.rm_probe_box.split(":")]
+                pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
+                rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""

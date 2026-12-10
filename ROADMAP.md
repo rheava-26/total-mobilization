@@ -489,6 +489,13 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - USAGE (12-10, Eve is low on her weekly limit):
+    - get_session shows rate_limit_info: seven_day, status allowed_warning, resets Mon Dec 14 19:00 UTC. It gives no percentage.
+    - The session's API-equivalent cost so far: $8,147, 21.1B cache-read tokens.
+    - movepass3 processed 98.6M cache reads + 51.7M cache writes + 0.23M output. INFERRED: the cache writes, made on re-waking after long test waits, are about 85% of its cost.
+    - The replay bench itself costs zero model tokens.
+    - Cost levers: shorter fresh builders; builders block on one test run rather than checking in; chain verification suites into one background job.
+    - Script: scratchpad/usage_sum.py.
   - ▶ `movepass4` (from 6d09653, ports 9630-9639, lab /home/user/movepass4-lab).
     - PHASE 1 is analysis and code only, with NO tML until I message "quiet period over" after the verification.
       1. Classify busy-at-limit (39) and dig gave-up (37) as progress vs flailing.

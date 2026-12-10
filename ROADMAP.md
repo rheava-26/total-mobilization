@@ -464,6 +464,30 @@
     7. Cave deaths.
     8. The flaky companion 3 join in the full lab.
     Agent-only.
+  - ✅ `movepass3` merged (6d09653). Changes:
+    - a wedged start counts as a stand;
+    - one climb method (platforms, including ones made from Wood, then blocks, then rope);
+    - the climb script digs stairs after 8 s without a new row;
+    - go_near travels like go_to;
+    - gap jumps may land lower or onto a higher ledge;
+    - step down under an overhang;
+    - Wood is not planned as platforms near spikes;
+    - path-cap wording is "route" again.
+    - Results:
+      - Real-move bench 139 → 155/361: 23 gained, 7 lost (squad-017/029/076/099/123/143/192).
+      - Walkable cases 72 → 84/149. Ada's house 20 → 25/46.
+      - Builder's full lab: 513/1 (companion 3 join, a loot detour flake, not fixed). CombatHarness is identical, so ordinary levies are unchanged.
+    - Furniture "bag: +1 Work Bench" on arrival at (3193,404) was ALREADY on c412095 (squad-100/116), so it isn't new. It breaks the never-dig-furniture rule; handed to movepass4.
+  - ▶ 3.1.27 verification on 6d09653, quiet machine, run sequentially: full lab -b (running) → boot A → shipworld B. Ship if clean.
+  - ▶ `movepass4` (from 6d09653, ports 9630-9639, lab /home/user/movepass4-lab).
+    - PHASE 1 is analysis and code only, with NO tML until I message "quiet period over" after the verification.
+      1. Classify busy-at-limit (39) and dig gave-up (37) as progress vs flailing.
+      2. 1-row climb legs should be a jump edge (squad-062/066/068/202/204/210).
+      3. Furniture taken on arrival.
+      4. The notch at (3225,406): step to the clear side first.
+      5. The order-effect state left by a cancelled trip (squad-021 → squad-029/030).
+      6. Explain the 7 losses and squad-159's death.
+    - PHASE 2: test, A/B, then dig next-step (30) and stuck-way-exists (14).
   - My call (agent-only, so not asked): auto-dig/build in go_to is on by default. A player does it; agents chaining tools by hand is where real runs stall.
 - Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.

@@ -478,7 +478,17 @@
       - Walkable cases 72 → 84/149. Ada's house 20 → 25/46.
       - Builder's full lab: 513/1 (companion 3 join, a loot detour flake, not fixed). CombatHarness is identical, so ordinary levies are unchanged.
     - Furniture "bag: +1 Work Bench" on arrival at (3193,404) was ALREADY on c412095 (squad-100/116), so it isn't new. It breaks the never-dig-furniture rule; handed to movepass4.
-  - ▶ 3.1.27 verification on 6d09653, quiet machine, run sequentially: full lab -b (running) → boot A → shipworld B. Ship if clean.
+  - ✅✅ 3.1.27 SHIPPED 12-10 (6d09653, tag levy-3.1.27 local). Built for tML 2026.08; the .tmod and CHANGELOG are in scratchpad/ship-3.1.27/out.
+    - Full lab -b: 513/1. The failure was mine_vein (bag 5 of 10 ore picked up; the check needs 6). The AL_ONLY_SYS rerun was 65/0 (bag 8), so it's a pickup-count flake.
+    - Boot A: identical to 3.1.26 (the known summon-staff pick and WotG Apathanull failures).
+    - Shipworld B (quiet machine): 3 FAIL in code movepass3 doesn't touch:
+      - HoldoutWorld IonBlaster: also failed on 3.1.25.
+      - AmmoWorld DryadsTear ratio 1.26 vs a 1.25 limit: also on c412095, and shipb327 proved it a flake.
+      - SetAbility god slayer: a Blue Slime contact hit the bystander (OBSERVED in the hit list), not the dash.
+    - Follow-ups (test robustness, not loosening):
+      - SetAbility should only count hits from the dash.
+      - mine_vein bag pickup varies 5-9.
+      - mine_vein: why are 5 ore sometimes left on the ground.
   - ▶ `movepass4` (from 6d09653, ports 9630-9639, lab /home/user/movepass4-lab).
     - PHASE 1 is analysis and code only, with NO tML until I message "quiet period over" after the verification.
       1. Classify busy-at-limit (39) and dig gave-up (37) as progress vs flailing.

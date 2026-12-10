@@ -58,9 +58,18 @@ namespace Levy.Common.Agents.Body
 		public bool NoClimb, NoBridge;
 		public Wayfinder(HashSet<long> banWalk, HashSet<long> banAll) { _ban = banWalk ?? new HashSet<long>(); _banAll = banAll ?? new HashSet<long>(); }
 
+		/// <summary>Lab switch: LEVY_WOODCRAFT=0 leaves Wood in the bag out of the climb plan (A/B).</summary>
+		public static readonly bool WoodCraftOn = Environment.GetEnvironmentVariable("LEVY_WOODCRAFT") != "0";
+		/// <summary>False when Wood in the bag may not be counted as platforms for this plan.</summary>
+		public bool WoodOk = true;
+		private static bool SpikesIn(int x0, int x1, int y0, int y1)
+		{
+			for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) if (PathSearch.Spike(x, y)) return true;
+			return false;
+		}
 		public enum ClimbMethod { None, Platform, Block, Rope }
 		/// <summary>How a climb leg is done with this bag, and how many rows it can climb: platforms (those in the bag, about 3 rows a platform, and those Wood in the bag makes by hand, a row a platform), else blocks (a row a block), else rope (a row a piece). The first of those that reaches 8 rows is used, else the one that reaches furthest. The plan and the leg that carries it out both use this, so the plan never counts on a method the leg will not use.</summary>
-		public static int ClimbPlan(AgentBody b, out ClimbMethod method)
+		public static int ClimbPlan(AgentBody b, out ClimbMethod method, bool useWood = true)
 		{
 			int rope = Ropes.Count(b), plat = 0, blocks = 0;
 			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++)
@@ -69,7 +78,7 @@ namespace Levy.Common.Agents.Body
 				if (it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) plat += it.stack;
 				else if (PillarUpAction.IsBlockItem(it)) blocks += it.stack;
 			}
-			int wood = 0; try { wood = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b); } catch (Exception) { }
+			int wood = 0; if (WoodCraftOn && useWood) try { wood = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b); } catch (Exception) { }
 			int pc = plat * 3 + wood * 2, bc = blocks, rc = rope;
 			method = ClimbMethod.None; int cap = 0;
 			if (pc >= 8) { method = ClimbMethod.Platform; cap = pc; }
@@ -104,10 +113,7 @@ namespace Levy.Common.Agents.Body
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
 			_pick = ps >= 0 ? b.Bag[ps].pick : 0;
 			_hitTicks = ps >= 0 ? Math.Max(4f, b.Bag[ps].useTime * (_d?.pickSpeed ?? 1f)) : 20f;
-			var cm = ClimbMethod.None; int capc = ClimbPlan(b, out cm);
-			_climbCap = work ? Math.Min(400, capc) : 0;
-			_ropeOnly = cm == ClimbMethod.Rope;
-			if (NoClimb) _climbCap = 0;   // a climb on rope alone hangs the body on the rope: it steps off at the top, it does not stand there
+			var cm = ClimbMethod.None; int capc = 0;   // (set below, once the window is known)
 			int platN = 0, blockN = 0;
 			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++)
 			{
@@ -124,6 +130,11 @@ namespace Levy.Common.Agents.Body
 			int x0 = Math.Max(6, Math.Min(from.X, to.X) - padX), x1 = Math.Min(Main.maxTilesX - 7, Math.Max(from.X, to.X) + padX);
 			int y0 = Math.Max(6, Math.Min(from.Y, to.Y) - padUp), y1 = Math.Min(Main.maxTilesY - 7, Math.Max(from.Y, to.Y) + padDn);
 			_ox = x0; _oy = y0; _w = x1 - x0 + 1; _h = y1 - y0 + 1;
+			WoodOk = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b) == 0 || !SpikesIn(x0, x1, y0, y1);   // Wood made into platforms for a climb or a bridge near spikes put bodies on them: with spikes in the window Wood is not counted
+			capc = ClimbPlan(b, out cm, WoodOk);
+			_climbCap = work ? Math.Min(400, capc) : 0;
+			_ropeOnly = cm == ClimbMethod.Rope;
+			if (NoClimb) _climbCap = 0;
 			if (_w <= 2 || _h <= 2 || (long)_w * _h > 400000) return false;
 			int cells = _w * _h;
 			Release();

@@ -337,7 +337,7 @@ namespace Levy.Content.NPCs
 			if (h == 0 && (TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2)))
 			{
 				// (agent) a body perched one row above the ground ahead (on a platform's edge, a ledge) steps down first, and the overhang is then over its head, not in its way
-				if (Abilities.AgentNav && AgentStepDownOn && _pathFromRoute && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2)) return;
+				if (Abilities.AgentNav && AgentStepDownOn && _pathFromRoute && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2) && !(PathSearch.AgentHazardOn && PathSearch.AHazard(ax, fy + 1))) return;
 				// an overhang at chest or head height: the body cannot duck under it and cannot jump onto it
 				_blocked = true; _blockedHard = true; BlockWhy = 5;
 				if (Abilities.HasWings) { wantFly = true; flyUp = true; FlyWhy = 5; } else HookTrigger(HookReason.Wall);
@@ -403,7 +403,7 @@ namespace Levy.Content.NPCs
 					if (TileNav.IsSolid(cx, fy - r))
 					{
 						// (agent) a ledge a few rows higher across the gap: a player jumps up onto it. Its top is the floor; the three rows over it are clear and it is within the jump
-						if (Abilities.AgentNav && AgentLowLandingOn && w >= 1 && r + 1 < Abilities.JumpTiles && !TileNav.HasLava(cx, fy - r - 1)) { upLanding = true; for (int q = 1; q <= 3 && upLanding; q++) if (TileNav.IsSolid(cx, fy - r - q)) upLanding = false; }
+						if (Abilities.AgentNav && AgentLowLandingOn && w >= 1 && r + 1 < Abilities.JumpTiles && !TileNav.HasLava(cx, fy - r - 1) && !(PathSearch.AgentHazardOn && PathSearch.AHazard(cx, fy - r - 1))) { upLanding = true; for (int q = 1; q <= 3 && upLanding; q++) if (TileNav.IsSolid(cx, fy - r - q)) upLanding = false; }
 						if (!upLanding) return false;
 						break;
 					}
@@ -418,7 +418,7 @@ namespace Levy.Content.NPCs
 				if (!TileNav.IsFloor(cx, fy + 1) && Abilities.AgentNav && AgentLowLandingOn && w > 0)
 				{
 					// (agent) a player jumps a gap and lands a few rows lower: the floor beyond is within four rows down a clear column
-					for (int k = 1; k <= 4 && !lowerLanding; k++) { if (TileNav.IsSolid(cx, fy + k) || TileNav.HasLava(cx, fy + k)) break; if (TileNav.IsFloor(cx, fy + 1 + k) && !TileNav.HasLava(cx, fy + 1 + k)) lowerLanding = true; }
+					for (int k = 1; k <= 4 && !lowerLanding; k++) { if (TileNav.IsSolid(cx, fy + k) || TileNav.HasLava(cx, fy + k)) break; if (TileNav.IsFloor(cx, fy + 1 + k) && !TileNav.HasLava(cx, fy + 1 + k)) { lowerLanding = !(PathSearch.AgentHazardOn && PathSearch.AHazard(cx, fy + k)); break; } }
 				}
 				if (!lowerLanding && !TileNav.IsFloor(cx, fy + 1)) continue;
 				if (w == 0) return false;

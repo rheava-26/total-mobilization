@@ -179,7 +179,7 @@ namespace Levy.Common.Agents.Body
 				case Wayfinder.EClimb:
 					_climbLegs++;
 					// the method the plan counted on (Wayfinder.ClimbPlan): platforms (made by hand from Wood in the bag when there are none), blocks, or rope; the body ends standing on what it built (the plan steps or jumps off the top); rope alone hangs it on the rope, and the plan steps off it at the top
-					Wayfinder.ClimbPlan(b, out var cm);
+					Wayfinder.ClimbPlan(b, out var cm, _wf?.WoodOk ?? true);
 					if (cm == Wayfinder.ClimbMethod.Platform && !ClimbUpAction.HasPlatform(b, 0))
 					{
 						int wood = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b);

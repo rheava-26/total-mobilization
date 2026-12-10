@@ -488,6 +488,17 @@
       5. The order-effect state left by a cancelled trip (squad-021 → squad-029/030).
       6. Explain the 7 losses and squad-159's death.
     - PHASE 2: test, A/B, then dig next-step (30) and stuck-way-exists (14).
+    - Phase 1 done (3be7c7b). Nothing is compiled or run yet. Findings, OBSERVED unless marked:
+      - Busy-at-limit (39): 15 are real progress, 24 are flailing.
+      - Dig "gave up" (37) is the plan counter, not the clock. 12 cases burn 401 plans in 7-8 s: the walker "arrives" on the tile it already stands on (INFERRED to be those 12).
+      - 1-row climbs: build_up counts within one row as done, so it never rises.
+      - PillarUp mined furniture overhead without checking.
+      - The bench in the squad cases is INFERRED to be a lab artifact: the rewind pops the table. A rewind.drops log will confirm or refute it.
+      - Notch at (3225,406): the jump is refused because a block overlaps the 20 px body width.
+      - The squad-159 death: executor drops accepted any deep water.
+      - Order effect: the static route cache is suspected (fix in code, unconfirmed).
+      - Switches: LEVY_DIGBRIDGE, LEVY_DIGSPIN, LEVY_CLIMB1, LEVY_HOPONE, LEVY_CAREFULMINE, LEVY_JUMPLEAN, LEVY_ROUTESTAMP, LEVY_DROPPOOL.
+      - Waiting for "quiet period over" before it builds and tests.
   - My call (agent-only, so not asked): auto-dig/build in go_to is on by default. A player does it; agents chaining tools by hand is where real runs stall.
 - Disk: removed 90 merged builder worktrees → ~6 GB free (kept list in scratchpad/wt_kept.txt).
   - 2026-12-08: container restart killed agentplayer + agentsys mid-run; both resumed from their transcripts (worktrees/branches intact), told to merge 9994d26 before their final lab.

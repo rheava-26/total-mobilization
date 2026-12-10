@@ -449,6 +449,12 @@
   - LESSON: B is load-flaky. Run the final ship verification with no builder's tML server running.
   - Follow-up (small): MiningClaim once saw 5 stray copper ore already on the ground from an earlier check. Log ground ore to find which check leaves it.
   - ▶ `movepass3` (from c412095, ports 9620-9629, lab /home/user/movepass3-lab), in priority order:
+    - 2026-12-10: the container restarted mid-run. movepass3 was resumed at 9d63026. Commits so far:
+      - climbing rework (shaft fix candidate)
+      - path-cap wording
+      - go_near travels like go_to
+      - gap jumps onto higher or lower ledges
+      - step down under an overhang
     1. Re-baseline the real-move benchmark.
     2. Make Ada's house pit cases succeed reliably (find why they vary between runs).
     3. Planner/executor disagreements ("a way exists", 26 cases).

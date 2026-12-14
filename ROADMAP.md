@@ -538,16 +538,22 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🔨 v4.20.1 CONTROLS (2026-12-14, building; lane `fix421`, brief `scratchpad/lanes/CTRL21.md`).** The President's report after v4.20, plus a note: the weekly usage ran out in 4 days, so work runs lean.
-- **Bugs:**
-  - **WASD:** WASD stopped panning. This is a v4.19 HK regression: my full-keyboard layout gave W to Category 2 and A/S/D to Slots 1–3, and v4.18 had panned with WASD as well as the arrows.
-  - **Fear chip:** the chip says "Click to open the Alarm Panel", but the click does nothing.
-  - **Options toggles:** several knobs draw outside their track.
-- **Ask:** "an option to control things". Read as a control-scheme option, plus mouse-drag scrolling, which never existed with a mouse (touch and the minimap only).
-- **My calls:**
-  - A "WASD camera" toggle, default ON. With it on, the build grid moves to categories Q E R T Y U (+I) and slots Z X C V B, then Shift+Z to Shift+B.
-  - OFF keeps the v4.19 grid.
-  - Left/middle/right drag pans past a 6 px threshold, with left excluded while placing or aiming.
+**✅ SHIPPED v4.20.1 CONTROLS (2026-12-14; `fix421` `50dd58fb`).** The President's report after v4.20, plus a note: the weekly usage ran out in 4 days, so work runs lean.
+- **What shipped:**
+  - A "WASD camera" option, default ON. With it on, W A S D pan; categories sit on Q E R T Y U I; slots on Z X C V B, with Shift for slots 6–10; Turn mode on G. Claude moved Turn off K at review, where it collided with the boss camera jump.
+  - With the option OFF, the v4.19 grid stays exactly as it was.
+  - Mouse-drag scrolling with the left, middle or right button past 6 px. A left drag doesn't scroll while placing or aiming.
+  - The Fear chip and N open the Alarm Panel in prep as well as the invasion.
+  - The Options toggles no longer get squeezed by long labels.
+- **Causes:**
+  - The v4.19 HK layout took W, A, S and D.
+  - The Alarm Panel showed only during the invasion.
+  - The toggles' CSS let flex shrink them.
+- **Checks:**
+  - builder: syntax, 0 pageerrors (120 s default, 60 s WASD off), the input script in both modes, persistence, drag/click/cancel, chip and N;
+  - Claude: duplicate-key check in both presets is clean, user overrides survive, boot PASS (307 enemies, 0 errors), photo warning ✓.
+- **Untested:** slots 6–10 keys.
+
 - **Lean mode (standing until the President says otherwise):**
   - one small lane per batch, with only the checks the change needs;
   - no Parliaments, Congresses or multi-lane builds unless asked;

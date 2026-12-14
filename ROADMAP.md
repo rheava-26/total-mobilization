@@ -538,6 +538,23 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**🔨 v4.20.1 CONTROLS (2026-12-14, building; lane `fix421`, brief `scratchpad/lanes/CTRL21.md`).** The President's report after v4.20, plus a note: the weekly usage ran out in 4 days, so work runs lean.
+- **Bugs:**
+  - **WASD:** WASD stopped panning. This is a v4.19 HK regression: my full-keyboard layout gave W to Category 2 and A/S/D to Slots 1–3, and v4.18 had panned with WASD as well as the arrows.
+  - **Fear chip:** the chip says "Click to open the Alarm Panel", but the click does nothing.
+  - **Options toggles:** several knobs draw outside their track.
+- **Ask:** "an option to control things". Read as a control-scheme option, plus mouse-drag scrolling, which never existed with a mouse (touch and the minimap only).
+- **My calls:**
+  - A "WASD camera" toggle, default ON. With it on, the build grid moves to categories Q E R T Y U (+I) and slots Z X C V B, then Shift+Z to Shift+B.
+  - OFF keeps the v4.19 grid.
+  - Left/middle/right drag pans past a 6 px threshold, with left excluded while placing or aiming.
+- **Lean mode (standing until the President says otherwise):**
+  - one small lane per batch, with only the checks the change needs;
+  - no Parliaments, Congresses or multi-lane builds unless asked;
+  - short replies;
+  - Claude commits the builder's uncommitted work after review, so builders no longer attempt commits.
+- **Pending from 2026-12-10:** a cross-project working-style guide. Claude's Total Mobilization input was given in chat, and the President made it a shared skill.
+
 **✅ SHIPPED v4.20.0 PROJECTS II (2026-12-01, main `e91ef9b0`; `v420int` `ae176f05` + `v420perf` `c018c8d9`).** The Decoy Nation, the Deep Shelter Network, the Tempest Spires and the Hoover Spillway, plus society tags on the HUD, on v4.19. Lane briefs: `scratchpad/lanes/PROJ2.md`, `PRE20.md`, `PERF20.md`.
 - **The integrator's merge:**
   - a destroyed Phantom District costs no Dread;

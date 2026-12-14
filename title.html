@@ -51,9 +51,9 @@
   .tut-mode-card .tmc-desc { font-size: 10.5px; line-height: 1.4; color: #a9bdd6; }
   @media (max-width: 560px) { #tutModeGrid { grid-template-columns: 1fr !important; } }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px dashed rgba(150,190,240,.16); }
-  .row label { font-size: 13px; letter-spacing: 1px; color: #c4d4e8; } .row .v { color: var(--ic); font-size: 13px; min-width: 46px; text-align: right; }
+  .row label { flex: 1 1 auto; min-width: 0; font-size: 13px; letter-spacing: 1px; color: #c4d4e8; } .row .v { color: var(--ic); font-size: 13px; min-width: 46px; text-align: right; }
   input[type=range] { width: 220px; accent-color: var(--ic); }
-  .toggle { width: 46px; height: 22px; border-radius: 12px; background: #243044; border: 1px solid var(--line); position: relative; cursor: pointer; }
+  .toggle { flex: none; width: 46px; height: 22px; border-radius: 12px; background: #243044; border: 1px solid var(--line); position: relative; cursor: pointer; }
   .toggle .knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #6b7e98; transition: .15s; }
   .toggle.on { background: rgba(78,168,255,.3); } .toggle.on .knob { left: 26px; background: var(--ic); }
   .modal .actions { margin-top: 18px; display: flex; gap: 10px; justify-content: flex-end; }
@@ -497,7 +497,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.0 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.1 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="extinctConfirm"><div class="modal" style="max-width:470px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">&#9760; EXTINCTION</h2>
@@ -529,6 +529,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.20.1 — CONTROLS</b><br><b>WASD camera.</b> W A S D pan the camera, and W and S scroll the tall sky. Categories move to Q E R T Y U I, slots to Z X C V B, slots 6 to 10 to Shift with the same keys, and turn mode to G. Turn the option off in Options to put W A S D back on the build lists.<br><b>Drag to scroll.</b> Drag the map with the left, middle or right button to pan in both directions. A left drag does not scroll while you place a building or aim a strike.<br><b>Alarm Panel.</b> The Fear chip opens the Alarm Panel in prep and in the invasion.<br><b>Options.</b> Every toggle keeps its knob inside its track.</p>
     <p><b>v4.20.0 — PROJECTS II</b><br><b>The Decoy Nation.</b> Phantom Districts cost 140 IC and have 900 HP. Each is a lit, hollow city that shows the fleet a radar, air and strike signature over 400 px, and the fleet drops on it as if it were a capital. A destroyed Phantom District refunds 40% of its IC and costs no stability and no Dread. The Assessor is a survey frigate in the stratosphere. Every Phantom District inside its 900 px ring loses its signature, and everything in the ring is a priority target for 90 seconds. Killing it restores the bluff.<br><b>The Deep Shelter Network.</b> Shelter Rings are buried, cost 220 IC and 40 MP, and take 1 IC per second from income. Place them under a city or within 300 px of a Rail Hub. While the sirens sound, a city with a ring beneath it takes half damage to its districts and shows Sheltered. The Deep Hunter tunnels to a ring and detonates in it. The ring is lost and the people are safe.<br><b>The Tempest Spires.</b> Two spires within 900 px form a storm cell between them, covering the troposphere and stratosphere. Each cell strikes enemy air and re-entering craft three times a second for 40 damage, and each strike chains to up to 3 more enemies within 150 px. Lightning ignores personal shields, and at most 24 hits land per frame. Re-entering craft descend 25% slower inside a cell. Your own aircraft fly 15% slower. The Cloudburner descends to the low stratosphere and boils one cell off for 30 seconds.<br><b>The Hoover Spillway.</b> Dam Sections cost 520 IC, have 1,400 HP and add 6 IC per second each, 60 for ten. Each section after the first must stand within 75 px of the chain. From two sections a reservoir fills behind it. When two adjacent sections fall, a flood wave rolls 1,200 px downhill over 6 seconds. It deals 400 damage to every ground unit and building in its path, yours and the enemy's, and sweeps away light ground units. The Dam Buster drops onto the weakest section with a 2,500 damage charge.<br><b>Society tags.</b> The tags you have earned show in a line under the top bar.<br><b>Every finished project raises the stability cap by 3.</b></p>
     <p><b>v4.19.0 — COMMAND</b><br><b>The Orbital Gun is a monument.</b> It costs 30,000 IC: 3,000 down, and the rest is drawn from your stockpile at 100, 250 or 500 IC per second while it builds. It never finishes in under 180 seconds and has 40,000 HP. A shield add-on costs 12,000 IC and is funded the same way. Each shot costs 600 IC, and the gun holds fire until you can pay. A shot that kills its target carries on into the next hull in line.<br><b>Auto Manpower.</b> On the Produce panel, set a number and pick up to three ground units. It keeps manpower below that number by building the mix in turn, using your normal factories and paying normal costs. It stops the moment manpower is under the number.<br><b>The whole keyboard.</b> One key per build slot and per category, keys for the camera, the alerts, the capital, the thickest push and the biggest boss, four camera bookmarks, and keys for speed, pause and the windows. Arrow keys pan the camera. Shift with Q, W or E presses the selected building's actions, including Overload and Scorch. Key 5 opens and closes Measures. Esc backs out one level at a time. Options has a Controls screen to rebind every key, and each card shows its key letter.</p>
     <p><b>v4.18.0 — DESPERATION</b><br><b>Dread.</b> The people's fear, 0 to 100. It rises as the fleet destroys your buildings, units and cities and as it lands in new places, and fades while nothing is lost. Your own weapons never raise it. Higher Dread opens higher tiers of measures.<br><b>Measures.</b> When stability falls below 55% of the cap and the fleet is not being beaten, the Measures button appears in the top bar, or press 5. It opens a side panel you can drag. The panel never pauses or blocks the game. Each measure lists its effect on the enemy, on your nation, where it applies and what it costs. Enacting takes two clicks.<br><b>Total War.</b> Below 30% stability, production builds up to 60% faster, units need 70% less manpower, influence income rises up to 2.5 times and influence can pay up to 40% of a unit's IC price. Units cost up to 10 times more IC. At zero stability 1% of the army deserts every 22 seconds. Stability can no longer end the match. <b>Stability Armour</b> shields stability from losses while it is high. <b>Strikes cost no stability,</b> and neither do your own nuclear strikes.<br><b>Building orders.</b> Overload destroys a Power Plant after 44 seconds and leaves a 67 second firestorm, with a 267 second fallout zone if you hold Uranium Enrichment. Scorch burns a 600 pixel strip around an Extractor or Factory for 67 seconds and destroys the building. Enemy ground units there move 40% slower, harvesters produce 50% and your buildings there earn 50% IC.<br><b>The measures.</b> Universal Conscription doubles the manpower cap and costs IC income. The Deadman Charge detonates a city when the enemy captures it. The Smog Veil lasts 400 seconds: enemy adaptation stops, the landing forecast blurs and enemy aim worsens, at a cost of 20% IC income and 10 stability cap. The Compliance Field holds Dread at 0 and slows fire rate. The Drowning raises the sea over 267 seconds and floods low ground; it spends 6 warheads. Grey Goo spreads from a canister until a nuclear detonation halts an edge.<br><b>Verdicts.</b> The end screen names what the war made of you, and the report lists every measure enacted, what you became and what you lost.</p>
@@ -767,6 +768,7 @@
   <div style="font-size:10px;color:#7c90ac;margin-top:8px;line-height:1.5">Settings are saved on this device. UI SCALE also enlarges all HUD text. On touch devices, edge scroll is off by default — drag to scroll, pinch to zoom.</div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>CONTROLS</b></div>
   <div class="row"><label>Keyboard <span style="opacity:.55;font-size:10px">— every key can be rebound. A key already in use swaps with the other action</span></label><button class="pill" id="btnControls" onclick="hkOpenControls()">&#9000; REBIND KEYS</button></div>
+  <div class="row"><label>WASD Camera <span style="opacity:.55;font-size:10px">— W A S D pan the camera. Categories move to Q E R T Y U I and slots to Z X C V B. Off puts W A S D back on the build lists</span></label><div class="toggle on" id="tWasd"><div class="knob"></div></div></div>
   <div style="margin:10px 0 2px;color:var(--term);letter-spacing:2px;font-size:11px"><b>TUTORIAL &amp; GUIDANCE</b></div>
   <div class="row"><label>Guidance Mode <span style="opacity:.55;font-size:10px">— how much hand-holding, help panels &amp; tips you get, in ANY match</span></label><button class="pill" onclick="closeModal('optsModal');openTutPrompt()">🎓 CHOOSE MODE</button></div>
   <div class="row"><label>★ Readiness Panel <span style="opacity:.55;font-size:10px">— enemy scale, gaps &amp; a checklist during PREP</span></label><div class="toggle" id="tTutReady"><div class="knob"></div></div></div>
@@ -930,7 +932,7 @@
     <div class="srbar" id="srBar" data-tip="Special Resources — extracted from deposits. Owning one permanently cheapens/unlocks related units."><span class="none">no special resources</span></div>
     <div class="soc" id="socWrap"><span id="socLine"></span></div>
   </div>
-  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with the arrow keys or the screen edges; pan the TALL sky with ↑/↓ or Shift+wheel; ZOOM with the mouse wheel, the +/− buttons or the = and - keys. Pick a building with its letter key. F1 lists every key.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
+  <div class="buildbar" id="buildbar"><div class="bbhdr"><span>⚙ BUILD</span><span class="bbtools" id="bbtools" title="Show/hide DIG & TERRAIN tools">🛠 TOOLS</span><span class="bbmin" id="bbmin" onclick="toggleBuildBar()" title="Minimize / expand the build bar">▾</span></div><div class="ghint" id="ghint">PREP PHASE — build Power/Housing, then Factories/Airbases/Shipyards. Scroll with W A S D, the arrow keys, the screen edges or by dragging the map; pan the TALL sky with W/S, ↑/↓ or Shift+wheel; ZOOM with the mouse wheel, the +/− buttons or the = and - keys. Pick a building with its letter key. F1 lists every key.</div><div class="bbtabs" id="bbtabs"></div><div class="bbgrid" id="bbgrid"></div></div>
   <div id="zoomctl"><button onclick="zoomBtn(1.25)" title="Zoom in">+</button><button onclick="zoomBtn(0.8)" title="Zoom out">−</button><button onclick="zoomReset()" title="Reset zoom" style="font-size:9px">⌂</button></div>
   <!-- DRAWER — every "open when you want it" control lives here now, behind ONE right-edge tab. -->
   <div id="fxChip" class="has-tip" data-tip="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." title="Effects quality. Scales down when frames run long and back up when they recover. Pin it in Options." style="display:none;position:fixed;right:8px;bottom:6px;z-index:40;font:10px/1 monospace;letter-spacing:1px;color:#9fb6d4;background:rgba(8,14,26,.6);border:1px solid var(--line);border-radius:4px;padding:3px 6px;opacity:.8;cursor:help"></div>
@@ -8798,11 +8800,11 @@ function alarmNode() {
 }
 function alarmToggle(v) { _apOpen = v == null ? !_apOpen : v; try { localStorage.setItem('tm_alarmPanel', _apOpen ? 'open' : 'hidden'); } catch (er) {} fearHud(true); }
 function fearHud(force) {
-  if (!G || !G.fear) return; const f = G.fear;
+  if (!G) return; const f = G.fear || (G.fear = fearNew());
   if (_apOpen == null) { _apOpen = true; try { if (localStorage.getItem('tm_alarmPanel') === 'hidden') _apOpen = false; } catch (er) {} }
   const col = FEAR_COL[Math.min(4, Math.floor(f.F + .0001))];
   const chip = document.getElementById('fearChip'); if (chip) { const hf = document.getElementById('hFear'); setText(hf, f.F.toFixed(1)); setText(document.getElementById('fearR'), f.band ? 'BAND ' + f.band : 'CALM'); hf.style.color = col; if (!chip._c) { chip._c = 1; chip.addEventListener('click', () => alarmToggle()); chip.style.cursor = 'pointer'; } }
-  const show = G.phase === 'invasion' && _apOpen && mode === 'game';
+  const show = (G.phase === 'invasion' || G.phase === 'prep') && _apOpen && mode === 'game';
   if (!show) { if (_apEl) _apEl.classList.remove('show'); return; }
   const el = alarmNode(); if (!el.classList.contains('show')) { el.classList.add('show'); _lhcDirty = true; }
   const sig = Math.round((G._buriedShare || 0) * 100) + '|' + curtainWalls().length + '|' + sbSeabedCount() + '|' + Math.round(f.F * 20) + '|' + f.inv.length + '|' + Math.round(f.gross) + '|' + Math.round(f.army / 50) + '|' + f.strikes + '|' + (f.tP || 0).toFixed(2) + '|' + f.owed.length + '|' + fearLive('flakpod') + fearLive('cataphract') + fearLive('ifrigate') + f.siege + '|' + (f.auraT > G.time ? 1 : 0) + '|' + Math.floor(Math.max(0, FEAR.GAP - (G.time - f.lastGrant)) / 5);
@@ -15132,7 +15134,25 @@ document.getElementById('pdetail').addEventListener('click', e => {
   const m = e.target.closest('[data-more]'); if (m) { const pd = document.getElementById('pdetail'); pd._dsExpanded = !pd._dsExpanded; renderProdDetail(); return; }
   const b = e.target.closest('[data-build]'); if (b) { if (b.classList.contains('cant')) { produceGlobal(b.dataset.build); return; } produceGlobalN(b.dataset.build, G.prodQty || 1); }
 });
-cv.addEventListener('mousedown', e => gameTap(e.clientX, e.clientY, e.button));
+const MD = { on: false, btn: 0, x0: 0, y0: 0, sx: 0, sy: 0, drag: false, defer: false };
+cv.addEventListener('mousedown', e => {
+  if (mode !== 'game' || !G) return;
+  const inMM = !HK.miniOff && e.clientX >= MM.x && e.clientX <= MM.x + MM.w && e.clientY >= MM.y && e.clientY <= MM.y + MM.h, busy = G.place || G.targeting || G.terrainMode || G.strikeMode;
+  if (e.button === 1) e.preventDefault();
+  if (e.button === 0 && (inMM || busy)) { gameTap(e.clientX, e.clientY, 0); return; }
+  MD.on = true; MD.btn = e.button; MD.x0 = MD.sx = e.clientX; MD.y0 = MD.sy = e.clientY; MD.drag = false;
+});
+addEventListener('mousemove', e => {
+  if (!MD.on || !G || mode !== 'game') return;
+  if (!MD.drag && Math.hypot(e.clientX - MD.x0, e.clientY - MD.y0) > 6) MD.drag = true;
+  if (MD.drag) { const z = cam.z || 1; cam.x = clampCam(cam.x - (e.clientX - MD.sx) / z); cam.y = clampCamY(cam.y - (e.clientY - MD.sy) / z); cam.manualT = 3.5; MD.sx = e.clientX; MD.sy = e.clientY; }
+});
+addEventListener('mouseup', e => {
+  if (!MD.on) return; MD.on = false; if (e.button !== MD.btn) return;
+  if (MD.drag) { MD.drag = false; return; }
+  if (!G || mode !== 'game') return;
+  gameTap(e.clientX, e.clientY, MD.btn); if (MD.btn === 2) gameCancel();
+});
 addEventListener('mousemove', e => { if (mmDrag && G) cam.x = clampCam((e.clientX - MM.x) / MM.w * WORLD_W - W / 2); });
 addEventListener('mouseup', () => mmDrag = false);
 cv.addEventListener('wheel', e => { if (mode !== 'game' || !G) return; e.preventDefault(); if (e.shiftKey) { cam.y = clampCamY(cam.y + Math.sign(e.deltaY) * 90 / (cam.z || 1)); cam.manualT = 3.5; } else { zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.14 : 1 / 1.14); } }, { passive: false });   // wheel = ZOOM toward the cursor; Shift+wheel = pan the tall skybox vertically (screen-space step at any zoom)
@@ -15146,7 +15166,7 @@ function zoomAt(px, py, factor) {
 function zoomBtn(f) { if (G) zoomAt(W / 2, H / 2, f); }
 function zoomReset() { if (!G) return; cam.z = 1; cam.x = clampCam(cam.x); cam.y = clampCamY(cam.y); }
 function toggleBuildBar() { const bb = document.getElementById('buildbar'); if (!bb) return; const m = bb.classList.toggle('min'); const a = document.getElementById('bbmin'); if (a) a.textContent = m ? '▸' : '▾'; }
-cv.addEventListener('contextmenu', e => { e.preventDefault(); gameCancel(); });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); });
 
 /* ===== TOUCH CONTROLS — tap = select/act · one-finger drag = pan · pinch = zoom · long-press = cancel (right-click) ===== */
 const TCH = { id: null, x0: 0, y0: 0, sx: 0, sy: 0, drag: false, mm: false, lp: null, pinch: null };
@@ -15300,6 +15320,7 @@ function cycleCine() { cineMode = cineMode === 'full' ? 'short' : cineMode === '
 (function () { const sv = document.getElementById('sfxVol'), mv = document.getElementById('musVol'); if (sv) sv.addEventListener('input', () => { sfxVol = +sv.value; document.getElementById('sfxVolV').textContent = sfxVol + '%'; sfxMaster(); saveOpts(); }); if (mv) mv.addEventListener('input', () => { MUS.vol = +mv.value; document.getElementById('musVolV').textContent = MUS.vol + '%'; if (MUS.started && !MUS.duckRestore) MUS.fade = { to: MUS.vol, dur: .25 }; if (typeof menuThemeAudio !== 'undefined' && menuThemeAudio && mode === 'title') try { menuThemeAudio.volume = MUS.vol / 100 * .85; } catch (e) {} saveOpts(); }); })();
 const bindToggle = (id, set) => { const el = document.getElementById(id); if (el) el.addEventListener('click', function () { if (photoMode && PHOTO_LOCKED.has(id)) { toast('Photosensitivity Mode keeps this setting fixed'); return; } this.classList.toggle('on'); set(this.classList.contains('on')); saveOpts(); }); };
 bindToggle('tEdge', v => edgeScroll = v);
+(function () { const tw = document.getElementById('tWasd'); if (tw) tw.addEventListener('click', function () { this.classList.toggle('on'); try { localStorage.setItem('tm_wasd', this.classList.contains('on') ? '1' : '0'); } catch (e) {} HK.down.clear(); hkLoad(); hkRefreshAll(); hkNote('WASD camera is ' + (HK.wasd ? 'on.' : 'off.')); }); })();
 // TUTORIAL/GUIDANCE match-option toggles — separate from the above (they persist to tm_tut, not tm_opts)
 // so a normal match can turn any of readyPanels/diagnosis/hideUnimportant/tips on or off independent of
 // the 6-mode picker. Applies live if a match is already running.
@@ -15474,21 +15495,21 @@ function kbEat(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediateProp
    ============================================================================ */
 const HK_BCATS = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'];
 const KEYMAP = (() => {
-  const L = [], add = (g, rows) => rows.forEach(r => L.push({ id: r[0], label: r[1], def: r[2], grp: g }));
+  const L = [], add = (g, rows) => rows.forEach(r => L.push({ id: r[0], label: r[1], def: r[2], defW: r[3], grp: g }));
   add('Panels', [['prod', 'Produce', 'Digit1'], ['res', 'Research', 'Digit2'], ['strike', 'Strike', 'Digit3'], ['proj', 'Projects', 'Digit4'], ['meas', 'Measures', 'Digit5'], ['allies', 'Allies', 'Shift+KeyA']]);
-  add('Categories (build bar, Produce tabs, Research branches)', [['bc1', 'Category 1 — ECON', 'KeyQ'], ['bc2', 'Category 2 — PROD', 'KeyW'], ['bc3', 'Category 3 — DEF', 'KeyE'], ['bc4', 'Category 4 — TECH', 'KeyR'], ['bc5', 'Category 5 — INFRA', 'KeyT'], ['bc6', 'Category 6 — SPEC', 'KeyY'], ['bc7', 'Category 7 (Research only)', 'KeyU']]);
-  add('Slots (1st to 10th item of the open list)', [['s1', 'Slot 1', 'KeyA'], ['s2', 'Slot 2', 'KeyS'], ['s3', 'Slot 3', 'KeyD'], ['s4', 'Slot 4', 'KeyF'], ['s5', 'Slot 5', 'KeyG'], ['s6', 'Slot 6', 'KeyZ'], ['s7', 'Slot 7', 'KeyX'], ['s8', 'Slot 8', 'KeyC'], ['s9', 'Slot 9', 'KeyV'], ['s10', 'Slot 10', 'KeyB']]);
+  add('Categories (build bar, Produce tabs, Research branches)', [['bc1', 'Category 1 — ECON', 'KeyQ', 'KeyQ'], ['bc2', 'Category 2 — PROD', 'KeyW', 'KeyE'], ['bc3', 'Category 3 — DEF', 'KeyE', 'KeyR'], ['bc4', 'Category 4 — TECH', 'KeyR', 'KeyT'], ['bc5', 'Category 5 — INFRA', 'KeyT', 'KeyY'], ['bc6', 'Category 6 — SPEC', 'KeyY', 'KeyU'], ['bc7', 'Category 7 (Research only)', 'KeyU', 'KeyI']]);
+  add('Slots (1st to 10th item of the open list)', [['s1', 'Slot 1', 'KeyA', 'KeyZ'], ['s2', 'Slot 2', 'KeyS', 'KeyX'], ['s3', 'Slot 3', 'KeyD', 'KeyC'], ['s4', 'Slot 4', 'KeyF', 'KeyV'], ['s5', 'Slot 5', 'KeyG', 'KeyB'], ['s6', 'Slot 6', 'KeyZ', 'Shift+KeyZ'], ['s7', 'Slot 7', 'KeyX', 'Shift+KeyX'], ['s8', 'Slot 8', 'KeyC', 'Shift+KeyC'], ['s9', 'Slot 9', 'KeyV', 'Shift+KeyV'], ['s10', 'Slot 10', 'KeyB', 'Shift+KeyB']]);
   add('Orders', [['confirm', 'Produce, place or fire the highlighted item', 'Enter'], ['pageP', 'Previous page of items', 'Comma'], ['pageN', 'Next page of items', 'Period'], ['sel1', 'Selected building: action 1', 'Shift+KeyQ'], ['sel2', 'Selected building: action 2', 'Shift+KeyW'], ['sel3', 'Selected building: action 3', 'Shift+KeyE'], ['demolish', 'Demolish selected building (press twice)', 'Delete']]);
-  add('Time', [['pause', 'Pause', 'Space'], ['spdDn', 'Game speed down', 'BracketLeft'], ['spdUp', 'Game speed up', 'BracketRight'], ['spdCyc', 'Cycle game speed', 'Backquote'], ['turn', 'Turn mode', 'KeyI']]);
-  add('Camera', [['panL', 'Pan left', 'ArrowLeft'], ['panR', 'Pan right', 'ArrowRight'], ['panU', 'Pan up', 'ArrowUp'], ['panD', 'Pan down', 'ArrowDown'], ['zoomIn', 'Zoom in', 'Equal'], ['zoomOut', 'Zoom out', 'Minus'], ['zoomRst', 'Reset zoom', 'Digit0'], ['alertNext', 'Latest alert, then older (in Research: switch tab)', 'Tab'], ['alertPrev', 'Newer alert', 'Shift+Tab'], ['capital', 'Camera to the capital', 'KeyH'], ['push', 'Camera to the thickest enemy push', 'KeyJ'], ['boss', 'Camera to the biggest boss', 'KeyK'], ['bm1', 'Go to bookmark 1', 'F5'], ['bm2', 'Go to bookmark 2', 'F6'], ['bm3', 'Go to bookmark 3', 'F7'], ['bm4', 'Go to bookmark 4', 'F8'], ['bs1', 'Save bookmark 1', 'Shift+F5'], ['bs2', 'Save bookmark 2', 'Shift+F6'], ['bs3', 'Save bookmark 3', 'Shift+F7'], ['bs4', 'Save bookmark 4', 'Shift+F8']]);
+  add('Time', [['pause', 'Pause', 'Space'], ['spdDn', 'Game speed down', 'BracketLeft'], ['spdUp', 'Game speed up', 'BracketRight'], ['spdCyc', 'Cycle game speed', 'Backquote'], ['turn', 'Turn mode', 'KeyI', 'KeyG']]);
+  add('Camera', [['panL', 'Pan left', 'ArrowLeft'], ['panR', 'Pan right', 'ArrowRight'], ['panU', 'Pan up', 'ArrowUp'], ['panD', 'Pan down', 'ArrowDown'], ['panL2', 'Pan left (second key)', '', 'KeyA'], ['panR2', 'Pan right (second key)', '', 'KeyD'], ['panU2', 'Pan up (second key)', '', 'KeyW'], ['panD2', 'Pan down (second key)', '', 'KeyS'], ['zoomIn', 'Zoom in', 'Equal'], ['zoomOut', 'Zoom out', 'Minus'], ['zoomRst', 'Reset zoom', 'Digit0'], ['alertNext', 'Latest alert, then older (in Research: switch tab)', 'Tab'], ['alertPrev', 'Newer alert', 'Shift+Tab'], ['capital', 'Camera to the capital', 'KeyH'], ['push', 'Camera to the thickest enemy push', 'KeyJ'], ['boss', 'Camera to the biggest boss', 'KeyK'], ['bm1', 'Go to bookmark 1', 'F5'], ['bm2', 'Go to bookmark 2', 'F6'], ['bm3', 'Go to bookmark 3', 'F7'], ['bm4', 'Go to bookmark 4', 'F8'], ['bs1', 'Save bookmark 1', 'Shift+F5'], ['bs2', 'Save bookmark 2', 'Shift+F6'], ['bs3', 'Save bookmark 3', 'Shift+F7'], ['bs4', 'Save bookmark 4', 'Shift+F8']]);
   add('Windows and HUD', [['manual', 'Field manual', 'F1'], ['options', 'Options', 'F2'], ['report', 'Status report', 'F3'], ['minimap', 'Show or hide the minimap', 'KeyM'], ['alarm', 'Show or hide the Alarm Panel', 'KeyN'], ['hudHide', 'Hide the HUD', 'Shift+KeyH'], ['zones', 'Coverage zones', 'KeyL'], ['music', 'Music on or off', 'KeyP'], ['record', 'Record a clip', 'KeyO']]);
   return L;
 })();
 const HK_RESERVED = { 'Escape': 'Esc is always the close and cancel key', 'F4': 'F4 is kept free for the photosensitivity toggle', 'F9': 'F9 flips cached unit art', 'Ctrl+Shift+Backquote': 'that opens the dev console', 'Shift+Alt+KeyD': 'that opens the debug console' };
 const HK_PROT = { photoWarn: 1, extinctConfirm: 1, eventModal: 1, tutDiagModal: 1 };   /* Esc and every hotkey leave these alone — they need an answer */
-const HK = { cur: {}, map: {}, down: new Set(), owner: null, rebind: null, note: '', alerts: [], aIdx: 0, aAt: 0, g: null, miniOff: false, panCode: {}, bm: [null, null, null, null] };
+const HK = { wasd: true, cur: {}, map: {}, down: new Set(), owner: null, rebind: null, note: '', alerts: [], aIdx: 0, aAt: 0, g: null, miniOff: false, panCode: {}, panCode2: {}, bm: [null, null, null, null] };
 window.HK = HK; window.KEYMAP = KEYMAP;
-const hkDef = () => { const o = {}; KEYMAP.forEach(k => { o[k.id] = k.def; }); return o; };
+const hkDef = () => { const o = {}; KEYMAP.forEach(k => { o[k.id] = (HK.wasd && k.defW !== undefined) ? k.defW : k.def; }); return o; };
 const hkRow = id => KEYMAP.find(k => k.id === id);
 function hkPretty(combo) {
   if (!combo) return '—';
@@ -15498,14 +15519,16 @@ function hkPretty(combo) {
 HK.lab = id => hkPretty(HK.cur[id]);
 function hkRebuild() {
   HK.map = {}; for (const k of KEYMAP) { const c = HK.cur[k.id]; if (c) HK.map[c] = k.id; }
-  ['L', 'R', 'U', 'D'].forEach(d => { const c = HK.cur['pan' + d] || ''; HK.panCode[d] = c.split('+').pop(); });
+  ['L', 'R', 'U', 'D'].forEach(d => { const c = HK.cur['pan' + d] || '', c2 = HK.cur['pan' + d + '2'] || ''; HK.panCode[d] = c.split('+').pop(); HK.panCode2[d] = c2.split('+').pop(); });
 }
-HK.pan = d => !!HK.panCode[d] && HK.down.has(HK.panCode[d]);
+HK.modHeld = () => ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'].some(c => HK.down.has(c));
+HK.pan = d => (!!HK.panCode[d] && HK.down.has(HK.panCode[d])) || (!!HK.panCode2[d] && HK.down.has(HK.panCode2[d]) && !HK.modHeld());
 function hkLoad() {
+  try { HK.wasd = localStorage.getItem('tm_wasd') !== '0'; } catch (e) {} { const tw = document.getElementById('tWasd'); if (tw) tw.classList.toggle('on', HK.wasd); }
   HK.cur = hkDef(); let o = null; try { o = JSON.parse(localStorage.getItem('tm_keys') || 'null'); } catch (e) {}
   if (o && typeof o === 'object') {
     const t = Object.assign({}, HK.cur); for (const id in o) if (t[id] !== undefined && typeof o[id] === 'string' && o[id] && !HK_RESERVED[o[id]]) t[id] = o[id];
-    const seen = {}; let ok = true; for (const id in t) { if (seen[t[id]]) ok = false; seen[t[id]] = 1; } if (ok) HK.cur = t;
+    const seen = {}; let ok = true; for (const id in t) { if (!t[id]) continue; if (seen[t[id]]) ok = false; seen[t[id]] = 1; } if (ok) HK.cur = t;
   }
   hkRebuild();
 }

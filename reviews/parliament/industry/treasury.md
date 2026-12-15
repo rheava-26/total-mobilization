@@ -59,18 +59,5 @@ Yes. Their manpower hit 900 and sat there, so the new meter would have shown "ov
 
 **3. Teaching it to a stranger without a popup.** The first playtester's report complained about popups that pause and about every currency appearing at once. So the meters stay hidden until overflow first occurs, then appear once, one currency at a time (this meets the `staircase` seat). No pause, no modal. Each meter has a one-line tooltip in the house style: "Manpower above the cap becomes Drill. Every 300 Drill adds 4% ground damage and hit points."
 
-## Code map (all verified in `title.html`)
-| Job | Hook |
-|---|---|
-| Manpower cap | `mpCap` L1277; clamps L9193, L9355 |
-| Army cap and weight test | `armyCap` L5166; `queueUnit` L5985 |
-| Governor | `mgLoad`/`mgTick`/`mgRender` around L13620–13660 |
-| Influence income, momentum | L9220, L9225–9228 |
-| Influence cap and ally sink | `INF_CAP` L10200; `hireAllies` L10360 |
-| Project payment | L4886; `commitProject` L4899 |
-| IC upkeep and floor | L9106, L9177–9193 |
-| Influence-pays-IC precedent | L5992–5995 |
-| Modifier plumbing | `bmod` L5130 |
-
 ## Hot take
 The best way to make surplus feel good is to catch it right where it would have vanished, and to never touch the hoard. If the first playtester's wasted manpower and banked influence had each turned into visible power, they would have asked "what else can I pour into this?" within a minute, and that is the question that sends a stranger to the build bar. The vent was the right instinct, and the Overflow Law is the same instinct applied to every currency.

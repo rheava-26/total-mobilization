@@ -538,6 +538,28 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**🏛 OVERNIGHT 2026-12-15: the Industrialization Parliament plus v4.20.5 PLAYTEST FIXES.** The weekly usage reset, so lean mode is lifted for tonight by the President's word.
+- **Evidence:** the first playtester's coach wrote a report (uploaded PDF).
+  - **Top issue named:** "the economy outruns spending". Claude reads it as conversion never being taught.
+  - **Bugs:** loss text contradicts itself; Esc pauses instead of backing out; the Space Age hint omits the Space Center; toasts linger; disabled buttons give no reason; stale tips repeat; advisory popups pause.
+  - **Praise:** the countdown, the research tree, Fear/Dread, the T-20 s check.
+- **Parliament** (`reviews/parliament/industry/`, brief `brief.md`). Seven seats, each a Keeper plus an Adversary, then Clerk checklists, a Speaker top 10, and Claude's deep read. Morning output: a Claude Doc checklist. The seats:
+  1. retooling (the President's idea: cheap civilian buildings retooled with influence, handing off to Power Plants);
+  2. compounding;
+  3. staircase (the President's stages);
+  4. treasury (surplus sinks and the influence vent);
+  5. first-ten;
+  6. deep (aquatic branch and Navy rework);
+  7. orbit-projects (more projects, names in the research tab, orbital combat stations, extended exosphere).
+- **v4.20.5** (`fix425`, brief `scratchpad/lanes/FIX25.md`): the report's bugs, plus project names in the research tab, plus satellites moved to the exosphere. If any player weapon would lose reach against enemy satellites, only player satellites move and the reach table goes to the President.
+- **The President also said:**
+  - late influence is "wonky", hence the vent button;
+  - IC refreshes almost instantly by mid-game;
+  - water today is "better with no risk, but not strong enough alone";
+  - flooding the surface should open currents that carry you anywhere;
+  - a Navy rework;
+  - removing the army cap eventually.
+
 **✅ SHIPPED v4.20.4 REHEARSAL (2026-12-15; `fix424` `a4f317ef`, brief `scratchpad/lanes/RW24.md`).** The rewind passed its gate:
 - the fingerprint matches after restore;
 - rewinding twice works, including from mid-invasion;

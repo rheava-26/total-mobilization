@@ -538,6 +538,33 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**🔨 v4.20.4 REHEARSAL (2026-12-15, building; `fix424`, brief `scratchpad/lanes/RW24.md`).**
+- **Corrections from the President:**
+  - Factories don't pay. IC comes from Power Plants, Extractors, the seabed OTEC Plants and Current Turbines, and Dam Sections. Claude's v4.20.2–3 text was wrong.
+  - Make the words meaner. The President's lines are used verbatim: "The fleet will crush you at this pace…" and "You have no anti-missile interceptors. You are going to get destroyed by the bombardment waves."
+- **New:**
+  - At the drop, if far behind: "This is honestly nowhere near enough." with Keep going / Rewind 300 s / Watch, then rewind / Restart.
+  - Prep snapshots every 30 s (11-slot ring) make rewind possible, behind a feasibility gate.
+  - The end screen offers a rewind whenever a snapshot exists.
+- **The President's own prep order,** now the manual's "A strong prep":
+  1. IC (Power Plants).
+  2. Manpower, then ground units from Factories and Barracks.
+  3. Influence on Labs and research, plus Airbases, Factories and Shipyards; keep spending while influence builds.
+  4. Army cap, more buildings and fixed defenses.
+  5. Influence runs out, so print units.
+  6. The game starts.
+
+**💡 BANKED: an AQUATIC research branch (the President, 2026-12-15): "moving your industry underwater".**
+- **My read:** strong. It answers exactly what killed the first playtester (the orbital bombardment) with a fantasy: sink the industry where the shells can't reach.
+- **What it builds on:**
+  - the existing seabed buildings (OTEC Plant, Current Turbine, Hydrophone Array, seabed sites);
+  - the Seabed Hunter;
+  - the Drowning measure, a natural combo;
+  - the Hoover Spillway.
+- **Candidate ladder:** pressure-hull foundries, vent-powered abyssal plants, submarine logistics, and at the top, abyssal arcologies (SCI-FI).
+- **Enemy answers:** depth-charge bombardment, sonar drones, seabed hunters in numbers, and a sea-boiling lance (a Cloudburner analogue).
+- **Status:** design it properly before any code, cheaply (a short design doc, not a full Congress, while usage is tight).
+
 **✅ SHIPPED v4.20.3 PACE (2026-12-15; `fix423` `4059fe05`, brief `scratchpad/lanes/PACE23.md`).** Builder checks passed: chip red at 13/299 and green at 520; each checkpoint toast fires once; chip hidden after re-entry; opening line for matches 0–2; the report row renders. Claude: the chip fits at 390 px with no overflow; boot PASS; photo warning ✓. Note: custom scenarios use the invasion target.
 - **Why:** dad played with an AI chatbot coaching him live, and still never mobilized. The President: make "money fast and early" clear from the start, so the game says "this won't go well at this volume, you really should want more."
 - **What:**

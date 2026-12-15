@@ -538,6 +538,19 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**🧪 FIRST OUTSIDE PLAYTEST (2026-12-15): the President's dad, three matches** (uploads `round1..3-report.html`). All three were on the default GENERAL / Full Invasion, and all three were lost after 34 s, 13 s and 13 s of combat.
+- **The economy never started:** 3 or 4 buildings per match, 5k–11k IC earned, a peak of 21–29 IC/s. He sat at the IC, manpower and influence caps.
+- **The President's reports 11–13 for comparison:** 250–330 buildings, 245k–514k IC, 485–1,917 IC/s, 3–5 min of combat.
+- **What he did instead:** research first every time (Fusion about 1:00; Space 1:47 in match 3). Research reads as self-explanatory; "cover the ground in factories" does not.
+- **What killed him:** the opening bombardment took all 7 cities. Peak hostiles were 7, and he intercepted about 50 shells against the President's 155–260. Measures, Total War and Armour never had time to appear.
+- **His machine:** hardware acceleration was off (SwiftShader), 28–33 fps on an empty map.
+- **Building now: v4.20.2 FIRST CONTACT** (`fix422`, brief `scratchpad/lanes/FC22.md`):
+  - RECRUIT is the default for a new player, and the last difficulty is remembered (`tm_diff`);
+  - two new readiness reasons, thinEconomy and noBombardDefense, each shown once per match as a toast at 50% prep and on the re-entry line;
+  - a defeat with under 60 s of combat reads "OVERRUN";
+  - a one-time title-screen notice when graphics acceleration is off.
+- **Asked the President:** what did dad say while playing?
+
 **✅ SHIPPED v4.20.1 CONTROLS (2026-12-14; `fix421` `50dd58fb`).** The President's report after v4.20, plus a note: the weekly usage ran out in 4 days, so work runs lean.
 - **What shipped:**
   - A "WASD camera" option, default ON. With it on, W A S D pan; categories sit on Q E R T Y U I; slots on Z X C V B, with Shift for slots 6–10; Turn mode on G. Claude moved Turn off K at review, where it collided with the boss camera jump.

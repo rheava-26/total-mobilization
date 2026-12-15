@@ -538,27 +538,39 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🏛 OVERNIGHT 2026-12-15: the Industrialization Parliament plus v4.20.5 PLAYTEST FIXES.** The weekly usage reset, so lean mode is lifted for tonight by the President's word.
-- **Evidence:** the first playtester's coach wrote a report (uploaded PDF).
-  - **Top issue named:** "the economy outruns spending". Claude reads it as conversion never being taught.
-  - **Bugs:** loss text contradicts itself; Esc pauses instead of backing out; the Space Age hint omits the Space Center; toasts linger; disabled buttons give no reason; stale tips repeat; advisory popups pause.
-  - **Praise:** the countdown, the research tree, Fear/Dread, the T-20 s check.
-- **Parliament** (`reviews/parliament/industry/`, brief `brief.md`). Seven seats, each a Keeper plus an Adversary, then Clerk checklists, a Speaker top 10, and Claude's deep read. Morning output: a Claude Doc checklist. The seats:
-  1. retooling (the President's idea: cheap civilian buildings retooled with influence, handing off to Power Plants);
-  2. compounding;
-  3. staircase (the President's stages);
-  4. treasury (surplus sinks and the influence vent);
-  5. first-ten;
-  6. deep (aquatic branch and Navy rework);
-  7. orbit-projects (more projects, names in the research tab, orbital combat stations, extended exosphere).
-- **v4.20.5** (`fix425`, brief `scratchpad/lanes/FIX25.md`): the report's bugs, plus project names in the research tab, plus satellites moved to the exosphere. If any player weapon would lose reach against enemy satellites, only player satellites move and the reach table goes to the President.
-- **The President also said:**
-  - late influence is "wonky", hence the vent button;
-  - IC refreshes almost instantly by mid-game;
-  - water today is "better with no risk, but not strong enough alone";
-  - flooding the surface should open currents that carry you anywhere;
-  - a Navy rework;
-  - removing the army cap eventually.
+**✅ SHIPPED v4.20.5 PLAYTEST FIXES (2026-12-15; `fix425` `0bdee8eb`).**
+- **What shipped:**
+  - one rule for losing (Quick Start, the manual, the advisor);
+  - `unlockWhere()` names the production building ("Orbital units are built at a Space Center, in Produce");
+  - `clearTransients()` runs on returning to the title or starting a new game;
+  - `placeReason()` explains failed placements, and disabled Produce cards toast why (the Lance says to build an Extractor on a Steel node);
+  - tips clear when their condition ends and show at most twice;
+  - lessons and the T-20 s diagnosis pause only in Guided and Heavily Guided;
+  - research nodes that gate a project carry a ◆ tag plus "Unlocks project".
+- **Satellites:** `SPACE_STATION_Y` moved from 0.48 to 0.20, into the exosphere. `satRange()` keeps ground reach unchanged; side effect, about +19% reach into the bands above. Enemy satellites stay in the mesosphere, so no player weapon loses reach.
+- **Notes:**
+  - the Esc report could not be reproduced (Esc already backs out first);
+  - the `lose_stab` achievement is now unreachable (propose "Survive Total War");
+  - boot PASS, photo warning ✓.
+
+**🏛 INDUSTRIALIZATION PARLIAMENT FILED (2026-12-15).** Checklist doc: https://claude.ai/artifact/CXKExgZumJAWrXB326fHCd. Files: `reviews/parliament/industry/` (7 Keepers, 7 Adversaries, `register.md` with 68 lines, `speaker_digest.md`, `letter-to-the-coach.md`).
+- **Diagnosis, agreeing with the President:** the loss was a teaching failure, not an economy flaw. Surplus is the point; the loop is to spend it all.
+  - Six of seven seats say "mute screen / missing verb".
+  - Only the Treasury Keeper read the surplus as a leak, and its Adversary disagreed.
+- **Recommended first build, v4.21 MOBILIZE (awaiting ticks):**
+  - Retool, with Tier I at 0.4 IC/s/district and the first Power Plant unlocking Tier II as the boom;
+  - payback lines and manpower-shortfall lines;
+  - the unspent-IC line ("Spend everything. Money in the bank is an army you didn't build.");
+  - the pace-chip stage label;
+  - plant-equivalents on income research;
+  - a one-click Build a Factory plus a default-on governor;
+  - project names and a Pays line;
+  - single-source loss text plus a lint.
+- **Five disagreements for the President:** Retool size, the Grid, Drill/Decrees, the aquatic branch's breadth, the first-run preset.
+- **Questions:**
+  - Where is the "influence vent" button the President mentioned? Nothing like it was found in the code.
+  - Should enemy satellites move up too?
+- **The President's framing (2026-12-15):** "This is something we need to fix for new players to understand. Not our game is terrible, we need to fix our spending. You're supposed to have a lot of extra money. That's the point."
 
 **✅ SHIPPED v4.20.4 REHEARSAL (2026-12-15; `fix424` `a4f317ef`, brief `scratchpad/lanes/RW24.md`).** The rewind passed its gate:
 - the fingerprint matches after restore;

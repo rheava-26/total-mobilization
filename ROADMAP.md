@@ -544,7 +544,7 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 - **What he did instead:** research first every time (Fusion about 1:00; Space 1:47 in match 3). Research reads as self-explanatory; "cover the ground in factories" does not.
 - **What killed him:** the opening bombardment took all 7 cities. Peak hostiles were 7, and he intercepted about 50 shells against the President's 155–260. Measures, Total War and Armour never had time to appear.
 - **His machine:** hardware acceleration was off (SwiftShader), 28–33 fps on an empty map.
-- **Building now: v4.20.2 FIRST CONTACT** (`fix422`, brief `scratchpad/lanes/FC22.md`):
+- **✅ SHIPPED v4.20.2 FIRST CONTACT** (`fix422` `0dbe9112`, brief `scratchpad/lanes/FC22.md`). Builder checks all passed. At review, Claude removed a link that hid the graphics-acceleration notice from anyone who had ticked "don't show again" on the photosensitivity warning. Boot PASS, photo warning ✓. Not checked: the scenario editor's own difficulty control. Contents:
   - RECRUIT is the default for a new player, and the last difficulty is remembered (`tm_diff`);
   - two new readiness reasons, thinEconomy and noBombardDefense, each shown once per match as a toast at 50% prep and on the re-entry line;
   - a defeat with under 60 s of combat reads "OVERRUN";

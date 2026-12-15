@@ -135,6 +135,11 @@
   .bbtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .bbtab { padding: 3px 9px; border: 1px solid var(--line); border-radius: 4px; font-size: 9px; letter-spacing: 1px; cursor: pointer; color: #9fb6d4; white-space: nowrap; } .bbtab.sel { background: var(--ic); color: #05111f; }
   .bbgrid { display: flex; flex-wrap: wrap; gap: 5px; max-width: 326px; max-height: min(56vh, 420px); overflow-y: auto; }
   .bcard { width: 76px; background: #0e1726; border: 1px solid var(--line); border-radius: 4px; padding: 4px; cursor: pointer; transition: .1s; }
+  .bcard.glow { border-color: #ffd24a; animation: ecoGlow 2.6s ease-in-out infinite; } .bcard.glow.still { animation: none; box-shadow: 0 0 0 2px rgba(255,210,74,.6); }
+  @keyframes ecoGlow { 0%, 100% { box-shadow: 0 0 0 rgba(255,210,74,0); } 50% { box-shadow: 0 0 10px rgba(255,210,74,.7); } }
+  .bcard .eco .pay { color: #7cffb0; } .bcard .eco .short { color: #ffb347; }
+  .cell.ic { position: relative; } .cell.ic.icflash::after, .cell.ic.icflashS::after { content: attr(data-flash); position: absolute; right: 6px; top: 4px; font-size: 10px; font-weight: 700; color: #ffd24a; } .cell.ic.icflash { animation: icFlash 1.2s ease-out 1; } .cell.ic.icflashS { box-shadow: 0 0 0 2px rgba(255,210,74,.5); }
+  @keyframes icFlash { 0% { box-shadow: 0 0 10px rgba(255,210,74,.8); } 100% { box-shadow: 0 0 0 rgba(255,210,74,0); } }
   .bcard:hover { border-color: var(--ic); } .bcard.sel { border-color: var(--stab); background: #1a2740; } .bcard.cant { opacity: .4; }
   /* HOTKEY HINT BADGES — small numbers on tabs, cards and top buttons (data-k) */
   [data-k]::before { content: attr(data-k); display: inline-block; min-width: 11px; padding: 0 3px; margin-right: 5px; border: 1px solid #4a6a96; border-radius: 3px; background: rgba(8,14,26,.85); color: #bfe9ff; font: 700 8px/12px Consolas, monospace; letter-spacing: 0; text-align: center; vertical-align: 1px; pointer-events: none; }
@@ -498,7 +503,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.5 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.6 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="dropModal"><div class="modal" style="max-width:520px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">This is honestly nowhere near enough.</h2>
@@ -539,6 +544,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.20.6 — APPROVED FIXES</b><br>One loss rule reads the same on every screen. Economy cards show income and payback time, and the best buy glows early in prep. The income cell flashes when a producer finishes. Drag with a building picked to lay a row. The T-20 s readiness check runs in every guidance mode except Off and pauses only for a serious gap. Each laid project section adds 0.5% IC income, and project cards show time to completion.</p>
     <p><b>v4.20.5 — PLAYTEST FIXES</b><br>You lose only when every city is lost or occupied. Stability at zero means desertion, never defeat. Esc closes the top panel, then cancels placement, aiming and terrain tools, and pauses only when nothing is open. Unlock notices name the building each new unit is produced at. Toasts and advisor cards clear when a round ends. Disabled buttons and failed placements say what is missing. Advisor tips stop repeating once their condition is gone. Only the Guided modes pause for lesson cards. Research nodes show the project they unlock. Player satellites orbit in the exosphere with extra range, so their reach is never shorter.</p>
     <p><b>v4.20.4 — REHEARSAL</b><br>Money texts now name the buildings that pay: Power Plants, Extractors, OTEC Plants and Current Turbines. Pace and bombardment warnings are blunter. At the re-entry warning, a far-behind match gets a choice: keep going, rewind 300 seconds, watch then rewind, or restart. Prep is saved every 30 seconds. The end screen offers a rewind to 300 seconds before the drop. The manual lists a strong prep in order.</p>
     <p><b>v4.20.3 — PACE</b><br>A pace chip in the HUD compares your income with what the fleet usually takes. It is green at or above the target, amber above half, and red below. Warnings at 15%, 40% and 70% of prep say when income is short. The after-action report lists income at re-entry.</p>
@@ -843,7 +849,7 @@
     <b>2.</b> <span class="k">PROD</span> tab: a <b>Factory</b> and an extra <b>Airbase</b>. Then press the pulsing <span class="k">PRODUCE</span> button (top bar) and queue tanks, AA &amp; interceptors.<br>
     <b>3.</b> Press <span class="k">RESEARCH</span> and queue a few techs — they auto-start as influence accrues.<br>
     <b>4.</b> <span class="k">DEF</span> tab: line your cities with turrets and plant a <b>Missile Silo</b> — fire it later via <span class="k">☢ STRIKE</span>.<br>
-    <b>5.</b> Watch the <b>T-timer</b> (top right). When the fleet hits, hold every city. Lose every city, or have them all occupied, and it's over.</p></div>
+    <b>5.</b> Watch the <b>T-timer</b> (top right). When the fleet hits, hold every city. <span data-rule="loss"></span></p></div>
   <details class="helpsec"><summary>🕹 CONTROLS — DESKTOP &amp; TOUCH</summary><p>
     <b>Desktop:</b> <span class="k">wheel</span> zooms toward the cursor (or the <span class="k">+ − ⌂</span> buttons) · <span class="k">click</span> selects · <span class="k">right-click</span> cancels anything · <span class="k">Shift+wheel</span> pans the tall sky · click or drag the <b>minimap</b> to jump the camera.<br>
     <b>Touch:</b> <b>drag</b> to scroll · <b>pinch</b> to zoom · <b>tap</b> to select / place · <b>long-press</b> to cancel · strategic strikes take a first tap to AIM, then a <span class="k">☢ CONFIRM</span> tap to fire — no fat-finger nukes.
@@ -854,7 +860,7 @@
   <details class="helpsec"><summary>① ECONOMY — IC · MANPOWER · STABILITY → INFLUENCE</summary><p>
     <b>A STRONG PREP</b>, in order:<ol><li>Income: build Power Plants first.</li><li>Manpower: build Housing, then turn manpower into ground units with Barracks and Factories.</li><li>Influence: build Research Labs and research. Add Airbases, Factories and Shipyards, and keep spending while influence builds.</li><li>Army cap: build more Housing, more buildings and fixed defenses.</li><li>When influence runs out, print units until re-entry.</li></ol>
     <b>IND. CAP</b> builds everything. <b>MANPOWER</b> crews it. <b>INFLUENCE</b> buys research &amp; raises your army cap — and it flows from <b>STABILITY alone</b>: the higher your stability, the faster influence accrues.<br><br>
-    Stability climbs <b>slowly</b> toward your <b>STABILITY CAP</b> (shown as <span class="k">cur / cap</span> up top). Buildings don't grant stability directly — <b>Comms Towers, Propaganda Bureaus &amp; Radar raise the CAP</b> it can reach. Stability falls when cities burn, you over-use strikes, or run dystopian/psionic doctrine; dangerous research adds a temporary <b>⚠ unrest</b> that recovers on its own. Below 30 the nation goes to Total War, and at 0 soldiers desert. Stability never ends the game.</p></details>
+    Stability climbs <b>slowly</b> toward your <b>STABILITY CAP</b> (shown as <span class="k">cur / cap</span> up top). Buildings don't grant stability directly — <b>Comms Towers, Propaganda Bureaus &amp; Radar raise the CAP</b> it can reach. Stability falls when cities burn, you over-use strikes, or run dystopian/psionic doctrine; dangerous research adds a temporary <b>⚠ unrest</b> that recovers on its own. Below 30 the nation drifts toward Total War. <span data-rule="stab"></span></p></details>
   <details class="helpsec"><summary>② PRODUCE UNITS &amp; ✈ AIR COMMAND</summary><p>
     Build a <b>Factory / Airbase / Shipyard / Space Center</b>, then press <span class="k">PRODUCE</span> (top bar) — units roll out of the matching building. Researched doctrines add whole new rosters here.<br><br>
     <b>✈ AIR COMMAND:</b> every crewed FIXED-WING aircraft needs a hangar slot — <b>Airbase +6</b>, <b>Underground Airwing +3</b>, <b>Aero Works +4</b>. Drones are exempt (swarm away) and carrier wings support themselves. A bigger air force means more air infrastructure — which the enemy can bomb.<br>
@@ -924,7 +930,7 @@
     <div class="cell ic" data-tip="Industrial Capacity — production base. Build buildings & units. Power Plants raise the rate."><div class="l has-tip">IND. CAP</div><div class="n" id="hIc">0</div><div class="r" id="icR">+0/s</div></div>
     <div class="cell mp" data-tip="Manpower — population to crew units & establish new zones. Housing raises it."><div class="l has-tip">MANPOWER<span class="mgbadge" id="mgBadge">AUTO</span></div><div class="n" id="hMp">0</div><div class="r" id="mpR">+0/s</div></div>
     <div class="cell inf" data-tip="Influence — caps your army size and buys research. Generated by stability: the higher your stability, the faster it flows. Not spending it ramps income up to 3x over ~75s; any spend snaps it back to 1x."><div class="l has-tip">INFLUENCE</div><div class="n" id="hInf">0</div><div class="r" id="infR">+0/s</div></div>
-    <div class="cell stab" data-tip="Stability / Cap — the source of all influence. Climbs slowly toward your cap, raised by Comms Towers, Propaganda Bureaus and Radar. Falls when the fleet destroys what you built. Below 30 the nation goes to Total War: units build faster, cost more and need fewer people. At 0 soldiers begin to desert. Stability never ends the game."><div class="l has-tip">STABILITY</div><div class="n" id="hStab">65 / 65</div></div>
+    <div class="cell stab" data-tip="Stability / Cap — the source of all influence. Climbs slowly toward your cap, raised by Comms Towers, Propaganda Bureaus and Radar. Falls when the fleet destroys what you built. Below 30 the nation drifts toward Total War: units build faster, cost more and need fewer people." data-tip-rule="stab"><div class="l has-tip">STABILITY</div><div class="n" id="hStab">65 / 65</div></div>
     <div class="cell army" data-tip="Army — your manually produced field army, capped by Manpower. Garrison units are free and do not count against this."><div class="l has-tip">ARMY</div><div class="n" id="hArmy">0/0</div><div class="r" id="armyR">+0/s</div></div>
     <div class="hbtn has-tip" id="btnProd" data-k="1" data-tip="Produce units — they roll out of your factories/airbases/shipyards/space centers.">PRODUCE</div>
     <div class="hbtn has-tip" id="btnRes" data-k="2" data-tip="Open the research tree — General (cheap) & Dangerous (society-shifting) tech.">RESEARCH<i id="resProgBar"></i></div>
@@ -1005,7 +1011,7 @@
     <div class="aar-page" data-pg="became" id="pgBecame"></div>
     <div class="aar-page" data-pg="perf" id="pgPerf"></div>
   </div>
-<button class="pill" id="endRewind" style="display:none" onclick="rewind()">Rewind to 300 s before the drop</button><button class="pill primary" id="endReturn">RETURN TO COMMAND</button></div>
+<div id="endRwLine" style="display:none;color:#ffb347;font:12px Consolas,monospace;margin:6px 0"></div><button class="pill" id="endRewind" style="display:none" onclick="rewind()">Rewind to 300 s before the drop</button><button class="pill primary" id="endReturn">RETURN TO COMMAND</button></div>
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>
 <div class="alertbanner" id="alertBanner"></div>
@@ -1026,6 +1032,8 @@
    constructors · special resources · research tree · single invasion.
    Self-contained, no dependencies. Crash-proof loop.
    ===================================================================== */
+const LOSS_RULE = 'You lose when every city is lost or occupied.', STAB_RULE = 'At 0 stability the nation enters Total War and soldiers desert. Stability never ends the game.';   /* one source for the loss rules: every screen reads these */
+try { document.querySelectorAll('[data-rule]').forEach(e => { e.textContent = e.dataset.rule === 'loss' ? LOSS_RULE : STAB_RULE; }); document.querySelectorAll('[data-tip-rule]').forEach(e => { e.setAttribute('data-tip', (e.getAttribute('data-tip') || '') + ' ' + (e.dataset.tipRule === 'loss' ? LOSS_RULE : STAB_RULE)); }); } catch (e) {}
 const cv = document.getElementById('bg'); let c = cv.getContext('2d');   /* v4.5 P — let: bakeTerrain / the minimap cache briefly point c at an offscreen context */
 let W, H;
 function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; buildStars(); layoutEarth(); cam.y = clampCamY(cam.y); }
@@ -1142,8 +1150,6 @@ function openAchievements() { const body = document.getElementById('achBody'); i
 // of the same toggles — every toggle also works standalone as a normal-match option (see Options modal).
 // { mode:0..6, handHold:'off'|'light'|'heavy', readyPanels, diagnosis, hideUnimportant, tips, babyFleet, lessons }
 const TUT_MODES = [
-  { id: 1, key: 'video', label: '📺 WATCH A VIDEO', desc: 'A narrated walkthrough of your first minutes. (Coming soon — for now this just drops you into a normal game with the readiness panel switched on.)',
-    preset: { handHold: 'off', readyPanels: true, diagnosis: false, hideUnimportant: false, tips: false, babyFleet: false, lessons: false } },
   { id: 2, key: 'heavy', label: '🖐 HEAVILY GUIDED', desc: 'Every early step spelled out and verified as you do it, a readiness panel, live tips, event-triggered rule lessons, and a scaled-down opening invasion so your first fight is survivable.',
     preset: { handHold: 'heavy', readyPanels: true, diagnosis: false, hideUnimportant: false, tips: true, babyFleet: true, lessons: true } },
   { id: 3, key: 'guided', label: '🧭 GUIDED', desc: 'A short guided opening, then you\'re released on your own — with a readiness panel, a T-20s gap check before the fleet lands, live tips, and rule lessons the first time each one matters.',
@@ -1159,7 +1165,7 @@ const TUT_DEFAULT = { mode: 0, handHold: 'off', readyPanels: false, diagnosis: f
 function loadTut() { let t = null; try { t = JSON.parse(localStorage.getItem('tm_tut') || 'null'); } catch (e) {} return Object.assign({}, TUT_DEFAULT, t || {}); }
 function saveTut() { try { localStorage.setItem('tm_tut', JSON.stringify(TUT)); } catch (e) {} }
 let TUT = loadTut();
-function applyTutMode(id) { const m = TUT_MODES.find(x => x.id === id); if (!m) return TUT; TUT = Object.assign({ mode: id }, m.preset); saveTut(); if (m.key === 'video' && typeof toast === 'function') toast('🎬 Video tutorial coming soon — dropping you in with the readiness panel on.'); return TUT; }
+function applyTutMode(id) { const m = TUT_MODES.find(x => x.id === id); if (!m) return TUT; TUT = Object.assign({ mode: id }, m.preset); saveTut(); return TUT; }
 function tutModeCardHtml(m) { return `<button type="button" class="tut-mode-card${TUT.mode === m.id ? ' cur' : ''}" data-mode="${m.id}"><div class="tmc-label">${m.label}</div><div class="tmc-desc">${m.desc}</div></button>`; }
 function renderTutModeGrid() { const grid = document.getElementById('tutModeGrid'); if (!grid) return; grid.innerHTML = TUT_MODES.map(tutModeCardHtml).join(''); grid.querySelectorAll('.tut-mode-card').forEach(btn => btn.onclick = () => { applyTutMode(+btn.dataset.mode); closeModal('tutPromptModal'); }); }
 function openTutPrompt() { renderTutModeGrid(); const chk = document.getElementById('tutNoPromptChk'); if (chk) { let sup = false; try { sup = !!localStorage.getItem('tm_noTutPrompt'); } catch (e) {} chk.checked = sup; chk.onchange = () => { try { if (chk.checked) localStorage.setItem('tm_noTutPrompt', '1'); else localStorage.removeItem('tm_noTutPrompt'); } catch (e) {} }; } openModal('tutPromptModal'); }
@@ -4873,8 +4879,18 @@ function projFog(p) {
   if (p.research.length && !p.research.every(k => G.unlocked && G.unlocked[k])) return 'hidden';
   return (p.commitFirst || projStages(p)[0].reqs.every(projReqMet)) ? 'revealed' : 'hinted';
 }
+function projSecKeys(p) { const ks = []; for (const st of projStages(p)) for (const r of (st.reqs || [])) if (r.type === 'sections' && ks.indexOf(r.key) < 0) ks.push(r.key); return ks; }
+function projSecCount(p) { let n = 0; for (const k of projSecKeys(p)) n += projSecs(k); return n; }   /* sections laid for one project (high-water, never regresses) */
+function projSecMul() { return 1 + .005 * (G._secN || 0); }   /* each laid section adds +0.5% IC income, uncapped */
+function projEtaGame(p) {   /* game seconds to finish the committed project at the current funding rate; null while the stage waits on construction */
+  const st = projState(p.id), { stage, index, stages } = projCurStage(p); if ((stage.reqs || []).some(r => !projReqMet(r))) return null; let t = 0;
+  for (let i = index; i < stages.length; i++) { const b = stages[i].build || {}, secs = b.secs || 0, done = i === index ? (st.progress || 0) : 0; let sm = 1; if (i === index && b.speedBy) { if (typeof b.speedBy === 'string') sm += .15 * countBuildings(b.speedBy); else { const a = projAnchor(b.speedBy.near); sm += .15 * (a ? countBuildingsNear(b.speedBy.key, a.x, b.speedBy.radius) : 0); } } let ts = Math.max(0, secs - done) / sm;
+    if (b.ic) { const rem = b.ic - (i === index ? (st.icPaid || 0) : 0), rate = b.ic / Math.max(.1, secs), pay = G.ic >= rate * 4 ? rate : Math.max(.1, Math.min(rate, G.icR || 0)); ts = Math.max(ts, rem / pay); } t += ts; }
+  return t;
+}
 function updateProjects(dt) {
   if (!G.projects) return;
+  G._secT = (G._secT || 0) + dt; if (G._secT >= 1) { G._secT = 0; let n = 0; for (const p of PROJECTS) { const ps = G.projects[p.id]; if (ps && (ps.committed || ps.built)) n += projSecCount(p); } G._secN = n; }
   for (const p of PROJECTS) {
     const st = G.projects[p.id]; if (!st || !st.committed || st.built) continue;
     const { stage, index, stages } = projCurStage(p);
@@ -4971,7 +4987,7 @@ function newGame(diff) {
     ach: { won: false, lostReason: '', minStab: 65, pausedT: 0, speedChg: 0, failBuild: 0, forcedPlace: false, prodAny: false, drones: 0, superShift: 0, dom: { ground: 0, air: 0, naval: 0, space: 0 }, onlyDefEcon: true,
       nukeCount: 0, prepNuke: false, ballisticCount: 0, researchedAnything: false, altered: false },   /* ACHIEVEMENT: strike-spam + pacifist-win tracking (reset every new game); altered = this run used TURN MODE or onboarding assistance (+150s, emergency units, baby fleet…) — renders the ◇ assisted notch */
   };
-  try { const m = (parseInt(localStorage.getItem('tm_matches'), 10) || 0); localStorage.setItem('tm_matches', String(m + 1)); if (m < 3) setTimeout(() => { try { toast('Money comes first. Every Power Plant pays for the next one.'); } catch (e) {} }, 1500); } catch (e) {}   /* PACE — opening line for the first 3 matches */
+  try { const m = (parseInt(localStorage.getItem('tm_matches'), 10) || 0); localStorage.setItem('tm_matches', String(m + 1)); G._m0 = m; if (m < 3) setTimeout(() => { try { toast('Money comes first. Every Power Plant pays for the next one.'); } catch (e) {} }, 1500); } catch (e) {}   /* PACE — opening line for the first 3 matches */
   rwReset(); G.stats.intent = intent; G.stats.difficulty = G.diffName; G.stats.prepDuration = G.prepTimer;   // AFTER-ACTION — campaign setup, recorded once at the start (prepTimer counts down from here, so grab it now while it's still the full duration)
   // DESTRUCTION LAYER (v4.0 D) — fresh scar/ruin/war-tint state for this run (G itself is a brand-new object above, so
   // there's nothing to reuse); see charAdd/charBurnT/pushRuin above and the render pass in drawWorld. The `if (!G.char)`
@@ -5243,7 +5259,7 @@ function placeReason(key, wx, ug) {   /* mirrors canPlace: names the first rule 
   if (ug) { if (wx < 60 || wx > WORLD_W - 60) return 'TOO CLOSE TO THE MAP EDGE'; const lvl = digLevel(key); return ov(G.buildings, b => b.ug && (b.ugLvl || 1) === lvl) || ov(G.sites, s => s.ug && (s.ugLvl || 1) === lvl) ? 'TOO CLOSE TO ANOTHER TUNNEL AT THIS DEPTH' : 'CANNOT TUNNEL HERE'; }
   if (d.seabed) { if (wx < 80 || wx > WORLD_W - 80) return 'TOO CLOSE TO THE MAP EDGE'; if (!(elevAt(wx) < SEA_E - .2)) return 'NEEDS DEEP WATER'; return 'TOO CLOSE TO ANOTHER SEABED SITE'; }
   if (d.onNode) { const n = nodeNear(wx); return !n ? 'NEEDS A RESOURCE NODE' : n.used ? 'THAT RESOURCE NODE IS ALREADY CLAIMED' : 'CANNOT BUILD HERE'; }
-  if (d.needWater) return 'NEEDS WATER WITHIN 120 PX';
+  if (d.needWater) { const w = findWater(wx); return w === null ? 'NEEDS WATER NEARBY' : 'NEEDS WATER WITHIN 120 PX'; }
   if (elevAt(wx) < SEA_E + .02) return 'CAN\'T BUILD IN WATER';
   if (d.hsChain && !hsPlaceOk(wx)) return 'DAM SECTIONS MUST TOUCH THE CHAIN';
   if (ov(G.buildings, b => !b.ug && !b.emplace) || ov(G.sites, s => !s.ug)) return 'TOO CLOSE TO ANOTHER BUILDING';
@@ -5299,7 +5315,7 @@ function doTerrain(wx) {   // smooth, feathered terrain editing — wide soft br
 }
 function nearestIdleConstructor(x) { let best = null, bd = 1e9; for (const u of G.units) if (u.d.builder && !u.job) { const dd = Math.abs(u.x - x); if (dd < bd) { bd = dd; best = u; } } return best; }
 function finishSite(site) {
-  const b = mkBuilding(site.key, site.x); b.done = true; b.ug = site.ug; b.ugLvl = site.ugLvl || (site.ug ? 1 : 0); if (b.ug) b.y = groundY(b.x) + UG_DEPTH * b.ugLvl; G.buildings.push(b);
+  const b = mkBuilding(site.key, site.x); b.done = true; b.pl = true; b.ug = site.ug; b.ugLvl = site.ugLvl || (site.ug ? 1 : 0); if (b.ug) b.y = groundY(b.x) + UG_DEPTH * b.ugLvl; G.buildings.push(b);
   if (G.stats) G.stats.built[site.key] = (G.stats.built[site.key] || 0) + 1;   // AFTER-ACTION — a player-ordered construction just completed (pre-placed capital/city seed buildings bypass sites entirely, so this counts what was actually BUILT during play)
   if (site.d.onNode) { const n = nodeNear(site.x); if (n) { n.used = true; G.owned[n.type] = (G.owned[n.type] || 0) + 1; b.srtype = n.type; toast('CLAIMED ' + SR[n.type].name.toUpperCase()); if (G.stats && G.stats.resourcesCaptured[n.type] != null) G.stats.resourcesCaptured[n.type]++; } }   // AFTER-ACTION — special-resource deposits claimed, by type
   if (site.d.garrison) { const g = site.d.garrison, keys = g.keys || (g.unit ? [g.unit] : [g.key]), gw = g.weight || 1; if (UNIT_DEFS[keys[0]]) { let room = garrisonCap() - garrisonUsed(); for (let i = 0; i < g.n && room >= gw; i++) { spawnGarrison(keys[i % keys.length], site.x + (Math.random() - .5) * site.d.w * 1.6, b, gw); room -= gw; } } }   // a combined-arms garrison forms around it, capped by the GLOBAL GARRISON weight budget — any slots that don't fit yet are picked up later by the tick fill loop as the budget grows
@@ -7421,7 +7437,7 @@ function rwTake() { const pd = (G.stats && G.stats.prepDuration) || 0, k = Math.
 function rwReset() { RW.ring = []; RW.last = -1; RW.shown = false; RW.hud = false; rwHud(); }
 function rwPick() { let best = null; for (const s of RW.ring) if (!best || Math.abs(s.prep - RW.TARGET) < Math.abs(best.prep - RW.TARGET)) best = s; return best; }
 function rwHas() { return mode === 'game' && G && RW.ring.length > 0; }
-function rwHud() { const e = document.getElementById('btnRewind'); if (e) e.style.display = (RW.hud && rwHas()) ? '' : 'none'; const f = document.getElementById('endRewind'); if (f) f.style.display = (rwHas()) ? '' : 'none'; }
+function rwHud() { const e = document.getElementById('btnRewind'); if (e) e.style.display = (RW.hud && rwHas()) ? '' : 'none'; const f = document.getElementById('endRewind'); if (f) f.style.display = (rwHas()) ? '' : 'none'; const ln = document.getElementById('endRwLine'); if (ln) { let t = ''; try { t = (G && G.over && rwHas()) ? ((G._rdyTop || (topReadyReason() || {}).why) || '') : ''; } catch (e) {} ln.textContent = t; ln.style.display = t ? '' : 'none'; } }
 function rewind() { const s = rwPick(); if (!s || mode !== 'game') return false; closeModal('dropModal'); closeModal('resModal'); try { closeStrike(); } catch (e) {} const m = new Map(rwSeeds()), d = rwClone(s.d, m); G = d.G; levels = d.levels; fills = d.fills; craters = d.craters; cam.x = d.cx; cam.y = d.cy; cam.z = d.cz;
   for (const a of ['parts', 'proj', 'beams', 'fires', 'domes', 'teleLines']) if (Array.isArray(G[a])) G[a].length = 0; try { XF.q = []; XF.cur = null; } catch (e) {} try { buildTerrainCache(); TERRAIN_VERSION++; TCACHE.ver = -1; } catch (e) {} soc.sky = null; soc.tint = null;
   RW.ring = RW.ring.filter(x => x.k <= s.k); RW.last = s.k; G.over = null; G.paused = true; G.sel = null; G.place = null; document.getElementById('endScreen').style.display = 'none';
@@ -9198,7 +9214,7 @@ function updateGameInner(dt) {
   G.bDefTier = bDef;   // 0 rifles · 1 rotary/CIWS · 2 plasma — the Rotary/Plasma works upgrade CITY self-defense only (ordinary buildings keep rifles)
   if (bmod().amR) { const amAmt = bmod().amR * dt; G.antimatter = Math.min(300, (G.antimatter || 0) + amAmt); if (G.stats) G.stats.antimatterMade += amAmt; }   // Antimatter Extractors slowly accrue antimatter
   const em = 1 + G.mult.econ;
-  G._buriedShare = icR > 0 ? buriedR / icR : 0; icR *= em; G._icGross = icR; icR *= fearIcMul() * (G.icMul || 1) * gaIcMul(); mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);   /* v4.15 F — _icGross is Fear's industry input (before the siege station's x0.85) */
+  G._buriedShare = icR > 0 ? buriedR / icR : 0; icR *= em; G._icGross = icR; icR *= fearIcMul() * (G.icMul || 1) * gaIcMul() * projSecMul(); mpR *= (1 + G.mult.mp) * em; resR *= (1 + G.mult.res);   /* v4.15 F — _icGross is Fear's industry input (before the siege station's x0.85) */
   let upkeep = 0, garrUpkeep = 0; const auraU = [];   // auraU: this tick's cache of friendly UNITS carrying a d.aura (e.g. the Command Helicopter) — piggybacks on the loop below (already O(units), runs once/tick) so auraAt() never has to scan G.units itself on every call
   for (const u of G.units) { if (u.d.upkeep && !u.garr) upkeep += u.d.upkeep; if (u.garrison) garrUpkeep += GARRISON_UPKEEP_PER_WEIGHT * (u.garrWeight || 1); if (u.d.aura && u.hp > 0 && !u.docked) auraU.push(u); } upkeep += garrUpkeep; for (const b of G.buildings) if (b.done !== false && !b.captured && b.d.upkeep) upkeep += b.d.upkeep;   // fielded units AND power-hungry buildings (shield generators etc.) with a standing UPKEEP drain IC/s flat — this is what caps how many you can keep running at once; the GARRISON ECONOMY folds its own small per-weight upkeep into this same total
   G.auraUnits = auraU;   // MOBILE AURAS — refreshed once/tick here, BEFORE updUnits/updBuildings run this same frame, so every auraAt() call this tick sees a current list; a docked/rearming aura unit is excluded (it's parked at base, not over the front)
@@ -9383,7 +9399,7 @@ function updateGameInner(dt) {
   // construction sites — IC-funded, auto-build (no constructors); a work crew kicks up dust.
   for (let i = G.sites.length - 1; i >= 0; i--) { const s = G.sites[i]; s.prog += dt * 1.6 * (1 + G.mult.conspd + (bmod().conspd || 0)); if (Math.random() < .25) smoke(s.x + (Math.random() - .5) * s.d.w, groundY(s.x), 1); if (s.prog >= s.total) { finishSite(s); G.sites.splice(i, 1); } }
   // invasion
-  if (G.phase === 'prep') { const pd = (G.stats && G.stats.prepDuration) || 0; if (pd > 0) { const f = 1 - G.prepTimer / pd, W = G.paceWarned || (G.paceWarned = [0, 0, 0]), n = Math.round(G.icR || 0), P = Math.round(paceNow()), T = paceT(); for (let i = 0; i < 3; i++) { if (f >= PACE.checks[i] && !W[i]) { W[i] = 1; if (paceBelow()) toast('⚠ ' + (i === 0 ? 'Income is ' + n + ' IC/s. This fleet needs about ' + T + ' by re-entry. Build Power Plants first: each one pays for the next.' : i === 1 ? 'Income is ' + n + ' IC/s against a pace of ' + P + '. This won\'t go well at this volume. You want much more.' : 'Income is ' + n + ' IC/s against a pace of ' + P + '. The fleet will crush you at this pace. You need much more economy and units to survive this scale.')); } } } if (pd > 0 && G.prepTimer < pd * 0.5 && !G.warnedHalf) { G.warnedHalf = true; const r = topReadyReason(); if (r && r.id !== 'thinEconomy') toast('⚠ ' + r.why + ' ' + r.fix); } if (G.prepTimer > 12) rwTake(); if (G.prepTimer < 12 && !G.warned) { G.warned = true; const r = topReadyReason(); toast('⚠ FLEET INBOUND — SCREENING FIRE IMMINENT' + (r ? ' · ' + r.why : '')); musDuck();  rwDropCheck(); } G.prepTimer -= dt; if (G.prepTimer <= 0) { const it = curIntent(); G.phase = 'invasion'; if (G.stats) { G.stats.icAtReentry = G.icR || 0; G.stats.paceAtReentry = paceT(); } if (G.stats) G.stats.snap._wantPrep = true;   /* AFTER-ACTION — "THE FORTRESS" snapshot; just FLAGS it (captured in frame(), right after renderGame() draws a complete fresh frame — see captureSnap's callers) */ G.fleetMax = Math.round(270 * G.diff * it.fleetMul); G.fleet = G.fleetMax; if (G.stats) G.stats.fleetStartMax = G.fleetMax;   /* AFTER-ACTION — size of the autofleet at the moment it arrived */
+  if (G.phase === 'prep') { const pd = (G.stats && G.stats.prepDuration) || 0; if (pd > 0) { const f = 1 - G.prepTimer / pd, W = G.paceWarned || (G.paceWarned = [0, 0, 0]), n = Math.round(G.icR || 0), P = Math.round(paceNow()), T = paceT(); for (let i = 0; i < 3; i++) { if (f >= PACE.checks[i] && !W[i]) { W[i] = 1; if (paceBelow()) toast('⚠ ' + (i === 0 ? 'Income is ' + n + ' IC/s. This fleet needs about ' + T + ' by re-entry. Build Power Plants first: each one pays for the next.' + (G._m0 === 0 ? ' If this goes badly, you can rewind and try again.' : '') : i === 1 ? 'Income is ' + n + ' IC/s against a pace of ' + P + '. This won\'t go well at this volume. You want much more.' : 'Income is ' + n + ' IC/s against a pace of ' + P + '. The fleet will crush you at this pace. You need much more economy and units to survive this scale.')); } } } if (pd > 0 && G.prepTimer < pd * 0.5 && !G.warnedHalf) { G.warnedHalf = true; const r = topReadyReason(); if (r && r.id !== 'thinEconomy') toast('⚠ ' + r.why + ' ' + r.fix); } if (G.prepTimer > 12) rwTake(); if (G.prepTimer < 12 && !G.warned) { G.warned = true; const r = topReadyReason(); toast('⚠ FLEET INBOUND — SCREENING FIRE IMMINENT' + (r ? ' · ' + r.why : '')); musDuck();  rwDropCheck(); } G.prepTimer -= dt; if (G.prepTimer <= 0) { const it = curIntent(); G.phase = 'invasion'; if (G.stats) { G.stats.icAtReentry = G.icR || 0; G.stats.paceAtReentry = paceT(); } if (G.stats) G.stats.snap._wantPrep = true;   /* AFTER-ACTION — "THE FORTRESS" snapshot; just FLAGS it (captured in frame(), right after renderGame() draws a complete fresh frame — see captureSnap's callers) */ G.fleetMax = Math.round(270 * G.diff * it.fleetMul); G.fleet = G.fleetMax; if (G.stats) G.stats.fleetStartMax = G.fleetMax;   /* AFTER-ACTION — size of the autofleet at the moment it arrived */
 G.supersPlan = buildSupersPlan(it);   /* v4.0.1 — THE FLEET ADAPTS: a per-match COPY of this intent's boss schedule, made ONCE here — the supers consumer below reads/mutates THIS, never INTENT itself, so a spaceReach-triggered delay (see scanEnemyIntel) can't leak into a later match or a different intent. v4.2 WAVE ORDER — buildSupersPlan also pushes any pre-phase-3 entry into the phase-3 window (see there) */
 G.spawnT = 1; G.waveT = 9999; G.waveN = 0; G.bombard = it.bombard; G.orbital = it.orbital; G.skyfallN = it.skyfall; G.skyfallT = -1;   /* v4.2 WAVE ORDER — a large sentinel: doWave is gated to invPhase >= 3 anyway, and this keeps it from ever firing in the ~8s window between phase 3 opening and phase3Skyfall actually setting G.waveT = 6 */   /* v4.0 E: PHASE 3 · ALL-OUT now fires doSkyfall() itself at t=50s — the old bombard+2s auto-timer is disabled (-1, never fires) so it can't double-drop */ G.busterN = G.intent === 'decap' ? decapBusterBudget() : Math.round((it.buster || 0) * G.diff); G.busterCd = 1.2; G.busterFired = 0; G.busterThrough = 0; G.busterKilled = 0; MUS.fails = 0; musPlay('combat', 5); shake(12); toast('☄ ' + it.label + ' — ' + it.tip); /* v4.2: openingBombarders(it) now fires from phase3AllOut, synchronously as phase 3 opens — no boss platforms at t=0 */ openingAAsalvo(it);   /* the invasion OPENS with a rank of bombarders strung across the whole map (orbital-bombardment intents only, see ESC.OPEN_*) plus a rank of anti-air micromissile carriers hunting the player's aircraft */ enterInvPhase(1, it);   /* v4.0 E — THE AUTOFLEET'S PLAN: announce + kick off PHASE 1 · SCREENING */
       if (it.buster > 0) { G.acqPhase = true; G.acqT = 8; G.acqLockT = .8; G.acqOrder = null; banner('☢ MISSILES LAUNCHED', 'Orbital penetrators inbound — the fleet is locking your primary targets — BRACE FOR IMPACT', 6); shake(15); musDuck();   /* v4.13 B — the 8s lock-on now opens WITH the launch banner (the penetrators land inside it, so the banner no longer arrives after the hits) */ }
@@ -13002,7 +13018,7 @@ function renderGame() {
   // particles
   for (const pt of G.parts) { const px = sx(pt.x), cm = pt.cm || 40; if (px < -cm - PX || px > W + cm + PX || pt.y < VY0 || pt.y > VY1) { RSTAT.culled++; continue; } if (_dt2 && !HERO_PARTS[pt.k] && pt.k !== 'flash' && pt.k !== 'ring' && (_dt3 || (pt.k === 'shrap' ? Math.abs(pt.vx) + Math.abs(pt.vy) < 100 : pt.r * _cz < 1))) { RSTAT.culled++; continue; } RSTAT.drawn++; _glowHero = !!HERO_PARTS[pt.k]; renderPart(pt, px); } _glowHero = true;
   // placement ghost
-  if (G.place) { const d = BUILD_DEFS[G.place], wx = mwx(), px = sx(wx), ug = placeUg(G.place), oy = ug ? UG_DEPTH * digLevel(G.place) : 0, gy = (d.needWater ? seaLevelY(wx) : groundY(wx)) + oy; const ok = canPlace(G.place, wx, ug) && G.ic >= d.ic && G.mp >= d.mp; c.globalAlpha = .55; if (ug) { c.strokeStyle = 'rgba(202,160,48,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, groundY(wx)); c.lineTo(px, gy - d.h * .5); c.stroke(); } if (!ug && !d.needWater && !d.seabed) drawFoundation(wx, px, gy, d.w * .55); c.save(); c.translate(px, gy); (BART[G.place] || BART.factory)(c, d.w, d.h); c.restore(); if (d.seabed) seabedWash(c, px, gy, d.w, d.h, seaLevelY(wx)); c.strokeStyle = ok ? '#6dffb0' : '#ff5a5a'; c.lineWidth = 1.5; c.strokeRect(px - d.w / 2, gy - d.h, d.w, d.h); c.globalAlpha = 1; }
+  if (G.place) { if (ROW.on && ROW.key === G.place && Math.abs(ROW.x1 - ROW.x0) > BUILD_DEFS[G.place].w * .5) { const d = BUILD_DEFS[G.place], ug = placeUg(G.place); let ic = G.ic, mp = G.mp; for (const x of rowSlots(G.place, ROW.x0, ROW.x1)) { const v = canPlace(G.place, x, ug), af = ic >= d.ic && mp >= d.mp; if (v && af) { ic -= d.ic; mp -= d.mp; } if (sx(x) > -80 && sx(x) < W + 80) drawPlaceGhost(G.place, x, v && af); } } else { const wx = mwx(); drawPlaceGhost(G.place, wx, canPlace(G.place, wx, placeUg(G.place)) && G.ic >= BUILD_DEFS[G.place].ic && G.mp >= BUILD_DEFS[G.place].mp); } }
   // land-fill cursor
   if (G.terrainMode) { const wx = mwx(), dpx = sx(wx), gy = groundY(wx), mode = G.terrainMode, col = ['', 'rgba(202,160,48,.85)', 'rgba(109,255,176,.85)', 'rgba(78,168,255,.85)'][mode]; c.strokeStyle = col; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(dpx, gy, 44, 0, 6.28); c.stroke(); c.setLineDash([]); c.fillStyle = col; c.font = 'bold 9px Consolas'; c.textAlign = 'center'; c.fillText(TERRAIN_MODES[mode] + ' TERRAIN - 35 IC', dpx, gy - 52); c.textAlign = 'left'; }
   // launch-site markers — show the player exactly where their strikes fire from
@@ -14222,7 +14238,8 @@ function launchCustomScenario() {
   SCEN.prep = val('seTime'); SCEN.diff = val('seDiff') / 100;
   pendingDiff = 'custom'; closeModal('scenEditModal'); startDeploy();
 }
-function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); toastT = 1.6; clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1700); }
+let toastMute = false;   /* build-a-row places many buildings under one summary toast */
+function toast(m) { if (toastMute) return; const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); toastT = 1.6; clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1700); }
 /* ===== 💡 GAMEPLAY TIPS — the game has almost no loading screens to teach on, so the 💡 TIP button hands out one random piece of advice on demand. Add freely; keep the helpful, plainspoken voice. ===== */
 const TIPS = [
   'A strong prep: Power Plants first, then Housing and unit factories, then Research Labs and research, then more cap and defenses. When influence runs out, print units until re-entry.',
@@ -14236,7 +14253,7 @@ const TIPS = [
   'Enemies drop from orbit slow and vulnerable on re-entry. Reach up and kill them high with railguns and aircraft before they go active.',
   'A weapon\'s ceiling limits how high it shoots. A bomber parked in the stratosphere can only be touched by aircraft and railguns.',
   'Air units burn fuel and ammo and must return to base to rearm. Keep airbases behind your line so they have somewhere to land.',
-  'Below 30 stability the nation goes to Total War: units build faster, cost more and need fewer people. At 0 soldiers desert. Stability never ends the game.',
+  'Below 30 stability the nation drifts toward Total War: units build faster, cost more and need fewer people. ' + STAB_RULE,
   'Bury your key buildings underground and they survive an orbital barrage. Anything anchored at ground zero gets gutted.',
   'Allies costs influence once, permanently lowering your influence cap, to summon a battalion. Allied units sit off army cap at 70% quality.',
   'Entrenched, dug-in ground units soak up to 60% of incoming damage. Let them hold a position rather than shuffling them around.',
@@ -14949,6 +14966,51 @@ function openStats() {   // universal stat readout — every current modifier in
   h += `</div><div class="actions"><button class="pill" onclick="closeModal('statsModal')">CLOSE</button></div></div>`;
   mdl.innerHTML = h; mdl.classList.add('show');
 }
+/* ECONOMY CARDS - payback line, manpower shortfall, best-buy glow, income flash. Payback = IC cost / (econ.ic x live multipliers). */
+function ecoFmt(n) { return (Math.round(n * 10) / 10).toString(); }
+function ecoPay(key) {
+  const d = BUILD_DEFS[key]; if (!G || !d || d.cat !== 'ECON' || !d.econ || !(d.econ.ic > 0)) return null;
+  const em = 1 + (G.mult.econ || 0), ppB = key === 'powerplant' ? 1 + (bmod().ppBonus || 0) : 1, rate = d.econ.ic * em * ppB;
+  return { rate, sec: d.ic / rate };
+}
+function ecoLineHtml(key) {
+  const d = BUILD_DEFS[key]; if (!G || !d || d.cat !== 'ECON' || !d.econ) return '';
+  let h = '';
+  const pay = ecoPay(key);
+  if (pay) h += `<div class="bc pay">+${ecoFmt(pay.rate)} IC/s · pays back in ${Math.round(pay.sec)} s</div>`;
+  else if (d.econ.mp > 0) h += `<div class="bc pay">+${ecoFmt(d.econ.mp * (1 + (G.mult.mp || 0)) * (1 + (G.mult.econ || 0)))} MP/s${d.econ.cap ? ' · +' + d.econ.cap + ' cap' : ''}</div>`;
+  if (G.mp < d.mp) h += `<div class="bc short">Short ${Math.ceil(d.mp - G.mp)} MP</div>`;
+  return h;
+}
+function ecoBuildCount() { let n = 0; for (const b of G.buildings) if (b.d && b.pl && b.d.cat === 'ECON' && b.d.econ && (b.d.econ.ic > 0 || b.d.econ.mp > 0) && b.done !== false && !b.captured) n++; return n; }   /* economy buildings the player has raised that pay: income and manpower producers */
+function icFlash(n) {
+  const el = document.getElementById('hIc'), cell = el && el.closest ? el.closest('.cell') : null; if (!cell) return;
+  const still = (typeof photoMode !== 'undefined' && photoMode) || reducedMotion;
+  cell.dataset.flash = '+' + n + '/s'; cell.classList.remove('icflash', 'icflashS'); void cell.offsetWidth; cell.classList.add(still ? 'icflashS' : 'icflash');
+  clearTimeout(cell._ft); cell._ft = setTimeout(() => { cell.classList.remove('icflash', 'icflashS'); cell.dataset.flash = ''; }, 1400);
+}
+let ecoT = 0;
+function econCardTick() {
+  if (!G || mode !== 'game') return; const now = performance.now(); if (now - ecoT < 250) return; ecoT = now;
+  /* income flash + one doubling toast */
+  let n = 0; for (const b of G.buildings) if (b.done !== false && !b.captured && b.d && b.d.econ && b.d.econ.ic > 0) n++;
+  if (G._icN == null) { if ((G.icR || 0) > 0) { G._icN = n; G._icStart = G.icR; G._icPrev = G.icR; } }
+  else {
+    if (n > G._icN) { const dl = Math.round((G.icR || 0) - (G._icPrev || 0)); icFlash(Math.max(1, dl)); }
+    G._icN = n; G._icPrev = G.icR;
+    if (!G._icDbl && G._icStart > 0 && G.icR >= 2 * G._icStart) { G._icDbl = 1; toast('Income has doubled to ' + Math.round(G.icR) + ' IC/s.'); }
+  }
+  /* card lines + best-buy glow */
+  const cards = document.querySelectorAll('#bbgrid .bcard[data-bkey]'); if (!cards.length) return;
+  const glowOn = G.phase === 'prep' && (G._m0 == null || G._m0 < 3) && ecoBuildCount() < 8, still = (typeof photoMode !== 'undefined' && photoMode) || reducedMotion;
+  let best = null, bestS = 1e9;
+  for (const card of cards) {
+    const key = card.dataset.bkey, d = BUILD_DEFS[key], ln = card.querySelector('[data-eco]'); if (ln) setHTML(ln, ecoLineHtml(key));
+    if (!glowOn || !d || card.classList.contains('cant')) continue; const pay = ecoPay(key); if (!pay || d.onNode || d.seabed || d.hsChain) continue;
+    if (G.ic >= d.ic && G.mp >= d.mp && G.inf >= infCostOf(d, 0) && pay.sec < bestS) { bestS = pay.sec; best = card; }
+  }
+  for (const card of cards) { const on = card === best; if (card.classList.contains('glow') !== on) card.classList.toggle('glow', on); card.classList.toggle('still', on && still); }
+}
 function buildBuildBar() {
   const ALL_CATS = ['ECON', 'PROD', 'DEF', 'TECH', 'INFRA', 'SPEC'];
   // PROGRESSIVE REVEAL (hideUnimportant) — only categories G.tut.revealed has unlocked so far show up;
@@ -14985,7 +15047,7 @@ function buildBuildBar() {
     const upkLine = d.upkeep ? `<div class="bc" style="color:#ff8a6a">⛽ ${d.upkeep} IC/s upkeep</div>` : '';   // TUNABLE — display only, mirrors the same d.upkeep the sim already drains in updateGame()
     // Full building description lives in the native hover tooltip (and on the card when selected/placed) — kept off the card face so every tab's cards stay compact and the panel never overflows.
     if (d.ds) card.title = d.ds;
-    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic}${d.fund ? ' down / ' + d.fund + ' total' : ''} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
+    card.innerHTML = `<canvas width="136" height="60"></canvas><div class="bn">${d.name}</div><div class="bc">${d.ic}${d.fund ? ' down / ' + d.fund + ' total' : ''} IC · ${d.mp} MP · <span style="color:#ff8a8a">${infc} INF</span></div>${d.cat === 'ECON' ? '<div class="eco" data-eco>' + ecoLineHtml(key) + '</div>' : ''}${stabLine}${upkLine}${digLine}`; grid.appendChild(card); const cc = card.querySelector('canvas').getContext('2d'); cc.translate(68, 52); cc.scale(1.05, 1.05); (BART[key] || BART.factory)(cc, d.w, d.h); card.onclick = () => { const l = bldLocked(d); if (l) return toast(l); G.terrainMode = 0; G.place = (G.place === key ? null : key); G.sel = null; refreshSel(); buildBuildBar(); };
     if (st) { card.onmouseenter = () => { stabPreview = { txt: (st > 0 ? '+' : '') + capN + ' stab cap', col: st > 0 ? '#7cffb0' : '#ff8a6a' }; }; card.onmouseleave = () => { stabPreview = null; }; } }
   if (typeof kbDecBuild === 'function') kbDecBuild();
 }
@@ -15047,8 +15109,11 @@ function projCardInner(p, k) {
     if (stage.note) html += `<div class="projTeaser">${stage.note}</div>`;
     if (stage.reqs && stage.reqs.length) html += `<div class="projReqs">` + stage.reqs.map(projReqRowHtml).join('') + `</div>`;
     html += unmet.length ? `<div class="projStatus">Waiting on construction</div>` : '';
+    const secN = projSecCount(p), eta = projEtaGame(p);
+    if (projSecKeys(p).length) html += `<div class="projStatus">Sections: +${ecoFmt(secN * .5)}% IC</div>`;
+    html += `<div class="projStatus">${eta === null ? 'Time to complete: waiting on construction' : 'Time to complete: ' + Math.ceil(eta / 0.45) + ' s'}</div>`;
     html += `<div class="projBar big"><i style="width:${pct.toFixed(0)}%"></i></div>`;
-  } else if (fog === 'done') html += `<div class="projDesc">${p.desc}</div><div class="projStatus done">Complete</div>`;
+  } else if (fog === 'done') html += `<div class="projDesc">${p.desc}</div>${projSecKeys(p).length ? `<div class="projStatus">Sections: +${ecoFmt(projSecCount(p) * .5)}% IC</div>` : ''}<div class="projStatus done">Complete</div>`;
   return html;
 }
 /* The ledger keeps one persistent card element per project and only rewrites a card whose markup changed (setHTML),
@@ -15202,6 +15267,20 @@ function gameTap(px, py, button) {   // shared by mouse (mousedown) and touch (t
   if (G.place) { if (button === 2) { G.place = null; buildBuildBar(); return; } placeBuilding(G.place, wx); if (!(keys['shift'])) { G.place = null; buildBuildBar(); } return; }
   const hit = pickAt(wx, wyc); G.sel = hit ? hit.o : null; refreshSel();
 }
+/* BUILD-A-ROW - with a building picked, a left-drag along the ground lays a row of ghosts; release places what you can afford, in order. A plain click still places one. */
+const ROW = { on: false, key: null, x0: 0, x1: 0 };
+function rowSlots(key, x0, x1) { const d = BUILD_DEFS[key], step = d.w + 4, n = Math.min(80, Math.floor(Math.abs(x1 - x0) / step) + 1), dir = x1 >= x0 ? 1 : -1, out = []; for (let i = 0; i < n; i++) out.push(x0 + dir * i * step); return out; }
+function rowPlace(key, xs) {
+  const d = BUILD_DEFS[key], ug = placeUg(key), ugLvl = digLevel(key), native = ug && (d.rail || d.autoBury), ugMul = ug && !native ? 1.5 + (ugLvl - 1) * .6 : 1;
+  const icc = Math.round(d.ic * ugMul), mpc = Math.round(d.mp * (ug && !native ? 1.3 : 1) * ugMul), infc = infCostOf(d, ug && !native ? ugLvl : 0); let placed = 0;
+  toastMute = true;
+  try { for (const x of xs) { if (G.ic < icc || G.mp < mpc || G.inf < infc) break; if (bldLocked(d) || !canPlace(key, x, ug)) continue; const before = G.sites.length; placeBuilding(key, x); if (G.sites.length > before) placed++; else if (d.fund) placed++; } } finally { toastMute = false; }
+  toast(placed ? 'Placed ' + placed : 'Placed 0. ' + (G.ic < icc ? 'Not enough IC.' : G.mp < mpc ? 'Not enough manpower.' : G.inf < infc ? 'Not enough influence.' : 'No valid spot.')); return placed;
+}
+function drawPlaceGhost(key, wx, ok) {
+  const d = BUILD_DEFS[key], px = sx(wx), ug = placeUg(key), oy = ug ? UG_DEPTH * digLevel(key) : 0, gy = (d.needWater ? seaLevelY(wx) : groundY(wx)) + oy;
+  c.globalAlpha = .55; if (ug) { c.strokeStyle = 'rgba(202,160,48,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, groundY(wx)); c.lineTo(px, gy - d.h * .5); c.stroke(); } if (!ug && !d.needWater && !d.seabed) drawFoundation(wx, px, gy, d.w * .55); c.save(); c.translate(px, gy); (BART[key] || BART.factory)(c, d.w, d.h); c.restore(); if (d.seabed) seabedWash(c, px, gy, d.w, d.h, seaLevelY(wx)); c.strokeStyle = ok ? '#6dffb0' : '#ff5a5a'; c.lineWidth = 1.5; c.strokeRect(px - d.w / 2, gy - d.h, d.w, d.h); c.globalAlpha = 1;
+}
 function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pendingStrike = null; G.sel = null; closeStrike(); buildBuildBar(); refreshSel(); }
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
@@ -15222,15 +15301,18 @@ cv.addEventListener('mousedown', e => {
   if (mode !== 'game' || !G) return;
   const inMM = !HK.miniOff && e.clientX >= MM.x && e.clientX <= MM.x + MM.w && e.clientY >= MM.y && e.clientY <= MM.y + MM.h, busy = G.place || G.targeting || G.terrainMode || G.strikeMode;
   if (e.button === 1) e.preventDefault();
+  if (e.button === 0 && !inMM && G.place && !G.targeting && !G.terrainMode && !G.strikeMode) { ROW.on = true; ROW.key = G.place; ROW.x0 = ROW.x1 = scrToWX(e.clientX); return; }   /* build-a-row: placement waits for release so a drag can lay a row */
   if (e.button === 0 && (inMM || busy)) { gameTap(e.clientX, e.clientY, 0); return; }
   MD.on = true; MD.btn = e.button; MD.x0 = MD.sx = e.clientX; MD.y0 = MD.sy = e.clientY; MD.drag = false;
 });
 addEventListener('mousemove', e => {
+  if (ROW.on) ROW.x1 = scrToWX(e.clientX);
   if (!MD.on || !G || mode !== 'game') return;
   if (!MD.drag && Math.hypot(e.clientX - MD.x0, e.clientY - MD.y0) > 6) MD.drag = true;
   if (MD.drag) { const z = cam.z || 1; cam.x = clampCam(cam.x - (e.clientX - MD.sx) / z); cam.y = clampCamY(cam.y - (e.clientY - MD.sy) / z); cam.manualT = 3.5; MD.sx = e.clientX; MD.sy = e.clientY; }
 });
 addEventListener('mouseup', e => {
+  if (ROW.on) { ROW.on = false; if (e.button !== 0 || !G || mode !== 'game' || G.place !== ROW.key) return; ROW.x1 = scrToWX(e.clientX); const xs = rowSlots(ROW.key, ROW.x0, ROW.x1); if (xs.length > 1) { rowPlace(ROW.key, xs); if (!keys['shift']) { G.place = null; buildBuildBar(); } } else gameTap(e.clientX, e.clientY, 0); return; }
   if (!MD.on) return; MD.on = false; if (e.button !== MD.btn) return;
   if (MD.drag) { MD.drag = false; return; }
   if (!G || mode !== 'game') return;
@@ -15298,6 +15380,7 @@ function setHTML(el, s) { if (!el || el._h === s) return; el._h = s; el.innerHTM
 function setText(el, s) { if (!el || el._t === s) return; el._t = s; el.textContent = s; }
 function syncHUD() {
   fxTick();
+  try { econCardTick(); } catch (er) {}   /* economy cards: payback, glow, income flash */
   { const ch = document.getElementById('fxChip'); if (ch && _fxChipQ !== FX_Q) { _fxChipQ = FX_Q; ch.style.display = FX_Q < 1 ? '' : 'none'; setText(ch, 'FX ' + Math.round(FX_Q * 100) + '%'); } }
   if (!G) return;
   setText(document.getElementById('hIc'), Math.floor(G.ic));
@@ -16058,6 +16141,30 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     for (const b of G.buildings) { if (b.done === false || b.captured || b.hp <= 0 || !b.d.weapon) continue; const d = b.d, ceil = d.ceil != null ? d.ceil : .8; if (!(ceil <= .6 || d.noGround)) continue; s += (d.dmg || 1) / Math.max(.1, d.rate || 1); }
     return s;
   }
+  const READY_MATTERS = {
+    thinEconomy: 'Income is what buys every unit before the drop. Power Plants are in Econ.',
+    noBombardDefense: 'Bombardment hits your cities first. Interceptors and Sentries are in Def.',
+    capInsufficient: 'Units over the cap cannot be fielded. Housing Blocks are in Econ.',
+    noSpaceReach: 'Orbital units launch from a Space Center, in Produce.',
+    noFlagshipReach: 'The flagship sits in high orbit. Railguns and orbital units are in Produce.',
+    noPdPierce: 'Single shots die in the grid. Microrocket Batteries are in Def.',
+    noArmy: 'Nothing else stands between the fleet and your cities. Units are in Produce.',
+    underMobilized: 'Unfielded strength is wasted. Queue units in Produce.',
+    noAA: 'Air raids go unanswered without AA. Hailstorms and SAMs are in Produce and Def.',
+    noHighReach: 'High hostiles stay untouchable. Aircraft and railguns are in Produce.',
+    noInterceptors: 'Busters flatten what they hit. Interceptors are in Def.',
+    noCityDefLanding: 'Landings take undefended cities. Bunkers are in Def.',
+    capitalUndefended: 'The capital is the target. Bunkers and AA are in Def.',
+    cityZeroDefenders: 'An empty city is an open door. Bunkers are in Def.',
+    noProd: 'Production buildings turn income into units. Factories are in Produce.',
+    richUnarmed: 'Banked IC does nothing in a fight. Units are in Produce.',
+    lowStabCap: 'A low ceiling leaves no room for losses. Comms Towers are in Econ.',
+    lowManpower: 'Manpower limits how much army you can field. Housing is in Econ.',
+    hoardingInf: 'Influence unspent is research unbought. Open Research.',
+    unclaimedNodes: 'Deposits give free income. Extractors are in Econ.',
+    noNavy: 'The sea is open to you. Shipyards are in Produce.',
+    airExposed: 'The opening salvo hits aircraft hardest. SAM Batteries are in Def.',
+  };   /* one line each: why the gap matters and where to fix it */
   const READY_REASONS = [
     { id: 'thinEconomy', sev: 'high', get why() { return 'Your nation is barely mobilized. Income is ' + Math.round(G.icR || 0) + ' IC/s against a pace of ' + Math.round(paceNow()) + '.'; }, fix: 'Build Power Plants. Each one raises income, and income buys more of them.',
       check: (G, it) => tutPrepFrac() > 0.4 && (paceBelow() || G.buildings.filter(b => b.done !== false && !b.captured && b.d && (b.d.cat === 'ECON' || b.d.cat === 'PROD')).length < 6) },
@@ -16158,7 +16265,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     { id: 'weight', sel: '.cell.army', title: 'WEIGHT ISN\'T HEADCOUNT', when: (G, T) => !!T._heavyQueued, body:
       'That last unit weighs as much as two rifle squads against your army cap. Mass is always allowed — a big force just costs more bodies. Check the ARMY cell\'s weight/cap number before you commit to something heavy.' },
     { id: 'stability', sel: '.cell.stab', title: 'STABILITY IS THE SOURCE', when: (G, T) => effStab() <= (G.stabCap || 65) - 8 || tutCountB('comms') + tutCountB('propaganda') + tutCountB('radar') > 0, body:
-      'Stability is the SOURCE of your Influence — the higher it runs, the faster influence flows. <b>Comms Towers</b>, <b>Propaganda Bureaus</b> and <b>Radar</b> raise the CEILING; losses to the fleet spend it down. Below 30 the nation goes to Total War, and stability never ends the game.' },
+      'Stability is the SOURCE of your Influence — the higher it runs, the faster influence flows. <b>Comms Towers</b>, <b>Propaganda Bureaus</b> and <b>Radar</b> raise the CEILING; losses to the fleet spend it down. Below 30 the nation drifts toward Total War. ' + STAB_RULE },
     { id: 'garrison', sel: '.cell.garr', title: 'GARRISON IS FREE', when: (G, T) => G.units.some(u => u.garrison), body:
       'Those are free defenders your Bunkers, Barracks and Airbases raise on their own — a completely separate track from your manually-produced army, at the cost of a little IC/s upkeep.' },
     { id: 'reentry', sel: null, title: 'THE RE-ENTRY WINDOW', when: (G, T) => G.phase === 'invasion' && G.enemies.some(e => e.reentry), body:
@@ -16403,11 +16510,11 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
   }
   function tutOpenDiagnosis(gaps) {
     if (!G || G.over) return;
-    if (G.tut && G.tut.handHold !== 'off' && !G.paused) { G.paused = true; G._evtAutoPause = true; }   /* only the Guided modes pause for the gap check */
+    if (!G.paused) { G.paused = true; G._evtAutoPause = true; }   /* a high-severity gap pauses the gap check in every guidance mode */
     const top = gaps.slice(0, 3);
     const body = document.getElementById('tutDiagGaps');
     if (body) body.innerHTML = top.length
-      ? top.map(g => `<div class="tr-gap ${g.sev}"><b>${g.sev === 'high' ? '⚠' : '·'} ${g.why}</b><br><span style="opacity:.8">${g.fix}</span></div>`).join('')
+      ? top.map(g => `<div class="tr-gap ${g.sev}"><b>${g.sev === 'high' ? '⚠' : '·'} ${g.why}</b><br><span style="opacity:.8">${READY_MATTERS[g.id] || g.fix}</span></div>`).join('')
       : '<div class="tr-ok">Nothing glaring — you might just be cutting it close on the numbers.</div>';
     const acts = document.getElementById('tutDiagActions'); if (acts) acts.innerHTML = tutDiagActionsHtml();
     tutWireDiagActions();
@@ -16415,6 +16522,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     openModal('tutDiagModal');
   }
   // recomputes the readiness score + gap list ~1/s during PREP (called from tutAdvTick's G.advT accumulator)
+  function tutGuideOn(T) { return !!(T && (T.readyPanels || T.diagnosis || T.tips || T.lessons || T.hideUnimportant || (T.handHold && T.handHold !== 'off'))); }   /* any guidance mode except Off */
   function tutReadyTick() {
     if (!G || G.phase !== 'prep') return;
     const T = G.tut, it = curIntent();
@@ -16427,10 +16535,12 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     gaps.sort((a, b) => (a.sev === 'high' ? 0 : 1) - (b.sev === 'high' ? 0 : 1));
     G.readiness = { score: wsum ? score / wsum : 1, gaps };
     if (T.readyPanels) renderReadyPanel();
-    if (T.diagnosis && !T.readyShown && G.prepTimer <= 20) {
+    G._rdyTop = gaps.length ? gaps[0].why : '';
+    if (tutGuideOn(T) && !T.readyShown && G.prepTimer <= 20) {
       T.readyShown = true;
       if (T.readyPanels) { readyExpanded = true; renderReadyPanel(); }   // AUTO-EXPAND ONCE — the T-20 re-entry beat is exactly when a collapsed pill would otherwise get missed
-      if (gaps.some(g => g.sev === 'high') || G.readiness.score < 0.5) tutOpenDiagnosis(gaps);
+      if (gaps.some(g => g.sev === 'high')) tutOpenDiagnosis(gaps);
+      else toast(gaps.length ? '⚠ T-20: ' + gaps.slice(0, 3).map(g => READY_MATTERS[g.id] || g.fix).join(' ') : 'T-20: no gaps found. The fleet is close.');
     }
   }
 
@@ -16489,7 +16599,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     const infCap = TUNE.INF_CAP, mpCap = TUNE.MP_CAP;
     // stabLow — stability danger, highest priority
     if (eff < TUNE.STAB_LOW || (stabTrend <= TUNE.STAB_TREND && eff < 55))
-      return { id: 'stabLow', body: '▸ <b>Stability</b>’s slipping. Ease off dangerous research, and raise your cap with <b>Comms Towers / Propaganda</b> — below 30 the nation goes to Total War, and at zero soldiers desert.' };
+      return { id: 'stabLow', body: '▸ <b>Stability</b>’s slipping. Ease off dangerous research, and raise your cap with <b>Comms Towers / Propaganda</b> — below 30 the nation drifts toward Total War. ' + STAB_RULE };
     // lateAA — T-90 and nothing that can shoot at the sky yet
     if (G.phase === 'prep' && G.prepTimer > 0 && G.prepTimer < 90 && !tutAnyUnit(u => u.d && u.d.noGround) && !tutAnyDone(b => b.d && b.d.noGround))
       return { id: 'lateAA', body: '▸ Under 90 seconds and you have <b>no anti-air</b> — get an AA "Hailstorm" or a SAM up now, not after the fleet\'s already in your sky.' };
@@ -16522,7 +16632,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     const T = G && G.tut; if (!T) return;
     // ★ READINESS SYSTEM — independent of hand-holding (readyPanels/diagnosis are separate toggles
     // from handHold; a Streamlined/Oversight run has readyPanels on with T.off true)
-    if (T.readyPanels || T.diagnosis) { try { tutReadyTick(); } catch (e) {} }
+    if (tutGuideOn(T)) { try { tutReadyTick(); } catch (e) {} }
     else if (readyEl) { readyEl.classList.remove('show'); }
     // PROGRESSIVE REVEAL — also independent of hand-holding (Streamlined is hideUnimportant with handHold off)
     if (T.hideUnimportant) { try { tutRevealTick(); } catch (e) {} }
@@ -16620,7 +16730,7 @@ loadAchievements(); resize(); layoutEarth(); seedTerrain(); requestAnimationFram
     }
     // kick the readiness panel immediately — the match STARTS paused (read & plan first), so without this
     // nudge a readPanels-on run would show nothing until the player presses Space and the sim tick reaches it
-    if (G && G.tut && (G.tut.readyPanels || G.tut.diagnosis)) { try { tutReadyTick(); } catch (e) {} }
+    if (G && G.tut && tutGuideOn(G.tut)) { try { tutReadyTick(); } catch (e) {} }
     if (!G || !G.tut || G.tut.off || ov) return;   // no hand-hold requested (or already showing something) — nothing to spotlight
     lock('#btnRes'); lock('#btnStrike');
     openSpotlight(G.tut.handHold === 'heavy' ? HAND_STEPS_HEAVY : HAND_STEPS_LIGHT, { onComplete: enterIndustry, onSkip: skipAll });

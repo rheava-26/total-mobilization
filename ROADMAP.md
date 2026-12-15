@@ -538,7 +538,13 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🔨 v4.20.4 REHEARSAL (2026-12-15, building; `fix424`, brief `scratchpad/lanes/RW24.md`).**
+**✅ SHIPPED v4.20.4 REHEARSAL (2026-12-15; `fix424` `a4f317ef`, brief `scratchpad/lanes/RW24.md`).** The rewind passed its gate:
+- the fingerprint matches after restore;
+- rewinding twice works, including from mid-invasion;
+- snapshots take about 2.4 ms each, and 11 of them add 6.7 MB of heap;
+- terrain (`levels`, `fills`, `craters`) is the only sim state outside `G`, and it is cloned too.
+
+The modal fires once when far behind and never when on pace. Boot PASS, photo warning ✓. Weak spot: "300 s" lands at the nearest 30 s snapshot (about 309 s).
 - **Corrections from the President:**
   - Factories don't pay. IC comes from Power Plants, Extractors, the seabed OTEC Plants and Current Turbines, and Dam Sections. Claude's v4.20.2–3 text was wrong.
   - Make the words meaner. The President's lines are used verbatim: "The fleet will crush you at this pace…" and "You have no anti-missile interceptors. You are going to get destroyed by the bombardment waves."

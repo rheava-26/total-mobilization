@@ -568,7 +568,17 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - "I build tanks. Tanks get faster and cheaper if I keep building them and if in bigger batches. Other units become cheaper. Small chance for units directly adjacent to them on the menu to also be built. Rewards big bursts of construction and building, like how influence already works. I stop building. The speedup ramps down."
   - Meant as "an obvious thing to use while you're building up influence, and it rewards more subtly than everything else."
   - Claude's note: it's the mirror of influence momentum (saving grows influence; spending grows production) and it rewards the loop itself.
-- **Approved, building now as v4.20.6** (`fix426`, brief `scratchpad/lanes/FIX26.md`):
+- **✅ SHIPPED v4.20.6 APPROVED FIXES** (`fix426` `46525311`; brief `scratchpad/lanes/FIX26.md`).
+  - **Checks:**
+    - the builder's checks all passed;
+    - Claude: text lint PASS (`scratchpad/coord/lint_text.mjs`), boot PASS, photo warning ✓;
+    - a real-mouse check on three random maps: a single click places 1, and a drag lays a row (2–7 by terrain).
+  - **Behaviour notes:**
+    - placement now happens on mouse release;
+    - the glow counts only player-placed buildings (each city starts with 6);
+    - each project section adds +0.5% IC (`projSecMul`);
+    - the T-20 gap modal no longer opens for a low readiness score alone.
+  - **Items:**
   - one loss-rule source plus a lint;
   - payback lines;
   - the best-buy glow (first matches only);

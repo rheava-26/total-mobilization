@@ -538,6 +538,16 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**🔨 v4.20.3 PACE (2026-12-15, building; `fix423`, brief `scratchpad/lanes/PACE23.md`).**
+- **Why:** dad played with an AI chatbot coaching him live, and still never mobilized. The President: make "money fast and early" clear from the start, so the game says "this won't go well at this volume, you really should want more."
+- **What:**
+  - a prep-only HUD pace chip, showing income against a target curve per intent;
+  - three checkpoint toasts at 15/40/70% of prep while behind;
+  - an opening "money comes first" line for the first 3 matches;
+  - the help line leads with money;
+  - an AAR row, "Income at re-entry (pace T)".
+- **Targets are first guesses,** to calibrate from that report row: recon 120, decap 200, invasion 300, glass 400, extinction 600 IC/s at re-entry, on a curve `T·f^1.4`.
+
 **🧪 FIRST OUTSIDE PLAYTEST (2026-12-15): the President's dad, three matches** (uploads `round1..3-report.html`). All three were on the default GENERAL / Full Invasion, and all three were lost after 34 s, 13 s and 13 s of combat.
 - **The economy never started:** 3 or 4 buildings per match, 5k–11k IC earned, a peak of 21–29 IC/s. He sat at the IC, manpower and influence caps.
 - **The President's reports 11–13 for comparison:** 250–330 buildings, 245k–514k IC, 485–1,917 IC/s, 3–5 min of combat.

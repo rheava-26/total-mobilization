@@ -538,7 +538,7 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
-**🔨 v4.20.3 PACE (2026-12-15, building; `fix423`, brief `scratchpad/lanes/PACE23.md`).**
+**✅ SHIPPED v4.20.3 PACE (2026-12-15; `fix423` `4059fe05`, brief `scratchpad/lanes/PACE23.md`).** Builder checks passed: chip red at 13/299 and green at 520; each checkpoint toast fires once; chip hidden after re-entry; opening line for matches 0–2; the report row renders. Claude: the chip fits at 390 px with no overflow; boot PASS; photo warning ✓. Note: custom scenarios use the invasion target.
 - **Why:** dad played with an AI chatbot coaching him live, and still never mobilized. The President: make "money fast and early" clear from the start, so the game says "this won't go well at this volume, you really should want more."
 - **What:**
   - a prep-only HUD pace chip, showing income against a target curve per intent;

@@ -538,6 +538,48 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**📝 THE PRESIDENT'S REVIEW OF THE INDUSTRIALIZATION CHECKLIST (2026-12-15). READ BEFORE PROPOSING ANYTHING.**
+- **The President's note:** "I never fully commit to any of the ideas brought up so far. I only mentioned them in passing. I also lost my 'veto' ticker? I want to veto most of these because they aren't my ideas and most of them still have the issue of 'I threw myself into a bad situation and have no counterplay'. The whole point of some mechanics gets tossed away almost immediately."
+  - The President confirmed the meaning: most proposals **reward the wrong thing**. They pay you for sitting at a cap instead of pushing you to build.
+- **What Claude did wrong:**
+  - treated passing ideas (retooling, aquatic) as commitments and briefed a Parliament to "develop the President's idea";
+  - gave the checklist no veto;
+  - used jargon the President couldn't read ("one mix list", "headless check", "Capital Works", "stage 1 to 5").
+- **Standing rules from the review:**
+  - **Push the player to build and spend; never reward idling.** "The point is to push you to build and use it, not to reward you for sitting at the cap." Influence can always go into research.
+  - **Don't force a playstyle.** "Let them scrape their knees." The first playtester later won a match (no report).
+  - **Indirect methods** over brute force, and no hard-number targets ("my estimate was very rough").
+  - **The tutorial must not feel like a tutorial.** Handcraft it later; early actions should change how the game angles itself through the event system.
+  - **Lessons are nonintrusive:** slow or blur the outside of the game and point at the thing (like the focus beat).
+  - **Don't push Parliament seats toward "wacky" ideas;** forced weirdness flattens the rest.
+  - **Every decision doc carries a veto.**
+- **Vetoed:**
+  - Overflow Law, Decrees and Drill (they reward sitting at the cap);
+  - the Industrial Grid;
+  - the staircase and the first-run preset (restrictive, forces a playstyle);
+  - "the fleet shoots what pays" (already exists).
+- **Later:**
+  - Retooling: with a future stability rework, since there are only so many districts.
+  - The aquatic branch ("Wait"): underwater cities are good because they're absurdly hard to approach and hit, and factories are detected once since they don't move. It's not about transport. Claude took the earlier remark too literally.
+  - How to Play and the handcrafted tutorial.
+- **Hold:** orbital stations and the extended exosphere.
+- **The "influence vent"** means the late-game allies system, not a new mechanic.
+- **💡 BANKED, the President's own idea: production momentum** (the President chose "bank it"):
+  - "I build tanks. Tanks get faster and cheaper if I keep building them and if in bigger batches. Other units become cheaper. Small chance for units directly adjacent to them on the menu to also be built. Rewards big bursts of construction and building, like how influence already works. I stop building. The speedup ramps down."
+  - Meant as "an obvious thing to use while you're building up influence, and it rewards more subtly than everything else."
+  - Claude's note: it's the mirror of influence momentum (saving grows influence; spending grows production) and it rewards the loop itself.
+- **Approved, building now as v4.20.6** (`fix426`, brief `scratchpad/lanes/FIX26.md`):
+  - one loss-rule source plus a lint;
+  - payback lines;
+  - the best-buy glow (first matches only);
+  - the income flash and a first-doubling toast;
+  - build-a-row by drag, for any building;
+  - the T-20 s check in every mode;
+  - rewind mentions;
+  - the video stub removed;
+  - full placement reasons;
+  - per-section project payoffs plus a completion ETA.
+
 **✅ SHIPPED v4.20.5 PLAYTEST FIXES (2026-12-15; `fix425` `0bdee8eb`).**
 - **What shipped:**
   - one rule for losing (Quick Start, the manual, the advisor);

@@ -2,6 +2,7 @@
 // Start it once in the background:  node player.mjs <url> [width] [height] [mobile]
 // Then call it with curl, e.g.:      curl -s "http://127.0.0.1:9333/shot"
 // The page's clock is FROZEN: time in the page only moves when you call /wait?ms=N.
+// Every command is appended to actions.log (screenshots appear as their file names), for a replay afterwards.
 import http from 'http';
 import fs from 'fs';
 import { createRequire } from 'module';
@@ -21,12 +22,13 @@ await page.clock.install();
 await page.goto(url, { waitUntil: 'domcontentloaded' });
 await page.clock.runFor(1500);
 let n = 0;
+const actions = fs.createWriteStream('actions.log', { flags: 'a' });
 const q = (u, k, d) => { const v = u.searchParams.get(k); return v == null ? d : v; };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); let out = 'ok';
   try {
     switch (u.pathname) {
-      case '/shot': { const f = `shots/${String(++n).padStart(3, '0')}.png`; await page.screenshot({ path: f, timeout: 60000 }); out = f; break; }
+      case '/shot': { const f = `shots/${String(++n).padStart(3, '0')}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 70, timeout: 60000 }); out = f; break; }
       case '/click': await page.mouse.click(+q(u, 'x'), +q(u, 'y'), { button: q(u, 'button', 'left') }); await page.clock.runFor(100); break;
       case '/tap': await page.touchscreen.tap(+q(u, 'x'), +q(u, 'y')); await page.clock.runFor(100); break;
       case '/drag': { await page.mouse.move(+q(u, 'x1'), +q(u, 'y1')); await page.mouse.down(); await page.mouse.move(+q(u, 'x2'), +q(u, 'y2'), { steps: 12 }); await page.mouse.up(); await page.clock.runFor(100); break; }
@@ -40,5 +42,6 @@ http.createServer(async (req, res) => {
       default: out = 'endpoints: /shot  /click?x=&y=&button=left|right  /tap?x=&y=  /drag?x1=&y1=&x2=&y2=  /move?x=&y=  /key?k=Space  /type?text=  /wheel?dy=  /wait?ms=  /text  /log';
     }
   } catch (e) { out = 'error: ' + e.message; }
+  if (u.pathname !== '/') actions.write(u.pathname === '/shot' ? `${out}\n` : `  ${u.pathname.slice(1)} ${decodeURIComponent(u.search.slice(1))}\n`);
   res.end(out + '\n');
 }).listen(9333, () => console.log('ready on http://127.0.0.1:9333'));

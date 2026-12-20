@@ -502,6 +502,18 @@
       - She can't switch some sessions from Plan to Auto. Auto shows only if the org allows it and the selected model supports it.
       - Verbose thinking is hidden.
       - I told her what the docs say. Rebuild question still unanswered.
+  - ▶ 12-20 Eve said yes ("if you feel like it's necessary, do that"). She also asked me to run a couple of worlds and find a good seed, and to tell the agents dying is not a big deal, then let them run.
+    - ✅ Toolchain rebuilt in 181 s (setup_toolchain.sh).
+      - Thorium + WOTG/Fargo/LuiAFK came back via anonymous DepotDownloader 3.4.0, the route Eve approved 11-14. Thorium uses the 2026.6 build; everything sits in /home/user/mods-cache at the env.sh paths.
+      - No environment setup script: this is the Default env, the repo-only rule applies, and a limited-network env would block the Steam CDN. A reset costs about 5 min now.
+      - TODO: add the DepotDownloader fetch to setup_toolchain.sh.
+    - ▶ `movepass4r` (OPUS builder, Eve's "go crazy"), branch pushed after every commit, ports 9630-9639. It redoes the 8 lost movepass4 fixes from the notes below, then continues: dig next-step, frozen build_up, stuck-way-exists, flailing.
+    - ▶ `worlds` (Sonnet, ports 9640-9649): regenerates pristine AdaCmp from its recipe (2026-12-05-model-comparison.md: seed ada-run2-quartz, sha256 5392413477ff), puts copies in /home/user/long/*/world, baselines the bench on 3.1.27 as regen-327.jsonl.gz, branch worlds-1220.
+    - ▶ CHILD SESSION session_015x7nu58k5u99yThefqCPmk "Levy squad run 2026-12-20" (Opus operator, its own container).
+      - It picks the world first: 8 seeds, measured, maps, my review.
+      - Squad: Ada on Opus + 5 Haiku (Belle, Xylia, Jane, Bunny, Calypso), on 3.1.27 with Calamity.
+      - Eve's prompt line goes in: dying is not a big deal.
+      - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
     - Results:
       - Bench 155 → 168/361, deaths 1 → 0.

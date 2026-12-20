@@ -538,7 +538,15 @@
           - Belle diagnosed it herself, warned the squad in chat, asked for a block at (3196,410), and filed it as a bug with the feedback tool.
           - The operator is not intervening (world edits = cheating).
           - Fix ideas (agent-only, untested): respawn on the nearest safe floor when spawn is over a lethal drop; a falling reflex (place a block/platform or hook when the landing is lethal, as a player would); a dig_hold warning when opening a shaft under spawn.
-          - Asked Eve whether to apply a fix to the live run (a disclosed restart) or keep hands off.
+          - EVE 12-20 (design + authority):
+            - "add a little bit of a spawn change so they spawn in within like 5-10 blocks... add random variants to the spawning".
+            - "You don't have to ask me for recursive permission. I'm giving you full authority to go crazy with it."
+            - ▶ `respawnfix` builder (Sonnet, ports 9650-9659, branch pushed per commit): EVERY agent spawn/respawn lands at a random column within ±10 of spawn on safe floor (widen to ~40 only if none is safe; else plain spawn + log); agents are told when spawn sits over a drop; a dig warning on the spawn column. Switches LEVY_SPAWNSPREAD / LEVY_SAFERESPAWN / LEVY_SPAWNDIGWARN.
+            - The squad operator is told (priority next): when the commit lands, save, stop, rebuild, restart on the same world, rebind, disclose.
+      - ▶ CHILD SESSION session_015x7nu5MR5RNacNbdpHh84f "Levy solo Ada runs on AdaCmp 2026-12-20" (Opus operator, own machine).
+        - A controlled replication of the 12-05 Opus run (3.1.19), on 3.1.27 (+respawnfix if ready), regenerated AdaCmp: 3 × 100-min solo Opus Ada runs (parallel if ≥55 tps).
+        - Measures game stats plus a MOVEMENT table (per-call outcomes, stuck/h, time stuck).
+        - Branch run-1220-solo; the data doubles as bench material, since it's the same world as the 361 cases.
         - LESSON: cross-session messages can take ~40-50 min to arrive (queued 19:18/19:34, delivered 20:12). Don't hinge a child's decision on a fast reply.
         - Regeneration test (OBSERVED by the child): Calamity worldgen is NOT bit-repeatable.
           - The same seed with no Levy also mismatches the hash. All diffs are at x 6071-6283 (Abyss and Sulphur Sea, east edge).

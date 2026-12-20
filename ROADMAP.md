@@ -543,6 +543,7 @@
             - "You don't have to ask me for recursive permission. I'm giving you full authority to go crazy with it."
             - ▶ `respawnfix` builder (Sonnet, ports 9650-9659, branch pushed per commit): EVERY agent spawn/respawn lands at a random column within ±10 of spawn on safe floor (widen to ~40 only if none is safe; else plain spawn + log); agents are told when spawn sits over a drop; a dig warning on the spawn column. Switches LEVY_SPAWNSPREAD / LEVY_SAFERESPAWN / LEVY_SPAWNDIGWARN.
             - The squad operator is told (priority next): when the commit lands, save, stop, rebuild, restart on the same world, rebind, disclose.
+            - The squad operator caught that add_agent's RejoinBody (AgentAdmin.cs:139-151) places a rebound body at its bed or Main.spawnTile, the shaft lip. Relayed: the spread + safe floor must also cover rejoin. Its restart path: stop supervisors, save, exit, rebuild, boot, add_agent with old levy_id/token and start_kit:false, copy notes, relaunch with FIRST_PROMPT=cont (c1d3e25).
       - ▶ CHILD SESSION session_015x7nu5MR5RNacNbdpHh84f "Levy solo Ada runs on AdaCmp 2026-12-20" (Opus operator, own machine).
         - A controlled replication of the 12-05 Opus run (3.1.19), on 3.1.27 (+respawnfix if ready), regenerated AdaCmp: 3 × 100-min solo Opus Ada runs (parallel if ≥55 tps).
         - Measures game stats plus a MOVEMENT table (per-call outcomes, stuck/h, time stuck).

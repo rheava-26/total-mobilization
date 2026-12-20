@@ -46,3 +46,17 @@ Renders are in `2026-12-20-world-pick/`. `<seed>_map.png` is the whole world at 
 6. **levy-squad-02.** The Jungle is 800 west, on the same side as the Crimson (1,900 west), and the cave 193 east drops 496 tiles.
 7. **levy-squad-04.** The Corruption is 250 tiles from spawn.
 8. **levy-squad-09.** A chasm opens at spawn, and the Corruption is 250 tiles away.
+
+## Regenerating 01 with Levy enabled (asked by the orchestrator)
+The orchestrator asked for 01 to be regenerated with Levy enabled and its sha256 compared to the measured one. A raw .wld hash also covers the header's creation time and world GUID, so a control was made as well: the same seed regenerated again without Levy. Both ran at 20:13 UTC in the gen slots, niced, beside the running squad run.
+
+OBSERVED:
+- **Original** (no Levy, 19:25): `183fef9c…331d20`.
+- **Control** (no Levy, 20:13): `77005b6c…986507`.
+- **With Levy** (Levy 3.1.27 b061bb5 enabled after CalamityMod, ThoriumMod present but not enabled): `816fb0be…128805`.
+- The raw hashes all differ, and so do the file sizes (6,832,328 / 6,828,604 / 6,831,687 bytes).
+- The parsed worlds agree on spawn (3195, 411), the Dungeon (5740, 363), Crimson, and all 386 chests.
+- Against the original, the control differs in 14 tiles, 2,821 liquid cells and 85 walls. The Levy build differs in 35 tiles, 2,942 liquid cells and 195 walls. Control and Levy differ from each other in 21 tiles.
+- Every difference is at x 6071-6283, y 524-655 (spawn is x 3195): the Calamity Abyss and Sulphurous Sea at the east edge. Nothing differs within 200 tiles of spawn.
+
+INFERRED: generation of this seed is not exactly repeatable even with the same mods, and the variation sits in Calamity's east-edge generation (liquid settling around modded blocks). Levy's result is inside that same noise, so there is no sign of a Levy worldgen effect, which agrees with the code reading. The run uses the original Levy-less generation (`183fef9c…`). It differs from a Levy-enabled generation only at the far east edge, about 3,000 tiles from spawn.

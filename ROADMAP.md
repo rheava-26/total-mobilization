@@ -544,6 +544,12 @@
             - ▶ `respawnfix` builder (Sonnet, ports 9650-9659, branch pushed per commit): EVERY agent spawn/respawn lands at a random column within ±10 of spawn on safe floor (widen to ~40 only if none is safe; else plain spawn + log); agents are told when spawn sits over a drop; a dig warning on the spawn column. Switches LEVY_SPAWNSPREAD / LEVY_SAFERESPAWN / LEVY_SPAWNDIGWARN.
             - The squad operator is told (priority next): when the commit lands, save, stop, rebuild, restart on the same world, rebind, disclose.
             - The squad operator caught that add_agent's RejoinBody (AgentAdmin.cs:139-151) places a rebound body at its bed or Main.spawnTile, the shaft lip. Relayed: the spread + safe floor must also cover rejoin. Its restart path: stop supervisors, save, exit, rebuild, boot, add_agent with old levy_id/token and start_kit:false, copy notes, relaunch with FIRST_PROMPT=cont (c1d3e25).
+      - EVE 12-20 (mid-run asks):
+        - (1) Every ~20 min, ask the squad "what is the one problem holding you back most right now?".
+        - (2) A "boss" observer agent that watches the game live and reports on them.
+        - → Sent to the squad operator: an Opus observer process (read-only, no body, never orders or hints). Every 20 min it posts the fixed question as "Command" in chat, reads the recorder/status/notes/chat/map, and appends an Observer log to the run doc; an hourly summary goes to me.
+        - Solo runs stay a clean replication: no mid-run check-ins.
+      - EVE 12-20 musing: research use of agent mode (paper? publishing? who'd want it for game testing? Terraria vs Minecraft for evals). Answered with advice; no action.
       - ▶ CHILD SESSION session_015x7nu5MR5RNacNbdpHh84f "Levy solo Ada runs on AdaCmp 2026-12-20" (Opus operator, own machine).
         - A controlled replication of the 12-05 Opus run (3.1.19), on 3.1.27 (+respawnfix if ready), regenerated AdaCmp: 3 × 100-min solo Opus Ada runs (parallel if ≥55 tps).
         - Measures game stats plus a MOVEMENT table (per-call outcomes, stuck/h, time stuck).

@@ -62,6 +62,8 @@ namespace Levy.Common.Agents.Body
 		public bool IsBusy => _cur != null;
 		public string CurrentAction => _cur?.Name;
 		public AgentActionResult LastResult { get; private set; }
+		/// <summary>A dig_hold or dig_to stood in the world spawn column (within a tile) below the spawn row: its result says if the shaft is a drop there.</summary>
+		private bool _dugSpawnColumn;
 		/// <summary>Every finished result, newest last (the last 32): a lab and a log read them.</summary>
 		public readonly List<string> History = new();
 
@@ -100,7 +102,7 @@ namespace Levy.Common.Agents.Body
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (n.Par != null && n.Par.GravDir < 0 && global::Levy.Common.Agents.Parity.BodyGravity.Refuses(a.Name)) return AgentActionResult.Fail($"{a.Name} walks on the floor and gravity is flipped: flip_gravity back first, or walk_ceiling along the ceiling");
 			if (_cur != null) return AgentActionResult.Fail($"the body is busy with {_cur.Name}: wait for it to end (script_status shows how far it is), or call cancel_action to stop it");
-			LastResult = null; Hands = AgentFrame.UseState.Fresh;
+			LastResult = null; Hands = AgentFrame.UseState.Fresh; _dugSpawnColumn = false;
 			AgentActionResult res;
 			int prevLava = TileNav.LavaAllow; TileNav.LavaAllow = n.Par?.LavaAllow ?? 0; // PARITY: a lava-proof body's own tile questions (stand here? route?) see lava as open
 			try { res = a.Start(this); }
@@ -115,11 +117,27 @@ namespace Levy.Common.Agents.Body
 		{
 			bool announce = _curTool && !quiet && ReferenceEquals(a, _cur); string toolName = _curToolName; _curTool = false;
 			_cur = null; Goal = null; Still = false; Kinematic = null; KeyDropMode = 0; JumpHeld = false; Steer = false;
+			res = SpawnShaftWarning(a, res);
 			LastResult = res;
 			History.Add(a.Name + ": " + res); if (History.Count > 32) History.RemoveAt(0);
 			try { a.Cleanup(this); } catch (Exception) { }
 			Npc?.AgentSettle();
 			if (announce) Announce(toolName ?? a.Name, res);
+		}
+
+		/// <summary>A dig that went down the world spawn column ends with one sentence on the drop it left there (a fall a body takes unhurt is not news). The dig is never blocked.</summary>
+		private AgentActionResult SpawnShaftWarning(AgentAction a, AgentActionResult res)
+		{
+			try
+			{
+				bool dug = _dugSpawnColumn; _dugSpawnColumn = false;
+				if (!dug || !AgentSafeRespawn.DigWarnOn || res == null || (a.Name != "dig_hold" && a.Name != "dig_to") || !SoldierNPC.FallDamageEnabled) return res;
+				int d = AgentSafeRespawn.SpawnDrop();
+				if (d <= AgentSafeRespawn.FreeFall) return res;
+				string w = d == int.MaxValue ? "an open drop" : $"a {d}-tile drop";
+				return new AgentActionResult { Ok = res.Ok, Reason = res.Reason + $" This shaft opens {w} under the spawn point." };
+			}
+			catch (Exception) { return res; }
 		}
 
 		/// <summary>The explicit end of a hand-started body action: an action_done event with what happened, or an action_failed event with the reason.</summary>
@@ -149,6 +167,7 @@ namespace Levy.Common.Agents.Body
 			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }
 			if (!AgentSwitch.Body(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
 			AgentActionResult res;
+			if (AgentSafeRespawn.DigWarnOn && !_dugSpawnColumn && (_cur.Name == "dig_hold" || _cur.Name == "dig_to")) { var f = FeetTile; if (Math.Abs(f.X - Main.spawnTileX) <= 1 && f.Y >= Main.spawnTileY) _dugSpawnColumn = true; }
 			try { _cur.Age++; res = _cur.Tick(this); }
 			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
 			if (res == null && _cur != null && _cur.Age > _cur.MaxTicks) res = AgentActionResult.Fail(_cur.Name + " timed out after " + _cur.MaxTicks / 60 + " s" + (_cur.Progress != null ? " (" + _cur.Progress + ")" : ""));

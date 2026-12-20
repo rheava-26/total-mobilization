@@ -30,7 +30,7 @@ namespace Levy.Common.Agents.Link
 			if (rec != null)
 			{
 				if (dead && !a.WasDead) { int hpBefore = a.LastLife; a.WasDead = true; a.LastLife = -1; EmitDeath(a, rec, hpBefore); ScriptsOnDeath(a); }
-				else if (!dead && a.WasDead && n != null) { a.WasDead = false; AgentRegistry.Emit(a, "respawn", a.Name + " is back on its feet at " + Where(n.Center) + "."); }
+				else if (!dead && a.WasDead && n != null) { a.WasDead = false; string pn = global::Levy.Common.Agents.Body.AgentSafeRespawn.TakeNote(rec.Id, out JObject pinfo); AgentRegistry.Emit(a, "respawn", a.Name + " is back on its feet at " + Where(n.Center) + "." + (pn != null ? " " + pn : ""), pinfo); }
 			}
 			if (n == null) return;
 			a.LastWho = n.whoAmI;

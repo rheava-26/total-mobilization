@@ -497,6 +497,11 @@
       - (4) The local tags levy-3.1.26 and levy-3.1.27.
     - LESSON: builders push their own branch after every commit, and irreplaceable run data (worlds, logs) gets archived off the container at once.
     - Eve 12-20: has 38% of her weekly limit to burn in a day; "go crazy". Rebuild plan proposed; waiting for her yes, per the rule to ask before recreating lost state.
+    - Eve 12-20, later: her Claude app updated and things broke.
+      - Remote Control is off, and her PC may be off. Her RimWorld bridge sessions need the PC, and the cloud "Rimworld modding project" session is blocked on it.
+      - She can't switch some sessions from Plan to Auto. Auto shows only if the org allows it and the selected model supports it.
+      - Verbose thinking is hidden.
+      - I told her what the docs say. Rebuild question still unanswered.
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
     - Results:
       - Bench 155 → 168/361, deaths 1 → 0.

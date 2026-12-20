@@ -530,6 +530,10 @@
         - Its cost is a quiet start: no cave mouth within 200, 3 near-surface chests. Runner-up 08 has the Jungle only ~700 W.
         - With 6 agents: default pauseOn rather than '*' (agreed; it's a disclosed deviation).
         - Asked it to regenerate 01 WITH Levy and compare sha256 183fef9c…, which tests "Levy has no worldgen pass".
+      - ▶ RUN STARTED 20:05 UTC on levy-squad-01 (segment-0 checkpoint 601140f, doc docs/agents/runs/2026-12-20-squad-run.md).
+        - Agents, all supervised and headless: a1 Ada (Opus); a2 Montiago, a3 Calypso, a4 Jeremy, a5 Sydney (COOP.md roster) and a6 Belle (Haiku). Death line live. WALL to 12-21 17:00 UTC.
+        - Baseline: server 1.7 GB RSS, 13.5% of a core while waiting.
+        - It said my reply didn't arrive within its 30 min. It picked 01 anyway; the with-Levy sha256 check may not have been seen.
           - Eve said tell it: sent the TM session the diagnosis and a reworded PLAY LOG section (actions/outcomes + tags, "no need to explain your reasoning", report item 8 without "unedited"), with fresh sessions. If those are flagged too, check the working-with-eve plugin text.
         - (Old guess, superseded:) Eve also saw "blocked for reasoning extraction" somewhere. Nothing like it in the child's events or my builders' state. INFERRED: maybe the app's new thinking display, which matches her "can't see verbose thinking".
       - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).

@@ -489,6 +489,14 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - ⚠ 12-20 CONTAINER REPLACED. The old disk is gone. Safe: everything pushed (worktree-levy-stardust at 5d5b527, so all code through 3.1.27 plus ROADMAP).
+    - LOST:
+      - (1) The whole toolchain: .NET, both tML installs, the Calamity/MS/SCL builds, ThoriumMod.tmod, the WOTG/Fargo tmods, the ship installs, the lab worlds. setup_toolchain.sh rebuilds everything except Thorium (supply-only) and the DepotDownloader mods.
+      - (2) The real-move bench worlds in /home/user/long (seg1-3 AdaCmp, squad). The bench can't run without them. Drive has "run4 squad" and "run5 squad" replay+log zips (12-07); unknown whether they hold the world.
+      - (3) The movepass4 code (1590d77 / movepass4w 46cbfae, never pushed). Its findings are in the entries below, so a redo is cheaper.
+      - (4) The local tags levy-3.1.26 and levy-3.1.27.
+    - LESSON: builders push their own branch after every commit, and irreplaceable run data (worlds, logs) gets archived off the container at once.
+    - Eve 12-20: has 38% of her weekly limit to burn in a day; "go crazy". Rebuild plan proposed; waiting for her yes, per the rule to ask before recreating lost state.
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
     - Results:
       - Bench 155 → 168/361, deaths 1 → 0.

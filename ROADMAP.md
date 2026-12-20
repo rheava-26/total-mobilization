@@ -513,6 +513,10 @@
       - It picks the world first: 8 seeds, measured, maps, my review.
       - Squad: Ada on Opus + 5 Haiku (Belle, Xylia, Jane, Bunny, Calypso), on 3.1.27 with Calamity.
       - Eve's prompt line goes in: dying is not a big deal.
+      - BLOCKED 19:18: the child's auto-mode classifier refused the Thorium DepotDownloader fetch as "Undermining Oversight" (here it was allowed).
+        - I told it not to route around it: no URL, no other route.
+        - It does the world pick meanwhile, without Levy at generation.
+        - Asked Eve: approve the call in that session, or have me hand it a prebuilt Levy.tmod so it never needs Thorium.
       - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
     - Results:

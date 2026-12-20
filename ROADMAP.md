@@ -549,6 +549,26 @@
         - (2) A "boss" observer agent that watches the game live and reports on them.
         - → Sent to the squad operator: an Opus observer process (read-only, no body, never orders or hints). Every 20 min it posts the fixed question as "Command" in chat, reads the recorder/status/notes/chat/map, and appends an Observer log to the run doc; an hourly summary goes to me.
         - Solo runs stay a clean replication: no mid-run check-ins.
+      - 20:56 OBSERVER LIVE (832fe47, tools/agents/observer/; speaker "High Command"; $0.45 per entry).
+        - First check-in, all six answered:
+          - Ada: no healing.
+          - Montiago: wood, plus move tools "no headway" in cave pockets.
+          - Calypso and Jeremy: gear and armour.
+          - Sydney: gel, plus station placement failing in cave pockets.
+          - Belle: night plan, weak weapon, and build_up out of the shaft slow and stalling with no error.
+        - THE LOOP CONTINUES.
+          - Calypso plugged (3195-3196,409), but falls kept happening, so the spawn feet are at or below the plug.
+          - Recall also lands at (3195,411) in the shaft.
+          - Ada's plug was refused by her own dig torch.
+          - ~13 shaft deaths by tick 127022. Deaths: Ada 9, Calypso 10, Belle 10; the others 0.
+        - Relayed to respawnfix: cover recall/teleport-to-spawn too, and reproduce a shaft starting AT the spawn tile with a plug one row above.
+        - Relayed to movepass4r for after its redo:
+          - go_to "no way" for an adjacent tile, (3692,518) to (3693,518);
+          - lake pocket boxed ~13 min;
+          - "no headway" in cave pockets;
+          - build_up out of a shaft stalls silently;
+          - explore/gather stalls.
+        - QUEUE (placement, after respawnfix): Work Bench/station placement refused underground and in cave pockets; a dig torch blocking a block placement.
       - EVE 12-20 musing: research use of agent mode (paper? publishing? who'd want it for game testing? Terraria vs Minecraft for evals). Answered with advice; no action.
       - ▶ CHILD SESSION session_015x7nu5MR5RNacNbdpHh84f "Levy solo Ada runs on AdaCmp 2026-12-20" (Opus operator, own machine).
         - A controlled replication of the 12-05 Opus run (3.1.19), on 3.1.27 (+respawnfix if ready), regenerated AdaCmp: 3 × 100-min solo Opus Ada runs (parallel if ≥55 tps).

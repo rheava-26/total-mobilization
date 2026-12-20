@@ -533,6 +533,12 @@
       - ▶ RUN STARTED 20:05 UTC on levy-squad-01 (segment-0 checkpoint 601140f, doc docs/agents/runs/2026-12-20-squad-run.md).
         - Agents, all supervised and headless: a1 Ada (Opus); a2 Montiago, a3 Calypso, a4 Jeremy, a5 Sydney (COOP.md roster) and a6 Belle (Haiku). Death line live. WALL to 12-21 17:00 UTC.
         - Baseline: server 1.7 GB RSS, 13.5% of a core while waiting.
+        - ⚠ 20:40 RESPAWN DEATH LOOP (OBSERVED, 27 game-min in, 18 deaths).
+          - Ada ran body_dig_hold down 150 tiles from the spawn tile (3196,410) at tick 60718. Respawned bodies fall 49-52 tiles at full HP and die ~2 s after respawn: Belle ×5, Calypso ×2, every ~61 s.
+          - Belle diagnosed it herself, warned the squad in chat, asked for a block at (3196,410), and filed it as a bug with the feedback tool.
+          - The operator is not intervening (world edits = cheating).
+          - Fix ideas (agent-only, untested): respawn on the nearest safe floor when spawn is over a lethal drop; a falling reflex (place a block/platform or hook when the landing is lethal, as a player would); a dig_hold warning when opening a shaft under spawn.
+          - Asked Eve whether to apply a fix to the live run (a disclosed restart) or keep hands off.
         - LESSON: cross-session messages can take ~40-50 min to arrive (queued 19:18/19:34, delivered 20:12). Don't hinge a child's decision on a fast reply.
         - Regeneration test (OBSERVED by the child): Calamity worldgen is NOT bit-repeatable.
           - The same seed with no Levy also mismatches the hash. All diffs are at x 6071-6283 (Abyss and Sulphur Sea, east edge).

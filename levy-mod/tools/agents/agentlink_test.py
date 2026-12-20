@@ -3632,7 +3632,9 @@ def rm_trial(tk, adm, c, terr, jump):
             near = lambda e, px, py: abs(e[0] - px) <= 3 and -3 <= e[1] - py <= 1
             rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
                              "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
-            for i in range(0, len(ed), 4000): admin("lab_rm_rewind", edits=ed[i:i + 4000])
+            drops = []
+            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
+            rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
         pr = admin("lab_rm_probe", x=sx, y=sy); rec["start_probe"] = pr
         if goal: rec["goal_probe"] = admin("lab_rm_probe", x=gx, y=gy, r=2)
         if not (pr.get("fits") and (pr.get("standable") or pr.get("wet") or pr.get("rope"))):
@@ -3646,6 +3648,10 @@ def rm_trial(tk, adm, c, terr, jump):
             return rec
         tp(adm, sx, sy)
         k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
+        late = (adm_try("lab_rm_clear_drops") or {}).get("drops") or []   # drops that came loose after the rewind (a frame update a tick later)
+        if late:
+            if rec.get("rewind") is None: rec["rewind"] = {}
+            rec["rewind"]["drops"] = (rec["rewind"].get("drops") or []) + late
         if A.rm_probe:   # investigation: the world as the trial sees it (class digits: 0 open, 1 liquid, 2 solid, 3 platform, 4 other) and the route planner's own route start -> goal
             rec["map"] = admin("lab_rm_classes", box=[sx - 34, sx + 34, sy - 14, sy + 8])
             if goal: rec["route"] = adm_try("lab_move_route", agent=aid, x0=sx, y0=sy, x1=gx, y1=gy)

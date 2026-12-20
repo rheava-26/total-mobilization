@@ -76,7 +76,7 @@ namespace Levy.Common.Agents.Body
 				_airTicks = 0; _floorRow = fy + 1;
 				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
 				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump
-				for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(cx, headRow - k)) { var mp = new Point(cx, headRow - k); _mine = new MineAction(mp, false); var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(cx, headRow - k)) { var mp = new Point(cx, headRow - k); _mine = new MineAction(mp, false) { Careful = true }; var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
 				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
 				b.JumpHeld = true;
 				return null;

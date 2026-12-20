@@ -353,6 +353,19 @@ namespace Levy.Common.Agents.Body
 							if (dx == 0) break;
 						}
 				}
+				// a hop one row up onto a ledge two or three columns off, over a gap (the route search's own edge, LEVY_HOPONE)
+				if (PathSearch.AgentHopOneOn && clear >= 1)
+					for (int side = -1; side <= 1; side += 2)
+					{
+						bool gap = false;
+						for (int dx = 1; dx <= PathJumpReachX; dx++)
+						{
+							int cx = x + side * dx;
+							if (dx >= 2 && gap && AStand(cx, y - 1)) { Relax(cx, y - 1, cur, g + 1 + dx + JumpEdgeCost, EWalk, used); break; }
+							if (!TileNav.IsBodyClear(cx, y) || !TileNav.IsBodyClear(cx, y - 1) || TileNav.HasLava(cx, y + 1)) break;
+							if (!TileNav.IsFloor(cx, y + 1)) gap = true;
+						}
+					}
 				if (_dig && !placedFloor)
 				{
 					// a shaft: the floor under the body (both of its columns) mined, then down to the next floor

@@ -88,9 +88,9 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
-			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
+			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
-			_todo.Clear(); _placeAt = null;
+			_todo.Clear(); _placeAt = null; _placeBridge = false;
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
@@ -136,8 +136,12 @@ namespace Levy.Common.Agents.Body
 					next = new Point(cx, f.Y);
 					for (int y = f.Y - 2; y <= f.Y; y++) if (Blocks(cx2, y)) _todo.Enqueue(new Point(cx2, y));
 				}
+				// (agent) a step over a gap: the step is open air with no floor under it (a hole, a cave's drop, a one-wide crack): a player lays a block or a platform there and walks on
+				if (DigBridgeOn && !_beside && !_placeAt.HasValue && next.Y <= f.Y && TileNav.InBounds(next.X, next.Y + 2) && !TileNav.IsFloor(next.X, next.Y + 1) && !Blocks(next.X, next.Y + 1)
+					&& !TileNav.HasLava(next.X, next.Y + 1) && !TileNav.HasLava(next.X, next.Y + 2) && BridgeSlot(b) is int brs && brs >= 0)
+				{ _placeAt = new Point(next.X, next.Y + 1); _placeType = b.Bag[brs].type; _placeBridge = true; }
 			}
-			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) _placeAt = null;
+			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) { _placeAt = null; _placeBridge = false; }
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
 			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
@@ -192,7 +196,7 @@ namespace Levy.Common.Agents.Body
 			{
 				Point p = _todo.Dequeue();
 				if (!Blocks(p.X, p.Y) && !TileNav.IsPlatform(p.X, p.Y)) continue;
-				_mine = new MineAction(p, false);
+				_mine = new MineAction(p, false) { Careful = true };
 				var r = _mine.Start(b);
 				if (r == null) return null;
 				_mine = null;
@@ -202,17 +206,17 @@ namespace Levy.Common.Agents.Body
 			if (_place != null)
 			{
 				_place.Age++; var pr = _place.Tick(b);
-				if (pr == null && _place.Age < _place.MaxTicks) { Progress = "placing a step"; return null; }
-				_place = null; if (pr != null && pr.Ok) _stairBlocks++; else { _placeAt = null; _next = new Point(_next.X, _next.Y + 1); }
+				if (pr == null && _place.Age < _place.MaxTicks) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return null; }
+				_place = null; Placed(pr ?? Fail("the placement timed out"));
 			}
 			else if (_placeAt.HasValue && _walk == null)
 			{
 				var pa = _placeAt.Value; _placeAt = null;
-				if (!TileNav.IsSolid(pa.X, pa.Y))
+				if (!TileNav.IsSolid(pa.X, pa.Y) && !(_placeBridge && TileNav.IsFloor(pa.X, pa.Y)))
 				{
 					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
-					if (pr == null) { Progress = "placing a step"; return null; }
-					_place = null; if (pr.Ok) _stairBlocks++; else _next = new Point(_next.X, _next.Y + 1);
+					if (pr == null) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return null; }
+					_place = null; Placed(pr);
 				}
 			}
 			// walk onto the step (a short hop: the movement code steps up one tile and drops down a shaft by itself)
@@ -233,12 +237,63 @@ namespace Levy.Common.Agents.Body
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
 			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
-			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out
-			var fe = b.FeetTile;
-			if (w == null && fe == _lastFeet && _mined == _lastMined) { if (++_samePlans >= 3) return Fail($"dig stuck at ({fe.X},{fe.Y}): the body cannot get onto the next step ({_next.X},{_next.Y}) ({_steps} steps, {_mined} blocks mined). Dig another way (body_dig_hold), or build up a step"); }
+			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out.
+			// An "arrival" that moved nothing (the walk went to the tile the body already stood on, because the step itself had no floor) counts the same (LEVY_DIGSPIN): 12 digs planned that step 401 times in 8 s
+			var fe = b.FeetTile; int placed = _stairBlocks + _bridged;
+			bool same = fe == _lastFeet && _mined == _lastMined && (!DigSpinOn || placed == _lastPlaced);
+			if (same && (w == null || DigSpinOn)) { if (++_samePlans >= 3) return Fail(StuckText(b, fe)); }
 			else _samePlans = 0;
-			_lastFeet = fe; _lastMined = _mined;
+			_lastFeet = fe; _lastMined = _mined; _lastPlaced = placed;
 			return Plan(b);
+		}
+
+		/// <summary>The end of a placement under or at the step: a stair block or a bridge piece counted, or the failure kept for the stuck text (a failed stair block makes the step the row under it).</summary>
+		private void Placed(AgentActionResult pr)
+		{
+			if (pr != null && pr.Ok) { if (_placeBridge) _bridged++; else _stairBlocks++; }
+			else if (_placeBridge) _bridgeWhy = pr?.Reason;
+			else { _placeAt = null; _next = new Point(_next.X, _next.Y + 1); }
+		}
+
+		/// <summary>The slot of what a dig lays under a step over a gap: a solid block (what the dig filled the bag with), else a platform; -1 with neither.</summary>
+		internal static int BridgeSlot(AgentBody b)
+		{
+			int s = PillarUpAction.BlockSlot(b, 0); if (s >= 0) return s;
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) return i; }
+			return -1;
+		}
+
+		/// <summary>Why the body cannot get onto the next step, in plain words (the dig's stuck answer).</summary>
+		private string StuckText(AgentBody b, Point fe)
+		{
+			string why = StepWhy(b, fe, _next);
+			return $"dig stuck at ({fe.X},{fe.Y}): the body cannot get onto the next step ({_next.X},{_next.Y}). {why}. {_steps} steps, {_mined} blocks mined{(_bridged > 0 ? $", {_bridged} laid under steps" : "")}. Dig another way (body_dig_hold), or build up a step";
+		}
+
+		/// <summary>What stops the body from standing on the step at <paramref name="st"/> from <paramref name="fe"/>: the step's own floor, its room, a gap or a wall between, or the movement's own reason.</summary>
+		private string StepWhy(AgentBody b, Point fe, Point st)
+		{
+			if (!TileNav.InBounds(st.X, st.Y + 1)) return "The step is at the world's edge";
+			for (int y = st.Y - 2; y <= st.Y; y++)
+				if (TileNav.IsSolid(st.X, y) || TileNav.HasLava(st.X, y))
+					return TileNav.HasLava(st.X, y) ? $"Lava fills the step at ({st.X},{y})" : $"{AgentWorld.TileName(st.X, y)} at ({st.X},{y}) fills the step and a dig does not break it";
+			if (!TileNav.IsFloor(st.X, st.Y + 1))
+			{
+				int d = 0; while (d < 40 && TileNav.InBounds(st.X, st.Y + 1 + d) && !TileNav.IsFloor(st.X, st.Y + 1 + d) && !TileNav.HasLava(st.X, st.Y + 1 + d)) d++;
+				string drop = d >= 40 ? "a drop of more than 40 tiles" : TileNav.HasLava(st.X, st.Y + 1 + d) ? $"lava {d + 1} tiles down" : $"a drop of {d} tile{(d == 1 ? "" : "s")}";
+				string piece = _bridgeWhy != null ? $"; a block under it would not go down ({_bridgeWhy})" : BridgeSlot(b) < 0 ? "; the bag has no block or platform to lay under it" : "";
+				return $"The step is open air over {drop}" + piece;
+			}
+			bool fit = TileNav.IsBodyClear(st.X - 1, st.Y) || TileNav.IsBodyClear(st.X + 1, st.Y);
+			if (!fit) return "The step is one tile wide and the body is wider";
+			int rise = fe.Y - st.Y;
+			if (rise >= 2) return $"The step is {rise} rows up";
+			int dir = Math.Sign(st.X - fe.X);
+			for (int x = fe.X + dir; dir != 0 && x != st.X; x += dir)
+				if (!TileNav.IsFloor(x, fe.Y + 1) && !TileNav.IsFloor(x, st.Y + 1)) return $"A gap with no floor at ({x},{fe.Y + 1}) lies between the body and the step";
+			if (AgentWorld.Wet(st.X, st.Y)) return "The step is under water";
+			string still = Walker.StuckWords(b.Npc?.StillReason());
+			return still != null ? "The walk onto it stopped at " + still : "The walk onto it made no headway";
 		}
 		private bool _dropping;
 		/// <summary>Lab switch: LEVY_DIGDROP=0 stops a dig whose step opens onto a drop, as before.</summary>
@@ -257,7 +312,11 @@ namespace Levy.Common.Agents.Body
 			}
 			return false;
 		}
-		private int _upDir, _samePlans, _lastMined = -1; private Point _lastFeet = new Point(-1, -1);
+		private int _upDir, _samePlans, _lastMined = -1, _lastPlaced, _bridged; private Point _lastFeet = new Point(-1, -1); private bool _placeBridge; private string _bridgeWhy;
+		/// <summary>Lab switch: LEVY_DIGBRIDGE=0 leaves a step over a gap as it is (no block or platform laid under it).</summary>
+		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
+		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
+		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
 	}
 
 	// =============================================================================================== BridgeTo
@@ -508,7 +567,7 @@ namespace Levy.Common.Agents.Body
 							StartPillar(b, f, lx, rx);
 							return null;
 						}
-						return Begin(b, new MineAction(new Point(x, y), false), $"mining the {AgentWorld.TileName(x, y)} overhead at ({x},{y})");
+						return Begin(b, new MineAction(new Point(x, y), false) { Careful = true }, $"mining the {AgentWorld.TileName(x, y)} overhead at ({x},{y})");
 					}
 				}
 			// something standing in the platform's spot that is not a platform (a stalactite, a vine, a pot): clear it
@@ -516,7 +575,7 @@ namespace Levy.Common.Agents.Body
 			{
 				int y = f.Y - 3; Tile t = Main.tile[x, y];
 				if (t.HasTile && !IsPlatformAt(x, y) && !Main.tileCut[t.TileType] && !TileID.Sets.BreakableWhenPlacing[t.TileType] && pick >= 0 && !DigToAction.IsFurniture(x, y))
-					return Begin(b, new MineAction(new Point(x, y), false), $"clearing {AgentWorld.TileName(x, y)} at ({x},{y})");
+					return Begin(b, new MineAction(new Point(x, y), false) { Careful = true }, $"clearing {AgentWorld.TileName(x, y)} at ({x},{y})");
 			}
 			if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} platforms ({Where(b)} of {_tiles})");
 

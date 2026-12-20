@@ -52,7 +52,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_move_freeze"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body"); var n = s.NPC;
-				string mode = (string)j["mode"]; int x = (int)j["x"], f = (int)j["f"];
+				string mode = (string)j["mode"]; int x = (int)j["x"], f = (int)j["f"]; RoutePlanner.Edits++;
 				void Frame(int x0, int x1, int y0, int y1) { for (int xx = x0; xx <= x1; xx++) for (int yy = y0; yy <= y1; yy++) WorldGen.SquareTileFrame(xx, yy, true); }
 				s.AgentTeleport(TileNav.BottomCentre(x, f - 1));
 				switch (mode)
@@ -185,7 +185,7 @@ namespace Levy.Common.Agents.Link
 
 		private static object Course(JObject j)
 		{
-			_falls.Clear(); _drains.Clear();
+			_falls.Clear(); _drains.Clear(); RoutePlanner.Edits++;
 			int X = (int?)j["x"] ?? 3000, Xmax = (int?)j["x_max"] ?? 3940;
 			int[] rowF = { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
 			var list = new List<St>(); int row = 0, cx = X;

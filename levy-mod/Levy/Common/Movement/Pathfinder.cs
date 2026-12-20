@@ -664,6 +664,7 @@ namespace Levy.Common.Movement
 							if (dx == 0) break;
 						}
 				}
+				if (AgentHopOneOn && clear >= 1) AHopOne(x, y, cur, g);
 			}
 			if (swim)
 			{
@@ -740,6 +741,24 @@ namespace Levy.Common.Movement
 			if (!TileNav.IsDeepWater(x, fy) || !TileNav.IsDeepWater(x, fy - 1)) return false;
 			for (int k = 1; k <= 40; k++) { if (TileNav.IsFloor(x, fy + k)) return true; if (!TileNav.IsDeepWater(x, fy + k)) return false; }
 			return true;
+		}
+
+		/// <summary>Lab switch: LEVY_HOPONE=0 leaves out the hop one row up over a gap (A/B).</summary>
+		public static readonly bool AgentHopOneOn = Environment.GetEnvironmentVariable("LEVY_HOPONE") != "0";
+		/// <summary>Agent: a hop one row up onto a ledge two or three columns off, over a gap with no floor (the jump edges start at two rows, and a one-row step reaches only the next column). The columns crossed are clear for the body at both rows.</summary>
+		private void AHopOne(int x, int y, int cur, float g)
+		{
+			for (int side = -1; side <= 1; side += 2)
+			{
+				bool gap = false;
+				for (int dx = 1; dx <= PathJumpReachX; dx++)
+				{
+					int cx = x + side * dx;
+					if (dx >= 2 && gap && AStand(cx, y - 1)) { Relax(cx, y - 1, cur, g + 1 + dx + JumpEdgeCost, KindJump); break; }
+					if (!TileNav.IsBodyClear(cx, y) || !TileNav.IsBodyClear(cx, y - 1) || TileNav.HasLava(cx, y + 1)) break;
+					if (!TileNav.IsFloor(cx, y + 1)) gap = true;
+				}
+			}
 		}
 
 		/// <summary>Agent: a running jump over a gap up to the player's gap width, landing level; a wider gap needs more head room for the arc.</summary>

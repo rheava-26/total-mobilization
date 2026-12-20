@@ -156,6 +156,8 @@ namespace Levy.Content.NPCs
 			}
 
 			if (TickDash(goal, dx, dy, grounded, air)) { MirrorDummyControls(); return; }
+			bool leaning = false;
+			if (Abilities.AgentNav && AgentJumpLeanOn) { dx = AgentJumpLean(grounded, air, goal, dx, dy); leaning = !float.IsNaN(_leanX); }   // (agent) a waypoint overhead whose jump a block at one side refuses: the step to the clear side is decided before the goal-jump check (decided after it, the body never moved)
 
 			_blocked = false; _blockedHard = false;
 			int jumpTiles = 0; bool wantFly = false; bool flyUp = false; bool goalJump = false; FlyWhy = 0;
@@ -179,7 +181,7 @@ namespace Levy.Content.NPCs
 				if (agentRun && !walk) { agentAccel = true; accel = Math.Max(0.01f, Abilities.RunAcceleration) * floorAccel; } // Player.runAcceleration (after moveSpeed and the mods' run-speed hooks) instead of the levy's 0.2
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
-				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
+				if (!leaning) ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);   // (a lean is a few px over the body's own floor: no wall, ledge or gap ahead applies to it)
 				if (Abilities.AgentNav && grounded && !_blocked && jumpTiles == 0 && State == SoldierState.Follow && AgentHopHostile(dir, feet)) jumpTiles = Abilities.JumpTiles; // (agent) a hostile standing on the road ahead is jumped over, as a player jumps a slime
 			}
 

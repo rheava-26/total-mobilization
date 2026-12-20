@@ -118,6 +118,8 @@ namespace Levy.Common.Agents.Body
 		public static long Hops => global::Levy.Content.NPCs.SoldierNPC.AgentHops;
 		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
 		internal static readonly bool WatchOn = Environment.GetEnvironmentVariable("LEVY_TRAVELWATCH") != "0";
+		/// <summary>Lab switch: LEVY_CLIMB1=0 asks build_up for exactly the climb leg's rows (it then stops a row short, and a one-row leg does not rise).</summary>
+		internal static readonly bool Climb1On = Environment.GetEnvironmentVariable("LEVY_CLIMB1") != "0";
 
 		/// <summary>A go_near stands within its reach of the target (the body is on its feet or swimming, in a tile within <c>reach</c> tiles of the target).</summary>
 		private bool InReach(AgentBody b) => _near > 0 && Vector2.Distance(b.FeetTile.ToVector2(), _t.ToVector2()) <= _near + 0.5f;
@@ -194,10 +196,12 @@ namespace Levy.Common.Agents.Body
 						catch (Exception) { }
 						if (!crafted) cm = PillarUpAction.HasBlocks(b, 0) ? Wayfinder.ClimbMethod.Block : Wayfinder.ClimbMethod.Rope;
 					}
-					if (cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
+					// (build_up ends once the feet are within a row of its goal: asked for the leg's rows it rises one short, and a one-row leg does not rise at all; it is asked for a row more, LEVY_CLIMB1)
+					int buRows = leg.Rows + (Climb1On ? 1 : 0);
+					if (cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(buRows, 0);
 					else if (cm == Wayfinder.ClimbMethod.Block && PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
 					else if (cm == Wayfinder.ClimbMethod.Rope) _sub = new ClimbUpAction(leg.Rows, 0);
-					else if (ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(leg.Rows, 0);
+					else if (ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(buRows, 0);
 					else if (PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
 					else _sub = new ClimbUpAction(leg.Rows, 0);
 					break;

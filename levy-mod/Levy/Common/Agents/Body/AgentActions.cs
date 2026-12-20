@@ -275,6 +275,11 @@ namespace Levy.Common.Agents.Body
 		public bool Approach;
 		/// <summary>LEVY_MINEDIG=0 switches the dig-toward-it approach off (the lab's A/B for the old refusal).</summary>
 		internal static readonly bool DigOn = Environment.GetEnvironmentVariable("LEVY_MINEDIG") != "0";
+		/// <summary>Mining a movement action does on the way (dig, build up, pillar, vein mining): a tile that is furniture, or that furniture stands on or hangs from, is refused unless the agent placed it itself (<see cref="DigToAction.Protects"/>). The agent's own body_mine is not careful: it breaks what it is told to.</summary>
+		public bool Careful;
+		/// <summary>Lab switch: LEVY_CAREFULMINE=0 lets a careful mine break furniture and what holds it (A/B).</summary>
+		internal static readonly bool CarefulOn = Environment.GetEnvironmentVariable("LEVY_CAREFULMINE") != "0";
+		public static long CarefulRefusals;
 		private int _swings, _prevAnim, _useTicks, _fallbackTimer; private bool _fallback; private int _startType;
 		public static long ItemCheckSwings, FallbackSwings, Mined;
 		public MineAction(Point t, bool wall) { _t = t; _wall = wall; }
@@ -314,6 +319,11 @@ namespace Levy.Common.Agents.Body
 			if (!_wall && t.TileType == TileID.DemonAltar && (!Main.hardMode || tool.hammer < 80))
 				return Fail($"a {_what} needs Hardmode and a hammer of power 80+ (Pwnhammer); the best hammer is {tool.Name} ({tool.hammer}){(Main.hardMode ? "" : " and the world is not in Hardmode yet")}. A weaker hit hurts the user");
 			if (!_wall && !WorldGen.CanKillTile(x, y)) return Fail($"{_what} at {P(_t)} can't be broken now: something rests on it (a chest, a tree, a pot, an altar) or it is protected; clear what sits on it first");
+			if (!_wall && Careful && CarefulOn && DigToAction.Protects(x, y, out int pfx, out int pfy, b.Inv))
+			{
+				CarefulRefusals++;
+				return Fail(pfx == x && pfy == y ? $"{_what} at {P(_t)} is furniture; movement does not break furniture (body_mine does when you mean to)" : $"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or hangs from {_what} at {P(_t)}; movement does not break furniture or what holds it (body_mine does when you mean to)");
+			}
 			return Reach(b);
 		}
 

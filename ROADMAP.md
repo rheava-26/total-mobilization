@@ -517,6 +517,7 @@
         - I told it not to route around it: no URL, no other route.
         - It does the world pick meanwhile, without Levy at generation.
         - Asked Eve: approve the call in that session, or have me hand it a prebuilt Levy.tmod so it never needs Thorium.
+        - Eve saw no prompt: the child is mid-turn, and the prompt shows only when its turn ends. Suggested she type her approval into that session instead.
       - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.
     - Results:

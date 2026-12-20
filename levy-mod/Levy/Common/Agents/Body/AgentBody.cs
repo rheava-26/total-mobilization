@@ -61,6 +61,8 @@ namespace Levy.Common.Agents.Body
 		private AgentAction _cur;
 		public bool IsBusy => _cur != null;
 		public string CurrentAction => _cur?.Name;
+		/// <summary>The running action's own words on what it is doing (a lab samples it).</summary>
+		internal string CurrentProgress => _cur?.Progress;
 		public AgentActionResult LastResult { get; private set; }
 		/// <summary>Every finished result, newest last (the last 32): a lab and a log read them.</summary>
 		public readonly List<string> History = new();

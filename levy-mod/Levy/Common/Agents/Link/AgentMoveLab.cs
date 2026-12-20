@@ -22,6 +22,7 @@ namespace Levy.Common.Agents.Link
 		{
 			public string Agent; public bool On; public int Ticks, AirTicks, WetTicks, LavaTicks, HoneyTicks, StuckTicks, StuckSpells, StuckMax, CurStuck, MinLife = int.MaxValue, Deaths, Fall0, FallDmg0, Jumps; public double Path; public Vector2 Prev, Anchor; public int AnchorTick; public bool WasDead;
 			public readonly Dictionary<string, int> StuckWhy = new(); public readonly List<int[]> Samples = new(); public int MaxDepth = int.MinValue;
+			public readonly List<(int T, string P)> Prog = new(); public string LastProg;   // the running action's progress words whenever they change (sampled every 15 ticks)
 		}
 		private static readonly Dictionary<string, Track> _tr = new();
 		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
@@ -112,6 +113,11 @@ namespace Levy.Common.Agents.Link
 				t.MinLife = Math.Min(t.MinLife, n.life);
 				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
 				if (t.Ticks % 30 == 0) t.Samples.Add(new[] { t.Ticks, (int)(n.Center.X / 16f), (int)((n.Bottom.Y - 1f) / 16f) });
+				if (t.Ticks % 15 == 0 && a.Body is Body.AgentBody ab0)
+				{
+					string pg = (ab0.CurrentAction ?? "-") + ": " + (ab0.CurrentProgress ?? "") + (a.Script != null ? " [script]" : "");
+					if (pg != t.LastProg) { t.LastProg = pg; if (t.Prog.Count < 80) t.Prog.Add((t.Ticks, pg.Length > 200 ? pg.Substring(0, 200) : pg)); }
+				}
 				// a stuck spell: the body (or its script) wants to move and has stayed within a tile for two seconds or more
 				bool busy = (a.Body?.IsBusy ?? false) || a.Script != null;
 				if (Vector2.Distance(n.Center, t.Anchor) > 16f || !busy) { if (t.CurStuck >= 120) { t.StuckSpells++; } t.CurStuck = 0; t.Anchor = n.Center; t.AnchorTick = t.Ticks; }
@@ -130,6 +136,7 @@ namespace Levy.Common.Agents.Link
 			{
 				var s = a.Soldier; var n = a.Npc;
 				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero };
+				Body.BuildUpAction.LastTrace.Clear();
 				return true;
 			}
 			if (!_tr.TryGetValue(id, out var t)) return null;
@@ -142,6 +149,8 @@ namespace Levy.Common.Agents.Link
 				["stuck_ticks"] = t.StuckTicks, ["stuck_spells"] = t.StuckSpells, ["stuck_max_ticks"] = t.StuckMax, ["max_feet_y"] = t.MaxDepth,
 				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
+				["progress"] = new JArray(t.Prog.Select(p => new JArray(p.T, p.P))),
+				["climb_trace"] = new JArray(Body.BuildUpAction.LastTrace.Skip(Math.Max(0, Body.BuildUpAction.LastTrace.Count - 16))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
 			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();

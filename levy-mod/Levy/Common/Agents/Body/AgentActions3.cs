@@ -537,6 +537,7 @@ namespace Levy.Common.Agents.Body
 					foreach (int sx in dx == 0 ? new[] { f.X } : new[] { f.X - dx, f.X + dx })
 					{
 						if (_badStep.Contains(K(sx, sy)) || !TileNav.IsStandable(sx, sy)) continue;
+						if (BuStepOn && !StepReachable(f, sx, sy)) continue;   // (a step behind a wall or under an overhang: the walk to it stood 5 s each time, six of them a 30 s stall)
 						best = new Point(sx, sy); found = true; break;
 					}
 			if (found)
@@ -595,6 +596,17 @@ namespace Levy.Common.Agents.Body
 		}
 
 		private Point _stand;
+		/// <summary>Lab switch: LEVY_BUSTEP=0 lets build_up walk to any standable tile within a jump as a step, reachable or not.</summary>
+		internal static readonly bool BuStepOn = Environment.GetEnvironmentVariable("LEVY_BUSTEP") != "0";
+		/// <summary>A step the body can get onto from where it stands: room over its head for the rise, and the columns between clear for its three rows at the step's height.</summary>
+		private static bool StepReachable(Point f, int sx, int sy)
+		{
+			int rise = f.Y - sy;
+			for (int k = 1; k <= rise; k++) if (TileNav.IsSolid(f.X, f.Y - 2 - k)) return false;
+			int side = Math.Sign(sx - f.X);
+			for (int x = f.X + side; side != 0 && x != sx; x += side) if (!TileNav.IsBodyClear(x, sy)) return false;
+			return true;
+		}
 		/// <summary>A pillar jump: leap, and place a platform into the tile the feet left (held by the floor or platform below, or a wall or block beside it).</summary>
 		private bool StartPillar(AgentBody b, Point f, int lx, int rx)
 		{

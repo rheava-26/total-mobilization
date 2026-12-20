@@ -14,6 +14,12 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly int _tiles; private int _type, _slot, _startY, _goalY, _placed, _mined, _fails; private TilePlacer _p; private MineAction _mine; private int _floorRow, _airTicks, _settle; private string _lastWhy = "";
 		public PillarUpAction(int tiles, int type) { _tiles = tiles; _type = type; }
+		/// <summary>Lab switch: LEVY_PILLARCLEAR=0 places the block once the feet are within 2 px over the tile (the body still overlaps it).</summary>
+		internal static readonly bool PillarClearOn = Environment.GetEnvironmentVariable("LEVY_PILLARCLEAR") != "0";
+		/// <summary>Lab switch: LEVY_PILLARROPE=0 leaves rope in the tile a pillar block goes into (vanilla then refuses the block).</summary>
+		internal static readonly bool PillarRopeOn = Environment.GetEnvironmentVariable("LEVY_PILLARROPE") != "0";
+		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
+		internal static readonly bool PillarRoomOn = Environment.GetEnvironmentVariable("LEVY_PILLARROOM") != "0";
 		public override string Name => "build_up";
 		public override int MaxTicks => 60 * (60 + 10 * Math.Max(1, _tiles));
 
@@ -75,8 +81,14 @@ namespace Levy.Common.Agents.Body
 			{
 				_airTicks = 0; _floorRow = fy + 1;
 				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
-				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump
-				for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(cx, headRow - k)) { var mp = new Point(cx, headRow - k); _mine = new MineAction(mp, false) { Careful = true }; var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				// rope hanging in the tile the next block goes into (a rope climb that could not go on hung it there): taken down first, as vanilla puts no block on a rope tile (seg3-066, LEVY_PILLARROPE)
+				if (PillarRopeOn && Ropes.IsRope(cx, fy)) { var rp = new Point(cx, fy); _mine = new MineAction(rp, false) { Careful = true }; var rr = _mine.Start(b); if (rr == null) return null; _mine = null; if (!rr.Ok) return Fail($"build_up stopped ({Done(b)}): the rope at {P(rp)} where the next block goes cannot be taken down: {rr.Reason}"); return null; }
+				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump: over both of the body's columns (the 20 px body bumped a block over its other edge and the jump fell short, LEVY_PILLARROOM)
+				int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
+				for (int k = 1; k <= 2; k++)
+					for (int x = PillarRoomOn ? lx : cx; x <= (PillarRoomOn ? rx : cx); x++)
+						if (TileNav.IsSolid(x, headRow - k)) { var mp = new Point(x, headRow - k); _mine = new MineAction(mp, false) { Careful = true }; var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				if (PillarClearOn && !TilePlacer.Drain(b)) return null;   // the hands free before the jump: under a low roof the body is over the tile for a few ticks only
 				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
 				b.JumpHeld = true;
 				return null;
@@ -84,7 +96,7 @@ namespace Levy.Common.Agents.Body
 			_airTicks++;
 			// in the air, once the feet are clear of the row the body just left, put a block there; the body lands on it
 			int placeRow = _floorRow - 1;
-			if (n.Bottom.Y <= placeRow * 16 + 2 && !TileNav.IsSolid(cx, placeRow))
+			if (n.Bottom.Y <= placeRow * 16 + (PillarClearOn ? -2 : 2) && !TileNav.IsSolid(cx, placeRow))   // (the feet clear of the tile: vanilla refuses a block the body still overlaps, and under a low roof the next try came after the body had dropped back, LEVY_PILLARCLEAR)
 			{
 				var it = b.Bag[slot]; _p = new TilePlacer(slot, it, new Point(cx, placeRow)); Progress = "placing a block"; return null;
 			}

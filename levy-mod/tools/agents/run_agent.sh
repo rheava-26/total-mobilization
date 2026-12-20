@@ -155,6 +155,8 @@ slog() { echo "[supervisor $(date +%H:%M:%S) +$(( $(date +%s) - T0 ))s] $*" | te
 # The agent is never told how much time is left (an agent that knows the clock is nearly out ends its turns sooner and sooner): only the supervisor ends the run.
 cont_prompt() { echo "You are continuing as $NAME; your body and notes persist: start with status and your notes. The run goes on until the operator stops it, whatever you do: ending your turn does not finish the game, it only restarts you with this message. Do not stop to report; keep playing. $GUIDE"; }
 CUR="$PROMPT"
+# FIRST_PROMPT=cont: the first session also gets the continuation prompt (rebinding agents after a server restart: the body and notes already exist)
+[ "${FIRST_PROMPT:-}" = cont ] && CUR="$(cont_prompt)"
 while :; do
   LEFT=$(( WALL_S - ( $(date +%s) - T0 ) ))
   if [ "$LEFT" -le 5 ]; then slog "wall limit ${WALL_S}s reached: stopping"; break; fi

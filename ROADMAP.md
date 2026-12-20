@@ -524,6 +524,12 @@
           - Its 3 "First-time playtest — Player N" child sessions (Sonnet 5.5, 19:18) were all refused within 5 s: api_refusal_category reasoning_extraction, 2 safety stops each.
           - Trigger (INFERRED): the prompt's play-by-play notes section asks, before each action, for "what you think it means... why... write your real thoughts", plus "the whole of notes.md, unedited". That reads as a request for Claude's reasoning.
           - Advice to Eve: keep the playtest, but log actions, outcomes and flagged moments plus the end-of-match explanations, not a pre-action thought log; use fresh sessions.
+      - ✅ 19:34 UNBLOCKED: Eve approved via the prompt; Thorium in, Levy built (run branch b061bb5 has the death line in GUIDE).
+      - WORLD PICK (branch run-1220-squad, docs/agents/runs/2026-12-20-world-pick.md + PNGs + worldpick.py): 8 seeds measured from .wld tile data.
+        - I chose levy-squad-01: Crimson +1405 E, Jungle -1495 W, flat grass spawn, no pits within 150, 43 trees, Desert ~200-600 W, Snow ~600 E, Shimmer inland W.
+        - Its cost is a quiet start: no cave mouth within 200, 3 near-surface chests. Runner-up 08 has the Jungle only ~700 W.
+        - With 6 agents: default pauseOn rather than '*' (agreed; it's a disclosed deviation).
+        - Asked it to regenerate 01 WITH Levy and compare sha256 183fef9c…, which tests "Levy has no worldgen pass".
           - Eve said tell it: sent the TM session the diagnosis and a reworded PLAY LOG section (actions/outcomes + tags, "no need to explain your reasoning", report item 8 without "unedited"), with fresh sessions. If those are flagged too, check the working-with-eve plugin text.
         - (Old guess, superseded:) Eve also saw "blocked for reasoning extraction" somewhere. Nothing like it in the child's events or my builders' state. INFERRED: maybe the app's new thinking display, which matches her "can't see verbose thinking".
       - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).

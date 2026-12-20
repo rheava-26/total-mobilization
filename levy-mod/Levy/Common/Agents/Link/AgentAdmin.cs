@@ -110,7 +110,7 @@ namespace Levy.Common.Agents.Link
 			if (rec != null && !rec.Dead && !rec.HasBody && (bool?)j["make_body"] != false) rejoined = RejoinBody(rec, out where);
 			var a = AgentRegistry.Add(id, (string)j["name"] ?? rec?.Name ?? id, levy, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
-			if (rejoined) AgentRegistry.Emit(a, "rejoined", a.Name + " rejoined the world " + where + ".");
+			if (rejoined) { string pn = Body.AgentSafeRespawn.TakeNote(rec.Id, out var pinfo); AgentRegistry.Emit(a, "rejoined", a.Name + " rejoined the world " + where + "." + (pn != null ? " " + pn : ""), pinfo); }
 			return new JObject { ["id"] = a.Id, ["token"] = a.Token, ["levy_id"] = a.LevyId, ["name"] = a.Name, ["rejoined"] = rejoined, ["appearance"] = rec != null ? Body.AgentAppearance.Describe(rec) : null };
 		}
 
@@ -144,7 +144,7 @@ namespace Levy.Common.Agents.Link
 				if (rec.CurrentHp <= 0) rec.CurrentHp = rec.MaxHp;
 				int x = Main.spawnTileX, y = Main.spawnTileY; where = "at the world spawn";
 				if (rec.Agent != null && rec.Agent.SpawnX >= 0 && WorldGen.InWorld(rec.Agent.SpawnX, rec.Agent.SpawnY, 2) && Player.CheckSpawn(rec.Agent.SpawnX, rec.Agent.SpawnY)) { x = rec.Agent.SpawnX; y = rec.Agent.SpawnY; where = "at its bed"; }
-				int b = RosterSystem.Instance.SpawnBody(rec, new Vector2(x * 16 + 8, y * 16));
+				int b = RosterSystem.Instance.SpawnBody(rec, Body.AgentSafeRespawn.Adjust(rec, new Vector2(x * 16 + 8, y * 16), where == "at its bed" ? "bed" : "spawn"));
 				return b >= 0 && rec.HasBody;
 			}
 			catch (Exception e) { ModContent.GetInstance<global::Levy.Levy>().Logger.Warn("[AgentLink] rejoin failed: " + e.Message); return false; }
@@ -156,7 +156,7 @@ namespace Levy.Common.Agents.Link
 			string id = (string)j["id"] ?? throw new ArgumentException("id");
 			string name = (string)j["name"] ?? ("Pvt. " + char.ToUpperInvariant(id[0]) + id.Substring(1));
 			var at = new Vector2(((int?)j["x"] ?? Main.spawnTileX) * 16f + 8f, ((int?)j["y"] ?? Main.spawnTileY) * 16f);
-			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword, (bool?)j["start_kit"], j["appearance"]);
+			var rec = NewLevy(name, at, (int?)j["weapon"] ?? ItemID.CopperShortsword, (bool?)j["start_kit"], j["appearance"], j["x"] == null && j["y"] == null);
 			if (rec == null) throw new InvalidOperationException("the levy body did not spawn");
 			var a = AgentRegistry.Add(id, name, rec.Id, (string)j["token"]);
 			AgentRunRecorder.WriteTokens();
@@ -211,7 +211,7 @@ namespace Levy.Common.Agents.Link
 			return new JObject { ["levy_ids"] = ids, ["body_index"] = bodiesAt };
 		}
 
-		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null, JToken appearance = null)
+		public static SoldierRecord NewLevy(string name, Vector2 at, int weapon, bool? startKit = null, JToken appearance = null, bool atSpawn = false)
 		{
 			var rec = new SoldierRecord
 			{
@@ -224,6 +224,7 @@ namespace Levy.Common.Agents.Link
 			rec.Order = SoldierOrder.Hold; rec.HoldPos = at; rec.LoadoutLocked = true;
 			RosterSystem.Instance.Regulars.Add(rec);
 			MakeAgentBody(rec, startKit);
+			if (atSpawn) { at = Body.AgentSafeRespawn.Adjust(rec, at); rec.HoldPos = at; } // an agent made at the world spawn appears on a spread spot beside it, as a respawn does
 			int body = RosterSystem.Instance.SpawnBody(rec, at);
 			if (body < 0 || !rec.HasBody) return null;
 			Main.npc[body].Bottom = at;

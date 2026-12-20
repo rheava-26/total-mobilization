@@ -538,6 +538,18 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
 
 **✅ SHIPPED v4.17.1 FOCUS (2026-12-01, main `765fc84b`).** This is the FX lane alone: focus beats on Orbital Gun and Long Gun shots, launch flares, muzzle pops, rolling smoke restored, bigger hull and boss deaths. Claude's boot check PASS; the photo warning shows. The President approved committing the blocked work (plan approval), so GA, GB, DP, OG2, MG and HK are now committed in their worktrees.
 
+**✅ SHIPPED v4.20.7 FIRST-TIMER FIXES (2026-12-20; `fix427` `c913dc47`, merged `f1481325`; brief `scratchpad/lanes/FIX27.md`).** These are the three bugs the round-1 fresh players found, approved by the President:
+- **BUILD button:** the BUILD ×N button and quantity stepper sit at the top of the unit details panel, and the Produce panel is capped to the window.
+- **Alarm panel:** starts closed in prep and opens at invasion start unless hidden before. It stacks under the readiness card with its height capped, or sits beside it when less than 120 px is left.
+- **Demolish:** the info-panel button needs a second tap within 3 s, sharing the hotkey's window.
+- **Builder's checks:** syntax, the lint and 0 pageerrors in bench and fresh-profile runs, plus each item at 1600×900, 1280×720, 960×540 and 390×844.
+- **Claude's independent checks:** lint PASS; boot PASS (306 enemies, 0 errs); photo warning ✓. With a fresh profile at all four sizes the BUILD button is on screen and hit-testable, and a real click or phone tap queues a unit (queue 0→1, IC drops). The alarm panel is closed at prep start. On the phone, one demolish tap re-labels and two demolish.
+- **Follow-ups noticed:**
+  - while paused at the start, the centre "❚❚ MENU" pill sits over the Produce unit grid;
+  - at 960×540 the open build panel covers the Fear chip;
+  - the Streamlined tutorial's dim overlay blocks the info panel until dismissed;
+  - closing the alarm panel in prep keeps it closed at invasion start (by design: the choice is remembered).
+
 **🧪 FRESH FIRST-TIME PLAYERS + THE MOBILIZER BOT (2026-12-20, in progress).** The President asked: "throw in a subagent that doesn't know about the chat and had it play… I want to see what happens if a new person plays for the first time." Plan approved.
 - **Part A, fresh players:** three new cloud sessions with no repository attached (no CLAUDE.md, no ROADMAP), each given only the live URL and a small browser remote control with a frozen clock (`reviews/playtests/player.mjs`, prompt in `reviews/playtests/fresh-player-prompt.md`). Players 1 and 2 on desktop 1600×900, Player 3 on a phone (390×844, touch). Each publishes "First-time playtest — Player N".
   - **Blocked for now:** the app still marks this session as Plan mode on its side, so new sessions can't start in a mode that runs unattended. The President will switch the mode themselves with the mode button by the message box (`/permissions` is a different thing), then say go. The President's instruction: Claude must not change the mode itself or work around the block. The iOS app shows no mode button by the message box (only +, the model chip, voice and mic), so the President is trying the web app at claude.ai/code. A phone browser should do; if it shows the phone layout, use Request Desktop Website. **Found it:** in the iOS app the mode is under + → More → Permission, and it already reads Auto. The session also runs in Auto, but the server's record that new sessions are checked against still says Plan. Fix: the President switches Permission to Accept edits, then back to Auto, which re-sends the setting. Claude confirms the record says auto before launching.

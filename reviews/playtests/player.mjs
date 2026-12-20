@@ -35,9 +35,9 @@ http.createServer(async (req, res) => {
       case '/type': await page.keyboard.type(q(u, 'text', '')); await page.clock.runFor(100); break;
       case '/wheel': await page.mouse.wheel(0, +q(u, 'dy', 0)); await page.clock.runFor(100); break;
       case '/wait': { const ms = Math.max(0, Math.min(120000, +q(u, 'ms', 1000))); await page.clock.runFor(ms); out = 'advanced ' + ms + ' ms'; break; }
-      case '/text': out = (await page.evaluate(() => document.body.innerText)).slice(0, +q(u, 'max', 6000)); break;
+      case '/text': { out = await page.evaluate(() => document.body.innerText); const mx = +q(u, 'max', 0); if (mx > 0) out = out.slice(0, mx); break; }
       case '/log': out = log.splice(0).join('\n') || '(nothing new)'; break;
-      default: out = 'endpoints: /shot  /click?x=&y=&button=left|right  /tap?x=&y=  /drag?x1=&y1=&x2=&y2=  /move?x=&y=  /key?k=Space  /type?text=  /wheel?dy=  /wait?ms=  /text?max=  /log';
+      default: out = 'endpoints: /shot  /click?x=&y=&button=left|right  /tap?x=&y=  /drag?x1=&y1=&x2=&y2=  /move?x=&y=  /key?k=Space  /type?text=  /wheel?dy=  /wait?ms=  /text  /log';
     }
   } catch (e) { out = 'error: ' + e.message; }
   res.end(out + '\n');

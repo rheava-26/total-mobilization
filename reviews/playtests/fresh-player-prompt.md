@@ -20,7 +20,7 @@ RULES. Play only through what a person sees: the screen, the menus, the in-game 
 
 Play up to 3 matches (fewer if they run very long), learning between them as a person would. If the game offers a report at the end of a match, save it and note its key numbers.
 
-THINK OUT LOUD. Keep a file called `thinking.md` and write in it as you play, before and after everything you do. Start each entry with the screenshot number and the game clock shown on screen. Before you act, write what you see, what you think it means, what you are about to try, why, and what you expect to happen. After you act, write what actually happened and whether it surprised you. Note every moment of confusion, enjoyment or understanding, and anything that felt broken. Write your real thoughts, wrong guesses included, and never edit earlier entries.
+PLAY-BY-PLAY NOTES. Keep a file called `notes.md` and write in it as you play, before and after everything you do. Start each entry with the screenshot number and the game clock shown on screen. Before you act, write what you see, what you think it means, what you are about to try, why, and what you expect to happen. After you act, write what actually happened and whether it surprised you. Note every moment of confusion, enjoyment or understanding, and anything that felt broken. Write your real thoughts, wrong guesses included, and never edit earlier entries.
 
 HOW I THINK IT WORKS. Right after your first match ends, before you start another, write a note called "How I think this game works", from memory, without reopening the manual or menus. Explain the game to a friend who has never seen it: what it is, what you are trying to do, how you get stronger, what the enemy does, and what the main things on screen mean. Say which parts you are sure of and which you are guessing. After your last match, write the note again from scratch, the same way.
 
@@ -32,7 +32,7 @@ WHEN YOU FINISH, write your report in plain language:
 5. What you enjoyed.
 6. Honest advice to the developer, most important first.
 7. A note that the clock was frozen while you thought, so this was not real-time play.
-8. The whole of `thinking.md`, unedited.
+8. The whole of `notes.md`, unedited.
 Publish the report with your Artifact tool after your first match with what you have so far, then again at the end to the same page, as a private page titled "First-time playtest — Player 1". If you have no Artifact tool, put the whole report in your final message.
 
 ```

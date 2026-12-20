@@ -523,7 +523,8 @@
         - FOUND (Eve pointed me at it): the "reasoning extraction" blocks are in the TOTAL MOBILIZATION session ("Game balance adjustments", session_01EoeqpdHQNTWWaRCdX159g5), not Levy.
           - Its 3 "First-time playtest — Player N" child sessions (Sonnet 5.5, 19:18) were all refused within 5 s: api_refusal_category reasoning_extraction, 2 safety stops each.
           - Trigger (INFERRED): the prompt's play-by-play notes section asks, before each action, for "what you think it means... why... write your real thoughts", plus "the whole of notes.md, unedited". That reads as a request for Claude's reasoning.
-          - Advice to Eve: keep the playtest, but log actions, outcomes and flagged moments plus the end-of-match explanations, not a pre-action thought log; use fresh sessions. I offered to pass this to that session.
+          - Advice to Eve: keep the playtest, but log actions, outcomes and flagged moments plus the end-of-match explanations, not a pre-action thought log; use fresh sessions.
+          - Eve said tell it: sent the TM session the diagnosis and a reworded PLAY LOG section (actions/outcomes + tags, "no need to explain your reasoning", report item 8 without "unedited"), with fresh sessions. If those are flagged too, check the working-with-eve plugin text.
         - (Old guess, superseded:) Eve also saw "blocked for reasoning extraction" somewhere. Nothing like it in the child's events or my builders' state. INFERRED: maybe the app's new thinking display, which matches her "can't see verbose thinking".
       - No cheating. 2 h segments until Mon 12-21 17:00 UTC. Data pushed to branch run-1220-squad after each segment, plus performance numbers (ticks/s, CPU/mem per process).
   - ⏸ `movepass4` STOPPED 12-10 at Eve's request (usage). Branch movepass4 is at 1590d77; WIP is on movepass4w at 46cbfae (not built). Not merged.

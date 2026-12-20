@@ -3237,6 +3237,7 @@ KP = KD + [[94, 40]]                              # + Wood Platforms
 K0 = []
 KWO = [[9, 40]]                                   # Wood only (blocks to pillar or bridge with)
 KPO = [[94, 40]]                                  # Wood Platforms only
+KDB = KD + [[2, 40]]                              # + Dirt Blocks (a dig or a pillar lays them)
 
 
 def mv_trials(st):
@@ -3298,6 +3299,11 @@ def mv_trials(st):
         "cliff_up": [go(kit=KWO, name="go_wood", max_s=60), go(kit=KR, name="go_rope", max_s=60), go(kit=KD, name="go_pick", max_s=90), go(kit=KPO, name="go_platforms", max_s=60), walkonly(kit=KW)],
         "bridge_gap": [go(kit=KPO, name="go_platforms", max_s=60), go(kit=KWO, name="go_wood", max_s=60), go(kit=K0, expect="refuse", name="go_nothing")],
         "walk_round": [go(), sgo()],
+        # the movepass4 findings (movepass4r)
+        "dig_gap": [dig(kit=KDB, max_s=60), dig(kit=KD, name="dig_to_noblocks", expect="refuse", max_s=60), go(kit=KDB, max_s=60)],
+        "hop_one": [walkonly(expect="reach"), go(kit=K0, name="go_nothing")],
+        "notch_lean": [walkonly(expect="reach"), go()],
+        "pillar_furniture": [("build_up", "body_build_up", {"tiles": 10}, KDB, 40, "refuse", None, None)],
     }
     return T.get(sid, [go()])
 

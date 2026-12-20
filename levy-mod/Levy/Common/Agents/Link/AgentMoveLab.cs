@@ -447,6 +447,29 @@ namespace Levy.Common.Agents.Link
 				for (int k = 0; k < 3; k++) Box(x0 + 13 - k + 2, x0 + 13 - k + 2, f + 3 - k, f + 3, Stone);
 				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 38, f - 1);
 			}
+			// ---- the movepass4 findings (movepass4r): one station each
+			{ // a 3-tall tunnel with a 2-wide hole 10 deep across its floor: dig_to the far end (the steps over the hole have no floor; a player lays a block there)
+				var s = Cell("dig_gap", 40); int x0 = s.X0, f = s.F;
+				Box(x0 + 6, x0 + 33, f - Up, f - 1, Stone); Box(x0 + 6, x0 + 33, f - 3, f - 1, Open);
+				Box(x0 + 18, x0 + 19, f, f + 9, Open);
+				s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 30, f - 1);
+			}
+			{ // a ledge one row higher across a 2-wide pit 12 deep: a hop over the gap onto it
+				var s = Cell("hop_one", 34); int x0 = s.X0, f = s.F;
+				Box(x0 + 12, x0 + 13, f, f + 11, Open); Box(x0 + 14, x0 + 33, f - 1, f - 1, Stone);
+				s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 26, f - 2);
+			}
+			{ // a mound five high whose top block overhangs a 2-wide notch: the jump from the notch onto the mound has that block over one edge of the body (the notch at (3225,406))
+				var s = Cell("notch_lean", 30); int x0 = s.X0, f = s.F;
+				Box(x0 + 4, x0 + 15, f - 5, f - 1, Stone); Box(x0 + 15, x0 + 15, f - 4, f - 1, Open); Box(x0 + 18, x0 + 29, f - 3, f - 1, Stone);
+				s.Start = P(x0 + 16, f - 1); s.Goal = P(x0 + 9, f - 6);
+			}
+			{ // a stone slab six rows over the floor with a Work Bench standing on it: building up under it with blocks (the pillar mines what is overhead)
+				var s = Cell("pillar_furniture", 26); int x0 = s.X0, f = s.F;
+				Box(x0 + 4, x0 + 20, f - 7, f - 7, Stone);
+				bool wb = WorldGen.PlaceTile(x0 + 10, f - 8, TileID.WorkBenches, true, true); s.Extra["bench"] = wb && Main.tile[x0 + 10, f - 8].TileType == TileID.WorkBenches;
+				s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 10, f - 11);
+			}
 			foreach (var s in list) Box(s.X0 - 2, s.X0 + s.W + 1, s.F - Up - 2, s.F + Down + 2, (x, y) => WorldGen.SquareTileFrame(x, y, false));
 			// framing can turn lab tiles (a platform beside air) into something else: the doors and track are checked after framing
 			return new JObject

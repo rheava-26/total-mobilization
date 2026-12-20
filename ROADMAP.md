@@ -576,7 +576,8 @@
         - Branch run-1220-solo; the data doubles as bench material, since it's the same world as the 361 cases.
         - 20:43 BLOCKED on the same Thorium classifier denial. Told it to retry as its last action before ending its turn, so the approval prompt reaches Eve; asked Eve to approve there.
         - NOTE: every new child session will hit this. Only Eve's prompt approval in that session clears it.
-        - 20:46: the retry at turn end was refused again with no prompt; the solo session is idle and waiting. I asked Eve to unblock it as she did the squad one. If no prompt appears: switch that session to Accept edits, tell it to retry, approve, switch back to Auto. Not routing around it (no file drop).
+        - ✅ 20:59 UNBLOCKED (Eve approved). Levy 3.1.27 built; AdaCmp regenerating. Disclosed: LEVY_AGENT_CHECKIN_MIN=0, since check-ins didn't exist at 3.1.19 and the default would wake Ada every 10 game min. I agree: it isolates movement.
+        - (earlier) 20:46: the retry at turn end was refused again with no prompt; the solo session is idle and waiting. I asked Eve to unblock it as she did the squad one. If no prompt appears: switch that session to Accept edits, tell it to retry, approve, switch back to Auto. Not routing around it (no file drop).
         - LESSON: cross-session messages can take ~40-50 min to arrive (queued 19:18/19:34, delivered 20:12). Don't hinge a child's decision on a fast reply.
         - Regeneration test (OBSERVED by the child): Calamity worldgen is NOT bit-repeatable.
           - The same seed with no Levy also mismatches the hash. All diffs are at x 6071-6283 (Abyss and Sulphur Sea, east edge).

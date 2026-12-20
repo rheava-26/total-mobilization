@@ -1,0 +1,1096 @@
+[
+ {
+  "world": "levy-squad-01.wld",
+  "seed": "levy-squad-01",
+  "name": "levy-squad-01",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "crimson",
+  "spawn": [
+   3195,
+   411
+  ],
+  "surface_y": 493,
+  "rock_y": 679,
+  "sha256": "183fef9ceb65af729036bb27917a16537e6e89c565de34bedeb79cb99c331d20",
+  "spawn_ground": {
+   "y": 411,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 9,
+   "surface_std_pm10": 2.52
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [],
+  "hole_within_20": false,
+  "trees_within_60": 43,
+  "chests_total": 386,
+  "chests_within200_above_rock": [
+   [
+    -32,
+    653
+   ],
+   [
+    -155,
+    486
+   ],
+   [
+    -182,
+    668
+   ]
+  ],
+  "chests_within200_any_depth": 20,
+  "jungle_nearest": {
+   "dx_near_edge": -1483,
+   "span": [
+    1459,
+    1712
+   ],
+   "all_spans": [
+    [
+     734,
+     1408
+    ],
+    [
+     1459,
+     1712
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": 1408,
+   "span": [
+    4603,
+    4851
+   ],
+   "all_spans": [
+    [
+     4603,
+     4851
+    ],
+    [
+     5499,
+     5570
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    588,
+    678
+   ],
+   "dx": -2607,
+   "tiles": 836,
+   "rows_below_surface_layer": 185
+  },
+  "dungeon": {
+   "xy": [
+    5740,
+    363
+   ],
+   "dx": 2545,
+   "side": "east"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     262
+    ],
+    "dx_inner_edge": -2933
+   },
+   "east": {
+    "x": [
+     6000,
+     6399
+    ],
+    "dx_inner_edge": 2805
+   }
+  }
+ },
+ {
+  "world": "levy-squad-02.wld",
+  "seed": "levy-squad-02",
+  "name": "levy-squad-02",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "crimson",
+  "spawn": [
+   3204,
+   313
+  ],
+  "surface_y": 466,
+  "rock_y": 814,
+  "sha256": "324f41eda4852fb542e05f8c5e4417091c28204a9c5ce75cae110844e24c97b8",
+  "spawn_ground": {
+   "y": 315,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 0,
+   "surface_std_pm10": 0.0
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     3391,
+     3404
+    ],
+    "dx_from_spawn": 193,
+    "depth": 496
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 56,
+  "chests_total": 395,
+  "chests_within200_above_rock": [
+   [
+    -82,
+    782
+   ],
+   [
+    134,
+    806
+   ],
+   [
+    165,
+    481
+   ]
+  ],
+  "chests_within200_any_depth": 18,
+  "jungle_nearest": {
+   "dx_near_edge": -831,
+   "span": [
+    2286,
+    2373
+   ],
+   "all_spans": [
+    [
+     1430,
+     2122
+    ],
+    [
+     2286,
+     2373
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": -1974,
+   "span": [
+    1144,
+    1230
+   ],
+   "all_spans": [
+    [
+     1144,
+     1230
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    614,
+    1223
+   ],
+   "dx": -2590,
+   "tiles": 748,
+   "rows_below_surface_layer": 757
+  },
+  "dungeon": {
+   "xy": [
+    4972,
+    356
+   ],
+   "dx": 1768,
+   "side": "east"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     259
+    ],
+    "dx_inner_edge": -2945
+   },
+   "east": {
+    "x": [
+     6066,
+     6399
+    ],
+    "dx_inner_edge": 2862
+   }
+  }
+ },
+ {
+  "world": "levy-squad-03.wld",
+  "seed": "levy-squad-03",
+  "name": "levy-squad-03",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "crimson",
+  "spawn": [
+   3197,
+   316
+  ],
+  "surface_y": 456,
+  "rock_y": 654,
+  "sha256": "713e6d6b69724a80fd229d645ef5d45ad2ec0534eca848349cd533bf0fb82a88",
+  "spawn_ground": {
+   "y": 316,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 1,
+   "surface_std_pm10": 0.49
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     2997,
+     3190
+    ],
+    "dx_from_spawn": -104,
+    "depth": 405
+   },
+   {
+    "x": [
+     3268,
+     3397
+    ],
+    "dx_from_spawn": 135,
+    "depth": 147
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 36,
+  "chests_total": 362,
+  "chests_within200_above_rock": [
+   [
+    8,
+    462
+   ],
+   [
+    84,
+    313
+   ],
+   [
+    94,
+    113
+   ],
+   [
+    103,
+    341
+   ],
+   [
+    -142,
+    536
+   ],
+   [
+    164,
+    361
+   ],
+   [
+    -168,
+    164
+   ],
+   [
+    174,
+    464
+   ],
+   [
+    -179,
+    164
+   ],
+   [
+    198,
+    448
+   ],
+   [
+    199,
+    418
+   ]
+  ],
+  "chests_within200_any_depth": 28,
+  "jungle_nearest": {
+   "dx_near_edge": 1590,
+   "span": [
+    4787,
+    4978
+   ],
+   "all_spans": [
+    [
+     4787,
+     4978
+    ],
+    [
+     5038,
+     5543
+    ],
+    [
+     5563,
+     5779
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": -1519,
+   "span": [
+    1608,
+    1678
+   ],
+   "all_spans": [
+    [
+     738,
+     955
+    ],
+    [
+     1514,
+     1586
+    ],
+    [
+     1608,
+     1678
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    5729,
+    745
+   ],
+   "dx": 2532,
+   "tiles": 790,
+   "rows_below_surface_layer": 289
+  },
+  "dungeon": {
+   "xy": [
+    692,
+    306
+   ],
+   "dx": -2505,
+   "side": "west"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     399
+    ],
+    "dx_inner_edge": -2798
+   },
+   "east": {
+    "x": [
+     6136,
+     6399
+    ],
+    "dx_inner_edge": 2939
+   }
+  }
+ },
+ {
+  "world": "levy-squad-04.wld",
+  "seed": "levy-squad-04",
+  "name": "levy-squad-04",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "corruption",
+  "spawn": [
+   3199,
+   409
+  ],
+  "surface_y": 465,
+  "rock_y": 681,
+  "sha256": "ecfd1bf163d9bde57c7880aa15ebf83b89f68416c33f16c1c8dc22f4268a2ec1",
+  "spawn_ground": {
+   "y": 409,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 16,
+   "surface_std_pm10": 5.12
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     2999,
+     3155
+    ],
+    "dx_from_spawn": -122,
+    "depth": 240
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 35,
+  "chests_total": 377,
+  "chests_within200_above_rock": [
+   [
+    -30,
+    169
+   ],
+   [
+    -41,
+    169
+   ],
+   [
+    95,
+    460
+   ],
+   [
+    -97,
+    448
+   ],
+   [
+    128,
+    452
+   ],
+   [
+    146,
+    106
+   ],
+   [
+    -166,
+    424
+   ],
+   [
+    -169,
+    122
+   ]
+  ],
+  "chests_within200_any_depth": 20,
+  "jungle_nearest": {
+   "dx_near_edge": 1005,
+   "span": [
+    4204,
+    4340
+   ],
+   "all_spans": [
+    [
+     4204,
+     4340
+    ],
+    [
+     4404,
+     5214
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": -246,
+   "span": [
+    2873,
+    2953
+   ],
+   "all_spans": [
+    [
+     1110,
+     1174
+    ],
+    [
+     2645,
+     2740
+    ],
+    [
+     2873,
+     2953
+    ],
+    [
+     5391,
+     5486
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    6189,
+    910
+   ],
+   "dx": 2990,
+   "tiles": 897,
+   "rows_below_surface_layer": 445
+  },
+  "dungeon": {
+   "xy": [
+    658,
+    334
+   ],
+   "dx": -2541,
+   "side": "west"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     399
+    ],
+    "dx_inner_edge": -2800
+   },
+   "east": {
+    "x": [
+     6143,
+     6399
+    ],
+    "dx_inner_edge": 2944
+   }
+  }
+ },
+ {
+  "world": "levy-squad-05.wld",
+  "seed": "levy-squad-05",
+  "name": "levy-squad-05",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "crimson",
+  "spawn": [
+   3202,
+   396
+  ],
+  "surface_y": 493,
+  "rock_y": 745,
+  "sha256": "c7150cf18c6ad30f516fd09e6290f237acdfbfa4bd043ed939491bf9a38a4aba",
+  "spawn_ground": {
+   "y": 396,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 2,
+   "surface_std_pm10": 0.87
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     3105,
+     3272
+    ],
+    "dx_from_spawn": -14,
+    "depth": 248
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 39,
+  "chests_total": 390,
+  "chests_within200_above_rock": [
+   [
+    8,
+    557
+   ],
+   [
+    50,
+    538
+   ],
+   [
+    106,
+    169
+   ],
+   [
+    -110,
+    494
+   ],
+   [
+    117,
+    169
+   ],
+   [
+    123,
+    491
+   ],
+   [
+    186,
+    715
+   ]
+  ],
+  "chests_within200_any_depth": 20,
+  "jungle_nearest": {
+   "dx_near_edge": -728,
+   "span": [
+    1608,
+    2474
+   ],
+   "all_spans": [
+    [
+     1608,
+     2474
+    ]
+   ]
+  },
+  "evil_nearest": null,
+  "shimmer": {
+   "center": [
+    666,
+    1097
+   ],
+   "dx": -2536,
+   "tiles": 954,
+   "rows_below_surface_layer": 604
+  },
+  "dungeon": {
+   "xy": [
+    5183,
+    447
+   ],
+   "dx": 1981,
+   "side": "east"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     256
+    ],
+    "dx_inner_edge": -2946
+   },
+   "east": {
+    "x": [
+     6000,
+     6399
+    ],
+    "dx_inner_edge": 2798
+   }
+  }
+ },
+ {
+  "world": "levy-squad-06.wld",
+  "seed": "levy-squad-06",
+  "name": "levy-squad-06",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "crimson",
+  "spawn": [
+   3202,
+   349
+  ],
+  "surface_y": 428,
+  "rock_y": 590,
+  "sha256": "2171e74d66bad4d1376ec0dc2d283be26a70dfde0fd42aefff1a433291641ffd",
+  "spawn_ground": {
+   "y": 349,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 1,
+   "surface_std_pm10": 0.43
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [],
+  "hole_within_20": false,
+  "trees_within_60": 46,
+  "chests_total": 370,
+  "chests_within200_above_rock": [
+   [
+    -16,
+    422
+   ],
+   [
+    76,
+    164
+   ],
+   [
+    87,
+    164
+   ],
+   [
+    188,
+    105
+   ],
+   [
+    198,
+    431
+   ]
+  ],
+  "chests_within200_any_depth": 16,
+  "jungle_nearest": {
+   "dx_near_edge": 943,
+   "span": [
+    4145,
+    4510
+   ],
+   "all_spans": [
+    [
+     4145,
+     4510
+    ],
+    [
+     4532,
+     4826
+    ],
+    [
+     4880,
+     4963
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": -941,
+   "span": [
+    2178,
+    2261
+   ],
+   "all_spans": [
+    [
+     2178,
+     2261
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    5726,
+    995
+   ],
+   "dx": 2524,
+   "tiles": 944,
+   "rows_below_surface_layer": 567
+  },
+  "dungeon": {
+   "xy": [
+    1055,
+    322
+   ],
+   "dx": -2147,
+   "side": "west"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     399
+    ],
+    "dx_inner_edge": -2803
+   },
+   "east": {
+    "x": [
+     6006,
+     6399
+    ],
+    "dx_inner_edge": 2804
+   }
+  }
+ },
+ {
+  "world": "levy-squad-08.wld",
+  "seed": "levy-squad-08",
+  "name": "levy-squad-08",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "corruption",
+  "spawn": [
+   3199,
+   316
+  ],
+  "surface_y": 466,
+  "rock_y": 700,
+  "sha256": "2a4ccfa3a5fb17ccfc5dd78cf6f42c1b2bd5e4900886c9f05203f34b20631141",
+  "spawn_ground": {
+   "y": 316,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 6,
+   "surface_std_pm10": 1.61
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     2999,
+     3095
+    ],
+    "dx_from_spawn": -152,
+    "depth": 128
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 53,
+  "chests_total": 372,
+  "chests_within200_above_rock": [
+   [
+    -3,
+    105
+   ],
+   [
+    -68,
+    472
+   ],
+   [
+    101,
+    167
+   ],
+   [
+    107,
+    525
+   ],
+   [
+    112,
+    167
+   ],
+   [
+    -119,
+    449
+   ],
+   [
+    -127,
+    677
+   ],
+   [
+    -167,
+    173
+   ],
+   [
+    180,
+    472
+   ],
+   [
+    -200,
+    477
+   ]
+  ],
+  "chests_within200_any_depth": 31,
+  "jungle_nearest": {
+   "dx_near_edge": -677,
+   "span": [
+    2180,
+    2522
+   ],
+   "all_spans": [
+    [
+     1656,
+     2126
+    ],
+    [
+     2180,
+     2522
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": 1818,
+   "span": [
+    5017,
+    5426
+   ],
+   "all_spans": [
+    [
+     5017,
+     5426
+    ],
+    [
+     5449,
+     5617
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    640,
+    888
+   ],
+   "dx": -2559,
+   "tiles": 895,
+   "rows_below_surface_layer": 422
+  },
+  "dungeon": {
+   "xy": [
+    5699,
+    402
+   ],
+   "dx": 2500,
+   "side": "east"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     397
+    ],
+    "dx_inner_edge": -2802
+   },
+   "east": {
+    "x": [
+     6056,
+     6399
+    ],
+    "dx_inner_edge": 2857
+   }
+  }
+ },
+ {
+  "world": "levy-squad-09.wld",
+  "seed": "levy-squad-09",
+  "name": "levy-squad-09",
+  "size": [
+   6400,
+   1800
+  ],
+  "evil": "corruption",
+  "spawn": [
+   3204,
+   421
+  ],
+  "surface_y": 493,
+  "rock_y": 733,
+  "sha256": "a40d7987613f71b18bfcecd86fb15988eb6cedb6ce3ca8f537e19bd3ff4abda2",
+  "spawn_ground": {
+   "y": 421,
+   "tile": 2
+  },
+  "spawn_flat": {
+   "surface_range_pm10": 316,
+   "surface_std_pm10": 131.89
+  },
+  "lava_within_40": 0,
+  "water_within_40": 0,
+  "holes_gt10_within150": [],
+  "sky_connected_caves_gt25_below_ground_within200": [
+   {
+    "x": [
+     3004,
+     3404
+    ],
+    "dx_from_spawn": 0,
+    "depth": 369
+   }
+  ],
+  "hole_within_20": false,
+  "trees_within_60": 48,
+  "chests_total": 379,
+  "chests_within200_above_rock": [
+   [
+    14,
+    513
+   ],
+   [
+    -56,
+    164
+   ],
+   [
+    -67,
+    164
+   ],
+   [
+    -79,
+    501
+   ],
+   [
+    -89,
+    484
+   ],
+   [
+    110,
+    109
+   ],
+   [
+    -156,
+    654
+   ],
+   [
+    188,
+    626
+   ]
+  ],
+  "chests_within200_any_depth": 18,
+  "jungle_nearest": {
+   "dx_near_edge": 1461,
+   "span": [
+    4665,
+    5589
+   ],
+   "all_spans": [
+    [
+     4665,
+     5589
+    ],
+    [
+     5644,
+     5843
+    ]
+   ]
+  },
+  "evil_nearest": {
+   "dx_near_edge": -253,
+   "span": [
+    2773,
+    2951
+   ],
+   "all_spans": [
+    [
+     1021,
+     1440
+    ],
+    [
+     1494,
+     1689
+    ],
+    [
+     2773,
+     2951
+    ]
+   ]
+  },
+  "shimmer": {
+   "center": [
+    6102,
+    1216
+   ],
+   "dx": 2898,
+   "tiles": 1005,
+   "rows_below_surface_layer": 723
+  },
+  "dungeon": {
+   "xy": [
+    741,
+    330
+   ],
+   "dx": -2463,
+   "side": "west"
+  },
+  "oceans": {
+   "west": {
+    "x": [
+     0,
+     399
+    ],
+    "dx_inner_edge": -2805
+   },
+   "east": {
+    "x": [
+     6140,
+     6399
+    ],
+    "dx_inner_edge": 2936
+   }
+  }
+ }
+]

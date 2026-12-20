@@ -561,6 +561,7 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
     - **Match 2:** it built 7 Power Plants and 3 Factories while paused and reached 58 IC/s. It still couldn't see production work: Z/X/C armed buildings while a build tab was open, and the Army counter read 0 for most of prep even though the report says 184 recruited. It banked 26k IC.
     - **Also:** the tutorial dialog showed twice; it misread "INF" as population.
     - It ended with an open question to the President in its session.
+  - **Round 2 on hold for usage (21:16 UTC):** the 5-hour limit is at the warning level (resets 00:40 UTC) and so is the weekly (resets 2026-12-21 19:00 UTC). Nothing is running in the background. Prompts are ready in `scratchpad/fresh2/` and the template is in `reviews/playtests/`.
   - **ROUND 1 SYNTHESIS (3 players):**
     1. **Can't turn money into an army** (3/3): the hidden BUILD button, letter keys that do two jobs, and no visible queue. Banked IC was 8.6k, 5k and 26k.
     2. **The first placement fails** (3/3): "too close" along the packed starting strip, with no hint where valid ground is. One player lost the whole prep to it.

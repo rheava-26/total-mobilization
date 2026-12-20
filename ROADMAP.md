@@ -547,6 +547,8 @@
         - A controlled replication of the 12-05 Opus run (3.1.19), on 3.1.27 (+respawnfix if ready), regenerated AdaCmp: 3 × 100-min solo Opus Ada runs (parallel if ≥55 tps).
         - Measures game stats plus a MOVEMENT table (per-call outcomes, stuck/h, time stuck).
         - Branch run-1220-solo; the data doubles as bench material, since it's the same world as the 361 cases.
+        - 20:43 BLOCKED on the same Thorium classifier denial. Told it to retry as its last action before ending its turn, so the approval prompt reaches Eve; asked Eve to approve there.
+        - NOTE: every new child session will hit this. Only Eve's prompt approval in that session clears it.
         - LESSON: cross-session messages can take ~40-50 min to arrive (queued 19:18/19:34, delivered 20:12). Don't hinge a child's decision on a fast reply.
         - Regeneration test (OBSERVED by the child): Calamity worldgen is NOT bit-repeatable.
           - The same seed with no Levy also mismatches the hash. All diffs are at x 6071-6283 (Abyss and Sulphur Sea, east edge).

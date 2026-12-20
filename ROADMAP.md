@@ -562,6 +562,10 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
     - **Also:** the tutorial dialog showed twice; it misread "INF" as population.
     - It ended with an open question to the President in its session.
   - **Round 2 on hold for usage (21:16 UTC):** the 5-hour limit is at the warning level (resets 00:40 UTC) and so is the weekly (resets 2026-12-21 19:00 UTC). Nothing is running in the background. Prompts are ready in `scratchpad/fresh2/` and the template is in `reviews/playtests/`.
+  - **The President on round 1 (21:20 UTC):** it "probably is the AI problem rather than the game problem", since every person who's been shown the game could play it. The President suggests making the game playable for agents (tools, or the built-in Turn mode) before round 2. Claude's view: it's both.
+    - **Real bugs** that hit any mouse or touch player: the BUILD button off screen, the packed starting strip, the stalemate with an empty fleet.
+    - **AI artifacts:** software rendering, mis-taps and the frozen-clock harness.
+    - **Plan:** keep the agents playing through the screen, since a text side channel would test the tool rather than the game. Tell them about Turn mode, keep the window small, and use them as UI smoke testers, not as judges of fun or difficulty. Real people stay the gold standard; the President's schoolmates are a "maybe later".
   - **ROUND 1 SYNTHESIS (3 players):**
     1. **Can't turn money into an army** (3/3): the hidden BUILD button, letter keys that do two jobs, and no visible queue. Banked IC was 8.6k, 5k and 26k.
     2. **The first placement fails** (3/3): "too close" along the packed starting strip, with no hint where valid ground is. One player lost the whole prep to it.

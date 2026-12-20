@@ -543,6 +543,20 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
   - **Blocked for now:** the app still marks this session as Plan mode on its side, so new sessions can't start in a mode that runs unattended. The President will switch the mode themselves with the mode button by the message box (`/permissions` is a different thing), then say go. The President's instruction: Claude must not change the mode itself or work around the block. The iOS app shows no mode button by the message box (only +, the model chip, voice and mic), so the President is trying the web app at claude.ai/code. A phone browser should do; if it shows the phone layout, use Request Desktop Website. **Found it:** in the iOS app the mode is under + → More → Permission, and it already reads Auto. The session also runs in Auto, but the server's record that new sessions are checked against still says Plan. Fix: the President switches Permission to Accept edits, then back to Auto, which re-sends the setting. Claude confirms the record says auto before launching.
   - **No length caps (the President, 2026-12-20: "Why are you limiting their characters? … I would prefer the longest response possible"):** `player.mjs` `/text` now returns the whole page text unless `max` is given. The Mobilizer was told to drop its 400-word limit, write everything into REPORT.md, and keep a running log at `SP/mob/log.md`.
   - **Note:** two of Claude's replies were stopped by a safety filter that read "record their thinking" as a request for an AI's private reasoning. The players' instructions describe what's wanted in plain words: notes on what they see, try, expect and get.
+  - **Player 2 (desktop, 1280×720) report in** (https://claude.ai/artifact/W4RukdUxiyomyjnC1M4uJS):
+    - **Matches:** two, both STALEMATE on Recruit with the Heavily Guided small fleet (17 hostiles, mostly decoy pods, 4 kills).
+    - **Match 1:** every ghost read "too close" along the city strip, which burned the prep from T-445 to T-20 with 0 buildings. Income at re-entry was 11 vs a pace of 120.
+    - **Match 2:** it built 7 Power Plants and 3 Factories while paused and reached 58 IC/s. It still couldn't see production work: Z/X/C armed buildings while a build tab was open, and the Army counter read 0 for most of prep even though the report says 184 recruited. It banked 26k IC.
+    - **Also:** the tutorial dialog showed twice; it misread "INF" as population.
+    - It ended with an open question to the President in its session.
+  - **ROUND 1 SYNTHESIS (3 players):**
+    1. **Can't turn money into an army** (3/3): the hidden BUILD button, letter keys that do two jobs, and no visible queue. Banked IC was 8.6k, 5k and 26k.
+    2. **The first placement fails** (3/3): "too close" along the packed starting strip, with no hint where valid ground is. One player lost the whole prep to it.
+    3. **The first fight is a non-event** (3/3): the small Recruit or tutorial fleet hovers, and the match ends in STALEMATE or a stall. None of them saw a real wave.
+    4. **Pause confusion** (3/3): the game starts paused, and advisories pause it and swallow keys.
+    5. **Alarm panel overlap** (2/3).
+    - **What worked** (3/3): the economy idea, explained back correctly; the Rhythm, Altitude and Garrison advisories; the readiness panel and the blunt warnings; the cutaway look; the intro.
+    - **Go-to strategy** (3/3): economy first, then Factory and defenses, then units. That is the President's order. They couldn't execute it.
   - **Mobilizer bot: died at 19:05 (found 20:46).** A follow-up from Claude asked it for a decision log, and the same safety filter stopped it. Claude wrongly reported it as "still playing" for over an hour. Before that it finished one full GENERAL match (`SP/mob/match98.json`) running the President's prep order:
     - **At re-entry:** income 463 IC/s (above the pace guess of 300), army 396 of a 510 cap, 106k IC banked unspent, and toasts showing air command at capacity.
     - **Result:** lost. Stability fell under 30 about 132 s after re-entry, the first city fell at about 146 s, and the match ended at about 189 s.

@@ -169,6 +169,7 @@
   .ucard canvas { width: 72px; height: 30px; display: block; } .ucard .un { font-size: 8.5px; font-weight: 700; color: #eaf2ff; line-height: 1.15; margin-top: 1px; } .ucard .uc { font-size: 8px; color: #8fa6c4; margin-top: 1px; }
   /* SIDE DESCRIPTION / LOADOUT PANEL */
   .pdetail { width: 224px; flex: 0 0 auto; background: #0b1421; border: 1px solid var(--line); border-radius: 6px; padding: 9px; max-height: 44vh; overflow-y: auto; }
+  .produce { max-height: calc(100vh - 16px); overflow-y: auto; }
   .pdetail .pdempty { color: #7f97b4; font-size: 10px; line-height: 1.5; text-align: center; padding: 24px 8px; }
   .pdetail canvas { width: 100%; height: 50px; background: linear-gradient(180deg,#0a1830,#0e2236); border-radius: 4px; display: block; }
   .pdetail .pdname { font-size: 12px; font-weight: 700; color: #eaf2ff; letter-spacing: .3px; margin-top: 6px; line-height: 1.2; }
@@ -503,7 +504,7 @@
   </div>
   <div id="photoLine" class="photoline" role="button" tabindex="0" onclick="openModal('optsModal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openModal('optsModal')}">Photosensitivity Mode: Off &middot; <u>Options</u></div>
 </div>
-<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.6 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
+<div class="footer" id="footer">TOTAL MOBILIZATION · v4.20.7 · <span class="clog" onclick="openModal('changelogModal')">CHANGELOG ▸</span> · <span class="clog" onclick="openAchievements()">🏆 ACHIEVEMENTS</span> · <span class="clog" onclick="window.startIntro && window.startIntro()">▶ INTRO</span> · <span class="clog" onclick="openFeedback()">&#128172; FEEDBACK</span></div>
 
 <div class="modal-bg" id="dropModal"><div class="modal" style="max-width:520px;border-color:#ff5a5a">
   <h2 style="color:#ff6a6a">This is honestly nowhere near enough.</h2>
@@ -544,6 +545,7 @@
 <div class="modal-bg" id="changelogModal"><div class="modal">
   <h2>CHANGELOG</h2><div class="hd">// VERSION HISTORY</div>
   <div class="clogbody">
+    <p><b>v4.20.7 — FIRST-TIMER FIXES</b><br>The Build button sits at the top of the unit panel on every screen size. The alarm panel starts closed during prep and never covers the readiness card. Demolishing a building takes a second tap.</p>
     <p><b>v4.20.6 — APPROVED FIXES</b><br>One loss rule reads the same on every screen. Economy cards show income and payback time, and the best buy glows early in prep. The income cell flashes when a producer finishes. Drag with a building picked to lay a row. The T-20 s readiness check runs in every guidance mode except Off and pauses only for a serious gap. Each laid project section adds 0.5% IC income, and project cards show time to completion.</p>
     <p><b>v4.20.5 — PLAYTEST FIXES</b><br>You lose only when every city is lost or occupied. Stability at zero means desertion, never defeat. Esc closes the top panel, then cancels placement, aiming and terrain tools, and pauses only when nothing is open. Unlock notices name the building each new unit is produced at. Toasts and advisor cards clear when a round ends. Disabled buttons and failed placements say what is missing. Advisor tips stop repeating once their condition is gone. Only the Guided modes pause for lesson cards. Research nodes show the project they unlock. Player satellites orbit in the exosphere with extra range, so their reach is never shorter.</p>
     <p><b>v4.20.4 — REHEARSAL</b><br>Money texts now name the buildings that pay: Power Plants, Extractors, OTEC Plants and Current Turbines. Pace and bombardment warnings are blunter. At the re-entry warning, a far-behind match gets a choice: keep going, rewind 300 seconds, watch then rewind, or restart. Prep is saved every 30 seconds. The end screen offers a rewind to 300 seconds before the drop. The manual lists a strong prep in order.</p>
@@ -8891,6 +8893,7 @@ function alarmToggle(v) { _apOpen = v == null ? !_apOpen : v; try { localStorage
 function fearHud(force) {
   if (!G) return; const f = G.fear || (G.fear = fearNew());
   if (_apOpen == null) { _apOpen = true; try { if (localStorage.getItem('tm_alarmPanel') === 'hidden') _apOpen = false; } catch (er) {} }
+  if (G._apPh !== G.phase) { G._apPh = G.phase; if (G.phase === 'prep') _apOpen = false; else if (G.phase === 'invasion') { _apOpen = true; try { if (localStorage.getItem('tm_alarmPanel') === 'hidden') _apOpen = false; } catch (er) {} } }   /* v4.20.7 - closed in prep each match; opens at invasion start unless the player hid it */
   const col = FEAR_COL[Math.min(4, Math.floor(f.F + .0001))];
   { const pc = document.getElementById('paceChip'); if (pc) { const on = G.phase === 'prep' && mode === 'game'; if (on) { const P = paceNow(), n = G.icR || 0; setText(document.getElementById('hPace'), Math.round(n) + ' / ' + Math.round(P)); document.getElementById('hPace').style.color = n >= P ? '#7dffa8' : (n >= P * 0.5 ? '#ffc04d' : '#ff6a5a'); } if (pc._on !== on) { pc._on = on; pc.style.display = on ? '' : 'none'; } } }
   const chip = document.getElementById('fearChip'); if (chip) { const hf = document.getElementById('hFear'); setText(hf, f.F.toFixed(1)); setText(document.getElementById('fearR'), f.band ? 'BAND ' + f.band : 'CALM'); hf.style.color = col; if (!chip._c) { chip._c = 1; chip.addEventListener('click', () => alarmToggle()); chip.style.cursor = 'pointer'; } }
@@ -13810,13 +13813,13 @@ function renderProdDetail() {
     `<canvas width="220" height="50"></canvas>` +
     `<div class="pdname">${upgraded ? `<span style="color:#7cffb0">${d.name}</span>` : d.name}${grp > 1 ? ` · batch ×${grp}` : ''}</div>` +
     `<div class="pdtags">${domTag}</div>` +
+    `<div class="qrow"><button class="qbtn" data-q="-1">−</button><div class="qval">×${qty}</div><button class="qbtn" data-q="1">+</button></div>` +
+    `<button class="pbuild${canBuild ? '' : ' cant'}" data-build="${key}">${canBuild ? `BUILD ×${qty}` : 'CANNOT BUILD'}<span class="pbsub">${canBuild ? `${totUnits} unit${totUnits > 1 ? 's' : ''} · ${totIC} IC${totMP ? ` · ${totMP} MP` : ''}` : 'see requirement above'}</span></button>` +
     `<div class="pdds" id="pdDs">${d.ds || ''}<div class="pdds-fade"></div></div><button class="pdmore" data-more hidden>more ▾</button>` +
     `<div class="pdh">⚔ ARMAMENT</div>${wpnHtml}` +
     `<div class="pdh">📊 STATS</div><div class="st"><span>HP / Armor</span><b>${d.hp} / ${d.armor || 0}</b></div><div class="st"><span>Speed</span><b>${d.speed}</b></div><div class="st"><span>⚖ Weight</span><b>${Math.round(defWeight(d) * 100) / 100}</b></div>` +
     `<div class="pdh">💲 COST</div>${costLines}` +
-    (lockHtml ? `<div class="pdlock">${lockHtml}</div>` : '') +
-    `<div class="qrow"><button class="qbtn" data-q="-1">−</button><div class="qval">×${qty}</div><button class="qbtn" data-q="1">+</button></div>` +
-    `<button class="pbuild${canBuild ? '' : ' cant'}" data-build="${key}">${canBuild ? `BUILD ×${qty}` : 'CANNOT BUILD'}<span class="pbsub">${canBuild ? `${totUnits} unit${totUnits > 1 ? 's' : ''} · ${totIC} IC${totMP ? ` · ${totMP} MP` : ''}` : 'see requirement above'}</span></button>`;
+    (lockHtml ? `<div class="pdlock">${lockHtml}</div>` : '');
   const ic = pd.querySelector('canvas').getContext('2d'); ic.translate(110, 40); ic.scale(2.4, 2.4); if (d.domain === 'air' || d.domain === 'naval') ic.scale(-1, 1); ART[d.art](ic, 13, -.6);
   const dsEl = pd.querySelector('#pdDs'), moreBtn = pd.querySelector('[data-more]');   // long descriptions clamp to 9em with a fade + toggle so stats never hide below the fold
   if (dsEl && moreBtn) { const overflowing = dsEl.scrollHeight > dsEl.clientHeight + 2; if (overflowing) { moreBtn.hidden = false; if (pd._dsExpanded) { dsEl.classList.add('expanded'); moreBtn.textContent = '▴ less'; } } else pd._dsExpanded = false; }
@@ -13888,6 +13891,7 @@ function auraStatHtml(d) {
 }
 function ceilLabel(v) { return v <= 0 ? 'any altitude / orbit' : v < .6 ? 'up to stratosphere' : 'up to mesosphere'; }   // human-readable read of a weapon's d.ceil / defaultCeil() fraction (0=orbit, higher=grounded) for the selected-building card — a short 3-tier approximation, not a precise band lookup
 function refreshSel() {
+  if (typeof HK !== 'undefined' && HK.demoSel && G && G.sel !== HK.demoSel) HK.demoSel = null;   /* v4.20.7 - a changed selection disarms the two-tap demolish */
   const info = document.getElementById('info');
   if (!G || !G.sel) { if (info.classList.contains('show')) info.classList.remove('show'); return; }
   const s = G.sel;
@@ -13911,7 +13915,7 @@ function refreshSel() {
     if (d.strat) html += sitePanelHtml(s);   /* silo — shared launcher panel (magazine, AUTO + target mode, strike list) */
     html += gaOrdersHtml(s);
     if (s.key === 'siegegun') html += ogPanelHtml(s);   /* v4.19 OG2 - funding rate, shield add-on, status */
-    html += `<button class="pill" title="Tear it down — reclaims ${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;background:#3a1414;border-color:#a04040;color:#ffb0b0" data-act="demolish">⛏ DEMOLISH — +${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC</button>`; }
+    html += `<button class="pill" title="Tear it down — reclaims ${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC. Undoes an overbuild without waiting for it to die." style="margin-top:6px;width:100%;font-size:10px;${demoArmed(s) ? 'background:#a01c1c;border-color:#ff6060;color:#fff' : 'background:#3a1414;border-color:#a04040;color:#ffb0b0'}" data-act="demolish">${demoArmed(s) ? 'TAP AGAIN TO DEMOLISH' : `⛏ DEMOLISH — +${s.fund ? ogRefund(s) : Math.round((d.ic || 0) * .4)} IC`}</button>`; }
   else {
     /* stat row additions — fire rate & speed alongside the existing HP/Armor + Range/Dmg, mirroring the same d.rate/d.speed fields renderProdDetail's PRODUCE card already shows; skipped when the def has none */
     const rateTxt = d.rate ? `<div class="st"><span>Rate</span><b>${(1 / d.rate).toFixed(1)}/s</b></div>` : '';
@@ -15285,7 +15289,7 @@ function gameCancel() { if (!G) return; G.place = null; G.targeting = null; G.pe
 function confirmStrike() { const p = G && G.pendingStrike; if (!p || !G.targeting) return; launchTargeting(p.type, p.silos || (p.silo ? [p.silo] : []), p.ap.x, p.ap.y, p.ap.air); G.targeting = null; G.pendingStrike = null; }
 // DELEGATED clicks for the selection panel — one listener on the persistent #info element, so the
 // buttons keep working even though the panel's innerHTML is rebuilt as the selection's stats change
-document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demolishSelected(); else if (act === 'ovl' || act === 'scorch') gaOrder(act);  else if (act === 'ogRate' || act === 'ogShield') ogAct(act, el.dataset.arg); });
+document.getElementById('info').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const act = el.dataset.act; if (act === 'armSilo') armSilo(el.dataset.arg, e.shiftKey); else if (act === 'armSiloAll') armSiloAll(el.dataset.arg); else if (act === 'stratMode') { const s = G.sel; if (s) { s.autoMode = siteMode(s) === 'strong' ? 'cluster' : 'strong'; toast('◎ AUTO TARGET: ' + (siteMode(s) === 'strong' ? 'STRONGEST TARGET' : 'BIGGEST CLUSTER')); refreshSel(); } } else if (act === 'toggleAutoStrike') { const s = G.sel; if (s) { const oldMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; s.autoStrike = (s.autoStrike === el.dataset.arg) ? null : el.dataset.arg; const newMun = s.autoStrike && STRAT[s.autoStrike] ? STRAT[s.autoStrike].mun : null; if (oldMun !== newMun) siteUnload(s); toast(s.autoStrike && STRAT[s.autoStrike] ? '⟳ AUTO: ' + STRAT[s.autoStrike].name.toUpperCase() : '⟳ AUTO OFF'); refreshSel(); } } else if (act === 'demolish') demoTap(); else if (act === 'ovl' || act === 'scorch') gaOrder(act);  else if (act === 'ogRate' || act === 'ogShield') ogAct(act, el.dataset.arg); });
 // DELEGATED clicks for the PRODUCTION side panel — quantity stepper + BUILD. One listener on the persistent #pdetail
 // element so the buttons survive its innerHTML being rebuilt on every selection / cap change.
 document.getElementById('mgrow').addEventListener('click', e => { mgClick(e.target); });
@@ -15438,7 +15442,10 @@ function layoutHudChrome() {
   let bottom = tRect.bottom;
   const sb = document.getElementById('subbar');
   if (sb) { const v = Math.round(tRect.bottom + 2) + 'px'; if (sb._top !== v) { sb._top = v; sb.style.top = v; } const sRect = sb.getBoundingClientRect(); if (sRect.bottom > bottom) bottom = sRect.bottom; }
-  for (const pid of ['tutReady', 'alarmPanel']) { const rp = document.getElementById(pid); if (rp) { const v = Math.round(bottom + 8) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } } }   /* v4.15 F — the Alarm Panel shares the readiness card's right slot (readiness is prep-only, the alarm is invasion-only) */
+  let _stk = bottom + 8, _beside = 0, _trTop = 0;   /* v4.20.7 - the alarm panel stacks directly under the readiness card when both show; with under 120 px left it sits beside the card instead, else its height is capped so its header and x stay on screen */
+  for (const pid of ['tutReady', 'alarmPanel']) { const rp = document.getElementById(pid); if (!rp) continue;
+    if (pid === 'tutReady') { const v = Math.round(_stk) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } if (rp.classList.contains('show')) { const rr = rp.getBoundingClientRect(); if (rr.height > 0) { _trTop = _stk; _stk = rr.bottom + 8; if (innerHeight - _stk - 8 < 120 && rr.left - 12 - 272 >= 0) { _beside = innerWidth - rr.left + 8; _stk = _trTop; } } } }
+    else { const v = Math.round(_stk) + 'px'; if (rp._top !== v) { rp._top = v; rp.style.top = v; } const rt = _beside ? Math.round(_beside) + 'px' : ''; if (rp._rt !== rt) { rp._rt = rt; rp.style.right = rt; } const mh = Math.max(60, Math.floor(innerHeight - _stk - 8)) + 'px'; if (rp._mh !== mh) { rp._mh = mh; rp.style.maxHeight = mh; } } }
 }
 
 // tooltips
@@ -15788,6 +15795,12 @@ function hkBookmark(i, save) {
 function hkSelButton(n) {
   const bs = [...document.querySelectorAll('#info button')].filter(b => b.dataset.act !== 'demolish'); if (!G.sel || !bs[n]) return toast('NO ACTION ' + (n + 1) + ' ON THE SELECTION');
   bs[n].click();
+}
+function demoArmed(s) { return !!s && HK.demoSel === s && performance.now() - HK.demoAt < 3000; }
+function demoTap() {   /* v4.20.7 - the info-panel button asks twice, sharing the hotkey's 3 s window */
+  const s = G && G.sel; if (!s || G.buildings.indexOf(s) < 0) return;
+  if (demoArmed(s)) { HK.demoSel = null; demolishSelected(); return; }
+  HK.demoSel = s; HK.demoAt = performance.now(); refreshSel(); setTimeout(() => { if (G && G.sel === s) refreshSel(); }, 3050);
 }
 function hkDemolish() {
   const s = G.sel; if (!s || G.buildings.indexOf(s) < 0) return toast('SELECT A BUILDING TO DEMOLISH');

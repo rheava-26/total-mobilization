@@ -1,0 +1,337 @@
+{
+ "tick": 24270,
+ "game_min": 6.7,
+ "game_days": 0.28,
+ "day": true,
+ "time": 37770,
+ "agents": {
+  "a1": {
+   "last [x,y,hp,hpmax,state,script]": [
+    0,
+    0,
+    0,
+    0,
+    "",
+    ""
+   ],
+   "deepest_y": 503,
+   "x_range": [
+    0,
+    3837
+   ],
+   "calls": 23,
+   "errors_approx": 0,
+   "deaths": [
+    {
+     "tick": 23448,
+     "text": "Pvt. Ada died of a fall of 36 tiles (25 are free) at (3835,494), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3835,
+      494
+     ]
+    }
+   ],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "say",
+     5
+    ],
+    [
+     "run_script",
+     4
+    ],
+    [
+     "script_status",
+     4
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "body_use_item",
+     2
+    ],
+    [
+     "set_tactics",
+     2
+    ],
+    [
+     "cancel_script",
+     2
+    ],
+    [
+     "body_dig_hold",
+     1
+    ]
+   ]
+  },
+  "a2": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3619,
+    482,
+    100,
+    100,
+    "Follow",
+    ""
+   ],
+   "deepest_y": 498,
+   "x_range": [
+    3196,
+    3644
+   ],
+   "calls": 15,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 2,
+   "stuck_last3": [
+    {
+     "tick": 8874,
+     "text": "explore stuck: no progress for 40 s; last: explore cave to (3589,415). explored 0.23% of the world (+0.00% this run), 13 moves, 1 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests ("
+    },
+    {
+     "tick": 21728,
+     "text": "explore stuck: no progress for 40 s; last: explore cave to (3589,486). explored 0.25% of the world (+0.00% this run), 5 moves, 11 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests ("
+    }
+   ],
+   "top_tools": [
+    [
+     "run_script",
+     5
+    ],
+    [
+     "body_go_to",
+     3
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "say",
+     2
+    ],
+    [
+     "resume",
+     2
+    ],
+    [
+     "body_dig_hold",
+     1
+    ]
+   ]
+  },
+  "a3": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3380,
+    408,
+    100,
+    100,
+    "Engage",
+    "explore"
+   ],
+   "deepest_y": 442,
+   "x_range": [
+    3196,
+    3644
+   ],
+   "calls": 23,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 1,
+   "stuck_last3": [
+    {
+     "tick": 8007,
+     "text": "explore stuck: no progress for 40 s; last: explore surface to (3513,392). explored 0.21% of the world (+0.17% this run), 42 moves, 992 tiles walked, now +353 x, +0 y from the start; looted 0 pots, 0 c"
+    }
+   ],
+   "top_tools": [
+    [
+     "body_go_to",
+     4
+    ],
+    [
+     "say",
+     3
+    ],
+    [
+     "run_script",
+     3
+    ],
+    [
+     "body_face",
+     3
+    ],
+    [
+     "body_fight_with",
+     2
+    ],
+    [
+     "body_hold",
+     2
+    ],
+    [
+     "notes",
+     1
+    ],
+    [
+     "body_focus",
+     1
+    ]
+   ]
+  },
+  "a4": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3826,
+    454,
+    92,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 501,
+   "x_range": [
+    3139,
+    3843
+   ],
+   "calls": 17,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "body_place",
+     6
+    ],
+    [
+     "body_craft",
+     5
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "say",
+     2
+    ],
+    [
+     "run_script",
+     2
+    ]
+   ]
+  },
+  "a5": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3587,
+    482,
+    100,
+    100,
+    "Idle",
+    "explore"
+   ],
+   "deepest_y": 489,
+   "x_range": [
+    3122,
+    3642
+   ],
+   "calls": 40,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "body_place",
+     13
+    ],
+    [
+     "body_craft",
+     10
+    ],
+    [
+     "body_equip",
+     9
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "run_script",
+     2
+    ],
+    [
+     "say",
+     1
+    ],
+    [
+     "body_go_to",
+     1
+    ],
+    [
+     "body_mine",
+     1
+    ]
+   ]
+  },
+  "a6": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3549,
+    492,
+    100,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 502,
+   "x_range": [
+    3178,
+    3715
+   ],
+   "calls": 35,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "body_craft",
+     5
+    ],
+    [
+     "body_go_to",
+     5
+    ],
+    [
+     "run_script",
+     4
+    ],
+    [
+     "body_place_torch",
+     4
+    ],
+    [
+     "say",
+     3
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "recipes",
+     2
+    ],
+    [
+     "cancel_script",
+     2
+    ]
+   ]
+  }
+ },
+ "ticks_per_attended_s_whole_run": 53.6
+}

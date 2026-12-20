@@ -1,0 +1,9 @@
+LESSONS
+- Wulfrum Gyrators on surface hit 14-28 with 0 def; bow at range helps.
+- explore 'cave'/'down' wandered on surface back near shafts; manual dig_hold down works better.
+- Died from a fall going back down my x3834 shaft (rope maybe broken/taken). Use rope/platforms, don't drop.
+PEOPLE & WORLD
+- Spawn ~ (3195,409), Guide+Automaton there. Squad a2-a6 agents.
+- Many deep cave entrances E: 3520,3604,3654,3713. Snow biome E of x3880. Iron at (3828,501).
+WISHES
+- armor, more rope, healing potions, a chest

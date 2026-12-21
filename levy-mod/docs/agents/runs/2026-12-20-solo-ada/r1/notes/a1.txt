@@ -7,3 +7,5 @@ PEOPLE & WORLD
 
 WISH LIST
 - armor (tin/copper/iron), healing potions, more life crystals, a real cave west in the forest
+- Crimson starts ~x2930 west of spawn. Forest strip between ~2950 and ~3600. Wood armor made, work bench at (3178,408).
+- Crimtane vein (12) at (3384,751) — needs pick power 55. Shaft from surface at x3410 then 3331 then dig_to (3345,720). Shallow cave ~3330,610 is full of water (explore flails there).

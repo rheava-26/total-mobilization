@@ -1,6 +1,9 @@
 LESSONS
 - Crimson starts ~x2870 west of spawn (spawn 3199,406). Crimulan Blight Slimes hit 30 each at 0 def, Tin Broadsword: took me to 16 HP fast. Avoid until armor.
+- Jungle east (~3640-3800+) is honeycombed tiny caves; explore script stalls there (fight-suspends forever on far enemies). Manual dig_hold down works. Combat AI "fighting" can hang a queue: cancel and act by hand.
+- build_room needs w*h>=60 (my 10x4 shack at 3164-3175,405-408 is too small for NPCs). Ground near spawn is sloped: place blocks first for furniture.
 PEOPLE & WORLD
-- Spawn 3199,406, Guide + Automaton there. Tin ore ~2816-2823,376-384 (in crimson edge).
+- Spawn 3199,406, Guide + Automaton. Shack w/ anvil at 3167,407, workbench 3178,408.
+- Living tree jungle surface ~3760,363 (looted). Cave entrance 3640,420.
 WISH LIST
-- armor (tin/copper/iron), coins, better weapon, accessories from chests
+- proper 16x4 house for Merchant/Nurse; iron/silver armor; better weapon; accessories

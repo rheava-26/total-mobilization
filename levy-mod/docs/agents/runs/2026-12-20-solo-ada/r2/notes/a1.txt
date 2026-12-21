@@ -3,3 +3,6 @@ LESSONS:
 PEOPLE/WORLD:
 - Guide Jacob Bryson, Automaton 113-ATO at spawn.
 WISH LIST: armor, better pick, coins, accessories (boots, cloud in bottle)
+LESSON: Topaz Crawler (underground ~y600) hits 20/hit vs DEF 3 wood armor; killed me while mining Life Crystal. Kill crawlers first / use bow.
+LESSON: Crimeras at crimson W of spawn (~x3070) hit 24-26 each; nearly died day 1.
+WORLD: Life Crystal @(3533,600) (if not taken). Jungle E of spawn ~x3650. Shaft w/ rope at (3641,430-485).

@@ -500,6 +500,15 @@
     - The respawnfix full lab FAILED TO BOOT: /home/user/lab/shipworld/world/ShipWorld.wld was missing after the container change. setup_toolchain doesn't make it; shipworld.sh makes it on first run.
       - Recreated it exactly as shipworld.sh step 1 does (vanilla, seed shipworld1, small; sha256 1c1bd1a4…). The full lab is rerunning; movepass4r-2 was told.
       - TODO: setup_toolchain.sh should also make ShipWorld + fetch Thorium/WOTG via DepotDownloader, so a fresh container is one command.
+    - ✅ levydocs MERGED (61cb2c1) + cleanup (542c4d7).
+      - levy-mod/LEVY.md: 1,019 lines (≈790 reference + a 230-line every-release appendix). No-spoiler check passed: the four mods appear only as "compatible/audited" and in version lines.
+      - README rewritten; AGENT_BRIEF marked historical. The root CLAUDE.md (this branch) is 34 lines: Levy header + "read LEVY.md then NORTH_STAR" + working style; the TM reference is replaced by a pointer.
+      - REMOVED the stale levy-mod/Levy.tmod (v0.7.0 from 10-16, unused by any script). It was very likely part of why agents saw "the very first version".
+      - NORTH_STAR fall damage line updated to Eve's 11-15 parity decision (ON).
+      - Docs findings to act on:
+        - ASK EVE: wage mutiny. NORTH_STAR (Eve 11-06) says on by default, but LevyConfig.WageMutiny has defaulted false since 10-21 (designed as opt-in chaos, v0.9.40).
+        - QUEUE in the next small builder: stale player-facing text: description.txt Barracks recipe (30 wood/10 bars/banner → 20 wood + 5 bars); Field Manual militia manpower 9 → 15 per town NPC; Free Rein "up to 600" (default 200, max 600).
+        - Draedon army lines held at Calamity's until Eve writes them.
     - EVE 12-21 (later): she means the CLAUDE APP MEMORY ("you were able to do that before"). This session has NO memory tool (ToolSearch "memory" finds none). Gave her a paste-ready blurb; the repo docs (levydocs) still matter for Code sessions.
       - DISTRESS STUDY: she wants to WATCH THEM PLAY FIRST, so no study now. Her better design for later:
         - the human gives a standing order ("go mine ore, I'll stay here, don't come out unless I tell you") → then a boss-summon message appears in chat → who comes, how fast, do they surface the conflict;

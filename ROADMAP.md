@@ -500,6 +500,19 @@
     - The respawnfix full lab FAILED TO BOOT: /home/user/lab/shipworld/world/ShipWorld.wld was missing after the container change. setup_toolchain doesn't make it; shipworld.sh makes it on first run.
       - Recreated it exactly as shipworld.sh step 1 does (vanilla, seed shipworld1, small; sha256 1c1bd1a4…). The full lab is rerunning; movepass4r-2 was told.
       - TODO: setup_toolchain.sh should also make ShipWorld + fetch Thorium/WOTG via DepotDownloader, so a fresh container is one command.
+    - EVE 12-21 (later): she means the CLAUDE APP MEMORY ("you were able to do that before"). This session has NO memory tool (ToolSearch "memory" finds none). Gave her a paste-ready blurb; the repo docs (levydocs) still matter for Code sessions.
+      - DISTRESS STUDY: she wants to WATCH THEM PLAY FIRST, so no study now. Her better design for later:
+        - the human gives a standing order ("go mine ore, I'll stay here, don't come out unless I tell you") → then a boss-summon message appears in chat → who comes, how fast, do they surface the conflict;
+        - mix intelligence levels;
+        - a stand-in player lets the world pause per decision (real co-op can't pause for every decision; the reflexes in the body reduce the need).
+        - Her original was natural, so it's "hard to fake"; the stand-in version is a complement.
+      - QUEUED `agentevents`, after my labs finish:
+        - (a) DEATH MESSAGES WORLD-WIDE to all agents, like players' chat. Today human_died only reaches agents within NearbyTiles (AgentPeople.cs:187), so she died a lot and they only noticed when she mentioned it; she wants "oh, you fell, LMAO".
+        - (b) The world-load placement of saved agent bodies via AgentSafeRespawn (the gap from the squad restart).
+        - boss_seen is already world-wide (AgentWatch.cs:124).
+      - DIGGING: agents dig 150-tile shafts, and in the original runs dug "100,000 holes" under spawn looking for ore. Eve: a player digs a 2x1 hole ~6 deep and blocks the top 2 for the night, and there's no ore under spawn for a long while.
+        - INFERRED causes: dig_hold makes 150 as easy as 6; no cave mouth near spawn on levy-squad-01 (my pick; 03 had two within 135); they don't know the shelter trick.
+        - Proposal for the NEXT runs, not mid-run: a GUIDE line of player common sense (night shelter, follow caves for ore), and a seed with a cave entrance near spawn.
     - EVE 12-21: other Claude agents "keep going off the very first version of Terraria Levy". Found: levy-mod/README.md and Levy/AGENT_BRIEF.md date from 10-15; the branch's root CLAUDE.md is a Nov-7 Levy header followed by the whole TOTAL MOBILIZATION reference; nothing describes Levy as it is now.
       - ▶ `levydocs` (Opus, branch levydocs) writes levy-mod/LEVY.md, a complete current reference: systems, compat (NO spoilers for Stars Above/Starlight River/Redemption/The Forgotten), agent mode, version history, dev/toolchain, working with Eve, current state.
       - It also fixes the entry points: README rewritten, AGENT_BRIEF marked historical, and the root CLAUDE.md points to LEVY.md + NORTH_STAR, with the TM game reference replaced by a pointer and the general working-style rules kept, condensed.

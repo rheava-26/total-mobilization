@@ -51,7 +51,7 @@ Two companion mods live in this repo. Both are built against Levy (`modReference
   - Vehicles were planned and never built. Eve's art brief is sci-fi concept art in Terraria's style, with covered side rotors.
 - **Warbands 0.6.2** (`warbands-mod/`) is hostile levy bands. They run Levy's own soldier brain on the enemy side: `BandLevyNPC : SoldierNPC`, through the seams marked `HOSTILE SEAM` in Levy, all listed in `warbands-mod/SEAMS.md`.
   - **20 biome band types**, each with a Work Bench summoning item.
-  - **Natural bands**: 12% per minute per player from the first stage on; 90% start neutral; none during boss fights.
+  - **Natural bands**: 12% per minute per player once the world is past the Eater of Worlds or Brain of Cthulhu (configurable); 90% start neutral; none during boss fights.
   - **Event bands**: Goblin Skirmishers, Pirate Boarders, Sandstorm Mages and a Slime Rain ninja clan.
   - Bounty notices are turned in at a Barracks.
   - Members have morale, carry Recall potions, hunt the player within 300 tiles, and dodge.
@@ -540,7 +540,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
   - **Sonnet**: ended its own turn 75 times; reporter-like; the only one to house NPCs; no armour all run.
   - **Opus**: planned the opening in one burst (house in 4 minutes); went 234 tiles deep; found a chest and a Silver Broadsword; spent about 45 game minutes climbing back.
   - Tool failures common to all three: getting back up, travel drift, crafting needing the station in reach, ids instead of names, housing, freeze-on-every-event.
-- **Long Ada run** (12-06, 3 × 100 min): game days 3 to 15, an iron pickaxe and a silver bow, no life crystals, about $50.
+- **Long Ada run** (12-06, 3 × 100 min): game days 3 to 15, an iron pickaxe and a silver bow, no life crystals, about $50 (partly estimated).
   - Eve was surprised by how little progress that was.
   - Measured: the world ran 94-97% of wall time, and Ada made about 3 calls per game minute. The slowness is micromanagement because scripts stalled, not thinking time.
 - **Squad run** (12-06, 3.1.22, Ada plus 4 Haiku): the squad attempted a rescue on their own (platforms, routes, "no more solo walks"), but Haiku movement stalls defeated it.
@@ -770,7 +770,7 @@ This section ages fast; check the top of ROADMAP.md.
   - Its full lab is rerunning after ShipWorld was recreated.
   - Known gap: on world load, saved bodies are re-placed at the world spawn, a path the fix doesn't cover.
 - **`movepass4r`** (Opus builder, pushed per commit) redoes the lost movepass4 fixes behind switches and goes on: rope-climb stalls, digging under trees and clutter, bridges that mine a block in the way. It is not merged, and its gates have not run.
-- **`worlds-1220`** regenerates AdaCmp from its recipe and re-baselines the real-move benchmark on 3.1.27 ("regen327"). Because Calamity worldgen isn't bit-repeatable, it compares crops rather than hashes.
+- **`worlds-1220`** regenerates AdaCmp from its recipe and re-baselines the real-move benchmark on 3.1.27 ("regen327"). Because Calamity worldgen isn't bit-repeatable, it compares crops rather than hashes. When the builder was stopped, segments 1-3 of the baseline were done; the coordinator was finishing the squad part.
 - **The squad run** (child session, branch `run-1220-squad`) continues until 12-21 17:00 UTC with the observer. **The solo runs** (`run-1220-solo`): three Opus Ada runs started 02:05 UTC, ending about 03:46.
 - **Waiting on Eve:**
   - which ordinary-levy movement proposals to apply;
@@ -791,7 +791,19 @@ This section ages fast; check the top of ROADMAP.md.
 
 Dates are 2026, from the first commit that carried the version. Content comes from the version commits and the merges between them.
 
-**3.1.x and 3.0.x** are in section 5.
+**3.1.x** is in section 5.
+
+**3.0.x**
+- 3.0.9 (11-17) Regroup & engage order; Spectator forfeit; recorder format 11 (commander shots); custom levy death texts; per-weapon army DPS sweep; dead projectile-AI hook found (`megagun`); Warbands 0.6.1 (bands hold during boss fights).
+- 3.0.8 (11-17) always-on performance analyzer, `/levyperf`, post-fight lag popup, Lower levy effects.
+- 3.0.7 (11-16) weapon-origin puppet for soldier shots; summon-loop fix.
+- 3.0.6 (11-16) hostile pair cull and gear dormancy for calm levies (idle-army performance).
+- 3.0.5 (11-16) fight analyzer (format 10), post-fight report, "The line is breaking!" warning.
+- 3.0.4 (11-16) a hostile shot against a levy is decided by the hit test before mod hooks (performance).
+- 3.0.3 (11-16) text and number boxes fixed; one ground search per follower teleport; take weapons back from levies in the Armory; block-breaking Confirm/Cancel warning.
+- 3.0.2 (11-16) autosave and the player-slot swap made mutually exclusive.
+- 3.0.1 (11-15) NPC-voiced officer lines; punchy battle shouts.
+- 3.0.0 (11-15) player parity for damage taken, player-rule regen and potions, fall damage and hazards on, the Spectator bet (section 5).
 
 **2.0.x**
 - 2.0.67 (11-15) Twins/Leviathan share one downed state for the Spectator; Redemption audit; Destroyer and Moon Lord kill fixes; parity audit (docs).

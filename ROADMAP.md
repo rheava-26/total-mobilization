@@ -566,6 +566,7 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
     - **Real bugs** that hit any mouse or touch player: the BUILD button off screen, the packed starting strip, the stalemate with an empty fleet.
     - **AI artifacts:** software rendering, mis-taps and the frozen-clock harness.
     - **Plan:** keep the agents playing through the screen, since a text side channel would test the tool rather than the game. Tell them about Turn mode, keep the window small, and use them as UI smoke testers, not as judges of fun or difficulty. Real people stay the gold standard; the President's schoolmates are a "maybe later".
+  - **Round 2 launched (2026-12-21 02:03 UTC) on v4.20.7:** three desktop players at 1280×720, with one added line telling them about the TURN button. Sessions `…4ECE7eq3xyk3MkZH1`, `…4Q6HE5yFPSpSte8n4` and `…2zgMbg6k8AqghcNKs`; reports go to "First-time playtest — Round 2, Player N".
   - **ROUND 1 SYNTHESIS (3 players):**
     1. **Can't turn money into an army** (3/3): the hidden BUILD button, letter keys that do two jobs, and no visible queue. Banked IC was 8.6k, 5k and 26k.
     2. **The first placement fails** (3/3): "too close" along the packed starting strip, with no hint where valid ground is. One player lost the whole prep to it.

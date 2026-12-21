@@ -21,6 +21,7 @@ Wait until `curl -s http://127.0.0.1:9333/` answers, then control the browser wi
 - `/text` prints the visible text on the page. `/log` shows downloads and dialogs.
 - The page's clock is FROZEN. Game time only passes when you call `/wait?ms=N` (up to 120000). Nothing happens between your commands, so take your time, then let time pass in chunks the way a person playing would.
 - The container has no graphics card. If the game is very slow, restart the script with a smaller window, such as 960 540.
+- The game has a TURN button in its top bar for turn-based play, if you prefer not to play in real time.
 
 RULES. Play only through what a person sees: the screen, the menus, the in-game manual and tooltips. Never read the page's source code, never run JavaScript in the page, and never search the web for the game. Don't load skills or saved notes about the game or about the person you're talking to: for this test you are a stranger to both. (Skills your Artifact tool needs to publish a page are fine.) You are a first-time player.
 

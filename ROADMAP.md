@@ -567,6 +567,11 @@ Designer: keep running perf patches, benchmark at **5000 units**, iterate with S
     - **AI artifacts:** software rendering, mis-taps and the frozen-clock harness.
     - **Plan:** keep the agents playing through the screen, since a text side channel would test the tool rather than the game. Tell them about Turn mode, keep the window small, and use them as UI smoke testers, not as judges of fun or difficulty. Real people stay the gold standard; the President's schoolmates are a "maybe later".
   - **Round 2 launched (2026-12-21 02:03 UTC) on v4.20.7:** three desktop players at 1280×720, with one added line telling them about the TURN button. Sessions `…4ECE7eq3xyk3MkZH1`, `…4Q6HE5yFPSpSte8n4` and `…2zgMbg6k8AqghcNKs`; reports go to "First-time playtest — Round 2, Player N".
+  - **No graphics card, measured (2026-12-21):**
+    - **At match start the game is cheap without a GPU:** 17 ms a frame at 1280×720 at every zoom, and 19–23 ms at 1600×900.
+    - **The harness is the real ceiling:** a 10 s wait takes 10.3 s at 1280×720 and 14.5 s at 1600×900, so players can never move faster than real time except with the in-game speed buttons.
+    - **Big battles** are where frames get expensive and clicks crawl.
+    - **Option to raise with the President:** a low-graphics setting (two round-1 players asked for one), which would also help real players on weak laptops.
   - **ROUND 1 SYNTHESIS (3 players):**
     1. **Can't turn money into an army** (3/3): the hidden BUILD button, letter keys that do two jobs, and no visible queue. Banked IC was 8.6k, 5k and 26k.
     2. **The first placement fails** (3/3): "too close" along the packed starting strip, with no hint where valid ground is. One player lost the whole prep to it.

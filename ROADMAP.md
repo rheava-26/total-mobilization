@@ -507,6 +507,11 @@
       - NORTH_STAR fall damage line updated to Eve's 11-15 parity decision (ON).
       - Docs findings to act on:
         - ASK EVE: wage mutiny. NORTH_STAR (Eve 11-06) says on by default, but LevyConfig.WageMutiny has defaulted false since 10-21 (designed as opt-in chaos, v0.9.40).
+          - Eve 12-21: she'll take the wage mutiny question to another chat. Deferred, don't act on it here.
+        - FALL DAMAGE, Eve 12-21: "the fall damage thing was intentional because levies are extremely bad at ... not taking fall damage".
+          - History: 11-06 OFF everywhere ("they don't know what that is", 8ef23c1); 11-15 parity decisions turned it ON with tile hazards (f8f741e); the code is ON (LevyConfig.SoldiersTakeFallDamage = true).
+          - I updated NORTH_STAR to ON (542c4d7) before she said this.
+          - Asked her which she wants now; proposed OFF for ordinary levies, ON for agent bodies (player parity). Don't change code until she answers.
         - QUEUE in the next small builder: stale player-facing text: description.txt Barracks recipe (30 wood/10 bars/banner → 20 wood + 5 bars); Field Manual militia manpower 9 → 15 per town NPC; Free Rein "up to 600" (default 200, max 600).
         - Draedon army lines held at Calamity's until Eve writes them.
     - EVE 12-21 (later): she means the CLAUDE APP MEMORY ("you were able to do that before"). This session has NO memory tool (ToolSearch "memory" finds none). Gave her a paste-ready blurb; the repo docs (levydocs) still matter for Code sessions.

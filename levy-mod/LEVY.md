@@ -755,10 +755,10 @@ Levy is about 208,000 lines of C# in 964 files. `Common/Testing` (boot and world
 
 ---
 
-## 8. Current state and what's next (as of 2026-12-21, about 02:10 UTC)
+## 8. Current state and what's next (as of early 2026-12-21 UTC)
 
 This section ages fast; check the top of ROADMAP.md.
-- **Released**: 3.1.27 (12-10) is the current build. The integration branch has only ROADMAP commits since.
+- **Released**: 3.1.27 (12-10) is the current build. Since then the integration branch has only ROADMAP commits; this doc was written on branch `levydocs`.
 - **12-20: the container was replaced.**
   - The toolchain was rebuilt with `setup_toolchain.sh` plus the DepotDownloader mods.
   - Lost: the movepass4 code, the real-move benchmark worlds (`/home/user/long`), the ship outputs and the local tags.
@@ -768,21 +768,22 @@ This section ages fast; check the top of ROADMAP.md.
   - Agents are told when the spawn point sits over a drop, and digging under the spawn column gets a warning.
   - Switches: `LEVY_SPAWNSPREAD`, `LEVY_SAFERESPAWN`, `LEVY_SPAWNDIGWARN`.
   - Its full lab is rerunning after ShipWorld was recreated.
-  - Known gap: on world load, saved bodies are re-placed at the world spawn, a path the fix doesn't cover.
+  - Known gap: on world load, saved bodies are placed on the world spawn tile, a path the fix doesn't cover. It is queued with the `agentevents` builder, which also sends death messages to every agent world-wide, as players see them in chat.
 - **`movepass4r`** (Opus builder, pushed per commit) redoes the lost movepass4 fixes behind switches and goes on: rope-climb stalls, digging under trees and clutter, bridges that mine a block in the way. It is not merged, and its gates have not run.
 - **`worlds-1220`** regenerates AdaCmp from its recipe and re-baselines the real-move benchmark on 3.1.27 ("regen327"). Because Calamity worldgen isn't bit-repeatable, it compares crops rather than hashes. When the builder was stopped, segments 1-3 of the baseline were done; the coordinator was finishing the squad part.
-- **The squad run** (child session, branch `run-1220-squad`) continues until 12-21 17:00 UTC with the observer. **The solo runs** (`run-1220-solo`): three Opus Ada runs started 02:05 UTC, ending about 03:46.
+- **The squad run** (child session, branch `run-1220-squad`) restarted at 02:15 UTC with the respawn fix cherry-picked, and continues until 12-21 17:00 UTC with the observer and 30-minute checkpoints. **The solo runs** (`run-1220-solo`): three Opus Ada runs started 02:05 UTC, ending about 03:46.
 - **Waiting on Eve:**
   - which ordinary-levy movement proposals to apply;
   - her PC tests: SP_TEST.md, voices on Windows, give to a human, Magic Storage on her version;
   - the wage-mutiny default (a discrepancy this doc found; not yet put to her).
 - **Planned:**
-  - move agent mode out of Levy into its own Levy-family **submod** after the current builders land, so a public Levy isn't bloated (12-08). Eve names it. Not started.
-  - teach `setup_toolchain.sh` to make ShipWorld and fetch the DepotDownloader mods.
+  - move agent mode out of Levy into its own Levy-family **submod** after the current builders land, so a public Levy isn't bloated (12-08). Eve names it. Not started;
+  - teach `setup_toolchain.sh` to make ShipWorld and fetch the DepotDownloader mods;
+  - for the next runs, not mid-run: a GUIDE line of player common sense (a small night shelter instead of 150-tile shafts; follow caves for ore) and a seed with a cave mouth near spawn.
 - **Ideas Eve floated** (not orders):
   - a Wall of Flesh squad run with about 10 agents (her "big thing");
   - repeatable experiments that fork a saved moment;
-  - "will a busy AI drop its task to help a player in trouble?";
+  - "will a busy AI drop its task to help a player in trouble?" Eve wants to watch them play first. Her later design: a standing order, then a boss summon appears in chat, to see who comes and whether they raise the conflict;
   - a research write-up of agent mode.
 
 ---

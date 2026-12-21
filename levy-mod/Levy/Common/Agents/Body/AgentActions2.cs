@@ -53,9 +53,11 @@ namespace Levy.Common.Agents.Body
 			if (it.type == ItemID.RecallPotion || it.type == ItemID.MagicMirror || it.type == ItemID.IceMirror || it.type == ItemID.CellPhone || it.type == ItemID.Shellphone || it.type == ItemID.ShellphoneSpawn)
 			{
 				Vector2 home = HomeOf(b, out string where);
+				string pn = null;
+				if (where.StartsWith("the world spawn") || where.StartsWith("its bed")) { home = AgentSafeRespawn.Adjust(rec, home, where.StartsWith("its bed") ? "bed" : "spawn", "Arrived"); pn = AgentSafeRespawn.TakeNote(rec.Id, out _); } // a recall or mirror lands as a respawn does: beside the spawn point, on safe floor
 				n.AgentTeleport(home);
 				if (it.consumable) Consume(b, _slot);
-				return Ok($"used {_name}: back at {where}");
+				return Ok($"used {_name}: back at {where}" + (pn != null ? ". " + pn : ""));
 			}
 			// ---- crystals and fruit: the levy's record (its HP and mana come from them) ----
 			if (it.type == ItemID.LifeCrystal || it.type == ItemID.LifeFruit || it.type == ItemID.ManaCrystal)

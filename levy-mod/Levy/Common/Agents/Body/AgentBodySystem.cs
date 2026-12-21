@@ -319,7 +319,7 @@ namespace Levy.Common.Agents.Body
 				int x = r.Agent.SpawnX, y = r.Agent.SpawnY;
 				if (!WorldGen.InWorld(x, y, 2) || !Player.CheckSpawn(x, y)) { r.Agent.SpawnX = r.Agent.SpawnY = -1; return false; } // vanilla: "Spawn point removed!"
 				r.Dead = false; r.CurrentHp = r.MaxHp; r.Mana = r.MaxMana; r.Fear = 0f;
-				int b = roster.SpawnBody(r, new Vector2(x * 16 + 8, y * 16));
+				int b = roster.SpawnBody(r, AgentSafeRespawn.Adjust(r, new Vector2(x * 16 + 8, y * 16), "bed"));
 				if (b < 0) { r.Dead = true; return false; }
 				BedRespawns++;
 				return true;

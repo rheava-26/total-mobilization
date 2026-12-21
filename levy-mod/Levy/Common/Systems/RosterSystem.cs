@@ -982,7 +982,7 @@ namespace Levy.Common.Systems
 				if (home == null && rec.AgentMode) // an agent body has no barracks: with no valid bed it wakes at the world spawn, as a player does (found in the first agent run: it never respawned)
 				{
 					rec.Dead = false; rec.CurrentHp = rec.MaxHp; rec.Mana = rec.MaxMana; rec.Fear = 0f;
-					if (SpawnBody(rec, new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16)) < 0) rec.Dead = true; else changed = true;
+					if (SpawnBody(rec, global::Levy.Common.Agents.Body.AgentSafeRespawn.Adjust(rec, new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16))) < 0) rec.Dead = true; else changed = true;
 					continue;
 				}
 				if (home == null) { TryRebase(rec, null); home = HomeOf(rec); if (home == null) continue; }

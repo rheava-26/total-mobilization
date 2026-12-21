@@ -67,6 +67,8 @@ namespace Levy.Common.Agents.Body
 	internal sealed class Walker
 	{
 		public readonly Point Stand; private readonly int _ax, _ay; private float _best = float.MaxValue; private int _bestTick, _routeFailTicks; public int Ticks;
+		/// <summary>Lab switch: LEVY_WALKNEAR=0 counts headway only in whole tiles, also on the last tiles of a walk.</summary>
+		internal static readonly bool WalkNearOn = Environment.GetEnvironmentVariable("LEVY_WALKNEAR") != "0";
 		/// <summary>Give up when the distance to the stand has not shrunk by a tile for this long (sooner once the route planner has given up).</summary>
 		public int NoProgressTicks = 60 * 8;
 		/// <summary>A walk to "near" a target (its stand tile is the nearest standable one): standing anywhere in that tile counts as arrived, not only within 4 px of its centre. The levy's own steering stops a few px short of the centre, which left a body already in the tile (a pylon's, right after a teleport) failing with a route-planner error for a goal it was standing on.</summary>
@@ -115,7 +117,7 @@ namespace Levy.Common.Agents.Body
 			if (Ticks % 10 == 3) { string why = RouteWhy(b); if (why != null) { b.Goal = null; return AgentActionResult.Fail(why); } }
 			if (Ticks % 30 == 7) { var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId); if (bnd != null && !bnd.Empty && ag != null) { var ft = TileNav.FeetTile(n.Bottom); if (bnd.Violation(ag, ft.X, ft.Y) is string v && bnd.Violation(ag, Stand.X, Stand.Y) == null) { b.Goal = null; return AgentActionResult.Fail($"stopped at your bounds on the way to ({Stand.X},{Stand.Y}): {v}"); } } }
 			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
-			if (d < _best - 16f) { _best = d; _bestTick = Ticks; }
+			if (d < _best - (WalkNearOn && _best < 48f ? 4f : 16f)) { _best = d; _bestTick = Ticks; }   // (agent) within three tiles a few px closer is headway too: a 1-tile walk could never gain the 16 px it was held to (LEVY_WALKNEAR)
 			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
 			if (Ticks - _bestTick > NoProgressTicks || (_routeFailTicks > 180 && Ticks - _bestTick > 180))
 				return AgentActionResult.Fail(FailText(s));
@@ -277,6 +279,8 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigOn = Environment.GetEnvironmentVariable("LEVY_MINEDIG") != "0";
 		/// <summary>Mining a movement action does on the way (dig, build up, pillar, vein mining): a tile that is furniture, or that furniture stands on or hangs from, is refused unless the agent placed it itself (<see cref="DigToAction.Protects"/>). The agent's own body_mine is not careful: it breaks what it is told to.</summary>
 		public bool Careful;
+		/// <summary>Lab switch: LEVY_REACHSTOP=0 walks a mine or a placement all the way to its stand tile even once the tile is in reach.</summary>
+		internal static readonly bool ReachStopOn = Environment.GetEnvironmentVariable("LEVY_REACHSTOP") != "0";
 		/// <summary>Lab switch: LEVY_CAREFULMINE=0 lets a careful mine break furniture and what holds it (A/B).</summary>
 		internal static readonly bool CarefulOn = Environment.GetEnvironmentVariable("LEVY_CAREFULMINE") != "0";
 		public static long CarefulRefusals;
@@ -367,6 +371,7 @@ namespace Levy.Common.Agents.Body
 				var rr = Reach(b); if (rr != null) return rr;
 				if (_w != null) return null;
 			}
+			if (_w != null && ReachStopOn && b.Bag[_slot] is Item wt && !wt.IsAir && (n.AgentGrounded || n.NPC.wet) && AgentWorld.InReach(n.NPC.position, _t.X, _t.Y, wt.tileBoost)) { _w = null; b.Goal = null; SwitchHits.Hit("REACHSTOP"); }   // (agent) in reach on the way to the stand: a player swings from here (LEVY_REACHSTOP)
 			if (_w != null)
 			{
 				Progress = "walking within reach";
@@ -548,6 +553,12 @@ namespace Levy.Common.Agents.Body
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
+			if (_w != null && MineAction.ReachStopOn && b.Bag[_slot] is Item pw && !pw.IsAir && (b.Npc.AgentGrounded || b.Npc.NPC.wet))
+			{
+				// (agent) in reach on the way to the stand, and the body is out of the tile: a player places from here (a 1-tile walk in a water pocket failed on the route and the place with it; LEVY_REACHSTOP)
+				bool psolid = !_isWall && pw.createTile >= 0 && Main.tileSolid[pw.createTile] && !Main.tileSolidTop[pw.createTile];
+				if (AgentWorld.InReach(b.Npc.NPC.position, _t.X, _t.Y, pw.tileBoost) && !(psolid && AgentWorld.CoversTile(b.Npc.NPC.position, _t.X, _t.Y))) { _w = null; b.Goal = null; SwitchHits.Hit("REACHSTOP"); }
+			}
 			if (_w != null)
 			{
 				Progress = "walking within reach";

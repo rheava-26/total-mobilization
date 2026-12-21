@@ -1,3 +1,5 @@
+> **Historical document (October 2026). Do not follow it.** This is the builder brief from Levy's first build week (2026-10-14/15, around v0.1). Its paths (`./levy`, `/home/user/tml-src`, `/home/user/tmodloader`, `/home/user/tools/compile.sh`), file ownership and contracts are out of date, and Levy is now 3.1.27. Current agents should read [`../LEVY.md`](../LEVY.md) for what Levy is now and [`../NORTH_STAR.md`](../NORTH_STAR.md) for Eve's rules. The toolchain and build scripts are in `levy-mod/tools/ship/` (LEVY.md section 6). The brief is kept below unchanged.
+
 # Agent brief (read with PLAN.md before writing a line)
 
 You are implementing ONE module of **Levy**, a tModLoader 1.4.4 mod (net8.0, C# 12). Your working directory is a git

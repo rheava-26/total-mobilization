@@ -88,7 +88,7 @@ namespace Levy.Common.Agents.Body
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
-			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
+			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_cleared > 0 ? $", {_cleared} tree{(_cleared == 1 ? "" : "s")} or clutter cleared from the way" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear(); _placeAt = null; _placeBridge = false;
 			Point next;
@@ -142,6 +142,25 @@ namespace Levy.Common.Agents.Body
 				{ _placeAt = new Point(next.X, next.Y + 1); _placeType = b.Bag[brs].type; _placeBridge = true; }
 			}
 			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) { _placeAt = null; _placeBridge = false; }
+			// (agent) a block the step must mine that vanilla will not break while a tree, a cactus or a pot stands on it (the grass under a tree): a player fells the tree with an axe or breaks the clutter first,
+			// and without an axe a step down goes straight down beside the tree instead (five digs from the surface stopped at once on "something rests on it"; LEVY_DIGTREE)
+			if (DigTreeOn)
+				for (int pass = 0; pass < 2 && Resting(_todo, out Point rp, out Point top); pass++)
+				{
+					bool tree = Main.tileAxe[Main.tile[top.X, top.Y].TileType];
+					if (!tree || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Axe) >= 0)
+					{
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _clearAt = top; _next = f;
+						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
+						return null;
+					}
+					if (pass > 0 || next.Y <= f.Y || next.X == f.X || _beside)
+						return Fail($"dig stopped: a {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on {AgentWorld.TileName(rp.X, rp.Y)} at ({rp.X},{rp.Y}), which the next step must mine, and vanilla does not break a block under a tree. Fell it with an axe (body_mine on it), or dig_to from a tile beside it ({_steps} steps, {_mined} blocks mined so far)");
+					_todo.Clear(); _placeAt = null; _placeBridge = false;
+					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1) || (ShaftPlatformsOn && TileNav.IsPlatform(x, f.Y + 1) && !Protects(x, f.Y + 1, out _, out _, b.Inv))) _todo.Enqueue(new Point(x, f.Y + 1));
+					next = new Point(f.X, f.Y + 1);
+					if (AgentLinkLab.On) Tr($"plan {_steps}: a tree stands on ({rp.X},{rp.Y}) and the bag has no axe; this step goes straight down");
+				}
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
 			if (!TileNav.InBounds(next.X, next.Y)) return Fail("the dig reached the world's edge");
@@ -188,10 +207,26 @@ namespace Levy.Common.Agents.Body
 			{
 				_mine.Age++;
 				var r = _mine.Tick(b);
-				if (r == null) { Progress = "digging: " + _mine.Progress; return null; }
+				if (r == null) { Progress = (_clearing ? "clearing the way: " : "digging: ") + _mine.Progress; return null; }
 				_mine = null;
 				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
+				if (_clearing) { _clearing = false; _cleared++; return Plan(b); }
 				_mined++;
+			}
+			if (_clearAt.HasValue)
+			{
+				// a tree (felled with the bag's axe) or clutter standing on the block the step must mine goes first, then the step is planned again
+				var cp = _clearAt.Value; _clearAt = null;
+				if (Main.tile[cp.X, cp.Y].HasTile)
+				{
+					_mine = new MineAction(cp, false) { Careful = true }; _clearing = true;
+					var r = _mine.Start(b);
+					if (r == null) return null;
+					_mine = null; _clearing = false;
+					if (!r.Ok) return Fail("dig stopped: " + r.Reason);
+					_cleared++;
+				}
+				return Plan(b);
 			}
 			while (_todo.Count > 0)
 			{
@@ -322,6 +357,22 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
 		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
+		/// <summary>Lab switch: LEVY_DIGTREE=0 stops a dig at a block a tree or clutter stands on, as before (vanilla will not break it).</summary>
+		internal static readonly bool DigTreeOn = Environment.GetEnvironmentVariable("LEVY_DIGTREE") != "0";
+		private Point? _clearAt; private bool _clearing; private int _cleared;
+		/// <summary>The first tile of the step's mining that vanilla will not break because a tree, a cactus, a pot or other cave clutter stands on it (<see cref="WorldGen.CanKillTile(int, int)"/>): it and the tile standing on it. Furniture on it is left to the dig's furniture rule.</summary>
+		private static bool Resting(IEnumerable<Point> todo, out Point at, out Point top)
+		{
+			foreach (var p in todo)
+			{
+				if (!TileNav.InBounds(p.X, p.Y - 1) || !Main.tile[p.X, p.Y].HasTile) continue;
+				Tile up = Main.tile[p.X, p.Y - 1];
+				if (!up.HasTile || up.TileType == Main.tile[p.X, p.Y].TileType || !(Main.tileAxe[up.TileType] || IsAmbient(up.TileType)) || IsFurniture(p.X, p.Y - 1)) continue;
+				if (WorldGen.CanKillTile(p.X, p.Y)) continue;
+				at = p; top = new Point(p.X, p.Y - 1); return true;
+			}
+			at = top = default; return false;
+		}
 	}
 
 	// =============================================================================================== BridgeTo

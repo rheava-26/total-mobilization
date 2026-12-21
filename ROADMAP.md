@@ -497,6 +497,9 @@
     - Child sessions told to resume (priority next), apply 041899c, and checkpoint every 30 min:
       - squad: restore from the last pushed checkpoint if its container was reclaimed (pushes 601140f/832fe47);
       - solo: starts its 3 runs.
+    - The respawnfix full lab FAILED TO BOOT: /home/user/lab/shipworld/world/ShipWorld.wld was missing after the container change. setup_toolchain doesn't make it; shipworld.sh makes it on first run.
+      - Recreated it exactly as shipworld.sh step 1 does (vanilla, seed shipworld1, small; sha256 1c1bd1a4…). The full lab is rerunning; movepass4r-2 was told.
+      - TODO: setup_toolchain.sh should also make ShipWorld + fetch Thorium/WOTG via DepotDownloader, so a fresh container is one command.
     - LESSON: the 5-hour cap hits about 2 h into an all-out burst and kills everything mid-flight. Runs must checkpoint every 30 min, and builders push every step.
   - ⚠ 12-20 CONTAINER REPLACED. The old disk is gone. Safe: everything pushed (worktree-levy-stardust at 5d5b527, so all code through 3.1.27 plus ROADMAP).
     - LOST:

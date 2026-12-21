@@ -186,8 +186,8 @@ The core vision: you collect thousands of weapons but can wield one, so you hand
 **Levies and militia**
 - **Militia are not levies.** When Eve says militia, address militia only (11-04). Levies are Eve's regulars who follow them. Militia are base-defense conscripts. Guides that raise HP and mana buff militia, not regulars.
 - Levy HP and mana mirror the vanilla player and are hard-capped at 500 HP and 200 mana (10-24). Mages should have high mana (60 to 120) and be maxed by Brain of Cthulhu. Most levies should reach about 240 to 340 HP by Skeletron, rising 40 to 60 per tier to 500 (11-07).
-- Fall damage is ON by default for levies, like players (Eve's parity decision, 11-15; it was off by default before). Drowning is a toggle, off by default. Wage mutiny is on by default ("honestly too nice" without it). (11-06)
-  - Note (12-21): the code still defaults `LevyConfig.WageMutiny` to false (since 10-21). Asked Eve whether to flip it.
+- Fall damage: ordinary levies take none by default (Eve 12-21, restoring 11-06: "levies are extremely bad at not taking fall damage"); agent bodies always take full fall damage, like a player (Eve 12-21). The 11-15 parity batch had turned it on for all. Drowning is a toggle, off by default. Wage mutiny is on by default ("honestly too nice" without it). (11-06)
+  - Note (12-21): the code still defaults `LevyConfig.WageMutiny` to false (since 10-21); Eve is settling that in another chat. Agent bodies never mutiny or desert: they have no way to pay themselves (Eve 12-21).
 - Mutiny: levies refuse orders until paid, loudly and visibly, may rob NPCs, and the NPCs get a negative mood for about a day (10-21, 11-04).
 - Levy count curve: Eve leans 10 at start, then 25 at Wall of Flesh, 40, and 60, and is wary of compounding scaling that would strengthen the early game. Not final.
 

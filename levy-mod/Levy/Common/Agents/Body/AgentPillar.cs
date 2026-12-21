@@ -18,6 +18,16 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool PillarClearOn = Environment.GetEnvironmentVariable("LEVY_PILLARCLEAR") != "0";
 		/// <summary>Lab switch: LEVY_PILLARROPE=0 leaves rope in the tile a pillar block goes into (vanilla then refuses the block).</summary>
 		internal static readonly bool PillarRopeOn = Environment.GetEnvironmentVariable("LEVY_PILLARROPE") != "0";
+		/// <summary>Lab switch: LEVY_PILLARTORCH=0 leaves a torch (or other small tile) in the tile a pillar block goes into (vanilla then refuses the block).</summary>
+		internal static readonly bool PillarTorchOn = Environment.GetEnvironmentVariable("LEVY_PILLARTORCH") != "0";
+		/// <summary>A tile a block cannot be placed into that the body may knock out: a torch, a sign of cave clutter, a plant stem: not solid, not a platform or rope, not grass that a placement cuts by itself.</summary>
+		private static bool Blocker(int x, int y)
+		{
+			if (!TileNav.InBounds(x, y)) return false;
+			Tile t = Main.tile[x, y]; if (!t.HasTile) return false;
+			ushort ty = t.TileType;
+			return !Main.tileSolid[ty] && !Main.tileSolidTop[ty] && !Main.tileRope[ty] && !Main.tileCut[ty] && !TileID.Sets.BreakableWhenPlacing[ty];
+		}
 		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
 		internal static readonly bool PillarRoomOn = Environment.GetEnvironmentVariable("LEVY_PILLARROOM") != "0";
 		public override string Name => "build_up";
@@ -83,6 +93,8 @@ namespace Levy.Common.Agents.Body
 				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
 				// rope hanging in the tile the next block goes into (a rope climb that could not go on hung it there): taken down first, as vanilla puts no block on a rope tile (seg3-066, LEVY_PILLARROPE)
 				if (PillarRopeOn && Ropes.IsRope(cx, fy)) { SwitchHits.Hit("PILLARROPE"); var rp = new Point(cx, fy); _mine = new MineAction(rp, false) { Careful = true }; var rr = _mine.Start(b); if (rr == null) return null; _mine = null; if (!rr.Ok) return Fail($"build_up stopped ({Done(b)}): the rope at {P(rp)} where the next block goes cannot be taken down: {rr.Reason}"); return null; }
+				// a torch (a dig hangs one every few rows of its shaft) or other small tile in the tile the next block goes into: knocked out first, as vanilla puts no block there (Belle's 48-row pillar out of Ada's shaft stopped at once on a torch; LEVY_PILLARTORCH)
+				if (PillarTorchOn && Blocker(cx, fy)) { SwitchHits.Hit("PILLARTORCH"); var tp = new Point(cx, fy); _mine = new MineAction(tp, false) { Careful = true }; var tr = _mine.Start(b); if (tr == null) return null; _mine = null; if (!tr.Ok) return Fail($"build_up stopped ({Done(b)}): the {AgentWorld.TileName(tp.X, tp.Y)} at {P(tp)} where the next block goes cannot be taken out: {tr.Reason}"); return null; }
 				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump: over both of the body's columns (the 20 px body bumped a block over its other edge and the jump fell short, LEVY_PILLARROOM)
 				int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
 				for (int k = 1; k <= 2; k++)

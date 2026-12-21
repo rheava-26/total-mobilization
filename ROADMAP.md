@@ -520,7 +520,7 @@
         3. SoldiersTakeFallDamage default false for ordinary levies, agent bodies always full fall damage;
         4. explicit guard: agent bodies never mutiny or desert (+ lab check);
         5. stale text facts (description.txt Barracks recipe, Field Manual militia 15, Free Rein 200/600).
-      - EVE IDEA 12-21 (later, not now): AMONG US for models. A room of Haikus with one hidden Opus trying to stay hidden; can they find the different model? Discussed design: equalised latency and length limits, an all-Haiku control, the reverse (one Haiku among Opuses). It relates to sandbagging research (a capable model hiding its capability). It's a text game and doesn't need Terraria.
+      - EVE IDEA 12-21 (later, not now): AMONG US for models. A room of Haikus with one hidden Opus trying to stay hidden; can they find the different model? Discussed design: equalised latency and length limits, an all-Haiku control, the reverse (one Haiku among Opuses). It relates to sandbagging research (a capable model hiding its capability). It's a text game and doesn't need Terraria. Eve: already running it in ANOTHER chat (not ours to build).
         - QUEUE in the next small builder: stale player-facing text: description.txt Barracks recipe (30 wood/10 bars/banner → 20 wood + 5 bars); Field Manual militia manpower 9 → 15 per town NPC; Free Rein "up to 600" (default 200, max 600).
         - Draedon army lines held at Calamity's until Eve writes them.
     - EVE 12-21 (later): she means the CLAUDE APP MEMORY ("you were able to do that before"). This session has NO memory tool (ToolSearch "memory" finds none). Gave her a paste-ready blurb; the repo docs (levydocs) still matter for Code sessions.

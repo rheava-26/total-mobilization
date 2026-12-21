@@ -650,7 +650,7 @@ namespace Levy.Common.Movement
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot
 				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, KindRope);                                            // up the rope that hangs here
 				int clear = 0;
-				for (int h = 1; h <= _jumpTiles; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; clear = h; }
+				for (int h = 1; h <= _jumpTiles; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
 				for (int h = 2; h <= clear; h++)
 				{
 					int ty = y - h;
@@ -679,7 +679,14 @@ namespace Levy.Common.Movement
 					for (int h = 1; h <= _jumpTiles; h++)
 					{
 						if (!TileNav.IsBodyClear(x, y - h)) break;
-						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++) if (dx != 0 && AStand(x + dx, y - h)) Relax(x + dx, y - h, cur, g + h + Math.Abs(dx) + 2f, KindJump);
+						if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; }   // (out through a 1-wide gap over the water: the body does not fit; seg3-041)
+						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++)
+						{
+							if (dx == 0 || !AStand(x + dx, y - h)) continue;
+							bool over = true; int sd = Math.Sign(dx);
+							if (AgentJumpFitOn) for (int i = 1; i < Math.Abs(dx) && over; i++) if (!TileNav.IsBodyClear(x + i * sd, y - h)) over = false;   // (the columns crossed at the landing's height are clear, as for a jump on land)
+							if (over) Relax(x + dx, y - h, cur, g + h + Math.Abs(dx) + 2f, KindJump);
+						}
 					}
 			}
 			if (rope)
@@ -743,6 +750,8 @@ namespace Levy.Common.Movement
 			return true;
 		}
 
+		/// <summary>Lab switch: LEVY_JUMPFIT=0 plans jumps (and jumps out of water) up a 1-wide hole the 20 px body does not fit through.</summary>
+		public static readonly bool AgentJumpFitOn = Environment.GetEnvironmentVariable("LEVY_JUMPFIT") != "0";
 		/// <summary>Lab switch: LEVY_HOPONE=0 leaves out the hop one row up over a gap (A/B).</summary>
 		public static readonly bool AgentHopOneOn = Environment.GetEnvironmentVariable("LEVY_HOPONE") != "0";
 		/// <summary>Agent: a hop one row up onto a ledge two or three columns off, over a gap with no floor (the jump edges start at two rows, and a one-row step reaches only the next column). The columns crossed are clear for the body at both rows.</summary>

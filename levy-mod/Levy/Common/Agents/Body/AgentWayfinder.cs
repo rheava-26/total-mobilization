@@ -340,7 +340,7 @@ namespace Levy.Common.Agents.Body
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1) && !placedFloor) Fall(x, y, cur, g, EWalk, used);
 				if (!own && ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, EWalk, used);
 				int clear = 0;
-				for (int hh = 1; hh <= _jump; hh++) { if (TileNav.IsSolid(x, y - 2 - hh)) break; clear = hh; }
+				for (int hh = 1; hh <= _jump; hh++) { if (TileNav.IsSolid(x, y - 2 - hh)) break; if (PathSearch.AgentJumpFitOn && !AFit(x, y - hh)) { SwitchHits.Hit("JUMPFIT"); break; } clear = hh; }   // (the 20 px body rises through two columns; LEVY_JUMPFIT)
 				for (int hh = 2; hh <= clear; hh++)
 				{
 					int ty = y - hh;
@@ -396,7 +396,14 @@ namespace Levy.Common.Agents.Body
 					for (int hh = 1; hh <= _jump; hh++)
 					{
 						if (!TileNav.IsBodyClear(x, y - hh)) break;
-						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++) if (dx != 0 && AStand(x + dx, y - hh)) Relax(x + dx, y - hh, cur, g + hh + Math.Abs(dx) + 2f, EWalk, used);
+						if (PathSearch.AgentJumpFitOn && !AFit(x, y - hh)) { SwitchHits.Hit("JUMPFIT"); break; }   // (out through a 1-wide gap over the water: the body does not fit; seg3-041)
+						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++)
+						{
+							if (dx == 0 || !AStand(x + dx, y - hh)) continue;
+							bool over = true; int sd = Math.Sign(dx);
+							if (PathSearch.AgentJumpFitOn) for (int i = 1; i < Math.Abs(dx) && over; i++) if (!TileNav.IsBodyClear(x + i * sd, y - hh)) over = false;
+							if (over) Relax(x + dx, y - hh, cur, g + hh + Math.Abs(dx) + 2f, EWalk, used);
+						}
 					}
 			}
 			if (rope)

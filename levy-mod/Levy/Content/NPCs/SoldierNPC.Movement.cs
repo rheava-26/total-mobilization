@@ -737,7 +737,7 @@ namespace Levy.Content.NPCs
 		private bool TryJump(int tiles)
 		{
 			tiles = Math.Clamp(tiles, 1, MaxJumpTiles);
-			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && AgentGrounded))   // (an agent body resting on a slope stands: its jump goes, as a player's does)
+			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && (AgentGrounded || AgentSwimJumpOk())))   // (an agent body resting on a slope stands: its jump goes, as a player's does; so does its jump out of the water at the surface)
 			{
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
 				NPC.netUpdate = true;

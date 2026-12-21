@@ -298,6 +298,22 @@ namespace Levy.Content.NPCs
 			return _leanX - n.Center.X;
 		}
 
+		/// <summary>Lab switch: LEVY_SWIMJUMP=0 keeps a swimming body from jumping (it only swims up, and a bank over the water's surface stays out of reach).</summary>
+		internal static readonly bool AgentSwimJumpOn = Environment.GetEnvironmentVariable("LEVY_SWIMJUMP") != "0";
+		/// <summary>
+		/// (agent) Swimming with the head out of the water: a player's jump out onto a bank or a ledge over the surface goes from here. An NPC is never "on the ground" while it swims, so the jump the route plans
+		/// out of a pool was never made and the body stayed in the water under the ledge (seg3-041's lake; the squad's water pockets).
+		/// </summary>
+		internal bool AgentSwimJumpOk()
+		{
+			var n = NPC;
+			if (!AgentSwimJumpOn || !n.wet || n.lavaWet || n.honeyWet) return false;
+			int cx = (int)(n.Center.X / 16f), head = (int)(n.position.Y / 16f);
+			if (TileNav.IsDeepWater(cx, head)) return false;   // the head is still under water: swimming up comes first
+			SwitchHits.Hit("SWIMJUMP");
+			return true;
+		}
+
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()
 		{

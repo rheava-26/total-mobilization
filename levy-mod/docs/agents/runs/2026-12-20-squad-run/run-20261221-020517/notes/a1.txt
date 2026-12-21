@@ -12,3 +12,4 @@ WISHES
 - Spawn shaft x3196 goes down to ~y670 (plugged with dirt at 463, water pool at 540-560). Statue at (3268,656). Workbench+furnace at (3223-3226,409).
 - BIG LESSON: dug a shaft at x3196 right next to world spawn (3195,409): respawn-fall death loop for me and Calypso. Dig shafts away from spawn (>10 tiles) and plug the top.
 - Squad bases: Jeremy bench+furnace (3830,501); Sydney furnace (3709,510) bench (3713,511); Montiago bench (3754,486) + Sydney's Iron Anvil there.
+- Underground desert W (2890-2970, y600-640): Antlion Chargers hit 15-31 even at DEF 7; took me 100->25 in 2s. Need DEF ~15+ before pushing there. Tomb Crawlers too.

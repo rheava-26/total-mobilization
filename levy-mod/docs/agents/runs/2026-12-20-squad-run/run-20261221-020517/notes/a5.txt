@@ -14,3 +14,14 @@ PEOPLE & WORLD:
 WISH LIST: Iron Anvil (have 5 bars), iron pickaxe (10 bars), iron armor, gel for torches, a bed, find a chest, Angler quest.
 - Yellow slimes in the pit near (3680-3700,545-555) took me from 100 to 21 HP in ~30 s (13-27 per hit) with copper shortsword and wood armor. Lesson: don't fight groups in watery pits; retreat early (retreat_hp 40) and seal yourself in stone to heal.
 - Bag slot numbers shift after a stack is used up; check status json before body_give.
+- Clad Crabs near bench (3642,440) on the east surface: hit 10-11 each, chased me 30+ tiles. Died from 100 HP with copper shortsword + DEF 3 (2 deaths there). Don't go near them without better armor. go_to walks you back into the enemy if it routes past them; use walk_only and move away manually.
+- Wormhole Potion use did not get me out in time (use_item stalls). Don't rely on it as emergency escape.
+- Dirt/clay pockets west of the cave entrance (3578-3598, 425-435) are just dirt, not loot.
+- explore 'cave' walked me off a 45-tile drop at (2982,467) (died from the fall at full HP). Set bounds max_drop (e.g. 8) before running explore.
+- DIED TWICE MORE from falls: explore (even with max_drop 6 bounds set) walked me off a 104-tile fall at (2982,526). The cave entrances around x=2960-2985, y=420-530 are huge open shafts. Do not use explore near them; dig by hand with dig_to and check the terrain first.
+- Slime packs (blue/yellow/red) in the cave around (2945,528) and wulfrum drones: stay away with copper shortsword.
+- Died a 4th time at night on spawn surface (3214,408): 'body_wait' on open grass with zombies + demon eyes, 11-23 dmg per hit, no seal. At night, dig a real hole and seal the top with a block (place needs a solid neighbour), or stay underground. Wormhole Potion did fire after ~1 s this time but too late.
+- Iron Anvil already exists at (3264,407) next to a Work Bench (3274,406) at spawn. No need to craft one.
+- 5th death, spawn surface at night (00:28) at 11 HP after zombies and demon eyes. Surface spawn area is lethal at night with copper gear. Rule: at dusk go underground (dig down through dirt, away from grass) and stay there till dawn. Demon eyes hit 10-32.
+- 6th death (03:32, spawn at x~3205-3229, y~404-412): body_wait does NOT keep me in a dug hole; my body wandered to the open surface and raincoat zombies (14-15 per hit) chewed me down. A dug tunnel is not a shelter unless the entrance is sealed with a block placed from inside. Next time: place a stone block over the entrance from inside, check status shows Terrain 'standing on Dirt' and Enemies none, then wait in short 300-tick chunks.
+- Spawn shaft at x=3211-3228 is a 13+ tile drop; dropping 13 tiles is free (fall death message said 25 free).

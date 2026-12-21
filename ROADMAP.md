@@ -504,6 +504,13 @@
       - ▶ `levydocs` (Opus, branch levydocs) writes levy-mod/LEVY.md, a complete current reference: systems, compat (NO spoilers for Stars Above/Starlight River/Redemption/The Forgotten), agent mode, version history, dev/toolchain, working with Eve, current state.
       - It also fixes the entry points: README rewritten, AGENT_BRIEF marked historical, and the root CLAUDE.md points to LEVY.md + NORTH_STAR, with the TM game reference replaced by a pointer and the general working-style rules kept, condensed.
       - I review, merge, and send Eve LEVY.md as a file for her claude.ai chats.
+    - ▶ SQUAD RESTARTED 02:15 UTC with 041899c (cherry-picked as 279686c; 2026.10 build has 0 errors). Checkpoints every 30 min by a background loop (cp 1: 4845062); observer and perf monitor restarted.
+      - Lost: the world resumed from the 21:15:32 autosave (~tick 179,900); the recorder ran to 189,810 (~2.75 min of play not in the world).
+      - FIX GAP (OBSERVED): on world load, all six saved agent bodies were placed ON the spawn tile (3194.5,412.7); Ada had been at (3120,689). add_agent answered rejoined:false, so the fix's rejoin path never ran. Nobody fell, because Calypso's stone plug now holds.
+        - TODO respawnfix2: apply the spread + safe floor to the world-load placement of saved agent bodies (+ lab check). Spawn it after the current labs finish (4-core load).
+      - SEGMENT 1 (20:05-21:24, tick 189,810, 2.2 game days):
+        - 39 deaths: Calypso 17, Ada 11, Belle 11; Montiago, Jeremy and Sydney 0. 15 were spawn-shaft falls; the rest mostly night mobs.
+        - PERF with 6 agents: 42.6 ticks per attended second (51.8 unpaused, vs 60 nominal); server 16.5% of a core, 2.4 GB; each agent tree ~0.4% CPU, ~215 MB.
     - ▶ SOLO RUNS STARTED 02:05-02:06 UTC: 3 parallel Opus Ada runs on 3.1.27 + 041899c. The -t 10 build compiles clean, which confirms the respawn fix builds on 2026.10. ~60 t/s, 30-min checkpoints to run-1220-solo, end ~03:46 UTC.
     - LESSON: the 5-hour cap hits about 2 h into an all-out burst and kills everything mid-flight. Runs must checkpoint every 30 min, and builders push every step.
   - ⚠ 12-20 CONTAINER REPLACED. The old disk is gone. Safe: everything pushed (worktree-levy-stardust at 5d5b527, so all code through 3.1.27 plus ROADMAP).

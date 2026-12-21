@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
@@ -3304,6 +3304,12 @@ def mv_trials(st):
         "hop_one": [walkonly(expect="reach"), go(kit=K0, name="go_nothing")],
         "notch_lean": [walkonly(expect="reach"), go()],
         "pillar_furniture": [("build_up", "body_build_up", {"tiles": 10}, KDB, 40, "refuse", None, None)],
+        # the movepass4r-2 findings (--move-part course2)
+        "lake_ledge": [go(max_s=40), sgo(max_s=60)],
+        "lake_gap": [go(max_s=40), sgo(max_s=60)],
+        "pillar_torch": [("build_up", "body_build_up", {"tiles": 14, "item": "Dirt Block"}, KDB, 60, "reach", None, None)],
+        "dig_tree": [dig(kit=KD, max_s=60), dig(kit=KD + [[3506, 1]], name="dig_to_axe", max_s=60)],
+        "bridge_bump": [("bridge_to", "body_bridge_to", {}, KP, 60, "reach", None, None)],
     }
     return T.get(sid, [go()])
 
@@ -3344,7 +3350,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
             else: tool(tk, "cancel_script")
     else:
         a2 = dict(args)
-        if tl in ("body_go_to", "body_dig_to"): a2["tile"] = [gx, gy]
+        if tl in ("body_go_to", "body_dig_to", "body_bridge_to"): a2["tile"] = [gx, gy]
         r = tool(tk, tl, **a2); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
         if refused(r): ended = "refused"; text = started
         else:
@@ -3392,7 +3398,7 @@ def move_course(tk, adm, c):
         if only and st["id"] not in only: continue
         for (name, tl, args, kit, max_s, expect, start, goal) in mv_trials(st):
             s0 = start or st["start"]; g0 = goal or st["goal"]
-            if not A.move_keep: admin("lab_move_course")   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
+            if not A.move_keep: admin("lab_move_course", **({"set": c["set"]} if c.get("set") else {}))   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
             orc = admin("lab_move_oracle", x0=s0[0], y0=s0[1], x1=g0[0], y1=g0[1], jump=jump or 5)
             try:
                 rec = mv_trial(tk, adm, st["id"], name, tl, args, kit, max_s, s0, g0, {"expect": expect, "oracle": orc.get("reachable"), "station_extra": st.get("extra")})
@@ -3538,6 +3544,13 @@ def e2e_move():
         try: move_real(tk, adm, c["box"])
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
+    if "course2" in parts:   # the movepass4r-2 stations, on a row of their own after everything else (the default course and the real pairs are as before)
+        try:
+            c2 = admin("lab_move_course", set="mp4r2"); c2["set"] = "mp4r2"
+            with open(os.path.join(A.out, "move_course2.json"), "w") as f: json.dump(c2, f, indent=1)
+            move_course(tk, adm, c2)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move course2 threw {type(e).__name__}: {e}")
     if A.move_hold > 0: note(f"move: holding the server {A.move_hold} s for probes"); time.sleep(A.move_hold)
     rows = [json.loads(l) for l in open(MV_OUT)]
     note(f"move done: {len(rows)} trials, reached {sum(r['reached'] for r in rows)}, deaths {sum((r.get('deaths') or 0) for r in rows)}, falls {sum((r.get('falls') or 0) for r in rows)}")

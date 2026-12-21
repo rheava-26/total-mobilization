@@ -1,6 +1,6 @@
 # READ FIRST: THIS BRANCH IS LEVY, NOT TOTAL MOBILIZATION
 
-**Read `levy-mod/LEVY.md` for what Levy is now, then `levy-mod/NORTH_STAR.md` for Eve's rules.** Older Levy material describes the first version from October 2026: the `Levy.tmod` committed in `levy-mod/`, `Levy/README.md`, `PLAN.md`, `TESTING.md` and `AGENT_BRIEF.md`. LEVY.md lists what is stale.
+**Read `levy-mod/LEVY.md` for what Levy is now, then `levy-mod/NORTH_STAR.md` for Eve's rules.** Older Levy material describes the first version from October 2026: `Levy/README.md`, `PLAN.md`, `TESTING.md` and `AGENT_BRIEF.md`. LEVY.md lists what is stale.
 
 **Levy** is its own project: a tModLoader Terraria mod (an AI soldier army) with its companion mods **Mechanization** and **Warbands**. It lives in this repository (`rheava-26/total-mobilization`, branch `worktree-levy-stardust`, code under `levy-mod/`, `mechanization-mod/` and `warbands-mod/`) only because the designer, Eve, didn't want to make a new GitHub repo. We are camping in Total Mobilization's backyard; we are not part of its family. Total Mobilization's tenets, roadmap entries and vocabulary do NOT govern Levy, except where `levy-mod/NORTH_STAR.md` adopts them.
 

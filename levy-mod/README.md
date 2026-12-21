@@ -8,7 +8,7 @@ This folder is **Levy**, a tModLoader mod for Terraria in which an army of AI so
 
 ## Install
 
-**Don't use `Levy.tmod` in this folder.** It is v0.7.0 from 2026-10-16, kept only as history. Release builds are handed to Eve directly and are not committed.
+Release builds are handed to Eve directly and are not committed. (A stale v0.7.0 `Levy.tmod` from 2026-10-16 used to sit in this folder; it was removed on 2026-12-21.)
 
 ### From a release build
 1. Install tModLoader from Steam (the 1.4.4 line) and launch it once so its folders exist.

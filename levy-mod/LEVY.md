@@ -8,7 +8,7 @@ Read in this order: this file; `levy-mod/NORTH_STAR.md` (Eve's standing rules); 
 
 ## 0. Things that mislead agents (read first)
 
-- **`levy-mod/Levy.tmod` in git is v0.7.0 from 2026-10-16**, built on tML 2026.08. It is not the current mod. Don't install it or treat its behaviour as Levy's. Shipped builds go to Eve directly and are not committed.
+- **No current build is committed.** A stale v0.7.0 `levy-mod/Levy.tmod` from 2026-10-16 sat here until 2026-12-21 and misled agents; it was removed. Shipped builds go to Eve directly and are not committed.
 - **October documents.** `Levy/README.md` (titled "v0.1"), `Levy/PLAN.md`, `Levy/TESTING.md`, `Levy/PLAYTEST.md` and `Levy/AGENT_BRIEF.md` come from the first build week (10-14 to 10-15). PLAN.md §4-§5 still describe roughly how a levy body works, but many numbers, rules and file lists have changed. AGENT_BRIEF's paths (`./levy`, `/home/user/tml-src`, `/home/user/tools/compile.sh`) don't exist.
 - **`Levy/description.txt`** (the in-game mod description) gives the old Barracks recipe (30 wood, 10 bars, a banner). The real recipe is 20 wood and 5 iron or lead bars.
 - **`ROADMAP.md` holds both games.** Levy entries start in October. The newest are near the top, but the file is not strictly sorted: the 3.1.4 to 3.1.12 ship lines sit below 3.1.27. Grep for `✅✅` and `SHIPPED`.
@@ -635,7 +635,6 @@ levy-mod/
   tools/ship/           toolchain, build and ship scripts
   tools/agents/         agent-mode tooling (README, COOP, SP_TEST, MOVEMENT_AUDIT, realmoves/, voice/, viewer/)
   paused-stations/      parked bulk-station feature (not built)
-  Levy.tmod             STALE v0.7.0 (section 0)
 mechanization-mod/Mechanization/   warbands-mod/Warbands/ (+ README.md, SEAMS.md, docs/)
 ```
 Levy is about 208,000 lines of C# in 964 files. `Common/Testing` (boot and world self-checks, harnesses) is 55k of them, `Common/Agents` 20k, `Content/NPCs` 22k (`SoldierNPC` is one partial class over about 75 files), `Common/Weapons` 19k.

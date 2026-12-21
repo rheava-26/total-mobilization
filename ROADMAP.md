@@ -489,6 +489,15 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - ⛔→▶ 12-20 ~21:20 UTC: Eve's 5-HOUR LIMIT hit and stopped everything (both child sessions failed with "hit your 5-hour limit"); the 3 local builders were killed, and the container then REBOOTED (disk kept: toolchain, worlds, worktrees). 12-21 02:02 Eve: "You can restart." Restarted:
+    - The killed builders can't be resumed, so the work moved on:
+      - movepass4r was pushed at de01f24 (9fbb036 the 8 lost fixes with switches; a70b4ab lab stations; de01f24 rope-climb/build_up stall fixes) + 9 lines of WIP trace instrumentation. New Opus builder `movepass4r-2` works IN the old worktree (agent-afed0a657d51e0a25) and pushes every step.
+      - worlds: the regen327 baseline had seg1-3 done (/home/user/worlds-lab/bench/results/regen327). I'm finishing squad myself (ports 9640/9641).
+      - respawnfix 041899c: I'm running its full lab myself (ports 9650/9651, /home/user/respawn-lab/fulllab.out).
+    - Child sessions told to resume (priority next), apply 041899c, and checkpoint every 30 min:
+      - squad: restore from the last pushed checkpoint if its container was reclaimed (pushes 601140f/832fe47);
+      - solo: starts its 3 runs.
+    - LESSON: the 5-hour cap hits about 2 h into an all-out burst and kills everything mid-flight. Runs must checkpoint every 30 min, and builders push every step.
   - ⚠ 12-20 CONTAINER REPLACED. The old disk is gone. Safe: everything pushed (worktree-levy-stardust at 5d5b527, so all code through 3.1.27 plus ROADMAP).
     - LOST:
       - (1) The whole toolchain: .NET, both tML installs, the Calamity/MS/SCL builds, ThoriumMod.tmod, the WOTG/Fargo tmods, the ship installs, the lab worlds. setup_toolchain.sh rebuilds everything except Thorium (supply-only) and the DepotDownloader mods.

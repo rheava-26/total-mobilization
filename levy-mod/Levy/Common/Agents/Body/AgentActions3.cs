@@ -379,8 +379,10 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Lays platforms (or the given placeable) along the floor row toward a tile, across a gap, walking onto each as it goes. Every placement is a real <see cref="PlaceAction"/>.</summary>
 	internal sealed class BridgeAction : AgentAction
 	{
-		private readonly Point _goal; private int _type; private int _row = -1, _dir, _laid; private PlaceAction _place; private Walker _walk;
+		private readonly Point _goal; private int _type; private int _row = -1, _dir, _laid, _mined; private PlaceAction _place; private Walker _walk; private MineAction _mine;
 		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; }
+		/// <summary>Lab switch: LEVY_BRIDGEMINE=0 stops a bridge at a block on its row, as before (no mining).</summary>
+		internal static readonly bool BridgeMineOn = Environment.GetEnvironmentVariable("LEVY_BRIDGEMINE") != "0";
 		public override string Name => "bridge_to";
 		public override int MaxTicks => 60 * 300;
 
@@ -410,6 +412,15 @@ namespace Levy.Common.Agents.Body
 				if (!r.Ok) return Fail($"bridge stopped after {_laid} pieces: {r.Reason}");
 				_laid++;
 			}
+			if (_mine != null)
+			{
+				_mine.Age++;
+				var r = _mine.Tick(b);
+				if (r == null && _mine.Age < _mine.MaxTicks) { Progress = "mining the way: " + _mine.Progress; return null; }
+				_mine = null;
+				if (r == null || !r.Ok) return Fail($"bridge stopped after {_laid} pieces: {(r == null ? "mining the way timed out" : r.Reason)}");
+				_mined++;
+			}
 			if (_walk != null)
 			{
 				var r = _walk.Step(b);
@@ -419,12 +430,26 @@ namespace Levy.Common.Agents.Body
 			}
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
-			if ((_dir > 0 && f.X >= _goal.X) || (_dir < 0 && f.X <= _goal.X)) return Ok($"bridged to ({_goal.X},{f.Y}) with {_laid} pieces of {AgentWorld.ItemName(_type)}");
+			if ((_dir > 0 && f.X >= _goal.X) || (_dir < 0 && f.X <= _goal.X)) return Ok($"bridged to ({_goal.X},{f.Y}) with {_laid} pieces of {AgentWorld.ItemName(_type)}" + (_mined > 0 ? $"; mined {_mined} block{(_mined == 1 ? "" : "s")} in the way" : ""));
 			// the first column ahead on the row with no floor
 			int gapX = int.MinValue;
 			for (int x = f.X + _dir; _dir > 0 ? x <= _goal.X : x >= _goal.X; x += _dir)
 			{
-				if (TileNav.IsSolid(x, _row - 1) || TileNav.IsSolid(x, _row - 2)) return Fail($"a block at ({x},{_row - 1}) stands in the bridge's way; mine it (DigTo) or bridge on another row");
+				if (TileNav.IsSolid(x, _row - 1) || TileNav.IsSolid(x, _row - 2) || (BridgeMineOn && TileNav.IsSolid(x, _row - 3)))
+				{
+					// (agent) a block in the way on the bridge's row: a player with a pickaxe mines it and walks on (four bridges stopped at a bump in the floor; LEVY_BRIDGEMINE)
+					if (!BridgeMineOn || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) < 0) return Fail($"a block at ({x},{_row - 1}) stands in the bridge's way; mine it (DigTo) or bridge on another row");
+					for (int y = _row - 3; y <= _row - 1; y++)
+						if (TileNav.IsSolid(x, y))
+						{
+							_mine = new MineAction(new Point(x, y), false) { Careful = true };
+							var r = _mine.Start(b);
+							if (r == null) return null;
+							_mine = null;
+							if (!r.Ok) return Fail($"a block at ({x},{y}) stands in the bridge's way and cannot be mined: {r.Reason}");
+							_mined++; return null;
+						}
+				}
 				if (!TileNav.IsFloor(x, _row)) { gapX = x; break; }
 			}
 			if (gapX == int.MinValue)

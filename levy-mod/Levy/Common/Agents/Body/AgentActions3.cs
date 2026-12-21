@@ -152,6 +152,7 @@ namespace Levy.Common.Agents.Body
 			if (_waterNote == null && (AgentWorld.Wet(next.X, next.Y) || WaterBy(f, next))) _waterNote = _goal.Y > f.Y + 1 ? "the shaft fills with water from where you stand; a side trench drains it" : "the dig goes through water; you swim where it is deep";
 			if (_goal.Y > f.Y + 1 && next.Y > f.Y && _todo.Count > 0 && OpenDrop(next.X, next.Y, b) is string drop) return Fail(drop + $" ({_steps} steps, {_mined} blocks mined so far)");
 			_walk = null; _mine = null;
+			if (AgentLinkLab.On) Tr($"plan {_steps}: feet ({f.X},{f.Y}) px {n.position.X:0.0},{n.position.Y:0.0} vy {n.velocity.Y:0.00} wet {n.wet} next ({next.X},{next.Y}) todo {_todo.Count}{(_placeAt.HasValue ? $" place ({_placeAt.Value.X},{_placeAt.Value.Y}){(_placeBridge ? " bridge" : "")}" : "")}{(_beside ? " beside" : "")}");
 			// the step's stand: the next tile if it will be standable, else the nearest standable at it
 			_next = next;
 			return null;
@@ -236,6 +237,7 @@ namespace Levy.Common.Agents.Body
 			var w = _walk.Step(b);
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
+			if (AgentLinkLab.On) Tr($"walk to ({_walk.Stand.X},{_walk.Stand.Y}) {(w == null ? "timed out" : w.Ok ? "arrived" : "failed: " + w.Reason)} after {_walk.Ticks} ticks; feet ({b.FeetTile.X},{b.FeetTile.Y}) still {b.Npc.StillReason()}");
 			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
 			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out.
 			// An "arrival" that moved nothing (the walk went to the tile the body already stood on, because the step itself had no floor) counts the same (LEVY_DIGSPIN): 12 digs planned that step 401 times in 8 s
@@ -312,6 +314,9 @@ namespace Levy.Common.Agents.Body
 			}
 			return false;
 		}
+		/// <summary>The last plans and step walks of the newest dig (the lab reads it per trial; recorded only with the lab on, so a real run builds no trace text).</summary>
+		internal static readonly List<string> LastTrace = new();
+		private static void Tr(string what) { LastTrace.Add($"t{Main.GameUpdateCount}: {what}"); if (LastTrace.Count > 60) LastTrace.RemoveAt(0); }
 		private int _upDir, _samePlans, _lastMined = -1, _lastPlaced, _bridged; private Point _lastFeet = new Point(-1, -1); private bool _placeBridge; private string _bridgeWhy;
 		/// <summary>Lab switch: LEVY_DIGBRIDGE=0 leaves a step over a gap as it is (no block or platform laid under it).</summary>
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";

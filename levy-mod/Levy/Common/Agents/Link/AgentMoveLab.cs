@@ -136,7 +136,7 @@ namespace Levy.Common.Agents.Link
 			{
 				var s = a.Soldier; var n = a.Npc;
 				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero };
-				Body.BuildUpAction.LastTrace.Clear();
+				Body.BuildUpAction.LastTrace.Clear(); Body.DigToAction.LastTrace.Clear();
 				return true;
 			}
 			if (!_tr.TryGetValue(id, out var t)) return null;
@@ -151,6 +151,7 @@ namespace Levy.Common.Agents.Link
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
 				["progress"] = new JArray(t.Prog.Select(p => new JArray(p.T, p.P))),
 				["climb_trace"] = new JArray(Body.BuildUpAction.LastTrace.Skip(Math.Max(0, Body.BuildUpAction.LastTrace.Count - 16))),
+				["dig_trace"] = new JArray(Body.DigToAction.LastTrace.Skip(Math.Max(0, Body.DigToAction.LastTrace.Count - 24))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
 			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();

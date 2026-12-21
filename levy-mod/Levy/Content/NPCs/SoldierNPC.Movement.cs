@@ -737,8 +737,10 @@ namespace Levy.Content.NPCs
 		private bool TryJump(int tiles)
 		{
 			tiles = Math.Clamp(tiles, 1, MaxJumpTiles);
-			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && (AgentGrounded || AgentSwimJumpOk())))   // (an agent body resting on a slope stands: its jump goes, as a player's does; so does its jump out of the water at the surface)
+			bool swimJump = false;
+			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && (AgentGrounded || (swimJump = AgentSwimJumpOk()))))   // (an agent body resting on a slope stands: its jump goes, as a player's does; so does its jump out of the water at the surface)
 			{
+				if (swimJump) tiles = Math.Max(tiles, Math.Min(Abilities.JumpTiles, MaxJumpTiles));   // (out of the water a player holds the jump: the water drags the first rows of it)
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
 				NPC.netUpdate = true;
 				if (DodgeDebug) Levy.Instance?.Logger.Info($"JUMPDBG t={Main.GameUpdateCount} {SoldierName} tiles={tiles} from {string.Join('<', new System.Diagnostics.StackTrace(false).GetFrames().Skip(1).Take(3).Select(fr => fr.GetMethod()?.Name))} state={State}");

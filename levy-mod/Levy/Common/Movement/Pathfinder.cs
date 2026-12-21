@@ -607,7 +607,7 @@ namespace Levy.Common.Movement
 		/// <summary>The body fits with its feet in (x, y): the column is clear and so is one beside it (the body is 20 px; centred on a tile it reaches 2 px into each neighbour, and leans to the clear side).</summary>
 		private static bool AFit(int x, int y) => TileNav.IsBodyClear(x, y) && (TileNav.IsBodyClear(x - 1, y) || TileNav.IsBodyClear(x + 1, y));
 		/// <summary>The body stands with its feet in (x, y): it fits, and a floor holds it (under the column, or under both neighbours of a 1-wide crack), not lava.</summary>
-		private static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1))) && !(AgentHazardOn && AHazard(x, y));
+		public static bool AStand(int x, int y) => AFit(x, y) && !TileNav.HasLava(x, y + 1) && (TileNav.IsFloor(x, y + 1) || (TileNav.IsFloor(x - 1, y + 1) && TileNav.IsFloor(x + 1, y + 1))) && !(AgentHazardOn && AHazard(x, y));
 		/// <summary>Lab switch: LEVY_AGENTHAZARD=0 lets agent routes stand on or beside spikes and pressure plates (A/B).</summary>
 		public static readonly bool AgentHazardOn = Environment.GetEnvironmentVariable("LEVY_AGENTHAZARD") != "0";
 		/// <summary>(agent profile) Tiles that hurt on touch under or beside the body standing at (x, y), or a pressure plate at its feet (a dart or boulder trap's trigger): a player does not walk there (walk02 and real14 died on spikes).</summary>

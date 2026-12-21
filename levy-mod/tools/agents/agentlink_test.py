@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-respawn", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
@@ -241,6 +241,126 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("unattended pause checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_respawn(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("respawn checks completed", False, f"{type(e).__name__}: {e}")
+
+
+def e2e_respawn(tk, adm):
+    """Where an agent body appears: a random spot within 10 tiles of the spawn point (on a spawn that is fine), the nearest safe floor when the fall under the spawn point would hurt, the agent told how deep the drop is,
+    a rejoin placed the same way, and a dig that leaves a drop under the spawn point says so. Every switch is also run OFF (the death loop of the 2026-12-20 squad run)."""
+    aid = adm["id"]; x0, y0 = adm["x0"], adm["y0"]; spawn0 = adm["spawn"]
+    def sw(**kw): return admin("lab_spawn_switch", **kw)
+    def revive(max_s=90):
+        """the body is back and stays alive for two looks 2.5 s apart (a body that fell into a chasm dies a moment after it lands)."""
+        t0 = time.time(); ok = 0
+        while time.time() - t0 < max_s:
+            if admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): ok = 0; time.sleep(0.7); continue
+            ok += 1
+            if ok >= 2: return True
+            time.sleep(2.5)
+        return False
+    def scene(**kw):
+        """the scene is rebuilt first (a body that fell into the old chasm is dead or about to be), then the body is revived and put in the arena."""
+        r = admin("lab_spawn_scene", **kw); revive(); time.sleep(0.5); tp(adm, x0 + 26, y0 - 1); return r
+    def cycle(settle=6.0, max_s=45):
+        """kill the body, let it respawn, watch the fall settle: (events, body)."""
+        revive(); time.sleep(1.5); events(tk, 0.1)
+        admin("lab_heal"); admin("lab_kill", agent=aid); time.sleep(0.8)
+        admin("lab_fast_respawn", agent=aid, ticks=90)
+        evs = []; t0 = time.time()
+        while time.time() - t0 < max_s and not any(e["kind"] == "respawn" for e in evs): evs += events(tk, 2.0)
+        time.sleep(settle); evs += events(tk, 0.3)
+        return evs, body(tk)
+    def respawn_text(evs): return next((e["text"] for e in evs if e["kind"] == "respawn"), "")
+    def died_after_respawn(evs):
+        ks = [e["kind"] for e in evs]
+        return "respawn" not in ks or "death" in ks[ks.index("respawn"):]
+    sw(spread=1, safe=1, digwarn=1)
+    # ---- 1. a shaft under the spawn point, both on: the body appears on the floor beside it, unhurt, and is told the depth
+    sc = scene(depth=40); SX, Y0 = sc["sx"], sc["y0"]
+    note(f"respawn scene {sc}")
+    res = []
+    for i in range(6):
+        evs, b = cycle(); res.append((evs, b))
+        note(f"respawn shaft trial {i}: body ({b.get('x')},{b.get('y')}) hp {b.get('hp')}/{b.get('hp_max')}; respawn text: {respawn_text(evs)[:200]}; kinds {[e['kind'] for e in evs]}")
+    xs = [r[1].get("x", 0) for r in res]
+    check("respawn: over a 40-tile shaft the body appears on the floor beside it (on the floor row, within 12 tiles of the spawn point, not in the shaft)",
+          all(r[1].get("y") == Y0 - 2 and 2 <= abs(r[1].get("x", 0) - SX) <= 12 for r in res), str([(r[1].get("x"), r[1].get("y")) for r in res]))
+    check("respawn: over a 40-tile shaft no respawn costs a single hit point and none dies", all(r[1].get("hp") == r[1].get("hp_max") and not died_after_respawn(r[0]) for r in res), str([(r[1].get("hp"), r[1].get("hp_max")) for r in res]))
+    check("respawn: the respawn event says it plainly, with the depth (\"Respawned beside spawn: the spawn point is over a 40-tile drop.\")", all("Respawned beside spawn" in respawn_text(r[0]) and "40-tile drop" in respawn_text(r[0]) for r in res), respawn_text(res[0][0])[:240])
+    check("respawn: the spread differs from one respawn to the next (3 or more distinct columns in 6 respawns)", len(set(xs)) >= 3, str(xs))
+    # ---- 2. the control: both off, the same shaft is the death loop of the squad run
+    sw(spread=0, safe=0)
+    evs, b = cycle(settle=8.0)
+    note(f"respawn control (switches off): body ({b.get('x')},{b.get('y')}) hp {b.get('hp')}; kinds {[e['kind'] for e in evs]}; texts {[e['text'][:120] for e in evs if e['kind'] in ('respawn', 'death')]}")
+    check("respawn: with LEVY_SPREAD and LEVY_SAFERESPAWN off the body respawns on top of the shaft, falls and dies (the loop the fix ends)", any(e["kind"] == "death" for e in evs) and "Respawned" not in respawn_text(evs), str([e["kind"] for e in evs]))
+    # ---- 3. safe respawn alone (no spread): the nearest floor beside the shaft, not random
+    sw(spread=0, safe=1)
+    r3 = [cycle() for _ in range(2)]
+    note(f"respawn safe only: {[(r[1].get('x'), r[1].get('y'), r[1].get('hp')) for r in r3]}")
+    check("respawn: with spread off the safe spot is the nearest floor to the shaft, beside it, unhurt, and told the depth", all(r[1].get("y") == Y0 - 2 and 2 <= abs(r[1].get("x", 0) - SX) <= 5 and r[1].get("hp") == r[1].get("hp_max") and "40-tile drop" in respawn_text(r[0]) for r in r3), str([(r[1].get("x"), r[1].get("hp")) for r in r3]))
+    # ---- 4. a spawn that is fine: random spread within 10 tiles, no drop line; spread off puts the body on the spawn tile
+    sw(spread=1, safe=1); scene(depth=0)
+    r4 = [cycle(settle=1.5) for _ in range(8)]; xs4 = [r[1].get("x", 0) for r in r4]
+    note(f"respawn flat spread: {xs4} (spawn x {SX})")
+    check("respawn: on a flat spawn the body lands within 10 tiles of the spawn point on the floor, hurt by nothing, with no drop line", all(abs(x - SX) <= 10 and r[1].get("y") == Y0 - 2 and r[1].get("hp") == r[1].get("hp_max") and "drop" not in respawn_text(r[0]) for x, r in zip(xs4, r4)), str(xs4))
+    check("respawn: the flat-spawn spread differs from one respawn to the next (4 or more distinct columns and 5 or more tiles between the outermost, in 8 respawns)", len(set(xs4)) >= 4 and max(xs4) - min(xs4) >= 5, str(xs4))
+    sw(spread=0, safe=1)
+    r4b = [cycle(settle=1.5) for _ in range(2)]
+    check("respawn: with spread off the body appears on the spawn tile (within a tile)", all(abs(r[1].get("x", 0) - SX) <= 1 for r in r4b), str([r[1].get("x") for r in r4b]))
+    # ---- 5. a chasm wider than the search: nothing safe, the plain spawn is kept and the event says so
+    sw(spread=1, safe=1); scene(depth=40, half=50)
+    evs, b = cycle(settle=1.0)
+    note(f"respawn chasm: {respawn_text(evs)[:240]}; body ({b.get('x')},{b.get('y')})")
+    check("respawn: with no safe floor within 40 tiles the plain spawn is kept and the event names the drop and says no safe floor", "no safe floor" in respawn_text(evs) and "40-tile drop" in respawn_text(evs), respawn_text(evs)[:240])
+    # ---- 6. a rejoin (add_agent on a saved levy with no body) is placed the same way
+    sw(spread=1, safe=1); scene(depth=40)
+    rj = []
+    for i in range(3):
+        orph = admin("lab_orphan_levy", name=f"Pvt. Rejoin{i}")
+        r = admin("add_agent", id=f"rj{i}", levy_id=orph["levy_id"], name=f"Pvt. Rejoin{i}")
+        time.sleep(7.0); rt = r["token"]; evs = events(rt, 0.5); st = tool(rt, "status")["result"]["body"]
+        rj.append((r, evs, st)); note(f"respawn rejoin {i}: {r.get('rejoined')} body ({st.get('x')},{st.get('y')}) hp {st.get('hp')}/{st.get('hp_max')} dead {st.get('dead')} events {[(e['kind'], e['text'][:140]) for e in evs][:3]}")
+    check("respawn: a rejoin over the shaft appears on the floor beside it, alive and unhurt, and the rejoined event names the drop",
+          all(x[0].get("rejoined") is True and x[2].get("y") == Y0 - 2 and 2 <= abs(x[2].get("x", 0) - SX) <= 12 and x[2].get("hp") == x[2].get("hp_max") and not x[2].get("dead") and any("40-tile drop" in e["text"] for e in x[1] if e["kind"] == "rejoined") for x in rj), str([(x[2].get("x"), x[2].get("y"), x[2].get("hp")) for x in rj]))
+    # ---- 7. the dig warning
+    scene(depth=24); sw(spread=1, safe=1, digwarn=1)
+    revive(); time.sleep(1.5); admin("lab_heal")
+    admin("lab_teleport", agent=aid, x=SX, y=Y0 + 23); time.sleep(1.0)
+    tool(tk, "body_dig_hold", direction="down", seconds=14, rope=False, torches=False); b = wait_idle(tk, 60)
+    lr = str(b.get("last_result")); note(f"respawn dig under spawn: {lr[-260:]}")
+    check("respawn: a dig_hold that deepens the shaft under the spawn point past a safe fall ends with the one-sentence warning (and the dig was not blocked)", "This shaft opens a" in lr and "tile drop under the spawn point." in lr and "mined" in lr and "mined nothing" not in lr, lr[-300:])
+    scene(depth=24); sw(digwarn=0); revive(); admin("lab_heal"); admin("lab_teleport", agent=aid, x=SX, y=Y0 + 23); time.sleep(1.0)
+    tool(tk, "body_dig_hold", direction="down", seconds=14, rope=False, torches=False); b = wait_idle(tk, 60); lr2 = str(b.get("last_result"))
+    check("respawn: with LEVY_SPAWNDIGWARN off the same dig ends without the sentence", "under the spawn point" not in lr2 and "mined" in lr2, lr2[-240:])
+    sw(digwarn=1); scene(depth=0); revive(); admin("lab_heal"); admin("lab_teleport", agent=aid, x=SX + 30, y=Y0 - 1); time.sleep(1.0)
+    tool(tk, "body_dig_hold", direction="down", seconds=12, rope=False, torches=False); b = wait_idle(tk, 60); lr3 = str(b.get("last_result"))
+    check("respawn: a dig far from the spawn column says nothing about the spawn point", "under the spawn point" not in lr3 and "dug down" in lr3, lr3[-240:])
+    scene(depth=24); revive(); admin("lab_heal"); admin("lab_teleport", agent=aid, x=SX, y=Y0 + 23); time.sleep(1.0)
+    rr = tool(tk, "body_dig_to", tile=[SX, Y0 + 30]); b = wait_idle(tk, 90); lr4 = str(b.get("last_result")); note(f"respawn dig_to under spawn: {lr4[-260:]}")
+    check("respawn: dig_to down the spawn column past a safe fall ends with the same warning", "tile drop under the spawn point." in lr4, lr4[-300:])
+    # ---- 8. the shaft starts AT the spawn tile with a plug laid one row above it (the live run's world): the body that spawns inside the plug still lands beside it
+    sw(spread=1, safe=1); scene(depth=40, plug=1)
+    r8 = [cycle() for _ in range(3)]
+    note(f"respawn plug: {[(r[1].get('x'), r[1].get('y'), r[1].get('hp')) for r in r8]}; {respawn_text(r8[0][0])[:200]}")
+    check("respawn: with the shaft starting at the spawn tile and a plug one row above it the body still appears on the floor beside the shaft, unhurt, and is told the drop", all(r[1].get("y") == Y0 - 2 and 2 <= abs(r[1].get("x", 0) - SX) <= 12 and r[1].get("hp") == r[1].get("hp_max") and not died_after_respawn(r[0]) and "40-tile drop" in respawn_text(r[0]) for r in r8), str([(r[1].get("x"), r[1].get("y"), r[1].get("hp")) for r in r8]))
+    # ---- 9. a Recall Potion sends the body to the spawn point: it lands as a respawn does
+    sw(spread=1, safe=1); scene(depth=40, plug=0); revive(); admin("lab_heal")
+    admin("give", agent=aid, item="Recall Potion", count=3)
+    rc = []
+    for i in range(2):
+        inv = tool(tk, "look", what="inventory")["result"]["bag"]
+        slot = next(int(l.split(":")[0]) for l in inv if "Recall Potion" in l)
+        tp(adm, x0 + 26, y0 - 1)
+        ru = tool(tk, "body_use_item", bag_slot=slot); b = wait_idle(tk, 30); time.sleep(6.0); b2 = body(tk)
+        rc.append((str(b.get("last_result")), b2)); note(f"respawn recall {i}: {ru.get('result')} {b.get('last_result')} -> ({b2.get('x')},{b2.get('y')}) hp {b2.get('hp')}/{b2.get('hp_max')}")
+    check("respawn: a Recall Potion over the shaft puts the body on the floor beside it, unhurt, and the result names the drop", all(r[1].get("y") == Y0 - 2 and 2 <= abs(r[1].get("x", 0) - SX) <= 12 and r[1].get("hp") == r[1].get("hp_max") and "40-tile drop" in r[0] for r in rc), str([(r[1].get("x"), r[1].get("y"), r[1].get("hp"), r[0][-100:]) for r in rc]))
+    # ---- restore the lab's world spawn and the agent
+    sw(spread=1, safe=1, digwarn=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
+    tp(adm, x0 + 26, y0 - 1)
 
 
 def e2e_rebuild(tk, adm, bx, by):
@@ -3763,6 +3883,13 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("agentfix checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_respawn:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_respawn(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("respawn checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_craft:
         adm = admin("lab_real_setup"); time.sleep(1.0)

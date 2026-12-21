@@ -500,6 +500,10 @@
     - The respawnfix full lab FAILED TO BOOT: /home/user/lab/shipworld/world/ShipWorld.wld was missing after the container change. setup_toolchain doesn't make it; shipworld.sh makes it on first run.
       - Recreated it exactly as shipworld.sh step 1 does (vanilla, seed shipworld1, small; sha256 1c1bd1a4…). The full lab is rerunning; movepass4r-2 was told.
       - TODO: setup_toolchain.sh should also make ShipWorld + fetch Thorium/WOTG via DepotDownloader, so a fresh container is one command.
+    - EVE 12-21: other Claude agents "keep going off the very first version of Terraria Levy". Found: levy-mod/README.md and Levy/AGENT_BRIEF.md date from 10-15; the branch's root CLAUDE.md is a Nov-7 Levy header followed by the whole TOTAL MOBILIZATION reference; nothing describes Levy as it is now.
+      - ▶ `levydocs` (Opus, branch levydocs) writes levy-mod/LEVY.md, a complete current reference: systems, compat (NO spoilers for Stars Above/Starlight River/Redemption/The Forgotten), agent mode, version history, dev/toolchain, working with Eve, current state.
+      - It also fixes the entry points: README rewritten, AGENT_BRIEF marked historical, and the root CLAUDE.md points to LEVY.md + NORTH_STAR, with the TM game reference replaced by a pointer and the general working-style rules kept, condensed.
+      - I review, merge, and send Eve LEVY.md as a file for her claude.ai chats.
     - ▶ SOLO RUNS STARTED 02:05-02:06 UTC: 3 parallel Opus Ada runs on 3.1.27 + 041899c. The -t 10 build compiles clean, which confirms the respawn fix builds on 2026.10. ~60 t/s, 30-min checkpoints to run-1220-solo, end ~03:46 UTC.
     - LESSON: the 5-hour cap hits about 2 h into an all-out burst and kills everything mid-flight. Runs must checkpoint every 30 min, and builders push every step.
   - ⚠ 12-20 CONTAINER REPLACED. The old disk is gone. Safe: everything pushed (worktree-levy-stardust at 5d5b527, so all code through 3.1.27 plus ROADMAP).

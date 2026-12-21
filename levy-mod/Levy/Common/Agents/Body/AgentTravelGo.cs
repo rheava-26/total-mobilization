@@ -198,6 +198,7 @@ namespace Levy.Common.Agents.Body
 					}
 					// (build_up ends once the feet are within a row of its goal: asked for the leg's rows it rises one short, and a one-row leg does not rise at all; it is asked for a row more, LEVY_CLIMB1)
 					int buRows = leg.Rows + (Climb1On ? 1 : 0);
+					if (Climb1On && cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) SwitchHits.Hit("CLIMB1");
 					if (cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) _sub = new BuildUpAction(buRows, 0);
 					else if (cm == Wayfinder.ClimbMethod.Block && PillarUpAction.HasBlocks(b, 0)) _sub = new PillarUpAction(leg.Rows, 0);
 					else if (cm == Wayfinder.ClimbMethod.Rope) _sub = new ClimbUpAction(leg.Rows, 0);

@@ -321,7 +321,7 @@ namespace Levy.Common.Agents.Body
 			if (!_wall && !WorldGen.CanKillTile(x, y)) return Fail($"{_what} at {P(_t)} can't be broken now: something rests on it (a chest, a tree, a pot, an altar) or it is protected; clear what sits on it first");
 			if (!_wall && Careful && CarefulOn && DigToAction.Protects(x, y, out int pfx, out int pfy, b.Inv))
 			{
-				CarefulRefusals++;
+				CarefulRefusals++; SwitchHits.Hit("CAREFULMINE");
 				return Fail(pfx == x && pfy == y ? $"{_what} at {P(_t)} is furniture; movement does not break furniture (body_mine does when you mean to)" : $"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or hangs from {_what} at {P(_t)}; movement does not break furniture or what holds it (body_mine does when you mean to)");
 			}
 			return Reach(b);

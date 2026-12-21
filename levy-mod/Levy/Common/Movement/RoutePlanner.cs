@@ -79,7 +79,7 @@ namespace Levy.Common.Movement
 			if (_routes.TryGetValue(key, out var r))
 			{
 				bool stale = now - r.Born > (uint)RouteTtlTicks || ((r.State == Route.S.Failed || r.State == Route.S.Partial) && now - r.Born > (uint)RouteRetryTicks);
-				if (!stale && ab.AgentNav && RouteStampOn && r.Edits != Edits && r != _active) { stale = true; StaleByEdit++; }   // (agent) the ground changed since this route was asked for
+				if (!stale && ab.AgentNav && RouteStampOn && r.Edits != Edits && r != _active) { stale = true; StaleByEdit++; SwitchHits.Hit("ROUTESTAMP"); }   // (agent) the ground changed since this route was asked for
 				if (!stale) return r;
 				if (r == _active) return r;
 				_routes.Remove(key);

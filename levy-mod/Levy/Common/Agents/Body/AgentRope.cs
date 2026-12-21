@@ -68,7 +68,8 @@ namespace Levy.Common.Agents.Body
 			if (_exit) { n.velocity = new Vector2(_exitDir * 2f, 0f); return true; }
 			// the body hangs on the rope's centre, moved off the middle of the tile when a wall beside it would overlap the body (a shaft two tiles wide)
 			float cx = _x * 16 + 8; int r0 = (int)(n.position.Y / 16f), r1 = (int)((n.Bottom.Y - 1f) / 16f); bool wl = false, wr = false;
-			for (int y = r0 - (RopeHoldOn ? 1 : 0); y <= r1; y++) { if (TileNav.IsSolid(_x - 1, y)) wl = true; if (TileNav.IsSolid(_x + 1, y)) wr = true; }   // (and the row over the head: a wall the body would rise into by 2 px stopped the climb, seg2-007; LEVY_ROPEHOLD)
+			for (int y = r0 - (RopeHoldOn ? 1 : 0); y <= r1; y++) { if (TileNav.IsSolid(_x - 1, y)) wl = true; if (TileNav.IsSolid(_x + 1, y)) wr = true; }
+			if (RopeHoldOn && (TileNav.IsSolid(_x - 1, r0 - 1) || TileNav.IsSolid(_x + 1, r0 - 1))) SwitchHits.Hit("ROPEHOLD");   // (and the row over the head: a wall the body would rise into by 2 px stopped the climb, seg2-007; LEVY_ROPEHOLD)
 			if (n.width / 2f > 8f) { if (wl && !wr) cx = _x * 16 + n.width / 2f + 0.5f; else if (wr && !wl) cx = (_x + 1) * 16 - n.width / 2f - 0.5f; }
 			n.velocity = new Vector2(0f, _vy); n.position.X = cx - n.width / 2f;
 			return true;
@@ -88,7 +89,7 @@ namespace Levy.Common.Agents.Body
 				int footX = (int)(n.Center.X / 16f); Progress = $"stepping off the rope at ({footX},{fy})";
 				if ((FloorNear(footX, fy) && footX != _x && !TileNav.IsSolid(footX, fy) && !TileNav.IsSolid(footX, fy - 1)) || Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; n.velocity = Vector2.Zero; Ropes.Climbed += _startY - fy; return Ok(Done(b) + $", stepped off at ({footX},{fy})"); }
 				if (Math.Abs(n.Center.X / 16f - _x) > 6) { b.Kinematic = null; n.noGravity = false; return Fail("could not step off the rope at the top: " + Done(b)); }
-				if (RopeStallOn) { if (Math.Abs(n.position.X - _stallX) >= 1f) { _stallX = n.position.X; _stall = 0; } else if (++_stall > 30) { b.Kinematic = null; n.noGravity = false; return Fail($"could not step off the rope at ({_x},{fy}): {Blocker(n, _exitDir, 0)} is in the way; " + Done(b)); } }
+				if (RopeStallOn) { if (Math.Abs(n.position.X - _stallX) >= 1f) { _stallX = n.position.X; _stall = 0; } else if (++_stall > 30) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"could not step off the rope at ({_x},{fy}): {Blocker(n, _exitDir, 0)} is in the way; " + Done(b)); } }
 				return null;
 			}
 			if (_p != null)
@@ -108,7 +109,7 @@ namespace Levy.Common.Agents.Body
 					if (FloorNear(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && (!RopeStallOn || PathClear(sd, k, fy))) { dirX = sd; break; }
 				if (TileNav.IsFloor(_x, fy + 1) || (dirX == 0 && !RopeStallOn)) { b.Kinematic = null; n.noGravity = false; Ropes.Climbed += _startY - fy; return Ok(Done(b)); }
 				// (no ground a step off can reach: the body would let go and drop back down the rope; the climb is handed to platforms or blocks, LEVY_ROPESTALL)
-				if (dirX == 0) { b.Kinematic = null; n.noGravity = false; return Fail($"no ground to step onto from the rope at ({_x},{fy}) within 4 tiles; " + Done(b)); }
+				if (dirX == 0) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"no ground to step onto from the rope at ({_x},{fy}) within 4 tiles; " + Done(b)); }
 				_exit = true; _exitDir = dirX; _stall = 0; _stallX = n.position.X; return null;
 			}
 			if (!_hang)
@@ -138,7 +139,7 @@ namespace Levy.Common.Agents.Body
 			_vy = -Speed; // climb the rope that hangs there
 			Progress = $"rope climb at y={fy}, rope top {top}, goal {_goalY}";
 			// a climb that does not rise (a block over the head, a wall the body overlaps): the rope cannot carry it further, and the platforms or blocks take over (it hung 30 s under a ceiling: seg2-045, seg3-066; LEVY_ROPESTALL)
-			if (RopeStallOn) { if (Math.Abs(n.position.Y - _stallY) >= 1f) { _stallY = n.position.Y; _stall = 0; } else if (++_stall > 40) { b.Kinematic = null; n.noGravity = false; return Fail($"the rope climb stopped at ({_x},{fy}): {Blocker(n, 0, -1)} is over the body; " + Done(b)); } }
+			if (RopeStallOn) { if (Math.Abs(n.position.Y - _stallY) >= 1f) { _stallY = n.position.Y; _stall = 0; } else if (++_stall > 40) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"the rope climb stopped at ({_x},{fy}): {Blocker(n, 0, -1)} is over the body; " + Done(b)); } }
 			return null;
 		}
 
@@ -189,7 +190,7 @@ namespace Levy.Common.Agents.Body
 			_startY = b.FeetTile.Y;
 			// in deep water a player swims up: the climb starts with a swim, and the rope or platforms carry on from where it rises no further (a pillar in a pool could not put a block down: seg3-033, LEVY_SWIMUP)
 			var fe = b.FeetTile;
-			if (SwimUp.On && !_swam && b.Npc.NPC.wet && TileNav.IsDeepWater(fe.X, fe.Y) && TileNav.IsDeepWater(fe.X, fe.Y - 1)) { _swam = true; var sw = new SwimUp(_startY - _tiles); var sr = sw.Start(b); if (sr == null) { _cur = sw; return null; } }
+			if (SwimUp.On && !_swam && b.Npc.NPC.wet && TileNav.IsDeepWater(fe.X, fe.Y) && TileNav.IsDeepWater(fe.X, fe.Y - 1)) { _swam = true; SwitchHits.Hit("SWIMUP"); var sw = new SwimUp(_startY - _tiles); var sr = sw.Start(b); if (sr == null) { _cur = sw; return null; } }
 			return StartRope(b);
 		}
 		private bool _swam;

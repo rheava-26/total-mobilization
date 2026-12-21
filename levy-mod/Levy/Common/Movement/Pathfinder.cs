@@ -754,7 +754,7 @@ namespace Levy.Common.Movement
 				for (int dx = 1; dx <= PathJumpReachX; dx++)
 				{
 					int cx = x + side * dx;
-					if (dx >= 2 && gap && AStand(cx, y - 1)) { Relax(cx, y - 1, cur, g + 1 + dx + JumpEdgeCost, KindJump); break; }
+					if (dx >= 2 && gap && AStand(cx, y - 1)) { SwitchHits.Hit("HOPONE"); Relax(cx, y - 1, cur, g + 1 + dx + JumpEdgeCost, KindJump); break; }
 					if (!TileNav.IsBodyClear(cx, y) || !TileNav.IsBodyClear(cx, y - 1) || TileNav.HasLava(cx, y + 1)) break;
 					if (!TileNav.IsFloor(cx, y + 1)) gap = true;
 				}

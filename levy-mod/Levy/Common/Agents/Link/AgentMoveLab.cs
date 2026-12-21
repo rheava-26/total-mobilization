@@ -129,6 +129,7 @@ namespace Levy.Common.Agents.Link
 			}
 		}
 
+		private static readonly Dictionary<string, long> _hits0 = new();
 		private static object TrackCmd(JObject j)
 		{
 			string id = (string)j["agent"]; var a = AgentRegistry.ById(id) ?? throw new ArgumentException("no agent");
@@ -137,6 +138,7 @@ namespace Levy.Common.Agents.Link
 				var s = a.Soldier; var n = a.Npc;
 				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero };
 				Body.BuildUpAction.LastTrace.Clear(); Body.DigToAction.LastTrace.Clear();
+				_hits0.Clear(); foreach (var kv in SwitchHits.Counts) _hits0[kv.Key] = kv.Value;
 				return true;
 			}
 			if (!_tr.TryGetValue(id, out var t)) return null;
@@ -152,6 +154,7 @@ namespace Levy.Common.Agents.Link
 				["progress"] = new JArray(t.Prog.Select(p => new JArray(p.T, p.P))),
 				["climb_trace"] = new JArray(Body.BuildUpAction.LastTrace.Skip(Math.Max(0, Body.BuildUpAction.LastTrace.Count - 16))),
 				["dig_trace"] = new JArray(Body.DigToAction.LastTrace.Skip(Math.Max(0, Body.DigToAction.LastTrace.Count - 24))),
+				["switch_hits"] = new JObject(SwitchHits.Counts.Where(kv => kv.Value != (_hits0.TryGetValue(kv.Key, out long h0) ? h0 : 0)).OrderBy(kv => kv.Key).Select(kv => new JProperty(kv.Key, kv.Value - (_hits0.TryGetValue(kv.Key, out long h1) ? h1 : 0)))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
 			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();

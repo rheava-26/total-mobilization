@@ -139,7 +139,7 @@ namespace Levy.Common.Agents.Body
 				// (agent) a step over a gap: the step is open air with no floor under it (a hole, a cave's drop, a one-wide crack): a player lays a block or a platform there and walks on
 				if (DigBridgeOn && !_beside && !_placeAt.HasValue && next.Y <= f.Y && TileNav.InBounds(next.X, next.Y + 2) && !TileNav.IsFloor(next.X, next.Y + 1) && !Blocks(next.X, next.Y + 1)
 					&& !TileNav.HasLava(next.X, next.Y + 1) && !TileNav.HasLava(next.X, next.Y + 2) && BridgeSlot(b) is int brs && brs >= 0)
-				{ _placeAt = new Point(next.X, next.Y + 1); _placeType = b.Bag[brs].type; _placeBridge = true; }
+				{ _placeAt = new Point(next.X, next.Y + 1); _placeType = b.Bag[brs].type; _placeBridge = true; SwitchHits.Hit("DIGBRIDGE"); }
 			}
 			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) { _placeAt = null; _placeBridge = false; }
 			// (agent) a block the step must mine that vanilla will not break while a tree, a cactus or a pot stands on it (the grass under a tree): a player fells the tree with an axe or breaks the clutter first,
@@ -148,6 +148,7 @@ namespace Levy.Common.Agents.Body
 				for (int pass = 0; pass < 2 && Resting(_todo, out Point rp, out Point top); pass++)
 				{
 					bool tree = Main.tileAxe[Main.tile[top.X, top.Y].TileType];
+					SwitchHits.Hit("DIGTREE");
 					if (!tree || AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Axe) >= 0)
 					{
 						_todo.Clear(); _placeAt = null; _placeBridge = false; _clearAt = top; _next = f;
@@ -278,6 +279,7 @@ namespace Levy.Common.Agents.Body
 			// An "arrival" that moved nothing (the walk went to the tile the body already stood on, because the step itself had no floor) counts the same (LEVY_DIGSPIN): 12 digs planned that step 401 times in 8 s
 			var fe = b.FeetTile; int placed = _stairBlocks + _bridged;
 			bool same = fe == _lastFeet && _mined == _lastMined && (!DigSpinOn || placed == _lastPlaced);
+			if (DigSpinOn && ((same && w != null) || (fe == _lastFeet && _mined == _lastMined && placed != _lastPlaced))) SwitchHits.Hit("DIGSPIN");
 			if (same && (w == null || DigSpinOn)) { if (++_samePlans >= 3) return Fail(StuckText(b, fe)); }
 			else _samePlans = 0;
 			_lastFeet = fe; _lastMined = _mined; _lastPlaced = placed;
@@ -442,6 +444,7 @@ namespace Levy.Common.Agents.Body
 					for (int y = _row - 3; y <= _row - 1; y++)
 						if (TileNav.IsSolid(x, y))
 						{
+							SwitchHits.Hit("BRIDGEMINE");
 							_mine = new MineAction(new Point(x, y), false) { Careful = true };
 							var r = _mine.Start(b);
 							if (r == null) return null;
@@ -618,7 +621,7 @@ namespace Levy.Common.Agents.Body
 					foreach (int sx in dx == 0 ? new[] { f.X } : new[] { f.X - dx, f.X + dx })
 					{
 						if (_badStep.Contains(K(sx, sy)) || !TileNav.IsStandable(sx, sy)) continue;
-						if (BuStepOn && !StepReachable(f, sx, sy)) continue;   // (a step behind a wall or under an overhang: the walk to it stood 5 s each time, six of them a 30 s stall)
+						if (BuStepOn && !StepReachable(f, sx, sy)) { SwitchHits.Hit("BUSTEP"); continue; }   // (a step behind a wall or under an overhang: the walk to it stood 5 s each time, six of them a 30 s stall)
 						best = new Point(sx, sy); found = true; break;
 					}
 			if (found)

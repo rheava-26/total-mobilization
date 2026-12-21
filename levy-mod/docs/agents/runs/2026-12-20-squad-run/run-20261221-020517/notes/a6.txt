@@ -1,0 +1,20 @@
+Lessons:
+- Cave at ~(3550-3600, 480-500): yellow slimes and Wulfrum Gyrators hit 14-30 per hit. Died at 11 HP, copper shortsword, DEF 0, no potions.
+- Night surface near (2950-2980, 415-420): zombies hit 14-16 each, several at once, plus demon eyes. Died twice there at night with copper shortsword and no armor. Do not explore at night. At dusk, build a closed box with dirt/stone and sleep/wait it out.
+- Fights with aggressive stance still take long; zombies at 96% HP don't die fast with copper. Need better weapon first.
+- explore script keeps running after cancel_action; use cancel_script too. Check script_status when body says busy.
+- Torch = 1 Gel + 1 Wood (x3). Gel from slimes/zombies.
+- Digging with dig_hold fills bag with dirt/sand: trash sand.
+- Town shops: Automaton (npc 2) and Guide (npc 1) keep NO shop. No Merchant yet. Coins are from ground drops.
+People and world: Squad a1 Ada, a2 Montiago, a3 Calypso, a4 Jeremy, a5 Sydney, a6 me (Belle). Spawn (respawn) at (3195,409). Cave entrances: (3533,400), (3604,425), (3640,420), (3680,420), (3598,479), (2960,420), (2982,419), (2983,423). Ada usually in deep caves near (2950,500).
+Wish list: find a Merchant or Arms dealer; armor from wood/wulfrum/copper; get iron/copper ore for a furnace (I have 39 stone, 60 wood, 17 torches, a workbench); craft a better weapon; build a night shelter at dusk.
+- Third death at night 23:56 near (3242,406): zombies in groups (4 at once, 15-17 per hit). Being in the open at night at spawn = death. The Work Bench at (3226,409) and Furnace (3222,408) are near spawn. Craft wood armor (Breastplate, Helmet, Greaves) at the bench BEFORE night. Dusk plan: enclose self in dirt/stone box.
+- 4th death 00:xx near (3232,406). Had wood helmet+breastplate+greaves (DEF ~6), still zombies/demon eyes killed me in ~40 s. Copper shortsword barely kills zombies. Rule: at dusk be sealed in a stone/dirt box (fully surrounded, check with housing_query or look) and wait for dawn. Do not walk the surface at night. Night-time respawn at spawn puts you straight into the zombie crowd, so do not gather wood at night.
+- 5th death: fell 49 tiles down the shaft at x=3196 (from spawn) at 03:08 after respawn: a leftover walk/action pulled me into the shaft. After a respawn, check script_status and status first; cancel leftovers.
+- 6th death 3141,404 pre-dawn: walking W through zombies with 28 HP. Gel and Giant Bow lie on the ground at (3126,408) (dropped; pick up at daylight). Don't walk the night surface at low HP.
+- 7th death: a go_to from spawn (3195,409) toward (3127,408) walked me into the shaft at x=3195-3196 (49-tile drop, right next to spawn). The shaft is a death trap at spawn: when walking from spawn, go W with body_walk and check the terrain first (look). The Ground-level route W passes over it.
+- Spawn trap: respawn at (3195,409) sits over a 49-tile shaft at x=3196. Each respawn drops me down. Survived once onto a ledge at (3196,431); a hold left walked me off it. Plan: on respawn, if in the shaft, body_build_up with Dirt Block (22 tiles) to climb out; do not walk left/right near the ledge.
+- 8th death: Flying Fish in heavy rain on surface around (3750,450): 14 damage per hit, hits stacked fast; died from 97 to 0 in ~20 s with wood armor (DEF 3). Rain + flying fish = leave the open surface. Wooden bow was not equipped when they hit (fight_with sets it; check status weapon first).
+- Work Bench spawn (3226,409) disappeared; benches at (3137,408) and (3274,406) and (3642,440) exist. Furnace at (3222,408).
+- Spawn shaft at x=3196 is plugged partly; respawn safe now (Calypso plugged 409).
+- Day 2 morning: explore E from spawn ran 300 tiles and met flying fish in rain again; cancelled, regrouped at (3198,410) to guard Calypso (low HP). Wooden bow is my weapon; body_use_item needs a bag_slot (status doesn't show slot numbers).

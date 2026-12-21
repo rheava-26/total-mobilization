@@ -1,0 +1,8 @@
+People and world: squad a1 Ada, a2 Montiago (me), a3 Calypso, a4 Jeremy, a5 Sydney, a6 Belle. Spawn forest ~ (3195,409). Caves east of spawn x3600-3840, y400-560. Jeremy base bench+furnace ~(3830,501), Sydney furnace (3709,510) + bench (3713,511). My bench (3754,486). Demon Altar/Crimson altar near (3715,562) - corruption/crimson, avoid. Cave entrance (3654,492), (3713,442).
+Lessons:
+- Digging down/exploring in the dark with no torches and no wood/gel got me sealed in water pockets; explore cave/down/gather scripts stuck repeatedly. Get torches early (3 gel+3 wood -> 9 torches... actually Torch = 1 gel + 1 wood -> 3).
+- Night on surface: zombies hit 25-30 each with copper gear. Went 100->11. Don't be out at night with copper gear; sit in a sealed pocket.
+- Furnace cannot be fed by tools; give ore to a squadmate with a furnace.
+- Work bench/furnace placement needs 2 flat solid tiles; fill with stone first.
+- Wood armor needs ~75 wood total (breastplate 30). Trees near surface are sparse.
+Wish list: wood armor, iron bars, a sealed house for night, find a Merchant/shop, return to spawn bench, coins to buy from shop.

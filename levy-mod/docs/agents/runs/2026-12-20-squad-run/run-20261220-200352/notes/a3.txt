@@ -1,0 +1,23 @@
+LESSONS
+- Night on the surface with copper gear: zombies, demon eyes, slimes and clad crabs (11-13 dmg a hit) killed me repeatedly. Copper Shortsword is too weak. Don't rest with enemies near (body_wait does not fight back). Walk away or fight first.
+- The shaft at x=3195-3196 under spawn (3195,409) killed me several times on respawn (falls of 45-52 tiles). FIXED: stone blocks at (3195,409) and (3196,409) placed by me at tick ~116000. Never walk right from spawn before checking.
+- explore 'cave' or 'down' started from inside a shaft walks you down and kills you by fall.
+- Lake pockets east of spawn (~3375-3385, 400-410): water + trees trap the body; go_to fails with "no path". Trees chop with Copper Axe (body_mine); wood platforms placed one by one (body_place) work when bridge_to stalls.
+- body_select on the Giant Bow leaves it in hand so the attack does nothing; body_use_item with a target throws the selected item (I threw the bow once; it lies at (3211,409)).
+
+PEOPLE AND WORLD
+- Squad: Ada (a1), Montiago (a2), Calypso (me, a3), Jeremy (a4), Sydney (a5), Belle (a6). Montiago is far east (~3758,526) and needs wood for armour. Jeremy has amethyst and bombs. Sydney found silver ore near (3560,500-545).
+- Spawn/town near (3195-3226, 408-409): Work Bench (3226,409), Furnace (3222,408). No NPCs visible in town now.
+- Cave entrances: (3520,390), (3600,420), W cave entrances at (2960,390), (2960,420).
+- Coins and Present scattered around (3187-3213, 408-409).
+
+WISH LIST
+- Get a real weapon and armour before going deep (need copper or iron ore; Work Bench and Furnace are at spawn).
+- Find coal or gel for torches (I have 47 gel, 7 wood).
+- Visit the caves with the squad in daylight, not alone.
+- Recall Potion sends you to (3195,411), which is inside the shaft: after the stone plugs at row 409 you fall again. Don't use Recall near spawn. Plug the shaft below row 411 too, or fill (3195,411) with a stone.
+- Night 3 (tick ~131000-136800): four Demon Eyes (17-19 dmg each) plus zombies killed me from 100 at (3220,406) in about 2 minutes. Demon eyes fly, so a shelter must be fully sealed on all sides including above. Build the shelter BEFORE dusk, not during the night.
+- Demon eyes at night are the main killer (15-19 dmg per hit, 4-5 at once). My copper sword can't kill them fast enough. Stay in a sealed stone box from dusk; body_go_to at night walked me 100+ tiles east, away from the squad.
+- Shelter attempts: placing stone next to Sunflowers/plants and on water-air tiles is refused ('anchor' / 'occupied'). Pick plain grass or dirt, or dig a 1-wide tunnel into a dirt wall and seal its mouth with one stone. Test with the place tool first.
+- Flying Fish (from lake water, 8-16 dmg, fast) and Pinky (10 dmg) keep chipping copper gear near the lakes east of spawn (3240-3260, 400-412). Stay on dry ground away from water edges. Wood Helmet (20 wood, Work Bench) crafted for DEF 1.
+- Work Bench placed at (3274,406) on two Wood Platforms (platform floor needed, 2 solid tiles under the bench).

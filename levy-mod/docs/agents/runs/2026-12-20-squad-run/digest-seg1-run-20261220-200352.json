@@ -1,0 +1,715 @@
+{
+ "tick": 189810,
+ "game_min": 52.7,
+ "game_days": 2.2,
+ "day": true,
+ "time": 30506,
+ "agents": {
+  "a1": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3120,
+    689,
+    100,
+    100,
+    "Idle",
+    ""
+   ],
+   "deepest_y": 710,
+   "x_range": [
+    0,
+    3837
+   ],
+   "calls": 159,
+   "errors_approx": 0,
+   "deaths": [
+    {
+     "tick": 23448,
+     "text": "Pvt. Ada died of a fall of 36 tiles (25 are free) at (3835,494), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3835,
+      494
+     ]
+    },
+    {
+     "tick": 47489,
+     "text": "Pvt. Ada died of Stormlion (1 tiles away when the body fell) at (2944,606), HP 4/100 a moment before; near: Stormlion 1 tiles, Antlion 17 tiles; respawn in about 60 s",
+     "xy": [
+      2944,
+      606
+     ]
+    },
+    {
+     "tick": 57062,
+     "text": "Pvt. Ada died of Zombie (1 tiles away when the body fell) at (3218,408), HP 5/100 a moment before; near: Zombie 1 tiles; respawn in about 60 s",
+     "xy": [
+      3218,
+      408
+     ]
+    },
+    {
+     "tick": 103719,
+     "text": "Pvt. Ada died of Giant Worm (1 tiles away when the body fell) at (3216,709), HP 2/100 a moment before; near: Giant Worm 1 tiles, Giant Worm 2 tiles, Giant Worm 3 tiles, Giant Worm 4 tiles, Giant Worm 5 tiles; respawn in ",
+     "xy": [
+      3216,
+      709
+     ]
+    },
+    {
+     "tick": 112269,
+     "text": "Pvt. Ada died of Clad Crab (2 tiles away when the body fell) at (3187,407), HP 7/100 a moment before; near: Clad Crab 2 tiles; respawn in about 60 s",
+     "xy": [
+      3187,
+      407
+     ]
+    },
+    {
+     "tick": 115965,
+     "text": "Pvt. Ada died of a fall of 45 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 119655,
+     "text": "Pvt. Ada died of a fall of 45 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 123345,
+     "text": "Pvt. Ada died of a fall of 45 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 127022,
+     "text": "Pvt. Ada died of a fall of 48 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 132436,
+     "text": "Pvt. Ada died of Zombie (1 tiles away when the body fell) at (3156,406), HP 5/100 a moment before; near: Zombie 1 tiles, Demon Eye 11 tiles, Zombie 16 tiles, Zombie 19 tiles; respawn in about 60 s",
+     "xy": [
+      3156,
+      406
+     ]
+    },
+    {
+     "tick": 136776,
+     "text": "Pvt. Ada died of Demon Eye (1 tiles away when the body fell) at (3228,408), HP 7/100 a moment before; near: Demon Eye 1 tiles, Zombie 5 tiles, Demon Eye 14 tiles, Demon Eye 21 tiles, Demon Eye 21 tiles; respawn in about ",
+     "xy": [
+      3228,
+      408
+     ]
+    }
+   ],
+   "stuck_events": 14,
+   "stuck_last3": [
+    {
+     "tick": 186275,
+     "text": "queue stuck: step 2 of 8 (mine) was refused: nothing to mine at (3121,679): air. 7 steps did not run, starting with that one. step 2 of 8; step 2 mine: REFUSED: nothing to mine at (3121,679): air"
+    },
+    {
+     "tick": 186467,
+     "text": "queue stuck: step 2 of 2 (dig_hold) was refused: dug down for 3.2 s with Copper Pickaxe: mined nothing; did not change tile; no rope hung: vanilla refused to place Rope at (3123,678) after 3 tries; ba"
+    },
+    {
+     "tick": 188214,
+     "text": "queue stuck: step 2 of 2 (go_to) was refused: no path: a gap 13 tiles wide starts at (3117,689); place platforms across it (BridgeTo) or go around (at (3119,690); on the way it dug 2 blocks (bag: +152"
+    }
+   ],
+   "top_tools": [
+    [
+     "queue",
+     27
+    ],
+    [
+     "say",
+     20
+    ],
+    [
+     "resume",
+     16
+    ],
+    [
+     "body_dig_hold",
+     14
+    ],
+    [
+     "run_script",
+     12
+    ],
+    [
+     "body_dig_to",
+     10
+    ],
+    [
+     "script_status",
+     9
+    ],
+    [
+     "set_tactics",
+     8
+    ]
+   ]
+  },
+  "a2": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3729,
+    568,
+    100,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 588,
+   "x_range": [
+    3196,
+    3815
+   ],
+   "calls": 198,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 5,
+   "stuck_last3": [
+    {
+     "tick": 91840,
+     "text": "gather stuck: no progress for 40 s; last: explore surface to (3634,441). 25/70 wood"
+    },
+    {
+     "tick": 121486,
+     "text": "gather stuck: no progress for 40 s; last: explore surface to (3699,516). 11/60 wood"
+    },
+    {
+     "tick": 122393,
+     "text": "queue stuck: step 1 of 6 (place) was refused: can't get within reach of (3691,517): the route planner found no way from (3692,518) to (3693,518) with this body's jump (7 tiles); try a nearer goal, dig"
+    }
+   ],
+   "top_tools": [
+    [
+     "resume",
+     44
+    ],
+    [
+     "body_place",
+     20
+    ],
+    [
+     "body_go_to",
+     17
+    ],
+    [
+     "cancel_action",
+     12
+    ],
+    [
+     "run_script",
+     10
+    ],
+    [
+     "say",
+     9
+    ],
+    [
+     "body_wait",
+     9
+    ],
+    [
+     "body_mine",
+     9
+    ]
+   ]
+  },
+  "a3": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3199,
+    402,
+    49,
+    100,
+    "Engage",
+    ""
+   ],
+   "deepest_y": 458,
+   "x_range": [
+    0,
+    3644
+   ],
+   "calls": 307,
+   "errors_approx": 0,
+   "deaths": [
+    {
+     "tick": 62011,
+     "text": "Pvt. Calypso died of Demon Eye (2 tiles away when the body fell) at (3508,390), HP 18/100 a moment before; near: Demon Eye 2 tiles; respawn in about 60 s",
+     "xy": [
+      3508,
+      390
+     ]
+    },
+    {
+     "tick": 67986,
+     "text": "Pvt. Calypso died of Zombie (2 tiles away when the body fell) at (3341,405), HP 9/100 a moment before; near: Zombie 2 tiles, Demon Eye 4 tiles; respawn in about 60 s",
+     "xy": [
+      3341,
+      405
+     ]
+    },
+    {
+     "tick": 71678,
+     "text": "Pvt. Calypso died of a fall of 52 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 75381,
+     "text": "Pvt. Calypso died of a fall of 49 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 97292,
+     "text": "Pvt. Calypso died of Clad Crab (3 tiles away when the body fell) at (3213,406), HP 1/100 a moment before; near: Clad Crab 3 tiles; respawn in about 60 s",
+     "xy": [
+      3213,
+      406
+     ]
+    },
+    {
+     "tick": 100995,
+     "text": "Pvt. Calypso died of a fall of 45 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 105650,
+     "text": "Pvt. Calypso died of Clad Crab (2 tiles away when the body fell) at (3203,406), HP 7/100 a moment before; near: Clad Crab 2 tiles; respawn in about 60 s",
+     "xy": [
+      3203,
+      406
+     ]
+    },
+    {
+     "tick": 109322,
+     "text": "Pvt. Calypso died of a fall of 48 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 122940,
+     "text": "Pvt. Calypso died of a fall of 45 tiles (25 are free) at (3196,457), HP 24/100 a moment before; respawn in about 59 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 126615,
+     "text": "Pvt. Calypso died of a fall of 45 tiles (25 are free) at (3196,457), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      457
+     ]
+    },
+    {
+     "tick": 131175,
+     "text": "Pvt. Calypso died of Zombie (1 tiles away when the body fell) at (3191,408), HP 13/100 a moment before; near: Zombie 1 tiles, Slime 4 tiles; respawn in about 60 s",
+     "xy": [
+      3191,
+      408
+     ]
+    },
+    {
+     "tick": 136809,
+     "text": "Pvt. Calypso died of Demon Eye (2 tiles away when the body fell) at (3236,407), HP 12/100 a moment before; near: Demon Eye 2 tiles, Demon Eye 5 tiles, Zombie 12 tiles, Demon Eye 17 tiles; respawn in about 60 s",
+     "xy": [
+      3236,
+      407
+     ]
+    },
+    {
+     "tick": 141406,
+     "text": "Pvt. Calypso died of Demon Eye (2 tiles away when the body fell) at (3339,405), HP 15/100 a moment before; near: Demon Eye 2 tiles; respawn in about 60 s",
+     "xy": [
+      3339,
+      405
+     ]
+    },
+    {
+     "tick": 146839,
+     "text": "Pvt. Calypso died of Demon Eye (2 tiles away when the body fell) at (3237,408), HP 3/100 a moment before; near: Demon Eye 2 tiles, Demon Eye 10 tiles; respawn in about 60 s",
+     "xy": [
+      3237,
+      408
+     ]
+    },
+    {
+     "tick": 152100,
+     "text": "Pvt. Calypso died of Demon Eye (2 tiles away when the body fell) at (3222,407), HP 10/100 a moment before; near: Demon Eye 2 tiles, Demon Eye 18 tiles, Demon Eye 22 tiles, Zombie 23 tiles; respawn in about 59 s",
+     "xy": [
+      3222,
+      407
+     ]
+    },
+    {
+     "tick": 157030,
+     "text": "Pvt. Calypso died of Zombie (1 tiles away when the body fell) at (3183,407), HP 5/100 a moment before; near: Zombie 1 tiles, Demon Eye 16 tiles; respawn in about 60 s",
+     "xy": [
+      3183,
+      407
+     ]
+    },
+    {
+     "tick": 182837,
+     "text": "Pvt. Calypso died of Flying Fish (1 tiles away when the body fell) at (3245,401), HP 8/100 a moment before; near: Flying Fish 1 tiles; respawn in about 60 s",
+     "xy": [
+      3245,
+      401
+     ]
+    }
+   ],
+   "stuck_events": 5,
+   "stuck_last3": [
+    {
+     "tick": 161530,
+     "text": "queue stuck: step 1 of 5 (place) was refused: vanilla refused to place Stone Block at (3156,406) after 5 tries: the placement rules refused it here (anchor, overlap or a mod's CanPlace); try a neighbo"
+    },
+    {
+     "tick": 161762,
+     "text": "queue stuck: step 1 of 5 (place) was refused: (3159,406) is occupied by Sunflower; mine it first. 5 steps did not run, starting with that one. step 1 of 5; step 1 place: REFUSED: (3159,406) is occupie"
+    },
+    {
+     "tick": 161939,
+     "text": "queue stuck: step 2 of 10 (place) was refused: vanilla refused to place Stone Block at (3159,406) after 5 tries: the placement rules refused it here (anchor, overlap or a mod's CanPlace); try a neighb"
+    }
+   ],
+   "top_tools": [
+    [
+     "resume",
+     63
+    ],
+    [
+     "body_go_to",
+     47
+    ],
+    [
+     "body_place",
+     21
+    ],
+    [
+     "say",
+     18
+    ],
+    [
+     "cancel_action",
+     17
+    ],
+    [
+     "notes",
+     12
+    ],
+    [
+     "body_face",
+     12
+    ],
+    [
+     "body_mine",
+     11
+    ]
+   ]
+  },
+  "a4": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3729,
+    568,
+    100,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 588,
+   "x_range": [
+    3139,
+    3843
+   ],
+   "calls": 192,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 2,
+   "stuck_last3": [
+    {
+     "tick": 28584,
+     "text": "explore stuck: no progress for 40 s; last: explore down to (3833,477). explored 0.32% of the world (+0.00% this run), 6 moves, 7 tiles walked, now +4 x, +2 y from the start; looted 0 pots, 0 chests (0"
+    },
+    {
+     "tick": 109906,
+     "text": "explore stuck: no progress for 40 s; last: explore W to (3583,481). explored 0.40% of the world (+0.04% this run), 13 moves, 418 tiles walked, now -95 x, -27 y from the start; looted 2 pots, 0 chests "
+    }
+   ],
+   "top_tools": [
+    [
+     "body_place",
+     35
+    ],
+    [
+     "body_mine",
+     28
+    ],
+    [
+     "body_craft",
+     19
+    ],
+    [
+     "body_go_to",
+     16
+    ],
+    [
+     "run_script",
+     14
+    ],
+    [
+     "body_mine_vein",
+     14
+    ],
+    [
+     "say",
+     13
+    ],
+    [
+     "recipes",
+     7
+    ]
+   ]
+  },
+  "a5": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3742,
+    579,
+    100,
+    100,
+    "Idle",
+    ""
+   ],
+   "deepest_y": 582,
+   "x_range": [
+    3122,
+    3803
+   ],
+   "calls": 271,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 6,
+   "stuck_last3": [
+    {
+     "tick": 93025,
+     "text": "queue stuck: step 3 of 5 (mine) was refused: nothing to mine at (3721,515): air. 3 steps did not run, starting with that one. step 3 of 5; step 3 mine: REFUSED: nothing to mine at (3721,515): air"
+    },
+    {
+     "tick": 93026,
+     "text": "queue stuck: step 1 of 2 (mine) was refused: nothing to mine at (3699,515): air. 2 steps did not run, starting with that one. step 1 of 2; step 1 mine: REFUSED: nothing to mine at (3699,515): air"
+    },
+    {
+     "tick": 165363,
+     "text": "queue stuck: step 1 of 3 (mine) was refused: mine cancelled. 3 steps did not run, starting with that one. step 1 of 3; step 1 mine: REFUSED: mine cancelled"
+    }
+   ],
+   "top_tools": [
+    [
+     "body_place",
+     62
+    ],
+    [
+     "body_craft",
+     31
+    ],
+    [
+     "body_go_to",
+     30
+    ],
+    [
+     "body_mine",
+     17
+    ],
+    [
+     "run_script",
+     14
+    ],
+    [
+     "say",
+     13
+    ],
+    [
+     "cancel_action",
+     12
+    ],
+    [
+     "body_equip",
+     9
+    ]
+   ]
+  },
+  "a6": {
+   "last [x,y,hp,hpmax,state,script]": [
+    0,
+    0,
+    0,
+    0,
+    "",
+    ""
+   ],
+   "deepest_y": 502,
+   "x_range": [
+    0,
+    3819
+   ],
+   "calls": 196,
+   "errors_approx": 0,
+   "deaths": [
+    {
+     "tick": 25262,
+     "text": "Pvt. Belle died of Yellow Slime (1 tiles away when the body fell) at (3558,491), HP 11/100 a moment before; near: Yellow Slime 1 tiles; respawn in about 60 s",
+     "xy": [
+      3558,
+      491
+     ]
+    },
+    {
+     "tick": 49703,
+     "text": "Pvt. Belle died of Zombie (1 tiles away when the body fell) at (2968,412), HP 9/100 a moment before; near: Zombie 1 tiles, Demon Eye 12 tiles, Zombie 23 tiles; respawn in about 60 s",
+     "xy": [
+      2968,
+      412
+     ]
+    },
+    {
+     "tick": 56504,
+     "text": "Pvt. Belle died of Zombie (2 tiles away when the body fell) at (3242,406), HP 6/100 a moment before; near: Zombie 2 tiles; respawn in about 60 s",
+     "xy": [
+      3242,
+      406
+     ]
+    },
+    {
+     "tick": 64322,
+     "text": "Pvt. Belle died of Demon Eye (0 tiles away when the body fell) at (3225,407), HP 3/100 a moment before; near: Demon Eye 0 tiles, Zombie 5 tiles; respawn in about 60 s",
+     "xy": [
+      3225,
+      407
+     ]
+    },
+    {
+     "tick": 68031,
+     "text": "Pvt. Belle died of a fall of 49 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 72538,
+     "text": "Pvt. Belle died of Zombie (2 tiles away when the body fell) at (3143,404), HP 4/100 a moment before; near: Zombie 2 tiles, Zombie 8 tiles, Demon Eye 9 tiles; respawn in about 60 s",
+     "xy": [
+      3143,
+      404
+     ]
+    },
+    {
+     "tick": 76221,
+     "text": "Pvt. Belle died of a fall of 49 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 79911,
+     "text": "Pvt. Belle died of a fall of 49 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 83588,
+     "text": "Pvt. Belle died of a fall of 52 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 87291,
+     "text": "Pvt. Belle died of a fall of 49 tiles (25 are free) at (3196,461), HP 100/100 a moment before; respawn in about 60 s",
+     "xy": [
+      3196,
+      461
+     ]
+    },
+    {
+     "tick": 186568,
+     "text": "Pvt. Belle died of Flying Fish (1 tiles away when the body fell) at (3752,449), HP 2/100 a moment before; near: Flying Fish 0 tiles, Flying Fish 1 tiles; respawn in about 60 s",
+     "xy": [
+      3752,
+      449
+     ]
+    }
+   ],
+   "stuck_events": 1,
+   "stuck_last3": [
+    {
+     "tick": 43543,
+     "text": "explore stuck: no progress for 40 s; last: explore W to (2999,422). explored 0.38% of the world (+0.02% this run), 19 moves, 139 tiles walked, now -76 x, +0 y from the start; looted 0 pots, 0 chests ("
+    }
+   ],
+   "top_tools": [
+    [
+     "say",
+     22
+    ],
+    [
+     "body_craft",
+     19
+    ],
+    [
+     "run_script",
+     13
+    ],
+    [
+     "body_go_to",
+     13
+    ],
+    [
+     "body_build_up",
+     12
+    ],
+    [
+     "notes",
+     11
+    ],
+    [
+     "cancel_action",
+     11
+    ],
+    [
+     "body_dig_hold",
+     11
+    ]
+   ]
+  }
+ },
+ "ticks_per_attended_s_whole_run": 39.8
+}

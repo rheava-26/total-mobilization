@@ -9,6 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PERIOD_S=${PERIOD_S:-1200}; ANSWER_S=${ANSWER_S:-300}; MODEL=${MODEL:-claude-opus-5-5}
 Q="Check-in: what is the one problem holding you back most right now?"
 WD=$(mktemp -d "${TMPDIR:-/tmp}/levy-observer.XXXXXX"); STATE=$WD/state.json; N=0
+[ -n "${SEED_STATE:-}" ] && cp -f "$SEED_STATE" "$STATE"   # resume after a restart: start from these offsets
 olog() { echo "[observer $(date -u +%H:%M:%S)] $*" >> "$WD/observer.log"; }
 echo "observer workdir $WD" >&2
 while [ "$(date +%s)" -lt "$END" ]; do

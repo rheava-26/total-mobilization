@@ -1,0 +1,44 @@
+[supervisor 20:05:38 +0s] session 1 starts (75277s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:20:04 +4466s] session 1 result: model claude-haiku-5-5 cost 2.7375559300000005 tokens in 698 out 72930 cache_write 270994 cache_read 53565437 (result event) turns 541 wall_s 4466
+[supervisor 21:20:04 +4466s] session 1 exited early (rc=1, 4466s) with 70811s left
+[supervisor 21:20:04 +4466s] relaunch in 5s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:20:09 +4471s] session 2 starts (70806s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:20:10 +4472s] session 2 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:20:10 +4472s] session 2 exited early (rc=1, 1s) with 70805s left
+[supervisor 21:20:10 +4472s] short exit #1 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:20:10 +4472s] relaunch in 5s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:20:15 +4477s] session 3 starts (70800s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:20:16 +4478s] session 3 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:20:16 +4478s] session 3 exited early (rc=1, 1s) with 70799s left
+[supervisor 21:20:16 +4478s] short exit #2 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:20:16 +4478s] relaunch in 10s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:20:26 +4488s] session 4 starts (70789s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:20:27 +4489s] session 4 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:20:27 +4489s] session 4 exited early (rc=1, 1s) with 70788s left
+[supervisor 21:20:27 +4489s] short exit #3 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:20:27 +4489s] relaunch in 20s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:20:47 +4509s] session 5 starts (70768s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:20:49 +4511s] session 5 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 2
+[supervisor 21:20:49 +4511s] session 5 exited early (rc=1, 2s) with 70766s left
+[supervisor 21:20:49 +4511s] short exit #4 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:20:49 +4511s] relaunch in 40s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:21:29 +4551s] session 6 starts (70726s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:21:30 +4552s] session 6 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:21:30 +4552s] session 6 exited early (rc=1, 1s) with 70725s left
+[supervisor 21:21:30 +4552s] short exit #5 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:21:30 +4552s] relaunch in 60s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:22:30 +4612s] session 7 starts (70665s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:22:32 +4614s] session 7 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:22:32 +4614s] session 7 exited early (rc=1, 2s) with 70663s left
+[supervisor 21:22:32 +4614s] short exit #6 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:22:32 +4614s] relaunch in 60s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:23:32 +4674s] session 8 starts (70603s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:23:33 +4675s] session 8 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:23:33 +4675s] session 8 exited early (rc=1, 1s) with 70602s left
+[supervisor 21:23:33 +4675s] short exit #7 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 21:23:33 +4675s] relaunch in 60s with the continuation prompt (long relaunches 1 of 100)
+[supervisor 21:24:33 +4735s] session 9 starts (70542s of wall time left, model claude-haiku-5-5, effort default)
+[supervisor 21:24:34 +4736s] session 9 result: model claude-haiku-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 21:24:34 +4736s] session 9 exited early (rc=1, 1s) with 70541s left
+[supervisor 21:24:34 +4736s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)
+[supervisor 21:24:34 +4736s] done: 9 session(s), 4736s wall (log /home/user/r1220/run/agenthome/levy-agent-a6.dcm6CK/supervisor.log; per-session files in /home/user/r1220/run/agenthome/levy-agent-a6.dcm6CK)

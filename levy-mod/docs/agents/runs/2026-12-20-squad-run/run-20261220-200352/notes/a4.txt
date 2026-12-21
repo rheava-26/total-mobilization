@@ -1,0 +1,16 @@
+LESSONS:
+- Torch = 1 Gel + 1 Wood -> 3 torches, no station. Carry them always.
+- Wood armor (Helmet 20 wood, Breastplate 30, Greaves 25) at a Work Bench: cheap early defense, ~75 wood.
+- Furnace/Work Bench/Anvil need flat solid footprint: error text lists bad tiles; mine the blocks inside the footprint and place stone under. Furnace worked at (3798,538) after clearing 4 blocks.
+- Silver Bar = 4 Silver Ore; Iron Bar = 3 Iron Ore; Iron Anvil = 5 Iron Bar; Iron Broadsword = 8 bars; Iron Helmet = 15 bars; Silver Helmet 15 bars.
+- Copper sword + no armor at night on surface = deaths for squad. Stay underground at night.
+- explore 'cave' circles locally and finds few chests (0 so far). go_to with bounds {max_distance:300, from:'start'} crosses far.
+- Pots underground give bombs/glowsticks/coins. Mining pots works from afar (body_mine walks).
+- Amethyst via copper pickaxe works (mine_vein).
+PEOPLE & WORLD:
+- Squad a1 Ada (Mace now), a2 Montiago, a3 Calypso, a4 Jeremy (me), a5 Sydney (has Iron Anvil at (3800,536), 6 iron bars), a6 Belle.
+- Spawn ~ (3195,409): town Guide npc1, Automaton npc2. Shaft at x=3196 next to spawn 49 deep (respawn trap).
+- Caves east: x 3800-3835, y 400-520; shaft x=3834 to y~500. My base: Furnace (3798,538), Work Bench (3796,536), Anvil (3800,536) [Sydney's]. Old: Bench (3832,502), Furnace (3830,501).
+- Crimson Altar (3715,562) and crimson west of there. Desert caves x 3560-3700, y 480-560.
+- Holding ~ 400 copper, 6 silver coins, 2 iron bars, 2 silver bars, 15 amethyst, 28 copper ore.
+WISH LIST: iron ore (9+ for iron helmet path), gold, chests, surface wood for benches, a safe base; a town merchant.

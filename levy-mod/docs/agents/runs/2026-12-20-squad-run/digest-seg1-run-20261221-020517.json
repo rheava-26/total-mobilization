@@ -1,0 +1,294 @@
+{
+ "tick": 8850,
+ "game_min": 2.5,
+ "game_days": 0.1,
+ "day": true,
+ "time": 29590,
+ "agents": {
+  "a1": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3259,
+    408,
+    100,
+    100,
+    "Idle",
+    ""
+   ],
+   "deepest_y": 416,
+   "x_range": [
+    3192,
+    3273
+   ],
+   "calls": 9,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "body_craft",
+     5
+    ],
+    [
+     "notes",
+     1
+    ],
+    [
+     "body_go_near",
+     1
+    ],
+    [
+     "feedback",
+     1
+    ],
+    [
+     "resume",
+     1
+    ]
+   ]
+  },
+  "a2": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3605,
+    425,
+    100,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 439,
+   "x_range": [
+    3188,
+    3621
+   ],
+   "calls": 8,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "run_script",
+     3
+    ],
+    [
+     "notes",
+     1
+    ],
+    [
+     "wake_rules",
+     1
+    ],
+    [
+     "say",
+     1
+    ],
+    [
+     "feedback",
+     1
+    ],
+    [
+     "body_go_near",
+     1
+    ]
+   ]
+  },
+  "a3": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3244,
+    412,
+    45,
+    100,
+    "Follow",
+    ""
+   ],
+   "deepest_y": 413,
+   "x_range": [
+    3159,
+    3246
+   ],
+   "calls": 31,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "body_go_to",
+     12
+    ],
+    [
+     "body_wait",
+     7
+    ],
+    [
+     "say",
+     5
+    ],
+    [
+     "cancel_action",
+     4
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "feedback",
+     1
+    ]
+   ]
+  },
+  "a4": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3650,
+    461,
+    54,
+    100,
+    "Engage",
+    "explore"
+   ],
+   "deepest_y": 461,
+   "x_range": [
+    3188,
+    3678
+   ],
+   "calls": 12,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "run_script",
+     2
+    ],
+    [
+     "script_status",
+     2
+    ],
+    [
+     "notes",
+     1
+    ],
+    [
+     "feedback",
+     1
+    ],
+    [
+     "say",
+     1
+    ],
+    [
+     "body_dig_hold",
+     1
+    ],
+    [
+     "body_fight_with",
+     1
+    ],
+    [
+     "body_face",
+     1
+    ]
+   ]
+  },
+  "a5": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3597,
+    423,
+    100,
+    100,
+    "Follow",
+    "explore"
+   ],
+   "deepest_y": 423,
+   "x_range": [
+    3188,
+    3598
+   ],
+   "calls": 8,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "say",
+     2
+    ],
+    [
+     "run_script",
+     2
+    ],
+    [
+     "script_status",
+     2
+    ],
+    [
+     "notes",
+     1
+    ],
+    [
+     "feedback",
+     1
+    ]
+   ]
+  },
+  "a6": {
+   "last [x,y,hp,hpmax,state,script]": [
+    3244,
+    412,
+    100,
+    100,
+    "Idle",
+    ""
+   ],
+   "deepest_y": 413,
+   "x_range": [
+    3189,
+    3321
+   ],
+   "calls": 25,
+   "errors_approx": 0,
+   "deaths": [],
+   "stuck_events": 0,
+   "stuck_last3": [],
+   "top_tools": [
+    [
+     "say",
+     5
+    ],
+    [
+     "body_go_to",
+     4
+    ],
+    [
+     "notes",
+     2
+    ],
+    [
+     "run_script",
+     2
+    ],
+    [
+     "script_status",
+     2
+    ],
+    [
+     "body_go_near",
+     2
+    ],
+    [
+     "cancel_script",
+     2
+    ],
+    [
+     "body_inventory",
+     1
+    ]
+   ]
+  }
+ },
+ "ticks_per_attended_s_whole_run": 39.8
+}

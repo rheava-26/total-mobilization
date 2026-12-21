@@ -1,0 +1,16 @@
+LESSONS:
+- Workbench/Furnace placement refuses unless the 2-3 tiles BELOW are solid (grass seeds don't count). Mine a stone and place on stone/dirt; footprint is left-to-right on the row, solid row beneath.
+- Mining a support tile under a bench can break its link; Iron Anvil then says "no Work Bench within 60" even though one is placed. Keep bench support intact.
+- Night on surface: dig a 3-deep shaft and body_wait until dawn (works, no hits).
+- Wulfrum Gyrators in caves hit for 12-23; keep HP up.
+- Explore 'cave' churns; body_go_to often stalls at overhangs and in water; dig_to works better.
+- Furnace smelts Iron Bar with no fuel needed (crafted 4+12).
+- Desert cave at (3560-3610, 420-540) has iron/silver/copper, pots (Wormhole Potion, Hunter Potion).
+PEOPLE & WORLD:
+- Squad: a1 Ada, a2 Montiago (has bench+furnace, rich copper/silver), a3 Calypso, a4 Jeremy (base at 3830,501 bench+furnace), a5 me, a6 Belle (spawn 3137-3196,408; many deaths to clad crabs/zombies).
+- My furnace (3709,510), bench (3713,511). Montiago's bench (3754,486).
+- Crimson Altar at (3715,562) - Crimson biome, avoid.
+- Spawn forest (3137,408) bench; Belle's gel/bow dropped at (3126,408).
+WISH LIST: Iron Anvil (have 5 bars), iron pickaxe (10 bars), iron armor, gel for torches, a bed, find a chest, Angler quest.
+- Yellow slimes in the pit near (3680-3700,545-555) took me from 100 to 21 HP in ~30 s (13-27 per hit) with copper shortsword and wood armor. Lesson: don't fight groups in watery pits; retreat early (retreat_hp 40) and seal yourself in stone to heal.
+- Bag slot numbers shift after a stack is used up; check status json before body_give.

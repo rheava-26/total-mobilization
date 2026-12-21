@@ -91,6 +91,7 @@ namespace Levy.Common.Agents.Body
 			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_cleared > 0 ? $", {_cleared} tree{(_cleared == 1 ? "" : "s")} or clutter cleared from the way" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear(); _placeAt = null; _placeBridge = false;
+			if (DigBesideOn && _beside) { _beside = false; SwitchHits.Hit("DIGBESIDE"); }   // (agent) "dig down beside a hole" is one step's choice: it stuck for the rest of the dig and kept every later step from being bridged (seg2-006; LEVY_DIGBESIDE)
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
@@ -153,6 +154,13 @@ namespace Levy.Common.Agents.Body
 					{
 						_todo.Clear(); _placeAt = null; _placeBridge = false; _clearAt = top; _next = f;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
+						return null;
+					}
+					if (pass > 0 && SideStep(f, top.X, out Point side))
+					{
+						// the body's own columns are under the tree too: a step aside, away from it, and the dig goes on from there
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side;
+						if (AgentLinkLab.On) Tr($"plan {_steps}: the body stands under the tree too; stepping aside to ({side.X},{side.Y})");
 						return null;
 					}
 					if (pass > 0 || next.Y <= f.Y || next.X == f.X || _beside)
@@ -260,7 +268,11 @@ namespace Levy.Common.Agents.Body
 			if (_walk == null)
 			{
 				Point st = _next;
-				if (!TileNav.IsStandable(st.X, st.Y) && !AgentWorld.NearestDry(st.X, st.Y, 2, out st, out bool stWet))
+				bool nearOk = TileNav.IsStandable(st.X, st.Y) || AgentWorld.NearestDry(st.X, st.Y, 2, out st, out _);
+				// (agent) the nearest stand to a step with no floor under it is where the body already stands: that walk moves nothing (seg2-006 planned it until the dig gave up);
+				// the floor the step drops to is walked down to instead (LEVY_DIGSTEP)
+				if (nearOk && DigStepOn && SafeDropOn && st == b.FeetTile && _next != st && SafeLanding(b, _next, out Point dip) && dip != st) { st = dip; _dropping = true; SwitchHits.Hit("DIGSTEP"); }
+				if (!nearOk)
 				{
 					// the step opens onto a drop (a cave under the dig): a fall the body takes unhurt onto a floor is walked off, as a player drops into the cave
 					if (SafeDropOn && SafeLanding(b, _next, out Point land)) { st = land; _dropping = true; }
@@ -359,6 +371,26 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
 		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
+		/// <summary>Lab switch: LEVY_DIGBESIDE=0 keeps "dig down beside the hole" for the rest of the dig once a step chose it.</summary>
+		internal static readonly bool DigBesideOn = Environment.GetEnvironmentVariable("LEVY_DIGBESIDE") != "0";
+		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>
+		internal static readonly bool DigStepOn = Environment.GetEnvironmentVariable("LEVY_DIGSTEP") != "0";
+		/// <summary>A tile one to three columns aside, away from the tree at <paramref name="treeX"/> (else the other way), the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on.</summary>
+		private static bool SideStep(Point f, int treeX, out Point side)
+		{
+			int away = treeX >= f.X ? -1 : 1;
+			foreach (int d in new[] { away, -away })
+				for (int k = 1; k <= 3; k++)
+				{
+					int sx = f.X + d * k;
+					if (!TileNav.IsBodyClear(sx, f.Y)) break;
+					if (!TileNav.IsStandable(sx, f.Y)) continue;
+					bool clear = true;
+					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _)) clear = false;
+					if (clear) { side = new Point(sx, f.Y); return true; }
+				}
+			side = default; return false;
+		}
 		/// <summary>Lab switch: LEVY_DIGTREE=0 stops a dig at a block a tree or clutter stands on, as before (vanilla will not break it).</summary>
 		internal static readonly bool DigTreeOn = Environment.GetEnvironmentVariable("LEVY_DIGTREE") != "0";
 		private Point? _clearAt; private bool _clearing; private int _cleared;

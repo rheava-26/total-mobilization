@@ -1,0 +1,9 @@
+LESSONS
+- Spawn ~ (3196,405) forest. Jungle starts ~x3640 east of spawn. Surface jungle water at ~3684,385 has Piranhas: 3 bites took me 100->25 HP with no armor (day 1). Stay out of jungle water until armored.
+
+PEOPLE & WORLD
+- Town: Guide Jacob Bryson, 113-ATO Automaton near spawn.
+- Cave entrance (3640,420) jungle edge; Tin ore at (3703,405); pot at (3752,409).
+
+WISH LIST
+- armor (tin/copper/iron), healing potions, more life crystals, a real cave west in the forest

@@ -263,11 +263,14 @@ namespace Levy.Common.Agents.Body
 				bool nearOk = TileNav.IsStandable(st.X, st.Y) || AgentWorld.NearestDry(st.X, st.Y, 2, out st, out _);
 				// (agent) the nearest stand to a step with no floor under it is where the body already stands: that walk moves nothing (seg2-006 planned it until the dig gave up);
 				// the floor the step drops to is walked down to instead (LEVY_DIGSTEP)
-				if (nearOk && DigStepOn && SafeDropOn && st == b.FeetTile && _next != st && SafeLanding(b, _next, out Point dip) && dip != st) { st = dip; _dropping = true; SwitchHits.Hit("DIGSTEP"); }
+				// (agent) toward a goal level with the feet or above, a step drops at most three rows: the hole under a level dig's step is bridged, not fallen into (seg2-006 fell 17 rows down the hole it was bridging; LEVY_DIGDROPCAP)
+				int dropCap = DigDropCapOn && _goal.Y <= b.FeetTile.Y + 1 ? 3 : int.MaxValue;
+				if (nearOk && DigStepOn && SafeDropOn && st == b.FeetTile && _next != st && SafeLanding(b, _next, out Point dip, dropCap) && dip != st) { st = dip; _dropping = true; SwitchHits.Hit("DIGSTEP"); }
 				if (!nearOk)
 				{
 					// the step opens onto a drop (a cave under the dig): a fall the body takes unhurt onto a floor is walked off, as a player drops into the cave
-					if (SafeDropOn && SafeLanding(b, _next, out Point land)) { st = land; _dropping = true; }
+					if (SafeDropOn && SafeLanding(b, _next, out Point land, dropCap)) { st = land; _dropping = true; }
+					else if (dropCap < int.MaxValue && SafeDropOn && SafeLanding(b, _next, out _)) { SwitchHits.Hit("DIGDROPCAP"); return Fail($"dig stopped: the next step ({_next.X},{_next.Y}) is over a hole and the goal is not below" + (_bridgeWhy != null ? $"; a block under it would not go down ({_bridgeWhy})" : BridgeSlot(b) < 0 ? "; the bag has no block or platform to lay under it" : "") + $" ({_steps} steps, {_mined} blocks mined so far)"); }
 					else { var hz = AgentWorld.Hazards(_next.X, _next.Y, 4); return Fail($"dig stopped: no tile to stand on at the next step ({_next.X},{_next.Y})" + (hz != null ? $"; {hz} is next to it (a dig does not break traps)" : "")); }
 				}
 				_walk = new Walker(st, 0, 0) { AnyInTile = true }; // arrived when the feet are in the step's tile: 'a tile early' had the dig plan the same row twice before the body dropped
@@ -317,6 +320,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The end of a placement under or at the step: a stair block or a bridge piece counted, or the failure kept for the stuck text (a failed stair block makes the step the row under it).</summary>
 		private void Placed(AgentActionResult pr)
 		{
+			if (AgentLinkLab.On) Tr($"placed{(_placeBridge ? " bridge" : "")}: {(pr == null ? "timed out" : pr.Ok ? "ok" : "failed: " + pr.Reason)}");
 			if (pr != null && pr.Ok) { if (_placeBridge) _bridged++; else _stairBlocks++; }
 			else if (_placeBridge) _bridgeWhy = pr?.Reason;
 			else { _placeAt = null; _next = new Point(_next.X, _next.Y + 1); }
@@ -366,10 +370,11 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGDROP=0 stops a dig whose step opens onto a drop, as before.</summary>
 		internal static readonly bool SafeDropOn = Environment.GetEnvironmentVariable("LEVY_DIGDROP") != "0";
 		/// <summary>The floor the body lands on dropping down column <paramref name="at"/>.X from the step's row: no deeper than a fall it takes unhurt (or into water), no lava.</summary>
-		private static bool SafeLanding(AgentBody b, Point at, out Point land)
+		private static bool SafeLanding(AgentBody b, Point at, out Point land, int maxRows = int.MaxValue)
 		{
 			land = default; var ab = b.Npc.AgentAbilities;
 			int safe = ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.FallDamageEnabled ? 200 : 25 + (ab?.ExtraFall ?? 0) - 3;
+			safe = Math.Min(safe, maxRows);
 			for (int d = 0; d <= safe && TileNav.InBounds(at.X, at.Y + d); d++)
 			{
 				int y = at.Y + d;
@@ -387,6 +392,8 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
 		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
+		/// <summary>Lab switch: LEVY_DIGDROPCAP=0 lets a dig toward a goal level with the feet or above walk off a step into any hole it survives.</summary>
+		internal static readonly bool DigDropCapOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPCAP") != "0";
 		/// <summary>Lab switch: LEVY_DIGBESIDE=0 keeps "dig down beside the hole" for the rest of the dig once a step chose it.</summary>
 		internal static readonly bool DigBesideOn = Environment.GetEnvironmentVariable("LEVY_DIGBESIDE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>

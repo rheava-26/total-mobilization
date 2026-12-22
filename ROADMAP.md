@@ -529,6 +529,14 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ PLACEFIX FINAL (0d6c0e9, on movepass4r d83ecdd; the integrator was told to merge it). Its findings CORRECT my squad-run reading:
+        - (a) The "protected" grass refusals were DIGS under trees (a player can't either); placing on grass already worked. The refusal now names the tree. Seeds and moss onto their base block now work.
+        - (4) body_wait DID fight back. The real issue was a waiting body chasing enemies ~20 tiles; it now fights within 4 tiles and stays. INFERRED: the deaths came from the Copper Shortsword's ~2 dmg/hit on a crab.
+        - mine_vein walked to mining reach, not grab reach, of the drops; fixed.
+        - New: placement of ground objects relocates to the nearest fitting spot within 4 tiles (scripts stay exact) or names the gap/slope/bump; the `shelter` script (depth 4-6, until dawn or told, ≥4 cols from spawn); body_give by item name; bounds don't carry over; the GUIDE common-sense lines.
+        - Switches PLACEWHY/PLACEFIT/SHELTER/GIVENAME/WAITGUARD/BOUNDSFRESH/VEINPICKUP. Lab AL_ONLY_PLACEFIX.
+        - Its full lab 476/10 (the movepass4r-base fails + the queue-zombie cascade; the first run was 533/4).
+        - Scene change: agentfix2's Furnace refusal floor now has holes (assertion unchanged).
       - 08:48 check-in: combatleash 927e568, overlap 186fa34, placefix 0d6c0e9, rc328 7a289f7 (lab rerun going); movepass4r d83ecdd unchanged since ~07:45 (regression and rope fixes pending).
       - 08:25 INTEGRATOR round 1 (rc328 7a289f7 = moveplan + movepass4r d83ecdd + placefix + my _longFall fix): the full lab on cf8f019 is 518/11, NOT at the release bar.
         - (1) Interaction fixed as test glue: placefix's "Pvt. Mate" fixture collided with the player section, so it was renamed to "Pvt. Pal".

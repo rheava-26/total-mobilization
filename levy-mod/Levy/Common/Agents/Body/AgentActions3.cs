@@ -331,8 +331,9 @@ namespace Levy.Common.Agents.Body
 			// (seg1-003: the walk aimed at the hole's centre, the floor beside it held a tree, and the dig stopped there; LEVY_DIGLIP)
 			if (DigLipOn && w == null && _walk.Ticks >= 20 && b.FeetTile.Y < _next.Y && b.Npc.AgentGrounded && b.Npc.AgentLipSide() is int lip && lip != 0)
 			{
-				var ln = b.Npc.NPC;
-				if (!Collision.SolidCollision(new Vector2(ln.position.X + lip * 1.5f, ln.position.Y), ln.width, ln.height - 2)) { ln.position.X += lip * 1.5f; SwitchHits.Hit("DIGLIP"); }
+				var ln = b.Npc.NPC; int lipX = lip > 0 ? (int)(ln.position.X / 16f) : (int)Math.Ceiling((ln.position.X + ln.width) / 16f) - 1, lipY = b.FeetTile.Y + 1;
+				// (a solid block's edge only: a table or an anvil the body stands on is no lip; seg1-042 was walked back and forth over the anvil beside its step)
+				if (TileNav.IsSolid(lipX, lipY) && !Collision.SolidCollision(new Vector2(ln.position.X + lip * 1.5f, ln.position.Y), ln.width, ln.height - 2)) { ln.position.X += lip * 1.5f; SwitchHits.Hit("DIGLIP"); }
 			}
 			// (agent) a body that has not moved for half a second above a step down, resting on a tile it only partly covers, is not waited on for the whole walk (LEVY_DIGHOLD)
 			bool held = false;

@@ -3671,6 +3671,9 @@ def rm_trial(tk, adm, c, terr, jump):
         tp(adm, sx, sy)
         k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
         late = (adm_try("lab_rm_clear_drops") or {}).get("drops") or []   # drops that came loose after the rewind (a frame update a tick later)
+        hostile = bool(c.get("hostiles"))   # a case that names hostiles (type, x, y) gets them spawned and kept for the trial (the run's own enemies at that moment), not cleared
+        if hostile:
+            admin("lab_clear_hostiles"); rec["hostiles"] = [admin("lab_spawn_enemy", type=h[0], x=h[1], y=h[2]) for h in c["hostiles"]]
         if late:
             if rec.get("rewind") is None: rec["rewind"] = {}
             rec["rewind"]["drops"] = (rec["rewind"].get("drops") or []) + late
@@ -3695,7 +3698,7 @@ def rm_trial(tk, adm, c, terr, jump):
                     for e in events(tk, 2.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
                         if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
                     if done: ended = done["kind"]; text = done.get("text", ""); break
-                    admin("lab_clear_hostiles")
+                    if not hostile: admin("lab_clear_hostiles")
                 else: tool(tk, "cancel_script")
         else:
             r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
@@ -3707,7 +3710,8 @@ def rm_trial(tk, adm, c, terr, jump):
                     if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
                     time.sleep(0.5); n += 1
                     if n % 6 == 0:
-                        admin("lab_clear_hostiles"); pos = (b.get("x"), b.get("y"))
+                        if not hostile: admin("lab_clear_hostiles")
+                        pos = (b.get("x"), b.get("y"))
                         if pos == lastpos and len(dbg) < 3:
                             d = adm_try("lab_move_debug", agent=aid)
                             if d: dbg.append({"t": round(time.time() - t0, 1), "pos": pos, "still": d.get("still"), "route": (d.get("route") or "")[:300]})

@@ -51,6 +51,14 @@ namespace Levy.Content.NPCs
 			return hurts && depth > safe;
 		}
 
+		/// <summary>Lab switch: LEVY_AGENTMARCH=0 lets the combat AI hold an agent body that an action is walking somewhere (A/B).</summary>
+		internal static readonly bool AgentMarchOn = Environment.GetEnvironmentVariable("LEVY_AGENTMARCH") != "0";
+		internal static long AgentMarches;
+		/// <summary>(agent) An action of the agent wants the body somewhere (a walk, a trip's leg, the walk to a tile it mines or places): the body goes there and its weapon still fires at the target in reach, as a player walks and shoots.
+		/// The combat AI used to hold the body on its target instead, and a target the body could never reach (a slime 20 rows down through rock, an enemy across a gap) held it for the whole walk: the walk ended after 8 s
+		/// with "the route planner found no way" (squad run 12-20: a 1-tile place walk, and Calypso's 47,000 ticks on the mound at (3380,408)). With no action running, or a wait or hold, the combat AI fights as before. Always false for an ordinary levy.</summary>
+		internal bool AgentMarching { get { if (!AgentMarchOn || !Abilities.AgentNav) return false; var c = AgentCtl; return c != null && c.Goal.HasValue; } }
+
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 

@@ -274,6 +274,7 @@ namespace Levy.Content.NPCs
 						if (_lzMode != 0) Leisure_StopAt(now, true); // a fight ends a pastime in the same think it starts
 						// Return / a map order outrank a fight: the body keeps walking its order and shoots what is in reach on the way (State stays Engage so the weapon fires)
 						if (MarchingOrder) MarchWhileEngaged(now, nearestHostileTiles);
+						else if (AgentMarching) { AgentMarches++; SwitchHits.Hit("AGENTMARCH"); MarchWhileEngaged(now, nearestHostileTiles); }   // (agent) an action walking the body somewhere outranks the fight's footwork; the weapon still fires (SoldierNPC.Agent.cs)
 					}
 					else
 					{
@@ -581,7 +582,7 @@ namespace Levy.Content.NPCs
 			_engMode = EngageMode.None; _engPathOk = true; /* the order walks the path planner */ _perchActive = false; WantsAltitude = false; _altHeld = false; _focusBare = false;
 			int tgt = TargetIndex;
 			ThinkOrder(now, nearestHostileTiles); // sets the goal toward the muster point / map point (and may change State)
-			if (!MarchingOrder) return; // arrived: the next think engages normally
+			if (!MarchingOrder && !AgentMarching) return; // arrived: the next think engages normally
 			TargetIndex = tgt;
 			State = SoldierState.Engage; // keep firing at the held target while walking
 		}

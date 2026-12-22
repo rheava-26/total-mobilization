@@ -1,0 +1,205 @@
+[
+{
+"id": "x1-place",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "place",
+"args": {
+"tile": [
+3691,
+517
+],
+"item_type": "Stone Block"
+},
+"kit_add": [
+"Stone Block"
+],
+"message": "can't get within reach of (3691,517): the route planner found no way from (3692,518) to (3693,518)"
+},
+{
+"id": "x1-go1",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3693,
+518
+]
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x1-go1w",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3693,
+518
+],
+"walk_only": true
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x4-cap",
+"run": "sq1",
+"agent": "a2",
+"tick": 161351,
+"call": "go_to",
+"args": {
+"tile": [
+3830,
+458
+]
+},
+"message": "refused: the planned route to (3810,529) is 237 tiles long for a goal 53 tiles away (cap 199)"
+},
+{
+"id": "x4-up48",
+"run": "sq1",
+"agent": "a2",
+"tick": 163404,
+"call": "go_to",
+"args": {
+"tile": [
+3713,
+441
+]
+},
+"message": "no path: the goal is 48 tiles up and the body jumps 7"
+},
+{
+"id": "x1-place-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "place",
+"args": {
+"tile": [
+3691,
+517
+],
+"item_type": "Stone Block"
+},
+"kit_add": [
+"Stone Block"
+],
+"hostiles": [
+[
+1,
+3693,
+537
+]
+],
+"message": "the run: Blue Slime (NPC 12) 20 rows down through rock was the body's target the whole time"
+},
+{
+"id": "x1-go4-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3688,
+518
+]
+},
+"start": [
+3692,
+518
+],
+"hostiles": [
+[
+1,
+3693,
+537
+]
+]
+},
+{
+"id": "x1-go4",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3688,
+518
+]
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x2-go-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+1,
+3356,
+410
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408)"
+},
+{
+"id": "x2-go",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+}
+},
+{
+"id": "x2-far-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+]
+},
+"hostiles": [
+[
+1,
+3356,
+410
+]
+]
+}
+]

@@ -28,6 +28,8 @@ namespace Levy.Common.Agents.Body
 			ushort ty = t.TileType;
 			return !Main.tileSolid[ty] && !Main.tileSolidTop[ty] && !Main.tileRope[ty] && !Main.tileCut[ty] && !TileID.Sets.BreakableWhenPlacing[ty];
 		}
+		/// <summary>Lab switch: LEVY_PILLARWATER=0 waits for ground under a pillar started in deep water (there is none).</summary>
+		internal static readonly bool PillarWaterOn = Environment.GetEnvironmentVariable("LEVY_PILLARWATER") != "0";
 		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
 		internal static readonly bool PillarRoomOn = Environment.GetEnvironmentVariable("LEVY_PILLARROOM") != "0";
 		public override string Name => "build_up";
@@ -106,6 +108,13 @@ namespace Levy.Common.Agents.Body
 				return null;
 			}
 			_airTicks++;
+			// (agent) swimming in deep water there is no ground to jump from: a block goes into the water under the feet and the body stands on it, as a player builds up out of a flooded shaft
+			// (Sydney's pillar in a water pocket waited 40 s off the ground and stopped with no reason; LEVY_PILLARWATER)
+			if (PillarWaterOn && n.wet && !n.lavaWet && !n.honeyWet && _floorRow == 0 && TileNav.InBounds(cx, fy + 1) && !TileNav.IsSolid(cx, fy + 1) && !TileNav.IsPlatform(cx, fy + 1) && TileNav.IsDeepWater(cx, fy) && AgentWorld.InReach(n.position, cx, fy + 1, 0))
+			{
+				SwitchHits.Hit("PILLARWATER");
+				var wi = b.Bag[slot]; _p = new TilePlacer(slot, wi, new Point(cx, fy + 1)); Progress = "placing a block under the feet in the water"; return null;
+			}
 			// in the air, once the feet are clear of the row the body just left, put a block there; the body lands on it
 			int placeRow = _floorRow - 1;
 			if (PillarClearOn && n.Bottom.Y > placeRow * 16 - 2 && n.Bottom.Y <= placeRow * 16 + 2 && !TileNav.IsSolid(cx, placeRow)) SwitchHits.Hit("PILLARCLEAR");
@@ -113,7 +122,7 @@ namespace Levy.Common.Agents.Body
 			{
 				var it = b.Bag[slot]; _p = new TilePlacer(slot, it, new Point(cx, placeRow)); Progress = "placing a block"; return null;
 			}
-			if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): {_lastWhy}"); }
+			if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): " + (_lastWhy.Length > 0 ? _lastWhy : n.wet ? "the body floats in water with no ground under it to jump from" : $"the body stays off the ground at ({cx},{fy}) (falling or sliding) and no jump starts")); }   // (a stop always says why: Sydney's said nothing)
 			Progress = $"pillaring, {_startY - fy} of {_tiles} tiles";
 			return null;
 		}

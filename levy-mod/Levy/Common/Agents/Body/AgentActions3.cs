@@ -643,7 +643,7 @@ namespace Levy.Common.Agents.Body
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
 			if (f.Y <= _goalY + 1) return Ok(Done(b));
 			if (!TileNav.InBounds(f.X, f.Y - 8)) return Fail("build_up reached the top edge of the world");
-			if (_cycleFails > 6) return Fail($"build_up made no headway ({Where(b)}): can't get up onto the steps it builds: {_lastWalkWhy}");
+			if (_cycleFails > 6) return Fail($"build_up made no headway ({Where(b)}): can't get up onto the steps it builds: " + (_lastWalkWhy.Length > 0 ? _lastWalkWhy : $"the jumps from ({f.X},{f.Y}) did not land on them"));   // (a stop always says why)
 
 			// 1. a step already there: a platform overhead, a ledge, the edge of a roof hole within a jump
 			int jump = Math.Min(4, b.Npc.AgentAbilities?.JumpTiles ?? 3);

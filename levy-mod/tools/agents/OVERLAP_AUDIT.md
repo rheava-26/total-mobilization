@@ -11,6 +11,22 @@ Principle (from the brief): the agent's chosen action leads. Levy's AI may act a
 projectile, out of a blast, a hook that catches a fall), but must not cancel, freeze or redirect the agent's goal. Combat-target
 write-off and scripts that suspend for a fight belong to `combatleash`, not here.
 
+## The short answer
+
+- Yes, other AI systems overlap the agent's actions. In the real runs one dominates: Levy's combat AI. moveplan's AGENTMARCH covers it
+  while an action walks; combatleash covers the scripts that wait out fights. This audit found the same AI also walking bodies off the
+  spot a still action holds (mining, placing, crafting): 190 s in the squad run, the body moved 2+ tiles in most of it (OBSERVED).
+  Fixed for agent bodies (AGENTSTILL).
+- The agents' own stance multiplies it: Haikus on "aggressive" (Search and Destroy) spent 50-70% of their time in Engage (OBSERVED).
+- Eleven more Levy systems can take an agent body from its action, or out of the world, when their trigger is present: a boss with
+  the body in its sights (the decoy froze a walk for 40 s), fear (a routed body walked 100+ tiles toward the world spawn), no usable
+  weapon, a dry weapon near an Armory, the commander on a hook, a flier over a walk with a hook in the kit, a Dungeon Guardian, the
+  Autonomy fall-back, the Old One's Army, a full render cap, a Reserve order. None had its trigger in the cloud runs (no boss, no
+  Armory, no human, and the stand-in commander is a fear-immune Spectator), so they are INFERRED for play; each one was reproduced in
+  the lab with its trigger, and each is fixed for agent bodies only, behind its own switch.
+- Everything else is a reflex (dodge, knockback, blast, charge lane, fall catch: ticks, then the walk resumes) or already gated.
+- Ordinary levies are unchanged (by construction, and the 15-levy travel course is identical).
+
 ## How one tick runs (who can take the body, in order)
 
 Server side, `SoldierNPC.AIBody` (Content/NPCs/SoldierNPC.cs):
@@ -250,6 +266,18 @@ think, and which moved it instead of its walk since the last sample. The 12-20 r
 ## Gates
 
 - Overlap section (`AL_ONLY_OVERLAP=1`, tML 08, ports 9680/9681): 26/26 pass, 0 exception lines (ov3, the rule build 2f8d38f).
+- The same section on the final build (4398646, with the recorder fields): 26/26, 0 exception lines; the lab's own run.jsonl then shows,
+  per action, the seconds each system decided (go_to: order 82, bodyguard 38, march 16, flee 16, unarmed 16, routed 10, fall-back 5,
+  resupply 2, rout_led 2; moved instead of the walk: hook flight 16, knockback 6, dodge 2), the off arms of the A/B.
+- Ordinary levies (CombatHarness travel, `LEVY_HARNESS_SCENARIO=travel`, 15 levies with no gear, boots, wings and hooks, the 900-tile
+  walk course carved into a ShipWorld copy, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20 NOHOP=1`, four runs each, alternating):
+
+  | build | arrived | mean arrival | max arrival | stuck | teleports | falls | routes found | route nodes |
+  |---|---|---|---|---|---|---|---|---|
+  | base 0c71e59 (moveplan) | 15/15 x4 | 77.2-77.4 s | 92.8-93.3 s | 0 | 0 | 12 | 105 | 168,362-170,130 |
+  | this branch 4398646 | 15/15 x4 | 77.0-77.3 s | 92.8-93.4 s | 0 | 0 | 12 | 105 | 168,190-169,859 |
+
+  Per levy, the mean arrival differs by -1.25 to +0.68 s (mean -0.12 s): inside the base's own run-to-run spread.
 - Full agent lab (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`) on 2f8d38f: **535 pass / 4 fail, 74 exception lines**; moveplan's
   tip had 510 / 4 / 74. The 25 new passes are this section; the four failures are the same four moveplan's tip has (the explore
   check with a hostile inside rock, the two craft rope checks, the agentfix dig under a world Work Bench); the 74 lines are the lab's

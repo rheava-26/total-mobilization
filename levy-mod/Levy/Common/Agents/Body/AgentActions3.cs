@@ -198,6 +198,9 @@ namespace Levy.Common.Agents.Body
 			if (DigAroundOn)
 				for (int pass = 0; pass < 2 && FurnitureIn(_todo, b, out Point fu); pass++)
 				{
+					// furniture the body itself stands in or against (in its own columns and rows) is not dug round: the dig is refused, as a dig out from under furniture it did not place
+					// (the full lab's "dig_to under furniture" check: a Work Bench of the world's under the body)
+					if (fu.X >= lx && fu.X <= rx && fu.Y >= f.Y - 2 && fu.Y <= f.Y) break;
 					SwitchHits.Hit("DIGAROUND");
 					if (pass == 0 && next.Y > f.Y && next.X != f.X && !_beside)
 					{

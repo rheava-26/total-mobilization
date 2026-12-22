@@ -317,6 +317,7 @@ def e2e_respawn(tk, adm):
     r4b = [cycle(settle=1.5) for _ in range(2)]
     check("respawn: with spread off the body appears on the spawn tile (within a tile)", all(abs(r[1].get("x", 0) - SX) <= 1 for r in r4b), str([r[1].get("x") for r in r4b]))
     # ---- 5. a chasm wider than the search: nothing safe, the plain spawn is kept and the event says so
+    revive(); tp(adm, x0 + 26, y0 - 1)   # off the spawn tile first: digging the chasm under a standing body kills it into a respawn loop
     sw(spread=1, safe=1); scene(depth=40, half=50)
     evs, b = cycle(settle=1.0)
     note(f"respawn chasm: {respawn_text(evs)[:240]}; body ({b.get('x')},{b.get('y')})")

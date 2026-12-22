@@ -481,7 +481,7 @@ namespace Levy.Common.Agents.Body
 				{
 					int sx = f.X + d * k;
 					if (!TileNav.IsBodyClear(sx, f.Y)) break;
-					if (!TileNav.IsStandable(sx, f.Y)) continue;
+					if (!TileNav.IsStandable(sx, f.Y)) break;   // (a column with no floor on the way: the walk aside refuses the gap as a drop, seg1-041)
 					bool clear = true;
 					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _) || (DigAroundOn && Protects(x, f.Y + 1, out _, out _, inv))) clear = false;
 					if (clear) { side = new Point(sx, f.Y); return true; }

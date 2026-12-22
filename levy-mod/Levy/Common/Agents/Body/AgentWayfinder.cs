@@ -30,6 +30,8 @@ namespace Levy.Common.Agents.Body
 		// the body and its bag, read at Begin
 		/// <summary>Lab switch: LEVY_CLIMBHEAD=0 plans a platform climb under a block build_up will not mine (A/B).</summary>
 		public static readonly bool ClimbHeadRoomOn = Environment.GetEnvironmentVariable("LEVY_CLIMBHEAD") != "0";
+		/// <summary>Lab switch: LEVY_STARTEDGE=0 starts the plan in the body's centre column even when the body rests on the block beside it (A/B).</summary>
+		public static readonly bool StartEdgeOn = Environment.GetEnvironmentVariable("LEVY_STARTEDGE") != "0";
 		private bool _climbPlat;
 		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
 		private Player _d; private AgentInventory _inv; private Agent _agent; private Bounds _bnd;
@@ -152,6 +154,14 @@ namespace Levy.Common.Agents.Body
 			_bridgeCap = work && !NoBridge ? Math.Min(400, platN + blockN) : 0;
 			_typeCost.Clear();
 			_houses.Clear(); if (work) ReadHouses(from, to);
+			if (StartEdgeOn && !AStand(from.X, from.Y) && !ASwim(from.X, from.Y) && !ARope(from.X, from.Y) && s.AgentGrounded)
+			{
+				// (agent) the body rests on the edge of the block beside its centre column (its 20 px box reaches 2 px over it): the plan starts on that block's column, where the body stands; the centre column has no
+				// floor and the plan failed at its first node (sq2-055: "start 3167,438 ... stand False floorUnder False nodes 1"; LEVY_STARTEDGE)
+				var np = s.NPC; int bx0 = (int)(np.position.X / 16f), bx1 = (int)((np.position.X + np.width - 1f) / 16f), bestX = int.MinValue;
+				for (int cx = bx0; cx <= bx1; cx++) if (cx != from.X && AStand(cx, from.Y) && (bestX == int.MinValue || Math.Abs(cx - from.X) < Math.Abs(bestX - from.X))) bestX = cx;
+				if (bestX != int.MinValue) { SwitchHits.Hit("STARTEDGE"); from = new Point(bestX, from.Y); }
+			}
 			_s = from; _t = to;
 			// the window: the box of start and goal with room round it
 			int padX = 30 + Math.Abs(from.X - to.X) / 4, padUp = 24 + Math.Abs(from.Y - to.Y) / 4, padDn = 30 + Math.Abs(from.Y - to.Y) / 4;

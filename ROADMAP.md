@@ -529,6 +529,24 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 14:40 COMBATLEASH FINAL: origin/combatleash 20f41d2 (code e259274). Told the integrator to merge it (the last 3.1.28 piece).
+        - Switches:
+          - COMBATLEASH: write off a target not hit or closed 2 tiles on for 12 s (24 s with a clear line); remembered 60 s, doubling to 4 min; bosses exempt; a fight again if it hits.
+          - UNSEEN: drop a never-seen target after 1 s (the hidden-zombie fix). FIGHTREAL. SUSPENDLAND.
+          - AGENTLEDGE: Levy's own footwork never takes a drop the route search refuses; an action's own route walk is left alone.
+          - WAYCANKILL: the planner won't dig or climb through what vanilla refuses (grass under a tree; fixes sq1-087).
+          - CLIMBALIGN: OFF by default (it looped real04 and killed real02).
+        - Evidence:
+          - Calypso's Gyrator explore: all off 3/3 timed out with 0 moves; all on 3/4 finished; the leash is what unsticks it.
+          - The idle 44-deep shaft: off 1/3 died; on 6/6 lived.
+        - Gates: sq1220 174 → 176; AL_ONLY_MOVE 153 → 153 with no flips, deaths 4 → 3 (Rolling Cactus spots the base also dies in; the move lab doesn't restore terrain between trials); harness equal within spread; full lab 510/4 (3 base + mine_vein).
+        - Item 5 (Ada's 42-tile fall): a Giant Worm appeared on the tick of explore's jump top; the script suspended and cancelled the walk, and she fell. SUSPENDLAND covers it (not reproduced in 13 replays).
+        - OPEN: mine_vein full-lab bag count 5 of 6 (2/2 on its final code; passes alone 3/3). Placefix's pickup fix is not on its branch, so the integrator checks it on rc328 with AGENTLEDGE/VEINPICKUP A/B.
+        - DESIGN CALL for Eve: a real but hopeless fight (copper vs Gyrators landing hits) still holds a script. Should the body retreat? My view: tell the AGENT (an event: "losing this fight") and let it decide; Levy shouldn't flee for it.
+      - ▶ 14:4x SOLO REPLICATION d1-d3 → the squad machine (now idle).
+        - Exactly c1-c3's recipe from origin/run-1220-solo: the pristine AdaCmp files, the cfull.sh harness, the 3.1.19 kit, the same env, the 12-20 run_agent.sh/GUIDE (the new GUIDE lines would confound), 100 game min.
+        - Build = the rc328 tip once it contains combatleash, in parallel with verification on the solo machine.
+        - Doc 2026-12-22-solo-ada-3128rc.md on run-1222-solo: baseline | c1-c3 | d1-d3, plus overlap_measure.
       - 14:29 climbhome:
         - Climbset bench (40 climb cases): 12/40 vs base 7/40 (+6, -1 seg3-064 → a true-edge align fix).
         - return_home is STILL 3/13 at the 75 s limit, but each gets further: seg1-085 26 → 37 rows; seg2-039 now 14 tiles from home; squad-122 climb_out 27 → 53 rows.

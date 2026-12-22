@@ -139,7 +139,7 @@ namespace Levy.Common.Agents.Link
 			string rows = "";
 			for (int y = yt; y <= yb; y++) { rows += y + ":"; for (int x = x0; x <= x1; x++) { var tt = Main.tile[x, y]; rows += !tt.HasTile ? (tt.LiquidAmount > 0 ? "~" : ".") : TileNav.IsPlatform(x, y) ? "=" : Main.tileSolid[tt.TileType] ? (tt.IsHalfBlock ? "h" : (int)tt.Slope != 0 ? "/" : "#") : "f"; } rows += " "; }
 			var b = a.Body as Body.AgentBody; var wp = s.AgentNextWaypoint;
-			return $"t{tick} px {n.position.X:0.0},{n.position.Y:0.0} v {n.velocity.X:0.00},{n.velocity.Y:0.00} gr {(s.AgentGrounded ? 1 : 0)} wet {(n.wet ? 1 : 0)} {s.StillReason()} goal {(b?.Goal is Vector2 g ? $"{g.X:0},{g.Y:0}" : "-")} wp {(wp is Vector2 w ? $"{w.X:0},{w.Y:0}" : "-")} act {b?.CurrentAction ?? "-"} x{x0} {rows}";
+			return $"t{tick} px {n.position.X:0.0},{n.position.Y:0.0} v {n.velocity.X:0.00},{n.velocity.Y:0.00} gr {(s.AgentGrounded ? 1 : 0)} wet {(n.wet ? 1 : 0)} {s.StillReason()} [{s.DbgStage} j{s.DbgJump} bw{s.BlockWhy}] goal {(b?.Goal is Vector2 g ? $"{g.X:0},{g.Y:0}" : "-")} wp {(wp is Vector2 w ? $"{w.X:0},{w.Y:0}" : "-")} act {b?.CurrentAction ?? "-"} x{x0} {rows}";
 		}
 		private static readonly Dictionary<string, long> _hits0 = new();
 		private static object TrackCmd(JObject j)

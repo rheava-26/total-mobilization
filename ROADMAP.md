@@ -529,6 +529,23 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 09:5x OVERLAP AUDIT (origin/overlap ae69968, not final yet), the answer to Eve's "AI systems interlapping" hunch: YES, mainly the combat AI.
+        - Squad run: 15.6% of agent action time in Engage; 48 of 161 failed calls had combat holding the body for the last 8 s.
+        - Scripts sat suspended "fighting" 2,201 s (squad) / 1,683 s (solo c1-c3) / 2,748 s (partials) → combatleash's.
+        - The Haikus' own "aggressive" stance multiplied it: Calypso 70% of her time in Engage, Montiago 54%, Sydney 50%; Ada 11%. The tool text already says "aggressive = also hunts what it sees".
+        - Combat footwork during STILL actions (mine/place/craft) moved the body 2+ tiles in 75-90% of that time → AGENTSTILL.
+        - 10 more systems can hijack an agent body. None triggered in the cloud runs (no boss/Armory/human; the stand-in commander is a fear-immune Spectator), but each was reproduced in the lab with its trigger and fixed agent-only, each with a switch:
+          - the bodyguard decoy froze a walk 38 s with King Slime;
+          - rout walked a body 100+ tiles to the world spawn;
+          - the unarmed stand-away; the Armory errand; the Dungeon Guardian flee; the Autonomy fall-back; the follow-commander hook; the hook toward a flier;
+          - the OOA stand-down; the render cap blocking respawn; Reserve.
+        - Ordinary levies are identical (15-levy 900-tile course ×4). Overlap section 26/26; its full lab 535/4 (the base 4).
+        - FOR EVE LATER:
+          - (a) body_wait: placefix's middle ground (fight within 4 tiles, stay put) vs the audit's "hold still like any still action". My view: placefix's is right; a player told to wait still swings at a zombie at arm's length.
+          - (b) Formation defence gives agent bodies up to 10% less damage from nearby levies: a parity leak. Keep or cut for agents?
+          - (c) Ordinary-levy proposals: keep Shaken when MarchWhileEngaged sets Engage; Mind Link "via death" should skip agent bodies; the WotG Avatar void hold.
+          - (d) Future runs need a non-Spectator commander or fear is never tested.
+        - I warned overlap and the integrator that placefix WAITGUARD + overlap AGENTSTILL/AgentHolding + combatleash all edit the same Engage seam, so they need a behavioural check after merging, not just a textual one.
       - 09:48 integrator: rc328 785ca63 = merge 6 (movepass4r 60d66cd, rope + CLIMBHAZARD; only a MOVEMENT_AUDIT append conflict). Round 3 lab running.
       - 09:43 INTEGRATOR round 2: rc328 5c1a5a6, full lab 520/9, ALL base failures (no interactions):
         - explore hidden-hostile + "heading east" + the 5-section cascade (the queue dummy kills a body the hidden zombie left at 13 HP; chance-dependent);

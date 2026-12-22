@@ -294,7 +294,19 @@ think, and which moved it instead of its walk since the last sample. The 12-20 r
 
 ## Gates
 
-(On the tip before the merge of placefix, 87d129a, unless marked.)
+On the merged tip (placefix merged, dd33ab5):
+
+- Full agent lab, run 1: **504 pass / 9 fail**. Five of the nine are one cascade. The explore check with a zombie held inside the
+  rock face (it fails on moveplan's tip too: the script waits on the hidden zombie) kept the body in that fight for 14 s of the
+  check's 17 (run of 2f8d38f: 13 s, then 19 tiles east), so "explore heading east" failed and the body came out at 19 HP. The
+  queue's gun check then lost the body to its held 100,000-HP zombie: the recorder's new `brain` field shows `engage` for every
+  sample (the queue was suspended for the fight and no action ran, so none of this branch's rules acts there). The next four
+  sections (agentfix, night, agentfix2, companion detours) then found no body during the 60-s respawn and stopped at their first
+  teleport. The other three are the known ones (the hidden hostile, the two craft rope checks). Every overlap check (27, the rout
+  during a wait included: off, the waiting body walked 66 tiles west; on, it did not move) and every placefix check (place, wait,
+  give, bounds, vein, shelter: 23) passed.
+
+Before the merge (87d129a and earlier, as marked):
 
 - Overlap section (`AL_ONLY_OVERLAP=1`, tML 08, ports 9680/9681): 26/26 pass, 0 exception lines (ov3, the rule build 2f8d38f).
 - The same section on the final build (4398646, with the recorder fields): 26/26, 0 exception lines; the lab's own run.jsonl then shows,

@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 08:48 check-in: combatleash 927e568, overlap 186fa34, placefix 0d6c0e9, rc328 7a289f7 (lab rerun going); movepass4r d83ecdd unchanged since ~07:45 (regression and rope fixes pending).
       - 08:25 INTEGRATOR round 1 (rc328 7a289f7 = moveplan + movepass4r d83ecdd + placefix + my _longFall fix): the full lab on cf8f019 is 518/11, NOT at the release bar.
         - (1) Interaction fixed as test glue: placefix's "Pvt. Mate" fixture collided with the player section, so it was renamed to "Pvt. Pal".
         - (2) A cascade: explore's hidden-zombie check fails (the body stays in Engage, ends at 13 HP), then dies to a later dummy, so 5 sections fail on "no body". It fails on moveplan too and passes on integration → sent to combatleash.

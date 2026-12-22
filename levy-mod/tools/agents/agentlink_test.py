@@ -3694,7 +3694,7 @@ def e2e_player(tk, adm):
     cm0 = tool(tk, "chests").get("result", {})
     ids0 = [c["chest"] for c in cm0.get("chests", [])]
     check("player 5: chests lists the chest the agent opened and took from (its contents as last seen) and the one it put into", ci in ids0 and any("Wood" in s or "Gel" in s for c in cm0["chests"] if c["chest"] == ci for s in c["items"]) or ci in ids0, json.dumps(cm0)[:400])
-    check("player 5: a chest the agent never looked into is not remembered", ch2["chest"] not in ids0, json.dumps(cm0)[:300])
+    check("player 5: a chest the agent never looked into is not remembered", not any(c["chest"] == ch2["chest"] and not c.get("gone") for c in cm0.get("chests", [])), json.dumps(cm0)[:300])   # by identity: a memo at ch2's index that is not gone is at ch2's tile, so a memory of ch2; a gone one is an earlier chest whose index the world reused
     pk = tool(tk, "peek_chest", chest=ch2["chest"]); time.sleep(1.2)
     cm1 = tool(tk, "chests").get("result", {}); m2 = [c for c in cm1.get("chests", []) if c["chest"] == ch2["chest"]]
     check("player 5: after peek_chest the chest is remembered with its contents and when it was seen", len(m2) == 1 and any("x5" in s or "5" in s for s in m2[0]["items"]) and m2[0]["seen_s_ago"] >= 0 and "seen_at" in m2[0], json.dumps(m2)[:300])

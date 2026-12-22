@@ -1,0 +1,299 @@
+[
+{
+"id": "c3-fall42",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "script:explore",
+"args": {
+"direction": "cave",
+"loot_pots": true,
+"loot_chests": true,
+"mine": "all",
+"stop_at_night": false
+},
+"hostiles": [
+[
+225,
+3038,
+535
+],
+[
+334,
+3051,
+535
+],
+[
+333,
+3037,
+534
+]
+],
+"outcome": "died",
+"message": "Pvt. Ada died of a fall of 42 tiles (25 are free) at (2991,582), HP 100/100 a moment before"
+},
+{
+"id": "c3-fall42-w",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "script:explore",
+"args": {
+"direction": "cave",
+"loot_pots": true,
+"loot_chests": true,
+"mine": "all",
+"stop_at_night": false
+},
+"hostiles": [
+[
+225,
+3038,
+535
+],
+[
+334,
+3051,
+535
+],
+[
+333,
+3037,
+534
+],
+[
+10,
+3044,
+549
+]
+],
+"outcome": "died",
+"message": "with the Giant Worm that came 3 s later"
+},
+{
+"id": "c3-fall42-q",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "script:explore",
+"args": {
+"direction": "cave",
+"loot_pots": true,
+"loot_chests": true,
+"mine": "all",
+"stop_at_night": false
+},
+"outcome": "died",
+"message": "hostiles cleared"
+},
+{
+"id": "c3-go-bottom",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "go_to",
+"args": {
+"tile": [
+2991,
+581
+],
+"walk_only": true
+},
+"message": "the spot the fall ended"
+},
+{
+"id": "c3-go-mid",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "go_to",
+"args": {
+"tile": [
+3001,
+557
+],
+"walk_only": true
+},
+"message": "the body's sample 0.5 s into the fall"
+},
+{
+"id": "c3-go-up",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "go_to",
+"args": {
+"tile": [
+3009,
+542
+],
+"walk_only": true
+},
+"message": "where the second move climbed to before the fall"
+},
+{
+"id": "c3-top-bottom",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "go_to",
+"args": {
+"tile": [
+2991,
+581
+],
+"walk_only": true
+},
+"start": [
+3014,
+542
+],
+"message": "from where the second move had climbed to"
+},
+{
+"id": "c3-top-560",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "go_to",
+"args": {
+"tile": [
+2999,
+568
+],
+"walk_only": true
+},
+"start": [
+3014,
+542
+],
+"message": "from where the second move had climbed to"
+},
+{
+"id": "c3-top-mid",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "go_to",
+"args": {
+"tile": [
+3001,
+557
+],
+"walk_only": true
+},
+"start": [
+3014,
+542
+],
+"message": "from where the second move had climbed to"
+},
+{
+"id": "c3-top-far",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "go_to",
+"args": {
+"tile": [
+2988,
+584
+],
+"walk_only": true
+},
+"start": [
+3014,
+542
+],
+"message": "from where the second move had climbed to"
+},
+{
+"id": "c3-air-bottom",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "script:queue",
+"args": {
+"steps": [
+{
+"action": "go_to",
+"tile": [
+2991,
+581
+],
+"walk_only": true
+}
+]
+},
+"start": [
+3014,
+542
+],
+"hostile_on_air": [
+1,
+-3,
+-1,
+8
+],
+"goal": [
+2991,
+581
+],
+"message": "a slime comes within 5 tiles the moment the body is first in the air over a drop of 8+ rows"
+},
+{
+"id": "c3-air-far",
+"run": "c3",
+"agent": "a1",
+"tick": 269760,
+"call": "script:queue",
+"args": {
+"steps": [
+{
+"action": "go_to",
+"tile": [
+2988,
+584
+],
+"walk_only": true
+}
+]
+},
+"start": [
+3014,
+542
+],
+"hostile_on_air": [
+1,
+-3,
+-1,
+8
+],
+"goal": [
+2988,
+584
+],
+"message": "a slime comes within 5 tiles the moment the body is first in the air over a drop of 8+ rows"
+},
+{
+"id": "c3-air-explore",
+"run": "c3",
+"agent": "a1",
+"tick": 269551,
+"call": "script:explore",
+"args": {
+"direction": "cave",
+"loot_pots": true,
+"loot_chests": true,
+"mine": "all",
+"stop_at_night": false
+},
+"hostile_on_air": [
+1,
+-3,
+-1,
+8
+],
+"message": "explore, with a slime coming close the moment the body is first in the air over 8+ rows"
+}
+]

@@ -30,6 +30,8 @@ namespace Levy.Common.Agents.Body
 		// the body and its bag, read at Begin
 		/// <summary>Lab switch: LEVY_CLIMBHEAD=0 plans a platform climb under a block build_up will not mine (A/B).</summary>
 		public static readonly bool ClimbHeadRoomOn = Environment.GetEnvironmentVariable("LEVY_CLIMBHEAD") != "0";
+		/// <summary>Lab switch: LEVY_WAYCANKILL=0 plans digs and climbs through blocks vanilla will not break (a block a tree stands on) (A/B).</summary>
+		public static readonly bool CanKillOn = Environment.GetEnvironmentVariable("LEVY_WAYCANKILL") != "0";
 		/// <summary>Lab switch: LEVY_STARTEDGE=0 starts the plan in the body's centre column even when the body rests on the block beside it (A/B).</summary>
 		public static readonly bool StartEdgeOn = Environment.GetEnvironmentVariable("LEVY_STARTEDGE") != "0";
 		private bool _climbPlat;
@@ -236,6 +238,7 @@ namespace Levy.Common.Agents.Body
 			Tile t = Main.tile[x, y]; ushort ty = t.TileType;
 			if (ty == TileID.Traps || ty == TileID.Explosives || ty == TileID.LandMine || ty == TileID.PressurePlates || ty == TileID.Containers || ty == TileID.Containers2) return float.PositiveInfinity;
 			if (DigToAction.Protects(x, y, out _, out _, null) || (_inv != null && (_inv.IsOwnPlaced(x, y) || _inv.IsOwnPlaced(x, y - 1)))) return float.PositiveInfinity;   // a trip never breaks furniture, not even its own, nor what holds it
+			if (CanKillOn && !WorldGen.CanKillTile(x, y)) { SwitchHits.Hit("WAYCANKILL"); return float.PositiveInfinity; }   // (agent) a block vanilla will not break (grass under a tree, an altar): a climb or dig through it stops at it (sq1-087: two pillar climbs planned under trees; LEVY_WAYCANKILL)
 			for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (PathSearch.Spike(x + dx, y + dy)) return float.PositiveInfinity;   // a dig beside spikes brushes them
 			if (_houses.Count > 0 && InHouse(x, y)) return float.PositiveInfinity;
 			for (int dx = -2; dx <= 2; dx++) for (int dy = -3; dy <= 2; dy++) if (TileNav.HasLava(x + dx, y + dy)) return float.PositiveInfinity;   // a block near lava stays: lava flows into a hole opened beside it or under it (lava_gap: a dig under the pool filled with lava)

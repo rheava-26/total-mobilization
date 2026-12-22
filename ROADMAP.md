@@ -537,6 +537,10 @@
         - Worse: a house in only 2/9 runs (~0:40) vs 0:04.
         - CONFOUNDS: the Starter Bag (since eb2c2c89: Recall Potions, mirror, Tin Broadsword, bow) let Ada recall past every climb, and the prompt changed.
         - (c) full resumable runs use the 3.1.19-like kit (NO Starter Bag) to isolate movement.
+        - 04:25: (c) started c1-c3 with the kit AS-IS (my no-Starter-Bag message arrived late) → told it (priority now) to restart them with no Starter Bag.
+          - The harness: console save every 5 min; a run ends at 100 kept game min, counted across segments; 15-min checkpoints; resume = boot the save + add_agent rebind + notes + continuation prompt. Tested with a simulated hard kill.
+          - CONFOUND: a rejoined body appears at the world spawn after each restart, so her position resets ~1-2× per run. Disclosed.
+          - FUTURE (Levy feature question): restore an agent body's saved position on world load, as a player's isn't.
       - 04:08 check-in: this box up 1:08. The regen327 squad bench is still running (started 03:00). movepass4r c4b52f5, moveplan 0e0c1bb, agentevents 82a9473 (no new push since 03:37, likely in its lab). Next keep-alive at ~04:38.
       - 04:10 placefix → hosted on the SQUAD MACHINE (beside moveplan), since the solo machine is busy. Sonnet, branch placefix off origin/movepass4r.
         - Scope: placement (grass "protected"; stations finding a flat spot or naming what's missing; air/tree refusal wording); a `shelter` script (2-wide pit, roofed); gives by item not slot; body_wait keeps combat AI; the stale bounds anchor; mine_vein collects drops (fixes the flaky lab count); the GUIDE common-sense line.

@@ -79,6 +79,9 @@ namespace Levy.Common.Agents.Body
 		private static bool FloorNear(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return true; return false; }
 		/// <summary>The row the feet land in stepping off at column <paramref name="x"/> (the first floor within three rows under the feet row), or int.MaxValue.</summary>
 		private static int LandRow(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return fy + k - 1; return int.MaxValue; }
+		/// <summary>Lab switch: LEVY_ROPELEDGE=0 steps off the rope's top toward the nearest floor within three rows under the feet, though a ledge level with the feet is a column or two further.</summary>
+		internal static readonly bool RopeLedgeOn = Environment.GetEnvironmentVariable("LEVY_ROPELEDGE") != "0";
+		private int _ledgeX = int.MinValue;
 		/// <summary>Lab switch: LEVY_ROPELAND=0 steps off the rope's top onto any floor within three rows under the feet, also one lower than the climb's start.</summary>
 		internal static readonly bool RopeLandOn = Environment.GetEnvironmentVariable("LEVY_ROPELAND") != "0";
 		private string Done(AgentBody b) => $"climbed {Math.Max(0, _startY - b.FeetTile.Y)} tiles by rope ({_placed} pieces hung)";
@@ -148,7 +151,8 @@ namespace Levy.Common.Agents.Body
 				// (agent) the floor stepped off onto is above the row the climb started from: a 1-row climb stepped off onto a floor 2 rows lower and answered "climbed 1 tiles" (seg3-045; LEVY_ROPELAND)
 				bool landOk = !RopeLandOn || LandRow(footX, fy) < _startY;
 				if (!landOk && FloorNear(footX, fy)) SwitchHits.Hit("ROPELAND");
-				if ((FloorNear(footX, fy) && landOk && footX != _x && !TileNav.IsSolid(footX, fy) && !TileNav.IsSolid(footX, fy - 1)) || Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; n.velocity = Vector2.Zero; Ropes.Climbed += _startY - fy; return Ok(Done(b) + $", stepped off at ({footX},{fy})"); }
+				bool overLedge = _ledgeX == int.MinValue || (_exitDir < 0 ? n.position.X + 6f <= (_ledgeX + 1) * 16 : n.position.X + n.width - 6f >= _ledgeX * 16);   // (the box 6 px over the ledge's column: it stands there)
+				if ((FloorNear(footX, fy) && landOk && footX != _x && !TileNav.IsSolid(footX, fy) && !TileNav.IsSolid(footX, fy - 1) && overLedge) || Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; n.velocity = Vector2.Zero; Ropes.Climbed += _startY - fy; return Ok(Done(b) + $", stepped off at ({footX},{fy})"); }
 				if (Math.Abs(n.Center.X / 16f - _x) > 6) { b.Kinematic = null; n.noGravity = false; return Fail("could not step off the rope at the top: " + Done(b)); }
 				if (RopeStallOn) { if (float.IsNaN(_stallX) || Math.Abs(n.position.X - _stallX) >= 1f) { _stallX = n.position.X; _stall = 0; } else if (++_stall > 30) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"could not step off the rope at ({_x},{fy}): {Blocker(n, _exitDir, 0)} is in the way; " + Done(b)); } }
 				return null;
@@ -165,7 +169,12 @@ namespace Levy.Common.Agents.Body
 			{
 				// at the goal: step off onto ground when the rope top is over a shaft
 				_vy = 0f;
-				int dirX = 0;
+				int dirX = 0; _ledgeX = int.MinValue;
+				// (agent) a ledge level with the feet within four columns is stepped onto first, as a player steps off a rope's top onto the ledge beside it, before a floor lower down (the step off
+				// at seg1-006 let go over a two-row drop beside the ledge and fell back to a row over its start; LEVY_ROPELEDGE)
+				if (RopeLedgeOn)
+					for (int k = 1; k <= 4 && dirX == 0; k++) foreach (int sd in new[] { -1, 1 })
+						if (TileNav.IsFloor(_x + sd * k, fy + 1) && !TileNav.IsSolid(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && !TileNav.IsSolid(_x + sd * k, fy - 2) && (!RopeStallOn || PathClear(sd, k, fy))) { dirX = sd; _ledgeX = _x + sd * k; SwitchHits.Hit("ROPELEDGE"); break; }
 				for (int k = 1; k <= 4 && dirX == 0; k++) foreach (int sd in new[] { -1, 1 })
 					if (FloorNear(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && (!RopeStallOn || PathClear(sd, k, fy))) { dirX = sd; break; }
 				// at the goal at a shaft's mouth (the feet level with the ground's top row beside the rope, a ledge one row up): the climb asked for is done, as before

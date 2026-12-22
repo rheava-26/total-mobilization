@@ -133,6 +133,8 @@ namespace Levy.Common.Agents.Body
 					for (int x = PillarRoomOn ? lx : cx; x <= (PillarRoomOn ? rx : cx); x++)
 						if (TileNav.IsSolid(x, headRow - k)) { if (x != cx) SwitchHits.Hit("PILLARROOM"); var mp = new Point(x, headRow - k); _mine = new MineAction(mp, false) { Careful = true }; var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
 				if (PillarClearOn && !TilePlacer.Drain(b)) { SwitchHits.Hit("PILLARCLEAR"); return null; }   // the hands free before the jump: under a low roof the body is over the tile for a few ticks only
+				// (agent) a tile that hurts on touch beside or over the rows the jump rises into: the pillar stops there with the reason (LEVY_CLIMBHAZARD)
+				if (BuildUpAction.ClimbHazardOn && BuildUpAction.HazardOver(lx, rx, fy) is Point hz) { SwitchHits.Hit("CLIMBHAZARD"); return Fail($"build_up stopped ({Done(b)}): {AgentWorld.TileName(hz.X, hz.Y)} at ({hz.X},{hz.Y}) is over the climb and hurts on touch; climb elsewhere, or clear it first"); }
 				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
 				b.JumpHeld = true;
 				return null;

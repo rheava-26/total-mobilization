@@ -449,10 +449,12 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Down the column from (x, y) to where the body lands: water, a rope, or a floor within the safe fall.</summary>
 		private void Fall(int x, int y, int cur, float g, byte kind, int used)
 		{
+			int lean = PathSearch.ALean(x, y);
 			for (int d = 1; d <= 400; d++)
 			{
 				int fy = y + d;
 				if (!In(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
+				if (PathSearch.AgentFallFitOn && (lean = PathSearch.ALeanOn(x, fy, lean)) == 0) { SwitchHits.Hit("FALLFIT"); return; }   // (LEVY_FALLFIT)
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
 				if (ASwim(x, fy)) { if (d <= _safe || PathSearch.APool(x, fy)) Relax(x, fy, cur, c, kind, used); return; }
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, kind, used);

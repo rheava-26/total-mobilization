@@ -632,6 +632,13 @@ namespace Levy.Common.Movement
 			if (TileNav.IsBodyClear(far, y)) return true;
 			SwitchHits.Hit("LEDGEFIT"); return false;
 		}
+		/// <summary>(agent) The sides the 20 px body can lean to in column x with its feet in row y, as bits: 1 left, 2 right (each side's body cells clear).</summary>
+		public static int ALean(int x, int y) => (TileNav.IsBodyClear(x - 1, y) ? 1 : 0) | (TileNav.IsBodyClear(x + 1, y) ? 2 : 0);
+		/// <summary>(agent) The leans the falling body can have a row lower: those clear there that it already had (a rigid box keeps its side through a row), both when both are clear and one was held.
+		/// 0: it cannot pass (a shaft that bends from one side to the other under a lip: seg1-037, seg1-039; LEVY_FALLFIT).</summary>
+		public static int ALeanOn(int x, int fy, int lean) { int now = ALean(x, fy); int keep = now & lean; return keep == 0 ? 0 : (now == 3 ? 3 : keep); }
+		/// <summary>Lab switch: LEVY_FALLFIT=0 plans a fall down a column the body fits at each row, also where it would have to change sides between two rows.</summary>
+		public static readonly bool AgentFallFitOn = Environment.GetEnvironmentVariable("LEVY_FALLFIT") != "0";
 		/// <summary>Lab switch: LEVY_LEDGEFIT=0 plans a walk off a ledge into a one-tile hole whose far side is a wall at head height (the body hangs on the ledge).</summary>
 		public static readonly bool AgentLedgeFitOn = Environment.GetEnvironmentVariable("LEVY_LEDGEFIT") != "0";
 		/// <summary>A floor tile whose top is under the tile grid's row line: a half block or a slope (a body on it stands up to half a tile lower than on a full block).</summary>
@@ -743,10 +750,12 @@ namespace Levy.Common.Movement
 		private void AFall(int x, int y, int cur, float g)
 		{
 			int lim = _wings || _aSafe <= 0 ? LongFallTiles : _aSafe;
+			int lean = ALean(x, y);
 			for (int d = 1; d <= LongFallTiles; d++)
 			{
 				int fy = y + d;
 				if (!InWindow(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
+				if (AgentFallFitOn && (lean = ALeanOn(x, fy, lean)) == 0) { SwitchHits.Hit("FALLFIT"); return; }
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
 				if (ASwim(x, fy)) { if (d <= lim || APool(x, fy)) Relax(x, fy, cur, c, KindFall); return; }   // (a fall past the safe fall only into a settled pool: a stream or a puddle does not break it)
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)

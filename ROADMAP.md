@@ -489,6 +489,25 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - ✅ SQUAD RUN SUMMARY pushed (49f22ba on run-1220-squad, top of docs/agents/runs/2026-12-20-squad-run.md).
+    - ~2 h of play, ~3.5 game days, 55 deaths: Calypso 23, Belle 15, Ada 11, Sydney 6, Montiago 0, Jeremy 0.
+      - 15 respawn-loop falls (all before the fix); 6 other falls (3 into Ada's SECOND shaft at x 3226, 30 tiles east, outside the spread); 24 night mobs at spawn; 10 other.
+    - The eastern Haiku trio (Montiago miner, Jeremy quartermaster, Sydney crafter) did best: 15 gives, a shared base, the squad's only weapon upgrade (Sydney's Iron Shortsword).
+    - Ada (Opus) went deepest (Gold Chest: Mace, 77 rope, potions), dug both shafts, and owned it: "@a3 my bad, that's my shaft! Plugging it now." Her line: "Anyone else find respawning at night is just a 2-second commercial break?"
+    - Calypso fixed the loop herself with 2 stone blocks.
+    - Six agents cost the machine nearly nothing (server 16-21% of a core, agents ~200 MB each). The limit was account usage; $33.59 reported for completed sessions.
+    - NEW PROBLEMS → QUEUE `placefix` after agentevents:
+      - body_place was the most-refused call for 4/6 agents (Sydney 50×). Stations need a flat solid row, which caves rarely have, and shelter blocks were refused ON GRASS ("protected"), on air and on trees, so NOBODY COULD BUILD THE NIGHT BOX several asked for.
+      - Gives by bag slot hand over the wrong item when slots shift.
+      - body_wait doesn't fight back (died "resting" next to a Clad Crab).
+      - A stale bounds anchor kept refusing digs after the bounds were cleared.
+      - mine_vein ore never reaches the bag.
+    - Movement evidence relayed to movepass4r-2:
+      - the build_up empty-reason stall;
+      - the path cap refusing a 48-up climb (237 tiles for 53);
+      - dig_to next-step and 401;
+      - go_to overhang and "a way exists";
+      - explore drift.
   - ⛔→▶ 12-21 ~02:50 UTC: the 5-HOUR LIMIT hit AGAIN (movepass4r-2 and agentevents failed with HTTP 429). The container rebooted; disk kept. 12-22 02:00 UTC Eve: "You can restart." (The weekly limit has reset since: this is the new week's allowance.)
     - movepass4r-2 RESUMED via SendMessage. It pushed a98a63d (water: a jump up a hole the 20 px body fits + swim out to the planned bank), a4d5b05 (full held swim jump) and 8ada5e2 (mine/place walk ends once in reach; a short walk counts a few px as headway).
     - agentevents RESUMED. It had 10 UNCOMMITTED files and nothing pushed; told it to commit and push the WIP first.

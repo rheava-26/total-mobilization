@@ -90,13 +90,21 @@ namespace Levy.Common.Agents.Body
 			int lx = (int)(n.position.X / 16f), rx = DigEdgeOn ? (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1 : (int)((n.position.X + n.width - 1) / 16f);   // (agent) the last column the body's box reaches into, as the tile collision counts it: a body 0.8 px into a third column stood on it over the shaft it had dug (seg1-003; LEVY_DIGEDGE)
 			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_cleared > 0 ? $", {_cleared} tree{(_cleared == 1 ? "" : "s")} or clutter cleared from the way" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
-			_todo.Clear(); _placeAt = null; _placeBridge = false;
+			_todo.Clear(); _placeAt = null; _placeBridge = false; _holdTries = 0;
 			if (DigBesideOn && _beside) { _beside = false; SwitchHits.Hit("DIGBESIDE"); }   // (agent) "dig down beside a hole" is one step's choice: it stuck for the rest of the dig and kept every later step from being bridged (seg2-006; LEVY_DIGBESIDE)
+			// (agent) a block the body's own box reaches into (a body set down on a tile's centre is 2 px into a wall beside it): it is mined first, as every step assumes the body's own columns are clear
+			// (seg1-053, seg1-058, seg1-060: the body never moved off its start, and the dig mined only the columns past the one it was stuck in; LEVY_DIGEMBED)
+			if (DigEmbedOn)
+				for (int x = lx; x <= rx; x++)
+					for (int y = (int)(n.position.Y / 16f); y <= f.Y; y++)
+						if (Blocks(x, y) && !(y == f.Y && (Main.tile[x, y].IsHalfBlock || Main.tile[x, y].Slope != SlopeType.Solid)) && WorldGen.CanKillTile(x, y) && !Protects(x, y, out _, out _, b.Inv) && !TileNav.HasLava(x, y - 1)) { _todo.Enqueue(new Point(x, y)); SwitchHits.Hit("DIGEMBED"); }   // (a slope or half block at the feet is what the body stands on, not in its way)
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
 				// straight down: a shaft the body's width (a platform under the feet too: the body stands on it, and the step down was never reached)
 				for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1) || (ShaftPlatformsOn && TileNav.IsPlatform(x, f.Y + 1) && !Protects(x, f.Y + 1, out _, out _, b.Inv))) _todo.Enqueue(new Point(x, f.Y + 1));
+				// (agent) a slope or a half block in the body's own rows holds it up by a corner: it goes too (seg1-025, seg1-026 hung 4 px over a cleared step in a flooded cave; LEVY_DIGHOLD)
+				if (DigHoldOn) for (int x = lx; x <= rx; x++) for (int y = f.Y - 1; y <= f.Y; y++) if (Blocks(x, y) && !_todo.Contains(new Point(x, y))) { _todo.Enqueue(new Point(x, y)); SwitchHits.Hit("DIGHOLD"); }
 				next = new Point(f.X, f.Y + 1);
 			}
 			else
@@ -143,6 +151,21 @@ namespace Levy.Common.Agents.Body
 				{ _placeAt = new Point(next.X, next.Y + 1); _placeType = b.Bag[brs].type; _placeBridge = true; SwitchHits.Hit("DIGBRIDGE"); }
 			}
 			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) { _placeAt = null; _placeBridge = false; }
+			// (agent) a bridge piece with nothing beside it to attach to (the gap is two or more tiles across): the piece next to the floor the body stands on goes down first,
+			// and the step is planned again from there, as a player bridges out from the edge (seg1-066, seg1-080: "a block needs a block next to it", planned until the dig gave up; LEVY_DIGANCHOR)
+			// The same where the step's piece would hold but an open tile is left between the body's floor and the step: the body stood at the edge with the hole under its own
+			// leading 2 px, and the walk refused the gap as a drop (seg2-035).
+			if (DigAnchorOn && _placeBridge && _placeAt is Point pb)
+			{
+				int bd = Math.Sign(pb.X - f.X); Point? anchor = null;
+				for (int k = 1, x = pb.X - bd; k <= 4 && bd != 0; k++, x -= bd)
+				{
+					if (TileNav.IsSolid(x, pb.Y) || TileNav.IsFloor(x, pb.Y) || TileNav.HasLava(x, pb.Y)) break;
+					if (PlaceAction.AttachOk(x, pb.Y)) anchor = new Point(x, pb.Y);   // the open tile nearest the floor the body stands on
+				}
+				if (anchor.HasValue && (!PlaceAction.AttachOk(pb.X, pb.Y) || TileNav.IsFloor(anchor.Value.X - bd, pb.Y)))
+				{ _placeAt = anchor; next = f; SwitchHits.Hit("DIGANCHOR"); if (AgentLinkLab.On) Tr($"plan {_steps}: an open tile lies between the body's floor and the step; laying ({anchor.Value.X},{anchor.Value.Y}) from the edge first"); }
+			}
 			// (agent) a block the step must mine that vanilla will not break while a tree, a cactus or a pot stands on it (the grass under a tree): a player fells the tree with an axe or breaks the clutter first,
 			// and without an axe a step down goes straight down beside the tree instead (five digs from the surface stopped at once on "something rests on it"; LEVY_DIGTREE)
 			if (DigTreeOn)
@@ -156,10 +179,10 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
 						return null;
 					}
-					if (pass > 0 && SideStep(f, top.X, _goal.X, out Point side))
+					if (pass > 0 && _sideSteps < 3 && SideStep(f, top.X, _goal.X, b.Inv, out Point side))
 					{
 						// the body's own columns are under the tree too: a step aside, away from it, and the dig goes on from there
-						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side;
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side; _sideSteps++;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: the body stands under the tree too; stepping aside to ({side.X},{side.Y})");
 						return null;
 					}
@@ -169,6 +192,28 @@ namespace Levy.Common.Agents.Body
 					for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1) || (ShaftPlatformsOn && TileNav.IsPlatform(x, f.Y + 1) && !Protects(x, f.Y + 1, out _, out _, b.Inv))) _todo.Enqueue(new Point(x, f.Y + 1));
 					next = new Point(f.X, f.Y + 1);
 					if (AgentLinkLab.On) Tr($"plan {_steps}: a tree stands on ({rp.X},{rp.Y}) and the bag has no axe; this step goes straight down");
+				}
+			// (agent) furniture (or the block it stands on or hangs from) in the step's way: a step down goes straight down instead, and a body over it steps aside, as a player digs round a chest or a dropper
+			// (seg1-007, seg1-041, seg1-042: digs by Ada's own furniture stopped at once; LEVY_DIGAROUND)
+			if (DigAroundOn)
+				for (int pass = 0; pass < 2 && FurnitureIn(_todo, b, out Point fu); pass++)
+				{
+					SwitchHits.Hit("DIGAROUND");
+					if (pass == 0 && next.Y > f.Y && next.X != f.X && !_beside)
+					{
+						_todo.Clear(); _placeAt = null; _placeBridge = false;
+						for (int x = lx; x <= rx; x++) if (Blocks(x, f.Y + 1) || (ShaftPlatformsOn && TileNav.IsPlatform(x, f.Y + 1) && !Protects(x, f.Y + 1, out _, out _, b.Inv))) _todo.Enqueue(new Point(x, f.Y + 1));
+						next = new Point(f.X, f.Y + 1);
+						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the step's way; this step goes straight down");
+						continue;
+					}
+					if (_sideSteps < 3 && next.Y > f.Y && next.X == f.X && SideStep(f, fu.X, _goal.X, b.Inv, out Point side2))   // (a shaft step: from a column aside the shaft misses it)
+					{
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side2; _sideSteps++;
+						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the way down; stepping aside to ({side2.X},{side2.Y})");
+						return null;
+					}
+					break;
 				}
 			foreach (var p in _todo) if (Protects(p.X, p.Y, out int pfx, out int pfy, b.Inv)) return Fail($"the dig is blocked by {AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other furniture or stations. Dig around it (dig_to a tile beside it), or break it yourself with body_mine if you mean to ({_steps} steps, {_mined} blocks mined so far)");
 			foreach (var p in _todo) if (TileNav.HasLava(p.X, p.Y) || TileNav.HasLava(p.X, p.Y - 1)) return Fail($"lava at ({p.X},{p.Y}) next to the dig; stopped (block it with a block, or drink Obsidian Skin)");
@@ -278,8 +323,19 @@ namespace Levy.Common.Agents.Body
 			if (_dropping) b.KeyDropMode = 1;   // the held key walks off the edge (a drop deeper than a safe fall is still refused)
 			b.Steer = true; // a dig step is a tile or two through the passage the dig cut: walked straight, not routed (a route to it wandered 300 tiles in a real cave)
 			var w = _walk.Step(b);
+			// (agent) the feet on the step itself count as the step reached, also when the walk was aimed at the stand beside it (the step had no floor when it was planned):
+			// a body that dropped onto the step was walked at a stand a wall kept it 1 px from, for 150 ticks a step (seg1-036; LEVY_DIGFEET)
+			if (DigFeetOn && w == null && _walk.Stand != _next && b.FeetTile == _next && b.Npc.AgentGrounded) { w = AgentActionResult.Success($"on the step ({_next.X},{_next.Y})"); b.Goal = null; SwitchHits.Hit("DIGFEET"); }
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
-			if (w == null && _walk.Ticks < 150) return null;
+			// (agent) a body that has not moved for half a second above a step down, resting on a tile it only partly covers, is not waited on for the whole walk (LEVY_DIGHOLD)
+			bool held = false;
+			if (DigHoldOn && w == null && _holdTries < 2)
+			{
+				var nn = b.Npc.NPC;
+				if (_walk.Ticks == 30) _holdPos = nn.position;
+				else if (_walk.Ticks >= 60 && _walk.Ticks % 15 == 0 && Vector2.Distance(nn.position, _holdPos) < 2f && b.FeetTile.Y < _next.Y && Math.Abs(nn.velocity.Y) < 0.5f && HoldTiles(b, _next.Y).Count > 0) held = true;
+			}
+			if (w == null && _walk.Ticks < 150 && !held) return null;
 			if (AgentLinkLab.On) Tr($"walk to ({_walk.Stand.X},{_walk.Stand.Y}) {(w == null ? "timed out" : w.Ok ? "arrived" : "failed: " + w.Reason)} after {_walk.Ticks} ticks; feet ({b.FeetTile.X},{b.FeetTile.Y}) still {b.Npc.StillReason()}");
 			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
 			// (agent) on the step the body plants its feet: it arrived with run speed still on it and slid on into the next column while the next piece went down (seg2-006 slid off its bridge's end; LEVY_DIGSTOP)
@@ -287,6 +343,15 @@ namespace Levy.Common.Agents.Body
 			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out.
 			// An "arrival" that moved nothing (the walk went to the tile the body already stood on, because the step itself had no floor) counts the same (LEVY_DIGSPIN): 12 digs planned that step 401 times in 8 s
 			var fe = b.FeetTile; int placed = _stairBlocks + _bridged;
+			// (agent) a step below not reached, and the body rests on a tile it covers only in part (a slope's low corner, the corner of the floor it stepped off): that tile is mined and the step walked again,
+			// as a player breaks the block caught under a foot (seg1-025, seg1-026: "the step is under water", 4 px over a cleared step; LEVY_DIGHOLD)
+			if (DigHoldOn && fe.Y < _next.Y && _holdTries < 2 && Math.Abs(b.Npc.NPC.velocity.Y) < 0.5f && HoldTiles(b, _next.Y) is List<Point> hold && hold.Count > 0)
+			{
+				_holdTries++; SwitchHits.Hit("DIGHOLD");
+				foreach (var p in hold) _todo.Enqueue(p);
+				if (AgentLinkLab.On) Tr($"the body rests above the step on {string.Join(" ", hold.ConvertAll(p => $"({p.X},{p.Y})"))}; mining it");
+				return null;
+			}
 			bool same = fe == _lastFeet && _mined == _lastMined && (!DigSpinOn || placed == _lastPlaced);
 			if (DigSpinOn && ((same && w != null) || (fe == _lastFeet && _mined == _lastMined && placed != _lastPlaced))) SwitchHits.Hit("DIGSPIN");
 			if (same && (w == null || DigSpinOn)) { if (++_samePlans >= 3) return Fail(StuckText(b, fe)); }
@@ -408,7 +473,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>
 		internal static readonly bool DigStepOn = Environment.GetEnvironmentVariable("LEVY_DIGSTEP") != "0";
 		/// <summary>A tile up to eight columns aside (toward the goal first, else away from the tree at <paramref name="treeX"/>) the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on (a forest has a tree every few columns).</summary>
-		private static bool SideStep(Point f, int treeX, int goalX, out Point side)
+		private static bool SideStep(Point f, int treeX, int goalX, AgentInventory inv, out Point side)
 		{
 			int first = goalX != f.X ? Math.Sign(goalX - f.X) : (treeX >= f.X ? -1 : 1);
 			foreach (int d in new[] { first, -first })
@@ -416,12 +481,39 @@ namespace Levy.Common.Agents.Body
 				{
 					int sx = f.X + d * k;
 					if (!TileNav.IsBodyClear(sx, f.Y)) break;
-					if (!TileNav.IsStandable(sx, f.Y)) continue;
+					if (!TileNav.IsStandable(sx, f.Y)) break;   // (a column with no floor on the way: the walk aside refuses the gap as a drop, seg1-041)
 					bool clear = true;
-					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _)) clear = false;
+					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _) || (DigAroundOn && Protects(x, f.Y + 1, out _, out _, inv))) clear = false;
 					if (clear) { side = new Point(sx, f.Y); return true; }
 				}
 			side = default; return false;
+		}
+		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
+		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
+		private int _sideSteps, _holdTries; private Vector2 _holdPos;
+		/// <summary>Lab switch: LEVY_DIGANCHOR=0 lays only the piece under the step (with nothing beside it to attach to, it never goes down).</summary>
+		internal static readonly bool DigAnchorOn = Environment.GetEnvironmentVariable("LEVY_DIGANCHOR") != "0";
+		/// <summary>Lab switch: LEVY_DIGEMBED=0 leaves a block the body's own box reaches into as it is (every step assumes the body's columns are clear).</summary>
+		internal static readonly bool DigEmbedOn = Environment.GetEnvironmentVariable("LEVY_DIGEMBED") != "0";
+		/// <summary>Lab switch: LEVY_DIGFEET=0 counts a dig step reached only at the walk's stand (feet already on the step beside it walk on).</summary>
+		internal static readonly bool DigFeetOn = Environment.GetEnvironmentVariable("LEVY_DIGFEET") != "0";
+		/// <summary>Lab switch: LEVY_DIGHOLD=0 leaves a slope or a tile corner under the body above a step down as it is (the step is walked at until the dig gives up).</summary>
+		internal static readonly bool DigHoldOn = Environment.GetEnvironmentVariable("LEVY_DIGHOLD") != "0";
+		/// <summary>The solid tiles the body's box (and the pixel under it) touches, down to the step's row: what holds it above a step down. Not furniture, not a block under a tree, not beside lava.</summary>
+		private static List<Point> HoldTiles(AgentBody b, int stepY)
+		{
+			var n = b.Npc.NPC; var res = new List<Point>();
+			int x0 = (int)(n.position.X / 16f), x1 = (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1, y0 = (int)(n.position.Y / 16f), y1 = Math.Min((int)((n.Bottom.Y + 1f) / 16f), stepY);
+			for (int x = x0; x <= x1; x++)
+				for (int y = y0; y <= y1; y++)
+					if (Blocks(x, y) && WorldGen.CanKillTile(x, y) && !Protects(x, y, out _, out _, b.Inv) && !TileNav.HasLava(x, y) && !TileNav.HasLava(x, y - 1)) res.Add(new Point(x, y));
+			return res;
+		}
+		/// <summary>The furniture (or the furniture on or under a block) that keeps the first of <paramref name="todo"/> from being mined by a dig.</summary>
+		private static bool FurnitureIn(IEnumerable<Point> todo, AgentBody b, out Point fu)
+		{
+			foreach (var p in todo) if (Protects(p.X, p.Y, out int fx, out int fy, b.Inv)) { fu = new Point(fx, fy); return true; }
+			fu = default; return false;
 		}
 		/// <summary>Lab switch: LEVY_DIGTREE=0 stops a dig at a block a tree or clutter stands on, as before (vanilla will not break it).</summary>
 		internal static readonly bool DigTreeOn = Environment.GetEnvironmentVariable("LEVY_DIGTREE") != "0";

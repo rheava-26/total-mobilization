@@ -77,6 +77,10 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>Ground within three rows under a tile at the rope's top: the body steps off onto it and drops the last tile or two.</summary>
 		private static bool FloorNear(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return true; return false; }
+		/// <summary>The row the feet land in stepping off at column <paramref name="x"/> (the first floor within three rows under the feet row), or int.MaxValue.</summary>
+		private static int LandRow(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return fy + k - 1; return int.MaxValue; }
+		/// <summary>Lab switch: LEVY_ROPELAND=0 steps off the rope's top onto any floor within three rows under the feet, also one lower than the climb's start.</summary>
+		internal static readonly bool RopeLandOn = Environment.GetEnvironmentVariable("LEVY_ROPELAND") != "0";
 		private string Done(AgentBody b) => $"climbed {Math.Max(0, _startY - b.FeetTile.Y)} tiles by rope ({_placed} pieces hung)";
 
 		public override AgentActionResult Tick(AgentBody b)
@@ -87,7 +91,10 @@ namespace Levy.Common.Agents.Body
 			{
 				// at the top: slide sideways until there is floor under the body, then let go
 				int footX = (int)(n.Center.X / 16f); Progress = $"stepping off the rope at ({footX},{fy})";
-				if ((FloorNear(footX, fy) && footX != _x && !TileNav.IsSolid(footX, fy) && !TileNav.IsSolid(footX, fy - 1)) || Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; n.velocity = Vector2.Zero; Ropes.Climbed += _startY - fy; return Ok(Done(b) + $", stepped off at ({footX},{fy})"); }
+				// (agent) the floor stepped off onto is above the row the climb started from: a 1-row climb stepped off onto a floor 2 rows lower and answered "climbed 1 tiles" (seg3-045; LEVY_ROPELAND)
+				bool landOk = !RopeLandOn || LandRow(footX, fy) < _startY;
+				if (!landOk && FloorNear(footX, fy)) SwitchHits.Hit("ROPELAND");
+				if ((FloorNear(footX, fy) && landOk && footX != _x && !TileNav.IsSolid(footX, fy) && !TileNav.IsSolid(footX, fy - 1)) || Age > MaxTicks - 30) { b.Kinematic = null; n.noGravity = false; n.velocity = Vector2.Zero; Ropes.Climbed += _startY - fy; return Ok(Done(b) + $", stepped off at ({footX},{fy})"); }
 				if (Math.Abs(n.Center.X / 16f - _x) > 6) { b.Kinematic = null; n.noGravity = false; return Fail("could not step off the rope at the top: " + Done(b)); }
 				if (RopeStallOn) { if (Math.Abs(n.position.X - _stallX) >= 1f) { _stallX = n.position.X; _stall = 0; } else if (++_stall > 30) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"could not step off the rope at ({_x},{fy}): {Blocker(n, _exitDir, 0)} is in the way; " + Done(b)); } }
 				return null;

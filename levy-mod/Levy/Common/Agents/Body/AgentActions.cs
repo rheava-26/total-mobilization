@@ -496,7 +496,7 @@ namespace Levy.Common.Agents.Body
 			return Reach(b);
 		}
 
-		private static bool AttachOk(int x, int y)
+		internal static bool AttachOk(int x, int y)
 		{
 			Tile c = Main.tile[x, y];
 			if (c.WallType > 0) return true;

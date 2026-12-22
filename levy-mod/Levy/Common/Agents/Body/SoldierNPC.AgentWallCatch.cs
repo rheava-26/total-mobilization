@@ -57,6 +57,9 @@ namespace Levy.Content.NPCs
 			int spikes = Abilities.SpikedBoots;
 			if (spikes <= 0 || n.noGravity || n.wet || n.lavaWet || n.honeyWet || _flying || _clmOn || _hkPhase != HookPhase.Idle || Abilities.NoFallDamage) { _wcDir = 0; return; }
 			if (!(n.velocity.Y > (spikes >= 2 ? 0f : 0.5f))) { _wcDir = 0; return; }
+			// a body on a rope (a route's rope run, climb_rope, a rope hung by a dig) is held by it, as a player on a rope is not sliding
+			if (_arPts != null) { _wcDir = 0; return; }
+			{ int rc = (int)(n.Center.X / 16f); for (int ry = (int)(n.position.Y / 16f); ry <= (int)((n.position.Y + n.height - 1f) / 16f); ry++) if (RopeAt(rc, ry)) { _wcDir = 0; return; } }
 			int row = (int)(n.position.Y / 16f);
 			int fallen = _fallStartRow == int.MinValue ? 0 : Math.Max(0, row - _fallStartRow);
 			int free = 25 + Math.Max(0, Abilities.ExtraFall);

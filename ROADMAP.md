@@ -518,6 +518,7 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 05:10 check-in: this box up 2:10. movepass4r 8820660; moveplan stuck at c8045e3 since ~04:39; placefix not on origin; solo 74cad34. Asked the squad session for a status.
       - ✅ agentevents MERGED (509c1d2). Builder's full lab 546/0.
         - (1) human_died to every agent, wherever the death happens, quoting the chat death line; a new squad_died event.
         - (2) The world-load Deploy places saved agent bodies near spawn via AgentSafeRespawn. Levy saves no body position.

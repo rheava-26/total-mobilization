@@ -25,7 +25,7 @@ namespace Levy.Common.Agents.Body
 		public enum St { Running, Found, Partial, Failed }
 
 		/// <summary>One leg of a plan: walk to a tile, dig to it, climb this many rows, or bridge to it.</summary>
-		public struct Leg { public byte Kind; public Point From, To; public int Rows; public int Blocks; public int Dx, Dy; public int I0, I1; }
+		public struct Leg { public byte Kind; public Point From, To; public int Rows; public int Blocks; public int Dx, Dy; }
 
 		// the body and its bag, read at Begin
 		/// <summary>Lab switch: LEVY_CLIMBHEAD=0 plans a platform climb under a block build_up will not mine (A/B).</summary>
@@ -120,14 +120,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The flood's cost to stand at (x, y), +inf when it did not get there.</summary>
 		public float ReachCost(int x, int y) { if (!_flood || _g == null || !In(x, y)) return float.PositiveInfinity; int i = Idx(x, y); return _stamp[i] == _gen && _closed[i] ? _g[i] : float.PositiveInfinity; }
 		public void EndReach() { _flood = false; Release(); }
-		/// <summary>The flood's way to (x, y) as a walk leg's cells (the start left out), for <see cref="LegWaypoints"/>; null when it did not get there.</summary>
-		public List<(Point P, byte K)> ReachPath(int x, int y)
-		{
-			if (float.IsPositiveInfinity(ReachCost(x, y))) return null;
-			var l = new List<(Point P, byte K)>(); int si = Idx(_s.X, _s.Y);
-			for (int n = Idx(x, y); n >= 0 && n != si && l.Count < 4000; n = _from[n]) l.Add((new Point(_ox + n % _w, _oy + n / _w), _kind[n]));
-			l.Reverse(); return l;
-		}
+
 		private bool _flood;
 
 		private bool Begin(AgentBody b, Point from, Point to, bool work, Rectangle? area)
@@ -574,7 +567,7 @@ namespace Levy.Common.Agents.Body
 			for (int n = end; n >= 0 && n != si && _path.Count < 4000; n = _from[n]) _path.Add((new Point(_ox + n % _w, _oy + n / _w), _kind[n]));
 			_path.Reverse();
 			Cost = _g[end]; End = new Point(_ox + end % _w, _oy + end / _w);
-			Point prev = _s; WorkCost = 0f; int pi = 0;
+			Point prev = _s; WorkCost = 0f;
 			foreach (var (p, kd) in _path)
 			{
 				PathTiles += Math.Sqrt((p.X - prev.X) * (p.X - prev.X) + (p.Y - prev.Y) * (p.Y - prev.Y));
@@ -585,9 +578,9 @@ namespace Levy.Common.Agents.Body
 				if (kd == EBridge) BridgePieces++;
 				var last = Legs.Count > 0 ? Legs[^1] : default;
 				bool merge = Legs.Count > 0 && last.Kind == kd && (kd != EDig || (last.Dx == dx && last.Dy == dy));
-				if (merge) { last.To = p; last.Rows++; last.Blocks += blocks; last.I1 = pi; Legs[^1] = last; }
-				else Legs.Add(new Leg { Kind = kd, From = prev, To = p, Rows = 1, Blocks = blocks, Dx = dx, Dy = dy, I0 = pi, I1 = pi });
-				prev = p; pi++;
+				if (merge) { last.To = p; last.Rows++; last.Blocks += blocks; Legs[^1] = last; }
+				else Legs.Add(new Leg { Kind = kd, From = prev, To = p, Rows = 1, Blocks = blocks, Dx = dx, Dy = dy });
+				prev = p;
 			}
 			foreach (var l in Legs) if (l.Kind != EWalk) WorkCost += 1;
 			if (Legs.Count > 0) PlansWork += Legs.Any(l => l.Kind != EWalk) ? 1 : 0;
@@ -598,26 +591,6 @@ namespace Levy.Common.Agents.Body
 			if (a.X == b.X) { for (int x = b.X - 1; x <= b.X; x++) if (TileNav.IsSolid(x, b.Y)) n++; return Math.Max(1, n); }
 			for (int y = Math.Min(a.Y, b.Y) - 3; y <= Math.Max(a.Y, b.Y); y++) if (TileNav.IsSolid(b.X, y)) n++;
 			return Math.Max(1, n);
-		}
-
-		/// <summary>
-		/// (agent) The waypoints of a walk leg as the route follower takes them (bottom-centre, the leg's start left out): a waypoint where the row changes (the last cell of a level run, a takeoff, a landing), one every 8 rows down a long fall,
-		/// and the leg's end; kind 0 throughout. Null when the leg hangs on a rope or vine somewhere (the route planner's own rope steps carry those).
-		/// </summary>
-		public static List<Vector2> LegWaypoints(List<(Point P, byte K)> path, Leg leg, Point from, out List<byte> kinds)
-		{
-			kinds = null; if (leg.Kind != EWalk || leg.I0 < 0 || leg.I1 >= path.Count || leg.I1 < leg.I0) return null;
-			var pts = new List<Vector2>(); kinds = new List<byte>(); Point prev = from;
-			for (int i = leg.I0; i <= leg.I1; i++)
-			{
-				var c = path[i].P;
-				if (ARope(c.X, c.Y) && !AStand(c.X, c.Y)) { kinds = null; return null; }
-				bool last = i == leg.I1;
-				if (!last && path[i + 1].P.Y == c.Y && prev.Y == c.Y) { prev = c; continue; }   // inside a level run
-				if (c.X == prev.X && c.Y - prev.Y > 8) for (int yy = prev.Y + 8; yy < c.Y - 4; yy += 8) { pts.Add(TileNav.BottomCentre(c.X, yy)); kinds.Add(0); }   // a long fall: a point every 8 rows down its column
-				pts.Add(TileNav.BottomCentre(c.X, c.Y)); kinds.Add(0); prev = c;
-			}
-			return pts.Count > 0 ? pts : null;
 		}
 
 		/// <summary>The tiles of the plan, for a lab: "walk>(x,y) dig>(x,y)x3".</summary>

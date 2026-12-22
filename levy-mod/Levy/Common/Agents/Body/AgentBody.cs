@@ -76,9 +76,6 @@ namespace Levy.Common.Agents.Body
 		internal Func<SoldierNPC, bool> Kinematic;
 
 		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
-		/// <summary>(agent) The waypoints a trip's walk leg was planned on (bottom-centre, the leg's start left out), for the goal tile <see cref="LegGoal"/>: the route follower takes them as the route instead of asking the route planner
-		/// for its own way (SoldierNPC.Route.cs, LEVY_LEGROUTE). Taken once; a body that stalls or strays on them asks the planner as before.</summary>
-		internal List<Vector2> LegPts; internal List<byte> LegKinds; internal Point LegGoal;
 		internal bool WantStill => Still;
 		/// <summary>The running action is a held direction key (hold, or a jump with a direction): the body may step off a ledge (see SoldierNPC.AgentKeyDrop).</summary>
 		internal bool KeyDrop { get => KeyDropMode > 0; set => KeyDropMode = value ? 1 : 0; }
@@ -105,7 +102,7 @@ namespace Levy.Common.Agents.Body
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (n.Par != null && n.Par.GravDir < 0 && global::Levy.Common.Agents.Parity.BodyGravity.Refuses(a.Name)) return AgentActionResult.Fail($"{a.Name} walks on the floor and gravity is flipped: flip_gravity back first, or walk_ceiling along the ceiling");
 			if (_cur != null) return AgentActionResult.Fail($"the body is busy with {_cur.Name}: wait for it to end (script_status shows how far it is), or call cancel_action to stop it");
-			LastResult = null; Hands = AgentFrame.UseState.Fresh; LegPts = null; LegKinds = null;
+			LastResult = null; Hands = AgentFrame.UseState.Fresh;
 			AgentActionResult res;
 			int prevLava = TileNav.LavaAllow; TileNav.LavaAllow = n.Par?.LavaAllow ?? 0; // PARITY: a lava-proof body's own tile questions (stand here? route?) see lava as open
 			try { res = a.Start(this); }

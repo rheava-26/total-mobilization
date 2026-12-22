@@ -250,12 +250,6 @@ namespace Levy.Common.Agents.Scripts
 						bestS = s; best = new Point(x, y);
 					}
 				}
-			if (reach != null && bestS > double.MinValue)
-			{
-				// the walk there goes on the flood's own cells (the route planner asked again found another way, or none)
-				var rp = reach.ReachPath(best.X, best.Y);
-				_reachPts = rp == null || rp.Count == 0 ? null : Wayfinder.LegWaypoints(rp, new Wayfinder.Leg { Kind = Wayfinder.EWalk, I0 = 0, I1 = rp.Count - 1 }, body.FeetTile, out _reachKinds);
-			}
 			} finally { reach?.EndReach(); }
 			// a W / E / surface run that was blocked by a hostile biome ahead does not turn round and wander back: it stops at the edge
 			if (blockedAhead && (Mode == "W" || Mode == "E" || Mode == "surface") && (bestS == double.MinValue || Dir * (best.X - bx) <= 0))
@@ -269,8 +263,7 @@ namespace Levy.Common.Agents.Scripts
 				if (reach == null && _reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
 				_reachTries = 0;
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
-				var lp = reach != null ? _reachPts : null; var lk = _reachKinds;
-				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => { var r = b.GoTo(target, true); if (lp != null && r != null && r.Ok && b.IsBusy && b is AgentBody ab) { ab.LegPts = lp; ab.LegKinds = lk; ab.LegGoal = target; } return r; });
+				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target, true));
 				return true;
 			}
 			if (NoDig) return false;
@@ -298,7 +291,7 @@ namespace Levy.Common.Agents.Scripts
 			return true;
 		}
 
-		private int _reachTries; private List<Vector2> _reachPts; private List<byte> _reachKinds;
+		private int _reachTries;
 		private readonly List<Vector2> _reachPath = new();
 		/// <summary>Lab switch: LEVY_WAYREACH=0 checks explore targets with the old 3000-node short search.</summary>
 		internal static readonly bool WayReachOn = Environment.GetEnvironmentVariable("LEVY_WAYREACH") != "0";

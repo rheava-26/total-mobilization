@@ -92,8 +92,7 @@ namespace Levy.Content.NPCs
 				if (_rt != null && _rtGoal != g) RouteReset();
 				if ((uint)now - _rtAsked < 20u && _rt == null) return false;
 				_rtAsked = (uint)now;
-				_rt = Abilities.AgentNav ? AgentLegRoute(g) : null;   // (agent) a trip's walk leg goes on the trip's own planned cells (SoldierNPC.Agent.cs, LEVY_LEGROUTE)
-				_rt ??= RoutePlanner.Get(me, goalBottom, Abilities, _rtVariant, _rtBan);
+				_rt = RoutePlanner.Get(me, goalBottom, Abilities, _rtVariant, _rtBan);
 				_rtGoal = g; _rtIdx = 0; _rtLegSent = new Vector2(float.MinValue);
 				if (_rt == null) return false;
 			}

@@ -102,13 +102,6 @@ namespace Levy.Common.Agents.Body
 						if (r == null && _sub.Age > _sub.MaxTicks) r = Fail(_sub.Name + " timed out" + (_sub.Progress != null ? " (" + _sub.Progress + ")" : ""));
 						Progress = $"{LegWord(_leg)} on the way to {P(_stand)}" + (_sub.Progress != null ? ": " + _sub.Progress : "");
 					}
-					if (_legRouted && _walk != null && (r != null && !r.Ok || (r == null && _legIdle >= 300)))
-					{
-						// (agent) the walk on the plan's own cells made no headway: the route planner's own way gets the rest of the leg before the leg counts as failed (sq2-055: a 6-row jump the body did not make,
-						// where the planner's way went round; LEVY_LEGROUTE)
-						_legRouted = false; b.LegPts = null; b.LegKinds = null; b.Npc.RouteReset(); _walk = new Walker(_leg.To, 1, 1); _legMark = b.FeetTile; _legIdle = 0; SwitchHits.Hit("LEGROUTEBACK");
-						return null;
-					}
 					if (r == null)
 					{
 						// a leg that makes no headway (the body stays within a tile and nothing is mined) for eight seconds ends as failed: the way is planned again around it
@@ -121,7 +114,7 @@ namespace Levy.Common.Agents.Body
 				}
 			}
 		}
-		private Point _legMark; private int _legMined, _legIdle; public static long IdleAborts; private bool _legRouted;
+		private Point _legMark; private int _legMined, _legIdle; public static long IdleAborts;
 		public static long Hops => global::Levy.Content.NPCs.SoldierNPC.AgentHops;
 		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
 		internal static readonly bool WatchOn = Environment.GetEnvironmentVariable("LEVY_TRAVELWATCH") != "0";
@@ -190,15 +183,10 @@ namespace Levy.Common.Agents.Body
 
 		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
 		{
-			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legRouted = false; _legFeet = b.FeetTile; _legMark = _legFeet; _legMined = 0; _legIdle = 0;
+			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile; _legMark = _legFeet; _legMined = 0; _legIdle = 0;
 			switch (leg.Kind)
 			{
-				case Wayfinder.EWalk:
-					_walk = new Walker(leg.To, 1, 1);
-					// (agent) the leg is walked on the plan's own cells: the route planner asked again for the same leg found a different way (round a cliff 60 tiles back, 237 tiles for a goal 53 away, which the path cap
-					// refused), or none ("no way on foot reaches (3768,504)") where the plan walked; LEVY_LEGROUTE
-					if (LegRouteOn && _wf != null) { var pts = Wayfinder.LegWaypoints(_wf.Path, leg, leg.From, out var kinds); if (pts != null) { b.LegPts = pts; b.LegKinds = kinds; b.LegGoal = leg.To; _legRouted = true; LabLog($"walk leg on the plan's cells: {string.Join(" ", pts.Select(v => { var q = TileNav.FeetTile(v); return $"({q.X},{q.Y})"; }))}"); } }
-					return null;
+				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;
 				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;
@@ -245,7 +233,6 @@ namespace Levy.Common.Agents.Body
 
 		private AgentActionResult LegEnd(AgentBody b, AgentActionResult r)
 		{
-			b.LegPts = null; b.LegKinds = null;
 			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
 			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
 			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
@@ -285,9 +272,7 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult Done(AgentBody b, string reason) => Ok(reason + WorkText(b) + (_note != null ? " (" + _note + ")" : ""));
 		private string Stopped(AgentBody b, string why) { var f = b.FeetTile; string w = WorkText(b); return why + (w.Length > 0 ? $" (at ({f.X},{f.Y}){w})" : ""); }
 
-		public override void Cleanup(AgentBody b) { b.LegPts = null; b.LegKinds = null; try { _sub?.Cleanup(b); } catch (Exception) { } }
-		/// <summary>Lab switch: LEVY_LEGROUTE=0 walks a trip's walk legs on the route planner's own way (A/B).</summary>
-		internal static readonly bool LegRouteOn = Environment.GetEnvironmentVariable("LEVY_LEGROUTE") != "0";
+		public override void Cleanup(AgentBody b) { try { _sub?.Cleanup(b); } catch (Exception) { } }
 		/// <summary>Lab switch: LEVY_CLIMBBAN=0 closes only the end cell of a failed climb to the next plan (A/B).</summary>
 		internal static readonly bool ClimbBanOn = Environment.GetEnvironmentVariable("LEVY_CLIMBBAN") != "0";
 	}

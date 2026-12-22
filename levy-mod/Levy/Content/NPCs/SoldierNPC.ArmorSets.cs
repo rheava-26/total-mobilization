@@ -103,6 +103,7 @@ namespace Levy.Content.NPCs
 		public override void PostAI()
 		{
 			Agent_ExtraGravity();
+			AgentWallCatch();   // (agent) wall-climb gear catches a fall that would hurt on a wall beside the body (Common/Agents/Body/SoldierNPC.AgentWallCatch.cs, LEVY_WALLCATCH)
 			if (!LevyUtil.IsClient && global::Levy.Common.Compat.Calamity.ArenaBoxes.Active) NoteBoxHeld(global::Levy.Common.Compat.Calamity.ArenaBoxes.Contain(NPC)); // Calamity's arena box holds a levy as it holds a player (Common/Compat/Calamity/ArenaBoxes.cs)
 			Player d = Dummy;
 			if (d == null || Record == null) return;

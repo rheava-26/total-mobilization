@@ -35,7 +35,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_STARTEDGE=0 starts the plan in the body's centre column even when the body rests on the block beside it (A/B).</summary>
 		public static readonly bool StartEdgeOn = Environment.GetEnvironmentVariable("LEVY_STARTEDGE") != "0";
 		private bool _climbPlat;
-		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
+		private int _jump, _gap, _safe; private bool _dig, _wings, _slide; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
 		private Player _d; private AgentInventory _inv; private Agent _agent; private Bounds _bnd;
 		private readonly Dictionary<int, float> _typeCost = new();
 		private readonly HashSet<long> _ban, _banAll; private readonly List<(int x0, int x1, int y0, int y1)> _houses = new();
@@ -134,6 +134,7 @@ namespace Levy.Common.Agents.Body
 			_safe = ab.NoFallDamage || ab.HasWings || !Content.NPCs.SoldierNPC.AgentFallDamageEnabled ? 400 : (ab.AgentSafeFall > 0 ? ab.AgentSafeFall : 24);
 			_tpt = 16f / Math.Max(2f, ab.MaxRunSpeed);
 			_d = s.Dummy; _inv = b.Inv; _agent = AgentRegistry.ByLevy(b.LevyId); _bnd = Bounds.For(b); if (_bnd != null && _bnd.Empty) _bnd = null; if (_bnd?.MaxDrop != null) _safe = Math.Min(_safe, Math.Max(1, _bnd.MaxDrop.Value));
+			_slide = PathSearch.SpikeSlideOn && ab.CanWallClimb && !ab.HasWings && _safe < 400 && _bnd?.MaxDrop == null;   // (a slide down a wall with spikes: PathSearch.SlideSafe; not past the agent's own max_drop)
 			int ps = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
 			_pick = ps >= 0 ? b.Bag[ps].pick : 0;
@@ -502,7 +503,7 @@ namespace Levy.Common.Agents.Body
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, kind, used);
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
-					if (AStand(x, fy) && d <= _safe) Relax(x, fy, cur, c, kind, used);
+					if (AStand(x, fy) && (d <= _safe || (_slide && PathSearch.SlideSafe(x, y, fy, _safe)))) { if (d > _safe) SwitchHits.Hit("SPIKESLIDE"); Relax(x, fy, cur, c, kind, used); }
 					return;
 				}
 			}

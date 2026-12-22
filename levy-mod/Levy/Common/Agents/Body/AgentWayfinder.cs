@@ -134,7 +134,7 @@ namespace Levy.Common.Agents.Body
 			_safe = ab.NoFallDamage || ab.HasWings || !Content.NPCs.SoldierNPC.AgentFallDamageEnabled ? 400 : (ab.AgentSafeFall > 0 ? ab.AgentSafeFall : 24);
 			_tpt = 16f / Math.Max(2f, ab.MaxRunSpeed);
 			_d = s.Dummy; _inv = b.Inv; _agent = AgentRegistry.ByLevy(b.LevyId); _bnd = Bounds.For(b); if (_bnd != null && _bnd.Empty) _bnd = null; if (_bnd?.MaxDrop != null) _safe = Math.Min(_safe, Math.Max(1, _bnd.MaxDrop.Value));
-			_slide = PathSearch.SpikeSlideOn && ab.CanWallClimb && !ab.HasWings && _safe < 400 && _bnd?.MaxDrop == null;   // (a slide down a wall with spikes: PathSearch.SlideSafe; not past the agent's own max_drop)
+			_slide = PathSearch.SlidePlanned && ab.CanWallClimb && !ab.HasWings && _safe < 400 && _bnd?.MaxDrop == null;   // (a slide down a wall with spikes: PathSearch.SlideSafe; not past the agent's own max_drop)
 			int ps = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
 			_pick = ps >= 0 ? b.Bag[ps].pick : 0;

@@ -28,23 +28,25 @@ namespace Levy.Content.NPCs
 			return WorldGen.SolidTile(col, row) && WorldGen.SolidTile(col, row - 1);
 		}
 
-		/// <summary>Rows the body would fall from here before it lands (feet columns), or int.MaxValue past 300; lava under it counts as a fall that kills.</summary>
+		/// <summary>Rows the body could fall from here before it lands: the deepest drop under any column its box covers (it may drift over the deeper one), or int.MaxValue past 300; lava under it counts as a fall that kills.</summary>
 		private int AgentDropBelow()
 		{
 			NPC n = NPC;
-			int x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f), fy = (int)((n.position.Y + n.height - 1f) / 16f);
-			for (int d = 1; d <= 300; d++)
+			int x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f), fy = (int)((n.position.Y + n.height - 1f) / 16f), worst = 0;
+			for (int x = x0; x <= x1; x++)
 			{
-				int y = fy + d;
-				for (int x = x0; x <= x1; x++)
+				int d = 1;
+				for (; d <= 300; d++)
 				{
-					if (!TileNav.InBounds(x, y)) return int.MaxValue;
-					if (TileNav.HasLava(x, y)) return int.MaxValue;
-					if (TileNav.IsDeepWater(x, y)) return 0;
-					if (TileNav.IsFloor(x, y)) return d - 1;
+					int y = fy + d;
+					if (!TileNav.InBounds(x, y) || TileNav.HasLava(x, y)) return int.MaxValue;
+					if (TileNav.IsDeepWater(x, y)) { d = 1; break; }
+					if (TileNav.IsFloor(x, y)) break;
 				}
+				if (d > 300) return int.MaxValue;
+				worst = Math.Max(worst, d - 1);
 			}
-			return int.MaxValue;
+			return worst;
 		}
 
 		/// <summary>Called after the AI (PostAI), before vanilla adds gravity and moves the body.</summary>
@@ -67,7 +69,7 @@ namespace Levy.Content.NPCs
 				int near = 0;
 				for (int s = -1; s <= 1 && near == 0; s += 2)
 				{
-					float x = s > 0 ? n.position.X + n.width + 14f : n.position.X - 14f;
+					float x = s > 0 ? n.position.X + n.width + 18f : n.position.X - 18f;
 					int col = (int)(x / 16f), r = (int)((n.position.Y + n.height + 1f) / 16f);
 					if (WorldGen.SolidTile(col, r) && WorldGen.SolidTile(col, r - 1)) near = s;
 				}

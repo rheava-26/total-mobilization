@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 12:54 COMBATLEASH's own answer:
+        - Both explore checks pass in 3 full labs (UNSEEN: let go of a never-seen target after 1 s).
+        - The sq1220 bench 174 → 176 (+sq1-087, +sq2-055, no losses); harness 8 runs within the base spread; idle-shaft repro off 1/3 died, on 3/3 alive.
+        - Still open (ETA 40-60 min): AL_ONLY_MOVE (173/219 done); rechecks of 2 new full-lab failures on cl9 (agentfix2 rebind, mine_vein), both passing in 3 earlier runs.
       - 12:54 COMBATLEASH status (squad host's read): tip c015f67; UNSEEN (an unseen target is let go after 1 s) + COMBATLEASH + FIGHTREAL + SUSPENDLAND + CLIMBALIGN + WAYCANKILL + AGENTLEDGE.
         - Its 12:47 full lab: 509/5; the hidden-hostile explore check INFERRED passing (the body moves, no cascade).
         - One unattributed failure: "agentfix2: add_agent on a saved levy with no body ... emits rejoined".

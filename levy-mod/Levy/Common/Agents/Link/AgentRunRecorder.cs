@@ -101,7 +101,8 @@ namespace Levy.Common.Agents.Link
 				{
 					var p = a.Position; var n = a.Npc; var b = a.Body;
 					arr.Add(new JArray(a.Id, p.HasValue ? Math.Round(p.Value.X / 16, 1) : (object)null, p.HasValue ? Math.Round(p.Value.Y / 16, 1) : (object)null, n?.life ?? 0, n?.lifeMax ?? 0, a.Soldier?.State.ToString() ?? "", b?.CurrentAction ?? "", a.Script?.Name ?? "", a.Soldier?.TargetIndex ?? -1,
-						a.Record?.Mana ?? 0, a.Record?.MaxMana ?? 0, a.Soldier?.Defense ?? 0, a.Record != null && a.Record.Dead ? 1 : 0, ScriptProgress(a)));
+						a.Record?.Mana ?? 0, a.Record?.MaxMana ?? 0, a.Soldier?.Defense ?? 0, a.Record != null && a.Record.Dead ? 1 : 0, ScriptProgress(a),
+						a.Soldier?.OvBrainName ?? "", a.Soldier?.OvMoveRecent((uint)Math.Max(1, AgentMode.RecordEvery)) ?? ""));   // overlap (tools/agents/OVERLAP_AUDIT.md): the Levy system that decided the goal at the last think, and the one that moved the body instead of its walk since the last sample
 				}
 				Write(new JObject { ["t"] = "s", ["tick"] = now, ["day"] = Main.dayTime, ["time"] = (int)Main.time, ["a"] = arr });
 			}

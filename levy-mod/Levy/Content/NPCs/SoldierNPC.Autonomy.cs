@@ -13,6 +13,7 @@ namespace Levy.Content.NPCs
 		private bool Autonomy_FallBack(int now, float nearestHostileTiles)
 		{
 			if (!AutonomySystem.IsAutonomous(this)) { _autoFallingBack = false; return false; }
+			if (global::Levy.Common.Agents.Body.AgentOverlap.FallBack && AgentBodyOn) { if (_autoFallingBack || NPC.life < NPC.lifeMax * PotionConstants.AutonomousFallbackFrac) global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTFALLBACK"); _autoFallingBack = false; return false; } // (agent) an agent body is never walked back to its commander nor healed by the fall-back: its agent chose where it is (AGENTFALLBACK)
 			float frac = NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
 			if (!_autoFallingBack && frac < PotionConstants.AutonomousFallbackFrac) _autoFallingBack = true;
 			else if (_autoFallingBack && frac >= PotionConstants.AutonomousReengageFrac) { _autoFallingBack = false; NPC.netUpdate = true; return false; }

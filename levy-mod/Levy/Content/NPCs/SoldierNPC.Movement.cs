@@ -104,7 +104,7 @@ namespace Levy.Content.NPCs
 			TickGoalJumpDebounce(grounded);
 			bool air = UpdateAerial(grounded);
 			if (_gapAssist > 0 && !air) TickGapAssist(grounded);
-			if (AvatarFlightTick()) { WhyM = Why.MBusyAir; MirrorDummyControls(); return; } // the Avatar of Emptiness fight: the army flies with the commander and is carried where nothing holds it up (SoldierNPC.AvatarFlight.cs)
+			if (AvatarFlightTick()) { WhyM = Why.MBusyAir; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CAvatar); MirrorDummyControls(); return; } // the Avatar of Emptiness fight: the army flies with the commander and is carried where nothing holds it up (SoldierNPC.AvatarFlight.cs)
 
 			if (_doorBusy > 0) _doorBusy--;
 			NudgeOffPlayers();
@@ -116,15 +116,15 @@ namespace Levy.Content.NPCs
 			else WantsToFallThrough = false;
 			if (_dashCooldown > 0) _dashCooldown--;
 			if (_dashTravelCd > 0) _dashTravelCd--;
-			if (TickSetDash()) { WhyM = Why.MBusyAir; _dashTicks = 0; MirrorDummyControls(); return; } // a set-bonus dash (God Slayer, Solar Flare) owns the tick while it lasts (SoldierNPC.SetDash.cs)
+			if (TickSetDash()) { WhyM = Why.MBusyAir; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CSetDash); _dashTicks = 0; MirrorDummyControls(); return; } // a set-bonus dash (God Slayer, Solar Flare) owns the tick while it lasts (SoldierNPC.SetDash.cs)
 			if (_hkPhase == HookPhase.Idle && _rtHookWant) RouteHookTick(grounded);
 			if (_hkPhase == HookPhase.Idle && _hkTrigTicks > 0) HookEvaluate(); // a trigger that held long enough becomes a plan and a cast (SoldierNPC.Hook.cs)
 			if (_hkPhase == HookPhase.Idle) { FallCatchCheck(); HookFollowCommander(); }
-			if (_hkStepUntil != 0 && HookStepBackTick(grounded)) { WhyM = Why.MHook; _dashTicks = 0; MirrorDummyControls(); return; }
+			if (_hkStepUntil != 0 && HookStepBackTick(grounded)) { WhyM = Why.MHook; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CHookFlight); _dashTicks = 0; MirrorDummyControls(); return; }
 			if (_clmOn && TickClimb(grounded)) { WhyM = Why.MClimb; _dashTicks = 0; MirrorDummyControls(); return; } // up a wall face on a planned route: the climb owns the tick
-			if (TickChargeLane(grounded, air)) { WhyM = Why.MDodgeHold; _dashTicks = 0; MirrorDummyControls(); return; } // a charge lane the boss is lining up: across it, not along it (SoldierNPC.ChargeLane.cs)
-			if (TickDodge(grounded, air)) { _dashTicks = 0; if (air) ApplyAltitude(grounded); MirrorDummyControls(); return; }
-			if (_hkPhase != HookPhase.Idle && TickHook(grounded)) { WhyM = Why.MHook; _dashTicks = 0; MirrorDummyControls(); return; } // in flight, reeling or ballistic: the hook owns the tick
+			if (TickChargeLane(grounded, air)) { WhyM = Why.MDodgeHold; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CChargeLane); _dashTicks = 0; MirrorDummyControls(); return; } // a charge lane the boss is lining up: across it, not along it (SoldierNPC.ChargeLane.cs)
+			if (TickDodge(grounded, air)) { OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CDodge); _dashTicks = 0; if (air) ApplyAltitude(grounded); MirrorDummyControls(); return; }
+			if (_hkPhase != HookPhase.Idle && TickHook(grounded)) { WhyM = Why.MHook; if (!_rtHookWant) OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CHookFlight); _dashTicks = 0; MirrorDummyControls(); return; } // in flight, reeling or ballistic: the hook owns the tick
 			if (_hkAltSeen != 0 && _hkPhase == HookPhase.Idle && Main.GameUpdateCount - _hkAltSeen <= 12u) { _hkGoalNow = new Vector2(_hkAltX, _hkAltY); HookTrigger(HookReason.Altitude); }
 
 			if (!HasMoveGoal)
@@ -1231,7 +1231,7 @@ namespace Levy.Content.NPCs
 		// pathfinding (Follow and Haul only)
 		// =====================================================================================================
 
-		private bool UsesPath => State == SoldierState.Follow || State == SoldierState.Haul || State == SoldierState.Resupply || State == SoldierState.ReturnHome || State == SoldierState.SearchDestroy || State == SoldierState.FreeRein || State == SoldierState.Mutiny
+		private bool UsesPath => _ovRoutLed || State == SoldierState.Follow || State == SoldierState.Haul || State == SoldierState.Resupply || State == SoldierState.ReturnHome || State == SoldierState.SearchDestroy || State == SoldierState.FreeRein || State == SoldierState.Mutiny
 			|| (_engPathOk && (State == SoldierState.Engage || State == SoldierState.Shaken));
 
 		/// <summary>

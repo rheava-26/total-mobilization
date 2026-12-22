@@ -315,6 +315,7 @@ namespace Levy.Content.NPCs
 			Vector2 cb = c.Bottom;
 			float dx = Math.Abs(cb.X - NPC.Center.X), dyUp = NPC.Bottom.Y - cb.Y;
 			if (dx < H.FollowMinTiles * 16f && dyUp < H.FollowMinTiles * 16f * 0.5f) return;
+			if (global::Levy.Common.Agents.Body.AgentOverlap.HookFollow && AgentBodyOn) { if ((Main.GameUpdateCount & 31u) == 0) global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTHOOKFOLLOW"); return; } // (agent) an agent body walks in State Follow for its own action and never follows a commander, on a hook or on foot (AGENTHOOKFOLLOW)
 			_hkGoalNow = cb; HookTrigger(HookReason.Follow);
 		}
 
@@ -338,6 +339,7 @@ namespace Levy.Content.NPCs
 		// ---------------------------------------------------------------------------------------------
 		private void HookStart(HookReason reason, Vector2 goal)
 		{
+			if (reason != HookReason.Route) OvMove(reason == HookReason.Altitude ? global::Levy.Common.Agents.Body.AgentOverlap.CHookAltitude : reason == HookReason.Follow ? global::Levy.Common.Agents.Body.AgentOverlap.CHookFollow : global::Levy.Common.Agents.Body.AgentOverlap.CHookOther); // (agent) the census: a hook plan Levy started for this reason while the agent led (lab only; a route's own hook is the walk)
 			Item hookItem = Record.Gear.Hook;
 			HookInfo info = HookInfo.Of(hookItem);
 			if (!info.Usable) return;

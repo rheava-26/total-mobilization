@@ -193,7 +193,9 @@ namespace Levy.Common.Fear
 		}
 
 		/// <summary>True while the levy's commander has the Spectator potion buff active: such a levy is fearless (no gain from any source, Shaken and Routed end). Otherwise fear works as configured.</summary>
-		public static bool Immune(SoldierNPC s) => s != null && ImmuneCommander(s.Commander);
+		public static bool Immune(SoldierNPC s) => s != null && !LabNoImmunity && ImmuneCommander(s.Commander);
+		/// <summary>Lab only (lab_rout): the stand-in commander of an agent lab is a Spectator, so its levies are fear-immune; the rout check lifts that for its own trial. Never set in play.</summary>
+		internal static bool LabNoImmunity;
 
 		/// <summary>The rule on its own: the player drank a Spectator potion and the buff is still running.</summary>
 		public static bool ImmuneCommander(Player commander) => global::Levy.Common.Potions.SpectatorPlayer.IsSpectator(commander);

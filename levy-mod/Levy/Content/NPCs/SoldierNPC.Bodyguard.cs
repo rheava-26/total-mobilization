@@ -35,6 +35,7 @@ namespace Levy.Content.NPCs
 			if (!targeted && !BodyguardRunning && !_bgLaneOn && pairs.Count == 0) return; // the usual think: no boss has anyone in its sights
 			if (State == SoldierState.Routed || State == SoldierState.Desert || State == SoldierState.Dead || PositionsAsMelee || MarchingOrder) { _bgLaneOn = false; return; }
 			if (_hkPhase != HookPhase.Idle || _clmOn || _perchAir) return;
+			if (global::Levy.Common.Agents.Body.AgentOverlap.Bodyguard && AgentLeads) { if (targeted || BodyguardRunning || _bgLaneOn) global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTBODYGUARD"); _bgLaneOn = false; _bgActiveUntil = 0; return; } // (agent) the agent's action or script leads the body: no decoy legs, no stand at 60 tiles from the commander, no lane step (AGENTBODYGUARD)
 			if (targeted) { RunDecoy(now, Main.npc[bossIdx]); return; }
 			if (BodyguardRunning) { if (_bgDir != 0 && !FarFromCommander(out _)) { TrySpreadLeg(now, _bgDir); } return; }
 			KeepOffTheLane(now, pairs);

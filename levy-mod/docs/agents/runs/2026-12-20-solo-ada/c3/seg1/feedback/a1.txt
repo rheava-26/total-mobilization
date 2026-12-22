@@ -1,0 +1,1 @@
+[2026-12-22 05:23:55] [play 39.7 min, tick 142806 at (3383,628)] bug: explore script repeatedly gets stuck on Magic Water Dropper tiles ("dig blocked by Magic Water Dropper") instead of routing around; also explore 'cave'/'down' in small cave pockets walks hundreds of tiles with little progress.

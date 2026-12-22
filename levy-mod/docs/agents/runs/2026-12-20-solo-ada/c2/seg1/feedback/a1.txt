@@ -1,0 +1,1 @@
+[2026-12-22 05:13:47] [play 31.1 min, tick 112131 at (3710,609)] bug: explore (cave/down) underground near (3690,600) jungle edge walks back and forth: 892 tiles walked in 120 s but net only -12x,+6y, 0 new % explored. Same earlier at (3625,476). Ended up driving with dig_hold/queue instead.

@@ -306,6 +306,16 @@ On the merged tip (placefix merged, dd33ab5):
   during a wait included: off, the waiting body walked 66 tiles west; on, it did not move) and every placefix check (place, wait,
   give, bounds, vein, shelter: 23) passed.
 
+- Full agent lab, run 2 (same build): **559 pass / 5 fail, 74 exception lines** (the lab's own fault tests). Three are the known ones
+  (the hidden hostile, the two craft rope checks); the explore-east and queue checks passed this time, so run 1's cascade was the
+  hidden-zombie fight running a few seconds longer. The other two passed in run 1 of the same build and in 2f8d38f's run: `craft:
+  body_mine_vein mines the whole connected vein ...` (14 of 14 mined; one of the two blocks it must leave was gone; placefix changed
+  the vein's drops in `AgentVein.cs`) and `coopux 3` (an agent's say: one floating line expected, 19 -> 21 counted). The
+  dig-under-a-world-Work-Bench failure of moveplan's tip is gone (placefix's LEVY_DIGAROUND). All 27 overlap checks and all 23
+  placefix checks passed in both runs.
+- Ordinary levies on the merged build (the same travel course, two runs each): base 15/15, mean 77.4 s, max 92.8-93.3 s; merged
+  15/15, mean 77.2-77.5 s, max 93.2-93.3 s; no stuck, no teleport, 12 falls and 105 routes in every run.
+
 Before the merge (87d129a and earlier, as marked):
 
 - Overlap section (`AL_ONLY_OVERLAP=1`, tML 08, ports 9680/9681): 26/26 pass, 0 exception lines (ov3, the rule build 2f8d38f).

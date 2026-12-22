@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 15:31 check-in:
+        - The local bench rc328_e0eac59, seg1 = 54/79 (regen327 34; movepass4r b18bc9f 55; 6b49071 54) → the combined build holds. 0 falls. seg2 running.
+        - climbhome stopped its own full bench at 110/361 to merge rc328 e0eac59 + ROPELEDGE (seg1-006: a rope step-off fell beside the ledge); it will use my rc328 bench as its base.
       - 15:21 d1-d3: the squad container restarted ~14:52 (about 6 game min in) and came back ~15:18. All three were resumed with the c1-c3 harness (last 5-min save + add_agent rejoin + the standard continuation prompt). Rollbacks 5,922 / 4,449 / 1,824 ticks; d3 was dead at its save (Jungle Bat). Disclosed in the doc.
       - 15:00 check-in: the local bench rc328_e0eac59 is at seg1 38/79; climbhome is running its full 361 bench on candidate 666d2fa (climbhome 236aab5); the integrator's round 6 lab half is running; d1-d3 running.
       - ▶ 14:45 d1-d3 STARTED on the squad machine on rc328 e0eac59 (combatleash included): tML 10 private copy; the exact pristine AdaCmp (sha checked); the 3.1.19 kit; run_agent.sh + bridge from run-1220-solo (no new GUIDE lines); cfull.sh (WALL_S 9000 vs 6000; the 360k-tick stop decides); ports 9580-9585. Spawn (3200.8, 404.7) = baseline. Doc on run-1222-solo. Half-way note ~15:40.

@@ -598,6 +598,36 @@ def e2e_overlap(tk, adm):
         check("overlap AGENTOOA: with the switch on the Old One's Army leaves the agent body on the field", o_on["has_body"] and o_on["gave"].get("AGENTOOA", 0) > 0, json.dumps(o_on)[:300])
         check("overlap AGENTOOA: with it off the event took the agent body off the field (the overlap)", not o_off["has_body"], json.dumps(o_off)[:300])
 
+        # ---- 11. AGENTROOM: the army fills "Soldiers on screen" (5 ordinary bodies under a cap of 5); the agent body dies and is due to respawn at once
+        def room():
+            ready(S)
+            rr = admin("lab_ov_room", cap=5, n=5)
+            admin("lab_overlap", agent=aid, reset=True)
+            admin("lab_kill", agent=aid); time.sleep(1.0); tool(tk, "resume")
+            admin("lab_fast_respawn", agent=aid, ticks=30); time.sleep(3.0); tool(tk, "resume")
+            o = admin("lab_overlap", agent=aid)
+            admin("lab_ov_room", cap=rr["cap_was"], drop=rr["made"])
+            for _ in range(6):
+                if admin("lab_overlap", agent=aid)["has_body"]: break
+                adm_try("lab_fast_respawn", agent=aid, ticks=1); tool(tk, "resume"); time.sleep(1.0)
+            if not admin("lab_overlap", agent=aid)["has_body"]: adm_try("lab_respawn_body", agent=aid); time.sleep(1.0)
+            return dict(has_body=o["has_body"], gave=o["gave"], bodies_before=rr["bodies"], cap=rr["cap"])
+        off, on = ab("AGENTROOM", room, on_first=True)
+        check("overlap AGENTROOM: with the switch off the agent body waited off the field while the army filled the render cap (the overlap)", not off["has_body"], json.dumps(off)[:300])
+        check("overlap AGENTROOM: with it on the agent body respawns whatever the render cap", on["has_body"] and on["gave"].get("AGENTROOM", 0) > 0, json.dumps(on)[:300])
+
+        # ---- 12. AGENTRESERVE: the agent's card in the Barracks panel gets Reserve (Stand down all asks it of every levy)
+        def reserve():
+            ready(S)
+            admin("lab_overlap", agent=aid, reset=True)
+            r = admin("lab_ov_reserve", agent=aid); time.sleep(0.5)
+            o = admin("lab_overlap", agent=aid)
+            admin("lab_ov_reserve", agent=aid, unreserve=True); time.sleep(1.0)
+            return dict(has_body=o["has_body"], gave=o["gave"], demobilized=r["demobilized"])
+        off, on = ab("AGENTRESERVE", reserve, on_first=True)
+        check("overlap AGENTRESERVE: with the switch off a Reserve order took the agent body off the field (the overlap)", off["demobilized"] and not off["has_body"], json.dumps(off)[:300])
+        check("overlap AGENTRESERVE: with it on the agent body is never stood down by a Levy order", not on["demobilized"] and on["has_body"] and on["gave"].get("AGENTRESERVE", 0) > 0, json.dumps(on)[:300])
+
         # ---- the reflexes, measured (not changed): a walk past three hopping slimes; the census shows the dodge, the knockback and the march
         ready(S)
         for k in range(3): spawn(1, S + 10 + 9 * k, F - 1)
@@ -607,7 +637,7 @@ def e2e_overlap(tk, adm):
     finally:
         try:
             clear(); admin("lab_commander", restore=True); admin("lab_ooa", on=False); admin("lab_rout", agent=aid, on=False)
-            for n in ("AGENTSTILL", "MARCHHOOK", "AGENTUNARMED", "AGENTRESUPPLY", "AGENTBODYGUARD", "AGENTROUT", "AGENTFLEE", "AGENTFALLBACK", "AGENTHOOKFOLLOW", "AGENTOOA"): admin("lab_overlap_switch", name=n, on=True)
+            for n in ("AGENTSTILL", "MARCHHOOK", "AGENTUNARMED", "AGENTRESUPPLY", "AGENTBODYGUARD", "AGENTROUT", "AGENTFLEE", "AGENTFALLBACK", "AGENTHOOKFOLLOW", "AGENTOOA", "AGENTROOM", "AGENTRESERVE"): admin("lab_overlap_switch", name=n, on=True)
             if not admin("lab_overlap", agent=aid)["has_body"]: adm_try("lab_respawn_body", agent=aid)
             admin("lab_ov_kit", agent=aid, weapon=3507, ammo=0, hook=0)
             admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)

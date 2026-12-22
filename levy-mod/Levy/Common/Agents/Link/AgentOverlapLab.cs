@@ -109,6 +109,36 @@ namespace Levy.Common.Agents.Link
 				if (j["damage"] != null) { m.damage = m.defDamage = (int)j["damage"]; }
 				return new JObject { ["active"] = m.active, ["name"] = m.TypeName, ["damage"] = m.damage, ["boss"] = m.boss, ["target"] = m.target, ["x"] = (int)(m.Center.X / 16f), ["y"] = (int)(m.Center.Y / 16f), ["life"] = m.life };
 			};
+			// the render cap ("Soldiers on screen") set, and ordinary levy bodies made (n) or taken out again (drop: the ids); returns the bodies on the field
+			AgentAdmin.Extra["lab_ov_room"] = j =>
+			{
+				var roster = global::Levy.Common.Systems.RosterSystem.Instance; var cfg = global::Levy.Common.Config.LevyConfig.Get; int was = cfg.RenderCap;
+				if (j["cap"] != null) cfg.RenderCap = (int)j["cap"];
+				var made = new JArray();
+				if (j["n"] != null) { var r = (JObject)AgentAdmin.LabCoopLevy(new JObject { ["n"] = (int)j["n"], ["name"] = "Room Levy" }); made = (JArray)r["levy_ids"]; }
+				if (j["drop"] is JArray drop)
+					foreach (var idt in drop)
+					{
+						var rec = roster.FindById((int)idt); if (rec == null) continue;
+						if (rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC b) global::Levy.Common.Systems.RosterSystem.RetireBody(b);
+						rec.BodyIndex = -1; roster.Regulars.Remove(rec);
+					}
+				return new JObject { ["cap_was"] = was, ["cap"] = cfg.RenderCap, ["bodies"] = roster.ActiveBodyCount, ["made"] = made };
+			};
+			// a card's Reserve on the agent's record, as the Barracks panel sends it for one levy (Stand down all asks the same of every levy); unreserve puts the record back on duty with a body
+			AgentAdmin.Extra["lab_ov_reserve"] = j =>
+			{
+				var roster = global::Levy.Common.Systems.RosterSystem.Instance;
+				var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record");
+				if ((bool?)j["unreserve"] ?? false)
+				{
+					if (rec.Reserve) { rec.Reserve = false; rec.StoodDown = false; rec.Order = SoldierOrder.Hold; }
+					if (!rec.HasBody) { rec.Dead = false; rec.CurrentHp = rec.MaxHp; roster.SpawnBody(rec, new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f)); }
+					return new JObject { ["reserve"] = rec.Reserve, ["has_body"] = rec.HasBody };
+				}
+				bool done = roster.Demobilize(rec);
+				return new JObject { ["demobilized"] = done, ["reserve"] = rec.Reserve, ["has_body"] = rec.HasBody };
+			};
 			// an Armory (tile and entity) on the floor at (x, y feet); remove takes every Armory entity within 4 tiles of it away again
 			AgentAdmin.Extra["lab_ov_armory"] = j =>
 			{

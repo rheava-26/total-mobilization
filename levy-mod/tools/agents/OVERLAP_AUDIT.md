@@ -119,19 +119,78 @@ waits (the planner refusing or searching), not an overlap.
 
 ### Ranked by harm
 
-| rank | overlap | harm in the runs | status |
-|---|---|---|---|
-| 1 | Combat AI during walks (1) | 2,230 s of walking actions in Engage in the squad run; 48 failed calls held | OBSERVED; fixed by moveplan (AGENTMARCH) |
-| 2 | Scripts suspended for a fight | 2,201 / 1,683 / 2,748 s of script time | OBSERVED; combatleash's |
-| 3 | Combat AI during still actions (2) | 190 / 76 / 50 s, the body moved off in 75-90% of it | OBSERVED; to fix here (AGENTSTILL) |
-| 4 | Hook toward a flier during a march (4) | none recorded (needs a hook; few agents carried one) | INFERRED; to fix here |
-| 5 | Unarmed stand-away (12) | not visible in the samples | INFERRED; to fix here |
-| 6 | Bodyguard decoy (15) | no boss in the runs | INFERRED; to fix here |
-| 7 | Rout (5) | none (fear immune in the cloud) | INFERRED; to fix here |
-| 8 | Resupply trip (11) | no Armory in the runs | INFERRED; to fix here |
-| 9 | Old One's Army stand-down (28) | none | INFERRED; to fix here |
-| 10 | Follow-the-commander hook (22) | none (no human in the runs) | INFERRED; to fix here |
-| 11 | Autonomy fall-back (8), flee (7) | none | INFERRED; to fix here |
-| 12 | Spawn grace (10) | about 0.7 s a respawn | OBSERVED; left (negligible) |
+Real harm first (what the runs show), then what each one does when its trigger is present (the lab A/B below). The cloud runs had
+no boss, no Armory, no human and no Old One's Army, so most overlaps never had their trigger there: they are INFERRED for real
+play, and OBSERVED in the lab with the trigger.
 
-(Work in progress: the fixes, their switches, lab checks and numbers follow.)
+| rank | overlap (map #) | in the runs (OBSERVED) | with its trigger in the lab (OBSERVED) | status |
+|---|---|---|---|---|
+| 1 | Combat AI during walks (1) | 2,230 s of walking actions in Engage in the squad run; 48 failed calls with the body held | (moveplan's) | fixed by moveplan (AGENTMARCH) |
+| 2 | Scripts waiting out a fight | 2,201 / 1,683 / 2,748 s of script time suspended "fighting" | - | combatleash's |
+| 3 | Combat AI during still actions (2) | 190 / 76 / 50 s; the body moved 2+ tiles in 75-90% of it | a 12-block vein with 2 zombies: 14.6 s, footwork 4.8 s; with the rule 9.2 s (no zombies 9.1 s) | fixed here (AGENTSTILL) |
+| 4 | Bodyguard decoy (15) | no boss | go_to 35 tiles with King Slime on the body: timed out at 40 s, the decoy held the goal 38 s; with the rule 3.6 s | fixed here (AGENTBODYGUARD) |
+| 5 | Rout (5) | none: fear immune in the cloud | routed 1 s into a 40-tile go_to: walked 100+ tiles toward the commander at the world spawn and failed; with the rule 3.5 s | fixed here (AGENTROUT) |
+| 6 | Unarmed stand-away (12) | not visible in the samples | no weapon, a zombie 30 tiles ahead: timed out at 30 s, 16 tiles the wrong way; with the rule 2.0 s | fixed here (AGENTUNARMED) |
+| 7 | Old One's Army stand-down (28) | none | the body left the field within 3 s; with the rule it stays | fixed here (AGENTOOA) |
+| 8 | Render cap on a respawn (30) | none | under a full cap the body stayed dead; with the rule it respawns | fixed here (AGENTROOM) |
+| 9 | Reserve order (31) | none | Reserve took the body off the field; with the rule it is refused | fixed here (AGENTRESERVE) |
+| 10 | Follow-the-commander hook (22) | none: no human | 9-13 hook plans and 14-20 s on the hook (one timed out at 40 s); with the rule 3.9 s | fixed here (AGENTHOOKFOLLOW) |
+| 11 | Hook toward a flier during a march (4) | none recorded | 2 hook plans; once 9 s lost on the hook (13.0 s against 3.9 s); with the rule none | fixed here (MARCHHOOK) |
+| 12 | Resupply trip (11) | no Armory | a dry bow, an Armory 20 tiles behind: a 1.8 s errand (6.2 s against 2.6 s), Armory ammo taken; with the rule none | fixed here (AGENTRESUPPLY) |
+| 13 | Dungeon Guardian flee (7) | none | timed out at 30 s, 15 tiles back; with the rule 2.2 s | fixed here (AGENTFLEE) |
+| 14 | Autonomy fall-back (8) | none | 5 s of fall-back on a 30-tile walk (10.0 s against 3.0 s), free regen; with the rule none | fixed here (AGENTFALLBACK) |
+| 15 | Threat dodge, knockback, hop (19, 23) | not visible | 3 slimes on a 45-tile walk: 9 ticks of dodge, 12 of knockback, arrived in 6.6 s | reflexes, left |
+| 16 | Spawn grace (10) | about 0.7 s a respawn (the stale-state samples) | - | left (negligible) |
+
+## What changed (agent bodies only; each rule has its own switch)
+
+The rules live in `Common/Agents/Body/AgentOverlap.cs`; every one reads `AgentBodyOn` (the record's agent flag and the master
+switch) or an agent controller, so an ordinary levy never takes a new branch. "The agent leads" means an action other than
+`body_wait` runs, or a script runs and is not waiting out a fight (`SoldierNPC.AgentLeads`). When nothing runs, the combat AI
+keeps its own footing, as moveplan decided for AGENTMARCH.
+
+| switch (`LEVY_*=0` turns it off) | where | what it does |
+|---|---|---|
+| AGENTSTILL | `SoldierNPC.Brain.cs` (TryEngage branch, `MarchWhileEngaged`), `AgentHolding` | an action that holds the body still (mining, placing, a dig's or a build's still step, crafting, using an item; not a wait) keeps it where it is: the fight's footwork gives way, the weapon still fires at a target the body can see. The same march path AGENTMARCH uses for walks. |
+| MARCHHOOK | `MarchWhileEngaged` | while an action walks or holds the body, the fight's hook altitude intent (`_hkAltSeen`) is cleared with `WantsAltitude`: no hook toward a flier. |
+| AGENTUNARMED | `ThinkUnarmed` | an agent body with no usable weapon never takes the unarmed stand-away (a step back, or a walk to its commander): its action, or its standing still, goes on. |
+| AGENTRESUPPLY | `TryResupply`, `TopUp` | no errand to a Levy Armory and no Armory ammo for an agent body (it fights from its own bag); the sidearm swap stays. |
+| AGENTBODYGUARD | `ApplyBodyguardBody` | while the agent leads, no decoy legs, no stand at 60 tiles from the commander, no lane step. |
+| AGENTROUT | the Routed case of the brain, `AgentRoutLeads`, `UsesPath` | while the agent leads, a routed body does the action: the walk keeps its planned path, the routed target is kept and fired at with the routed aim, the label stays Routed until Fear ends it. |
+| AGENTFLEE | the flee branch | while the agent leads, no 30-tile run from a Dungeon Guardian. |
+| AGENTFALLBACK | `Autonomy_FallBack` | an agent body never falls back to its commander nor regenerates by the fall-back. |
+| AGENTHOOKFOLLOW | `HookFollowCommander` | an agent body never casts its hook after its commander (its walk runs in State Follow). |
+| AGENTOOA | `OldOnesArmySystem` (`BlocksSpawn`, `PickCallups`, the stand-down) | the Old One's Army never takes an agent body off the field, never blocks its respawn, never calls it up to a sentry banner. |
+| AGENTROOM | `RosterSystem.SpawnBody`, `BossSlots.FarthestLevy` | an agent body respawns whatever the render cap ("Soldiers on screen"); a boss making room never retires an agent body. The boss-room reserve still holds a respawn while a boss's slots are short. |
+| AGENTRESERVE | `RosterSystem.Demobilize`, `SetReserveAll` | Reserve and Stand down all never put an agent body in the reserve. |
+
+Lab infrastructure: a census per agent body (`OvCensus`, lab only) of which system decided for it while its agent led it,
+think by think (order, march, hold, engage, routed, rout_led, flee, fallback, grace, resupply, unarmed, bodyguard, blast, arena)
+and tick by tick (dodge, charge lane, set dash, hook flight, hook plans by reason, knockback, Avatar flight); `lab_overlap` reads
+it, `lab_overlap_switch` flips any rule at run time, and `lab_ov_kit`, `lab_rout`, `lab_autonomous`, `lab_ooa`, `lab_commander`,
+`lab_ov_armory`, `lab_ov_npc`, `lab_ov_room`, `lab_ov_reserve` set the triggers (`Common/Agents/Link/AgentOverlapLab.cs`).
+`FearSystem.LabNoImmunity` (lab only) lifts the stand-in commander's Spectator fear immunity for the rout trial.
+
+## The lab checks (AL_ONLY_OVERLAP=1, also in the full lab)
+
+`agentlink_test.py e2e_overlap`, on the real body, on the flat strip (x 2351-2530, floor 330; the world spawn and the stand-in
+commander at (2102,259), 300 tiles west). Each rule runs twice in one server: switch off (Levy's system acts: the overlap with its
+trigger present), then on. Two runs (ov1, ov2) on the first build; the census is in ticks.
+
+| rule | trigger | switch off | switch on |
+|---|---|---|---|
+| AGENTSTILL | `body_mine_vein`, 12 copper ore in reach, 2 zombies coming | 12/12 in 14.6 s; the fight's footwork decided 288 ticks, the body moved 2 tiles | 12/12 in 9.2 s, held 540 ticks, footwork 0 (no zombies: 9.1 s) |
+| MARCHHOOK | go_to 40 tiles, a Demon Eye held 10 tiles over the walk, a Grappling Hook | 2 hook plans toward the eye; ov1 13.0 s with 482 ticks on the hook, ov2 3.9 s | 3.9-4.0 s, no hook plan |
+| AGENTUNARMED | no weapon, a zombie held 30 tiles east, go_to 18 tiles east | timed out (30 s) 16 tiles west, stand-away 960-972 ticks | 2.0 s |
+| AGENTRESUPPLY | a Wooden Bow with no arrows, an Armory 20 tiles west, go_to 25 tiles east | 6.2-6.4 s, a 108-tick errand to the Armory | 2.5-2.6 s, no errand |
+| AGENTBODYGUARD | a bow and arrows, King Slime (harmless) with the body in its sights, go_to 35 tiles | timed out (40 s), the decoy rewrote the goal 2280-2322 ticks | 3.5-3.6 s |
+| AGENTROUT | routed 1 s into a go_to 40 tiles east | failed after 11 s, 100+ tiles west (toward the commander), routed 570-600 ticks | 3.5-3.6 s, the rout led 132-138 ticks |
+| AGENTFLEE | a Dungeon Guardian held 45 tiles east, go_to 20 tiles east | timed out (30 s) 15 tiles west, flee 966 ticks | 2.2 s |
+| AGENTFALLBACK | the Autonomous buff at 20% life, go_to 30 tiles | 10.0-10.1 s, fall-back 294-300 ticks | 3.0 s |
+| AGENTHOOKFOLLOW | the commander on a hook 16 tiles east and 10 up, go_to 40 tiles with a Grappling Hook | ov1 timed out (40 s), 13 hook plans, 1,219 ticks on the hook; ov2 30.6 s, 9 plans | 3.9 s |
+| AGENTOOA | the Old One's Army running (DD2Event.Ongoing held) | the body left the field within 3 s | the body stayed (7 stand-downs refused) |
+| AGENTROOM | 5 ordinary bodies under a render cap of 5; the agent body killed, due to respawn | still dead after 3 s | respawned |
+| AGENTRESERVE | Reserve on the agent's record (the Barracks card; Stand down all asks the same of every levy) | the body left the field | refused, the body stays |
+| reflexes (measured) | 3 Blue Slimes on a 45-tile walk | - | 6.6 s; dodge 9 ticks, knockback 12, march 384 |
+
+(More numbers, the gates and what was left follow.)

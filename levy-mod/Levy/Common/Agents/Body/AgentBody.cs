@@ -91,12 +91,13 @@ namespace Levy.Common.Agents.Body
 		internal bool KinematicTick(SoldierNPC n) => (Kinematic != null && Kinematic(n)) || global::Levy.Common.Agents.Parity.BodyGravity.Hold(n); // PARITY: a gravity-flipped body is carried by the gravity bridge
 
 		/// <summary>Set by the body_* tool call right before it starts an action: when the action runs on past the call, its end is announced to the agent as an action_done or action_failed event.</summary>
-		internal bool ToolNext; internal string ToolName; private bool _curTool; private string _curToolName;
+		internal bool ToolNext; internal string ToolName; /// <summary>Set for a body action the agent asked for itself (a body_* call or a queue step), not one a script plans.</summary>
+		internal bool HandCall; private bool _curTool; private string _curToolName;
 		public static long ActionEvents;
 
 		private AgentActionResult Begin(AgentAction a)
 		{
-			bool byTool = ToolNext; string toolName = ToolName; ToolNext = false;
+			bool byTool = ToolNext; string toolName = ToolName; ToolNext = false; HandCall = false;
 			var r = Rec;
 			if (r == null) return AgentActionResult.Fail("no levy with id " + LevyId);
 			if (!AgentSwitch.Body(r)) return AgentActionResult.Fail("agent mode is off for this levy (needs the master switch, config AgentMode or env LEVY_AGENTMODE=1, and the record's AgentMode flag)");
@@ -104,6 +105,7 @@ namespace Levy.Common.Agents.Body
 			if (n == null) return AgentActionResult.Fail(r.Dead ? $"the body is dead; it respawns in about {Math.Max(1, r.RespawnTimer / 60)} s" : r.Reserve ? "the levy is in reserve (no body); recall it first" : "the levy has no body in the world yet");
 			if (n.Par != null && n.Par.GravDir < 0 && global::Levy.Common.Agents.Parity.BodyGravity.Refuses(a.Name)) return AgentActionResult.Fail($"{a.Name} walks on the floor and gravity is flipped: flip_gravity back first, or walk_ceiling along the ceiling");
 			if (_cur != null) return AgentActionResult.Fail($"the body is busy with {_cur.Name}: wait for it to end (script_status shows how far it is), or call cancel_action to stop it");
+			Link.AgentRegistry.ByLevy(LevyId)?.NewActionBounds();
 			LastResult = null; Hands = AgentFrame.UseState.Fresh; _dugSpawnColumn = false;
 			AgentActionResult res;
 			int prevLava = TileNav.LavaAllow; TileNav.LavaAllow = n.Par?.LavaAllow ?? 0; // PARITY: a lava-proof body's own tile questions (stand here? route?) see lava as open
@@ -183,7 +185,7 @@ namespace Levy.Common.Agents.Body
 		public AgentActionResult GoTo(Point tile, bool walkOnly = false) => Begin(walkOnly || !TravelAction.On ? new GoToAction(tile, 0) : new TravelAction(tile));
 		public AgentActionResult GoNear(Point tile, int reachTiles = 4, bool walkOnly = false) => Begin(walkOnly || !TravelAction.On ? new GoToAction(tile, Math.Max(1, reachTiles)) : new TravelAction(tile, Math.Max(1, reachTiles)));
 		public AgentActionResult Mine(Point tile, bool wall = false) => Begin(new MineAction(tile, wall) { Approach = true });
-		public AgentActionResult Place(Point tile, int itemType) => Begin(new PlaceAction(tile, itemType));
+		public AgentActionResult Place(Point tile, int itemType) => Begin(new PlaceAction(tile, itemType) { Near = HandCall });
 		public AgentActionResult OpenChest(int chestIndex) => Begin(new OpenChestAction(chestIndex));
 		public AgentActionResult TakeFromChest(int chestIndex, int slot, int count) => Begin(new SeqAction("take", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, slot, count, true)));
 		public AgentActionResult PutInChest(int chestIndex, int bagSlot) => Begin(new SeqAction("put", new OpenChestAction(chestIndex, true), new ChestMoveAction(chestIndex, bagSlot, -1, false)));

@@ -339,7 +339,7 @@ namespace Levy.Common.Agents.Body
 			}
 			if (!_wall && t.TileType == TileID.DemonAltar && (!Main.hardMode || tool.hammer < 80))
 				return Fail($"a {_what} needs Hardmode and a hammer of power 80+ (Pwnhammer); the best hammer is {tool.Name} ({tool.hammer}){(Main.hardMode ? "" : " and the world is not in Hardmode yet")}. A weaker hit hurts the user");
-			if (!_wall && !WorldGen.CanKillTile(x, y)) return Fail($"{_what} at {P(_t)} can't be broken now: something rests on it (a chest, a tree, a pot, an altar) or it is protected; clear what sits on it first");
+			if (!_wall && !WorldGen.CanKillTile(x, y)) return Fail(PlaceRules.CantBreak(x, y, $"{_what} at {P(_t)} can't be broken now: something rests on it (a chest, a tree, a pot, an altar) or it is protected; clear what sits on it first"));
 			if (!_wall && Careful && CarefulOn && DigToAction.Protects(x, y, out int pfx, out int pfy, b.Inv))
 			{
 				CarefulRefusals++; SwitchHits.Hit("CAREFULMINE");
@@ -448,9 +448,9 @@ namespace Levy.Common.Agents.Body
 	}
 
 	// =============================================================================================== Place
-	internal sealed class PlaceAction : AgentAction
+	internal sealed partial class PlaceAction : AgentAction
 	{
-		private readonly Point _t; private readonly int _type; private int _slot, _countBefore, _uses, _prevAnim; private Walker _w; private bool _isWall; private string _name, _anchorWhy;
+		private Point _t; private readonly int _type; private int _slot, _countBefore, _uses, _prevAnim; private Walker _w; private bool _isWall; private string _name, _anchorWhy;
 		public static long Placed;
 		public PlaceAction(Point t, int type) { _t = t; _type = type; }
 		public override string Name => "place";
@@ -477,8 +477,8 @@ namespace Levy.Common.Agents.Body
 			else
 			{
 				bool rope = Main.tileRope[it.createTile];
-				if (t.HasTile && !Main.tileCut[t.TileType] && !(rope && t.TileType == it.createTile) && !TileID.Sets.BreakableWhenPlacing[t.TileType])
-					return Fail($"{P(_t)} is occupied by {AgentWorld.TileName(x, y)}; mine it first");
+				if (t.HasTile && !Main.tileCut[t.TileType] && !(rope && t.TileType == it.createTile) && !TileID.Sets.BreakableWhenPlacing[t.TileType] && !PlaceRules.SowsOnto(it.createTile, x, y))
+					return Fail(PlaceRules.Occupied(x, y));
 				if (TileNav.HasLava(x, y) && !rope) return Fail($"lava at {P(_t)}: a block can't be placed in it here; fill or drain it first");
 				var data = TileObjectData.GetTileData(it.createTile, it.placeStyle);
 				if (data != null && (data.Width > 1 || data.Height > 1 || data.AnchorBottom.type != AnchorType.None || data.AnchorWall))
@@ -486,10 +486,16 @@ namespace Levy.Common.Agents.Body
 					// the game's own placement rule (TileObject.CanPlace, either facing) is asked up front: what vanilla would refuse is refused here with the reason, not started
 					int dir = b.Npc.NPC.direction == 0 ? 1 : b.Npc.NPC.direction;
 					bool can = true; try { can = TileObject.CanPlace(x, y, it.createTile, it.placeStyle, dir, out _, onlyCheck: true) || TileObject.CanPlace(x, y, it.createTile, it.placeStyle, -dir, out _, onlyCheck: true); } catch (Exception) { }
-					if (!can) return Fail($"{_name} can't be placed at {P(_t)}: {FootprintWhy(data, x, y)}. Pick another spot, or clear and flatten the ground first (mine the bumps, place blocks in the dips)");
+					if (!can)
+					{
+						string why = $"{_name} can't be placed at {P(_t)}: {FootprintWhy(data, x, y)}";
+						if (!(Near && PlaceFitOn && (data.Width > 1 || data.Height > 1))) return Fail($"{why}. {PlaceRules.FootprintFix(data, x, y, b)}");
+						if (FitNear(b, it, data) is not Point near) return Fail($"{why}. No spot within {FitTilesX} tiles of it takes the {_name} either. {PlaceRules.FootprintFix(data, x, y, b)}");
+						_asked = _t; _t = near; x = near.X; y = near.Y; SwitchHits.Hit("PLACEFIT");
+					}
 				}
-				else if (!rope && !AttachOk(x, y) && it.createTile != TileID.Torches && it.createTile != TileID.MinecartTrack) // (a minecart track hangs in the air and joins diagonally)
-					return Fail($"a block at {P(_t)} needs a block or a wall next to it (or behind it) to attach to");
+				else if (!rope && it.createTile != TileID.Torches && it.createTile != TileID.MinecartTrack && !(PlaceRules.WhyOn ? PlaceRules.PlayerAttaches(x, y, it.createTile) : AttachOk(x, y))) // (a minecart track hangs in the air and joins diagonally)
+					return Fail(PlaceRules.WhyOn ? PlaceRules.NothingToAttach(x, y, _name) : $"a block at {P(_t)} needs a block or a wall next to it (or behind it) to attach to");
 			}
 			_countBefore = b.Inv.Count(_type);
 			if (!WorldAlter.AgentMayUse(b.Rec, it)) return Fail("agent mode is off");
@@ -606,7 +612,7 @@ namespace Levy.Common.Agents.Body
 				string extra = "";
 				if (!_isWall && (it.createTile == TileID.Beds || TileID.Sets.CanBeSleptIn[Math.Max(0, it.createTile)])) extra = SetSpawnAction.TrySet(b, _t, out _);
 				if (!_isWall && it.createTile >= 0 && Main.tileFrameImportant[it.createTile]) b.Inv.NotePlaced(_t.X, _t.Y, it.createTile);
-				return Ok($"placed {_name} at {P(_t)}" + extra);
+				return Ok($"placed {_name} at {P(_t)}" + (_asked is Point asked ? $" (the asked tile {P(asked)} could not take it; this is the nearest spot that could)" : "") + extra);
 			}
 			Progress = $"using {_name} ({_uses} tries)";
 			if (_uses > 4) return Fail($"vanilla refused to place {_name} at {P(_t)} after {_uses} tries: {(_anchorWhy != null ? _anchorWhy : Diagnose(b))}");

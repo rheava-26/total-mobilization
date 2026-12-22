@@ -1,0 +1,105 @@
+{
+ "f_c1": {
+  "end": "1:40:17",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "1:13:56"
+  ],
+  "deepest_by_42": 859,
+  "deaths_by_42": 0,
+  "def_at_42": 5,
+  "deepest_by_44": 919,
+  "deaths_by_44": 0,
+  "def_at_44": 5,
+  "deepest": 1027,
+  "deepest_at": "1:00:16",
+  "first_below_550": "0:14:25",
+  "ascents": [
+   {
+    "from_y": 1027,
+    "left_deepest": "1:00:16",
+    "surface_at": "1:13:57",
+    "game_s": 821
+   }
+  ],
+  "still_below_at_end": 612,
+  "chests_seen": 4,
+  "first_loot_call": "0:20:25",
+  "script_stuck_by_44": 7
+ },
+ "f_c2": {
+  "end": "1:40:23",
+  "house_valid": "1:11:30",
+  "npc_moved_in": null,
+  "deaths": [
+   "0:02:15",
+   "0:39:16",
+   "1:06:38"
+  ],
+  "deepest_by_42": 758,
+  "deaths_by_42": 2,
+  "def_at_42": 3,
+  "deepest_by_44": 758,
+  "deaths_by_44": 2,
+  "def_at_44": 3,
+  "deepest": 785,
+  "deepest_at": "1:04:32",
+  "first_below_550": "0:23:15",
+  "ascents": [
+   {
+    "from_y": 758,
+    "left_deepest": "0:39:16",
+    "surface_at": "0:39:17",
+    "game_s": 1
+   },
+   {
+    "from_y": 785,
+    "left_deepest": "1:04:27",
+    "surface_at": "1:06:39",
+    "game_s": 132
+   }
+  ],
+  "still_below_at_end": 740,
+  "chests_seen": 1,
+  "first_loot_call": null,
+  "script_stuck_by_44": 12
+ },
+ "f_c3": {
+  "end": "1:40:20",
+  "house_valid": "1:16:38",
+  "npc_moved_in": null,
+  "deaths": [
+   "1:14:57",
+   "1:28:15",
+   "1:30:17"
+  ],
+  "deepest_by_42": 752,
+  "deaths_by_42": 0,
+  "def_at_42": 5,
+  "deepest_by_44": 787,
+  "deaths_by_44": 0,
+  "def_at_44": 5,
+  "deepest": 905,
+  "deepest_at": "0:57:04",
+  "first_below_550": "0:33:29",
+  "ascents": [
+   {
+    "from_y": 905,
+    "left_deepest": "0:55:28",
+    "surface_at": "1:03:03",
+    "game_s": 455
+   },
+   {
+    "from_y": 577,
+    "left_deepest": "1:14:57",
+    "surface_at": "1:14:57",
+    "game_s": 0
+   }
+  ],
+  "still_below_at_end": 552,
+  "chests_seen": 11,
+  "first_loot_call": null,
+  "script_stuck_by_44": 10
+ }
+}

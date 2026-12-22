@@ -1,0 +1,508 @@
+{
+ "run": "seg1",
+ "ticks": 361410,
+ "game_min": 100.4,
+ "days": 4.18,
+ "deepest_y": 784.7,
+ "deepest_at": "1:04:32",
+ "hp_max_end": 160,
+ "hp_max_max": 160,
+ "def_end": 5,
+ "def_max": 5,
+ "deaths": [
+  {
+   "at": "0:02:15",
+   "text": "Pvt. Ada died of Blood Crawler (2 tiles away when the body fell) at (2993,401), HP 15/100 a moment before; near: Blood Crawler 2 tiles; respawn in about 60 s",
+   "pos": [
+    2996.9,
+    399.8
+   ],
+   "hits_before": [
+    "HP low: 15/100 (15%).",
+    "Took 57 damage (Blood Crawler SW); HP 15/100."
+   ]
+  },
+  {
+   "at": "0:39:16",
+   "text": "Pvt. Ada died of Skeleton (2 tiles away when the body fell) at (3688,755), HP 11/120 a moment before; near: Skeleton 2 tiles, Jungle Bat 13 tiles, Salamander 16 tiles, Salamander 16 tiles, Jungle Bat 18 tiles; respawn in about 60 s",
+   "pos": [
+    3689.2,
+    754.6
+   ],
+   "hits_before": [
+    "Took 36 damage (Skeleton here); HP 84/120.",
+    "Took 18 damage (Skeleton SE); HP 66/120.",
+    "HP low: 29/120 (24%).",
+    "Took 37 damage (Skeleton here); HP 29/120."
+   ]
+  },
+  {
+   "at": "1:06:38",
+   "text": "Pvt. Ada died of Salamander (12 tiles away when the body fell) at (3772,780), HP 15/160 a moment before; near: Salamander 12 tiles, Jungle Bat 22 tiles; respawn in about 60 s",
+   "pos": [
+    3772.4,
+    780.7
+   ],
+   "hits_before": [
+    "Took 24 damage (Salamander W); HP 43/160.",
+    "HP low: 17/160 (11%).",
+    "Took 26 damage (Salamander W); HP 17/160.",
+    "Took 1 damage (Salamander W); HP 16/160."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "script_done": 20,
+  "enemy_seen": 93,
+  "action_done": 49,
+  "hit": 61,
+  "hp_low": 5,
+  "script_cancelled": 15,
+  "chat": 4,
+  "death": 3,
+  "script_died": 3,
+  "respawn": 3,
+  "place_found": 4,
+  "script_progress": 6,
+  "script_stuck": 28,
+  "nightfall": 4,
+  "action_failed": 42,
+  "daybreak": 4,
+  "statue_found": 4,
+  "crystal_found": 3,
+  "ore_found": 4,
+  "chest_found": 1,
+  "orb_found": 5
+ },
+ "script_stuck": {
+  "go_to": 3,
+  "explore": 1,
+  "queue": 23,
+  "build_room": 1
+ },
+ "script_stuck_list": [
+  [
+   "0:10:00",
+   "go_to stuck: no progress for 40 s; last: go to (3640,420). 4 tiles from (3640,420)"
+  ],
+  [
+   "0:14:58",
+   "explore stuck: no progress for 40 s; last: dig toward (3580,516). explored 0.41% of the world (+0.00% this run), 12 moves, 139 tiles walked, now -36 x, +33 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ],
+  [
+   "0:20:17",
+   "queue stuck: step 3 of 4 (go_to) was refused: go_to cancelled. 2 steps did not run, starting with that one. step 3 of 4; step 3 go_to: REFUSED: go_to cancelled"
+  ],
+  [
+   "0:20:58",
+   "queue stuck: no progress for 40 s; last: step 3 mine_vein. step 3 of 3; step 2 mine: mined Pots at (3718,533) with Copper Pickaxe in 1 swings"
+  ],
+  [
+   "0:27:44",
+   "queue stuck: no progress for 40 s; last: step 5 mine_vein. step 5 of 5; step 4 mine: mined Pots at (3725,615) with Copper Pickaxe in 1 swings"
+  ],
+  [
+   "0:32:39",
+   "queue stuck: no progress for 40 s; last: step 2 mine_vein. step 2 of 5; step 1 mine: mined Pots at (3697,669) with Copper Pickaxe in 1 swings"
+  ],
+  [
+   "0:34:22",
+   "queue stuck: step 3 of 4 (go_to) was refused: no headway for 8 s while walking to (3712,680). 2 steps did not run, starting with that one. step 3 of 4; step 3 go_to: REFUSED: no headway for 8 s while walking to (3712,680"
+  ],
+  [
+   "0:41:17",
+   "queue stuck: step 2 of 4 (place) was refused: Iron Anvil can't be placed at (3215,403): it is 2 tiles wide and 1 high and needs 2 flat solid tiles under it; the ground at (3215,404) is sloped. Pick another spot, or clear"
+  ],
+  [
+   "0:41:17",
+   "queue stuck: step 1 of 3 (place) was refused: Iron Anvil can't be placed at (3217,402): it is 2x1 tiles and the cursor sits at its tile (0,0); it must stand on solid blocks under its whole width; and all its tiles must b"
+  ],
+  [
+   "0:41:17",
+   "queue stuck: step 1 of 3 (place) was refused: Iron Anvil can't be placed at (3213,403): it is 2 tiles wide and 1 high and needs 2 flat solid tiles under it; nothing solid under (3213,404), nothing solid under (3214,404)."
+  ],
+  [
+   "0:41:34",
+   "queue stuck: step 2 of 5 (place) was refused: can't get within reach of (3214,404): the route planner found no way from (3215,404) to (3215,403) with this body's jump (7 tiles); try a nearer goal, dig (DigTo), or bridge "
+  ],
+  [
+   "0:43:49",
+   "go_to stuck: no progress for 40 s; last: go to (3655,775). 300 tiles from (3655,775)"
+  ],
+  [
+   "0:46:53",
+   "queue stuck: step 1 of 3 (mine) was refused: nothing to mine at (3653,561): air. 3 steps did not run, starting with that one. step 1 of 3; step 1 mine: REFUSED: nothing to mine at (3653,561): air"
+  ],
+  [
+   "0:48:48",
+   "go_to stuck: cannot reach (3705,724): no path: a wall of Dirt Block at (3643,592) is 24 tiles high and the body jumps 7; mine through it (body_mine, body_dig_to), or climb it with body_build_up. 156 tiles from (3705,724)"
+  ],
+  [
+   "0:53:10",
+   "queue stuck: step 1 of 3 (mine) was refused: can't get within reach of (3615,609): digging toward it stopped: dig stopped: can't get within reach of (3620,608): the route planner found no way from (3623,608) to (3623,607"
+  ],
+  [
+   "0:55:08",
+   "queue stuck: step 2 of 3 (dig_hold) was refused: dug down left for 4.3 s with Copper Pickaxe: mined 8 blocks (Hardened Sand Block 5, Sand Block 3); moved 8 tiles left and 11 tiles down; bag change: +5 Hardened Sand Block"
+  ],
+  [
+   "1:11:13",
+   "build_room stuck: no progress for 40 s; last: go near (3170,400). room: 16/62 spots done (45 placed), 71 refused; refusals: place Stone Block at (3187,405): a block at (3187,405) needs a block or a wall next to it (or be"
+  ],
+  [
+   "1:12:53",
+   "queue stuck: step 2 of 2 (dig_hold) was refused: dug down for 49.9 s with Copper Pickaxe: mined 135 blocks (Dirt Block 121, Stone Block 14); moved 1 tile right and 67 tiles down; placed 6 torches; bag change: +120 Dirt B"
+  ],
+  [
+   "1:18:56",
+   "queue stuck: step 3 of 3 (mine) was refused: can't get within reach of (3178,640): the route planner found no way from (3182,636) to (3182,640) with this body's jump (7 tiles); try a nearer goal, dig (DigTo), or bridge ("
+  ],
+  [
+   "1:19:57",
+   "queue stuck: step 3 of 3 (dig_hold) was refused: dig_hold cancelled. 1 steps did not run, starting with that one. step 3 of 3; step 3 dig_hold: REFUSED: dig_hold cancelled"
+  ],
+  [
+   "1:20:14",
+   "queue stuck: step 2 of 2 (dig_hold) was refused: dug left for 3.3 s with Silver Pickaxe: mined 9 blocks (Dirt Block 9); did not change tile; placed 1 torch; bag change: +9 Dirt Block, -1 Torch, now at (3076,651). Stopped"
+  ],
+  [
+   "1:21:09",
+   "queue stuck: no progress for 40 s; last: step 1 build_up. step 1 of 2"
+  ],
+  [
+   "1:22:26",
+   "queue stuck: step 2 of 2 (dig_hold) was refused: dig_hold cancelled. 1 steps did not run, starting with that one. step 2 of 2; step 2 dig_hold: REFUSED: dig_hold cancelled"
+  ],
+  [
+   "1:24:11",
+   "queue stuck: step 2 of 4 (mine) was refused: mine cancelled. 3 steps did not run, starting with that one. step 2 of 4; step 2 mine: REFUSED: mine cancelled"
+  ],
+  [
+   "1:24:34",
+   "queue stuck: step 1 of 3 (mine) was refused: mine cancelled. 3 steps did not run, starting with that one. step 1 of 3; step 1 mine: REFUSED: mine cancelled"
+  ],
+  [
+   "1:27:24",
+   "queue stuck: step 2 of 2 (place) was refused: Work Bench can't be placed at (2857,713): it is 2 tiles wide and 1 high and needs 2 flat solid tiles under it; Mud Block fills (2858,713). Pick another spot, or clear and fla"
+  ],
+  [
+   "1:33:51",
+   "queue stuck: step 2 of 4 (place) was refused: (2876,686) is occupied by Hardened Sand Block; mine it first. 3 steps did not run, starting with that one. step 2 of 4; step 2 place: REFUSED: (2876,686) is occupied by Harde"
+  ],
+  [
+   "1:34:33",
+   "queue stuck: step 2 of 2 (dig_hold) was refused: dug up left for 2.6 s with Silver Pickaxe: mined nothing; moved 1 tile up; bag change: none, now at (2872,689). Stopped: the body stands still with nothing to dig in front"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 3,
+  "explore": 11,
+  "return_home": 1,
+  "go_to": 4,
+  "build_room": 4
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x30",
+  "Amethyst x13",
+  "Bomb x7",
+  "Brown Pressure Plate x2",
+  "Copper Axe x1",
+  "Copper Coin x50",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Crimstone Block x8",
+  "Dart Trap x1",
+  "Daybloom Seeds x3",
+  "Daybloom x1",
+  "Dirt Block x395",
+  "Gel x9",
+  "Glowstick x23",
+  "Hardened Sand Block x24",
+  "Iron Bar x7",
+  "Iron Ore x25",
+  "Lesser Healing Potion x1",
+  "Mining Potion x2",
+  "Mud Block x2",
+  "Peach x1",
+  "Rope x89",
+  "Rover Drive x1",
+  "Shuriken x10",
+  "Silver Bar x8",
+  "Silver Coin x35",
+  "Silver Ore x6",
+  "Silver Pickaxe x1",
+  "Stinger x1",
+  "Stone Block x3",
+  "The Dirtiest Block x1",
+  "Tin Bar x1",
+  "Tin Ore x21",
+  "Topaz x3",
+  "Torch x20",
+  "Vertebra x1",
+  "Wood Helmet x1",
+  "Wood Platform x1",
+  "Wood Wall x32",
+  "Wood x125",
+  "Wooden Arrow x46",
+  "Wooden Boomerang x1",
+  "Wooden Hammer x1",
+  "Wulfrum Metal Scrap x1",
+  "Zombie Arm x1"
+ ],
+ "final_gear": [
+  "Silver Bow",
+  "Tin Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Shoe Spikes",
+  "Wooden Arrow"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe",
+  "Silver Pickaxe"
+ ],
+ "tool_calls": 603,
+ "errors": 22,
+ "error_rate_pct": 3.6,
+ "calls_by_tool": {
+  "wait_for_event": 253,
+  "look": 45,
+  "queue": 43,
+  "body_dig_hold": 37,
+  "status": 31,
+  "run_script": 23,
+  "body_place": 11,
+  "body_dig_to": 11,
+  "body_craft": 10,
+  "script_status": 10,
+  "resume": 10,
+  "cancel_script": 10,
+  "body_go_to": 10,
+  "body_mine": 9,
+  "body_mine_vein": 9,
+  "notes": 8,
+  "say": 8,
+  "body_hold": 6,
+  "body_go_near": 6,
+  "body_inventory": 6,
+  "body_use_item": 5,
+  "set_tactics": 5,
+  "cancel_action": 4,
+  "body_equip": 4,
+  "set_bounds": 3,
+  "body_bridge_to": 3,
+  "recipes": 2,
+  "body_fight_with": 2,
+  "body_walk": 2,
+  "feedback": 2,
+  "emote": 2,
+  "body_build_up": 2,
+  "body_focus": 2,
+  "craft": 1,
+  "wake_rules": 1,
+  "shop": 1,
+  "body_climb_rope": 1,
+  "peek_chest": 1,
+  "body_guide_lookup": 1,
+  "body_rope_up": 1,
+  "WebFetch": 1,
+  "body_jump": 1
+ },
+ "errors_by_tool": {
+  "body_place": 8,
+  "body_go_near": 2,
+  "craft": 1,
+  "body_craft": 1,
+  "body_mine_vein": 1,
+  "shop": 1,
+  "body_mine": 1,
+  "body_hold": 1,
+  "look": 1,
+  "body_go_to": 1,
+  "body_walk": 1,
+  "body_jump": 1,
+  "body_dig_hold": 1,
+  "wait_for_event": 1
+ },
+ "craft": [
+  10,
+  1
+ ],
+ "resume": 10,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 1,
+  "body_guide_lookup": 1
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Wooden Boomerang",
+  "Silver Bow"
+ ],
+ "weapon_end": "Silver Bow",
+ "models": {
+  "claude-opus-5-5": 797
+ },
+ "sessions": 1,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [
+  1
+ ],
+ "tokens": {
+  "input_tokens": 734,
+  "output_tokens": 6295,
+  "cache_creation_input_tokens": 265497,
+  "cache_read_input_tokens": 56424216
+ },
+ "supervisor_tail": [
+  "[supervisor 04:39:40 +0s] session 1 starts (9000s of wall time left, model claude-opus-5-5, effort default)",
+  "[supervisor 06:26:08 +6388s] the operator stopped a1: not relaunching",
+  "[supervisor 06:26:08 +6388s] done: 1 session(s), 6388s wall (log /home/user/solo/c2/seg1/tmp/levy-agent-a1.MwsTMJ/supervisor.log; per-session files in /home/user/solo/c2/seg1/tmp/levy-agent-a1.MwsTMJ)"
+ ],
+ "stuck_spells": 23,
+ "stuck_total_s": 502,
+ "stuck_spells_per_game_hour": 13.7,
+ "script_stuck_per_game_hour": 16.7,
+ "worst_stuck": [
+  {
+   "from": "0:33:48",
+   "secs": 45,
+   "pos": [
+    3707.4,
+    679.5
+   ],
+   "action": "go_to",
+   "script": "queue",
+   "progress": "step 1 of 4",
+   "calls_before": [
+    "body_mine_vein {\"tile\": [3700, 672]}",
+    "queue {\"steps\": [{\"action\": \"go_to\", \"tile\": [3706, 678]}, {\"action\": \"mine\", \"tile\": [3706, 679]}, {\"action\": \"go_to\", \"tile\""
+   ],
+   "events": [
+    "queue stuck: step 3 of 4 (go_to) was refused: no headway for 8 s while walking to (3712,680). 2 steps did not run, starting with that one. step 3 of 4; step 3 g",
+    "body_dig_to failed: dig stuck at (3707,680): the body cannot get onto the next step (3709,681) (4 steps, 4 blocks mined). Dig another way (body_dig_hold), or bu"
+   ]
+  },
+  {
+   "from": "0:14:15",
+   "secs": 42,
+   "pos": [
+    3588.7,
+    508.4
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.41% of the world (+0.00% this run), 7 moves, 139 tiles walked, now -36 x, +33 y from the start; looted 0 pots, 0 chests (0 stacks",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "script_status {}"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3580,516). explored 0.41% of the world (+0.00% this run), 12 moves, 139 tiles walked, now -36 x, +33 y fr"
+   ]
+  },
+  {
+   "from": "0:09:21",
+   "secs": 40,
+   "pos": [
+    3639.9,
+    415.7
+   ],
+   "action": "",
+   "script": "go_to",
+   "progress": "4 tiles from (3640,420)",
+   "calls_before": [
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"3640,420\", \"travel\": true}}",
+    "resume {}"
+   ],
+   "events": [
+    "go_to stuck: no progress for 40 s; last: go to (3640,420). 4 tiles from (3640,420)"
+   ]
+  },
+  {
+   "from": "0:43:10",
+   "secs": 40,
+   "pos": [
+    3623.0,
+    476.7
+   ],
+   "action": "go_to",
+   "script": "go_to",
+   "progress": "300 tiles from (3655,775)",
+   "calls_before": [
+    "say {\"text\": \"Back at base after a skeleton ambush. Made an anvil, a silver bow and a pile of arrows. Going back down for th",
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"3655,775\", \"travel\": true}, \"stop\": {\"hp_below_pct\": 25}}"
+   ],
+   "events": [
+    "go_to stuck: no progress for 40 s; last: go to (3655,775). 300 tiles from (3655,775)"
+   ]
+  },
+  {
+   "from": "1:20:36",
+   "secs": 34,
+   "pos": [
+    3076.9,
+    649.5
+   ],
+   "action": "build_up",
+   "script": "queue",
+   "progress": "step 1 of 2",
+   "calls_before": [
+    "body_dig_to {\"tile\": [3030, 645]}",
+    "queue {\"steps\": [{\"action\": \"build_up\", \"tiles\": 3, \"item\": \"Dirt Block\"}, {\"action\": \"dig_hold\", \"direction\": \"left\", \"second"
+   ],
+   "events": [
+    "queue stuck: no progress for 40 s; last: step 1 build_up. step 1 of 2"
+   ]
+  }
+ ],
+ "movement": {
+  "bridge_to": {
+   "calls": 3,
+   "ended_short": 2,
+   "reached": 1
+  },
+  "build_up": {
+   "calls": 3,
+   "reached": 1,
+   "ended_short": 2
+  },
+  "climb_rope": {
+   "calls": 1,
+   "replaced": 1
+  },
+  "dig_to": {
+   "calls": 11,
+   "ended_short": 9,
+   "reached": 2
+  },
+  "explore": {
+   "calls": 11,
+   "cancelled": 10,
+   "stuck": 1
+  },
+  "go_near": {
+   "calls": 8,
+   "refused_busy": 1,
+   "reached": 3,
+   "refused": 1,
+   "ended_short": 3
+  },
+  "go_to": {
+   "calls": 24,
+   "reached": 9,
+   "ended_short": 8,
+   "refused": 2,
+   "died": 1,
+   "stuck": 2,
+   "cancelled": 1,
+   "refused_busy": 1
+  },
+  "return_home": {
+   "calls": 1,
+   "died": 1
+  }
+ }
+}

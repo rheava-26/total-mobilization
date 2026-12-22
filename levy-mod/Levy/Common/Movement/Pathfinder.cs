@@ -623,6 +623,28 @@ namespace Levy.Common.Movement
 		}
 		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, hot tiles; cactus only in the worlds where vanilla makes it hurt): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
 		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; if (ty == Terraria.ID.TileID.Cactus && !Terraria.Main.dontStarveWorld && !Terraria.Main.getGoodWorld) return false; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
+		/// <summary>(agent) A body that walks off the ledge at (x, y) into column nx clears the ledge's floor only when it can stand in nx leaning away from the ledge: the 20 px body
+		/// over a one-tile hole overlaps the ledge's floor or the column past the hole, and with a wall at head height there (seg1-048) it hangs on the ledge for good (LEVY_LEDGEFIT).</summary>
+		public static bool ALedgeFit(int x, int nx, int y)
+		{
+			if (!AgentLedgeFitOn || !TileNav.IsFloor(x, y + 1)) return true;
+			int far = nx + (nx - x);
+			if (TileNav.IsBodyClear(far, y)) return true;
+			SwitchHits.Hit("LEDGEFIT"); return false;
+		}
+		/// <summary>(agent) The sides the 20 px body can lean to in column x with its feet in row y, as bits: 1 left, 2 right (each side's body cells clear).</summary>
+		public static int ALean(int x, int y) => (TileNav.IsBodyClear(x - 1, y) ? 1 : 0) | (TileNav.IsBodyClear(x + 1, y) ? 2 : 0);
+		/// <summary>(agent) The leans the falling body can have a row lower: those clear there that it already had (a rigid box keeps its side through a row), both when both are clear and one was held.
+		/// 0: it cannot pass (a shaft that bends from one side to the other under a lip: seg1-037, seg1-039; LEVY_FALLFIT).</summary>
+		public static int ALeanOn(int x, int fy, int lean) { int now = ALean(x, fy); int keep = now & lean; return keep == 0 ? 0 : (now == 3 ? 3 : keep); }
+		/// <summary>Lab switch: LEVY_FALLFIT=0 plans a fall down a column the body fits at each row, also where it would have to change sides between two rows.</summary>
+		public static readonly bool AgentFallFitOn = Environment.GetEnvironmentVariable("LEVY_FALLFIT") != "0";
+		/// <summary>Lab switch: LEVY_LEDGEFIT=0 plans a walk off a ledge into a one-tile hole whose far side is a wall at head height (the body hangs on the ledge).</summary>
+		public static readonly bool AgentLedgeFitOn = Environment.GetEnvironmentVariable("LEVY_LEDGEFIT") != "0";
+		/// <summary>A floor tile whose top is half a tile under the tile grid's row line: a half block (a body on it stands 8 px lower than on a full block).</summary>
+		public static bool LowFloor(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasUnactuatedTile && Terraria.Main.tileSolid[t.TileType] && !Terraria.Main.tileSolidTop[t.TileType] && t.IsHalfBlock; }   // (a half block only: on a slope the feet sink by where on it the body stands, and cave slopes are everywhere; one row less from every slope made routes longer)
+		/// <summary>Lab switch: LEVY_HALFJUMP=0 plans the full jump from a half block or a slope (the executor, measuring from the real feet, refused it as out of reach).</summary>
+		public static readonly bool AgentHalfJumpOn = Environment.GetEnvironmentVariable("LEVY_HALFJUMP") != "0";
 		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
 		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
 		/// <summary>The body hangs on a rope or vine: it fits and the rope is at its chest or head.</summary>
@@ -644,13 +666,14 @@ namespace Levy.Common.Movement
 					if (!nStand && ARope(nx, y)) Relax(nx, y, cur, g + 1.5f, KindRope);                                // onto a rope that hangs beside the ledge
 					else if (!nStand && AFit(nx, y) && !TileNav.IsFloor(nx, y + 1))
 						for (int dy = 0; dy <= 3; dy++) if (ARope(x + side * 2, y + dy) && TileNav.IsBodyClear(nx, y + dy)) { Relax(x + side * 2, y + dy, cur, g + 2f + dy, KindRope); break; }   // a rope two columns out over the drop: a player steps off and grabs it
-					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y)) AFall(nx, y, cur, g + 1f);   // walk off the ledge
+					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y) && ALedgeFit(x, nx, y)) AFall(nx, y, cur, g + 1f);   // walk off the ledge
 					if (!TileNav.IsFloor(nx, y + 1) && _gapTiles >= 2) ARelaxGap(x, y, side, cur, g);
 				}
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot
 				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, KindRope);                                            // up the rope that hangs here
-				int clear = 0;
-				for (int h = 1; h <= _jumpTiles; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
+				int clear = 0, jmax = _jumpTiles;
+				if (AgentHalfJumpOn && LowFloor(x, y + 1)) { jmax--; SwitchHits.Hit("HALFJUMP"); }   // (feet on a half block stand half a tile under the grid: the full jump falls short of the ledge; seg1-063, LEVY_HALFJUMP)
+				for (int h = 1; h <= jmax; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
 				for (int h = 2; h <= clear; h++)
 				{
 					int ty = y - h;
@@ -727,10 +750,12 @@ namespace Levy.Common.Movement
 		private void AFall(int x, int y, int cur, float g)
 		{
 			int lim = _wings || _aSafe <= 0 ? LongFallTiles : _aSafe;
+			int lean = ALean(x, y);
 			for (int d = 1; d <= LongFallTiles; d++)
 			{
 				int fy = y + d;
 				if (!InWindow(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
+				if (AgentFallFitOn && (lean = ALeanOn(x, fy, lean)) == 0) { SwitchHits.Hit("FALLFIT"); return; }
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
 				if (ASwim(x, fy)) { if (d <= lim || APool(x, fy)) Relax(x, fy, cur, c, KindFall); return; }   // (a fall past the safe fall only into a settled pool: a stream or a puddle does not break it)
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)

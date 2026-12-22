@@ -1305,6 +1305,9 @@ namespace Levy.Content.NPCs
 					// in a shaft the way on is straight down, so 'onward' is a coin toss: never aim into the shaft wall (the look-ahead takes it for a wall and a winged body flies up against it); if both sides are walls, drop straight
 					int fy = TileNav.FeetTile(NPC.Bottom).Y;
 					bool wallAt(float sd) { int ax = (int)((NPC.Center.X + sd * (NPC.width / 2f + LookAheadPx)) / 16f); return TileNav.IsSolid(ax, fy) || TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2); }
+					// (agent) a body held on the lip of the drop by the 2 px of its box over the floor beside the hole steps off that floor's side, not toward 'onward': with the next waypoint
+					// straight down the same column the side flipped each time the centre crossed it, and the body jittered on the lip (seg1-024, seg1-039; LEVY_DROPLIP)
+					if (Abilities.AgentNav && AgentDropLipOn && AgentLipSide() is int lip && lip != 0) { side = lip; SwitchHits.Hit("DROPLIP"); }
 					if (wallAt(side)) side = wallAt(-side) ? 0f : -side;
 				}
 				next.X += side * 24f;

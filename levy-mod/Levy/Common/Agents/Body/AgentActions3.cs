@@ -179,10 +179,10 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
 						return null;
 					}
-					if (pass > 0 && _sideSteps < 3 && SideStep(f, top.X, _goal.X, b.Inv, out Point side))
+					if (pass > 0 && _sideSteps < 3 && SideStep(b, f, top.X, _goal, out Point side, out bool sideDrop))
 					{
 						// the body's own columns are under the tree too: a step aside, away from it, and the dig goes on from there
-						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side; _sideSteps++;
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side; _dropping = sideDrop; _sideSteps++;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: the body stands under the tree too; stepping aside to ({side.X},{side.Y})");
 						return null;
 					}
@@ -207,9 +207,9 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the step's way; this step goes straight down");
 						continue;
 					}
-					if (_sideSteps < 3 && next.Y > f.Y && next.X == f.X && SideStep(f, fu.X, _goal.X, b.Inv, out Point side2))   // (a shaft step: from a column aside the shaft misses it)
+					if (_sideSteps < 3 && next.Y > f.Y && next.X == f.X && SideStep(b, f, fu.X, _goal, out Point side2, out bool sideDrop2))   // (a shaft step: from a column aside the shaft misses it)
 					{
-						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side2; _sideSteps++;
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side2; _dropping = sideDrop2; _sideSteps++;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the way down; stepping aside to ({side2.X},{side2.Y})");
 						return null;
 					}
@@ -327,6 +327,13 @@ namespace Levy.Common.Agents.Body
 			// a body that dropped onto the step was walked at a stand a wall kept it 1 px from, for 150 ticks a step (seg1-036; LEVY_DIGFEET)
 			if (DigFeetOn && w == null && _walk.Stand != _next && b.FeetTile == _next && b.Npc.AgentGrounded) { w = AgentActionResult.Success($"on the step ({_next.X},{_next.Y})"); b.Goal = null; SwitchHits.Hit("DIGFEET"); }
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
+			// (agent) a body held on the lip of the hole under the step by the 2 px of its box over the floor beside it steps off that floor's side, as the executor's hole nudge does on a route
+			// (seg1-003: the walk aimed at the hole's centre, the floor beside it held a tree, and the dig stopped there; LEVY_DIGLIP)
+			if (DigLipOn && w == null && _walk.Ticks >= 20 && b.FeetTile.Y < _next.Y && b.Npc.AgentGrounded && b.Npc.AgentLipSide() is int lip && lip != 0)
+			{
+				var ln = b.Npc.NPC;
+				if (!Collision.SolidCollision(new Vector2(ln.position.X + lip * 1.5f, ln.position.Y), ln.width, ln.height - 2)) { ln.position.X += lip * 1.5f; SwitchHits.Hit("DIGLIP"); }
+			}
 			// (agent) a body that has not moved for half a second above a step down, resting on a tile it only partly covers, is not waited on for the whole walk (LEVY_DIGHOLD)
 			bool held = false;
 			if (DigHoldOn && w == null && _holdTries < 2)
@@ -473,15 +480,19 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>
 		internal static readonly bool DigStepOn = Environment.GetEnvironmentVariable("LEVY_DIGSTEP") != "0";
 		/// <summary>A tile up to eight columns aside (toward the goal first, else away from the tree at <paramref name="treeX"/>) the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on (a forest has a tree every few columns).</summary>
-		private static bool SideStep(Point f, int treeX, int goalX, AgentInventory inv, out Point side)
+		private static bool SideStep(AgentBody b, Point f, int treeX, Point goal, out Point side, out bool drop)
 		{
+			var inv = b.Inv; int goalX = goal.X; drop = false;
 			int first = goalX != f.X ? Math.Sign(goalX - f.X) : (treeX >= f.X ? -1 : 1);
 			foreach (int d in new[] { first, -first })
 				for (int k = 1; k <= 8; k++)
 				{
 					int sx = f.X + d * k;
 					if (!TileNav.IsBodyClear(sx, f.Y)) break;
-					if (!TileNav.IsStandable(sx, f.Y)) break;   // (a column with no floor on the way: the walk aside refuses the gap as a drop, seg1-041)
+					// a column with no floor on the way: toward a goal below, a hole the body drops into unhurt is the step aside (seg1-003: the shaft beside the tree leads down to the goal);
+					// otherwise the walk aside would refuse the gap as a drop (seg1-041), and the search stops there
+					if (!TileNav.IsFloor(sx, f.Y + 1)) { if (goal.Y > f.Y + 1 && SafeLanding(b, new Point(sx, f.Y), out Point land)) { side = land; drop = true; return true; } break; }
+					if (!TileNav.IsStandable(sx, f.Y)) continue;
 					bool clear = true;
 					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _) || (DigAroundOn && Protects(x, f.Y + 1, out _, out _, inv))) clear = false;
 					if (clear) { side = new Point(sx, f.Y); return true; }
@@ -491,6 +502,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
 		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
 		private int _sideSteps, _holdTries; private Vector2 _holdPos;
+		/// <summary>Lab switch: LEVY_DIGLIP=0 leaves a body on the lip of the hole under a dig step where it stands (the walk times out).</summary>
+		internal static readonly bool DigLipOn = Environment.GetEnvironmentVariable("LEVY_DIGLIP") != "0";
 		/// <summary>Lab switch: LEVY_DIGANCHOR=0 lays only the piece under the step (with nothing beside it to attach to, it never goes down).</summary>
 		internal static readonly bool DigAnchorOn = Environment.GetEnvironmentVariable("LEVY_DIGANCHOR") != "0";
 		/// <summary>Lab switch: LEVY_DIGEMBED=0 leaves a block the body's own box reaches into as it is (every step assumes the body's columns are clear).</summary>
@@ -538,7 +551,10 @@ namespace Levy.Common.Agents.Body
 	internal sealed class BridgeAction : AgentAction
 	{
 		private readonly Point _goal; private int _type; private int _row = -1, _dir, _laid, _mined; private PlaceAction _place; private Walker _walk; private MineAction _mine;
-		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; }
+		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; _auto = type <= 0; }
+		private readonly bool _auto;
+		/// <summary>Lab switch: LEVY_BRIDGEREFILL=0 ends a bridge whose own pick of platforms runs out (no other platforms or blocks from the bag).</summary>
+		internal static readonly bool BridgeRefillOn = Environment.GetEnvironmentVariable("LEVY_BRIDGEREFILL") != "0";
 		/// <summary>Lab switch: LEVY_BRIDGEMINE=0 stops a bridge at a block on its row, as before (no mining).</summary>
 		internal static readonly bool BridgeMineOn = Environment.GetEnvironmentVariable("LEVY_BRIDGEMINE") != "0";
 		public override string Name => "bridge_to";
@@ -620,6 +636,8 @@ namespace Levy.Common.Agents.Body
 			// in reach from here? else walk to the last floor before the gap
 			if (AgentWorld.InReach(n.position, gapX, _row) && Math.Abs(gapX - f.X) <= 4)
 			{
+				// (agent) a bridge that picked the bag's platforms itself goes on with other platforms or blocks when they run out, as a player does (seg1-081: 3 platforms, 3 more pieces needed, a bag of blocks; LEVY_BRIDGEREFILL)
+				if (b.Inv.Find(_type) < 0 && _auto && BridgeRefillOn && DigToAction.BridgeSlot(b) is int rs && rs >= 0) { SwitchHits.Hit("BRIDGEREFILL"); _type = b.Bag[rs].type; }
 				if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} pieces; {Math.Abs(_goal.X - gapX) + 1} more needed");
 				_place = new PlaceAction(new Point(gapX, _row), _type);
 				var r = _place.Start(b);

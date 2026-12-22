@@ -52,10 +52,14 @@ namespace Levy.Common.Agents.Perception
 		internal static int LookupErrors; internal static string LastLookupError;
 
 		/// <summary>The game's map-colour index for a tile type, or -1 when its tables do not cover the type.</summary>
+		private static int[] _lookupCache;
 		private static int Lookup(int type)
 		{
 			if (type < 0 || type >= _covered || _noLookup.Contains(type)) return -1;
-			try { return System.Convert.ToInt32(_tileToLookup.Invoke(null, new object[] { type, 0 })); }
+			// the answer per type never changes: cache it (the reflection call per tile made a whole-world map slow)
+			if (_lookupCache == null || _lookupCache.Length <= type) { var nc = new int[Math.Max(type + 1, Math.Min(_covered, 1 << 16))]; Array.Fill(nc, int.MinValue); if (_lookupCache != null) Array.Copy(_lookupCache, nc, _lookupCache.Length); _lookupCache = nc; }
+			int cached = _lookupCache[type]; if (cached != int.MinValue) return cached;
+			try { return _lookupCache[type] = System.Convert.ToInt32(_tileToLookup.Invoke(null, new object[] { type, 0 })); }
 			catch (Exception e)
 			{
 				_noLookup.Add(type); LookupErrors++;

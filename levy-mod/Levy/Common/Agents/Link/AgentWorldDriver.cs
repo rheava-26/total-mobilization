@@ -49,6 +49,8 @@ namespace Levy.Common.Agents.Link
 
 		/// <summary>Global chat log (every broadcast line), read by read_chat.</summary>
 		public static readonly List<(uint Tick, string From, string Text)> Chat = new();
+		/// <summary>Lines ever added to <see cref="Chat"/> (the first kept line is number ChatTotal - Chat.Count): mission control reads the feed from a line number.</summary>
+		public static long ChatTotal;
 
 		public override void OnWorldLoad()
 		{
@@ -56,7 +58,7 @@ namespace Levy.Common.Agents.Link
 			if (!(Main.dedServ || sp) || !AgentMode.On) return;
 			AgentSp.Active = sp; // single player: the client's own loop updates the world; no self-step, no stand-in, no network thread
 			if (sp) { AgentMode.ApplySinglePlayer(); AgentSp.HookChat(); AgentSp.Announce = true; }
-			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); AgentChat.Clear(); AgentPeople.Reset(); AgentFeedback.Reset(); AgentTeam.Reset(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
+			_commander = null; Paused = false; _stepBudget = 0; NaturalTicks = SelfTicks = PausedPasses = LoopPasses = 0; Chat.Clear(); ChatTotal = 0; AgentChat.Clear(); AgentPeople.Reset(); AgentFeedback.Reset(); AgentTeam.Reset(); lock (_humans) _humans.Clear(); _attachedTo = CommanderName; _rosterSig = "";
 			_lastCount = Main.GameUpdateCount;
 			CommanderAt = new Vector2(Main.spawnTileX * 16f + 8f, Main.spawnTileY * 16f - 24f);
 			_wasDay = Main.dayTime; _wasBlood = Main.bloodMoon; _wasEclipse = Main.eclipse; _wasInvasion = Main.invasionType;
@@ -349,7 +351,8 @@ namespace Levy.Common.Agents.Link
 		{
 			if (string.IsNullOrEmpty(text)) return;
 			string shown = string.IsNullOrEmpty(from) ? text : "<" + from + "> " + text;
-			lock (Chat) { Chat.Add((Main.GameUpdateCount, from ?? "", shown)); if (Chat.Count > 2000) Chat.RemoveRange(0, 500); }
+			lock (Chat) { Chat.Add((Main.GameUpdateCount, from ?? "", shown)); ChatTotal++; if (Chat.Count > 2000) Chat.RemoveRange(0, 500); }
+			if (src == ChatSource.Agent && speaker != null) { speaker.LastSay = text; speaker.LastSayTick = Main.GameUpdateCount; }
 			AgentRunRecorder.ChatLine(from, text);
 			switch (src)
 			{

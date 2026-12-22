@@ -422,6 +422,7 @@ From `tools/agents/COOP.md`:
   - All the knobs: `tools/agents/README.md`.
 - **Co-op**: Eve's tModLoader Host & Play starts a dedicated server process, so agent mode runs there with her client connected. It ran on her PC on 3.1.23 and 3.1.24 with her 40-mod list.
 - **Single player** (3.1.25): the client's own loop steps the world, the player is the agents' commander, and pausing the game pauses the agents. **Never run on a real client.** The 13-step test plan for Eve's PC is `tools/agents/SP_TEST.md`.
+- **Mission control**: `http://127.0.0.1:<port>/mission?token=<admin token>` (`mission_url` in tokens.json) is a page in the browser on the hosting PC: the world map with every agent, a card per agent (HP, script and progress, last call, last say, deaths, stuck scripts, finds) and the chat feed; click an agent to follow it. Experiment mode (`LEVY_AGENT_EXPERIMENT=1`, off by default) adds tile boxes, NPC and boss spawns, High Command lines and pause, each logged to run.jsonl as an operator intervention. `tools/agents/README.md`, "Mission control".
 - **Admin endpoints**: `/admin/spawn_agent`, `add_agent` (rebind an existing levy with its bag), `set_appearance`, `pause`, `resume`, `step`, `state`, `perf`, `map_snapshot`, `say` (High Command), `set_voice`, `speech` (the voice feed) and `stop_agent`. The server writes `<run>/tokens.json` with one token per agent plus the admin token; agents never see it.
 - **Starting a session**: `tools/agents/run_agent.sh <run>/tokens.json a1`.
   - The session gets `--tools ""` and a strict MCP config with only the game.
@@ -527,7 +528,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
   - relaunch a supervisor with the standard continuation prompt;
   - copy the agents' own notes;
   - save the world.
-  No give, teleport or state changes. Never patch code mid-run without Eve's say-so and a disclosed restart. The 12-21 respawn fix was authorized that way.
+  No give, teleport or state changes. Watching on mission control is fine; its experiment mode is never on in a real run. Never patch code mid-run without Eve's say-so and a disclosed restart. The 12-21 respawn fix was authorized that way.
 - **Disclose every deviation** in the run doc, for example `pauseOn` left at its default for six agents, or `checkInMin=0` to replicate a 3.1.19 run.
 - **Same seed, same prompt** for comparisons. Calamity worldgen is **not bit-repeatable**: the same seed differs at the Abyss and Sulphur Sea edge, so compare regenerated worlds by recorded crops, not hashes.
 - **Checkpoint long runs every 30 minutes** to their branch. The 5-hour usage cap stops everything about 2 hours into an all-out burst.

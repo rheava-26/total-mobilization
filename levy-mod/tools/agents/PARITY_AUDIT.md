@@ -172,4 +172,17 @@ Section results are in the gates below.
 
 ## Gates
 
-(filled in on the final tip)
+The code on the tip is f431f721 (the commits after it change only documents).
+
+- **This section** (`AL_ONLY_PARITY2=1`, ports 9670/9671): 40 checks. A standalone run on 3a016fc7 had 34 / 1 (the Armory check's own bound: natural regeneration gave the body 4 life in 2 s; the bound was loosened from 41 to under 60, the switch-on evidence being the untouched potions and no sickness, which it still asserts); the hazard and melee groups were added after and passed on their own (8 / 1 then 3 / 0: the first melee run used the Water Walking Boots' id for the Shark Tooth Necklace). All 40 passed inside the full lab below.
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`):
+  - run 1 on 510b4ac5: stopped by me after the overlap section. A stub agent (a8) parked for the whole run in a 7 x 4 pocket that the world's cave water had flooded now drowned (`AGENTDROWN`), again and again, and each hp_low froze the lab world for 60 s (the lab's pauseOn is hp_low and a stub never answers). Five overlap checks and the respawn section failed under the freezes; the `bounds: explore with max_distance 14` check failed before them (the explore's progress event came before its end; it passed in the next sys run and in run 2). Fix, test plumbing only: `lab_setup` seals the far stubs' pockets with stone (f431f721). `AL_ONLY_SYS=1` then 65 / 0.
+  - run 2 on f431f721: **649 pass / 0 fail, 72 exception lines** (the lab's own fault tests: "Silently Caught Exception" for refused arguments, as on rc328's runs, which had 74). All 27 overlap checks and all 40 parity2 checks passed.
+- **Ordinary levies, CombatHarness travel** (`LEVY_HARNESS_SCENARIO=travel`, 15 levies with no gear, boots, wings and hooks, the 900-tile walk course carved into a ShipWorld copy, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20 NOHOP=1`, the command in OVERLAP_AUDIT.md "Gates"), alternating builds:
+
+  | build | run | arrived | ticks | routes found | route nodes |
+  |---|---|---|---|---|---|
+  | base ea0a741d (rc328) | 1 / 2 / 3 | 15/15 x3 | 5695 / 5708 / 5709 | 105 x3 | 82,049 / 83,815 / 84,372 |
+  | parity2 f431f721 | 1 / 2 / 3 | 15/15 x3 | 5714 / 5652 / 5678 | 105 x3 | 83,912 / 81,906 / 82,481 |
+
+  Inside the base's own spread. One tip run logged 3 exception lines, all one vanilla race the harness is known for (`AmbienceServer.FindPlayerThatCanSeeBackgroundAmbience`, documented in `Common/Testing/WorldStep.cs`); the others none. Every shared seam this branch touched reads `AgentBodyOn` first, so an ordinary levy takes the same path as before (listed per file in the commit messages); the travel course has no fight, so for the combat seams that argument is the evidence (INFERRED), not a measurement.

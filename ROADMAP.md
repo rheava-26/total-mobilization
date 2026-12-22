@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 17:47 FULL BENCH on the release candidate rc328 e0eac59: 249/361 (regen327 163; movepass4r alone 252; the real runs 70), 0 falls, 0 deaths. Saved as docs/agents/realmoves/rc328_e0eac59.jsonl.gz (slimmed to regen327's fields).
+        - dig_to 87/123 (39); go_to 79/108 (64); build_up 17/28 (6); bridge_to 12/15 (3); go_near 18/23 (17); script:go_to 11/25 (9); explore 13/14; return_home 3/13 (3); climb_out 2/5 (2).
+        - The bench was killed by the tool's 2 h limit at squad 61/173; resumed detached with --rm-only for the remaining 112; concatenated.
       - ✅✅ 17:35 REAL-PLAY REPLICATION d1-d3 DONE (run-1222-solo 1e3632d, doc 2026-12-22-solo-ada-3128rc.md), rc328 e0eac59 vs c1-c3 (3.1.27), n=3 vs 3, the same world/kit/prompt:
         - Stuck time while moving: 11.2% → 6.1% of game time (per run 9.6/8.3/15.5% → 8.2/5.3/4.9%).
         - Engage during actions 452 → 174 s (−62%); script suspended "fighting" 1,683 → 1,403 s (−17%); stuck within actions 3,210 → 1,262 s.

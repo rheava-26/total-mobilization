@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ▶ 14:45 d1-d3 STARTED on the squad machine on rc328 e0eac59 (combatleash included): tML 10 private copy; the exact pristine AdaCmp (sha checked); the 3.1.19 kit; run_agent.sh + bridge from run-1220-solo (no new GUIDE lines); cfull.sh (WALL_S 9000 vs 6000; the 360k-tick stop decides); ports 9580-9585. Spawn (3200.8, 404.7) = baseline. Doc on run-1222-solo. Half-way note ~15:40.
       - 14:43 INTEGRATOR: rc328 e0eac59 = + combatleash final (only agentlink_test.py argparse/mv_trial conflicted; Brain/Agent/ScriptEngine merged clean). Round 6 started 14:42.
         - The 6b49071 bench was stopped partway: seg1 34 → 54.
         - PLAN CHANGE (mine, to ship sooner): the integrator does round 6's LAB half (~2 h), then goes straight to verify (boot A + shipworld B; "verify" is AUTHORIZED if no new failures). It skips the benches there.

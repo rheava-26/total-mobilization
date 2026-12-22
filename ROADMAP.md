@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 09:17 integrator: rc328 5c1a5a6 = merge 5 (placefix final; the "Pvt. Porter" fixture and lab_remove_agent cleanup taken over the glue). A lab run on the new tip is going.
       - ✅ PLACEFIX FINAL (0d6c0e9, on movepass4r d83ecdd; the integrator was told to merge it). Its findings CORRECT my squad-run reading:
         - (a) The "protected" grass refusals were DIGS under trees (a player can't either); placing on grass already worked. The refusal now names the tree. Seeds and moss onto their base block now work.
         - (4) body_wait DID fight back. The real issue was a waiting body chasing enemies ~20 tiles; it now fights within 4 tiles and stays. INFERRED: the deaths came from the Copper Shortsword's ~2 dmg/hit on a crab.

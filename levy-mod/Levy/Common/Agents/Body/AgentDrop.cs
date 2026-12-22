@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.ModLoader;
 using Levy.Common.Agents.Link;
 using Levy.Common.Movement;
 using Levy.Content.NPCs;
@@ -14,8 +15,31 @@ namespace Levy.Common.Agents.Body
 		[AgentDoc("Throw items from a bag slot onto the ground, as a player does with the drop key: a real item that leaves your hands with a short toss in the direction you face. Anyone else nearby, a friend or a player, can pick it up at once, even as it flies past them; you cannot pick it back up yourself for 8 seconds. Count 0 throws the whole stack. Ends at once.")]
 		public AgentActionResult Drop([AgentParam("bag slot 0..57 (the bag, the coins and the ammo slots)")] int bagSlot, [AgentParam("how many to throw; 0 or empty throws the whole stack")] int count = 0) => Begin(new DropAction(bagSlot, count));
 
-		[AgentDoc("Give items to a friend or a nearby player the way a player does: walk up to them, then throw the stack toward their feet. They pick it up like any item; nothing moves between bags. The answer says whether they picked it up. to is an agent id (a2), an agent's name, or a player's name.")]
-		public AgentActionResult Give([AgentParam("bag slot 0..57 holding what to give")] int bagSlot, [AgentParam("who gets it: an agent id such as a2, a name, or a player's name")] string to, [AgentParam("how many to give; 0 or empty gives the whole stack")] int count = 0) => Begin(new GiveAction(bagSlot, to, count));
+		[AgentDoc("Give items to a friend or a nearby player the way a player does: walk up to them, then throw the stack toward their feet. Name what you give with item: bag slots move as the bag changes. They pick it up like any item; nothing moves between bags. The answer says what was given and whether they picked it up. to is an agent id (a2), an agent's name, or a player's name.")]
+		public AgentActionResult Give([AgentParam("who gets it: an agent id such as a2, a name, or a player's name")] string to, [AgentParam("what to give, by name (such as 'Iron Bar')")] string item = null, [AgentParam("how many to give; 0 or empty gives all of that item, up to one stack")] int count = 0, [AgentParam("bag slot 0..57 holding what to give, when item is left out")] int bagSlot = -1)
+		{
+			if (string.IsNullOrWhiteSpace(item) || !GiveByNameOn)
+			{
+				if (bagSlot < 0) return AgentActionResult.Fail("name what to give with item (such as 'Iron Bar'), or give the bag_slot that holds it");
+				return Begin(new GiveAction(bagSlot, to, count));
+			}
+			var types = RecipeBook.Resolve(item, out string why); if (types == null) return AgentActionResult.Fail(why);
+			if (Npc == null) return Begin(new GiveAction(0, to, count)); // Begin names why there is no body
+			int slot = bagSlot >= 0 && bagSlot < AgentInventory.CursorSlot && !Bag[bagSlot].IsAir && types.Contains(Bag[bagSlot].type) ? bagSlot : -1;
+			for (int i = 0; slot < 0 && i < AgentInventory.CursorSlot; i++) if (!Bag[i].IsAir && types.Contains(Bag[i].type)) slot = i;
+			if (slot < 0) return AgentActionResult.Fail($"no {item} in the bag; nothing was given");
+			// the other stacks of the same item are gathered onto this one first, up to one full stack, as a player stacks them before throwing
+			Item into = Bag[slot];
+			for (int i = 0; i < AgentInventory.CursorSlot && into.stack < into.maxStack && (count <= 0 || into.stack < count); i++)
+			{
+				Item o = Bag[i]; if (i == slot || o.IsAir || o.type != into.type || o.favorited) continue;
+				int n = Math.Min(o.stack, (count <= 0 ? into.maxStack : Math.Min(count, into.maxStack)) - into.stack); if (n <= 0 || !ItemLoader.CanStack(into, o)) continue;
+				into.stack += n; o.stack -= n; if (o.stack <= 0) Inv.Inventory[i] = new Item();
+			}
+			return Begin(new GiveAction(slot, to, count));
+		}
+		/// <summary>Lab switch: LEVY_GIVENAME=0 gives from the bag slot only.</summary>
+		internal static readonly bool GiveByNameOn = Environment.GetEnvironmentVariable("LEVY_GIVENAME") != "0";
 	}
 
 	/// <summary>The world item a throw makes and the rules around it (shared by Drop and Give).</summary>

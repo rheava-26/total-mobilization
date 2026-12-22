@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Terraria;
+using Levy.Common.Movement;
 using Levy.Common.Agents.Perception;
 using Levy.Common.Agents.Scripts;
 using Levy.Common.Soldiers;
@@ -63,7 +64,16 @@ namespace Levy.Common.Agents.Link
 		/// <summary>Set by /admin/stop_agent: the operator stopped this agent; every further tool call is refused.</summary>
 		public volatile bool Stopped;
 		/// <summary>The agent-level default leash (set_bounds); a script's or a call's own bounds are laid over it.</summary>
-		public Bounds Bounds; public Bounds CallBounds; public uint CallBoundsTick; private Bounds _defBound;
+		public Bounds Bounds; public Bounds CallBounds; public uint CallBoundsTick; private Bounds _defBound, _defBoundOf;
+		/// <summary>Lab switch: LEVY_BOUNDSFRESH=0 keeps an earlier call's leash and anchor over the next action.</summary>
+		internal static readonly bool BoundsFreshOn = Environment.GetEnvironmentVariable("LEVY_BOUNDSFRESH") != "0";
+		/// <summary>A new body action starts: an earlier call's bounds are over, and the default leash is anchored anew.</summary>
+		internal void NewActionBounds()
+		{
+			if (!BoundsFreshOn) return;
+			if (CallBounds != null && CallBoundsTick != Main.GameUpdateCount) { CallBounds = null; SwitchHits.Hit("BOUNDSFRESH"); }
+			_defBound = null;
+		}
 		/// <summary>Named wake timers (the timer tool).</summary>
 		public readonly List<AgentTimer> Timers = new();
 		/// <summary>The bounds in force for a body action started now: the running script's, else the one given on the call, else the default (anchored where the next action starts).</summary>
@@ -74,7 +84,7 @@ namespace Levy.Common.Agents.Link
 				if (Script != null && !Script.Finished && Script.Bnd != null) return Script.Bnd;
 				if (CallBounds != null) { if (Body?.IsBusy == true || Main.GameUpdateCount - CallBoundsTick < 2) return CallBounds; CallBounds = null; }
 				if (Bounds == null || Bounds.Empty) return null;
-				if (_defBound == null || Body?.IsBusy != true) _defBound = Bounds.Bind(this);
+				if (_defBound == null || Body?.IsBusy != true || (BoundsFreshOn && _defBoundOf != Bounds)) { _defBound = Bounds.Bind(this); _defBoundOf = Bounds; }
 				return _defBound;
 			}
 		}

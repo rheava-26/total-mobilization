@@ -193,7 +193,9 @@ namespace Levy.Common.Fear
 		}
 
 		/// <summary>True while the levy's commander has the Spectator potion buff active: such a levy is fearless (no gain from any source, Shaken and Routed end). Otherwise fear works as configured.</summary>
-		public static bool Immune(SoldierNPC s) => s != null && !LabNoImmunity && ImmuneCommander(s.Commander);
+		public static bool Immune(SoldierNPC s) => s != null && !LabNoImmunity && ((!LabNoSpectator && ImmuneCommander(s.Commander)) || (global::Levy.Common.Agents.Parity.PlayerRules.NoFear && s.AgentBodyOn));
+		/// <summary>Lab only (parity2 AGENTFEAR): the stand-in commander counts as no Spectator, so a levy's fear works as in a world with a human commander; an agent body's own fearlessness (AGENTFEAR) still holds. Never set in play.</summary>
+		internal static bool LabNoSpectator;
 		/// <summary>Lab only (lab_rout): the stand-in commander of an agent lab is a Spectator, so its levies are fear-immune; the rout check lifts that for its own trial. Never set in play.</summary>
 		internal static bool LabNoImmunity;
 

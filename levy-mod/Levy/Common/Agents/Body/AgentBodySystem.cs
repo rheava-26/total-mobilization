@@ -301,6 +301,7 @@ namespace Levy.Common.Agents.Body
 				var inv = r.Agent; var src = body.NPC.GetSource_Death(); var box = body.NPC.Hitbox;
 				var drop = new List<Item>();
 				if (dropAll) { for (int i = 0; i < AgentInventory.CursorSlot; i++) if (!inv.Inventory[i].IsAir) { drop.Add(inv.Inventory[i]); inv.Inventory[i] = new Item(); } }
+				else if (global::Levy.Common.Agents.Parity.PlayerRules.DeathDrop) { drop.AddRange(global::Levy.Common.Agents.Parity.PlayerRules.TakeSoftcoreDeathDrops(inv)); global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDEATHDROP"); } // Player.KillMe / DropCoins: per coin stack by game mode, and the large gems (AGENTDEATHDROP)
 				else drop.AddRange(inv.TakeCoinFraction(0.5f));
 				foreach (var it in drop)
 				{

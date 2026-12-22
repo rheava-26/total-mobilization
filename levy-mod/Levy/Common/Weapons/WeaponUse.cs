@@ -1122,9 +1122,10 @@ namespace Levy.Common.Weapons
 		internal static void FinishUse(SoldierNPC s, Item item, Vector2 aimVel)
 		{
 			// A running animation keeps going (burst weapons fire several shots per animation, one every useTime); a new use starts a fresh one.
-			if (s.ItemAnimation <= 0) { s.ItemAnimation = s.ItemAnimationMax = UseCycle.AnimationFor(item); s.UsesThisAnimation = 0; } // the same animation UseCycle showed the shot's hooks
+			if (s.ItemAnimation <= 0) { s.ItemAnimation = s.ItemAnimationMax = UseCycle.AnimationFor(item, s); s.UsesThisAnimation = 0; } // the same animation UseCycle showed the shot's hooks (an agent body's: the player's, AGENTUSESPEED)
 			s.UsesThisAnimation++;
-			s.AttackCooldown = Math.Max(Math.Max(1, item.useTime), SwingFloor(item));
+			int useTime = UseCycle.UseTimeFor(item, s); if (useTime < item.useTime) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTUSESPEED");
+			s.AttackCooldown = Math.Max(useTime, SwingFloor(item)); // an agent body's use time is the player's (attack speed; AGENTUSESPEED), every other levy's the item's own
 			s.LastUseTick = Main.GameUpdateCount; // gear upkeep shows the dummy a "first frame of a use" next tick (Calamity consumes stealth off it)
 			// useLimitPerAnimation caps the uses per animation (Player.ItemCheck_OwnerOnlyCode; the Tome of Infinite Wisdom fires 4 shots then waits out the rest of its 25-tick animation):
 			// once spent, the weapon is silent until the animation ends, then reuseDelay (applied by Combat_Update) adds its pause.

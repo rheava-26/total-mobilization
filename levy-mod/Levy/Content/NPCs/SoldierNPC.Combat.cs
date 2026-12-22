@@ -346,10 +346,36 @@ namespace Levy.Content.NPCs
 
 		private void RegenMana()
 		{
+			if (AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.PlayerMana && Dummy != null && PipelineOk) { AgentManaRegen(); return; } // (agent) Player.UpdateManaRegen (AGENTMANA)
 			if (Record.Mana >= Record.MaxMana) { _manaFrac = 0f; if (Record.Mana > Record.MaxMana) Record.Mana = Record.MaxMana; return; }
 			_manaFrac += ManaPerSecond() / 60f;
 			int whole = (int)_manaFrac;
 			if (whole > 0) { _manaFrac -= whole; Record.Mana = Math.Min(Record.MaxMana, Record.Mana + whole); }
+		}
+
+		/// <summary>The mana the agent body's pool held after the last regeneration pass (-1: none yet): a lower value now means mana was spent since.</summary>
+		private int _agentManaSeen = -1;
+		/// <summary>Harness telemetry: mana the player-rule regeneration gave an agent body.</summary>
+		internal int AgentManaRegenTotal;
+
+		/// <summary>
+		/// (agent, AGENTMANA) An agent body's mana comes back by the player's rule: Player.UpdateManaRegen on its dummy, once a tick. A spend since the last pass restarts the delay as Player.CheckMana does
+		/// (manaRegenDelay = maxRegenDelay, Player.Update: ((1 - mana / max) x 240 + 45) x 0.7); the delay runs out faster standing still and with a Mana Regeneration potion; then mana returns by max / 3 + 1 + the gear's bonus,
+		/// doubled-ish standing still, scaled by the pool's fill, in units of 120 per point. The dummy's gear and buffs (Mana Regeneration Band, Celestial Cuffs, Star in a Bottle, Arcane Crystal) are already on it from the stat pass.
+		/// </summary>
+		private void AgentManaRegen()
+		{
+			Player d = Dummy; int max = Record.MaxMana, mana = Math.Clamp(Record.Mana, 0, Math.Max(0, max));
+			if (max <= 0) { _agentManaSeen = -1; return; }
+			if (_agentManaSeen >= 0 && mana < _agentManaSeen) d.manaRegenDelay = (int)(((1f - (float)_agentManaSeen / max) * 60f * 4f + 45f) * 0.7f);
+			if (mana >= max) { Record.Mana = max; _agentManaSeen = max; return; } // full: nothing to regenerate (a spend from here restarts the delay above)
+			d.statManaMax2 = max; d.statMana = mana; d.velocity = NPC.velocity;
+			int mana0 = mana;
+			try { InFrame(() => d.UpdateManaRegen()); }
+			catch (Exception) { }
+			mana = Math.Clamp(d.statMana, 0, max);
+			if (mana > mana0) { AgentManaRegenTotal += mana - mana0; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTMANA"); }
+			Record.Mana = mana; _agentManaSeen = mana;
 		}
 
 		// ------------------------------------------------------------------------------------------------------------

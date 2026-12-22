@@ -56,6 +56,7 @@ namespace Levy.Common.Targeting
 			BossRule.OnSoldierDamagedNpc(target, body, damageDone);
 			Venom.VenomSystem.OnArmyHit(target, body.NPC.Center); // the Witch Doctor's venom: a share of every soldier's hits (a no-op with no Witch Doctor fielded)
 			LevyNpcData.Of(target).LastHitBySoldier = body.NPC.whoAmI;
+			if (body.AgentBodyOn) global::Levy.Common.Agents.Link.AgentFightWatch.Dealt(body, target, damageDone); // (agent) what its hits take, for the fight_losing event
 			NPC root = LevyUtil.RootNpc(target);
 			if (root.life <= 0 || target.life <= 0)
 			{

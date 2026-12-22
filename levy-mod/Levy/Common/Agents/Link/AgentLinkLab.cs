@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_hurt"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); int d = (int?)j["damage"] ?? 30; n.life = Math.Max(1, n.life - d); return new JObject { ["life"] = n.life, ["max"] = n.lifeMax }; };
 			AgentAdmin.Extra["lab_heal"] = j => { foreach (var a in AgentRegistry.Snapshot()) { var n = a.Npc; if (n != null) n.life = n.lifeMax; } return true; };
 			AgentAdmin.Extra["lab_perf"] = Perf;
-			AgentSpLab.Register(); AgentPlayerLab.Register(); AgentSmallLab.Register(); AgentRespawnLab.Register(); AgentEventsLab.Register(); AgentMoveLab.Register(); AgentRealMoveLab.Register(); AgentPlaceLab.Register(); AgentOverlapLab.Register();
+			AgentSpLab.Register(); AgentPlayerLab.Register(); AgentSmallLab.Register(); AgentRespawnLab.Register(); AgentEventsLab.Register(); AgentMoveLab.Register(); AgentRealMoveLab.Register(); AgentPlaceLab.Register(); AgentOverlapLab.Register(); AgentParity2Lab.Register();
 			AgentAdmin.Extra["lab_real_setup"] = RealSetup;
 			AgentAdmin.Extra["lab_kill"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); n.StrikeInstantKill(); return true; };
 			AgentAdmin.Extra["lab_fast_respawn"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.Dead) rec.RespawnTimer = Math.Min(rec.RespawnTimer, (int?)j["ticks"] ?? 120); return new JObject { ["dead"] = rec.Dead, ["timer"] = rec.RespawnTimer }; };
@@ -450,7 +450,14 @@ namespace Levy.Common.Agents.Link
 				string id = "a" + (k + 1);
 				if (AgentRegistry.ById(id) != null) continue;
 				Vector2 at = k == 0 ? new Vector2(Cx * 16 + 8, FloorY * 16) : k < 5 ? new Vector2((Cx - 30 + k * 6) * 16 + 8, FloorY * 16) : new Vector2((600 + (k - 5) * 700) * 16 + 8, (FloorY - 100 + (k - 5) * 25) * 16);
-				if (k >= 5) { int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); } }
+				if (k >= 5)
+				{
+					int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); }
+					// sealed (stone walls and roof): the world's cave water and sand stay out. An agent body drowns and suffocates as a player does (parity2), and a stub parked an hour in a flooded pocket drowned
+					// again and again, its hp_low freezing the lab's world for a minute each time.
+					for (int y = fy - 5; y <= fy; y++) { Solid(fx - 4, y); Solid(fx + 4, y); }
+					for (int x = fx - 4; x <= fx + 4; x++) Solid(x, fy - 5);
+				}
 				var rec = AgentAdmin.NewLevy("Pvt. Agent" + (k + 1), at, ItemID.CopperShortsword);
 				if (rec == null) throw new InvalidOperationException("levy did not spawn for " + id);
 				if (k == n - 1 && (bool?)j["real_last"] == true && AgentBodies.Get(rec.Id) != null)

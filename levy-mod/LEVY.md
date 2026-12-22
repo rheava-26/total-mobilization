@@ -472,9 +472,11 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
 - **Memory**: `notes`, kept per agent in the run folder, in three parts: lessons with their context, people and world, and a loose wish list. Notes and the prompt are an agent's only memory across sessions.
 - **Events**:
   - the pauseOn kinds;
+  - `fight_losing` (parity2): the body is losing a fight: who hits it, how hard, its life, whether its hits hurt them; once per fight, again only when it gets worse; information only;
   - finds: `chest_found`, `crystal_found`, `ore_found`, `house_found`, `place_found`, `statue_found`, `ally_found`;
   - people: `human_joined`, `human_left`, `human_near`, `human_away`, `human_hurt`, `human_died`, `human_biome`, `human_ping`, `human_emote`;
   - `check_in`, `timer`, `action_done`, `action_failed`, `script_died`, `world_paused`.
+- **A player's rules** (parity2, `tools/agents/PARITY_AUDIT.md`): where Levy treated a levy differently from a player with the same gear, an agent body takes the player's rule (immunity window, respawn wait, death drops, drowning, lava, mana regeneration, use speed, dodges, whip damage, tile hazards, melee strikes, no formation defense), each with a `LEVY_*=0` switch. Levy-only mechanics that reach the body because it is a levy (Armory potions, stations, army buffs, fear, the damage setting) stay as they are, behind switches off by default, as questions for Eve.
 - **The default prompt** ("GUIDE" in `run_agent.sh`): the game is about exploring and loot; a loose direction beats a fixed plan; death is cheap; a human is a fellow player; react out loud; keep notes without NEVER rules; give orders that run for minutes; talk like a player, not a narrator.
 
 ### 4.5 Run tooling

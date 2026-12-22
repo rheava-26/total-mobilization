@@ -4,6 +4,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.DataStructures;
 using Levy.Content.NPCs;
 
 namespace Levy.Common.Agents.Parity
@@ -79,7 +80,62 @@ namespace Levy.Common.Agents.Parity
 			if (st.LavaImmune) st.LavaProtectNow = true;
 			else if (st.LavaTime > 0) { st.LavaTime--; st.LavaProtectNow = true; }
 			else st.LavaProtectNow = false;
+			if (!st.LavaProtectNow && PlayerRules.PlayerLava && s.AgentBodyOn) s.AgentLavaHit(); // (agent) the player's lava hit (AGENTLAVA); the NPC's own strike is held off after the AI (Agent_LavaPostAI)
 			if (SearingApplies(s)) { n.buffImmune[_searing] = false; n.AddBuff(_searing, 2); SearingApplied++; }
+		}
+
+		/// <summary>Counters the lab reads: player-rule lava hits on agent bodies and the life they took.</summary>
+		public static long PlayerLavaHits, PlayerLavaDamage;
+	}
+}
+
+namespace Levy.Content.NPCs
+{
+	public partial class SoldierNPC
+	{
+		/// <summary>
+		/// (agent, AGENTLAVA) Runs after the AI, before the NPC's collision step: the NPC's own lava strike (NPC.Collision_LavaCollision: 50 every 30 ticks and a 20-tick window against everything) is held off for this
+		/// tick by lavaImmune, which ProvisionsBody's PreAI sets back to the body's real protection before the AI reads it next tick. BodyLava.Tick then takes the player's hit.
+		/// </summary>
+		internal void Agent_LavaPostAI()
+		{
+			if (!global::Levy.Common.Agents.Parity.PlayerRules.PlayerLava || !AgentBodyOn || global::Levy.Common.Util.LevyUtil.IsClient) return;
+			NPC.lavaImmune = true;
+		}
+
+		/// <summary>
+		/// (agent, AGENTLAVA) Lava on the player's rules (Player.Update, the lava block): with no lava immunity and no Lava Charm frames left, and the lava cooldown (hurtCooldowns[4]) run out, the body is hurt for 80
+		/// (200 in a remix world) through the player's hit sequence (defense, damage reduction, the mods' ModifyHurt), which starts only the lava cooldown (40 ticks, 80 with a Cross Necklace or Star Veil), and catches On Fire! for 420 ticks (630).
+		/// The Obsidian Rose takes 45 and 210 ticks off, the Ash Wood set halves the hit and takes 210 ticks off, both together cancel the burn.
+		/// </summary>
+		internal void AgentLavaHit()
+		{
+			if (!IsAlive || global::Levy.Common.Util.LevyUtil.IsClient || Record == null) return;
+			Player d = Dummy; if (d == null) return;
+			int slot = global::Levy.Common.Util.HostileContact.EffectiveSlot(ImmunityCooldownID.Lava);
+			if (slot >= 0 ? SlotImmune[slot] > 0 : ImmuneTime > 0) return;
+			int dmg = Main.remixWorld ? 200 : 80, fire = Main.remixWorld ? 630 : 420;
+			if (d.ashWoodBonus && d.lavaRose) return;
+			if (d.ashWoodBonus) { if (Main.remixWorld) dmg = 145; dmg /= 2; fire -= 210; }
+			if (d.lavaRose) { dmg -= 45; fire -= 210; }
+			if (dmg > 0)
+			{
+				HitResult seq = PlayerSequence(null, null, dmg, 0, ImmunityCooldownID.Lava, PlayerDeathReason.ByOther(2));
+				if (seq.Ran && seq.Dodged) AfterDodge();
+				else
+				{
+					LastAttackerIndex = -1; LastAttackerType = -1; LastAttackerName = global::Levy.Common.Util.LevyUtil.T("Damage.KillerLava");
+					int done;
+					_contactStriking = true; PreResolved = seq.Ran; PendingContactScale = IncomingSetScale();
+					try { done = NPC.SimpleStrikeNPC(seq.Ran ? seq.Damage : dmg, 0, false, 0f, null, false, 0f, true); }
+					finally { _contactStriking = false; PendingContactScale = 1f; PreResolved = false; }
+					global::Levy.Common.Agents.Parity.BodyLava.PlayerLavaHits++; global::Levy.Common.Agents.Parity.BodyLava.PlayerLavaDamage += done;
+					global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTLAVA");
+					AfterHit(done, -1, slot);
+					if (!IsAlive) return;
+				}
+			}
+			if (fire > 0) { NPC.buffImmune[BuffID.OnFire] = d.buffImmune[BuffID.OnFire]; NPC.AddBuff(BuffID.OnFire, fire); }
 		}
 	}
 }

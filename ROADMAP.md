@@ -537,6 +537,13 @@
           - shipworld B (3348 s): only known flickers (ScalArena shaft height, SetAbility slime contact, AmmoWorld DryadsTear 1.30; exceptions 7/87 as at 3.1.23); MechWorld 74/0 84/0;
           - MOVE 192/219 ok, 151 reached, 1 death (real-dig2's Rolling Cactus, the lab's non-restored terrain).
         - Bench 249/361 (163). Real play d1-d3: stuck 11.2% → 6.1%, explore 4/43 → 13/49, dig_to 4/31 → 9/38, go_to unchanged ~30% (→ realgoto).
+        - The integrator's final list of INTERACTIONS FOUND:
+          - (1) _longFall reading the ordinary fall switch;
+          - (2) the duplicate "Pvt. Mate" fixture;
+          - (3) player 5 chest-index reuse (a test fix);
+          - (4) the respawn control arm vs AGENTLEDGE (plumbing).
+        - Ruled out (each reproduced on its own branch): the explore cascade, craft rope, spread clustering, mine_vein, coopux 3.
+        - sq1220 worlds on the solo box: /home/user/sqroot/{sq1,sq2}. I asked for the sq1220 bench on ea0a741d for the record.
         - FOLLOW-UPS:
           - the respawn world-load check should measure the placement itself, not the body after a 5 s chase;
           - Levy.tmod packs levy-mod/Levy/docs (boss_trials/boss_lab raw data, MBs): consider adding docs\* to buildIgnore (ask Eve; it shrinks the download);

@@ -23,6 +23,7 @@ namespace Levy.Common.Agents.Link
 			public string Agent; public bool On; public int Ticks, AirTicks, WetTicks, LavaTicks, HoneyTicks, StuckTicks, StuckSpells, StuckMax, CurStuck, MinLife = int.MaxValue, Deaths, Fall0, FallDmg0, Jumps; public double Path; public Vector2 Prev, Anchor; public int AnchorTick; public bool WasDead;
 			public readonly Dictionary<string, int> StuckWhy = new(); public readonly List<int[]> Samples = new(); public int MaxDepth = int.MinValue;
 			public readonly List<(int T, string P)> Prog = new(); public string LastProg;   // the running action's progress words whenever they change (sampled every 15 ticks)
+			public readonly List<string> Fine = new();   // LEVY_MOVETRACE=N: the body's exact state every N ticks (the last 150)
 		}
 		private static readonly Dictionary<string, Track> _tr = new();
 		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
@@ -113,6 +114,7 @@ namespace Levy.Common.Agents.Link
 				t.MinLife = Math.Min(t.MinLife, n.life);
 				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
 				if (t.Ticks % 30 == 0) t.Samples.Add(new[] { t.Ticks, (int)(n.Center.X / 16f), (int)((n.Bottom.Y - 1f) / 16f) });
+				if (MoveTraceEvery > 0 && t.Ticks % MoveTraceEvery == 0 && s != null) { t.Fine.Add(FineLine(t.Ticks, a, s, n)); if (t.Fine.Count > 150) t.Fine.RemoveAt(0); }
 				if (t.Ticks % 15 == 0 && a.Body is Body.AgentBody ab0)
 				{
 					string pg = (ab0.CurrentAction ?? "-") + ": " + (ab0.CurrentProgress ?? "") + (a.Script != null ? " [script]" : "");
@@ -129,6 +131,16 @@ namespace Levy.Common.Agents.Link
 			}
 		}
 
+		private static readonly int MoveTraceEvery = int.TryParse(Environment.GetEnvironmentVariable("LEVY_MOVETRACE"), out int mte) ? mte : 0;
+		/// <summary>One line of the fine trace: the box, speed, ground, still reason, goal, the executor's next waypoint and the tiles under and beside the body.</summary>
+		private static string FineLine(int tick, Agent a, Content.NPCs.SoldierNPC s, NPC n)
+		{
+			int x0 = (int)(n.position.X / 16f) - 1, x1 = (int)((n.position.X + n.width) / 16f) + 1, yb = (int)((n.Bottom.Y + 1f) / 16f), yt = (int)(n.position.Y / 16f);
+			string rows = "";
+			for (int y = yt; y <= yb; y++) { rows += y + ":"; for (int x = x0; x <= x1; x++) { var tt = Main.tile[x, y]; rows += !tt.HasTile ? (tt.LiquidAmount > 0 ? "~" : ".") : TileNav.IsPlatform(x, y) ? "=" : Main.tileSolid[tt.TileType] ? (tt.IsHalfBlock ? "h" : (int)tt.Slope != 0 ? "/" : "#") : "f"; } rows += " "; }
+			var b = a.Body as Body.AgentBody; var wp = s.AgentNextWaypoint;
+			return $"t{tick} px {n.position.X:0.0},{n.position.Y:0.0} v {n.velocity.X:0.00},{n.velocity.Y:0.00} gr {(s.AgentGrounded ? 1 : 0)} wet {(n.wet ? 1 : 0)} {s.StillReason()} goal {(b?.Goal is Vector2 g ? $"{g.X:0},{g.Y:0}" : "-")} wp {(wp is Vector2 w ? $"{w.X:0},{w.Y:0}" : "-")} act {b?.CurrentAction ?? "-"} x{x0} {rows}";
+		}
 		private static readonly Dictionary<string, long> _hits0 = new();
 		private static object TrackCmd(JObject j)
 		{
@@ -154,6 +166,7 @@ namespace Levy.Common.Agents.Link
 				["progress"] = new JArray(t.Prog.Select(p => new JArray(p.T, p.P))),
 				["climb_trace"] = new JArray(Body.BuildUpAction.LastTrace.Skip(Math.Max(0, Body.BuildUpAction.LastTrace.Count - 16))),
 				["dig_trace"] = new JArray(Body.DigToAction.LastTrace.Skip(Math.Max(0, Body.DigToAction.LastTrace.Count - 24))),
+				["move_trace"] = new JArray(t.Fine),
 				["switch_hits"] = new JObject(SwitchHits.Counts.Where(kv => kv.Value != (_hits0.TryGetValue(kv.Key, out long h0) ? h0 : 0)).OrderBy(kv => kv.Key).Select(kv => new JProperty(kv.Key, kv.Value - (_hits0.TryGetValue(kv.Key, out long h1) ? h1 : 0)))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";

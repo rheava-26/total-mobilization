@@ -356,6 +356,8 @@ namespace Levy.Content.NPCs
 
 		/// <summary>The body stands on the ground: still, or resting on a slope. World gen slopes cave floors, and a body on a slope keeps a small downward speed, so a test for "vertical speed exactly 0" never holds there: a jump or
 		/// an arrival that asked for it never came, and the body looked frozen.</summary>
+		/// <summary>The executor's next waypoint (lab traces).</summary>
+		internal Vector2? AgentNextWaypoint => _path.Count > 0 ? _path[0] : null;
 		internal bool AgentGrounded => NPC.velocity.Y == 0f || (!NPC.noGravity && (NPC.wet ? Math.Abs(NPC.velocity.Y) < 1.5f : NPC.velocity.Y > 0f && NPC.velocity.Y < 2.2f) && Collision.SolidCollision(new Vector2(NPC.position.X, NPC.Bottom.Y), NPC.width, 4));   // (in water a standing body bobs: it stands when the floor is under its feet)
 
 		/// <summary>Drinks a potion from the agent's own bag the way the body drinks one from the Armory: heal (with sickness), mana, and the buff on the body, where the stat pass reads it.</summary>

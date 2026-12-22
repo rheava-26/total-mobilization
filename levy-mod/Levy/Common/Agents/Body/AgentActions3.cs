@@ -327,6 +327,13 @@ namespace Levy.Common.Agents.Body
 			// a body that dropped onto the step was walked at a stand a wall kept it 1 px from, for 150 ticks a step (seg1-036; LEVY_DIGFEET)
 			if (DigFeetOn && w == null && _walk.Stand != _next && b.FeetTile == _next && b.Npc.AgentGrounded) { w = AgentActionResult.Success($"on the step ({_next.X},{_next.Y})"); b.Goal = null; SwitchHits.Hit("DIGFEET"); }
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
+			// (agent) a body held on the lip of the hole under the step by the 2 px of its box over the floor beside it steps off that floor's side, as the executor's hole nudge does on a route
+			// (seg1-003: the walk aimed at the hole's centre, the floor beside it held a tree, and the dig stopped there; LEVY_DIGLIP)
+			if (DigLipOn && w == null && _walk.Ticks >= 20 && b.FeetTile.Y < _next.Y && b.Npc.AgentGrounded && b.Npc.AgentLipSide() is int lip && lip != 0)
+			{
+				var ln = b.Npc.NPC;
+				if (!Collision.SolidCollision(new Vector2(ln.position.X + lip * 1.5f, ln.position.Y), ln.width, ln.height - 2)) { ln.position.X += lip * 1.5f; SwitchHits.Hit("DIGLIP"); }
+			}
 			// (agent) a body that has not moved for half a second above a step down, resting on a tile it only partly covers, is not waited on for the whole walk (LEVY_DIGHOLD)
 			bool held = false;
 			if (DigHoldOn && w == null && _holdTries < 2)
@@ -495,6 +502,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
 		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
 		private int _sideSteps, _holdTries; private Vector2 _holdPos;
+		/// <summary>Lab switch: LEVY_DIGLIP=0 leaves a body on the lip of the hole under a dig step where it stands (the walk times out).</summary>
+		internal static readonly bool DigLipOn = Environment.GetEnvironmentVariable("LEVY_DIGLIP") != "0";
 		/// <summary>Lab switch: LEVY_DIGANCHOR=0 lays only the piece under the step (with nothing beside it to attach to, it never goes down).</summary>
 		internal static readonly bool DigAnchorOn = Environment.GetEnvironmentVariable("LEVY_DIGANCHOR") != "0";
 		/// <summary>Lab switch: LEVY_DIGEMBED=0 leaves a block the body's own box reaches into as it is (every step assumes the body's columns are clear).</summary>

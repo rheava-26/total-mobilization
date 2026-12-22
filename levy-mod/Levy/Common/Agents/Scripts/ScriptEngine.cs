@@ -165,19 +165,39 @@ namespace Levy.Common.Agents.Scripts
 			return false;
 		}
 
+		/// <summary>Lab switch: LEVY_FIGHTREAL=0 suspends a script for any hostile it can see in range, as before (A/B). On: only fights the body can take part in count (below).</summary>
+		public static readonly bool FightRealOn = Environment.GetEnvironmentVariable("LEVY_FIGHTREAL") != "0";
+		/// <summary>Ticks a seen hostile may wait for the combat AI to take it up before the script stops waiting for it.</summary>
+		public const int FightPickupTicks = 180;
+		public static long FightsIgnored;
+		private uint _idleSince; private bool _ignoredNoted;
+
+		/// <summary>
+		/// The script waits for a fight while Levy's combat AI has one the body can take part in: its held target (in range and seen), or hostiles in range that it can see while the combat AI
+		/// takes one up within <see cref="FightPickupTicks"/>. A hostile the body has written off (no way to it, no line, nothing lands: SoldierNPC.Leash.cs) does not count, nor hostiles the
+		/// combat AI leaves alone for that long (out of its chase bounds, hold fire, no weapon): waiting on them would never end.
+		/// </summary>
 		public bool InFight()
 		{
 			var s = A.Soldier; var n = A.Npc; if (n == null) return false;
+			bool real = FightRealOn && s != null;
 			if (s != null && s.TargetIndex >= 0 && s.TargetIndex < Main.maxNPCs)
 			{
 				var t = Main.npc[s.TargetIndex];
-				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n)) return true;
+				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n) && !(real && s.CannotFight(s.TargetIndex))) { _idleSince = 0; _ignoredNoted = false; return true; }
 			}
-			for (int i = 0; i < Main.maxNPCs; i++)
+			bool seen = false;
+			for (int i = 0; i < Main.maxNPCs && !seen; i++)
 			{
 				var t = Main.npc[i];
-				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n)) return true;
+				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n) && !(real && s.CannotFight(i))) seen = true;
 			}
+			if (!seen) { _idleSince = 0; _ignoredNoted = false; return false; }
+			if (!real) return true;
+			uint now = Main.GameUpdateCount;
+			if (_idleSince == 0) _idleSince = now;
+			if (now - _idleSince <= FightPickupTicks) return true;
+			if (!_ignoredNoted) { _ignoredNoted = true; FightsIgnored++; global::Levy.Common.Movement.SwitchHits.Hit("FIGHTREAL"); }
 			return false;
 		}
 

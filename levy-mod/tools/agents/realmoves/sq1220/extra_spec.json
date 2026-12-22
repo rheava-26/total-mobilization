@@ -201,5 +201,332 @@
 410
 ]
 ]
+},
+{
+"id": "x2-far-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+]
+],
+"message": "the route planner found no way from (3379,408) to (3205,410)"
+},
+{
+"id": "x2-go-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3356,
+409
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408)"
+},
+{
+"id": "x2-explore-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "suspended for fights 77 s of 77 s over 1 fight, 0 moves"
+},
+{
+"id": "x2-explore-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+1,
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "stand-in for x2-explore-r without Calamity: a Blue Slime where the Wulfrum Gyrator was"
+},
+{
+"id": "x1-gather-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 119010,
+"call": "script:gather",
+"args": {
+"what": "wood",
+"count": 30
+},
+"hostiles": [
+[
+1,
+3692,
+536
+]
+],
+"outcome": "stuck",
+"message": "gather stuck: no progress for 40 s; last: explore surface to (3699,516)"
+},
+{
+"id": "x2-wait-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "waited 900 ticks in Engage on npc 15 (the Wulfrum Gyrator 20 tiles west), which kept 25/25 HP for 22,000 ticks"
+},
+{
+"id": "x2-wait-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3359,
+409
+],
+[
+1,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "stand-in for x2-wait-r without Calamity"
+},
+{
+"id": "x1-wait-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 122534,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3692,
+536
+]
+],
+"outcome": "done",
+"message": "waited 3000 ticks in Engage on npc 12 (a Blue Slime 20 rows down through rock)"
+},
+{
+"id": "x2-far-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+]
+],
+"message": "the route planner found no way from (3379,408) to (3205,410) (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-go-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3356,
+409
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408) (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-explore-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "suspended for fights 77 s of 77 s over 1 fight, 0 moves (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-explore-ht",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+1,
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "stand-in for x2-explore-r without Calamity: a Blue Slime where the Wulfrum Gyrator was (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-wait-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "waited 900 ticks in Engage on npc 15 (the Wulfrum Gyrator 20 tiles west), which kept 25/25 HP for 22,000 ticks (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-wait-ht",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3359,
+409
+],
+[
+1,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "stand-in for x2-wait-r without Calamity (the view's trees put back)",
+"trees": true
 }
 ]

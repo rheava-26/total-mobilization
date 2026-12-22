@@ -938,6 +938,7 @@ namespace Levy.Content.NPCs
 			}
 			// a melee target the body could not path to is left alone for a while
 			if (target != null && IsUnreachable(TargetIndex, now)) { TargetIndex = -1; target = null; }
+			if (target != null && Leash_WriteOff(target, now)) { TargetIndex = -1; target = null; } // (agent) a target the body has neither hurt nor closed on for a while is written off (SoldierNPC.Leash.cs)
 			if (target == null && hasFocusPos)
 			{
 				// nothing else to fight: a critter in the focus radius, else the bare spot itself (ranged weapons only: a blade cannot hit an empty point)

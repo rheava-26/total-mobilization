@@ -24,6 +24,8 @@ namespace Levy.Common.Agents.Link
 			public readonly Dictionary<string, int> StuckWhy = new(); public readonly List<int[]> Samples = new(); public int MaxDepth = int.MinValue;
 			public readonly List<(int T, string P)> Prog = new(); public string LastProg;   // the running action's progress words whenever they change (sampled every 15 ticks)
 			public readonly List<string> Fine = new();   // LEVY_MOVETRACE=N: the body's exact state every N ticks (the last 150)
+			public readonly List<string> Fight = new(); public string LastFight;   // the combat AI's state whenever it changes (sampled every 30 ticks, the last 60)
+			public long Leash0, Ignored0;
 		}
 		private static readonly Dictionary<string, Track> _tr = new();
 		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
@@ -113,6 +115,11 @@ namespace Levy.Common.Agents.Link
 				if (n.wet && !n.lavaWet && !n.honeyWet) t.WetTicks++; if (n.lavaWet) t.LavaTicks++; if (n.honeyWet) t.HoneyTicks++;
 				t.MinLife = Math.Min(t.MinLife, n.life);
 				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
+				if (t.Ticks % 30 == 0 && s != null)
+				{
+					string ft = s.LeashTrace((int)Main.GameUpdateCount); string key = System.Text.RegularExpressions.Regex.Replace(ft, @"\d+s|\d+t", "");
+					if (key != t.LastFight || t.Ticks % 300 == 0) { t.LastFight = key; t.Fight.Add($"t{t.Ticks} {ft}"); if (t.Fight.Count > 60) t.Fight.RemoveAt(0); }
+				}
 				if (t.Ticks % 30 == 0) t.Samples.Add(new[] { t.Ticks, (int)(n.Center.X / 16f), (int)((n.Bottom.Y - 1f) / 16f) });
 				if (MoveTraceEvery > 0 && t.Ticks % MoveTraceEvery == 0 && s != null) { t.Fine.Add(FineLine(t.Ticks, a, s, n)); if (t.Fine.Count > 150) t.Fine.RemoveAt(0); }
 				if (t.Ticks % 15 == 0 && a.Body is Body.AgentBody ab0)
@@ -148,7 +155,7 @@ namespace Levy.Common.Agents.Link
 			if ((bool?)j["start"] == true)
 			{
 				var s = a.Soldier; var n = a.Npc;
-				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero };
+				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero, Leash0 = Content.NPCs.SoldierNPC.LeashWriteOffs, Ignored0 = Scripts.ScriptRun.FightsIgnored };
 				Body.BuildUpAction.LastTrace.Clear(); Body.DigToAction.LastTrace.Clear();
 				_hits0.Clear(); foreach (var kv in SwitchHits.Counts) _hits0[kv.Key] = kv.Value;
 				return true;
@@ -167,6 +174,8 @@ namespace Levy.Common.Agents.Link
 				["climb_trace"] = new JArray(Body.BuildUpAction.LastTrace.Skip(Math.Max(0, Body.BuildUpAction.LastTrace.Count - 16))),
 				["dig_trace"] = new JArray(Body.DigToAction.LastTrace.Skip(Math.Max(0, Body.DigToAction.LastTrace.Count - 24))),
 				["move_trace"] = new JArray(t.Fine),
+				["fight_trace"] = new JArray(t.Fight),
+				["fight"] = new JObject { ["write_offs"] = Content.NPCs.SoldierNPC.LeashWriteOffs - t.Leash0, ["ignored"] = Scripts.ScriptRun.FightsIgnored - t.Ignored0, ["last"] = sol?.LeashLast ?? "", ["would"] = Content.NPCs.SoldierNPC.LeashWouldWriteOff, ["max_productive_stall_s"] = Content.NPCs.SoldierNPC.LeashMaxProductiveStall / 60.0, ["stall_ends"] = new JObject(Content.NPCs.SoldierNPC.LeashStallEnds.OrderBy(kv => kv.Key).Select(kv => new JProperty(kv.Key.ToString(), kv.Value))) },
 				["switch_hits"] = new JObject(SwitchHits.Counts.Where(kv => kv.Value != (_hits0.TryGetValue(kv.Key, out long h0) ? h0 : 0)).OrderBy(kv => kv.Key).Select(kv => new JProperty(kv.Key, kv.Value - (_hits0.TryGetValue(kv.Key, out long h1) ? h1 : 0)))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";

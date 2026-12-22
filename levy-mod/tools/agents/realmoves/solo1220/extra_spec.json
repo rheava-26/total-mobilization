@@ -1,0 +1,5 @@
+[
+{"id":"c3-fall42","run":"c3","agent":"a1","tick":269551,"call":"script:explore","args":{"direction":"cave","loot_pots":true,"loot_chests":true,"mine":"all","stop_at_night":false},"hostiles":[[225,3038,535],[334,3051,535],[333,3037,534]],"outcome":"died","message":"Pvt. Ada died of a fall of 42 tiles (25 are free) at (2991,582), HP 100/100 a moment before"},
+{"id":"c3-fall42-w","run":"c3","agent":"a1","tick":269551,"call":"script:explore","args":{"direction":"cave","loot_pots":true,"loot_chests":true,"mine":"all","stop_at_night":false},"hostiles":[[225,3038,535],[334,3051,535],[333,3037,534],[10,3044,549]],"outcome":"died","message":"with the Giant Worm that came 3 s later"},
+{"id":"c3-fall42-q","run":"c3","agent":"a1","tick":269551,"call":"script:explore","args":{"direction":"cave","loot_pots":true,"loot_chests":true,"mine":"all","stop_at_night":false},"outcome":"died","message":"hostiles cleared"}
+]

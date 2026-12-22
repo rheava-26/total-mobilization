@@ -1962,7 +1962,7 @@ def e2e_placefix(tk, adm):
             admin("lab_heal")
     if "give" in want:
         stage(); at(SX, f)
-        friend = admin("lab_second_agent", id="pf2", name="Pvt. Mate", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)
+        friend = admin("lab_second_agent", id="pf2", name="Pvt. Pal", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)
         have("Wood", 0); have("Gold Ore", 0); have("Iron Bar", 0); have("Iron Bar", 7)
         inv = tool(tk, "look", what="inventory")["result"]["bag"]
         other = next(int(l.split(":")[0].split()[-1]) for l in inv if "Copper Pickaxe" in l)

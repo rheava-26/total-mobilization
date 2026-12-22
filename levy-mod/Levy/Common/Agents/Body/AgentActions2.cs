@@ -49,17 +49,28 @@ namespace Levy.Common.Agents.Body
 				Consume(b, _slot);
 				return Ok($"drank a Wormhole Potion and teleported to agent levy {_agent.Value} at ({(int)(on.NPC.Center.X / 16)},{(int)(on.NPC.Center.Y / 16)})");
 			}
-			// ---- recall / mirrors: home (the bed spawn, else the barracks, else the world spawn) ----
-			if (it.type == ItemID.RecallPotion || it.type == ItemID.MagicMirror || it.type == ItemID.IceMirror || it.type == ItemID.CellPhone || it.type == ItemID.Shellphone || it.type == ItemID.ShellphoneSpawn)
+			// ---- recall / mirrors: home (the bed spawn, else the barracks, else the world spawn: where the body respawns) ----
+			var rk = Recall.Of(it);
+			if (rk != Recall.Kind.None && (rk != Recall.Kind.Mod || RecallTimeOn))
 			{
-				// (agent) the body goes home half way through the item's use, where Player.ItemCheck moves a player (itemTime == itemTimeMax / 2: 45 ticks for a mirror), not on the press (LEVY_RECALLTIME)
-				if (RecallTimeOn && !_recallDue) { _recallDue = true; _recallWait = Math.Max(1, it.useTime / 2); Progress = $"using {_name}"; return null; }
-				Vector2 home = HomeOf(b, out string where);
+				// (agent) the use goes as a player's does (Player.ItemCheck_Inner): the body goes home at the item's own moment (a mirror half way through its 90 ticks, a Recall Potion 10 ticks into
+				// its 30), and its hands stay busy to the end of the use; a cursed body cannot start it, and frozen, webbed or stoned ends it (LEVY_RECALLTIME; off: home at once on the press)
+				if (RecallTimeOn && !_recallDue)
+				{
+					if (Recall.Cursed(n.NPC)) return Fail($"the body is cursed and can use no item, as a cursed player cannot: {_name} waits until the curse ends");
+					_recallDue = true; _recallWait = Recall.TeleportTick(it, rk); _recallEnd = Math.Max(_recallWait, it.useAnimation); Progress = $"using {_name}"; return null;
+				}
+				Vector2 home; string where;
+				if (rk == Recall.Kind.WorldSpawn) { where = $"the world spawn ({Main.spawnTileX},{Main.spawnTileY})"; home = new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16); }   // the Shellphone's spawn mode: Player.Shellphone_Spawn
+				else home = HomeOf(b, out where);
 				string pn = null;
 				if (where.StartsWith("the world spawn") || where.StartsWith("its bed")) { home = AgentSafeRespawn.Adjust(rec, home, where.StartsWith("its bed") ? "bed" : "spawn", "Arrived"); pn = AgentSafeRespawn.TakeNote(rec.Id, out _); } // a recall or mirror lands as a respawn does: beside the spawn point, on safe floor
 				n.AgentTeleport(home);
-				if (it.consumable) Consume(b, _slot);
-				return Ok($"used {_name}: back at {where}" + (pn != null ? ". " + pn : ""));
+				bool used = it.consumable; try { if (used && n.Dummy != null) used = ItemLoader.ConsumeItem(it, n.Dummy); } catch (Exception) { }   // (vanilla: ItemLoader.ConsumeItem, then one off the stack)
+				if (used) Consume(b, _slot);
+				string msg = $"used {_name}: back at {where}" + (pn != null ? ". " + pn : "");
+				if (RecallTimeOn && _recallAge < _recallEnd) { _recallHome = msg; return null; }   // the rest of the use: the hands are busy to its end
+				return Ok(msg);
 			}
 			// ---- crystals and fruit: the levy's record (its HP and mana come from them) ----
 			if (it.type == ItemID.LifeCrystal || it.type == ItemID.LifeFruit || it.type == ItemID.ManaCrystal)
@@ -107,9 +118,9 @@ namespace Levy.Common.Agents.Body
 			return null; // everything else: vanilla's own use, over ticks
 		}
 
-		/// <summary>Lab switch: LEVY_RECALLTIME=0 takes a body home at once when it uses a mirror or a Recall Potion.</summary>
+		/// <summary>Lab switch: LEVY_RECALLTIME=0 takes a body home at once when it uses a mirror or a Recall Potion (and leaves a mod's recall item to the plain item use).</summary>
 		internal static readonly bool RecallTimeOn = Environment.GetEnvironmentVariable("LEVY_RECALLTIME") != "0";
-		private bool _recallDue; private int _recallWait, _recallAge;
+		private bool _recallDue; private int _recallWait, _recallAge, _recallEnd; private string _recallHome;
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
@@ -117,10 +128,13 @@ namespace Levy.Common.Agents.Body
 			if (_recallDue)
 			{
 				b.Still = true; b.Goal = null;
+				++_recallAge;
+				if (_recallHome != null) return _recallAge < _recallEnd ? null : Ok(_recallHome);
+				if (Recall.CCed(b.Npc.NPC)) return Fail($"the use of {_name} was cut short: the body is frozen, webbed or stoned, which ends a player's item use too");
 				if (it == null || it.IsAir || it.type != _type) return Fail("the item left the bag");
-				if (++_recallAge < _recallWait) return null;
+				if (_recallAge < _recallWait) return null;
 				SwitchHits.Hit("RECALLTIME");
-				return Start(b);   // the use's middle: home now (_recallDue stays set, so Start goes on to the move)
+				return Start(b);   // the use's moment: home now (_recallDue stays set, so Start goes on to the move)
 			}
 			if ((it == null || it.IsAir || it.type != _type) && !_started) return Fail("the item left the bag");
 			b.Still = true; b.Goal = null;
@@ -167,6 +181,62 @@ namespace Levy.Common.Agents.Body
 			if (r.HomePos.X >= 0 && TileNav.NearestStandable(r.HomePos.X, r.HomePos.Y, 10, out Point hp)) { where = $"its barracks ({hp.X},{hp.Y})"; return TileNav.BottomCentre(hp.X, hp.Y); }
 			where = $"the world spawn ({Main.spawnTileX},{Main.spawnTileY})";
 			return new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16);
+		}
+
+		/// <summary>
+		/// (agent) The items that take a player home, as Player.ItemCheck_Inner uses them (tML 2026.08): the Magic Mirror (50), Cell Phone (3124), Ice Mirror (3199) and Shellphone in home mode (5358) take
+		/// 90 ticks, and at itemTime == itemTimeMax / 2 the player's hooks come off and Spawn(PlayerSpawnContext.RecallFromItem) puts it at its bed spawn when CheckSpawn holds, else at the world spawn; they
+		/// are not used up. The Shellphone in spawn mode (5359) goes to the world spawn (Shellphone_Spawn) at the same moment. A Recall Potion (2350) takes 30 ticks: at itemTime == 20 it does the same Spawn
+		/// and is used up (ItemLoader.ConsumeItem). No item use starts while the player is cursed (noItems, ItemCheck_CheckCanUse), and being frozen, webbed or stoned (CCed) ends one (itemAnimation = 0);
+		/// a hit does not. A mod's item does the same when its own code calls Player.Spawn(PlayerSpawnContext.RecallFromItem); its IL is read once per item type.
+		/// The Potion of Return (4870) also leaves a portal back, which a body has no use for: it is not one of these.
+		/// </summary>
+		internal static class Recall
+		{
+			public enum Kind { None, Mirror, WorldSpawn, Potion, Mod }
+			public static Kind Of(Item it)
+			{
+				if (it == null || it.IsAir) return Kind.None;
+				switch (it.type)
+				{
+					case ItemID.MagicMirror: case ItemID.CellPhone: case ItemID.IceMirror: case ItemID.Shellphone: return Kind.Mirror;
+					case ItemID.ShellphoneSpawn: return Kind.WorldSpawn;
+					case ItemID.RecallPotion: return Kind.Potion;
+				}
+				return it.ModItem != null && ModRecalls(it.ModItem.GetType()) ? Kind.Mod : Kind.None;
+			}
+			/// <summary>Ticks from the start of the use to the move home: a mirror's half (itemTimeMax / 2), the Recall Potion's 10 (useTime 30, itemTime == 20), a mod item's half.</summary>
+			public static int TeleportTick(Item it, Kind k) => Math.Max(1, k == Kind.Potion ? it.useTime - 20 : it.useTime / 2);
+			public static bool Cursed(NPC n) => n.HasBuff(BuffID.Cursed);
+			public static bool CCed(NPC n) => n.HasBuff(BuffID.Frozen) || n.HasBuff(BuffID.Webbed) || n.HasBuff(BuffID.Stoned);
+
+			private static readonly Dictionary<Type, bool> _mod = new();
+			private static System.Reflection.MethodInfo _spawn;
+			/// <summary>A mod item class whose own methods call Player.Spawn with PlayerSpawnContext.RecallFromItem (the constant 2 pushed right before the call).</summary>
+			internal static bool ModRecalls(Type t)
+			{
+				if (_mod.TryGetValue(t, out bool r)) return r;
+				r = false;
+				try
+				{
+					_spawn ??= typeof(Player).GetMethod("Spawn", new[] { typeof(PlayerSpawnContext) });
+					foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+					{
+						byte[] il; try { il = m.GetMethodBody()?.GetILAsByteArray(); } catch (Exception) { il = null; }
+						if (il == null) continue;
+						for (int i = 1; i + 4 < il.Length && !r; i++)
+						{
+							if ((il[i] != 0x28 && il[i] != 0x6F) || il[i - 1] != 0x18) continue;   // call / callvirt right after ldc.i4.2
+							int tok = BitConverter.ToInt32(il, i + 1);
+							try { if (m.Module.ResolveMethod(tok, t.IsGenericType ? t.GetGenericArguments() : null, m.IsGenericMethod ? m.GetGenericArguments() : null) is System.Reflection.MethodBase mb && mb.Name == "Spawn" && mb.DeclaringType == typeof(Player)) r = true; } catch (Exception) { }
+						}
+						if (r) break;
+					}
+				}
+				catch (Exception) { r = false; }
+				_mod[t] = r;
+				return r;
+			}
 		}
 
 		/// <summary>Throws a bag item as a world item toward a point (a player's throw: an arc, a short grab delay).</summary>

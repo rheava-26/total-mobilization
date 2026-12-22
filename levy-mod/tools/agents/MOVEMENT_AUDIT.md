@@ -1195,7 +1195,14 @@ The player, from the code:
   a block, platform or rope needs a tile beside, over or under it, or a wall behind it (`PlaceThing_Tiles_BlockPlacementForAssortedThings`;
   rope on rope counts, so a rope can be hung upward from the floor).
 - **Mining.** `PickTile`: a Copper Pickaxe (pick 35, useTime 15) does 35 a hit to dirt or stone, 100 breaks it: 3 hits, 45 ticks a block.
-- **Recall.** A Magic Mirror, Ice Mirror, Cell Phone or Shellphone moves the player at `itemTime == itemTimeMax / 2`: 45 ticks into the use.
+- **Recall** (`Player.ItemCheck_Inner`, `Player.Spawn`, `Player.Shellphone_Spawn`, `Item.SetDefaults`). Magic Mirror (50), Cell Phone
+  (3124), Ice Mirror (3199), Shellphone in home mode (5358): useTime and useAnimation 90; at `itemTime == itemTimeMax / 2` (45 ticks in)
+  `RemoveAllGrapplingHooks()` and `Spawn(PlayerSpawnContext.RecallFromItem)`, which puts the player at its bed spawn when
+  `CheckSpawn(SpawnX, SpawnY)` holds and at the world spawn otherwise; not used up. Shellphone in spawn mode (5359): the same moment,
+  `Shellphone_Spawn()`, the world spawn. Recall Potion (2350): useTime and useAnimation 30; at `itemTime == 20` (10 ticks in) the same
+  `Spawn`, immunity kept, then `ItemLoader.ConsumeItem` and one off the stack. No use starts while the player is cursed (`noItems`,
+  `ItemCheck_CheckCanUse`); frozen, webbed or stoned (`CCed`) ends a use (`itemAnimation = 0`); a hit does not. The Potion of Return
+  (4870) does the same `Spawn` and leaves a portal back (`DoPotionOfReturnTeleportationAndSetTheComebackPoint`).
 
 A player's pace with exactly these kits (ticks from the code above):
 
@@ -1246,8 +1253,11 @@ What the body did, checked against it:
 - **PILLARSTEP's 11 blocks for 61 rows** are the wall steps above: one block at the top of each 6-row jump, held by the shaft's wall (a
   background wall or the block beside), the rows between left open, as a platform ladder leaves them. No block is reused or taken: the
   climbs mine only overhead, with the bag's pickaxe through `ItemCheck` (`MineAction`), and what they mine drops as items.
-- **Recall** (pre-existing, found in this check): `UseItemAction` moved the body home on the press. **Fixed (LEVY_RECALLTIME):** it now
-  moves the body half way through the item's use time (45 ticks for a mirror), where `Player.ItemCheck` moves a player.
+- **Recall** (pre-existing, found in this check): `UseItemAction` moved the body home on the press. **Fixed (LEVY_RECALLTIME):** the
+  body goes home at the item's own moment (a mirror 45 ticks into its 90, a Recall Potion 10 into its 30, used up then through
+  `ItemLoader.ConsumeItem`), its hands stay busy to the end of the use, a cursed body cannot start it and frozen, webbed or stoned
+  ends it; the Shellphone's spawn mode goes to the world spawn (the old path sent it to the bed). It reuses the use_item path, so the
+  body lands where it respawns (its bed, else its barracks, else the world spawn), beside the spot on safe floor (`AgentSafeRespawn`).
 
 ## Where the time went (OBSERVED)
 
@@ -1327,10 +1337,13 @@ Getting home:
   drop it fell down is climbed), when the trail starts within 20 tiles of home, passes within 8 tiles of the body, is at most 8 times
   the straight way plus 80 tiles, and the straight way is 30% rock or more; three stretches failing in a row, or home no longer deep, and
   it plans straight for home. The bench cannot show it (a bench case starts from a teleport, with no trail); the climb lab's detour can.
-- **RECALL** (`GoToScript`): return_home used a Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion whenever the bag had
-  one, a Recall Potion for a trip of a few tiles too; it now uses a mirror when home is more than 30 tiles away and a Recall Potion (used
-  up) only past 100 tiles or 40 rows. Off, it uses any of them at once, as before. The run_script tool text says so. INFERRED from the
-  code only: no bench case has a recall item in the bag, and the climb lab's detour (90 rows) uses the mirror either way.
+- **RECALL** (`GoToScript`; Eve, 12-22: "Levy should use their magic mirror if they have a magic mirror"): return_home uses a recall
+  item from the body's own bag before any walking or climbing: one that is not used up first (Magic Mirror, Ice Mirror, Cell Phone,
+  Shellphone in home mode, or a mod's item whose own code calls `Player.Spawn(PlayerSpawnContext.RecallFromItem)`, found by reading
+  its IL once per type), else a Recall Potion; the Shellphone in spawn mode only when home is the world spawn. Before this work it used
+  the first vanilla one in bag order (a Recall Potion before a mirror). Off, return_home walks and climbs whatever the bag holds. The
+  run_script text says it in one sentence. No real-move case's kit holds a recall item (0 of the 361, so 0 of the 13 return_home
+  cases): the bench is the same with it on or off. The climb lab's detour has `mirror`, `potion` and `phone` kits.
 - **RECALLTIME** (`UseItemAction`): see the parity check.
 - **TRIPSAYS** (`GoToScript.Progress`, `Climber.Describe`): the result says how far the trip got (rows up and tiles across left, the
   distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,
@@ -1339,6 +1352,31 @@ Getting home:
 Tool texts: run_script (return_home's recall rule; climb_out climbs with blocks too), build_up and rope_up
 (the rope hung while climbing, the hand-over to a platform or block beside the rope, blocks as wall steps).
 
-Lab: `AgentClimbLab.cs` (`lab_climb_course`), `agentlink_test.py --move-part climb` (`--climb-trials station/call/kit`, `--climb-kits`,
+Lab: `AgentClimbLab.cs` (`lab_climb_course`: shafts 60, 120 and 200 rows deep, 2 and 1 wide; two winding caves; a 90-row detour; a
+60-row climb in open air, `open60`), `agentlink_test.py --move-part climb` (`--climb-trials station/call/kit`, `--climb-kits`,
 `--climb-limit`; `climb_results.jsonl` with rows, rows per second, the time to the goal row and where the time went), `HeldPlacer`
-(`AgentTorch.cs`).
+(`AgentTorch.cs`), `--rm-limit-scale` (a separate, labelled measure with every real-move limit multiplied; the bench itself runs at 1).
+
+## What still fails, and why it was left
+
+- **Long digs.** Most return_home cases start 100 to 250 rows down with rock between the body and home. The way up is a dig with a
+  Copper Pickaxe at a player's pace (45 ticks a block, two blocks a row straight up: 0.67 rows a second), so no player gets home from
+  there inside the bench's 75 s (OBSERVED: seg1-084 and seg1-085 spend 73-75 s of the 75 digging). The bench's limits are unchanged.
+- **The trail is not in the bench.** A bench case starts from a teleport, so BREADCRUMB never acts there; the climb lab's detour is its
+  only measure. The real runs it is for look like squad-048: an explore 215 rows down and 120 across before the return.
+- **The walk's own jumps** (ledges and gaps, not the climbs) keep a one-push arc to the player's top: it gets there in 22 ticks where a
+  player takes 27, so a ledge jump is up to 5 ticks quicker than a player's (INFERRED; it rises no higher). Giving them the held profile
+  changes how every jump the route planner and the walk executor plan behaves from the first tick (the held arc is lower for the first
+  ten ticks, so a jump taken close to a ledge meets its side). That is for the movement owner.
+- **6-row steps now have 2 px to spare** (98.07 px over 96) instead of 6: JUMPPARITY moved seg1-037's trip into a pool (it ends bobbing
+  a row under its goal, 34.6 s instead of 44.0 s with the switch off; the rc328 base fails it too). INFERRED: a planned 6-row step from
+  a half block or a slope can now come up short where it did not; no such case was seen.
+- **The walk executor does not follow every jump the walk-only flood plans** ("path-blocked: goal-above" under a jump the flood counted
+  on; OBSERVED in seg2-032, traced). That is why CLIMBWALK is off; it is the movement owner's.
+- **Goals in the air**: go_to ends on the floor under such a goal and says so; building up to stand at a point in the air is the
+  agent's call (build_up). Not changed.
+- **The winding caves**: the trip planner climbs through `cave_zig`'s thin ledges (a 6-row climb and two blocks mined) rather than
+  walking the 30-tile zigzag; the planner's costs are moveplan's. Not changed.
+- **Fresh hands at each body action** (`AgentBody.Begin`, before this work): a new action can use its item up to one animation early,
+  once per action. The climbs run as one action each, so no climb uses it. Not changed.
+- **Potion of Return** is not used as a recall item: its portal back is not emulated.

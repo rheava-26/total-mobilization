@@ -474,10 +474,8 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>go_to(place): "x,y" or [x,y], "spawn"/"home", "bed", an agent id, or a remembered landmark kind ("chest", "altar", "life_crystal"...); return_home is go_to(home) and uses a Magic Mirror / Recall Potion if carried.</summary>
 	public sealed class GoToScript : BodyScript
 	{
-		/// <summary>Lab switch: LEVY_RECALL=0 has return_home use any Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion in the bag at once, whatever the distance home.</summary>
+		/// <summary>Lab switch: LEVY_RECALL=0 has return_home walk and climb home even with a recall item (a mirror, a Cell Phone, a Shellphone, a Recall Potion) in the bag.</summary>
 		internal static readonly bool RecallOn = Environment.GetEnvironmentVariable("LEVY_RECALL") != "0";
-		/// <summary>A mirror is used when home is farther than this (tiles); a Recall Potion, being used up, only past <see cref="RecallPotionTiles"/> tiles or <see cref="RecallPotionRows"/> rows down.</summary>
-		internal const float RecallMirrorTiles = 30f, RecallPotionTiles = 100f; internal const int RecallPotionRows = 40;
 		public bool Home; private Point _target; private string _label; private bool _sent, _mirrored;
 		private bool _travel = true; private Climber _climber; private int _climbs;
 		/// <summary>go_to and return_home are trips: the body holds its fire and walks past hostiles while it is healthy (travel: false hands the road back to the combat AI).</summary>
@@ -533,33 +531,27 @@ namespace Levy.Common.Agents.Scripts
 				else if (!body.IsBusy && DetourPlan(body)) return null;
 			}
 			if (body.IsBusy) return null;
-			if (Home && !_mirrored && !RecallOn)
+			if (Home && !_mirrored && RecallOn && body is Body.AgentBody rb)
 			{
-				// (LEVY_RECALL=0) any recall item in the bag at once, whatever the distance
-				_mirrored = true;
-				var bag = body.Bag;
-				for (int i = 0; bag != null && i < bag.Length; i++)
-					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
-					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
-			}
-			if (Home && !_mirrored && RecallOn)
-			{
-				// (agent) a recall item in the bag takes the body home, as a player uses one: a mirror (it is not used up) when home is more than a short walk away, a Recall Potion only for a long way
-				// home (any of them at once, a Recall Potion for a trip of a few tiles, before; LEVY_RECALL)
+				// (agent) a recall item in the body's own bag takes it home before any walking or climbing, as a player uses one: one that is not used up first (a mirror, a Cell Phone, a Shellphone
+				// in home mode, a mod's item that does the same), else a Recall Potion; a Shellphone in spawn mode only when home is the world spawn (Eve, 12-22: "Levy should use their magic mirror if
+				// they have a magic mirror"; LEVY_RECALL)
 				_mirrored = true;
 				var bag = body.Bag; var fe = body.FeetTile;
-				float dist = Vector2.Distance(fe.ToVector2(), _target.ToVector2()); int up = fe.Y - _target.Y;
-				int pick = -1;
-				for (int i = 0; bag != null && i < AgentInventory.CursorSlot && i < bag.Length; i++)
+				if (Vector2.Distance(fe.ToVector2(), _target.ToVector2()) > 3f)
 				{
-					if (StatusBuilder.Empty(bag[i])) continue; int t = bag[i].type;
-					bool mirror = t == ItemID.MagicMirror || t == ItemID.IceMirror || t == ItemID.CellPhone || t == ItemID.Shellphone;
-					if (mirror && dist > RecallMirrorTiles) { pick = i; break; }
-					if (t == ItemID.RecallPotion && (dist > RecallPotionTiles || up > RecallPotionRows) && pick < 0) pick = i;
+					Body.UseItemAction.HomeOf(rb, out string where);
+					int pick = -1, rank = 9;
+					for (int i = 0; bag != null && i < AgentInventory.CursorSlot && i < bag.Length; i++)
+					{
+						if (StatusBuilder.Empty(bag[i])) continue;
+						var k = Body.UseItemAction.Recall.Of(bag[i]);
+						int r = k == Body.UseItemAction.Recall.Kind.None ? 9 : k == Body.UseItemAction.Recall.Kind.WorldSpawn ? (where.StartsWith("the world spawn") ? 2 : 9) : bag[i].consumable ? 1 : 0;
+						if (r < rank) { rank = r; pick = i; }
+					}
+					if (pick >= 0) { int slot = pick; SwitchHits.Hit("RECALL"); if (Do("use " + bag[pick].Name + " to go home", () => body.UseItem(slot))) return null; }
 				}
-				if (pick >= 0) { int slot = pick; SwitchHits.Hit("RECALL"); if (Do("use " + bag[pick].Name + " to go home", () => body.UseItem(slot))) return null; }
-			}
-			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
+			}			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
 			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{

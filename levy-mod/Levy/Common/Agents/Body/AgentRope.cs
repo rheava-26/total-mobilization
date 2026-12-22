@@ -315,8 +315,9 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult StartRope(AgentBody b)
 		{
 			// (agent) a block within two rows over the head in the rope's column: the rope cannot go up there, so the climb starts with the platforms or blocks (a climb under rock spent 4 s on rope
-			// pieces vanilla refused before every pillar: squad-122; LEVY_ROPEROOF)
-			if (RopeRoofOn && Ropes.Slot(b, _ropeType) >= 0)
+			// pieces vanilla refused before every pillar: squad-122; LEVY_ROPEROOF). Not in water: there the rope's first pieces lift the floating body out onto the bank, even under a low roof
+			// (seg2-045: with the rope skipped the climb ended at once on a row the floating body bobbed up to)
+			if (RopeRoofOn && !b.Npc.NPC.wet && Ropes.Slot(b, _ropeType) >= 0)
 			{
 				var n = b.Npc.NPC; int rx = (int)(n.Center.X / 16f), head = (int)(n.position.Y / 16f);
 				for (int y = head - 1; y >= head - 2; y--)

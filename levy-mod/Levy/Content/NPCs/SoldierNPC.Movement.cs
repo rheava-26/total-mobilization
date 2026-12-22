@@ -129,6 +129,7 @@ namespace Levy.Content.NPCs
 
 			if (!HasMoveGoal)
 			{
+				if (Abilities.AgentNav && AgentSinkGuardOn) AgentSinkGuard();   // (agent) a body held still cannot sink into the solid floor under it
 				WhyM = air || !grounded ? Why.MBusyAir : Why.MNoGoal;
 				Decelerate();
 				_blocked = false; _blockedHard = false; _flying = false; _flyRampTicks = 0;

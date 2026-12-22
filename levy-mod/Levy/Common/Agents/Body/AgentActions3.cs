@@ -301,6 +301,7 @@ namespace Levy.Common.Agents.Body
 			if (_place != null)
 			{
 				_place.Age++; var pr = _place.Tick(b);
+				if (AgentLinkLab.On && DigTraceTicks) { var nn = b.Npc.NPC; int ty = (int)((nn.Bottom.Y + 1f) / 16f); string tl = ""; for (int ux = (int)(nn.position.X / 16f) - 1; ux <= (int)((nn.position.X + nn.width) / 16f) + 1; ux++) { var tt = Main.tile[ux, ty]; tl += $" {ux}:{(tt.HasTile ? tt.TileType.ToString() : "-")}{(tt.IsActuated ? "A" : "")}{(tt.IsHalfBlock ? "H" : "")}{((int)tt.Slope != 0 ? "S" + (int)tt.Slope : "")}"; } Tr($"  placing a{_place.Age}: px {nn.position.X:0.0},{nn.position.Y:0.0} v {nn.velocity.X:0.00},{nn.velocity.Y:0.00} grounded {b.Npc.AgentGrounded} noTC {nn.noTileCollide} noG {nn.noGravity} kin {b.Kinematic != null} row {ty}:{tl}"); }
 				if (pr == null && _place.Age < _place.MaxTicks) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return true; }
 				_place = null; Placed(pr ?? Fail("the placement timed out"));
 			}
@@ -309,20 +310,22 @@ namespace Levy.Common.Agents.Body
 				var pa = _placeAt.Value; _placeAt = null;
 				if (!TileNav.IsSolid(pa.X, pa.Y) && !(_placeBridge && TileNav.IsFloor(pa.X, pa.Y)))
 				{
-					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
-					if (AgentLinkLab.On) { var nn = b.Npc.NPC; Tr($"place ({pa.X},{pa.Y}){(_placeBridge ? " bridge" : "")} from px {nn.position.X:0.0},{nn.position.Y:0.0} v {nn.velocity.X:0.00},{nn.velocity.Y:0.00}: {(pr == null ? "started" : pr.Ok ? "done" : "failed: " + pr.Reason)}"); }
+					_place = new PlaceAction(pa, _placeType); _placeAtLast = pa; var pr = _place.Start(b);
+					if (AgentLinkLab.On) { var nn = b.Npc.NPC; int fl = (int)(nn.position.X / 16f), fr = (int)((nn.position.X + nn.width - 1f) / 16f), fb = (int)((nn.Bottom.Y + 1f) / 16f); string under = ""; for (int ux = fl - 1; ux <= fr + 1; ux++) under += TileNav.IsSolid(ux, fb) ? "#" : TileNav.IsFloor(ux, fb) ? "=" : "."; Tr($"place ({pa.X},{pa.Y}){(_placeBridge ? " bridge" : "")} from px {nn.position.X:0.0},{nn.position.Y:0.0} v {nn.velocity.X:0.00},{nn.velocity.Y:0.00} under {fl - 1}..{fr + 1}@{fb} '{under}': {(pr == null ? "started" : pr.Ok ? "done" : "failed: " + pr.Reason)}"); }
 					if (pr == null) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return true; }
 					_place = null; Placed(pr);
 				}
 			}
 			return false;
 		}
+		private Point? _placeAtLast;
+		private static readonly bool DigTraceTicks = Environment.GetEnvironmentVariable("LEVY_DIGTRACETICKS") == "1";
 		/// <summary>Lab switch: LEVY_DIGBRIDGEFIRST=0 mines the step's blocks before the bridge piece under it goes down.</summary>
 		internal static readonly bool DigBridgeFirstOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGEFIRST") != "0";
 		/// <summary>The end of a placement under or at the step: a stair block or a bridge piece counted, or the failure kept for the stuck text (a failed stair block makes the step the row under it).</summary>
 		private void Placed(AgentActionResult pr)
 		{
-			if (AgentLinkLab.On) Tr($"placed{(_placeBridge ? " bridge" : "")}: {(pr == null ? "timed out" : pr.Ok ? "ok" : "failed: " + pr.Reason)}");
+			if (AgentLinkLab.On && _placeAtLast.HasValue) { var q = _placeAtLast.Value; string row = ""; for (int ux = q.X - 3; ux <= q.X + 1; ux++) row += TileNav.IsSolid(ux, q.Y) ? "#" : TileNav.IsFloor(ux, q.Y) ? "=" : "."; Tr($"placed{(_placeBridge ? " bridge" : "")}: {(pr == null ? "timed out" : pr.Ok ? "ok" : "failed: " + pr.Reason)}; the tile holds {AgentWorld.TileName(q.X, q.Y)}; row {q.Y} x {q.X - 3}..{q.X + 1} '{row}'"); }
 			if (pr != null && pr.Ok) { if (_placeBridge) _bridged++; else _stairBlocks++; }
 			else if (_placeBridge) _bridgeWhy = pr?.Reason;
 			else { _placeAt = null; _next = new Point(_next.X, _next.Y + 1); }

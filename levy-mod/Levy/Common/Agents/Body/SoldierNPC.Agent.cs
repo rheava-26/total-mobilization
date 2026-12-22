@@ -298,6 +298,23 @@ namespace Levy.Content.NPCs
 			return _leanX - n.Center.X;
 		}
 
+		/// <summary>Lab switch: LEVY_SINKGUARD=0 lets a body held still sink into the floor (the collision misses it).</summary>
+		internal static readonly bool AgentSinkGuardOn = Environment.GetEnvironmentVariable("LEVY_SINKGUARD") != "0";
+		/// <summary>
+		/// (agent) A body held still (placing or mining from where it stands) whose feet are a few px into a solid tile under it is put back on top of that tile. The tile collision let such a body sink through the floor
+		/// a fraction of a px at first and then at full fall speed: seg2-006 sank through its own bridge while it laid the next piece and fell 17 rows down the hole under it.
+		/// </summary>
+		private void AgentSinkGuard()
+		{
+			var n = NPC;
+			if (n.velocity.Y <= 0f || n.wet || n.noTileCollide) return;
+			int row = (int)(n.Bottom.Y / 16f); float top = row * 16f, sink = n.Bottom.Y - top;
+			if (sink <= 0f || sink > 10f) return;
+			int x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f); bool under = false;
+			for (int x = x0; x <= x1; x++) if (TileNav.IsSolid(x, row) && !TileNav.IsPlatform(x, row)) under = true;
+			if (!under || Collision.SolidCollision(new Vector2(n.position.X, top - n.height), n.width, n.height - 1)) return;
+			n.position.Y = top - n.height; n.velocity.Y = 0f; SwitchHits.Hit("SINKGUARD");
+		}
 		/// <summary>Lab switch: LEVY_SWIMTAKEOFF=0 lets a swimming body pass a route waypoint from two tiles off, as on land.</summary>
 		internal static readonly bool AgentSwimTakeoffOn = Environment.GetEnvironmentVariable("LEVY_SWIMTAKEOFF") != "0";
 		/// <summary>Lab switch: LEVY_SWIMJUMP=0 keeps a swimming body from jumping (it only swims up, and a bank over the water's surface stays out of reach).</summary>

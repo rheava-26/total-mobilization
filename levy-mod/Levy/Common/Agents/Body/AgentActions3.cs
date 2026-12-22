@@ -179,10 +179,10 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
 						return null;
 					}
-					if (pass > 0 && _sideSteps < 3 && SideStep(f, top.X, _goal.X, b.Inv, out Point side))
+					if (pass > 0 && _sideSteps < 3 && SideStep(b, f, top.X, _goal, out Point side, out bool sideDrop))
 					{
 						// the body's own columns are under the tree too: a step aside, away from it, and the dig goes on from there
-						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side; _sideSteps++;
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side; _dropping = sideDrop; _sideSteps++;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: the body stands under the tree too; stepping aside to ({side.X},{side.Y})");
 						return null;
 					}
@@ -207,9 +207,9 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the step's way; this step goes straight down");
 						continue;
 					}
-					if (_sideSteps < 3 && next.Y > f.Y && next.X == f.X && SideStep(f, fu.X, _goal.X, b.Inv, out Point side2))   // (a shaft step: from a column aside the shaft misses it)
+					if (_sideSteps < 3 && next.Y > f.Y && next.X == f.X && SideStep(b, f, fu.X, _goal, out Point side2, out bool sideDrop2))   // (a shaft step: from a column aside the shaft misses it)
 					{
-						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side2; _sideSteps++;
+						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side2; _dropping = sideDrop2; _sideSteps++;
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(fu.X, fu.Y)} at ({fu.X},{fu.Y}) is in the way down; stepping aside to ({side2.X},{side2.Y})");
 						return null;
 					}
@@ -473,15 +473,19 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>
 		internal static readonly bool DigStepOn = Environment.GetEnvironmentVariable("LEVY_DIGSTEP") != "0";
 		/// <summary>A tile up to eight columns aside (toward the goal first, else away from the tree at <paramref name="treeX"/>) the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on (a forest has a tree every few columns).</summary>
-		private static bool SideStep(Point f, int treeX, int goalX, AgentInventory inv, out Point side)
+		private static bool SideStep(AgentBody b, Point f, int treeX, Point goal, out Point side, out bool drop)
 		{
+			var inv = b.Inv; int goalX = goal.X; drop = false;
 			int first = goalX != f.X ? Math.Sign(goalX - f.X) : (treeX >= f.X ? -1 : 1);
 			foreach (int d in new[] { first, -first })
 				for (int k = 1; k <= 8; k++)
 				{
 					int sx = f.X + d * k;
 					if (!TileNav.IsBodyClear(sx, f.Y)) break;
-					if (!TileNav.IsStandable(sx, f.Y)) break;   // (a column with no floor on the way: the walk aside refuses the gap as a drop, seg1-041)
+					// a column with no floor on the way: toward a goal below, a hole the body drops into unhurt is the step aside (seg1-003: the shaft beside the tree leads down to the goal);
+					// otherwise the walk aside would refuse the gap as a drop (seg1-041), and the search stops there
+					if (!TileNav.IsFloor(sx, f.Y + 1)) { if (goal.Y > f.Y + 1 && SafeLanding(b, new Point(sx, f.Y), out Point land)) { side = land; drop = true; return true; } break; }
+					if (!TileNav.IsStandable(sx, f.Y)) continue;
 					bool clear = true;
 					for (int x = sx - 1; x <= sx + 1 && clear; x++) if (Resting(new[] { new Point(x, f.Y + 1) }, out _, out _) || (DigAroundOn && Protects(x, f.Y + 1, out _, out _, inv))) clear = false;
 					if (clear) { side = new Point(sx, f.Y); return true; }

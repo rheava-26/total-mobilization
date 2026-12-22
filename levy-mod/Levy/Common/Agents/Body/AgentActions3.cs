@@ -87,7 +87,7 @@ namespace Levy.Common.Agents.Body
 		{
 			var n = b.Npc.NPC;
 			Point f = TileNav.FeetTile(n.Bottom);
-			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1) / 16f);
+			int lx = (int)(n.position.X / 16f), rx = DigEdgeOn ? (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1 : (int)((n.position.X + n.width - 1) / 16f);   // (agent) the last column the body's box reaches into, as the tile collision counts it: a body 0.8 px into a third column stood on it over the shaft it had dug (seg1-003; LEVY_DIGEDGE)
 			if (Math.Abs(_goal.X - f.X) <= 1 && Math.Abs(_goal.Y - f.Y) <= 1) return Ok($"dug through to ({_goal.X},{_goal.Y}): {_steps} steps, {_mined} blocks mined" + (_bridged > 0 ? $", {_bridged} laid under steps" : "") + (_cleared > 0 ? $", {_cleared} tree{(_cleared == 1 ? "" : "s")} or clutter cleared from the way" : "") + (_torch.Summary().Length > 0 ? ", " + _torch.Summary() : "") + (_waterNote != null ? "; " + _waterNote : ""));
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear(); _placeAt = null; _placeBridge = false;
@@ -397,6 +397,8 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
 		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
+		/// <summary>Lab switch: LEVY_DIGEDGE=0 counts the body's columns by whole pixels (a fraction of a px into a third column is left out of the shaft).</summary>
+		internal static readonly bool DigEdgeOn = Environment.GetEnvironmentVariable("LEVY_DIGEDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSTOP=0 lets the body keep the speed it arrived on a dig step with.</summary>
 		internal static readonly bool DigStopOn = Environment.GetEnvironmentVariable("LEVY_DIGSTOP") != "0";
 		/// <summary>Lab switch: LEVY_DIGDROPCAP=0 lets a dig toward a goal level with the feet or above walk off a step into any hole it survives.</summary>

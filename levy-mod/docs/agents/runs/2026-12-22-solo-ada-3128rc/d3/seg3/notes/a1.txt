@@ -14,3 +14,5 @@ PEOPLE & WORLD
 GEAR (day 3): Gold Broadsword, Gold Bow + 150 wood/42 flaming arrows, Silver Pickaxe, Tin helm/greaves, wood chest, Hermes Boots, Shoe Spikes, Magic Mirror. Bag: 18 iron bars, 7 gold bars, 6 silver bars, Mace, Enchanted Knife Staff, Dead Man's Sweater.
 WISHES
 - Iron chainmail (25 bars) or better armor; more accessories (cloud bottle!); find the underground jungle / a lake; sell junk to buy stuff.
+- Day3 night: home chest #378 at (3203,404) holds lab mats, gems, presents, mace, knife staff, etc. Built empty valid room (3210-3227,~400-405) for a Merchant. Life Crystal used: 120 HP. 11 gold carried. Calamity lab at (3479,1055) w/ aged security chest (looted).
+- Surface at night east of spawn (~x3560): zombie pack (10-32 per hit) took me 120->14 in seconds; ran + mirrored home. Travel the surface by day; at night stay underground.

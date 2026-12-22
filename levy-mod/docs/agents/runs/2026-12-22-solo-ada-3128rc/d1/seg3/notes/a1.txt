@@ -15,3 +15,5 @@ WISHES
 - Session 2 haul: Iron Pickaxe, Tin Chainmail, Web Slinger hook (equipped), Life Crystal (120 HP). Caverns ~ (3030-3100, 1040) have spider nest, gold/silver. Bag full = ore lost; keep ~5 free slots (trashed copper coin stacks).
 - Forge chest #378 at (2888,726) holds spare stuff (seeds, herbs, umbrella, gold ore, junk). Copper->Silver->Gold coins can be crafted by hand (recipes 3019/3021) — fixes coin clutter. Lucky Horseshoe (8 gold bars) = no fall dmg, equipped. Silver Bow main weapon.
 - Died at spawn at night with 21 HP after Magic Mirror escape (potion sickness). Next time: mirror early (~40% HP) or drink potion before; surface at night with low HP is deadlier than the cave.
+- explore direction E/W runs on the SURFACE; at night (esp. rain: Raincoat Zombies, Demon Eyes) it killed me at ~(3466,383). At night use explore down/cave from underground. Need real armor (DEF ~3 is too low).
+- Shaft with rope from spawn down: (3208,404)->(3208,433).

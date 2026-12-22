@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 23:20 realgoto (squad host's read of its lab; ~5h45 in):
+        - d1-d3 go_to cases replayed on its tip: 28/53 reached (9/22, 8/13, 11/18), 0 deaths (live: 17/58).
+        - regen327 on its tip: 233/325 (seg1 54/79, seg2 34/48, seg3 49/61, squad 96/137), 0 deaths.
+        - Now: the switches-off A/B, then gates; ETA 2+ h. No cause table yet (and no base replay number yet, so its fixes vs replay ease is unknown).
       - 23:12: climbhome is benching (pipe4/pipe5). realgoto's last push was 35cc3ea at 20:30 (WALLCATCH; DIGDROPWALL off by default; the --rm-settle tracker; the solo1222 cases) → asked the squad host for status and the cause table.
       - 22:31 quiet: climbhome b2452df; realgoto unchanged since 35cc3ea; waiting on Eve.
       - 22:00 quiet: climbhome is debugging the agentfix shaft go_to (the body stood still 40 s) and the rope mouth (ROPEMOUTH); realgoto 35cc3ea; the solo machine is idle, waiting on Eve's parity answers.

@@ -33,7 +33,7 @@ namespace Levy.Common.Events
 		internal static bool Calling;
 
 		/// <summary>Regular levies are refused a body while the mode is active, except the ones a sentry is calling.</summary>
-		public static bool BlocksSpawn(SoldierRecord rec) => rec != null && rec.Kind == SoldierKind.Regular && Active && !Calling;
+		public static bool BlocksSpawn(SoldierRecord rec) => rec != null && rec.Kind == SoldierKind.Regular && Active && !Calling && !(global::Levy.Common.Agents.Body.AgentOverlap.Ooa && global::Levy.Common.Agents.Body.AgentSwitch.On(rec)); // (agent) an agent body is a player, not a regular the event stands down (AGENTOOA)
 
 		public static int LeviesFor(int tier) => LevyConstants.OoaLeviesPerTier[Math.Clamp(tier, 1, 3) - 1];
 		public static int ManaFor(int tier) => LevyConstants.OoaEtherianManaPerTier[Math.Clamp(tier, 1, 3) - 1];
@@ -51,6 +51,7 @@ namespace Levy.Common.Events
 			{
 				if (list.Count >= need) break;
 				if (r == null || r.Kind != SoldierKind.Regular || r.CommanderName != commander || r.Dead || r.Reserve || hasBody(r) || alreadyCalled.Contains(r.Id)) continue;
+				if (global::Levy.Common.Agents.Body.AgentOverlap.Ooa && global::Levy.Common.Agents.Body.AgentSwitch.On(r)) continue; // (agent) a sentry never calls an agent body up (AGENTOOA)
 				list.Add(r);
 			}
 			return list;
@@ -98,7 +99,11 @@ namespace Levy.Common.Events
 
 			// 2. Any other regular body in the field stands down.
 			foreach (var s in new List<SoldierNPC>(roster.ActiveBodies()))
-				if (s.Record != null && s.Record.Kind == SoldierKind.Regular && !_called.ContainsKey(s.Record.Id)) Retire(s.Record);
+				if (s.Record != null && s.Record.Kind == SoldierKind.Regular && !_called.ContainsKey(s.Record.Id))
+				{
+					if (global::Levy.Common.Agents.Body.AgentOverlap.Ooa && global::Levy.Common.Agents.Body.AgentSwitch.On(s.Record)) { global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTOOA"); continue; } // (agent) an agent body stays on the field: its agent plays through the event (AGENTOOA)
+					Retire(s.Record);
+				}
 
 			// 3. Every sentry tops up to its tier.
 			int bannerType = ModContent.ProjectileType<LevySentryBanner>();

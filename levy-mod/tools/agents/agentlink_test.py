@@ -9,7 +9,7 @@ import argparse, base64, json, os, statistics, sys, threading, time, urllib.erro
 
 P = argparse.ArgumentParser()
 P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
-P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -237,6 +237,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("sys e2e checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_overlap(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("overlap checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_unattended(tk)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -426,6 +431,187 @@ def e2e_agentfix2(tk, adm):
         hr = admin("lab_herb_rule"); note(f"agentfix2 herb rule (vanilla IsHarvestableHerbWithSeed): {hr}")
     except Exception as e:
         note(f"agentfix2 herb rule not available: {e}")
+
+
+def e2e_overlap(tk, adm):
+    """overlap (tools/agents/OVERLAP_AUDIT.md): the Levy systems that took an agent body from the action its agent chose. Each rule is A/B'd in this one server with its trigger present:
+    its switch off (Levy's system acts: the overlap reproduced), then on (the action leads). The census (lab_overlap) counts the ticks each system decided for the body while its agent led it."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; F = y0 - 1
+    admin("lab_fix_scene", kind="strip"); admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    clock0 = admin("lab_set_time"); admin("lab_set_time", day=True)
+    S = x0 + 200   # the start column on the strip (x0+151..x0+330: a flat brick floor at y0, open sky over it)
+    spawned = []
+    kit0 = admin("lab_ov_kit", agent=aid); kit0_type = 3507   # the lab agent's Copper Shortsword
+    note(f"overlap: scene strip x {x0 + 151}..{x0 + 330} floor {y0}, start x {S}; world spawn (the stand-in commander) {adm.get('spawn')}; kit {kit0}")
+
+    def spawn(t, x, y, hold=False):
+        r = admin("lab_hold_npc" if hold else "lab_spawn_enemy", type=t, x=x, y=y); spawned.append(r["who"]); return r["who"]
+
+    def clear():
+        for w in spawned:
+            try: admin("lab_release_npc", who=w)
+            except Exception: pass
+        spawned.clear(); admin("lab_clear_hostiles")
+
+    def ready(x=S):
+        settle(tk); clear(); admin("lab_heal"); tool(tk, "resume"); tp(adm, x, F); time.sleep(0.6); events(tk, 0.2)
+
+    def go(tool_name, max_s, args, heal=False, during=None, after_s=None):
+        """starts a body action, polls until its action_done / action_failed event (or max_s); the outcome, the census of the trip, the rules that gave way, and the path."""
+        admin("lab_overlap", agent=aid, reset=True)
+        t0 = time.time(); tick0 = admin("state")["tick"]
+        r = tool(tk, tool_name, **args)
+        ev = None; path = []; fired = False
+        while time.time() - t0 < max_s:
+            for e in events(tk, 0.4, ["action_done", "action_failed"]):
+                if e["kind"] in ("action_done", "action_failed"): ev = e
+            b = body(tk); path.append((b.get("x"), b.get("y")))
+            if heal: admin("lab_heal")
+            if during and not fired and (after_s is None or time.time() - t0 >= after_s): during(); fired = True
+            if ev: break
+        if ev is None: tool(tk, "cancel_action")
+        ov = admin("lab_overlap", agent=aid); b = body(tk)
+        return dict(ok=bool(ev and ev["kind"] == "action_done"), why=((ev or {}).get("text") or "timeout")[:160], secs=round((admin("state")["tick"] - tick0) / 60.0, 1),
+                    census=ov["census"], gave=ov["gave"], end=(b.get("x"), b.get("y")), path=path[::4], start=(r.get("result") or r)) 
+
+    def ab(rule, trial, on_first=False):
+        """the trial with the rule's switch off (Levy's system acts) and on (the action leads), off first unless on_first (a rule whose plain arm leaves a cooldown behind); the switch is left on."""
+        def arm(v):
+            admin("lab_overlap_switch", name=rule, on=v)
+            try: return trial()
+            finally: admin("lab_overlap_switch", name=rule, on=True)
+        if on_first: on = arm(True); off = arm(False)
+        else: off = arm(False); on = arm(True)
+        note(f"overlap {rule} off: {json.dumps(off)[:900]}")
+        note(f"overlap {rule} on: {json.dumps(on)[:900]}")
+        return off, on
+
+    def c(r, k): return r["census"].get(k, 0)
+
+    try:
+        # ---- 1. AGENTSTILL: two zombies walk up while the body mines a vein from where it stands; the combat AI's footwork walked a melee body off its spot
+        def still(zombies=True):
+            ready(S)
+            admin("lab_set_tiles", tiles=[[S + 2 + dx, F - k, 7] for dx in range(3) for k in range(4)])   # 12 copper ore, 3 wide and 4 high beside the body: every block in reach from where it stands
+            if zombies: spawn(3, S - 14, F - 1); spawn(3, S - 20, F - 1)
+            r = go("body_mine_vein", 45, dict(tile=[S + 2, F]), heal=True)
+            admin("lab_set_tiles", tiles=[[S + 2 + dx, F - k, -1] for dx in range(3) for k in range(4)])
+            return r
+        ctl = still(zombies=False)
+        note(f"overlap AGENTSTILL control (no zombies): {json.dumps(ctl)[:500]}")
+        off, on = ab("AGENTSTILL", still)
+        check("overlap AGENTSTILL: with the switch off the combat AI's footwork took the body while its mine_vein held it still (the overlap, zombies coming at it)", c(off, "engage") > 0, json.dumps(off)[:400])
+        check("overlap AGENTSTILL: with it on the action holds the body (the census shows hold, never the fight's footwork) and the vein is mined", c(on, "engage") == 0 and c(on, "hold") > 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 2. MARCHHOOK: a flier hangs 10 tiles over the walk; the body carries a grappling hook
+        def flier():
+            ready(S); admin("lab_ov_kit", agent=aid, hook=84)
+            spawn(2, S + 14, F - 10, hold=True)
+            r = go("body_go_to", 40, dict(tile=[S + 40, F]), heal=True)
+            admin("lab_ov_kit", agent=aid, hook=0)
+            return r
+        off, on = ab("MARCHHOOK", flier)
+        check("overlap MARCHHOOK: with the switch off a walking body with a hook started a hook up toward the flier it fought (the overlap)", c(off, "hook_altitude") > 0, json.dumps(off)[:400])
+        check("overlap MARCHHOOK: with it on the walk starts no hook toward the flier and arrives", c(on, "hook_altitude") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 3. AGENTUNARMED: no weapon in hand, a zombie (held still) 30 tiles east, the goal 18 tiles east
+        def unarmed():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=0)
+            spawn(3, S + 30, F - 1, hold=True)
+            r = go("body_go_to", 30, dict(tile=[S + 18, F]))
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+            return r
+        off, on = ab("AGENTUNARMED", unarmed)
+        check("overlap AGENTUNARMED: with the switch off an unarmed body was walked off its go_to by the stand-away (the overlap)", c(off, "unarmed") > 0 and not off["ok"], json.dumps(off)[:400])
+        check("overlap AGENTUNARMED: with it on the unarmed body walks its go_to to the goal", c(on, "unarmed") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 4. AGENTRESUPPLY: a dry bow (no arrows) and an Armory 20 tiles west; the goal 25 tiles east
+        def resupply():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=39, ammo=0)
+            arm = admin("lab_ov_armory", x=S - 20, y=F)
+            r = go("body_go_to", 35, dict(tile=[S + 25, F]))
+            r["armory"] = arm
+            admin("lab_ov_armory", x=S - 20, y=F, remove=True); admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0)
+            return r
+        off, on = ab("AGENTRESUPPLY", resupply, on_first=True)
+        check("overlap AGENTRESUPPLY: with the switch off a body with a dry bow went on an Armory errand instead of its go_to (the overlap)", c(off, "resupply") > 0, json.dumps(off)[:400])
+        check("overlap AGENTRESUPPLY: with it on the body walks its go_to and never heads for the Armory", c(on, "resupply") == 0 and on["ok"] and on["gave"].get("AGENTRESUPPLY", 0) > 0, json.dumps(on)[:400])
+
+        # ---- 5. AGENTBODYGUARD: a ranged body that King Slime (harmless here) has in its sights, walking 35 tiles
+        def boss():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=39, ammo=40, ammo_n=500)
+            w = spawn(50, S - 12, F - 2); admin("lab_ov_npc", who=w, damage=0); time.sleep(1.0)
+            r = go("body_go_to", 40, dict(tile=[S + 35, F]), heal=True)
+            r["boss"] = admin("lab_ov_npc", who=w)
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0)
+            return r
+        off, on = ab("AGENTBODYGUARD", boss)
+        check("overlap AGENTBODYGUARD: with the switch off the bodyguard rule rewrote the walk's goal while a boss had the body in its sights (the overlap)", c(off, "bodyguard") > 0, json.dumps(off)[:400])
+        check("overlap AGENTBODYGUARD: with it on the bodyguard rule never takes the walking body and the go_to arrives", c(on, "bodyguard") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 6. AGENTROUT: the body routs (as from a boss fight) a second into a 40-tile walk
+        def rout():
+            ready(S)
+            try: return go("body_go_to", 40, dict(tile=[S + 40, F]), during=lambda: admin("lab_rout", agent=aid, on=True), after_s=1.0)
+            finally: admin("lab_rout", agent=aid, on=False)
+        off, on = ab("AGENTROUT", rout)
+        check("overlap AGENTROUT: with the switch off the routed retreat took the walking body (the overlap)", c(off, "routed") > 0, json.dumps(off)[:400])
+        check("overlap AGENTROUT: with it on the walk leads the routed body (still Routed) and arrives", c(on, "routed") == 0 and c(on, "rout_led") > 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 7. AGENTFLEE: a Dungeon Guardian (held still) 45 tiles east; the goal 20 tiles east
+        def flee():
+            ready(S); spawn(68, S + 45, F - 3, hold=True)
+            return go("body_go_to", 30, dict(tile=[S + 20, F]))
+        off, on = ab("AGENTFLEE", flee)
+        check("overlap AGENTFLEE: with the switch off the flee ran the walking body off (the overlap)", c(off, "flee") > 0 and not off["ok"], json.dumps(off)[:400])
+        check("overlap AGENTFLEE: with it on the go_to arrives", c(on, "flee") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 8. AGENTFALLBACK: the Autonomous buff (a Spectator commander who read the Guide to Autonomy) at 20% life
+        def fallback():
+            ready(S); admin("lab_autonomous", agent=aid, on=True, life=20)
+            try: return go("body_go_to", 30, dict(tile=[S + 30, F]))
+            finally: admin("lab_autonomous", agent=aid, on=False); admin("lab_heal")
+        off, on = ab("AGENTFALLBACK", fallback)
+        check("overlap AGENTFALLBACK: with the switch off the Autonomous fall-back took the wounded walking body (the overlap)", c(off, "fallback") > 0, json.dumps(off)[:400])
+        check("overlap AGENTFALLBACK: with it on the go_to arrives", c(on, "fallback") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 9. AGENTHOOKFOLLOW: the commander swings on a hook 16 tiles east, 10 up, while the body (with a hook) walks 40 tiles
+        def hookfollow():
+            ready(S); admin("lab_ov_kit", agent=aid, hook=84)
+            admin("lab_commander", x=S + 16, y=F - 10, grapple=True)
+            try: return go("body_go_to", 40, dict(tile=[S + 40, F]))
+            finally: admin("lab_commander", restore=True); admin("lab_ov_kit", agent=aid, hook=0)
+        off, on = ab("AGENTHOOKFOLLOW", hookfollow)
+        check("overlap AGENTHOOKFOLLOW: with the switch off the walking body started a hook after the commander on a hook (the overlap)", c(off, "hook_follow") > 0, json.dumps(off)[:400])
+        check("overlap AGENTHOOKFOLLOW: with it on no hook goes after the commander and the go_to arrives", c(on, "hook_follow") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 10. AGENTOOA: the Old One's Army starts; the fix arm runs first (the plain arm takes the body off the field)
+        ready(S)
+        admin("lab_overlap", agent=aid, reset=True)
+        admin("lab_ooa", on=True); time.sleep(3.0)
+        o_on = admin("lab_overlap", agent=aid)
+        admin("lab_overlap_switch", name="AGENTOOA", on=False); time.sleep(3.0)
+        o_off = admin("lab_overlap", agent=aid)
+        admin("lab_ooa", on=False); admin("lab_overlap_switch", name="AGENTOOA", on=True); time.sleep(1.0)
+        rb = adm_try("lab_respawn_body", agent=aid); time.sleep(1.5)
+        note(f"overlap AGENTOOA on: {json.dumps(o_on)[:400]} | off: {json.dumps(o_off)[:400]} | respawned {rb}")
+        check("overlap AGENTOOA: with the switch on the Old One's Army leaves the agent body on the field", o_on["has_body"] and o_on["gave"].get("AGENTOOA", 0) > 0, json.dumps(o_on)[:300])
+        check("overlap AGENTOOA: with it off the event took the agent body off the field (the overlap)", not o_off["has_body"], json.dumps(o_off)[:300])
+
+        # ---- the reflexes, measured (not changed): a walk past three hopping slimes; the census shows the dodge, the knockback and the march
+        ready(S)
+        for k in range(3): spawn(1, S + 10 + 9 * k, F - 1)
+        rx = go("body_go_to", 45, dict(tile=[S + 45, F]), heal=True)
+        note(f"overlap reflexes (3 slimes on a 45-tile walk): {json.dumps(rx)[:700]}")
+        check("overlap: the walk past three slimes arrives (the dodge, the knockback and the hop are reflexes that leave the goal alone)", rx["ok"], json.dumps(rx)[:300])
+    finally:
+        try:
+            clear(); admin("lab_commander", restore=True); admin("lab_ooa", on=False); admin("lab_rout", agent=aid, on=False)
+            for n in ("AGENTSTILL", "MARCHHOOK", "AGENTUNARMED", "AGENTRESUPPLY", "AGENTBODYGUARD", "AGENTROUT", "AGENTFLEE", "AGENTFALLBACK", "AGENTHOOKFOLLOW", "AGENTOOA"): admin("lab_overlap_switch", name=n, on=True)
+            if not admin("lab_overlap", agent=aid)["has_body"]: adm_try("lab_respawn_body", agent=aid)
+            admin("lab_ov_kit", agent=aid, weapon=3507, ammo=0, hook=0)
+            admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
+        except Exception as e: note(f"overlap cleanup: {e}")
 
 
 def e2e_unattended(tk):
@@ -3819,6 +4005,13 @@ def main():
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_move:
         e2e_move(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_overlap:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_overlap(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("overlap checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_realmove:
         try: e2e_realmove()
         except Exception as e:

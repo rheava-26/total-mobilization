@@ -62,6 +62,69 @@ namespace Levy.Content.NPCs
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 
+		// ---------------------------------------------------------------- OVERLAP: Levy's own AI gives way to the agent's action (Common/Agents/Body/AgentOverlap.cs, tools/agents/OVERLAP_AUDIT.md)
+		/// <summary>(agent) An action holds the body still (mining, placing, a dig's or a build's still step, crafting, using an item; not a wait): the combat AI's footwork gives way and the weapon still fires at a target the
+		/// body can see (AGENTSTILL). In the 12-20 runs the combat AI walked such a body 2+ tiles off its spot in most of the time it held it. Always false for an ordinary levy.</summary>
+		internal bool AgentHolding { get { if (!AgentOverlap.Still || !Abilities.AgentNav || !AgentBodyOn) return false; var c = AgentCtl; return c != null && c.IsBusy && !c.Goal.HasValue && c.CurrentAction != "wait"; } }
+
+		/// <summary>(agent) The body's agent leads it right now: an action other than a wait runs, or a script runs and is not waiting out a fight. Levy's stand-aways, retreats and decoy runs give way while this holds.
+		/// Always false for an ordinary levy.</summary>
+		internal bool AgentLeads
+		{
+			get
+			{
+				if (!AgentBodyOn) return false;
+				var c = AgentCtl;
+				if (c != null && c.IsBusy && c.CurrentAction != "wait") return true;
+				var s = global::Levy.Common.Agents.Link.AgentRegistry.ByLevy(Record.Id)?.Script;
+				return s != null && !s.Finished && !s.Suspended;
+			}
+		}
+
+		/// <summary>The rout gave way to the agent's action this think (AGENTROUT): the walk keeps its planned path although the State reads Routed.</summary>
+		private bool _ovRoutLed;
+
+		/// <summary>(agent) A routed body whose agent leads it: the action walks or holds it; the routed target is kept and fired at with the routed aim. The label stays Routed (Fear owns it and ends it).
+		/// Without this the Routed case never reached the action: the body walked to its commander (for an agent body, the stand-in at the world spawn or the human) or away from the threat. Always false for an ordinary levy.</summary>
+		private bool AgentRoutLeads(int now, float nearestHostileTiles)
+		{
+			if (!AgentOverlap.Rout || !AgentLeads) return false;
+			_haulTargetItem = -1; _engMode = EngageMode.None; _perchActive = false; WantsAltitude = false; _altHeld = false;
+			KeepRoutedTarget(now);
+			int tgt = TargetIndex;
+			_ovRoutLed = true; _engPathOk = true;
+			ThinkOrder(now, nearestHostileTiles);   // the agent's action (Agent_Think); SetState is a no-op while Routed
+			TargetIndex = tgt;
+			AgentOverlap.Hit("AGENTROUT");
+			return true;
+		}
+
+		/// <summary>Census (lab): per slot of <see cref="AgentOverlap"/>, the ticks a system decided for this agent body while its agent led it. Null for an ordinary levy and outside the lab.</summary>
+		internal int[] OvCensus;
+		/// <summary>The agent led the body at the last think (the census counts only then).</summary>
+		private bool _ovLead;
+		private void OvBeginThink()
+		{
+			_ovRoutLed = false;
+			if (OvCensus == null) { if (!AgentBodyOn || !global::Levy.Common.Agents.Link.AgentLinkLab.On) { _ovLead = false; return; } OvCensus = new int[AgentOverlap.CCount]; }
+			_ovLead = AgentBodyOn && AgentLeads;
+		}
+		/// <summary>The brain slot that decided this think (counts the think's ticks).</summary>
+		private void OvThink(int slot) { if (OvCensus != null && _ovLead && slot >= 0) OvCensus[slot] += LevyConstants.ThinkIntervalTicks; }
+		/// <summary>A movement slot that took this tick.</summary>
+		private void OvMove(int slot) { if (OvCensus != null && _ovLead) OvCensus[slot]++; }
+		/// <summary>A system after the think changed the goal the think left: count its slot.</summary>
+		private void OvPost(ref bool hadGoal, ref Vector2 goal, int slot)
+		{
+			if (OvCensus == null) return;
+			if (hadGoal != HasMoveGoal || (HasMoveGoal && goal != MoveGoal)) { if (_ovLead) OvCensus[slot] += LevyConstants.ThinkIntervalTicks; hadGoal = HasMoveGoal; goal = MoveGoal; }
+		}
+		internal void OvReset() { if (OvCensus != null) Array.Clear(OvCensus, 0, OvCensus.Length); }
+		/// <summary>Counts a rule that gave way to the agent; always true (for a condition chain).</summary>
+		private static bool OvGave(string rule) { AgentOverlap.Hit(rule); return true; }
+		/// <summary>Lab: rout this body now (fear immunity aside), as a big hit in a boss fight does.</summary>
+		internal bool LabRout() => Fear_Rout(null, false);
+
 		/// <summary>Brain hook (top of ThinkOrder). True when the agent action set the goal this think (the brain stops here).</summary>
 		internal bool Agent_Think(int now)
 		{

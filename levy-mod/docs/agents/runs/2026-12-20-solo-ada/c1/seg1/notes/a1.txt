@@ -8,3 +8,6 @@ WISHES: armor (iron/silver), better weapon, accessories, more life crystals, coi
 - Deep base (3260-3265,916-918): Workbench, Furnace, Iron Anvil, in Jungle/Glowing Mushroom cavern. Gold/silver veins around (3265,890).
 - Gear now: Gold Broadsword, Silver Pickaxe, wood armor, 140 HP. Saving bars: iron 12, silver 8, gold 6, tin 11.
 - LESSON: passive stance in jungle/mushroom cavern got me swarmed by cave bats 140->12 HP. Keep stance normal; explore stalls there from fights though—use manual digs.
+- DIED (day 3 morning) at (3140,1015) to Wall Creepers (54 dmg/hit vs my DEF 5) — spider nest around (3140-3175,985-1027) with Web Covered Chest #288 (3158,1027). Return only with better armor/potions. Life Crystal at (3096,1040) nearby, iron ore x15 (3108,1010), silver (3082,1024).
+- Magic Mirror in bag = warp home.
+- Built 2 valid NPC rooms at surface (3240-3272, 396-401). Have ~1g94s so Merchant should come.

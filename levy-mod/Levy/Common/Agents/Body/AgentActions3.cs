@@ -890,7 +890,7 @@ namespace Levy.Common.Agents.Body
 			// 3. a platform just over the head, where it attaches
 			int py = f.Y - 3;
 			var cols = new List<int> { f.X }; for (int x = lx; x <= rx; x++) if (x != f.X) cols.Add(x);
-			// (agent) with open air five rows over the head and more, the platform goes five rows over the feet, where the body's full jump lands on it: five rows a jump instead of three (LEVY_PLATSTEP)
+			// (agent) with open air seven rows over the head, the platform goes five rows over the feet, where the body's full jump lands on it: six rows a jump instead of four (LEVY_PLATSTEP)
 			if (PlatStepOn && f.Y - 5 > _goalY && OpenOver(lx, rx, f.Y, 7) >= 7 && (b.Npc.AgentAbilities?.JumpTiles ?? 0) >= 6)
 				foreach (int x in cols)
 				{

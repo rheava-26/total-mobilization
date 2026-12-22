@@ -4163,7 +4163,8 @@ cl_state = {}
 CL_KITS = {"blocks": KD + [[2, 500], [3, 500]], "platforms": KD + [[94, 300]], "rope": KD + [[965, 500]],
            "mixed": KD + [[2, 300], [3, 300], [9, 60], [94, 40], [965, 60]], "mirror": KD + [[2, 300], [50, 1]],
            "potion": KD + [[2, 300], [2350, 2]], "phone": KD + [[2, 300], [5359, 1]]}
-CL_ITEMS = {"Dirt Block": "blocks", "Stone Block": "blocks", "Wood Platform": "platforms", "Rope": "rope", "Wood": "wood"}
+CL_ITEMS = {"Dirt Block": "blocks", "Stone Block": "blocks", "Wood Platform": "platforms", "Rope": "rope", "Wood": "wood",
+            "Recall Potion": "recall", "Magic Mirror": "recall", "Shellphone (Spawn)": "recall"}
 CL_PHASES = [("rope_place", ("hanging rope", "hanging the first rope")), ("rope_climb", ("rope climb",)), ("rope_exit", ("stepping off the rope",)),
              ("block_place", ("placing a block",)), ("pillar_air", ("pillaring",)), ("mine_overhead", ("clearing the way overhead", "overhead at", "clearing ")),
              ("plat_place", ("placing a platform", "stacking an anchor platform")), ("jump", ("jumping up",)), ("step", ("stepping up onto",)),

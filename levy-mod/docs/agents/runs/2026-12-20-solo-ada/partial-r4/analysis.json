@@ -1,5 +1,5 @@
 {
- "run": "r1",
+ "run": "p4",
  "ticks": 166740,
  "game_min": 46.3,
  "days": 1.93,
@@ -202,26 +202,10 @@
   "[supervisor 02:04:56 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
  ],
  "stuck_spells": 12,
- "stuck_total_s": 223,
+ "stuck_total_s": 212,
  "stuck_spells_per_game_hour": 15.5,
  "script_stuck_per_game_hour": 5.2,
  "worst_stuck": [
-  {
-   "from": "0:31:47",
-   "secs": 35,
-   "pos": [
-    3138.1,
-    790.1
-   ],
-   "action": "mine",
-   "script": "explore",
-   "progress": "explored 0.51% of the world (+0.01% this run), 27 moves, 441 tiles walked, now +23 x, +44 y from the start; looted 4 pots, 0 chests (0 stack",
-   "calls_before": [
-    "say {\"text\": \"Life Crystal! +20 max HP. Also hauling silver ore \\u2014 silver armor soon if I find a furnace.\"}",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
-   ],
-   "events": []
-  },
   {
    "from": "0:22:05",
    "secs": 30,
@@ -251,6 +235,22 @@
    "calls_before": [
     "resume {}",
     "script_status {}"
+   ],
+   "events": []
+  },
+  {
+   "from": "0:31:58",
+   "secs": 24,
+   "pos": [
+    3138.7,
+    789.7
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.51% of the world (+0.01% this run), 27 moves, 442 tiles walked, now +23 x, +43 y from the start; looted 4 pots, 0 chests (0 stack",
+   "calls_before": [
+    "say {\"text\": \"Life Crystal! +20 max HP. Also hauling silver ore \\u2014 silver armor soon if I find a furnace.\"}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
    ],
    "events": []
   },

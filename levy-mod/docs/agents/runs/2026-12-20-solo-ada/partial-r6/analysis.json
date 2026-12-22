@@ -1,5 +1,5 @@
 {
- "run": "r3",
+ "run": "p6",
  "ticks": 170670,
  "game_min": 47.4,
  "days": 1.98,
@@ -219,9 +219,9 @@
  "supervisor_tail": [
   "[supervisor 02:05:20 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
  ],
- "stuck_spells": 16,
- "stuck_total_s": 530,
- "stuck_spells_per_game_hour": 20.2,
+ "stuck_spells": 9,
+ "stuck_total_s": 350,
+ "stuck_spells_per_game_hour": 11.4,
  "script_stuck_per_game_hour": 8.9,
  "worst_stuck": [
   {
@@ -241,15 +241,15 @@
    "events": []
   },
   {
-   "from": "0:32:07",
-   "secs": 92,
+   "from": "0:32:09",
+   "secs": 90,
    "pos": [
     3129.3,
-    787.8
+    788.2
    ],
-   "action": "mine",
+   "action": "go_to",
    "script": "explore",
-   "progress": "explored 0.52% of the world (+0.00% this run), 10 moves, 218 tiles walked, now +22 x, -10 y from the start; looted 0 pots, 0 chests (0 stack",
+   "progress": "explored 0.52% of the world (+0.00% this run), 11 moves, 218 tiles walked, now +22 x, -9 y from the start; looted 0 pots, 0 chests (0 stacks",
    "calls_before": [
     "body_dig_hold {\"direction\": \"down_left\", \"seconds\": 60}",
     "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"W\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
@@ -276,33 +276,33 @@
    "events": []
   },
   {
-   "from": "0:23:16",
-   "secs": 40,
+   "from": "0:41:54",
+   "secs": 22,
    "pos": [
-    3265.9,
-    670.7
+    3014.4,
+    765.7
    ],
-   "action": "mine",
-   "script": "explore",
-   "progress": "explored 0.47% of the world (+0.00% this run), 24 moves, 146 tiles walked, now -8 x, +3 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "action": "go_to",
+   "script": "",
+   "progress": "",
    "calls_before": [
-    "body_dig_hold {\"direction\": \"down\", \"seconds\": 60}",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+    "say {\"text\": \"Gold chest in an old cabin down here! Going in.\"}",
+    "body_go_to {\"tile\": [3033, 740]}"
    ],
    "events": [
-    "explore stuck: no progress for 40 s; last: mine Tin Ore (3261,669). explored 0.47% of the world (+0.00% this run), 24 moves, 146 tiles walked, now -7 x, +3 y fr"
+    "body_go_to failed: no headway for 8 s while walking to (3029,754) (at (3014,766); on the way it dug 15 blocks, bridged 7 tiles (bag: +9 Stone Block, -2 Wood, +2"
    ]
   },
   {
-   "from": "0:15:32",
-   "secs": 34,
+   "from": "0:29:28",
+   "secs": 16,
    "pos": [
-    3284.2,
-    581.7
+    3126.6,
+    769.6
    ],
-   "action": "dig_to",
+   "action": "go_to",
    "script": "explore",
-   "progress": "explored 0.45% of the world (+0.02% this run), 52 moves, 823 tiles walked, now -75 x, +100 y from the start; looted 4 pots, 0 chests (0 stac",
+   "progress": "explored 0.52% of the world (+0.01% this run), 25 moves, 662 tiles walked, now +10 x, +23 y from the start; looted 4 pots, 0 chests (0 stack",
    "calls_before": [
     "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
     "script_status {}"

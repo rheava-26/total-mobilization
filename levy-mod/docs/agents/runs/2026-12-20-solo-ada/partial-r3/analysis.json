@@ -1,5 +1,5 @@
 {
- "run": "r3",
+ "run": "p3",
  "ticks": 160740,
  "game_min": 44.6,
  "days": 1.86,
@@ -203,43 +203,11 @@
   "[supervisor 02:56:16 +3015s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
   "[supervisor 02:56:16 +3015s] done: 9 session(s), 3015s wall (log /home/user/solo/r3/tmp/levy-agent-a1.Edxy4F/supervisor.log; per-session files in /home/user/solo/r3/tmp/levy-agent-a1.Edxy4F)"
  ],
- "stuck_spells": 16,
- "stuck_total_s": 464,
- "stuck_spells_per_game_hour": 21.5,
+ "stuck_spells": 18,
+ "stuck_total_s": 344,
+ "stuck_spells_per_game_hour": 24.2,
  "script_stuck_per_game_hour": 8.1,
  "worst_stuck": [
-  {
-   "from": "0:37:21",
-   "secs": 104,
-   "pos": [
-    3599.8,
-    538.7
-   ],
-   "action": "dig_to",
-   "script": "explore",
-   "progress": "explored 0.64% of the world (+0.01% this run), 50 moves, 241 tiles walked, now -31 x, +37 y from the start; looted 0 pots, 0 chests (0 stack",
-   "calls_before": [
-    "queue {\"steps\": [{\"action\": \"mine\", \"tile\": [3632, 438]}, {\"action\": \"walk\", \"tiles\": -3}, {\"action\": \"dig_hold\", \"direction\":",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
-   ],
-   "events": []
-  },
-  {
-   "from": "0:27:13",
-   "secs": 92,
-   "pos": [
-    3764.0,
-    604.2
-   ],
-   "action": "go_near",
-   "script": "explore",
-   "progress": "explored 0.61% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
-   "calls_before": [
-    "body_dig_hold {\"direction\": \"down\", \"seconds\": 90, \"tiles\": 200}",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
-   ],
-   "events": []
-  },
   {
    "from": "0:33:38",
    "secs": 46,
@@ -257,6 +225,22 @@
    "events": [
     "explore stuck: no progress for 40 s; last: dig toward (3624,445) failed: dig stuck at (3632,438): the body cannot get onto the next step (3632,439) (4 steps, 0 "
    ]
+  },
+  {
+   "from": "0:27:25",
+   "secs": 40,
+   "pos": [
+    3764.0,
+    604.2
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.61% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 90, \"tiles\": 200}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
   },
   {
    "from": "0:10:47",
@@ -293,6 +277,22 @@
    "events": [
     "body_go_to failed: no headway for 8 s while walking to (3800,611) (at (3765,569); on the way it dug 7 blocks (bag: +8 Cobweb, +6 Mud Block, +1 Stone Block))"
    ]
+  },
+  {
+   "from": "0:14:58",
+   "secs": 16,
+   "pos": [
+    3753.6,
+    511.5
+   ],
+   "action": "go_near",
+   "script": "mine_until",
+   "progress": "1/25 Iron Ore (+0 this run), 0 ore tiles mined",
+   "calls_before": [
+    "body_mine_vein {\"tile\": [3799, 475]}",
+    "run_script {\"name\": \"mine_until\", \"args\": {\"item\": \"Iron Ore\", \"count\": 25}, \"stop\": {\"hp_below_pct\": 30, \"time_s\": 300}}"
+   ],
+   "events": []
   }
  ],
  "movement": {

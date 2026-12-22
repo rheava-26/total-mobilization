@@ -1,0 +1,250 @@
+{
+ "p1": {
+  "end": "0:43:53",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:41:13"
+  ],
+  "deepest_by_42": 803,
+  "deaths_by_42": 1,
+  "def_at_42": 0,
+  "deepest_by_44": null,
+  "deaths_by_44": null,
+  "def_at_44": 3,
+  "deepest": 803,
+  "deepest_at": "0:34:55",
+  "first_below_550": "0:15:19",
+  "ascents": [
+   {
+    "from_y": 803,
+    "left_deepest": "0:34:54",
+    "surface_at": "0:35:03",
+    "game_s": 10
+   }
+  ],
+  "still_below_at_end": null,
+  "chests_seen": 0,
+  "first_loot_call": "0:01:30",
+  "script_stuck_by_44": 11
+ },
+ "p2": {
+  "end": "0:46:11",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:19:13"
+  ],
+  "deepest_by_42": 742,
+  "deaths_by_42": 1,
+  "def_at_42": 3,
+  "deepest_by_44": 761,
+  "deaths_by_44": 1,
+  "def_at_44": 3,
+  "deepest": 765,
+  "deepest_at": "0:46:11",
+  "first_below_550": "0:14:23",
+  "ascents": [
+   {
+    "from_y": 600,
+    "left_deepest": "0:19:12",
+    "surface_at": "0:19:14",
+    "game_s": 2
+   }
+  ],
+  "still_below_at_end": 765,
+  "chests_seen": 1,
+  "first_loot_call": null,
+  "script_stuck_by_44": 6
+ },
+ "p3": {
+  "end": "0:44:39",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [],
+  "deepest_by_42": 604,
+  "deaths_by_42": 0,
+  "def_at_42": 5,
+  "deepest_by_44": 608,
+  "deaths_by_44": 0,
+  "def_at_44": 5,
+  "deepest": 608,
+  "deepest_at": "0:43:51",
+  "first_below_550": "0:21:02",
+  "ascents": [
+   {
+    "from_y": 604,
+    "left_deepest": "0:27:13",
+    "surface_at": "0:28:51",
+    "game_s": 98
+   }
+  ],
+  "still_below_at_end": 607,
+  "chests_seen": 2,
+  "first_loot_call": null,
+  "script_stuck_by_44": 6
+ },
+ "p4": {
+  "end": "0:46:19",
+  "house_valid": "0:39:00",
+  "npc_moved_in": null,
+  "deaths": [
+   "0:04:03"
+  ],
+  "deepest_by_42": 814,
+  "deaths_by_42": 1,
+  "def_at_42": 3,
+  "deepest_by_44": 814,
+  "deaths_by_44": 1,
+  "def_at_44": 3,
+  "deepest": 814,
+  "deepest_at": "0:33:20",
+  "first_below_550": "0:13:22",
+  "ascents": [
+   {
+    "from_y": 814,
+    "left_deepest": "0:33:17",
+    "surface_at": "0:33:21",
+    "game_s": 4
+   }
+  ],
+  "still_below_at_end": null,
+  "chests_seen": 2,
+  "first_loot_call": null,
+  "script_stuck_by_44": 4
+ },
+ "p5": {
+  "end": "0:49:06",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:03:58"
+  ],
+  "deepest_by_42": 742,
+  "deaths_by_42": 1,
+  "def_at_42": 3,
+  "deepest_by_44": 779,
+  "deaths_by_44": 1,
+  "def_at_44": 3,
+  "deepest": 806,
+  "deepest_at": "0:49:06",
+  "first_below_550": "0:18:49",
+  "ascents": [],
+  "still_below_at_end": 806,
+  "chests_seen": 1,
+  "first_loot_call": "0:27:40",
+  "script_stuck_by_44": 3
+ },
+ "p6": {
+  "end": "0:47:24",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:01:52",
+   "0:04:29"
+  ],
+  "deepest_by_42": 800,
+  "deaths_by_42": 2,
+  "def_at_42": 3,
+  "deepest_by_44": 800,
+  "deaths_by_44": 2,
+  "def_at_44": 3,
+  "deepest": 800,
+  "deepest_at": "0:36:11",
+  "first_below_550": "0:12:52",
+  "ascents": [],
+  "still_below_at_end": 741,
+  "chests_seen": 2,
+  "first_loot_call": null,
+  "script_stuck_by_44": 5
+ },
+ "p7": {
+  "end": "1:02:29",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:18:34",
+   "0:29:02"
+  ],
+  "deepest_by_42": 566,
+  "deaths_by_42": 2,
+  "def_at_42": 3,
+  "deepest_by_44": 566,
+  "deaths_by_44": 2,
+  "def_at_44": 3,
+  "deepest": 767,
+  "deepest_at": "1:02:29",
+  "first_below_550": "0:09:02",
+  "ascents": [
+   {
+    "from_y": 566,
+    "left_deepest": "0:09:22",
+    "surface_at": "0:17:35",
+    "game_s": 494
+   }
+  ],
+  "still_below_at_end": 767,
+  "chests_seen": 6,
+  "first_loot_call": "0:03:30",
+  "script_stuck_by_44": 14
+ },
+ "p8": {
+  "end": "1:02:11",
+  "house_valid": "0:41:11",
+  "npc_moved_in": "0:42:36",
+  "deaths": [
+   "0:39:56"
+  ],
+  "deepest_by_42": 803,
+  "deaths_by_42": 1,
+  "def_at_42": 3,
+  "deepest_by_44": 803,
+  "deaths_by_44": 1,
+  "def_at_44": 3,
+  "deepest": 803,
+  "deepest_at": "0:39:16",
+  "first_below_550": "0:21:01",
+  "ascents": [
+   {
+    "from_y": 803,
+    "left_deepest": "0:38:44",
+    "surface_at": "0:39:57",
+    "game_s": 73
+   }
+  ],
+  "still_below_at_end": 756,
+  "chests_seen": 4,
+  "first_loot_call": "0:39:58",
+  "script_stuck_by_44": 9
+ },
+ "p9": {
+  "end": "1:00:52",
+  "house_valid": null,
+  "npc_moved_in": null,
+  "deaths": [
+   "0:30:28",
+   "0:36:25"
+  ],
+  "deepest_by_42": 831,
+  "deaths_by_42": 2,
+  "def_at_42": 5,
+  "deepest_by_44": 831,
+  "deaths_by_44": 2,
+  "def_at_44": 5,
+  "deepest": 831,
+  "deepest_at": "0:30:22",
+  "first_below_550": "0:11:02",
+  "ascents": [
+   {
+    "from_y": 831,
+    "left_deepest": "0:30:22",
+    "surface_at": "0:30:28",
+    "game_s": 6
+   }
+  ],
+  "still_below_at_end": 609,
+  "chests_seen": 11,
+  "first_loot_call": null,
+  "script_stuck_by_44": 10
+ }
+}

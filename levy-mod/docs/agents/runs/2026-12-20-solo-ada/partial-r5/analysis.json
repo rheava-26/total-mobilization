@@ -1,5 +1,5 @@
 {
- "run": "r2",
+ "run": "p5",
  "ticks": 176790,
  "game_min": 49.1,
  "days": 2.05,
@@ -197,29 +197,11 @@
  "supervisor_tail": [
   "[supervisor 02:05:03 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
  ],
- "stuck_spells": 18,
- "stuck_total_s": 548,
- "stuck_spells_per_game_hour": 22.0,
+ "stuck_spells": 15,
+ "stuck_total_s": 326,
+ "stuck_spells_per_game_hour": 18.3,
  "script_stuck_per_game_hour": 3.7,
  "worst_stuck": [
-  {
-   "from": "0:09:48",
-   "secs": 198,
-   "pos": [
-    3192.6,
-    467.3
-   ],
-   "action": "",
-   "script": "explore",
-   "progress": "fighting; explored 0.41% of the world (+0.00% this run), 3 moves, 81 tiles walked, now -17 x, +9 y from the start; looted 0 pots, 0 chests (",
-   "calls_before": [
-    "body_dig_hold {\"direction\": \"down\", \"seconds\": 60}",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
-   ],
-   "events": [
-    "body_use_item failed: use_item timed out after 10 s"
-   ]
-  },
   {
    "from": "0:43:18",
    "secs": 40,
@@ -289,6 +271,22 @@
    "calls_before": [
     "notes {\"set\": \"LESSONS\\n- Day 1: explore 'cave' from spawn (3199,406) ran into Crimson; Blood Crawlers hit ~30 each, took me 1",
     "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  },
+  {
+   "from": "0:26:33",
+   "secs": 21,
+   "pos": [
+    3216.4,
+    631.7
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.46% of the world (+0.01% this run), 24 moves, 234 tiles walked, now -69 x, +25 y from the start; looted 2 pots, 0 chests (0 stack",
+   "calls_before": [
+    "say {\"text\": \"Gold chest spotted underground! Going for it.\"}",
+    "emote {\"name\": \"!\"}"
    ],
    "events": []
   }

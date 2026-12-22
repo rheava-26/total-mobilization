@@ -1,5 +1,5 @@
 {
- "run": "r1",
+ "run": "p1",
  "ticks": 158010,
  "game_min": 43.9,
  "days": 1.83,
@@ -238,27 +238,11 @@
   "[supervisor 02:56:22 +3046s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
   "[supervisor 02:56:22 +3046s] done: 9 session(s), 3046s wall (log /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1/supervisor.log; per-session files in /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1)"
  ],
- "stuck_spells": 15,
- "stuck_total_s": 444,
- "stuck_spells_per_game_hour": 20.5,
+ "stuck_spells": 10,
+ "stuck_total_s": 230,
+ "stuck_spells_per_game_hour": 13.7,
  "script_stuck_per_game_hour": 15.0,
  "worst_stuck": [
-  {
-   "from": "0:16:26",
-   "secs": 120,
-   "pos": [
-    3340.5,
-    611.7
-   ],
-   "action": "",
-   "script": "explore",
-   "progress": "fighting; explored 0.47% of the world (+0.01% this run), 3 moves, 207 tiles walked, now +28 x, +6 y from the start; looted 0 pots, 0 chests ",
-   "calls_before": [
-    "body_dig_hold {\"direction\": \"down\", \"seconds\": 110}",
-    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
-   ],
-   "events": []
-  },
   {
    "from": "0:02:00",
    "secs": 54,
@@ -314,15 +298,31 @@
    ]
   },
   {
-   "from": "0:24:27",
-   "secs": 28,
+   "from": "0:33:56",
+   "secs": 22,
    "pos": [
-    3344.7,
-    718.7
+    3381.9,
+    795.0
    ],
-   "action": "go_near",
+   "action": "go_to",
    "script": "explore",
-   "progress": "explored 0.50% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "progress": "explored 0.53% of the world (+0.00% this run), 3 moves, 17 tiles walked, now +2 x, +1 y from the start; looted 0 pots, 0 chests (0 stacks ta",
+   "calls_before": [
+    "queue {\"steps\": [{\"action\": \"dig_to\", \"tile\": [3380, 792]}, {\"action\": \"mine_vein\", \"tile\": [3378, 793]}]}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  },
+  {
+   "from": "0:26:26",
+   "secs": 18,
+   "pos": [
+    3334.9,
+    725.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.51% of the world (+0.01% this run), 13 moves, 59 tiles walked, now -9 x, +7 y from the start; looted 0 pots, 0 chests (0 stacks t",
    "calls_before": [
     "notes {\"append\": \"- Crimtane vein (12) at (3384,751) \\u2014 needs pick power 55. Shaft from surface at x3410 then 3331 then di",
     "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""

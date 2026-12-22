@@ -1,5 +1,5 @@
 {
- "run": "r2",
+ "run": "p2",
  "ticks": 166260,
  "game_min": 46.2,
  "days": 1.92,
@@ -215,9 +215,9 @@
   "[supervisor 02:56:37 +3054s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
   "[supervisor 02:56:37 +3054s] done: 9 session(s), 3054s wall (log /home/user/solo/r2/tmp/levy-agent-a1.Ujd3rg/supervisor.log; per-session files in /home/user/solo/r2/tmp/levy-agent-a1.Ujd3rg)"
  ],
- "stuck_spells": 16,
- "stuck_total_s": 362,
- "stuck_spells_per_game_hour": 20.8,
+ "stuck_spells": 13,
+ "stuck_total_s": 318,
+ "stuck_spells_per_game_hour": 16.9,
  "script_stuck_per_game_hour": 7.8,
  "worst_stuck": [
   {

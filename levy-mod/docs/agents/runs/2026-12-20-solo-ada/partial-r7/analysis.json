@@ -1,5 +1,5 @@
 {
- "run": "r1",
+ "run": "p7",
  "ticks": 224970,
  "game_min": 62.5,
  "days": 2.6,
@@ -293,27 +293,11 @@
  "supervisor_tail": [
   "[supervisor 02:57:54 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
  ],
- "stuck_spells": 20,
- "stuck_total_s": 609,
- "stuck_spells_per_game_hour": 19.2,
+ "stuck_spells": 16,
+ "stuck_total_s": 348,
+ "stuck_spells_per_game_hour": 15.4,
  "script_stuck_per_game_hour": 20.2,
  "worst_stuck": [
-  {
-   "from": "0:11:44",
-   "secs": 208,
-   "pos": [
-    3069.6,
-    544.2
-   ],
-   "action": "dig_to",
-   "script": "mine_until",
-   "progress": "4/30 Iron Ore (+4 this run), 8 ore tiles mined",
-   "calls_before": [
-    "run_script {\"name\": \"mine_until\", \"args\": {\"item\": \"Iron Ore\", \"count\": 30}, \"stop\": {\"hp_below_pct\": 25, \"time_s\": 400}}",
-    "say {\"text\": \"This copper pick is painfully slow. Grabbing iron so I can smelt a real one.\"}"
-   ],
-   "events": []
-  },
   {
    "from": "0:07:09",
    "secs": 40,
@@ -386,6 +370,22 @@
    "events": [
     "explore stuck: no progress for 40 s; last: explore E to (3212,473). explored 0.29% of the world (+0.00% this run), 7 moves, 85 tiles walked, now -4 x, +19 y fro"
    ]
+  },
+  {
+   "from": "0:10:50",
+   "secs": 28,
+   "pos": [
+    3070.4,
+    562.7
+   ],
+   "action": "go_to",
+   "script": "",
+   "progress": "",
+   "calls_before": [
+    "script_status {\"details\": true}",
+    "body_go_to {\"tile\": [3070, 566]}"
+   ],
+   "events": []
   }
  ],
  "movement": {

@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 15:47 d1-d3: a SECOND squad-container restart at 15:26 (6 min after the host's turn ended, while it relied on send_later). Back 15:44; resumed 15:46 (segment 3). Rollbacks 5,729 / 4,831 / 649 ticks.
+        - The host now stays in a foreground loop (reads notifications every ~9 min) until the runs end.
+        - ~9-10 kept game min each so far; the end is ETA ~17:25 UTC.
+        - LESSON: an idle host session lets the container be reclaimed under long background runs; keep the host turn alive during runs.
       - ✅ 15:42 ROUND 6 LAB HALF (e0eac59, quiet box): FULL LAB 607/2, 72 exception lines (76 before).
         - The explore hidden-hostile hold + its 5-section cascade are GONE; the respawn world-load check passes; ALL mine_vein checks pass ("pickup breaks neither block over 6 runs"); coopux 3 and craft rope pass.
         - Two non-known failures:

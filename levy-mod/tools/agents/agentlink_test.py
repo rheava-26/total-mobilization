@@ -3327,7 +3327,10 @@ def mv_reset(tk, adm):
 
 
 def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None):
-    """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record."""
+    """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record.
+    --move-only with a real-terrain label (real-dig2, real18-cavern) runs only those of the real part (the course's own filter is by station)."""
+    ronly = [x for x in A.move_only.split(",") if x.startswith("real")]
+    if ronly and label.startswith("real") and label not in ronly: return {}
     aid = adm["id"]; sx, sy = start; gx, gy = goal
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")

@@ -1,3 +1,7 @@
 LESSONS:
-PEOPLE/WORLD: Spawn ~(3200,404) forest. Guide npc1, Automaton npc2.
-WISHES: better weapon/pickaxe, armor, coins, accessories.
+- Surface forest full of trees blocks dig down; step clear. dig_hold down works great with rope.
+- explore 'down'/'cave' sometimes stuck in small pockets; dig_hold down to break out.
+- Crimson enemies (Face Monster 22dmg) seen west of spawn near surface ~x3000.
+PEOPLE/WORLD: Spawn ~(3200,404) forest. Guide npc1, Automaton npc2. Workbench (3228,401) surface.
+- Shrine/cabin with Iron Anvil (3180,636), my Furnace (3185,637) + Workbench (3182,636). Rope shaft at x3160 from ~536 down to 676.
+WISHES: armor (iron/silver), better weapon, accessories, more life crystals, coins.

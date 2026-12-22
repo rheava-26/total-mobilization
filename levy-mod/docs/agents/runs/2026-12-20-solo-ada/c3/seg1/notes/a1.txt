@@ -1,8 +1,10 @@
 LESSONS
-- Surface jungle (x~3700) day 1 w/ wood armor + boomerang: jungle bats hit 19, dropped to 34hp. Doable but careful.
+- Surface/underground jungle (x3700-3900) day 1, wood armor + knives: jungle bats 19, lac beetles 31-35, slimes 15. Barely survived; pathing through jungle vines/mud is painfully slow for go_to/dig_to. Revisit with better armor.
 - wake_rules: drop enemy_seen or it pauses constantly.
+- Fights cancel go_to steps inside a queue; use body_go_to directly or run_script go_to.
+- Presents opened give nothing visible (seasonal, Dec).
 PEOPLE & WORLD
-- Spawn/Guide ~(3207,404) forest. Workbench (3191,406).
-- Living tree at x3761 (jungle edge), chest looted. Wooden chest #235 at (3788,477).
+- Spawn ~(3199,406) forest. Workbench (3191,406), Iron Anvil (3193,406). Guide + Automaton (no shop).
+- Jungle E of spawn ~x3650+. Living tree x3761 looted. Iron ore vein near (3800,472) & (3805,550).
 WISH LIST
-- Anvil (have 14 iron bars), better armor, a grappling hook, accessories.
+- Iron chainmail/greaves, grappling hook, more accessories, a Merchant to move in (needs a house).

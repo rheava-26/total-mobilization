@@ -90,7 +90,7 @@ Each of these is agent-only and has a switch (`=0` turns it off).
 - **`body_give {to, item, count}`** (`LEVY_GIVENAME`): by name. `bag_slot` still works when `item` is left out.
 - **`body_wait`** (`LEVY_WAITGUARD`): the body strikes what comes within 4 tiles and does not walk off after what stays away; the answer counts the hits taken.
 - **Bounds** (`LEVY_BOUNDSFRESH`): a call's own bounds end when the next action starts.
-- **`mine_vein`** (`LEVY_VEINPICKUP`): walks to each dropped ore until it is in grab range, and digs to one no walk reaches.
+- **`mine_vein`** (`LEVY_VEINPICKUP`): walks to each dropped ore until it is in grab range, and digs to one that lies where no walk reaches. That dig never breaks ore or gems outside the vein call.
 Lab: `AL_ONLY_PLACEFIX=1 agentlink_lab.sh` (`AL_PLACEFIX=place,wait,give,bounds,vein,shelter` picks groups); the full run includes it.
 
 ## Companion play (a human in the world beside the agents)

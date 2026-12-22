@@ -1562,6 +1562,17 @@ def e2e_craft(tk, adm):
     mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1))
     tpx(adm, SX + 62, f); time.sleep(0.8)
     if has["body_mine_vein"]:
+        # several runs of the same vein: the pickup's dig once took the silver block and the lone gold block on its way to a drop still in the air
+        bad = []
+        for k in range(6):
+            stage(); clear_bag(); adm_try("lab_items_clear")
+            mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1)); tpx(adm, SX + 62, f); time.sleep(0.8)
+            r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
+            lone = tiles_in(SX + 70, SX + 70, f - 5, f - 5, GOLD); silver = tiles_in(SX + 66, SX + 66, f - 5, f - 5, 9)
+            if lone != 1 or silver != 1: bad.append(f"run {k}: lone gold {lone} silver {silver} {stat('lab_craft_stats').get('last_pickup')}")
+        check("craft: body_mine_vein's pickup breaks neither the separate gold block nor the silver block, over 6 runs", not bad, str(bad)[:400])
+        stage(); clear_bag(); adm_try("lab_items_clear")
+        mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1)); tpx(adm, SX + 62, f); time.sleep(0.8)
         n0 = bag_count(tk, "Gold Ore"); g0 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
         r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
         n1 = bag_count(tk, "Gold Ore"); g1 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
@@ -1834,6 +1845,15 @@ def e2e_placefix(tk, adm):
             n1 = bag_count(tk, item)
             left = adm_try("lab_items_near", x=SX + 4, y=f, r=12, type=type_)
             check(f"placefix vein: {label}: all 4 drops reach the bag", n1 - n0 == 4, f"bag {n0}->{n1} left {left} body ({b['x']},{b['y']}) {t[:300]}")
+
+        # drops at the bottom of a one-wide hole no walk reaches, silver lining one side: the pickup digs, and leaves the silver
+        stage(); hole = [[SX + 4, y, -1] for y in range(y0 + 1, y0 + 9)]
+        set_tiles([[SX + 4, y0, GOLD_T]] + [[SX + 3, y, 9] for y in range(y0, y0 + 9)] + hole); at(SX, f); have("Gold Ore", 0)
+        s0 = adm_try("lab_craft_stats") or {}
+        r = tool(tk, "body_mine_vein", tile=[SX + 4, y0]); b = wait_idle(tk, 120); t = txt(r, b); time.sleep(1.0)
+        s1 = adm_try("lab_craft_stats") or {}; silver = sum(1 for y in range(y0, y0 + 9) if tile(SX + 3, y) == 9); got = bag_count(tk, "Gold Ore")
+        note(f"placefix vein hole: bag {got} silver {silver}/9 digs {s1.get('drop_digs', 0) - s0.get('drop_digs', 0)} {s1.get('last_pickup')} body ({b['x']},{b['y']}) {t[:300]}")
+        check("placefix vein: a drop no walk reaches is dug to or reported, and the dig breaks none of the silver beside it", silver == 9 and (got == 1 or "lie on the ground" in t), f"bag {got} silver {silver}/9 {t[:300]}")
 
     if "shelter" in want:
         stage(); set_tiles(box_tiles(SX - 14, SX + 60, y0, y0 + 9, 0)); set_tiles([[x, y0, GRASS_T] for x in range(SX - 14, SX + 60)]); at(SX, f); have("Dirt Block", 10); have("Stone Block", 0)

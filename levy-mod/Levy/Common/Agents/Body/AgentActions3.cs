@@ -72,8 +72,11 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>A tile a dig must not break: furniture itself, the block furniture stands on, or the block it hangs from (breaking either drops it). Decor, and furniture or stations the agent placed itself (<paramref name="own"/>), do not protect: the dig goes through them and the pieces drop to be picked up.</summary>
+		/// <summary>Set round the calls of a dig that may not take ore or gems (mine_vein's dig to a dropped item): they count as tiles the dig may not break.</summary>
+		internal static bool SpareOres;
 		internal static bool Protects(int x, int y, out int fx, out int fy, AgentInventory own = null)
 		{
+			if (SpareOres && TileNav.InBounds(x, y) && MineVeinAction.IsVeinTile(Main.tile[x, y])) { fx = x; fy = y; return true; }
 			foreach (var (dx, dy) in new[] { (0, 0), (0, -1), (0, 1) })
 				if (IsFurniture(x + dx, y + dy))
 				{

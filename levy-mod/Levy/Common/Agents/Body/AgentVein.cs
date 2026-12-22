@@ -10,7 +10,7 @@ namespace Levy.Common.Agents.Body
 {
 	public sealed partial class AgentBody
 	{
-		[AgentDoc("Mine a whole vein: the connected blocks of the same ore or gem as the one at the tile (up to max, default 40), one after another with the real pickaxe swings, walking within reach as needed, then walk over the drops to collect them. The result says how many were mined and how much of it the bag holds now. Blocks that cannot be reached are named and skipped.")]
+		[AgentDoc("Mine a whole vein: the connected blocks of the same ore or gem as the one at the tile (up to max, default 40), one after another with the real pickaxe swings, walking within reach as needed, then walk over the drops to collect them; a drop no walk reaches is dug to, without breaking any other ore or gem. The result says how many were mined and how much of it the bag holds now. Blocks that cannot be reached are named and skipped.")]
 		public AgentActionResult MineVein([AgentParam("any block of the vein [x, y]")] Point tile, [AgentParam("most blocks to mine, 1 to 80 (default 40)")] int max = 40) => Begin(new MineVeinAction(tile, max, true));
 	}
 
@@ -24,7 +24,9 @@ namespace Levy.Common.Agents.Body
 		private int _type, _bagBefore, _mined, _skipped, _vein, _retryAt = -1; private string _what = "ore";
 		private readonly List<Point> _todo = new(), _all = new(), _unreachable = new();
 		private readonly List<string> _whys = new(); private MineAction _child; private Point _childAt; private Walker _sweep; private int _sweepN, _settle; private readonly List<Point> _mineLog = new();
-		public static long VeinsMined, BlocksMined;
+		public static long VeinsMined, BlocksMined, DropWalks, DropDigs;
+		/// <summary>Lab: what the pickup did last (the drop it went for, how).</summary>
+		internal static string LastPickup = "";
 		public MineVeinAction(Point t, int max, bool walk) { _t = t; _max = max; _walk = walk; }
 		public override string Name => "mine_vein";
 		public override int MaxTicks => 60 * 60 * 4;
@@ -84,7 +86,8 @@ namespace Levy.Common.Agents.Body
 				int reach = IsDrop(it) ? DropSearchTiles : 6; Vector2 c = it.Center; bool near = false;
 				foreach (var p in _mineLog) if (Math.Abs(c.X - (p.X * 16 + 8)) < reach * 16 && Math.Abs(c.Y - (p.Y * 16 + 8)) < reach * 16) { near = true; break; }
 				if (!near || AgentBodySystem.ThrownByBody(b.LevyId, i)) continue;
-				if (it.velocity.LengthSquared() > 1f) { moving = true; continue; }
+				// only an item that has come to rest is gone for: one still at the top of its toss or on its way down lands where a walk reaches it
+				if (!AtRest(it)) { moving = true; continue; }
 				if (InGrab(s, it, n.Bottom)) continue;
 				float d = Vector2.DistanceSquared(c, n.Center) + (IsDrop(it) ? 0f : 1e9f);
 				if (d < bd && !(_walkFailed.Contains(i) && (_dug.Contains(i) || !IsDrop(it)))) { bd = d; best = i; }
@@ -94,6 +97,7 @@ namespace Levy.Common.Agents.Body
 				Item it = Main.item[best]; Point at = new Point((int)(it.Center.X / 16f), (int)(it.Center.Y / 16f));
 				if (!_walkFailed.Contains(best) && _sweepN < MaxWalks && GrabStand(s, it, at) is Point st)
 				{
+					DropWalks++; LastPickup = $"walk to {P(st)} for {it.stack} {it.Name} at {P(at)}";
 					_sweepN++; _sweepItem = best; _sweep = new Walker(st, 0, 0) { NoProgressTicks = 60 * 4, AnyInTile = true };
 					Progress = "collecting the drops"; return null;
 				}
@@ -102,13 +106,32 @@ namespace Levy.Common.Agents.Body
 				_dug.Add(best);
 				if (_digs < MaxDigs)
 				{
-					var dig = new DigToAction(at); var r = dig.Start(b);
-					if (r == null) { _digDrop = dig; _digs++; SwitchHits.Hit("VEINPICKUP"); return null; }
+					var dig = new DigToAction(at); var r = Sparing(b, dig.Start);
+					LastPickup = $"dig from {P(TileNav.FeetTile(n.Bottom))} to {P(at)} for {it.stack} {it.Name}: {(r == null ? "started" : r.Reason)}";
+					if (r == null) { DropDigs++; _digDrop = dig; _digs++; SwitchHits.Hit("VEINPICKUP"); return null; }
 				}
 				return null;
 			}
-			if ((moving || AgentBodySystem.PullPending(b, s)) && _settle < 150) { _settle++; Progress = "collecting the drops"; b.Still = true; b.Goal = null; return null; }
+			if ((moving || AgentBodySystem.PullPending(b, s)) && _settle < 240) { _settle++; Progress = "collecting the drops"; b.Still = true; b.Goal = null; return null; }
 			return Finish(b);
+		}
+
+		private static AgentActionResult Sparing(AgentBody b, Func<AgentBody, AgentActionResult> step)
+		{
+			DigToAction.SpareOres = true;
+			try { return step(b); }
+			finally { DigToAction.SpareOres = false; }
+		}
+
+		/// <summary>The item lies still: on a block or a platform, or in liquid.</summary>
+		private static bool AtRest(Item it)
+		{
+			if (Math.Abs(it.velocity.X) > 0.2f || Math.Abs(it.velocity.Y) > 0.2f) return false;
+			if (it.wet) return true;
+			int y = (int)((it.position.Y + it.height + 2f) / 16f);
+			for (int x = (int)(it.position.X / 16f); x <= (int)((it.position.X + it.width - 1f) / 16f); x++)
+				if (TileNav.InBounds(x, y) && (TileNav.IsSolid(x, y) || TileNav.IsPlatform(x, y))) return true;
+			return false;
 		}
 
 		/// <summary>The body would take the item from here (its grab range round a body whose feet are at <paramref name="bottom"/>).</summary>
@@ -188,7 +211,7 @@ namespace Levy.Common.Agents.Body
 			}
 			if (_digDrop != null)
 			{
-				_digDrop.Age++; var dr = _digDrop.Tick(b); Progress = "digging to the drops";
+				_digDrop.Age++; var dr = Sparing(b, _digDrop.Tick); Progress = "digging to the drops";
 				if (dr == null && _digDrop.Age <= 60 * 30) return null;
 				_digDrop = null; b.Goal = null; b.Still = false; _collectFrom = -1;
 			}

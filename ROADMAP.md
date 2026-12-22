@@ -530,7 +530,7 @@
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
       - EVE 12-22 07:3x: a 2× winter usage limit, 44% of the 5-hour window left: "Go as long and as hard as you want." Also: "very glad mission control is a real thing now."
-        - ▶ `integrator` (Opus) → SOLO MACHINE = the RELEASE-CANDIDATE machine.
+        - ▶ integrator STARTED 07:44 on the solo machine (send_later check-ins; interims via send_message or RC328.md; I say "verify" through the solo host). (Opus) → SOLO MACHINE = the RELEASE-CANDIDATE machine.
           - Branch rc328: merges moveplan → newer movepass4r → placefix, then combatleash/overlap/final tips as they land.
           - Gates each round: full lab, AL_ONLY_MOVE, regen327 bench, sq1220 if possible. It hunts INTERACTION failures and logs merge decisions in RC328.md.
           - On my "verify": full lab + boot A + shipworld B on a quiet box.

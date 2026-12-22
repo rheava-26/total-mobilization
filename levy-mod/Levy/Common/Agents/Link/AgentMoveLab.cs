@@ -504,6 +504,12 @@ namespace Levy.Common.Agents.Link
 					Box(x0 + 4, x0 + 20, f, f + 5, Open); Box(x0 + 4, x0 + 20, f, f + 5, (x, y) => Liquid(x, y, LiquidID.Water));
 					s.Start = P(x0 + 7, f + 5); s.Goal = P(x0 + 28, f - 3);
 				}
+				{ // a pool whose far bank juts out over the water two rows high: from under the lip the body swims out to open water, rises and jumps up onto the bank (seg3-041's lake)
+					var s = Cell("lake_lip", 36); int x0 = s.X0, f = s.F;
+					Box(x0, x0 + 3, f - 3, f - 1, Stone); Box(x0 + 4, x0 + 24, f, f + 5, Open); Box(x0 + 4, x0 + 24, f, f + 5, (x, y) => Liquid(x, y, LiquidID.Water));
+					Box(x0 + 19, x0 + 35, f - 2, f - 1, Stone);
+					s.Start = P(x0 + 22, f + 5); s.Goal = P(x0 + 28, f - 3);
+				}
 				{ // a 2-wide shaft fourteen deep with a torch every four rows in one column, the lowest where the body stands (a dig's torches): pillar out with blocks (Belle's pillar out of Ada's spawn shaft)
 					var s = Cell("pillar_torch", 20); int x0 = s.X0, f = s.F;
 					Box(x0 + 9, x0 + 10, f, f + 13, Open);

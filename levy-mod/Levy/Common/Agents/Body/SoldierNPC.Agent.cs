@@ -298,6 +298,8 @@ namespace Levy.Content.NPCs
 			return _leanX - n.Center.X;
 		}
 
+		/// <summary>Lab switch: LEVY_SWIMTAKEOFF=0 lets a swimming body pass a route waypoint from two tiles off, as on land.</summary>
+		internal static readonly bool AgentSwimTakeoffOn = Environment.GetEnvironmentVariable("LEVY_SWIMTAKEOFF") != "0";
 		/// <summary>Lab switch: LEVY_SWIMJUMP=0 keeps a swimming body from jumping (it only swims up, and a bank over the water's surface stays out of reach).</summary>
 		internal static readonly bool AgentSwimJumpOn = Environment.GetEnvironmentVariable("LEVY_SWIMJUMP") != "0";
 		/// <summary>

@@ -3307,6 +3307,7 @@ def mv_trials(st):
         # the movepass4r-2 findings (--move-part course2)
         "lake_ledge": [go(max_s=40), sgo(max_s=60)],
         "lake_gap": [go(max_s=40), sgo(max_s=60)],
+        "lake_lip": [go(max_s=40), sgo(max_s=60)],
         "pillar_torch": [("build_up", "body_build_up", {"tiles": 14, "item": "Dirt Block"}, KDB, 60, "reach", None, None)],
         "dig_tree": [dig(kit=KD, max_s=60), dig(kit=KD + [[3506, 1]], name="dig_to_axe", max_s=60)],
         "bridge_bump": [("bridge_to", "body_bridge_to", {}, KP, 60, "reach", None, None)],

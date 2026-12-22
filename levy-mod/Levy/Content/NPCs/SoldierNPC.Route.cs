@@ -122,7 +122,9 @@ namespace Levy.Content.NPCs
 				return false;
 			}
 			_rtIdx = Math.Max(_rtIdx, best);
-			while (_rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < 36f * 36f) _rtIdx++;
+			float passPx = Abilities.AgentNav && AgentSwimTakeoffOn && NPC.wet && !NPC.lavaWet ? 10f : 36f;   // (agent) swimming, a waypoint is passed only when the body is at it: the route's point to rise from (under open water, beside an overhang) was skipped from two tiles off and the body jumped under the overhang (seg3-041; LEVY_SWIMTAKEOFF)
+			if (passPx < 36f && _rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < 36f * 36f && Vector2.DistanceSquared(pts[_rtIdx], me) >= passPx * passPx) SwitchHits.Hit("SWIMTAKEOFF");
+			while (_rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < passPx * passPx) _rtIdx++;
 
 			// (agent profile) the next steps go along a rope or vine (route kind 5): walk to the foot of the run, then the agent's rope hold carries the body along it and steps it off
 			if (hasKinds && kinds[_rtIdx] == 5 && Abilities.AgentNav)

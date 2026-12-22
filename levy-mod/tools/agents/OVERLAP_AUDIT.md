@@ -113,6 +113,22 @@ Engage during an action, split by what the action was doing in the sample before
 | holding still (Idle before: mine, place, a dig's or build's still step, craft) | 190 s, the body moved 2+ tiles in 147 s of it | 76 s (65 s) | 50 s (46 s) |
 | `body_wait` | 472 s | 0 | 0 |
 
+The agent's own stance multiplies the combat overlap (OBSERVED, squad run, share of each agent's live samples in Engage, and of its
+action time): `set_tactics stance aggressive` makes the order Search and Destroy, and the hunt's wider acquire range kept the body
+in Engage most of the time:
+
+| agent | stance | Engage, all time | Engage, during actions |
+|---|---|---|---|
+| a3 (Calypso) | aggressive | 70.1% / 45.3% (stretch 1 / 2) | 72.8% / 31.4% |
+| a2 (Montiago) | aggressive | 53.7% | 39.0% |
+| a5 (Sydney) | aggressive | 50.1% | 55.1% |
+| a6 (Belle) | aggressive | 29.6% / 34.6% | 9.7% / 0% |
+| a1 (Ada) | aggressive | 11.1% | 2.6% |
+| all six | normal or defensive | 4.5% to 35.2% | 0.2% to 23.8% |
+
+INFERRED: the Haikus read "aggressive" as "fight back"; the tool text says it also hunts. With AGENTMARCH and AGENTSTILL the
+action now leads while one runs; between actions the hunt still has the body (that is what the stance asks for).
+
 Stuck spells in walking actions by what was near (OBSERVED, squad and c1-c3): no enemy within 25 tiles 5,292 s; an enemy within 25
 tiles but no Engage 1,941 s; Engage 723 s. The spells with an enemy near and no Engage that were opened up (c2 0:43, c3 0:13) were route
 waits (the planner refusing or searching), not an overlap.
@@ -193,4 +209,35 @@ trigger present), then on. Two runs (ov1, ov2) on the first build; the census is
 | AGENTRESERVE | Reserve on the agent's record (the Barracks card; Stand down all asks the same of every levy) | the body left the field | refused, the body stays |
 | reflexes (measured) | 3 Blue Slimes on a 45-tile walk | - | 6.6 s; dodge 9 ticks, knockback 12, march 384 |
 
-(More numbers, the gates and what was left follow.)
+## Left alone, and why
+
+| # | system | why it stays |
+|---|---|---|
+| 3 | the combat AI during `body_wait` | moveplan's decision: a wait lets the body fight. OBSERVED: in the squad run the body walked 2+ tiles off in 229 of the 472 s of waits in Engage. A choice for Eve: a wait could hold the body like any still action (one line, the `"wait"` test in `AgentHolding`). |
+| 6, 10 | Shaken; spawn grace | Shaken is a damage and aim penalty, not a move; the grace is 45 ticks (OBSERVED about 0.7 s a respawn). |
+| 17-21, 23, 24 | blast avoid, arena box, threat dodge, charge lane, worm dodge, fall catch, knockback, player nudge | reflexes or world walls: each lasts ticks, then the action's walk takes over again with its route intact (the 3-slime walk: 9 ticks of dodge, 12-36 of knockback). The nudge pushes a respawned body out of the stand-in commander at the world spawn (a few px). |
+| 25 | set-bonus dashes (God Slayer, Solar Flare) | combat moves of endgame sets the agent equipped; INFERRED rare, not measured. |
+| 26 | the Avatar of Emptiness void hold (Wrath of the Gods) | every agent body is held still in the void (it has no Follow order). Wrath of the Gods is not in the lab's mods, so it has no lab check; the fix would be one line in `AvatarMode` (an agent body gets mode 0, or 1 with wings). Proposal only. |
+| 29 (half) | a boss's room reserve holding a respawn | the NPC table is a hard limit; the boss's segments need the slots. AGENTROOM only lifts the render cap and keeps agent bodies out of the boss's retire list. The retire half has no lab check (filling 200 NPC slots in the lab is out of reach); it is the same one-line test as the render cap. |
+| 32 | Mind Link (single player) | a human taking a body on purpose. Its "via death" pick takes the next levy, agent bodies included: proposal, `MindControl.PickNext` skips agent records. |
+
+## Proposals that touch ordinary levies (not applied)
+
+- `MarchWhileEngaged` writes `State = Engage` straight over Shaken (a Return or map march; for agent bodies AGENTMARCH and AGENTSTILL
+  share the path). Fear relabels the body Shaken on the next tick, before Combat reads it, so the penalty holds; but every think the
+  label flips twice, the state clock restarts, an NPC sync is sent and a SHAKEN bark is tried (INFERRED from the code). A fix keeps
+  Shaken when it is set.
+- The routed anchor of a levy with no barracks is its commander (`RoutedAnchor` with `LEVY_ROUTLEASH`). For an army levy that is the
+  intent; noted because every agent-body retreat this audit found walked toward the stand-in commander at the world spawn.
+
+## Suspicions (INFERRED, not measured)
+
+- The stand-in commander of every cloud run is a Spectator. That made every agent body fear immune (no Shaken or Routed sample in any
+  run), so the cloud runs never test fear; and one studied Guide to Autonomy would make every agent body Autonomous (fixed for the
+  fall-back by AGENTFALLBACK; the Autonomous target priority still applies).
+- Formation defence cuts an agent body's damage taken by 2% for each levy (agent bodies included) within 15 tiles: the six-agent squad
+  took up to 10% less damage than a player would. A parity leak, not movement.
+- The Haikus' "aggressive" stance (above) costs them more than any single movement bug in the squad run. The tool text could say that
+  aggressive also chases what it sees, wherever that is.
+
+(The gates follow.)

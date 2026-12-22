@@ -529,6 +529,8 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 16:2x 3.1.28 CHANGELOG drafted at scratchpad/ship-3.1.28/CHANGELOG.md (numbers __BENCH__/__LAB__/__BOOTA__/__SHIPB__ pending).
+        - Ship steps (LEVY.md 6.8): merge rc328 ea0a741 → integration; build.txt 3.1.28; LEVY.md section 5 line; build_mod -t 08 → ship-3.1.28/out/Levy.tmod; local tag levy-3.1.28; SendUserFile .tmod + CHANGELOG; ROADMAP ✅✅ line.
       - ✅ 16:12 INTEGRATOR: rc328 FINAL TIP ea0a741d (two test-only commits).
         - A) The player 5 chest check tests identity.
         - B) The A/B confirmed AGENTLEDGE (with it off: 21/0, placement 2670 and the old fall) → AgentLedgeOn is writable by the respawn lab's runtime switch (lab_spawn_switch ledge, the spread/safe/digwarn pattern); the control arm runs sw(spread=0, safe=0, ledge=0).

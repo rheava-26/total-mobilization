@@ -518,6 +518,18 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - ✅ 06:32 SOLO FULL RUNS DONE (c1-c3, 3.1.19 kit, 100 game min each, no restarts or relaunches). Doc on run-1220-solo a19f7903. OBSERVED, n=3 vs n=1 (12-05, 3.1.19):
+        - Better:
+          - script stalls 5.4/3.0/4.8 per game hour vs 8.6;
+          - error rate ~3.7% vs 8.6%;
+          - deepest y 1027/785/905 vs 639;
+          - gear Silver/Silver/Gold pickaxe + Gold Broadsword/Silver Bow/Gold Bow vs copper + Silver Broadsword.
+        - Same or worse: deaths 1/3/3 vs 2; a valid house never/1:11/1:16 vs 0:04.
+        - MOVEMENT in real play (3.1.27 + respawnfix, BEFORE tonight's fixes): go_to 26/81 (32%), dig_to 5/31 (16%), build_up 3/7, climb_rope 0/4, mine_until 0/6; stuck 8-16% of game time.
+        - NEW BUG: explore's walk took Ada off a 42-tile drop at full HP (c3) → relayed to moveplan.
+        - Climb-out is still untested: she got a mirror and recall from loot.
+        - Cost ~$17-20 per run (estimated).
+        - NEXT real test: the same replication on the merged new build.
       - 06:12 check-in: CANDIDATE b18bc9f seg1 vs regen327 seg1 (79 cases): 34 → 55 reached.
         - dig_to 7 → 17; go_to 19 → 22; bridge_to 0 → 5/5; build_up 2 → 5/5; falls 1 → 0.
         - Stuck spells are up (212 → 312) because more digs keep working at it. seg2 is running.

@@ -153,15 +153,18 @@ namespace Levy.Common.Agents.Body
 			if (_placeAt.HasValue && _todo.Contains(_placeAt.Value)) { _placeAt = null; _placeBridge = false; }
 			// (agent) a bridge piece with nothing beside it to attach to (the gap is two or more tiles across): the piece next to the floor the body stands on goes down first,
 			// and the step is planned again from there, as a player bridges out from the edge (seg1-066, seg1-080: "a block needs a block next to it", planned until the dig gave up; LEVY_DIGANCHOR)
-			if (DigAnchorOn && _placeBridge && _placeAt is Point pb && !PlaceAction.AttachOk(pb.X, pb.Y))
+			// The same where the step's piece would hold but an open tile is left between the body's floor and the step: the body stood at the edge with the hole under its own
+			// leading 2 px, and the walk refused the gap as a drop (seg2-035).
+			if (DigAnchorOn && _placeBridge && _placeAt is Point pb)
 			{
 				int bd = Math.Sign(pb.X - f.X); Point? anchor = null;
 				for (int k = 1, x = pb.X - bd; k <= 4 && bd != 0; k++, x -= bd)
 				{
 					if (TileNav.IsSolid(x, pb.Y) || TileNav.IsFloor(x, pb.Y) || TileNav.HasLava(x, pb.Y)) break;
-					if (PlaceAction.AttachOk(x, pb.Y)) { anchor = new Point(x, pb.Y); break; }
+					if (PlaceAction.AttachOk(x, pb.Y)) anchor = new Point(x, pb.Y);   // the open tile nearest the floor the body stands on
 				}
-				if (anchor.HasValue) { _placeAt = anchor; next = f; SwitchHits.Hit("DIGANCHOR"); if (AgentLinkLab.On) Tr($"plan {_steps}: the piece under the step has nothing to attach to; laying ({anchor.Value.X},{anchor.Value.Y}) from the edge first"); }
+				if (anchor.HasValue && (!PlaceAction.AttachOk(pb.X, pb.Y) || TileNav.IsFloor(anchor.Value.X - bd, pb.Y)))
+				{ _placeAt = anchor; next = f; SwitchHits.Hit("DIGANCHOR"); if (AgentLinkLab.On) Tr($"plan {_steps}: an open tile lies between the body's floor and the step; laying ({anchor.Value.X},{anchor.Value.Y}) from the edge first"); }
 			}
 			// (agent) a block the step must mine that vanilla will not break while a tree, a cactus or a pot stands on it (the grass under a tree): a player fells the tree with an axe or breaks the clutter first,
 			// and without an axe a step down goes straight down beside the tree instead (five digs from the surface stopped at once on "something rests on it"; LEVY_DIGTREE)

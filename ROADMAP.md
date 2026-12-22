@@ -529,6 +529,8 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - LESSON: a host session in a FOREGROUND wait loop held my messages for 3 h (04:06-06:43 → delivered 07:17). Hosts should use send_later check-ins, not foreground sleeps; the squad host has switched.
+      - ▶ combatleash STARTED 07:19 on the squad machine; item 5 added (explore walked Ada off a 42-tile drop: no agent script walk off a lethal drop).
       - ▶ `combatleash` (Opus) → SQUAD MACHINE, branch off origin/moveplan: write off unreachable targets (evidence-based); script InFight only for fights the body can join; the 2 new deaths; sq1-087. Test with hostiles kept.
       - 07:14 check-in: b18bc9f seg1-3 vs regen327 (Ada's own 188 cases): 85 → 138 reached, falls 1 → 0. The real runs had 39/188. Squad segment running.
         - Pushes: missionctl 68ce96a (started), placefix 6be70f0 (started), movepass4r c8f25c4 (benching), moveplan 644b11b.

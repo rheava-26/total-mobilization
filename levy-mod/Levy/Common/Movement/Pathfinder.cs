@@ -641,8 +641,8 @@ namespace Levy.Common.Movement
 		public static readonly bool AgentFallFitOn = Environment.GetEnvironmentVariable("LEVY_FALLFIT") != "0";
 		/// <summary>Lab switch: LEVY_LEDGEFIT=0 plans a walk off a ledge into a one-tile hole whose far side is a wall at head height (the body hangs on the ledge).</summary>
 		public static readonly bool AgentLedgeFitOn = Environment.GetEnvironmentVariable("LEVY_LEDGEFIT") != "0";
-		/// <summary>A floor tile whose top is under the tile grid's row line: a half block or a slope (a body on it stands up to half a tile lower than on a full block).</summary>
-		public static bool LowFloor(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasUnactuatedTile && Terraria.Main.tileSolid[t.TileType] && !Terraria.Main.tileSolidTop[t.TileType] && (t.IsHalfBlock || t.Slope != Terraria.ID.SlopeType.Solid); }
+		/// <summary>A floor tile whose top is half a tile under the tile grid's row line: a half block (a body on it stands 8 px lower than on a full block).</summary>
+		public static bool LowFloor(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasUnactuatedTile && Terraria.Main.tileSolid[t.TileType] && !Terraria.Main.tileSolidTop[t.TileType] && t.IsHalfBlock; }   // (a half block only: on a slope the feet sink by where on it the body stands, and cave slopes are everywhere; one row less from every slope made routes longer)
 		/// <summary>Lab switch: LEVY_HALFJUMP=0 plans the full jump from a half block or a slope (the executor, measuring from the real feet, refused it as out of reach).</summary>
 		public static readonly bool AgentHalfJumpOn = Environment.GetEnvironmentVariable("LEVY_HALFJUMP") != "0";
 		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
@@ -672,7 +672,7 @@ namespace Levy.Common.Movement
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot
 				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, KindRope);                                            // up the rope that hangs here
 				int clear = 0, jmax = _jumpTiles;
-				if (AgentHalfJumpOn && LowFloor(x, y + 1)) { jmax--; SwitchHits.Hit("HALFJUMP"); }   // (feet on a half block or a slope stand up to a half tile under the grid: the full jump falls short of the ledge; seg1-063, LEVY_HALFJUMP)
+				if (AgentHalfJumpOn && LowFloor(x, y + 1)) { jmax--; SwitchHits.Hit("HALFJUMP"); }   // (feet on a half block stand half a tile under the grid: the full jump falls short of the ledge; seg1-063, LEVY_HALFJUMP)
 				for (int h = 1; h <= jmax; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
 				for (int h = 2; h <= clear; h++)
 				{

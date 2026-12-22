@@ -342,7 +342,7 @@ namespace Levy.Common.Agents.Body
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1) && !placedFloor) Fall(x, y, cur, g, EWalk, used);
 				if (!own && ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, EWalk, used);
 				int clear = 0;
-				int jmax = _jump - (PathSearch.AgentHalfJumpOn && PathSearch.LowFloor(x, y + 1) ? 1 : 0);   // (from a half block or a slope; LEVY_HALFJUMP)
+				int jmax = _jump - (PathSearch.AgentHalfJumpOn && PathSearch.LowFloor(x, y + 1) ? 1 : 0);   // (from a half block; LEVY_HALFJUMP)
 				for (int hh = 1; hh <= jmax; hh++) { if (TileNav.IsSolid(x, y - 2 - hh)) break; if (PathSearch.AgentJumpFitOn && !AFit(x, y - hh)) { SwitchHits.Hit("JUMPFIT"); break; } clear = hh; }   // (the 20 px body rises through two columns; LEVY_JUMPFIT)
 				for (int hh = 2; hh <= clear; hh++)
 				{

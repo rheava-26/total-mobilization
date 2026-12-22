@@ -16,7 +16,7 @@ TML08="${TML08:-$U/tml-bin/tml}"                   # tModLoader v2026.08.3.0 (sh
 TML10="${TML10:-$U/tml-bin/tml-2026.10}"           # tModLoader v2026.10.2.3 (Calamity toolchain)
 SAVE08="${SAVE08:-$HOME/.local/share/Terraria/tModLoader}"   # default save dir of TML08 builds (Mods/, ModSources/)
 SAVE10="${SAVE10:-$U/tml-save-2026.10}"             # save dir of TML10 builds (Mods/, ModSources/ with Calamity sources)
-MODCACHE=$U/mods-cache                 # drop ThoriumMod.tmod here (not open source; see setup_toolchain.sh)
+MODCACHE="${MODCACHE:-$U/mods-cache}"     # Workshop tmods: ThoriumMod.tmod and the wotg set (not open source; see setup_toolchain.sh)
 
 # PRIVATE ship installs: a copy of tML + its own save dir. tML writes its log into the INSTALL dir
 # (tModLoader-Logs/), so a shared install means one boot overwrites another's log. Never hardlink into these.
@@ -89,6 +89,23 @@ write_enabled() { # $1 = Mods dir, rest = mod names (load order = list order)
   local dir="$1"; shift; local out="["; local first=1
   for m in "$@"; do [ $first = 1 ] || out+=","; out+="\"$m\""; first=0; done
   printf '%s]\n' "$out" > "$dir/enabled.json"
+}
+
+# The base world of the ship checks and the agent lab: vanilla, small, seed shipworld1, made once at $LAB/world/ShipWorld.wld.
+# Used by shipworld.sh (step 1) and setup_toolchain.sh. Skips when the world exists. Returns 1 if it could not be made.
+ensure_shipworld() {
+  local WORLD=$LAB/world/ShipWorld.wld GEN=$LAB/gen
+  mkdir -p "$LAB/world"
+  [ -f "$WORLD" ] && return 0
+  echo "== making ShipWorld (seed shipworld1, small) =="
+  rm -rf "$GEN"; mkdir -p "$GEN"; ensure_install "$TML08" "$GEN/tml" || return 1
+  mkdir -p "$GEN/save/Mods"; write_enabled "$GEN/save/Mods"      # no mods: plain vanilla world
+  "$SHIP_DIR/tmlboot.sh" -i "$GEN/tml" -s "$GEN/save" -w "$GEN/ShipWorld.wld" -p "$PORT_GEN" -x 'Listening on port' -q 4 -t 600 \
+      -- -autocreate 1 -worldname ShipWorld -seed shipworld1 -pass "" -secure 0
+  # tML writes an autocreated world to <save>/Worlds/<worldname>.wld whatever -world says
+  [ -f "$GEN/save/Worlds/ShipWorld.wld" ] && cp -f "$GEN/save/Worlds/ShipWorld.wld" "$WORLD"
+  [ -f "$WORLD" ] || { echo "ERROR: world was not created; see $GEN/tml/boot.out"; tail -20 "$GEN/tml/boot.out"; return 1; }
+  rm -rf "$GEN"
 }
 
 # ---------- log analysis (a tML log line looks like "[17:09:24.145] [Main Thread/INFO] [Levy]: text") ----------

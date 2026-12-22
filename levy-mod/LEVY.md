@@ -664,18 +664,19 @@ Levy is about 208,000 lines of C# in 964 files. `Common/Testing` (boot and world
 - **Agent mode**: `Common/Agents/{Link,Body,Parity,Perception,Scripts}` behind `AgentMode.On`.
 
 ### 6.4 Toolchain (outside the repo; a container reset wipes it)
-- `levy-mod/tools/ship/setup_toolchain.sh` is idempotent: about 3 minutes from scratch; `--check` reports what is missing. It installs:
+- `levy-mod/tools/ship/setup_toolchain.sh` is idempotent and makes a fresh machine ready: `FETCH_WORKSHOP=1 levy-mod/tools/ship/setup_toolchain.sh` (see "Fresh machine" in `README.md`). `--check` reports what is missing. It installs:
   - .NET 8 and .NET 10;
   - **tModLoader v2026.08.3.0** (the shipping toolchain, `/home/user/tml-bin/tml`);
   - **v2026.10.2.3** (the Calamity toolchain);
   - Calamity 2.2.2, CalamityModMusic 2.1, MagicStorage 0.7.0.11 and SerousCommonLib 1.0.7, built from pinned public sources;
-  - private ship installs.
+  - private ship installs;
+  - the Steam Workshop mods (opt-in, below) and the lab world.
   Paths are in `env.sh`.
-- **Steam Workshop mods the script does not fetch yet** (a TODO): ThoriumMod (Workshop 2909886416; not open source, and Levy's build needs it) and the wotg set (NoxusBoss 2995193002, Luminance 3222493606, Daybreak 3478363753, SubworldLibrary 2785100219, Fargowiltas 2570931073, FargowiltasSouls 2815540735, LuiAFK Reborn).
-  - Eve approved fetching them anonymously with **DepotDownloader** (3.4.0; tModLoader app 1281930) on 11-14. Exact command line unverified; it was roughly `-app 1281930 -pubfile <id>`.
-  - Put ThoriumMod at `/home/user/mods-cache/ThoriumMod.tmod` (the 2026.6 build), the rest at `/home/user/mods-cache/<Mod>/<tML version>/<Mod>.tmod`, then rerun `setup_toolchain.sh`.
-  - **In a new child session the auto-mode classifier refuses this fetch until Eve approves the prompt in that session.** A typed approval did not count. Don't route around it.
-- **The lab world** `ShipWorld.wld` (`/home/user/lab/shipworld/world/`) is made by `shipworld.sh` on first run: vanilla, small, seed `shipworld1`. `setup_toolchain.sh` does not make it. It was recreated by hand on 12-21; `agentlink_lab.sh` needs it.
+- **Steam Workshop mods** are fetched only with `FETCH_WORKSHOP=1`: ThoriumMod (Workshop 2909886416; not open source, and Levy's build needs it) and the wotg set (NoxusBoss 2995193002, Luminance 3222493606, Daybreak 3478363753, SubworldLibrary 2785100219, Fargowiltas 2570931073, FargowiltasSouls 2815540735, LuiAFK Reborn 2831752947).
+  - Eve approved fetching them anonymously with **DepotDownloader** (3.4.0; tModLoader app 1281930) on 11-14: `DepotDownloader -app 1281930 -pubfile <id> -dir /home/user/mods-cache/<Name>`.
+  - ThoriumMod ends up at `/home/user/mods-cache/ThoriumMod.tmod` (the 2026.6 build) and LuiAFK at `/home/user/mods-cache/miningcracks_take_on_luiafk.tmod` (2024.3); the rest stay at `/home/user/mods-cache/<Mod>/<tML version>/<Mod>.tmod`. If an author drops a version folder, the script says which ones arrived, and `env.sh` needs updating.
+  - **In a new child session the auto-mode classifier refuses this fetch until Eve approves the prompt in that session.** A typed approval did not count. Don't route around it; run without the variable.
+- **The lab world** `ShipWorld.wld` (`/home/user/lab/shipworld/world/`): vanilla, small, seed `shipworld1`. `ensure_shipworld` in `env.sh` makes it, for both `setup_toolchain.sh` and `shipworld.sh`; `agentlink_lab.sh` needs it.
 
 ### 6.5 Building
 - `levy-mod/tools/ship/build_mod.sh [-t 08|10] [-i INSTALL] [-s SAVE] Levy|Mechanization|Warbands` builds into a save's `Mods/`. It uses tML's own `-build`; Calamity and Magic Storage are built as csproj with the .NET 10 SDK.
@@ -778,7 +779,6 @@ This section ages fast; check the top of ROADMAP.md.
   - the wage-mutiny default (a discrepancy this doc found; not yet put to her).
 - **Planned:**
   - move agent mode out of Levy into its own Levy-family **submod** after the current builders land, so a public Levy isn't bloated (12-08). Eve names it. Not started;
-  - teach `setup_toolchain.sh` to make ShipWorld and fetch the DepotDownloader mods;
   - for the next runs, not mid-run: a GUIDE line of player common sense (a small night shelter instead of 150-tile shafts; follow caves for ore) and a seed with a cave mouth near spawn.
 - **Ideas Eve floated** (not orders):
   - a Wall of Flesh squad run with about 10 agents (her "big thing");

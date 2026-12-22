@@ -34,7 +34,20 @@ Release builds are handed to Eve directly and are not committed. (A stale v0.7.0
 3. In tModLoader: Workshop, Develop Mods, Levy, Build + Reload. Then build `../mechanization-mod/Mechanization` and `../warbands-mod/Warbands` the same way.
 
 ### Headless builds (cloud sessions)
-Run `tools/ship/setup_toolchain.sh` to install both tModLoader versions, .NET and the third-party mods. Then build with `tools/ship/build_mod.sh -t 08 Levy` (or `-t 10`). LEVY.md section 6 covers ThoriumMod, the test worlds and the verification suites.
+
+#### Fresh machine
+One command makes a new cloud machine ready:
+
+```
+FETCH_WORKSHOP=1 levy-mod/tools/ship/setup_toolchain.sh
+```
+
+It installs .NET, both tModLoader versions, Calamity, Magic Storage and SerousCommonLib (from source), ThoriumMod and the Wrath of the Gods test mods (Steam Workshop), and the lab world `ShipWorld.wld`. It skips whatever is already there, so it is safe to rerun.
+
+- `FETCH_WORKSHOP=1` downloads about 1 GB anonymously from Steam with DepotDownloader. Some sessions' permission checks block that. Without the variable the script still finishes and exits 0, and lists each missing mod with the path it goes to. Levy does not build until ThoriumMod is there.
+- `setup_toolchain.sh --check` changes no installs, reports what is missing and exits 1 if anything is.
+
+Then build with `tools/ship/build_mod.sh -t 08 Levy` (or `-t 10`). LEVY.md section 6 covers the verification suites.
 
 ## Docs
 

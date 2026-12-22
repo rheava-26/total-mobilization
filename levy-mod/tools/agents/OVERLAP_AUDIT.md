@@ -309,6 +309,10 @@ think, and which moved it instead of its walk since the last sample. The 12-20 r
   | this branch 4398646 | 15/15 x4 | 77.0-77.3 s | 92.8-93.4 s | 0 | 0 | 12 | 105 | 168,190-169,859 |
 
   Per levy, the mean arrival differs by -1.25 to +0.68 s (mean -0.12 s): inside the base's own run-to-run spread.
+- Movement course (`AL_ONLY_MOVE=1`, 219 trials, one run) on 4398646: **192 pass, 156 reached, 3 deaths, 390 stuck spells**;
+  moveplan's tip had 191 / 154 / 3 / 400 (its base 191 / 151 / 4 / 459). The course clears hostiles, so none of these rules has its
+  trigger there; the difference is run-to-run noise. Deaths: real05-underground (go), real18-cavern (go_to script), real-explore2
+  (explore), all spots that also killed a body on moveplan's base or tip.
 - Full agent lab (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`) on 2f8d38f: **535 pass / 4 fail, 74 exception lines**; moveplan's
   tip had 510 / 4 / 74. The 25 new passes are this section; the four failures are the same four moveplan's tip has (the explore
   check with a hostile inside rock, the two craft rope checks, the agentfix dig under a world Work Bench); the 74 lines are the lab's

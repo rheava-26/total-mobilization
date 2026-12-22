@@ -121,9 +121,16 @@ namespace Levy.Common.Agents.Scripts
 			// fights belong to Levy's AI (a travelling script walks on past them while the body is healthy: see Travelling)
 			if (InFight() && !TravelPasses())
 			{
+				// (agent) a body in the air finishes its jump or drop before the script lets go of it: a walk cancelled mid-jump over a chasm left the body falling where its speed carried it
+				// (solo c3 1:14:57: a Giant Worm came on screen at the top of explore's jump at (3009,542), the walk was cancelled, and Ada fell 42 tiles at full HP; LEVY_SUSPENDLAND)
+				if (!Suspended && body.IsBusy && SuspendLandOn && A.Soldier is global::Levy.Content.NPCs.SoldierNPC sn && !sn.AgentGrounded && !sn.NPC.wet) { if (_airHeld++ == 0) { AirDeferrals++; global::Levy.Common.Movement.SwitchHits.Hit("SUSPENDLAND"); } FightTicks++; LastProgressTick = Main.GameUpdateCount; return; }
+				_airHeld = 0;
 				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
 			}
+			_airHeld = 0;
+			// (agent) after a fight a body still in the air lands before the script plans its next move: a move planned from mid-jump steered the body on over the drop (LEVY_SUSPENDLAND)
+			if (Suspended && !body.IsBusy && SuspendLandOn && A.Soldier is global::Levy.Content.NPCs.SoldierNPC sl && !sl.AgentGrounded && !sl.NPC.wet) { LastProgressTick = Main.GameUpdateCount; return; }
 			if (Suspended) { Suspended = false; Progressed(); }
 			if (Main.GameUpdateCount % 10 == 0)
 			{
@@ -169,7 +176,10 @@ namespace Levy.Common.Agents.Scripts
 		public static readonly bool FightRealOn = Environment.GetEnvironmentVariable("LEVY_FIGHTREAL") != "0";
 		/// <summary>Ticks a seen hostile may wait for the combat AI to take it up before the script stops waiting for it.</summary>
 		public const int FightPickupTicks = 180;
-		public static long FightsIgnored;
+		public static long FightsIgnored, AirDeferrals;
+		/// <summary>Lab switch: LEVY_SUSPENDLAND=0 cancels the body's action the moment a fight suspends the script, in the air or not (A/B).</summary>
+		public static readonly bool SuspendLandOn = Environment.GetEnvironmentVariable("LEVY_SUSPENDLAND") != "0";
+		private int _airHeld;
 		private uint _idleSince; private bool _ignoredNoted;
 
 		/// <summary>
@@ -197,7 +207,7 @@ namespace Levy.Common.Agents.Scripts
 			uint now = Main.GameUpdateCount;
 			if (_idleSince == 0) _idleSince = now;
 			if (now - _idleSince <= FightPickupTicks) return true;
-			if (!_ignoredNoted) { _ignoredNoted = true; FightsIgnored++; global::Levy.Common.Movement.SwitchHits.Hit("FIGHTREAL"); }
+			if (!_ignoredNoted) { _ignoredNoted = true; FightsIgnored++; global::Levy.Common.Movement.SwitchHits.Hit("FIGHTREAL"); if (AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] fightreal: {Name} goes on past hostiles the combat AI has not taken up in {FightPickupTicks / 60} s"); }
 			return false;
 		}
 

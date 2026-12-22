@@ -54,6 +54,7 @@ namespace Levy.Content.NPCs
 				int stall = now - _lsProgressTick, sec = stall / 60;
 				LeashStallEnds.TryGetValue(sec, out int c); LeashStallEnds[sec] = c + 1;
 				if (stall > LeashMaxProductiveStall) LeashMaxProductiveStall = stall;
+				if (stall >= 180 && global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] leash: a stall of {stall / 60f:0.0} s on {target.TypeName} ended by {(landed ? "a hit" : "ground closed")} ({d:0} tiles)");
 				_lsProgressTick = now; _lsBest = Math.Min(d, _lsBest); _lsLanded = LastLandedTick; _lsWould = false;
 				if (_lsRepeatNpc == TargetIndex && landed) { _lsRepeatNpc = -1; _lsRepeats = 0; }
 				return false;
@@ -64,12 +65,13 @@ namespace Levy.Content.NPCs
 			bool reach = d <= range * FireBuffer * LevyConstants.ShootableRangeFrac;
 			bool line = HasFiringLine(seg);
 			if (reach && line && stalled < 2 * LeashTicks) return false;
-			if (!LeashOn) { if (!_lsWould) { _lsWould = true; LeashWouldWriteOff++; } return false; }
+			if (!LeashOn) { if (!_lsWould) { _lsWould = true; LeashWouldWriteOff++; if (global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] leash: would write off {target.TypeName} after {stalled / 60} s ({d:0} tiles, {(line ? "line" : "no line")}, {(reach ? "in reach" : "out of reach")})"); } return false; }
 			if (_lsRepeatNpc == TargetIndex) _lsRepeats++; else { _lsRepeatNpc = TargetIndex; _lsRepeats = 0; }
 			int forget = Math.Min(LeashForgetMaxTicks, LeashForgetTicks << Math.Min(_lsRepeats, 3));
 			MarkUnreachable(TargetIndex, now + forget);
 			LeashWriteOffs++; SwitchHits.Hit("COMBATLEASH");
 			LeashLast = $"wrote off {target.TypeName} (npc {TargetIndex}) after {stalled / 60} s: no hit landed, {d:0} tiles off and none closed, {(line ? "a clear line" : "no line of fire")}, {(reach ? "in reach" : "out of reach")}; ignored {forget / 60} s";
+			if (global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info("[AgentLink] leash: " + LeashLast);
 			_lsTarget = -1;
 			return true;
 		}

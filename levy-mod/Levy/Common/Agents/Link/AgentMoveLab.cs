@@ -87,6 +87,14 @@ namespace Levy.Common.Agents.Link
 				for (int i = 0; i < Main.maxNPCs; i++) { var n = Main.npc[i]; if (!n.active || n.friendly || n.townNPC || n.damage <= 0) continue; int tx = (int)(n.Center.X / 16f), ty = (int)(n.Center.Y / 16f); if (tx >= x0 - 30 && tx <= x1 + 30 && ty >= y0 - 30 && ty <= y1 + 30) mobs.Add($"{n.TypeName} ({tx},{ty}) dmg {n.damage}"); }
 				return new JObject { ["tiles"] = new JObject(tiles.Select(kv => new JProperty(kv.Key, kv.Value + " first " + first[kv.Key]))), ["hostiles"] = mobs };
 			};
+			// a hostile that comes on screen the moment the body is in the air over a drop (solo c3's fall: a Giant Worm came on screen at the top of explore's jump): armed here, fired by PostUpdateEverything once
+			AgentAdmin.Extra["lab_spawn_when_airborne"] = j =>
+			{
+				if ((bool?)j["status"] == true) return _air == null ? null : new JObject { ["armed"] = !_air.Fired, ["fired_tick"] = _air.FiredTick, ["at"] = _air.At, ["drop"] = _air.Drop, ["who"] = _air.Who };
+				if ((bool?)j["off"] == true) { _air = null; return true; }
+				_air = new AirSpawn { Agent = (string)j["agent"], Type = (int)j["type"], Dx = (int?)j["dx"] ?? 6, Dy = (int?)j["dy"] ?? -2, MinDrop = (int?)j["min_drop"] ?? 10, Delay = (int?)j["delay"] ?? 0 };
+				return true;
+			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body");
@@ -94,9 +102,25 @@ namespace Levy.Common.Agents.Link
 			};
 		}
 
+		private sealed class AirSpawn { public string Agent, At; public int Type, Dx, Dy, MinDrop, Delay, Drop, Who = -1, Ticks; public bool Fired; public uint FiredTick; }
+		private static AirSpawn _air;
+		private static void AirSpawnTick()
+		{
+			var w = _air; if (w == null || w.Fired) return;
+			var a = AgentRegistry.ById(w.Agent); var n = a?.Npc; if (n == null) return;
+			if (++w.Ticks < w.Delay || n.velocity.Y == 0f || n.wet) return;
+			int x = (int)(n.Center.X / 16f), y = (int)(n.Bottom.Y / 16f), d = 0;
+			while (d < 120 && TileNav.InBounds(x, y + d) && !TileNav.IsFloor(x, y + d)) d++;
+			if (d < w.MinDrop) return;
+			int i = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (x + w.Dx) * 16 + 8, (y + w.Dy) * 16, w.Type);
+			w.Fired = true; w.FiredTick = Main.GameUpdateCount; w.Drop = d; w.At = $"({x},{y})"; w.Who = i;
+			if (i >= 0 && i < Main.maxNPCs) { Main.npc[i].SpawnedFromStatue = true; Main.npc[i].timeLeft = 100000000; Main.npc[i].netUpdate = true; }
+		}
+
 		public override void PostUpdateEverything()
 		{
 			if (!AgentLinkLab.On || Main.netMode == NetmodeID.MultiplayerClient) return;
+			AirSpawnTick();
 			foreach (var (x, y0, y1) in _falls)
 				for (int y = y0; y <= y1; y++) { Tile t = Main.tile[x, y]; if (!t.HasTile) { t.LiquidType = LiquidID.Water; t.LiquidAmount = 255; } }
 			foreach (var (x0, x1, y) in _drains)
@@ -121,7 +145,7 @@ namespace Levy.Common.Agents.Link
 					if (key != t.LastFight || t.Ticks % 300 == 0) { t.LastFight = key; t.Fight.Add($"t{t.Ticks} {ft}"); if (t.Fight.Count > 60) t.Fight.RemoveAt(0); }
 				}
 				if (t.Ticks % 30 == 0) t.Samples.Add(new[] { t.Ticks, (int)(n.Center.X / 16f), (int)((n.Bottom.Y - 1f) / 16f) });
-				if (MoveTraceEvery > 0 && t.Ticks % MoveTraceEvery == 0 && s != null) { t.Fine.Add(FineLine(t.Ticks, a, s, n)); if (t.Fine.Count > 150) t.Fine.RemoveAt(0); }
+				if (MoveTraceEvery > 0 && t.Ticks % MoveTraceEvery == 0 && s != null) { t.Fine.Add(FineLine(t.Ticks, a, s, n)); if (t.Fine.Count > 300) t.Fine.RemoveAt(150); }
 				if (t.Ticks % 15 == 0 && a.Body is Body.AgentBody ab0)
 				{
 					string pg = (ab0.CurrentAction ?? "-") + ": " + (ab0.CurrentProgress ?? "") + (a.Script != null ? " [script]" : "");
@@ -179,7 +203,7 @@ namespace Levy.Common.Agents.Link
 				["switch_hits"] = new JObject(SwitchHits.Counts.Where(kv => kv.Value != (_hits0.TryGetValue(kv.Key, out long h0) ? h0 : 0)).OrderBy(kv => kv.Key).Select(kv => new JProperty(kv.Key, kv.Value - (_hits0.TryGetValue(kv.Key, out long h1) ? h1 : 0)))),
 			};
 			o["travel"] = $"trips={Body.TravelAction.Trips} work={Body.TravelAction.WorkTrips} walked={Body.TravelAction.Walked} legs={Body.TravelAction.LegsRun} legFails={Body.TravelAction.LegFails} idleAborts={Body.TravelAction.IdleAborts} hops={Body.TravelAction.Hops} planMs={Body.TravelAction.PlanMs:0} plans={Body.Wayfinder.Plans} nodes={Body.Wayfinder.NodesTotal} last: {Body.TravelAction.LastPlan}";
-			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 8))); Body.TravelAction.PlanLog.Clear();
+			o["plans"] = new JArray(Body.TravelAction.PlanLog.Skip(Math.Max(0, Body.TravelAction.PlanLog.Count - 24))); Body.TravelAction.PlanLog.Clear();
 			if (sol != null) { o["route_dbg"] = sol.DebugRoute(); o["life"] = sol.NPC.life; o["life_max"] = sol.NPC.lifeMax; o["jump_tiles"] = sol.AgentAbilities?.JumpTiles ?? -1; o["gap_tiles"] = sol.AgentAbilities?.GapTiles ?? -1; o["run"] = sol.AgentAbilities?.MaxRunSpeed ?? -1f; }
 			return o;
 		}
@@ -223,8 +247,8 @@ namespace Levy.Common.Agents.Link
 			_falls.Clear(); _drains.Clear(); RoutePlanner.Edits++;
 			int X = (int?)j["x"] ?? 3000, Xmax = (int?)j["x_max"] ?? 3940;
 			// set "mp4r2": the movepass4r-2 stations only, on a row of their own (the default course and the real-terrain pairs around it stay as they were)
-			bool set2 = (string)j["set"] == "mp4r2";
-			int[] rowF = set2 ? new[] { (int?)j["f1"] ?? 730 } : new[] { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
+			bool set2 = (string)j["set"] == "mp4r2", setAir = (string)j["set"] == "air";
+			int[] rowF = set2 || setAir ? new[] { (int?)j["f1"] ?? 730 } : new[] { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
 			var list = new List<St>(); int row = 0, cx = X;
 			// the rows: solid stone first, then each station is carved into its own cell
 			foreach (int f in rowF) Box(X - 3, Xmax + 3, f - Up - 3, f + Down + 3, Stone);
@@ -237,7 +261,20 @@ namespace Levy.Common.Agents.Link
 			}
 			Point P(int x, int y) => new Point(x, y);
 
-			if (!set2)
+			if (setAir)
+			{
+				{ // (combatleash) a jump across a gap 5 wide and 44 deep: a fall into it kills; a hostile comes close while the body is over it (lab_spawn_when_airborne)
+					var s = Cell("gap_deep", 40); int x0 = s.X0, f = s.F;
+					Box(x0 + 16, x0 + 20, f, f + 44, Open);
+					s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 32, f - 1); s.Extra["bottom"] = new JArray(x0 + 18, f + 44);
+				}
+				{ // the same gap with its far side three rows higher: the jump lands only while the body keeps going
+					var s = Cell("gap_deep_up", 40); int x0 = s.X0, f = s.F;
+					Box(x0 + 16, x0 + 20, f, f + 44, Open); Box(x0 + 21, x0 + 39, f - 3, f - 1, Stone);
+					s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 32, f - 4); s.Extra["bottom"] = new JArray(x0 + 18, f + 44);
+				}
+			}
+			else if (!set2)
 			{
 				{ // a pit covered by a row of wood platforms (walk across; drop through on purpose)
 					var s = Cell("plat_pit", 40); int x0 = s.X0, f = s.F;

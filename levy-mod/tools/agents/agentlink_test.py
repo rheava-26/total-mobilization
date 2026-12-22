@@ -8,7 +8,7 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-only-real", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
@@ -3328,11 +3328,14 @@ def mv_reset(tk, adm):
 
 def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None):
     """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record."""
+    if A.move_only_real and label.startswith(("real", "walk")) and label not in A.move_only_real.split(","): return {}   # --move-only-real: only these labels of the real-terrain and walk parts
     aid = adm["id"]; sx, sy = start; gx, gy = goal
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
     hz = adm_try("lab_move_hazards", x0=sx, y0=sy, x1=gx, y1=gy) if not label.startswith(("plat", "rope", "vine", "hell", "stairs", "half", "tunnel", "low", "gap", "ledge", "water", "lava", "honey", "doors", "tree", "vines", "sand", "minecart", "thin", "cobweb", "fall", "pit", "dig_wet", "shaft", "floor", "perch", "notch", "slope", "flat", "wall", "pocket", "cliff", "bridge")) else None
+    air = (extra_rec or {}).pop("air_arm", None) if extra_rec else None
+    if air: admin("lab_spawn_when_airborne", agent=aid, type=air[0], dx=air[1], dy=air[2], min_drop=air[3])   # a hostile comes close the moment the body is over a drop of min_drop rows (move part "air")
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
     t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
@@ -3370,6 +3373,8 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
                     lastpos = pos
             else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
     secs = round(time.time() - t0, 1)
+    air_st = None
+    if air: air_st = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
     rep = admin("lab_move_track", agent=aid, stop=True) or {}
     try: deaths_ev = [e.get("text", "")[:300] for e in events(tk, 0.05, ["death"])]
     except Exception: deaths_ev = []
@@ -3387,6 +3392,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
+    if air: rec["air_spawn"] = air_st
     with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
     log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")
     return rec
@@ -3547,6 +3553,14 @@ def e2e_move():
         try: move_real(tk, adm, c["box"])
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
+    if "air" in parts:   # (combatleash, opt-in) a script's walk across a deep gap, with a hostile coming close mid-jump: the body must not drop into the gap
+        try:
+            for si in range(2):
+                for rep, md in enumerate((20, 30, 40)):   # the hostile comes when the drop under the body first reaches md rows: early, mid and late in the jump
+                    ca = admin("lab_move_course", set="air"); st = ca["stations"][si]
+                    mv_trial(tk, adm, f"{st['id']}{rep}", "queue_go", "script:queue", {"steps": [{"action": "go_to", "tile": st["goal"], "walk_only": True}]}, KW, 40, st["start"], st["goal"], {"expect": "reach", "air_arm": [1, 2, -2, md]})
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move air threw {type(e).__name__}: {e}")
     if "course2" in parts:   # the movepass4r-2 stations, on a row of their own after everything else (the default course and the real pairs are as before)
         try:
             c2 = admin("lab_move_course", set="mp4r2"); c2["set"] = "mp4r2"
@@ -3695,6 +3709,9 @@ def rm_trial(tk, adm, c, terr, jump):
                 bx0, bx1, by0, by1 = (sx - 12, sx + 12, sy - 5, sy + 6) if A.rm_probe_box == "start" else [int(v) for v in A.rm_probe_box.split(":")]
                 pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
+        if c.get("hostile_on_air"):   # a hostile that comes on screen when the body is first in the air over a drop of min_drop rows or more: [type, dx, dy, min_drop]
+            ha = c["hostile_on_air"]; hostile = True
+            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3])
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""
@@ -3729,6 +3746,7 @@ def rm_trial(tk, adm, c, terr, jump):
                         lastpos = pos
                 else: tool(tk, "cancel_action"); time.sleep(0.3); text = body(tk).get("last_result", "")
         rec["secs"] = round(time.time() - t0, 1)
+        if c.get("hostile_on_air"): rec["air_spawn"] = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
         rep = admin("lab_move_track", agent=aid, stop=True) or {}
         b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1
         tol = 4 if c["call"].startswith("script:") else (int(c["args"].get("reach_tiles", 4)) + 1 if c["call"] == "go_near" else 2)

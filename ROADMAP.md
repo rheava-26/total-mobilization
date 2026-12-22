@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 13:33 integrator: rc328 797cd2d = + movepass4r final dbeb601 (clean). Plan:
+        - round 5 on 797cd2d (full lab, CRAFT, AL_ONLY_MOVE), after the regen327 bench on 6b49071 finishes;
+        - after combatleash: round 6 (full lab, combatleash's section, OVERLAP, PLACEFIX, regen327 + sq1220 benches on the final code);
+        - then ready for "verify".
       - ✅ ~13:4x MOVEPASS4R-2 FINAL: origin/movepass4r dbeb601 (code 055d200). Told the integrator and climbhome to merge it.
         - Bench b18bc9f 252/361 (+92/-3, falls 1 → 0). End classes: dig "gave up after 401 steps" 34 → 0; "cannot get onto the next step" 31 → 2; "stuck, a way exists" 12 → 5.
         - Final code ~251: 158 touched cases rechecked, 92 → 90; the 33 climb/rope cases 19 reach (regen327 8).

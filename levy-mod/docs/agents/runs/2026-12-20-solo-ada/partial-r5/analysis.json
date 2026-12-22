@@ -1,0 +1,314 @@
+{
+ "run": "r2",
+ "ticks": 176790,
+ "game_min": 49.1,
+ "days": 2.05,
+ "deepest_y": 805.7,
+ "deepest_at": "0:49:06",
+ "hp_max_end": 100,
+ "hp_max_max": 100,
+ "def_end": 3,
+ "def_max": 3,
+ "deaths": [
+  {
+   "at": "0:03:58",
+   "text": "Pvt. Ada died of Jungle Bat (1 tiles away when the body fell) at (3643,388), HP 6/100 a moment before; near: Jungle Bat 1 tiles, Jungle Slime 13 tiles, Jungle Slime 17 tiles; respawn in about 60 s",
+   "pos": [
+    3643.2,
+    383.7
+   ],
+   "hits_before": [
+    "HP low: 23/100 (23%).",
+    "Took 20 damage (Jungle Bat SW); HP 23/100.",
+    "Took 17 damage (Jungle Bat NW); HP 6/100."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "enemy_seen": 33,
+  "script_done": 5,
+  "hit": 12,
+  "hp_low": 3,
+  "script_cancelled": 6,
+  "action_done": 9,
+  "place_found": 2,
+  "chat": 1,
+  "death": 1,
+  "script_died": 1,
+  "respawn": 1,
+  "nightfall": 2,
+  "action_failed": 1,
+  "script_progress": 13,
+  "ore_found": 3,
+  "daybreak": 2,
+  "statue_found": 2,
+  "chest_found": 1,
+  "script_stuck": 3
+ },
+ "script_stuck": {
+  "explore": 3
+ },
+ "script_stuck_list": [
+  [
+   "0:29:28",
+   "explore stuck: no progress for 40 s; last: dig toward (3184,643) refused: the dig is blocked by Chest at (3178,636) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not "
+  ],
+  [
+   "0:31:01",
+   "explore stuck: no progress for 40 s; last: dig toward (3184,643) refused: the dig is blocked by Iron Anvil at (3179,636) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself,"
+  ],
+  [
+   "0:43:58",
+   "explore stuck: no progress for 40 s; last: dig toward (3247,777). explored 0.54% of the world (+0.02% this run), 38 moves, 355 tiles walked, now -40 x, +47 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 1,
+  "explore": 13,
+  "go_to": 1
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x4",
+  "Amethyst x1",
+  "Awakening x1",
+  "Bomb x3",
+  "Clay Block x25",
+  "Cobweb x5",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x86",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Dirt Block x178",
+  "Eyeball Statue x1",
+  "Field Manual x1",
+  "Gel x4",
+  "Glowstick x10",
+  "Gold Chest x1",
+  "Gold Ore x12",
+  "Iron Anvil x1",
+  "Iron Ore x27",
+  "Lesser Healing Potion x2",
+  "Mining Potion x2",
+  "Mud Block x22",
+  "Music Box (Calamity Title) x1",
+  "Recall Potion x2",
+  "Rope x94",
+  "Shuriken x29",
+  "Silver Bar x2",
+  "Silver Coin x10",
+  "Silver Ore x18",
+  "Silver Pickaxe x1",
+  "Squirrel Squire Staff x1",
+  "Stone Block x793",
+  "Throwing Brick x150",
+  "Tin Broadsword x1",
+  "Tin Hammer x1",
+  "Tin Ore x50",
+  "Topaz Staff x1",
+  "Topaz x1",
+  "Torch x12",
+  "Wood x4",
+  "Wooden Arrow x74",
+  "Wormhole Potion x1",
+  "Wulfrum Metal Scrap x1"
+ ],
+ "final_gear": [
+  "Tin Bow",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Shoe Spikes",
+  "Wooden Arrow"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe",
+  "Silver Pickaxe"
+ ],
+ "tool_calls": 178,
+ "errors": 11,
+ "error_rate_pct": 6.2,
+ "calls_by_tool": {
+  "wait_for_event": 80,
+  "run_script": 15,
+  "status": 9,
+  "look": 8,
+  "body_use_item": 6,
+  "cancel_script": 6,
+  "body_place": 6,
+  "say": 5,
+  "body_craft": 5,
+  "script_status": 5,
+  "notes": 4,
+  "body_dig_hold": 4,
+  "body_equip": 3,
+  "body_mine": 3,
+  "body_cut_plant": 2,
+  "resume": 2,
+  "body_fight_with": 2,
+  "read_chat": 1,
+  "set_tactics": 1,
+  "wake_rules": 1,
+  "set_bounds": 1,
+  "body_wait": 1,
+  "cancel_action": 1,
+  "emote": 1,
+  "body_go_near": 1,
+  "peek_chest": 1,
+  "body_open_chest": 1,
+  "queue": 1,
+  "body_inventory": 1,
+  "recipes": 1
+ },
+ "errors_by_tool": {
+  "body_place": 5,
+  "body_cut_plant": 2,
+  "body_use_item": 2,
+  "body_dig_hold": 1,
+  "body_fight_with": 1
+ },
+ "craft": [
+  5,
+  0
+ ],
+ "resume": 2,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword",
+  "Tin Bow"
+ ],
+ "weapon_end": "Tin Bow",
+ "models": {
+  "claude-opus-5-5": 219
+ },
+ "sessions": 0,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [],
+ "tokens": {},
+ "supervisor_tail": [
+  "[supervisor 02:05:03 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
+ ],
+ "stuck_spells": 18,
+ "stuck_total_s": 548,
+ "stuck_spells_per_game_hour": 22.0,
+ "script_stuck_per_game_hour": 3.7,
+ "worst_stuck": [
+  {
+   "from": "0:09:48",
+   "secs": 198,
+   "pos": [
+    3192.6,
+    467.3
+   ],
+   "action": "",
+   "script": "explore",
+   "progress": "fighting; explored 0.41% of the world (+0.00% this run), 3 moves, 81 tiles walked, now -17 x, +9 y from the start; looted 0 pots, 0 chests (",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 60}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "body_use_item failed: use_item timed out after 10 s"
+   ]
+  },
+  {
+   "from": "0:43:18",
+   "secs": 40,
+   "pos": [
+    3255.4,
+    769.0
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.54% of the world (+0.02% this run), 33 moves, 351 tiles walked, now -40 x, +47 y from the start; looted 0 pots, 0 chests (0 stack",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3247,777). explored 0.54% of the world (+0.02% this run), 38 moves, 355 tiles walked, now -40 x, +47 y fr"
+   ]
+  },
+  {
+   "from": "0:28:49",
+   "secs": 40,
+   "pos": [
+    3176.7,
+    635.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.48% of the world (+0.00% this run), 10 moves, 279 tiles walked, now -3 x, +1 y from the start; looted 2 pots, 1 chests (0 stacks ",
+   "calls_before": [
+    "say {\"text\": \"Gold chest had Shoe Spikes, 12 silver bars and mining potions. Wall-climbing now!\"}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3184,643) refused: the dig is blocked by Chest at (3178,636) (it stands on or against the ground to dig);",
+    "body_mine done: mined Chest at (3178,636) with Copper Pickaxe in 1 swings"
+   ]
+  },
+  {
+   "from": "0:30:22",
+   "secs": 40,
+   "pos": [
+    3177.0,
+    635.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.48% of the world (+0.00% this run), 12 moves, 280 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "body_mine {\"tile\": [3178, 636]}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3184,643) refused: the dig is blocked by Iron Anvil at (3179,636) (it stands on or against the ground to ",
+    "body_mine done: mined Iron Anvil at (3179,636) with Silver Pickaxe in 1 swings"
+   ]
+  },
+  {
+   "from": "0:35:18",
+   "secs": 32,
+   "pos": [
+    3243.8,
+    683.0
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.49% of the world (+0.02% this run), 43 moves, 725 tiles walked, now +67 x, +48 y from the start; looted 0 pots, 0 chests (0 stack",
+   "calls_before": [
+    "notes {\"set\": \"LESSONS\\n- Day 1: explore 'cave' from spawn (3199,406) ran into Crimson; Blood Crawlers hit ~30 each, took me 1",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  }
+ ],
+ "movement": {
+  "explore": {
+   "calls": 13,
+   "cancelled": 6,
+   "reached": 3,
+   "died": 1,
+   "stuck": 2,
+   "unended": 1
+  },
+  "go_near": {
+   "calls": 1,
+   "reached": 1
+  },
+  "go_to": {
+   "calls": 1,
+   "done": 1
+  }
+ }
+}

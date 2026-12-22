@@ -1,0 +1,337 @@
+{
+ "run": "r3",
+ "ticks": 170670,
+ "game_min": 47.4,
+ "days": 1.98,
+ "deepest_y": 799.7,
+ "deepest_at": "0:36:11",
+ "hp_max_end": 120,
+ "hp_max_max": 120,
+ "def_end": 3,
+ "def_max": 3,
+ "deaths": [
+  {
+   "at": "0:01:52",
+   "text": "Pvt. Ada died of Jungle Bat (1 tiles away when the body fell) at (3739,368), HP 20/100 a moment before; near: Jungle Bat 1 tiles; respawn in about 60 s",
+   "pos": [
+    3741.1,
+    373.4
+   ],
+   "hits_before": [
+    "Took 21 damage (Jungle Bat N); HP 58/100.",
+    "Took 19 damage (Jungle Bat N); HP 39/100.",
+    "HP low: 20/100 (20%).",
+    "Took 19 damage (Jungle Bat S); HP 20/100."
+   ]
+  },
+  {
+   "at": "0:04:29",
+   "text": "Pvt. Ada died of Face Monster (1 tiles away when the body fell) at (3010,395), HP 21/100 a moment before; near: Face Monster 1 tiles; respawn in about 60 s",
+   "pos": [
+    3009.4,
+    400.7
+   ],
+   "hits_before": [
+    "HP low: 21/100 (21%)."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "script_done": 7,
+  "enemy_seen": 36,
+  "place_found": 3,
+  "hit": 18,
+  "hp_low": 2,
+  "chat": 2,
+  "death": 2,
+  "script_died": 2,
+  "respawn": 2,
+  "action_failed": 13,
+  "script_stuck": 7,
+  "script_cancelled": 8,
+  "action_done": 10,
+  "script_progress": 9,
+  "nightfall": 2,
+  "daybreak": 2,
+  "ore_found": 3,
+  "crystal_found": 1,
+  "statue_found": 2,
+  "chest_found": 2,
+  "house_found": 1
+ },
+ "script_stuck": {
+  "queue": 5,
+  "explore": 2
+ },
+ "script_stuck_list": [
+  [
+   "0:03:27",
+   "queue stuck: step 1 of 4 (place) was refused: Work Bench can't be placed at (3183,406): it is 2 tiles wide and 1 high and needs 2 flat solid tiles under it; nothing solid under (3183,407), nothing solid under (3184,407)."
+  ],
+  [
+   "0:23:57",
+   "explore stuck: no progress for 40 s; last: mine Tin Ore (3261,669). explored 0.47% of the world (+0.00% this run), 24 moves, 146 tiles walked, now -7 x, +3 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ],
+  [
+   "0:33:27",
+   "explore stuck: no progress for 40 s; last: explore W to (3122,771). explored 0.52% of the world (+0.00% this run), 13 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 crys"
+  ],
+  [
+   "0:34:26",
+   "queue stuck: no progress for 40 s; last: step 1 mine_vein. step 1 of 3"
+  ],
+  [
+   "0:43:37",
+   "queue stuck: step 2 of 2 (dig_to) was refused: dig stuck at (3025,746): the body cannot get onto the next step (3027,746) (10 steps, 1 blocks mined). Dig another way (body_dig_hold), or build up a step. 1 steps did not r"
+  ],
+  [
+   "0:47:12",
+   "queue stuck: step 1 of 11 (mine) was refused: nothing to mine at (3025,734): air. 11 steps did not run, starting with that one. step 1 of 11; step 1 mine: REFUSED: nothing to mine at (3025,734): air"
+  ],
+  [
+   "0:47:21",
+   "queue stuck: step 4 of 6 (mine) was refused: can't get within reach of (3025,730): digging toward it stopped: gave up after 401 steps; still 1 across and 6 up/down from the goal. 3 steps did not run, starting with that o"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 2,
+  "explore": 11,
+  "go_to": 1
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x8",
+  "Active Stone Block x1",
+  "Awakening x1",
+  "Clay Block x8",
+  "Cleansing Jelly x1",
+  "Cleansing Jelly x1",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x36",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Dirt Block x6",
+  "Field Manual x1",
+  "Glowstick x21",
+  "Gold Chest x1",
+  "Gold Ore x10",
+  "Hardened Sand Block x1",
+  "Iron Bar x14",
+  "Iron Ore x6",
+  "Lesser Healing Potion x6",
+  "Mud Block x13",
+  "Music Box (Calamity Title) x1",
+  "Peach x1",
+  "Present x1",
+  "Recall Potion x3",
+  "Shuriken x31",
+  "Silt Block x25",
+  "Silver Coin x5",
+  "Silver Ore x14",
+  "Squirrel Squire Staff x1",
+  "Stone Block x266",
+  "Throwing Brick x150",
+  "Tin Bow x1",
+  "Tin Hammer x1",
+  "Tin Ore x38",
+  "Topaz Staff x1",
+  "Torch x13",
+  "Wood x74",
+  "Wooden Arrow x100"
+ ],
+ "final_gear": [
+  "Tin Broadsword",
+  "Wood Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Hermes Boots"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe"
+ ],
+ "tool_calls": 221,
+ "errors": 2,
+ "error_rate_pct": 0.9,
+ "calls_by_tool": {
+  "wait_for_event": 99,
+  "look": 17,
+  "run_script": 14,
+  "status": 12,
+  "queue": 10,
+  "body_dig_hold": 9,
+  "say": 8,
+  "resume": 5,
+  "cancel_script": 5,
+  "body_go_to": 5,
+  "body_dig_to": 5,
+  "body_use_item": 4,
+  "script_status": 4,
+  "notes": 3,
+  "set_voice": 2,
+  "set_tactics": 2,
+  "body_craft": 2,
+  "cancel_action": 2,
+  "emote": 2,
+  "body_build_up": 2,
+  "body_equip": 2,
+  "wake_rules": 1,
+  "set_bounds": 1,
+  "body_mine_vein": 1,
+  "body_mine": 1,
+  "body_inventory": 1,
+  "peek_chest": 1,
+  "body_jump": 1
+ },
+ "errors_by_tool": {
+  "body_craft": 1,
+  "body_equip": 1
+ },
+ "craft": [
+  2,
+  1
+ ],
+ "resume": 5,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword"
+ ],
+ "weapon_end": "Tin Broadsword",
+ "models": {
+  "claude-opus-5-5": 288
+ },
+ "sessions": 0,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [],
+ "tokens": {},
+ "supervisor_tail": [
+  "[supervisor 02:05:20 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
+ ],
+ "stuck_spells": 16,
+ "stuck_total_s": 530,
+ "stuck_spells_per_game_hour": 20.2,
+ "script_stuck_per_game_hour": 8.9,
+ "worst_stuck": [
+  {
+   "from": "0:44:32",
+   "secs": 134,
+   "pos": [
+    3026.3,
+    735.8
+   ],
+   "action": "build_up",
+   "script": "",
+   "progress": "",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"up\", \"seconds\": 40}",
+    "body_build_up {\"tiles\": 32}"
+   ],
+   "events": []
+  },
+  {
+   "from": "0:32:07",
+   "secs": 92,
+   "pos": [
+    3129.3,
+    787.8
+   ],
+   "action": "mine",
+   "script": "explore",
+   "progress": "explored 0.52% of the world (+0.00% this run), 10 moves, 218 tiles walked, now +22 x, -10 y from the start; looted 0 pots, 0 chests (0 stack",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down_left\", \"seconds\": 60}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"W\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
+   ],
+   "events": [
+    "queue done: all 4 steps ran. step 4 of 4; step 4 inventory: trashed 8 Silt Block",
+    "explore stuck: no progress for 40 s; last: explore W to (3122,771). explored 0.52% of the world (+0.00% this run), 13 moves, 0 tiles walked, now +0 x, +0 y from"
+   ]
+  },
+  {
+   "from": "0:43:49",
+   "secs": 42,
+   "pos": [
+    3025.5,
+    737.5
+   ],
+   "action": "build_up",
+   "script": "",
+   "progress": "",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"up\", \"seconds\": 40}",
+    "body_build_up {\"tiles\": 32}"
+   ],
+   "events": []
+  },
+  {
+   "from": "0:23:16",
+   "secs": 40,
+   "pos": [
+    3265.9,
+    670.7
+   ],
+   "action": "mine",
+   "script": "explore",
+   "progress": "explored 0.47% of the world (+0.00% this run), 24 moves, 146 tiles walked, now -8 x, +3 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 60}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: mine Tin Ore (3261,669). explored 0.47% of the world (+0.00% this run), 24 moves, 146 tiles walked, now -7 x, +3 y fr"
+   ]
+  },
+  {
+   "from": "0:15:32",
+   "secs": 34,
+   "pos": [
+    3284.2,
+    581.7
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.45% of the world (+0.02% this run), 52 moves, 823 tiles walked, now -75 x, +100 y from the start; looted 4 pots, 0 chests (0 stac",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "script_status {}"
+   ],
+   "events": []
+  }
+ ],
+ "movement": {
+  "build_up": {
+   "calls": 2,
+   "reached": 1,
+   "cancelled": 1
+  },
+  "dig_to": {
+   "calls": 6,
+   "ended_short": 5,
+   "refused": 1
+  },
+  "explore": {
+   "calls": 11,
+   "died": 1,
+   "cancelled": 8,
+   "stuck": 2
+  },
+  "go_to": {
+   "calls": 6,
+   "died": 1,
+   "reached": 1,
+   "ended_short": 4
+  }
+ }
+}

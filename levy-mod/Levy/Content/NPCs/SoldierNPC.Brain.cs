@@ -14,6 +14,7 @@ using Levy.Common.Targeting;
 using Levy.Common.Util;
 using Levy.Common.Weapons;
 using Levy.Content.TileEntities;
+using AgentOverlap = Levy.Common.Agents.Body.AgentOverlap;
 
 namespace Levy.Content.NPCs
 {
@@ -244,6 +245,7 @@ namespace Levy.Content.NPCs
 			_lastHoldFire = Record.HoldFire;
 
 			HangWatch.Brain(NPC.whoAmI, 2); // diagnostic breadcrumbs (see HangWatch): which soldier's brain is where
+			OvBeginThink(); int ov = AgentOverlap.COther; // (agent) the census of who decides for an agent body while its agent leads (lab only; Common/Agents/Body/AgentOverlap.cs)
 			ScanNpcs(out int fleeIdx, out float nearestHostileTiles);
 			HangWatch.Brain(NPC.whoAmI, 3);
 			Sit_Guard(now, fleeIdx, nearestHostileTiles); // a seated levy stands for a fight, a threat, a talk or an order (SoldierNPC.Sit.cs)
@@ -258,38 +260,51 @@ namespace Levy.Content.NPCs
 					WhyB = Why.BFlee; ThinkDesert();
 					break;
 				case SoldierState.Routed:
-					WhyB = Why.BRouted; ThinkRouted(nearestHostileTiles, now);
+					WhyB = Why.BRouted;
+					if (AgentRoutLeads(now, nearestHostileTiles)) ov = AgentOverlap.CRoutLed;   // (agent) the agent's action leads a routed body; it keeps firing at its target (AGENTROUT, SoldierNPC.Agent.cs)
+					else { ov = AgentOverlap.CRouted; ThinkRouted(nearestHostileTiles, now); }
 					break;
 				default:
 					// Shaken is driven here too: it engages like Engage (Combat applies the penalties) and never hauls.
 					if (Hostile) HostileThinkBody(now, fleeIdx, nearestHostileTiles); // HOSTILE SEAM: the band decides (SoldierNPC.Hostile.cs)
 					else if (MutinySystem.IsMutinous(Record)) ThinkMutiny(now); // Wage Mutiny: no orders, no enemies, only the back pay
-					else if (fleeIdx >= 0) { WhyB = Why.BFlee; ThinkFlee(fleeIdx); }
-					else if (Autonomy_FallBack(now, nearestHostileTiles)) { WhyB = Why.BFallBack; } // Autonomous levy below the fall-back threshold: retreat and heal
+					else if (fleeIdx >= 0 && !(AgentOverlap.Flee && AgentLeads && OvGave("AGENTFLEE"))) { WhyB = Why.BFlee; ov = AgentOverlap.CFlee; ThinkFlee(fleeIdx); }   // (agent) an agent body whose agent leads it is not run off by Levy's flee (AGENTFLEE)
+					else if (Autonomy_FallBack(now, nearestHostileTiles)) { WhyB = Why.BFallBack; ov = AgentOverlap.CFallBack; } // Autonomous levy below the fall-back threshold: retreat and heal
 					else if (ThinkTalk(now)) { WhyB = Why.BTalk; } // a player has the chat window open (or called this soldier over): walk to them and hold, keep shooting
-					else if (now < _spawnGraceUntil) { WhyB = Why.BGrace; ThinkSpawnGrace(); }
+					else if (now < _spawnGraceUntil) { WhyB = Why.BGrace; ov = AgentOverlap.CGrace; ThinkSpawnGrace(); }
 					else if (TryEngage(now))
 					{
 						Chatter_Note(true, now);
+						ov = AgentOverlap.CEngage;
 						if (_lzMode != 0) Leisure_StopAt(now, true); // a fight ends a pastime in the same think it starts
 						// Return / a map order outrank a fight: the body keeps walking its order and shoots what is in reach on the way (State stays Engage so the weapon fires)
 						if (MarchingOrder) MarchWhileEngaged(now, nearestHostileTiles);
+						else if (AgentMarching) { AgentMarches++; ov = AgentOverlap.CMarch; SwitchHits.Hit("AGENTMARCH"); MarchWhileEngaged(now, nearestHostileTiles, agent: true); }   // (agent) an action walking the body somewhere outranks the fight's footwork; the weapon still fires (SoldierNPC.Agent.cs)
+						else if (AgentHolding) { ov = AgentOverlap.CHold; AgentOverlap.Hit("AGENTSTILL"); MarchWhileEngaged(now, nearestHostileTiles, agent: true); }   // (agent) an action holding the body still (mining, placing, crafting) outranks the fight's footwork too; the weapon still fires (AGENTSTILL)
 					}
 					else
 					{
 						// resupply outranks the unarmed fallback (a dry soldier heads for the armory); a soldier with nothing to fight with stays out of it
 						Chatter_Note(false, now);
 						WhyB = CanFight(now) ? Why.BNoTarget : Why.BCantFight;
-						if (TryResupply(now)) WhyB = Why.BResupply;
-						else if (ThinkUnarmed(now)) WhyB = Why.BUnarmed;
+						if (TryResupply(now)) { WhyB = Why.BResupply; ov = AgentOverlap.CResupply; }
+						else if (ThinkUnarmed(now)) { WhyB = Why.BUnarmed; ov = AgentOverlap.CUnarmed; }
 						else if (Sit_Think(now, nearestHostileTiles)) { } // calm and idle: sit on a seat nearby and chat
 						else if (Leisure_Think(now, nearestHostileTiles)) { } // calm on Free Rein: a pastime near home (kite, campfire, keg, bed)
-						else { Chatter_Think(now, nearestHostileTiles); ThinkOrder(now, nearestHostileTiles); } // a calm standing levy murmurs to a comrade now and then
+						else { Chatter_Think(now, nearestHostileTiles); ThinkOrder(now, nearestHostileTiles); ov = AgentOverlap.COrder; } // a calm standing levy murmurs to a comrade now and then
 					}
 					break;
 			}
+			OvThink(ov);
 
-			if (State != SoldierState.Dead && State != SoldierState.Desert) { ApplyBodyguard(now); ApplyFightZone(now); ApplyBlastAvoid(now); ApplyArenaBox(now); } // a boss's target draws it away from the army (SoldierNPC.Bodyguard.cs), inside the fight zone; out of a telegraphed blast before anything (SoldierNPC.Blast.cs)
+			if (State != SoldierState.Dead && State != SoldierState.Desert)
+			{
+				bool hg = HasMoveGoal; Vector2 mg = MoveGoal; // (agent) the census counts the thinks each of these rewrote the goal of an agent body whose agent leads it (lab only)
+				ApplyBodyguard(now); OvPost(ref hg, ref mg, AgentOverlap.CBodyguard);
+				ApplyFightZone(now); OvPost(ref hg, ref mg, AgentOverlap.COther);
+				ApplyBlastAvoid(now); OvPost(ref hg, ref mg, AgentOverlap.CBlast);
+				ApplyArenaBox(now); OvPost(ref hg, ref mg, AgentOverlap.CArena);
+			} // a boss's target draws it away from the army (SoldierNPC.Bodyguard.cs), inside the fight zone; out of a telegraphed blast before anything (SoldierNPC.Blast.cs)
 			HangWatch.Brain(-1, 0); // this think finished (a stall after this point is not in the brain)
 			if (!NPC.active) return; // despawned this think
 			if (State != prevState) StateTimer = 0;
@@ -576,12 +591,15 @@ namespace Levy.Content.NPCs
 		/// <summary>A regular under Return (not yet home) or a map order: it leaves the fight rather than standing in it.</summary>
 		private bool MarchingOrder => IsRegular && Record != null && (Record.Order == SoldierOrder.GoTo || BannerMarching || (Record.Order == SoldierOrder.ReturnToBarracks && Home != null && !NearHome()));
 
-		private void MarchWhileEngaged(int now, float nearestHostileTiles)
+		private void MarchWhileEngaged(int now, float nearestHostileTiles, bool agent = false)
 		{
 			_engMode = EngageMode.None; _engPathOk = true; /* the order walks the path planner */ _perchActive = false; WantsAltitude = false; _altHeld = false; _focusBare = false;
 			int tgt = TargetIndex;
+			if (agent && AgentOverlap.MarchHook && _hkAltSeen != 0) { _hkAltSeen = 0; AgentOverlap.Hit("MARCHHOOK"); }   // (agent) the fight's climb toward a flier is off while the action walks or holds the body: its hook's altitude intent too, not only WantsAltitude (MARCHHOOK)
 			ThinkOrder(now, nearestHostileTiles); // sets the goal toward the muster point / map point (and may change State)
-			if (!MarchingOrder) return; // arrived: the next think engages normally
+			if (!MarchingOrder && !AgentMarching && !AgentHolding) return; // arrived: the next think engages normally
+			// (agent) a target the body cannot see from where it walks (a zombie inside rock) is not kept: walking, the body never learns it is out of reach, and a script it runs would wait on the "fight" for good
+			if (agent && (tgt < 0 || tgt >= Main.maxNPCs || !Main.npc[tgt].active || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, Main.npc[tgt].position, Main.npc[tgt].width, Main.npc[tgt].height))) { TargetIndex = -1; return; }
 			TargetIndex = tgt;
 			State = SoldierState.Engage; // keep firing at the held target while walking
 		}
@@ -844,7 +862,7 @@ namespace Levy.Content.NPCs
 		/// <summary>Posts, holds, settlements and commanders bound how far a soldier may be dragged by a target.</summary>
 		private bool WithinChaseBounds(NPC target, float rangeTiles)
 		{
-			if (HoldPosition && !LevyUtil.WithinTiles(Record.HoldPos, target.Center, LevyConstants.HoldChaseLimit + rangeTiles)) return false;
+			if (HoldPosition && !LevyUtil.WithinTiles(Record.HoldPos, target.Center, HoldTargetTiles(rangeTiles))) return false;
 			if ((Record.Order == SoldierOrder.Patrol || (IsMilitia && !Roaming)) && TryNearestPatrolPoint(out var post)
 				&& !LevyUtil.WithinTiles(post, target.Center, LevyConstants.PostChaseLimit + rangeTiles)) return false;
 			if (IsMilitia)
@@ -884,6 +902,7 @@ namespace Levy.Content.NPCs
 			bool seekBoss = MeleeSeeksBoss(now); // a melee levy that has landed nothing for a few seconds looks for the boss across the field
 			if (seekBoss) range = Math.Max(range, MeleeSeekTiles);
 			NPC target = null;
+			Leash_Lift(now); // (agent) a written-off target that hits the body or comes into a clear line in reach is a fight again (SoldierNPC.Leash.cs)
 			int focus = FocusTargetIndex(range, now);
 			// Focus Attack (the commander designated a position): a real hostile inside the focus radius outranks normal target choice;
 			// critters in the radius and the bare spot only come after it (below). All inert while no position is set.
@@ -935,6 +954,7 @@ namespace Levy.Content.NPCs
 			}
 			// a melee target the body could not path to is left alone for a while
 			if (target != null && IsUnreachable(TargetIndex, now)) { TargetIndex = -1; target = null; }
+			if (target != null && Leash_WriteOff(target, now)) { TargetIndex = -1; target = null; } // (agent) a target the body has neither hurt nor closed on for a while is written off (SoldierNPC.Leash.cs)
 			if (target == null && hasFocusPos)
 			{
 				// nothing else to fight: a critter in the focus radius, else the bare spot itself (ranged weapons only: a blade cannot hit an empty point)
@@ -1965,6 +1985,7 @@ namespace Levy.Content.NPCs
 		private bool ThinkUnarmed(int now)
 		{
 			if (!IsUnarmed(now)) return false;
+			if (AgentOverlap.Unarmed && AgentBodyOn) { if (_threatIdx >= 0 && _threatTiles <= LevyConstants.UnarmedAlertTiles) AgentOverlap.Hit("AGENTUNARMED"); return false; }   // (agent) an agent body with nothing to fight with stays under its agent's action, or where it stands: the stand-away walked it to its commander, the stand-in at the world spawn (AGENTUNARMED)
 			TargetIndex = -1; _engMode = EngageMode.None; _engPathOk = false; _perchActive = false;
 			WantsAltitude = false; _altHeld = false;
 			if (!StandAway(LevyConstants.UnarmedKeepAwayTiles, LevyConstants.UnarmedAlertTiles, true)) return false;
@@ -2002,7 +2023,7 @@ namespace Levy.Content.NPCs
 
 		private void ApplyChaseClamp(ref Vector2 goal, bool skipFollow = false)
 		{
-			if (HoldPosition) ClampToCircle(ref goal, Record.HoldPos, LevyConstants.HoldChaseLimit);
+			if (HoldPosition) ClampToCircle(ref goal, Record.HoldPos, HoldLeash);
 			if ((Record.Order == SoldierOrder.Patrol || (IsMilitia && !Roaming)) && TryNearestPatrolPoint(out var post)) ClampToCircle(ref goal, post, LevyConstants.PostChaseLimit);
 			if (IsMilitia)
 			{
@@ -2074,6 +2095,7 @@ namespace Levy.Content.NPCs
 				return false;
 			}
 
+			if (State == SoldierState.Resupply && AgentOverlap.Resupply && AgentBodyOn) { SetState(OrderState()); ClearGoal(); _resupplyArmory = null; } // (agent) never on an errand to a Levy Armory (AGENTRESUPPLY)
 			if (State == SoldierState.Resupply && StateTimer > LevyConstants.HaulGiveUpTicks)
 			{
 				// never walked up in time (stuck, or the armory is unreachable): give up and let the retry cooldown run
@@ -2129,7 +2151,8 @@ namespace Levy.Content.NPCs
 				_resupplySearchTick = now;
 				var armory = SettlementSystem.Instance.NearestArmory(NPC.Center, LevyConstants.ResupplyArmoryRadius);
 				if (!ArmoryAlive(armory) && dryThrown && Home != null) armory = SettlementSystem.Instance.LinkedArmory(Home); // thrown stock: the home armory, however far
-				if (ArmoryAlive(armory))
+				if (ArmoryAlive(armory) && AgentOverlap.Resupply && AgentBodyOn) AgentOverlap.Hit("AGENTRESUPPLY"); // (agent) an agent body fights from its own bag: no trip to a Levy Armory and none of its ammo (AGENTRESUPPLY)
+				else if (ArmoryAlive(armory))
 				{
 					SetState(SoldierState.Resupply);
 					if (State == SoldierState.Resupply)
@@ -2179,6 +2202,7 @@ namespace Levy.Content.NPCs
 		private void TopUp(int now, WeaponProfile main)
 		{
 			if (main == null || !main.IsRanged || main.UseAmmo <= 0) return;
+			if (AgentOverlap.Resupply && AgentBodyOn) return; // (agent) an agent body's ammo is what its agent put in the pouch, never an Armory's (AGENTRESUPPLY)
 			if (now - _topUpTick < LevyConstants.TopUpIntervalTicks) return;
 			var pouch = Record.Gear.Ammo;
 			int stack = pouch == null || pouch.IsAir ? 0 : pouch.stack;
@@ -2861,7 +2885,7 @@ namespace Levy.Content.NPCs
 			if (!FindFlatStep(dir, DisperseSteps(), out Vector2 dest)) return false;
 			float leeway = LevyConstants.IdleSlotLeewayTiles * LevyConstants.TilePx;
 			dest.X = MathHelper.Clamp(dest.X, _idleSlotX - leeway, _idleSlotX + leeway);
-			if (HoldPosition) ClampToCircle(ref dest, Record.HoldPos, LevyConstants.HoldChaseLimit);
+			if (HoldPosition) ClampToCircle(ref dest, Record.HoldPos, HoldLeash);
 			if (Math.Abs(dest.X - NPC.Center.X) < LevyConstants.TilePx) return false;
 			_nudgeNextTick = now + LevyConstants.DispersionNudgeCooldownTicks;
 			_idleNextDecisionTick = Math.Max(_idleNextDecisionTick, now + LevyConstants.DispersionNudgeCooldownTicks);

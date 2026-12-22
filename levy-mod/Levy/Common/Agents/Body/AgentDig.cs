@@ -262,7 +262,7 @@ namespace Levy.Common.Agents.Body
 					int need = AgentWorld.RequiredPickPower(d, chosen.X, chosen.Y);
 					if (need < 0) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) cannot be mined with any pickaxe"; return; }
 					if (tool.pick < need) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) needs pick power {need}; the best pickaxe in the bag is {tool.Name} ({tool.pick})"; return; }
-					if (!WorldGen.CanKillTile(chosen.X, chosen.Y)) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) can't be broken now: something rests on it or it is protected"; return; }
+					if (!WorldGen.CanKillTile(chosen.X, chosen.Y)) { bad = PlaceRules.CantBreak(chosen.X, chosen.Y, $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) can't be broken now: something rests on it or it is protected"); return; }
 					string nm = AgentWorld.TileName(chosen.X, chosen.Y); ushort ty0 = Main.tile[chosen.X, chosen.Y].TileType; bool oreBefore = MineVeinAction.IsVeinTile(Main.tile[chosen.X, chosen.Y]);
 					d.controlUseItem = true; d.controlUseTile = false; if (d.itemAnimation == 0) d.releaseUseItem = true;
 					d.ItemCheck();

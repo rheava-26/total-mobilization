@@ -212,6 +212,9 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>True while a world item inside this body's grab range is on its way into the bag (the pull takes a few ticks): what a script waits out before it calls a job done.</summary>
+		/// <summary>The item is this body's own throw (still locked to it) or one it threw away.</summary>
+		internal static bool ThrownByBody(int levy, int i) => AgentThrown.Contains(i) || DroppedBy.TryGetValue(i, out var db) && db.levy == levy || ReservedFor.TryGetValue(i, out var res) && res.levy != levy;
+
 		internal static bool PullPending(AgentBody c, SoldierNPC n)
 		{
 			var inv = c?.Inv; if (inv == null || n == null) return false;

@@ -19,7 +19,7 @@ namespace Levy.Common.Agents.Link
 	public static class AgentRealMoveLab
 	{
 		private struct Saved { public TileTypeData T; public WallTypeData W; public LiquidData L; public TileWallWireStateData S; }
-		private static Saved[] _snap; private static Rectangle _snapBox;
+		private static Saved[] _snap; private static Rectangle _snapBox; private static readonly HashSet<int> _itemsAtSnap = new();
 		private static Dictionary<string, int> _itemByName;
 
 		public static void Register()
@@ -27,6 +27,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_rm_kit"] = Kit;
 			AgentAdmin.Extra["lab_rm_snap"] = Snap;
 			AgentAdmin.Extra["lab_rm_restore"] = j => Restore();
+			AgentAdmin.Extra["lab_rm_clear_drops"] = j => new JObject { ["drops"] = ClearNewDrops() };
 			AgentAdmin.Extra["lab_rm_classes"] = Classes;
 			AgentAdmin.Extra["lab_rm_rewind"] = Rewind;
 			AgentAdmin.Extra["lab_rm_probe"] = Probe;
@@ -90,6 +91,8 @@ namespace Levy.Common.Agents.Link
 		private static object Snap(JObject j)
 		{
 			var r = BoxOf(j["box"]); _snapBox = r; _snap = new Saved[r.Width * r.Height];
+			_itemsAtSnap.Clear(); for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) _itemsAtSnap.Add(i);
+			RoutePlanner.Edits++;
 			for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++)
 				{
 					Tile t = Main.tile[r.X + x, r.Y + y];
@@ -111,8 +114,22 @@ namespace Levy.Common.Agents.Link
 			// drops the trial left in the box (mined blocks) go, so a later case's body does not walk to them
 			var px = new Rectangle(r.X * 16, r.Y * 16, r.Width * 16, r.Height * 16); int items = 0;
 			for (int i = 0; i < Main.maxItems; i++) { var it = Main.item[i]; if (it.active && px.Contains(it.Center.ToPoint())) { it.active = false; items++; } }
-			_snap = null;
+			_snap = null; RoutePlanner.Edits++;
 			return new JObject { ["changed"] = changed, ["items_cleared"] = items };
+		}
+
+		/// <summary>Item drops in the snapshot box that were not there when it was taken (the rewind broke them loose: a Work Bench whose floor was put back as it was at the call, before the trial began), cleared so the body does not pick them up; their names for the trial record.</summary>
+		private static JArray ClearNewDrops()
+		{
+			var o = new JArray(); if (_snap == null) return o;
+			var r = _snapBox; var px = new Rectangle((r.X - 4) * 16, (r.Y - 4) * 16, (r.Width + 8) * 16, (r.Height + 8) * 16);
+			for (int i = 0; i < Main.maxItems; i++)
+			{
+				var it = Main.item[i]; if (!it.active || it.IsAir || _itemsAtSnap.Contains(i) || !px.Contains(it.Center.ToPoint())) continue;
+				o.Add($"{it.Name} x{it.stack} at ({(int)(it.Center.X / 16f)},{(int)(it.Center.Y / 16f)})"); it.active = false;
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncItem, -1, -1, null, i);
+			}
+			return o;
 		}
 
 		// ---------------------------------------------------------------- tile classes (as the run's view record writes them) and putting the terrain back
@@ -193,7 +210,8 @@ namespace Levy.Common.Agents.Link
 				n++; done.Add(new Point(x, y));
 			}
 			foreach (var p in done) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (TileNav.InBounds(p.X + dx, p.Y + dy)) WorldGen.SquareTileFrame(p.X + dx, p.Y + dy, false);
-			return new JObject { ["applied"] = n };
+			RoutePlanner.Edits++;
+			return new JObject { ["applied"] = n, ["drops"] = ClearNewDrops() };   // (furniture whose floor the rewind took away breaks loose as items: the body picked up a Work Bench at (3209,405) that way)
 		}
 
 		// ---------------------------------------------------------------- where a body can stand

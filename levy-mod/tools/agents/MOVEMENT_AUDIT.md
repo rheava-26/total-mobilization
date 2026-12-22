@@ -738,3 +738,433 @@ Baseline c412095 on the 46 house cases of the sample: 20 reached; after the chan
 - The gap jump to a lower or higher landing and the step-down under an overhang are agent-only; levies reach `TryGapJump` with the same level-only rule and
   refuse the same gaps.
 - Touch-damage tiles in `PathSearch` (earlier proposal) remain the cause of every spike death seen here.
+
+# movepass4r (from 3.1.27: agent pathfinding on real terrain)
+
+Goal: the agent body gets where it is sent. Everything below is agent-only (`Abilities.AgentNav`, the agent profile of the route planner, or the agent's
+own body actions); ordinary levies, WorkSystem and the scripts (`walkOnly`) are unchanged. The baseline is **regen327** (3.1.27 code on the regenerated
+AdaCmp worlds, all four runs; `docs/agents/realmoves/regen327.jsonl.gz` on worktree-levy-stardust): 163 of 361. OBSERVED = seen in a trace or a bench
+line; INFERRED = read from code or numbers, not seen.
+
+How the failures were found: each failing case was replayed alone (`--rm-only`) with a trace of what the body did. `dig_trace`: every dig plan, walk, mine
+and placement with the body's position and speed (`LEVY_DIGTRACETICKS=1` adds every tick of a placement). `LEVY_MOVETRACE=N`: every N ticks the body's box,
+speed, ground, still reason, the executor's branch (`acc(dir,max)` / `blocked`), jump, block reason, goal, next waypoint and the tiles round the body.
+Per trial, `switch_hits` counts where each switch acted. Most of the failures were a few pixels: the 20 px body over 16 px tiles overlaps a neighbouring
+column by 2 px when it stands on a tile's centre, and the executor, the dig and the two planners each assumed something different about that.
+
+## What changed (each has a `LEVY_*=0` switch)
+
+Dig (`DigToAction`):
+- `DIGEMBED` a block the body's own box reaches into is mined before the step (not the slope or half block it stands on). seg1-053/058/060/044: a body set
+  down on its start tile's centre was 2 px into the wall beside it; every step assumed the body's own columns clear, mined only the columns past it, and the
+  body never moved (OBSERVED, dig trace). `DIGEDGE` counts the body's columns as the tile collision counts them (seg1-003: 0.8 px into a third column).
+- `DIGHOLD` a slope or tile corner that holds the body above a step down is mined after half a second without movement (seg1-025/026: hung 2-4 px over a
+  cleared step in a flooded cave, "the step is under water"). `DIGLIP` a body held on the lip of the hole under its step by its 2 px over a solid block
+  steps off that side (seg1-003; not off a table or an anvil: seg1-042). `DIGFEET` the feet on the step itself count as the step reached (seg1-036: 150
+  ticks a step against a wall 1 px away).
+- `DIGBRIDGE` (inherited) a step over a gap gets a block laid under it; `DIGBRIDGEFIRST` before the step's blocks are mined; `DIGANCHOR` from the floor's
+  edge out when the piece has nothing beside it, or an open tile lies between (seg1-060/066/080, seg3-055/062: "a block needs a block next to it";
+  seg2-035). `DIGSTOP` the body plants its feet on a step and `SINKGUARD` (executor) puts a body that sank a few px into a full block back on top (seg2-006
+  slid off its bridge and sank through its own bridge blocks during a placement, OBSERVED per tick). `DIGDROPCAP` toward a level goal a step drops 3 rows
+  at most.
+- `DIGTREE` a block under a tree or clutter is cleared first (an axe fells the tree; without one the step goes straight down or steps aside, into a hole
+  that leads down to a goal below, never across one). `DIGAROUND` furniture in a later step's way is dug round; furniture the body stands in is refused as
+  before. `DIGBESIDE`, `DIGSTEP` (one step's "beside the hole", a floorless step walked down), `DIGSPIN` (inherited: an arrival that moved nothing counts).
+
+Climbs and bridges: `PILLARTORCH` (a torch where the next block goes is knocked out: Belle's pillar), `PILLARALIGN` (in a 2-wide shaft slide the 2 px off
+the wall instead of mining it every row: sq1220-108 28 -> 35 rows in 30 s), `PILLARWATER` (a block under the feet in deep water; a stop always says why:
+Sydney's pillar stopped with an empty reason), `ROPELAND` (step off the rope's top only onto a floor above the start row: seg3-045), `CLIMBHAZARD` (no
+build_up step beside a tile that hurts on touch; a climb stops before it rises into one), `BRIDGEMINE` (a block on the bridge's row is mined),
+`BRIDGEREFILL` (other platforms or blocks when the bridge's own pick runs out: seg1-081). Inherited: `ROPEHOLD`, `ROPESTALL` (its stall mark started
+unset, so every climbing tick counted and a rope climb was handed to blocks after about 7 tiles: fixed here, see Coordinator findings), `BUSTEP`,
+`PILLARROOM`, `PILLARCLEAR`, `PILLARROPE`, `SWIMUP`, `CLIMB1`.
+
+Travel, the executor and the planners:
+- `DROPLIP` a body held on the lip of a drop steps off the floor's side. The aim past a drop waypoint took its side from the next waypoint, which in a
+  shaft is straight down the same column: the side flipped each time the centre crossed it and the body jittered at +-0.08 px/tick for 40 s (seg1-024,
+  seg1-037, seg1-039, seg3-017; OBSERVED, fine trace).
+- `FALLFIT` both planners plan a fall only where the rigid body keeps a side it can lean to from row to row (seg1-037/039: a shaft that bends from the right
+  of the column to the left under a lip). `LEDGEFIT` a walk off a ledge into a one-tile hole only where the body can lean away from the ledge (seg1-048: 4 px
+  on the ledge, a block at head height past the hole). `HALFJUMP` one row less of jump from a half block (seg1-063: 6.5 rows from the real feet, refused as
+  "goal above" for the whole trip). `JUMPFIT` a jump only up a hole the body fits through.
+- `CAPREPLAN` a plan longer than the path cap is made again with work cheap before the trip is refused (seg3-010; Montiago's "237 tiles for a goal 53
+  away"). `SWIMJUMP` / `SWIMTAKEOFF` out of a lake onto a ledge (seg3-041 34 s -> 4 s). `REACHSTOP` mine and place stop walking once in reach;
+  `WALKNEAR` a walk's last three tiles count a few px as headway. Inherited: `HOPONE`, `JUMPLEAN`, `ROUTESTAMP`, `DROPPOOL`, `CAREFULMINE`.
+
+Lab: `switch_hits`, the dig and fine traces above, and a second course row (`--move-part course2`: lake_ledge, lake_gap, lake_lip, place_pocket,
+pillar_torch, dig_tree, bridge_bump; with the new switches off the lake, pillar_torch and bridge_bump stations fail, OBSERVED on 9fbdd3b).
+
+## Numbers (real-move bench, 361 cases; regen327 vs this branch at b18bc9f, one run each)
+
+| | regen327 | movepass4r b18bc9f |
+|---|---|---|
+| all | 163 | **252** |
+| dig_to (123) | 39 | **88** |
+| go_to (108) | 64 | **80** |
+| build_up (28) | 6 | **17** |
+| bridge_to (15) | 3 | **12** |
+| go_near (23) / script go_to (25) | 17 / 9 | 19 / 10 |
+| explore (14) / return_home (13) / mine_until (7) / climb_out (5) | 13 / 3 / 7 / 2 | 14 / 3 / 7 / 2 |
+| seg1 / seg2 / seg3 / squad | 34 / 20 / 31 / 78 | 55 / 35 / 48 / 114 |
+| oracle dig (195) / foot (93) / build (25) | 69 / 61 / 9 | 131 / 82 / 14 |
+| deaths, falls | 0, 1 | 0, 0 |
+
+Flips: 92 gained, 3 lost. The losses: seg1-035 (a 29-tile dig through a cave at the 90 s limit; regen327 also timed out, but ended within the bench's two
+rows of the goal), squad-084 (go_to across the house, 10 s on regen327, timed out here after a bridge-and-dig plan), squad-208 ("arrived at (3188,410)" for a
+goal in the air, one column past the bench's tolerance). End classes, regen327 -> this branch: dig "gave up after 401 steps" 34 -> 0, dig "cannot get onto
+the next step" 31 -> 2, stuck "a way exists" 12 -> 5, blocked by a tile 11 -> 5, failed other 19 -> 6, timeouts (still busy) 35 -> 35, time limit 26 -> 24.
+
+Re-check on the final code (dd241f3) of the 158 cases where a switch changed after b18bc9f had acted (rope, pillar, build_up, climb_out, DIGLIP, DIGAROUND):
+regen327 50, b18bc9f 92, dd241f3 90 (3 gained: seg3-056, squad-165, squad-180; 5 lost: seg1-056, seg2-009, seg2-037, squad-166, squad-186; deaths 0). With
+the other 203 cases as on b18bc9f, the final code reaches about **250 of 361** (regen327 163). seg1-056 (a 2-row climb that dropped back to its start
+once the rope climb ended done without ground) reaches again on 055d200 (the lip rule): on the 33 build_up / climb_out / rope cases 055d200 reaches 19
+(regen327 8, b18bc9f 19, dd241f3 18), no deaths, so the final code is at about **251 of 361**; seg2-009, seg2-037, squad-166, squad-186 lose at or near the time
+limit or on a "no way" for a 1-2 row move (one run each). The three regen327 losses (seg1-035, squad-084, squad-208) still fail on dd241f3.
+
+Gates on the final code (60b8257):
+- Movement lab (`AL_ONLY_MOVE`, course + walk + real + course2): 219 trials. Against 3.1.27 (44332dff) on the 200 trials both have: reached 121 -> 137
+  (17 gained, 1 lost), deaths 2 -> 1, falls 0 -> 0. The two deaths of 3.1.27 (real05, real-explore2, a Rolling Cactus at the start tile) are gone; the new
+  one is real-dig2 (below). The 19 stations new on this branch: 17 pass as expected, and the two that expect a refusal refuse (dig_gap with no blocks,
+  pillar_furniture).
+- CombatHarness travel course (15 ordinary levies, 960 tiles, the ShipWorld copy), two runs: 15/15 arrived, 5720 and 5726 ticks, planner 105 routes found
+  of 105, 84144 and 84118 nodes, pathfinder 86 and 84 calls; 3.1.27: 15/15, 5708 and 5714 ticks, 83621 and 84445 nodes, 84 and 86 calls (five runs span
+  5689-5726 ticks). No ordinary-levy code path changed (every executor change is behind `Abilities.AgentNav`; the planner changes are in `ExpandAgent`).
+- Full agent lab (`-b`, 60b8257): 512 pass / 2 fail, 74 exception lines (the lab's own injected faults, as in movepass3). The fails: "explore: a hostile
+  the body cannot see (inside rock) does not suspend the script" (it fails on the base in the moveplan builder's lab too; not movement), and "craft:
+  build_up climbs the shaft by rope", whose cause is fixed after this run (dd241f3, see Coordinator findings); the craft section alone on dd241f3: 22 pass / 0 fail (all four rope checks pass).
+
+## Coordinator findings handled
+
+- `agentfix: dig_to still refuses to dig out from under furniture it did not place` failed on b18bc9f (found by the moveplan builder): `DIGAROUND` stepped
+  aside and dug down beside the world's Work Bench the body stood in. Furniture in the body's own columns and rows is now refused as before (d83ecdd); the
+  agentfix section alone passes 25/0 (OBSERVED). seg1-042 (Ada's anvil under the body) is refused again, as on regen327.
+- The two craft rope checks (build_up climbs a 15-tile shaft by rope; climb_out by rope) failed on this branch, both from the inherited `ROPESTALL`:
+  (1) its stall mark started as NaN, so every climbing tick counted and the climb was handed to blocks after 40 ticks, about 7 tiles up, and the pillar took
+  the rope down (fixed in 60b8257); (2) at the goal, "no ground to step onto from the rope within 4 tiles" also handed the climb to blocks: at a shaft's
+  mouth the feet are level with the ground's top row, so no step-off qualifies at that row, every time (the full lab on 60b8257 and the integrator's 21/1 on
+  60d66cd4 fail with this message). Not timing and not terrain: the rule is deterministic there. dd241f3 ends the climb at its goal as 3.1.27 did.
+  `ROPELAND` only refuses step-offs onto a floor lower than the start row and is not involved. Reproduced with `AL_ONLY_CRAFT=1`: d83ecdd 20 / 2; with
+  `LEVY_ROPESTALL=0` 22 / 0; dd241f3 22 / 0 in each of three runs, the rope climb the same each time (15 tiles by rope, 16 pieces). 055d200 keeps the
+  handover where no ledge is at the lip (seg1-056) and ends done at a shaft's mouth: craft 22 / 0 in each of two runs.
+- Deaths in the movement lab on this branch alone (d83ecdd, the real part): real-climb2 died "of a hazardous tile" at the desert's top after a faster climb
+  than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die (two runs). `CLIMBHAZARD` stops a
+  climb before it rises into a tile that hurts on touch (23bb414): on 60b8257 real-climb2 lived, but real-dig2 still died 0.9 s in, at the start, "of a
+  hazardous tile" (OBSERVED: `DIGEMBED` found five blocks inside the body's own box at the start and mined two before the death). The real part runs
+  climb_out, then dig_to, from the same start without restoring the ground: the climb had been handed to a pillar (the rope rule fixed in dd241f3) and left
+  blocks in the start's column. On dd241f3, real-dig2 alone and real-climb2 then real-dig2 both reach, no death (OBSERVED, `--move-only` now picks single
+  real trials). The tile that hurts there was not identified.
+- Respawn spread (rc328, 2 distinct columns): `AStand`, `AFit` and `AHazard` are unchanged on this branch (diff from 44332dff); `SINKGUARD` moves a held
+  body up only, never sideways. INFERRED: not this branch. AgentSafeRespawn is not on this branch, so it was not run here.
+- The moveplan builder found that the one-tile "no way" and the 13-minute lake pocket of the squad run were the combat AI holding an unreachable target;
+  their AGENTMARCH fix is on their branch. My own reading of the one-tile case (a queued place whose walk failed "no way") is consistent with it.
+
+## What still fails (biggest first)
+
+1. Long digs and trips past the bench's limits (35 still busy, 24 time limits): a 60-70 tile dig with a copper pickaxe needs 3 rows of blocks a tile at
+   30-45 ticks a block (a player's own pace, OBSERVED in the dig traces); return_home scripts (10 of 13 fail at 75 s).
+2. Goals in the air: go_to arrives at the nearest standable tile 3-4 rows under the goal and the bench's two-row rule counts it as not reached (seg1-036,
+   seg1-038, seg1-063, squad-016/021/111; INFERRED a bench rule, not movement). A dig past a goal in the open (seg2-010, seg1-054) cannot stand there.
+3. Ada's house: seg1-018 plans a jump through the roof. The view record names the roof's tiles "Trees" (palette 1), and the bench rebuilds the roof from it
+   (INFERRED: the record's palette, not the planner).
+4. Furniture the dig must not break: Ada's water droppers under the next row (seg2-024, seg1-007); refused by design.
+5. The squad run's explore that circled one pocket or drifted 200 tiles: explore marks a frontier tile bad only when QuickReach says no, and its walk is
+   walkOnly; not measured here (INFERRED from Builtins.PlanExplore).
+6. Variance: cases near the time limit flip between runs (seg1-025, seg1-037, seg1-080, seg2-037 each reached and timed out on different runs of nearly the
+   same code); one run per build is not enough to call a single flip.
+
+## Proposals for ordinary levies (not applied)
+
+- The lip: `ResolveLocalGoal`'s aim past a drop waypoint takes the same coin toss for every levy; a levy routed down a shaft can jitter on the lip the same
+  way (INFERRED; the CombatHarness course has no shafts). `DROPLIP`'s side test would apply as is.
+- A body set on a tile's centre is 2 px into a wall beside it (Regroup, Leisure, Sit set `NPC.Bottom`; INFERRED).
+- `FALLFIT` and `LEDGEFIT` are planner rules of the agent profile; the levy profile has the same AFit-per-row gap for its own (narrower) body checks.
+
+# moveplan (from movepass4r e178866): the planners and the walk executor against the 12-20 squad run
+
+Goal: the five movement failures the six-agent squad run reported on Levy 3.1.27 (levy-squad-01). The planners (agent profile of
+`Pathfinder.cs`, `AgentWayfinder.cs`, `AgentTravelGo.cs`) and the route follower / walk executor (`SoldierNPC.Route.cs`,
+`SoldierNPC.Movement.cs` behind `Abilities.AgentNav`) are this pass's; dig, climb, pillar, swim and place belong to movepass4r. Every change
+is agent-only and has a `LEVY_*=0` switch.
+
+## The case set
+
+- `realmoves/sq1220/`: `realmoves_extract.py --root /home/user/moveplan-lab/runs --runs sq1,sq2` over the run's two stretches
+  (`sq1` = run-20261220-200352 on the 21:15 autosave, `sq2` = run-20261221-020517 on the end world): 368 cases (516 calls).
+  The bench takes all but explore (8 per run): 308 cases.
+- `realmoves/extra_cases.py` + `sq1220/extra_spec.json`: cases the extractor does not make (a place step's walk, the reported spots),
+  with the kit and terrain of that tick. A case may name `hostiles` ([type, x, y]): the lab spawns them after the rewind and does not
+  clear hostiles during that trial (`agentlink_test.py`, real-move lab).
+
+## The five failures (OBSERVED unless marked)
+
+1. **"no way" for a one-tile move** ((3692,518) -> (3693,518), a2, tick 122393). It was a `place` step's walk, not a go_to. The text
+   "the route planner found no way" is `WhyNoPath`'s last fallback, given whenever a walk made no headway for 8 s with no route in hand.
+   The body did not move at all: for the whole minute before, and the 8 s of the walk, its sample shows state Engage with target NPC 12, a
+   Blue Slime 20 rows down through rock (view record `en`, x 3692.9 y 537.6). An agent action's goal is only read in `ThinkOrder`, which
+   runs after the fight checks: while the combat AI held a target, it held the body. In the lab the walk passes on base with hostiles
+   cleared (as the real-move lab always ran); with the slime spawned where it was, base walks a 4-tile go_to in 14.3 s over 65 tiles
+   (`x1-go4-h`; 1.4 s without it).
+2. **Calypso boxed in at (3380,408) for ~47,000 ticks.** Same cause. Her sample shows Engage with target NPC 15 from tick 14,000 on,
+   two enemies 21-24 tiles west (types 333 and 878) on the ground below her mound; every go_to failed after exactly 8 s ("the route planner
+   found no way", "a gap 23 tiles wide": `WhyNoPath` measured from a body in mid-hop), and her explore ran 0 moves ("suspended for fights
+   77 s of 77 s"). There was no lake in the view record or the pristine world at that spot (INFERRED: the agent read the mound's drops
+   as water). In the lab with hostiles cleared every one of her calls passes on base.
+3. **"no headway for 8 s" / "a way exists, but the body could not get past".** Several causes; the ones found and fixed:
+   - the route follower handed the movement code its path only when the leg's end moved; on a short route that end is the goal and
+     never moves, so a waypoint the body had jumped past stayed at the head of the path and the body turned back for it (sq2-000);
+   - a jump's takeoff waypoint counted as passed from 36 px off, a row lower and two columns over, and the body stood under the landing
+     with a block over its head (sq2-054);
+   - a body resting 2 px on the block beside its centre column (over a hole) had no floor under its centre cell: the plan failed at its
+     first node and the trip fell back to a plain walk that stuck (sq2-055).
+4. **"route refused, 237 tiles for a goal 53 tiles away".** OBSERVED in the run: a walk leg of a trip to (3830,458) (from (3692,518));
+   the route planner's way to the leg's end went 62 tiles back west, as far as (3695,519). That one was a real detour, and the cap did
+   what it is for. On base a walk leg refused by the cap is already planned again with work (movepass4r, LEVY_CAPREPLAN). The second
+   call (a go_to to the trees 48 rows up with the cap off, "no path: the goal is 48 tiles up") still fails on base and on this branch: the
+   plan's climbs are refused by build_up twice (a Magic Water Dropper hangs over the column, "build_up made no headway") and after two
+   failed climbs the trip plans without climbing (zigzag digs, 60 s limit). The cap itself now counts across plus up (below).
+5. **explore drifting or circling.** Its targets were tiles in view checked one at a time with the short search (three tries, then
+   walked anyway); a cave run near the surface scored per tile across like per tile down, and the view is wider than tall, so the far
+   side won (sq1-054: 586 tiles walked, +475 x in 45 s). The targets now come from the planner (below). The surface drift is unchanged
+   in the replays: no frontier tile below the surface was in view (INFERRED: a cave run that finds none should say so or dig down; a
+   design question, not changed).
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **AGENTMARCH** (`SoldierNPC.Brain.cs`, `SoldierNPC.Agent.cs`): while an action walks the body somewhere (a go_to, a trip's leg, the walk
+  to a tile it mines or places) the combat AI's footwork gives way to the walk, the way a regular's map order already does
+  (`MarchWhileEngaged`): the weapon still fires at the held target, the body goes where the action asks. A target the walking body
+  cannot see is let go, so a script never waits on a fight behind rock. No action running, or a wait or a hold: the combat AI fights
+  as before.
+- **REFEED** (`SoldierNPC.Route.cs`): the path handed to the movement code starts again at the route's next waypoint once the route has
+  passed its head.
+- **TAKEOFF** (`SoldierNPC.Route.cs`): a jump's takeoff waypoint is passed only at it or above it, unless the body's own column is open up
+  to the landing.
+- **STARTEDGE** (`AgentWayfinder.cs`): a body resting on the block beside its centre column starts the plan on that column.
+- **CLIMBHEAD** (`AgentWayfinder.cs`): a platform climb is not planned under a block build_up will not mine (rows 4-6 over the feet:
+  furniture on or under it, no pickaxe), the check build_up makes before it rises.
+- **CAPCLIMB** (`Walker.CapBase`, `TravelAction.Decide`): the path cap is a multiple of the tiles across plus the tiles up or down, not of
+  the straight line ("cap 244 = 3 x (53 across + 3 up) + 40 tiles"). A body moves on the tile grid, so a climb 48 up and 20 across is
+  at least 68 tiles long however straight it goes; a way round several times that is still refused.
+- **EXPLOREPLAN** (`Builtins.cs`, `Wayfinder.BeginReach`): explore's targets come from a walk-only flood of the planner from where the
+  body stands: a tile it cannot walk to is no target, a detour counts against a target, and `down` takes only tiles at least two rows
+  below the feet (else it digs down, as it did when nothing open was left). **EXPLOREDEPTH**: a cave run counts a tile down as the
+  view's width over its height tiles across.
+- Lab: `realmoves/extra_cases.py`, case `hostiles`, `sq1220/` cases.
+- Tried and taken out after an A/B (each lost a case base reached and reached none base missed): walking a trip's walk legs on the
+  plan's own cells instead of the route planner's (LEGROUTE: sq1-057), a swimming body ducking under an overhang (SWIMDUCK: sq1-094),
+  closing a failed climb's whole column to the next plan (CLIMBBAN: sq2-055 reached only with it off).
+
+## Numbers
+
+Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = e178866 (movepass4r at the branch point),
+head = c8ea368 (this pass's first set alone, before the merges), tip = 644b11b (this pass plus movepass4r up to b18bc9f; CLIMBBAN
+taken out after it):
+
+| | base | head | tip |
+|---|---|---|---|
+| all | 163 | 163 | **173** |
+| go_to (172) | 84 | 81 | 86 |
+| go_near (42) | 32 | 34 | 34 |
+| dig_to (45) | 17 | 17 | 22 |
+| oracle foot (136) | 110 | 110 | 111 |
+| oracle dig / build | 33 / 4 | - | 39 / 6 |
+| deaths | 0 | 0 | 0 |
+
+Flips base -> tip: gained sq2-000, sq2-054 (REFEED, TAKEOFF), sq1-127, sq2-031, sq2-068, sq2-084, sq2-087, sq2-138 (go_to / go_near;
+REFEED and CAPCLIMB acted, the merged movepass4r executor changes too), sq1-036, sq1-202, sq2-062, sq2-076, sq2-081 (digs: movepass4r's,
+no switch of this pass acted), sq2-074 (explore); lost sq1-087 (go_near, deterministic: passes with every switch of this pass off and
+with only the climb switches on; fails with REFEED and TAKEOFF on and in each single-switch A/B), sq2-055 (go_to, 48 s limit: lost to
+CLIMBBAN; with it taken out, the pushed tip, it arrives in 17.5 s, as do sq2-000 and sq2-054 in 4.0 and 4.5 s), sq2-155 (a dig), sq1-205 and sq2-121 (arrived, counted short by a row).
+
+A/B on the tip build (the switch off against the tip bench, the cases where it acted, at most 12 per run):
+
+| switch | cases | reached on / off | flips |
+|---|---|---|---|
+| AGENTMARCH (hostile cases) | 4 | 3 / 3 | none; x1-go4-h 1.4 s and 3.5 tiles vs 14.3 s and 45 tiles, x2-far-h 15.4 s vs 27.7 s |
+| REFEED | 24 | 15 / 15 | none; sq2-000 4.0 s vs 8.2 s |
+| TAKEOFF | 24 | 15 / 14 | sq2-054 only with it on |
+| CLIMBHEAD | 16 | 3 / 3 | none |
+| CAPCLIMB | 24 | 20 / 20 | none |
+| EXPLOREPLAN | 17 | 15 / 15 | none |
+| CLIMBBAN | 15 | 1 / 2 | sq2-055 only with it off (taken out) |
+
+Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each): base 191 pass, 151 reached, 4 deaths -> tip 191 pass, 154 reached,
+3 deaths; stuck spells 459 -> 400. Lost: vinerope_shaft go / script (40 s and 60 s limits; also lost with ROPELAND off and with REFEED,
+TAKEOFF and STARTEDGE off), walk07 script, real07; gained walk09 (both), real06 (both), real16, real17, real-home1. Deaths: base
+real-explore1, real-explore2, real05; tip real-dig2 (a dig), real18-cavern (go_to script).
+
+Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each): base 15/15, mean arrival 77.1-77.4 s,
+max 92.8-93.4 s, 12 falls, 0 stuck; tip 15/15, 76.9-77.3 s, 92.8-93.2 s, 12 falls, 0 stuck; planner nodes base 83536-84748, tip
+81292-84013 (105 routes found in all eight).
+
+Full agent lab (`-t 08`, AL_TIMEOUT=6000) on the tip: 510 pass / 4 fail, 74 exception lines. The four: "explore: a hostile the body
+cannot see ... does not suspend the script" (fails on base e178866 and on movepass4r b18bc9f in the same section run), the two craft
+rope checks (fail on base too), "agentfix: dig_to still refuses to dig out from under furniture it did not place" (passes on base,
+fails on movepass4r b18bc9f without this pass: its dig-round-furniture commits).
+
+## What still fails (INFERRED unless marked)
+
+- Calypso's and Montiago's enemies were held as targets for thousands of ticks; with AGENTMARCH a walk goes on, but a script still
+  suspends for a fight it can see and never wins (InFight), and the combat AI never writes such a target off (OBSERVED: target 15 held
+  from tick 14,000 to past 36,000). Not changed here: combat and the script engine.
+- The trees 48 rows up (x4-up48, Montiago): build_up drifts the body off the planned column under a Magic Water Dropper twice
+  (OBSERVED in the trace), then the trip plans without climbing and zigzags. build_up is movepass4r's.
+- Walk legs the planner plans as a jump of the full jump height (6 rows on the lab body) that the executor misses (x4-up48's first leg,
+  sq2-055); both planners plan them.
+- explore cave runs near the surface run far along the grass when no frontier below is in view (sq1-054).
+- sq1-087 (above): not found.
+
+# combatleash (from moveplan 0c71e59): the combat AI's hold on agent bodies, scripts waiting on fights, and three deaths
+
+Goal: the stalls moveplan traced to the combat AI (Calypso's 47,000 ticks on the mound, Montiago's slime 20 rows down), scripts that
+suspend for fights the body never takes part in, the two new move-lab deaths, sq1-087, Ada's 42-tile fall in solo c3, and (added by the
+orchestrator) the agent lab's hidden-zombie explore check and an idle body that chased a slime into a shaft. Every change is agent-only
+and has a `LEVY_*=0` switch. Lab dir `/home/user/combatleash-lab/`.
+
+## What the stalls were (OBSERVED unless marked)
+
+- **Calypso (a3, sq1 ticks 12,300-61,000).** Her target 15 was a Wulfrum Gyrator (Calamity) 20 tiles west that kept 25/25 HP for
+  22,000 ticks and bounced in place at x 3359.5. Replayed with the real enemy (`x2-*-r` cases, tML 10 with the run's mod list,
+  `CalamityMod/WulfrumGyrator` spawned by name): `explore` from her spot timed out with 0 moves in 3 of 3 runs with this pass's switches
+  off, the body in Engage the whole time, approaching and backing off the Gyrator and landing nothing ("landed never").
+  Her "boxed in" itself is not combat: she stood among tree trunks at (3380-3382,408) (view record) and "Grass at (3380,409) can't be
+  broken" was a tree on it. The real-move rewind leaves non-solid tiles alone, so the lab world (the 21:15 autosave, after she felled
+  those trees) has none; `trees: true` cases now put the view's trunks back. With trees her go_to's still arrive in the lab
+  (INFERRED: the trunk tiles alone did not make the planner fail; not found).
+- **Montiago (a2).** In the lab his slime 20 rows down never held the body in a wait (Idle, all variants), and moveplan's AGENTMARCH
+  already lets his walks go. With this pass the body lets the slime go 1 s after taking it up (UNSEEN, below).
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **COMBATLEASH** (`SoldierNPC.Leash.cs`, called from `TryEngage`): a target the body has neither hurt (its own `LastLandedTick`) nor
+  closed 2 tiles on is written off after 12 s when there is no line of fire or it is out of reach, or 24 s when it is in reach with a
+  clear line, and remembered (60 s, doubling per repeat to 4 min) so the body goes back to its action. Bosses are never written off.
+  A written-off target that hits the body is a fight again; one written off for want of a line is a fight again once it is in reach with
+  a clear line. N from the data: in the full agent lab and the hostile real-move cases with the switch off, every stall (no hit, no ground
+  closed) that ended in a hit was 5.7 s or shorter, except one 28.8 s stall on a Gyrator that the body then hit once without killing it.
+  The run data cannot attribute hits (the view record has no NPC index), so the lab's own `LastLandedTick` is the evidence.
+- **UNSEEN** (same file): a target the body has never seen since it took it up (no `CanHitLine` from the body, not within 5 tiles) is let
+  go after 1 s for 10 s, or until it shows itself. This is the agent lab's hidden zombie: the combat AI took up a zombie held inside the
+  rock face, walked the body west to it and suspended explore.
+- **FIGHTREAL** (`ScriptEngine.InFight`): a script waits only for its body's held target (not written off), or for seen hostiles in range
+  while the combat AI takes one up within 3 s. Hostiles the combat AI leaves alone (chase bounds, hold fire, written off) no longer
+  suspend a script for good.
+- **SUSPENDLAND** (`ScriptEngine.Tick`): a body in the air finishes its jump or drop before a fight suspends its script (which cancels
+  the action), and after a fight it lands before the script plans its next move. Solo c3 (OBSERVED in the run): "Enemy on screen: Giant
+  Worm" at tick 269,760, the same tick the explore walk's jump peaked at (3009.3,542.2); the script logged a suspension ("0 s of 4 s
+  over 1 fight") and a second move, and the body fell from 542 to 582 by 269,832, moving 17 tiles west while falling. INFERRED: the
+  cancel at the apex (and a move planned from mid-air) left the body carried over the chasm by its Hermes Boots speed. Not reproduced as a
+  death: 13 lab replays of the c3 spot (explore, go_to down the chasm, a hostile spawned the moment the body is over a drop) never fell.
+- **AGENTLEDGE** (`SoldierNPC.Movement.cs` ledge check, `AgentDropSafe` split out of `AgentRouteDropOk`): Levy's own footwork (no agent
+  action walking the body) neither steps off nor gap-jumps a drop the agent's route search would refuse (deeper than `AgentSafeFall` onto
+  ground, onto lava, or into water that is not a pool), and an action's walk off its route does not step off one. An action's walk on its
+  route is left to the route search (cl8 held sq2-153's trip at a ledge its route took; cl9 does not).
+- **CLIMBALIGN** (`AgentTravelGo`), **off by default** (`LEVY_CLIMBALIGN=1` opts in): the walk to a climb's foot ends on the climb's own
+  column. It fixed sq1-087, but in the move lab it looped real04-surface's climb (each climb from the exact column stepped east) and
+  real02-cavern script_go_to died with it on; with it off, both behave as on base (single-case reruns, OBSERVED). WAYCANKILL alone fixes sq1-087.
+- **WAYCANKILL** (`AgentWayfinder.BlockRaw`): the trip planner does not dig or climb through a block vanilla will not break
+  (`WorldGen.CanKillTile` false: grass a tree stands on, altars).
+- Lab: hostiles by name (`lab_spawn_enemy type:"Mod/Name"`), `trees` cases, the combat AI's trace (`fight_trace`, `fight`), a hostile
+  that comes close the moment the body is over a drop (`lab_spawn_when_airborne`, case `hostile_on_air`), the opt-in move part `air`
+  (stations `gap_deep`, `idle_shaft`, `gap_deep_up` on a row of their own), `--move-only-real`, `--e2e-stop-after explore`,
+  `realmoves/solo1220/` (solo c3 cases), new `sq1220` extra cases (`x2-*-r`, `x2-*-t`, `x2-wait-*`, `x1-wait-h`, `x1-gather-h`).
+
+## The two move-lab deaths moveplan saw (real-dig2, real18-cavern)
+
+Both are Rolling Cactus (tile 484) in a desert cave on ShipWorld: "died of a hazardous tile" at (827,382), "touch_damage:484" in the
+trial's hazard list. They are not moveplan's or movepass4r's changes as such (OBSERVED): run alone on the tip, real-dig2 and real18-cavern
+pass with no death with every combination of LEVY_DIGEMBED and LEVY_DIGLIP; base 0c71e59's own full move lab died at the same spots
+(real05-underground, real-explore2, real-climb2, real18-cavern); and the cactus tiles were already somewhere else when the dying trial
+started (real-dig2 tip: first 484 tile at (828,382), next to the start; base: (831,396)). The move lab does not put the real-terrain
+pairs back between trials, so an earlier trial on the same cave start (real-explore2, real-climb2) knocks cacti loose and the later trial
+digs or walks into them. Dig code mining a Rolling Cactus, or the block one rests on, is movepass4r's (the deaths came on dig steps:
+DIGEMBED mined the Wood under one; the trip's dig mined "Rolling Cactus" itself). INFERRED fix for movepass4r: never mine a Rolling
+Cactus or a block that holds one up, as the planners already refuse a block next to spikes.
+
+## sq1-087 (OBSERVED)
+
+With LEVY_TAKEOFF on, the walk to the climb's foot stopped 5 px further west (px 58818 vs 58823), so the climb leg began from feet
+column 3674 or 3676 instead of the planned 3675-3677, and build_up stopped at once: "the way overhead at (3674,442) cannot be cleared:
+Grass ... something rests on it" (a tree). After two failed climbs the trip planned digs, and each dig failed on grass under the next
+tree east ("vanilla does not break a block under a tree"), so the body dug east away from the goal for 30 s. TAKEOFF only changed the
+timing; the faults are that a climb leg starts wherever the walk stopped, and that the planner priced grass under a tree as diggable.
+CLIMBALIGN alone, or WAYCANKILL alone, makes it arrive in 8 s with TAKEOFF on; the tip keeps WAYCANKILL only (8.2 s on e259274).
+
+## Numbers
+
+Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = 0c71e59 (moveplan's tip; 174, moveplan's 173 on
+644b11b plus one). mine = the full bench on cl8 (d1b7a50), with every case where a later change acts rerun on the tip build e259274: the
+10 cases AGENTLEDGE acted on and the 39 cases CLIMBALIGN acted on.
+
+| | base | mine |
+|---|---|---|
+| all | 174 | **176** |
+| go_to (172) | 87 | 88 |
+| go_near (42) | 34 | 35 |
+| dig_to (45) | 22 | 22 |
+| deaths | 0 | 0 |
+
+The tip gains sq1-087 (WAYCANKILL; 8.2 s) and sq2-055 (39.4 s on the tip; base timed out at 48 s). It loses nothing. On cl8, sq2-153 was
+lost: AGENTLEDGE held the trip's route walk at a ledge 828 times. The tip leaves an action's walk on its route to the route search, and
+sq2-153 arrives in 10 s. COMBATLEASH, UNSEEN, FIGHTREAL and SUSPENDLAND never acted on the bench, because hostiles are cleared every 3 s.
+
+Hostile real-move cases (tML 10, the run's mod list, the run's enemies kept, cl7). x2-explore-r is Calypso's explore with the real
+Wulfrum Gyrator. With COMBATLEASH, FIGHTREAL and UNSEEN all off, 3 of 3 timed out with 0 moves, suspended the whole time. With them on,
+3 of 4 ran to their end with 1-5 moves, and one died fighting several Gyrators. With LEVY_COMBATLEASH=0 alone, all 4 explore variants (r,
+h, rt, ht) timed out. With FIGHTREAL=0 alone (leash on), all 4 completed. So the leash is what unsticks the script. FIGHTREAL never acted
+in these cases; it acted once in the full lab. UNSEEN acted on Montiago's slime (x1-place-h, x1-wait-h): "let go of Blue Slime: not seen
+in 1.0 s (19 tiles, no line from the body)".
+
+Air and ledge (move part `air`, 3 runs each):
+- idle_shaft: with LEVY_AGENTLEDGE=0, 1 of 3 idle bodies chased the slime into the 44-deep shaft and died (max feet 775). With it on, 3
+  of 3 lived on cl8 and 3 of 3 on cl9, AGENTLEDGE acting in each.
+- gap_deep with a slime coming close mid-jump: no deaths with SUSPENDLAND on or off. It acted on every run with it on.
+
+A/B on the bench cases where each switch acted (at most 12 per run, the switch off): WAYCANKILL 24 cases, 18 reached on and 18 off, no
+flips. CLIMBALIGN: 24 cases, 8 and 8, no flips; the whole 39 on the tip (off) match cl8 (on) except sq1-087's switch now being WAYCANKILL.
+
+Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each), base 0c71e59 -> tip e259274:
+- reached: 153 -> 153, with no flips.
+- stuck spells: 404 -> 405.
+- deaths: base real-climb2, real-explore2, real05-underground and real18-cavern; tip the first three. All of them are at Rolling Cactus
+  spots (above).
+
+On cl9 (CLIMBALIGN on), the movement lab lost real04-surface and died in real02-cavern. That is why CLIMBALIGN is now off.
+
+Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each):
+- base: 15/15, mean arrival 77.2-77.4 s, max 93.3 s, 12 falls, 0 stuck.
+- mine (cl8): 15/15, 77.0-77.5 s, 92.8-93.3 s, 12 falls, 0 stuck.
+- The planner found 105/105 routes in all eight.
+- This pass's changes are all behind agent-mode or AgentNav checks.
+
+Full agent lab (`-t 08`, AL_TIMEOUT=6000), pass/fail:
+- tip e259274: 510/4.
+- cl9: 509/5.
+- cl8: 509/5, then 511/3.
+- cl7: 511/3.
+- with the switches off (cl5, LEVY_COMBATLEASH=0): 509/5, failing both explore hidden-hostile checks.
+- 74 exception lines in every run, as on moveplan.
+
+The explore hidden-hostile checks pass in every run with this pass on. Three failures are the ones moveplan also saw: the two craft rope
+checks and agentfix's furniture dig. The others came singly and passed when their sections were rerun:
+- companion 3 join (52/0 three times, AGENTLEDGE on and off);
+- player 4 chest wait (47/0 twice);
+- agentfix2 rebind (passed in a full E2E run).
+
+mine_vein ("bag 0 -> 5", needs 6) failed in the full lab on cl9 and on the tip, and passed on cl7 and on cl8 twice. It passes alone
+(AL_ONLY_MINE 44/0 three times, AGENTLEDGE on and off). Open: see below.
+
+## What still fails (INFERRED unless marked)
+
+- Calypso's "boxed in": the lab with her trees put back still walks out, so the cause is not found. Candidates are a tile class the view
+  record does not keep (actuated or half blocks under the trunks), a body standing inside a trunk's base tiles, or a planner start-cell
+  rule for a body on a tree's root.
+- Ada's 42-tile fall is not reproduced. SUSPENDLAND covers the sequence the run shows (a suspension at the jump's apex), but no lab
+  replay has dropped a body that way.
+- A fight that is real but hopeless (copper kit against several Gyrators that keep landing hits) still suspends a script, because the
+  body is being hit. One x2-explore-r replay died that way. A player would run. Retreating is a design call, not changed here.
+- Rolling Cactus deaths in desert caves: dig code (movepass4r).
+- The move lab leaves real terrain changed between trials, so deaths and losses there depend on which trials ran before.
+- mine_vein in the full lab on cl9 and the tip (2 of 2) against cl7/cl8 (3 of 3 passing). cl9's only change from cl8 is that AGENTLEDGE no
+  longer holds an action's route walk; INFERRED candidates: the body now walks a route off a ledge near the vein and some ore drops land
+  out of reach, a sequence effect of earlier sections, or chance. Not found.

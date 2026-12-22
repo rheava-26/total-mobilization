@@ -188,6 +188,7 @@ namespace Levy.Content.NPCs
 			_knockTicks--;
 			if (!IsAlive || NPC.wet || NPC.lavaWet) { _knockTicks = 0; return false; }
 			if (_knockTicks < 9 && NPC.collideY && NPC.velocity.Y >= 0f) { _knockTicks = 0; return false; }
+			OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CKnock); // (agent) the census (lab only)
 			return true;
 		}
 

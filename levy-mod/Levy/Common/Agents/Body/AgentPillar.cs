@@ -14,6 +14,51 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly int _tiles; private int _type, _slot, _startY, _goalY, _placed, _mined, _fails; private TilePlacer _p; private MineAction _mine; private int _floorRow, _airTicks, _settle; private string _lastWhy = "";
 		public PillarUpAction(int tiles, int type) { _tiles = tiles; _type = type; }
+		/// <summary>Lab switch: LEVY_PILLARCLEAR=0 places the block once the feet are within 2 px over the tile (the body still overlaps it).</summary>
+		internal static readonly bool PillarClearOn = Environment.GetEnvironmentVariable("LEVY_PILLARCLEAR") != "0";
+		/// <summary>Lab switch: LEVY_PILLARROPE=0 leaves rope in the tile a pillar block goes into (vanilla then refuses the block).</summary>
+		internal static readonly bool PillarRopeOn = Environment.GetEnvironmentVariable("LEVY_PILLARROPE") != "0";
+		/// <summary>Lab switch: LEVY_PILLARTORCH=0 leaves a torch (or other small tile) in the tile a pillar block goes into (vanilla then refuses the block).</summary>
+		internal static readonly bool PillarTorchOn = Environment.GetEnvironmentVariable("LEVY_PILLARTORCH") != "0";
+		/// <summary>A tile a block cannot be placed into that the body may knock out: a torch, a sign of cave clutter, a plant stem: not solid, not a platform or rope, not grass that a placement cuts by itself.</summary>
+		private static bool Blocker(int x, int y)
+		{
+			if (!TileNav.InBounds(x, y)) return false;
+			Tile t = Main.tile[x, y]; if (!t.HasTile) return false;
+			ushort ty = t.TileType;
+			return !Main.tileSolid[ty] && !Main.tileSolidTop[ty] && !Main.tileRope[ty] && !Main.tileCut[ty] && !TileID.Sets.BreakableWhenPlacing[ty];
+		}
+		/// <summary>Lab switch: LEVY_PILLARALIGN=0 mines the wall column the body overlaps by a few px instead of sliding off it.</summary>
+		internal static readonly bool PillarAlignOn = Environment.GetEnvironmentVariable("LEVY_PILLARALIGN") != "0";
+		private int _aligns;
+		/// <summary>
+		/// The slide (px, smallest first, at most 6) that clears the two rows over the body's head of solid tiles in every column the body covers, the body staying clear of solids where it stands and over the pillar's column;
+		/// 0 when the rows overhead are already clear or no slide clears them (a roof over the pillar column itself is mined as before).
+		/// </summary>
+		private static float AlignShift(NPC n, int headRow)
+		{
+			bool Clear(float left)
+			{
+				int x0 = (int)(left / 16f), x1 = (int)((left + n.width - 1f) / 16f);
+				for (int x = x0; x <= x1; x++) for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(x, headRow - k)) return false;
+				return true;
+			}
+			if (Clear(n.position.X)) return 0f;
+			int cx = (int)(n.Center.X / 16f);
+			for (int d = 1; d <= 6; d++)
+				foreach (int sd in new[] { -1, 1 })
+				{
+					float left = n.position.X + sd * d;
+					if ((int)((left + n.width / 2f) / 16f) != cx) continue;   // the body stays over the pillar's column
+					if (Collision.SolidCollision(new Vector2(left, n.position.Y), n.width, n.height - 2)) continue;
+					if (Clear(left)) return sd * d;
+				}
+			return 0f;
+		}
+		/// <summary>Lab switch: LEVY_PILLARWATER=0 waits for ground under a pillar started in deep water (there is none).</summary>
+		internal static readonly bool PillarWaterOn = Environment.GetEnvironmentVariable("LEVY_PILLARWATER") != "0";
+		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
+		internal static readonly bool PillarRoomOn = Environment.GetEnvironmentVariable("LEVY_PILLARROOM") != "0";
 		public override string Name => "build_up";
 		public override int MaxTicks => 60 * (60 + 10 * Math.Max(1, _tiles));
 
@@ -67,7 +112,7 @@ namespace Levy.Common.Agents.Body
 			{
 				var r = _p.Step(b);
 				if (r == TilePlacer.R.Working) { Progress = "placing a block under the feet"; return null; }
-				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
+				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; _aligns = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
 				_p = null; return null;
 			}
 			bool onGround = b.Npc.AgentGrounded;
@@ -75,20 +120,41 @@ namespace Levy.Common.Agents.Body
 			{
 				_airTicks = 0; _floorRow = fy + 1;
 				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
-				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump
-				for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(cx, headRow - k)) { var mp = new Point(cx, headRow - k); _mine = new MineAction(mp, false); var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				// rope hanging in the tile the next block goes into (a rope climb that could not go on hung it there): taken down first, as vanilla puts no block on a rope tile (seg3-066, LEVY_PILLARROPE)
+				if (PillarRopeOn && Ropes.IsRope(cx, fy)) { SwitchHits.Hit("PILLARROPE"); var rp = new Point(cx, fy); _mine = new MineAction(rp, false) { Careful = true }; var rr = _mine.Start(b); if (rr == null) return null; _mine = null; if (!rr.Ok) return Fail($"build_up stopped ({Done(b)}): the rope at {P(rp)} where the next block goes cannot be taken down: {rr.Reason}"); return null; }
+				// a torch (a dig hangs one every few rows of its shaft) or other small tile in the tile the next block goes into: knocked out first, as vanilla puts no block there (Belle's 48-row pillar out of Ada's shaft stopped at once on a torch; LEVY_PILLARTORCH)
+				if (PillarTorchOn && Blocker(cx, fy)) { SwitchHits.Hit("PILLARTORCH"); var tp = new Point(cx, fy); _mine = new MineAction(tp, false) { Careful = true }; var tr = _mine.Start(b); if (tr == null) return null; _mine = null; if (!tr.Ok) return Fail($"build_up stopped ({Done(b)}): the {AgentWorld.TileName(tp.X, tp.Y)} at {P(tp)} where the next block goes cannot be taken out: {tr.Reason}"); return null; }
+				// (agent) the 20 px body overlaps the wall column of a 2-wide shaft by 2 px: it slides those few px off the wall rather than mine the wall at every row (Belle's pillar out of Ada's shaft mined a wall block a row; LEVY_PILLARALIGN)
+				if (PillarAlignOn && _aligns < 20 && AlignShift(n, headRow) is float sh && sh != 0f)   // (a slide that does not come off in 20 ticks: the wall is mined as before)
+				{ _aligns++; SwitchHits.Hit("PILLARALIGN"); n.position.X += Math.Sign(sh) * Math.Min(Math.Abs(sh), 2f); n.velocity.X = 0f; return null; }
+				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump: over both of the body's columns (the 20 px body bumped a block over its other edge and the jump fell short, LEVY_PILLARROOM)
+				int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
+				for (int k = 1; k <= 2; k++)
+					for (int x = PillarRoomOn ? lx : cx; x <= (PillarRoomOn ? rx : cx); x++)
+						if (TileNav.IsSolid(x, headRow - k)) { if (x != cx) SwitchHits.Hit("PILLARROOM"); var mp = new Point(x, headRow - k); _mine = new MineAction(mp, false) { Careful = true }; var r = _mine.Start(b); if (r == null) return null; _mine = null; if (!r.Ok) return Fail($"build_up stopped ({Done(b)}): the way overhead at {P(mp)} cannot be cleared: {r.Reason}"); _mined++; return null; }
+				if (PillarClearOn && !TilePlacer.Drain(b)) { SwitchHits.Hit("PILLARCLEAR"); return null; }   // the hands free before the jump: under a low roof the body is over the tile for a few ticks only
+				// (agent) a tile that hurts on touch beside or over the rows the jump rises into: the pillar stops there with the reason (LEVY_CLIMBHAZARD)
+				if (BuildUpAction.ClimbHazardOn && BuildUpAction.HazardOver(lx, rx, fy) is Point hz) { SwitchHits.Hit("CLIMBHAZARD"); return Fail($"build_up stopped ({Done(b)}): {AgentWorld.TileName(hz.X, hz.Y)} at ({hz.X},{hz.Y}) is over the climb and hurts on touch; climb elsewhere, or clear it first"); }
 				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
 				b.JumpHeld = true;
 				return null;
 			}
 			_airTicks++;
+			// (agent) swimming in deep water there is no ground to jump from: a block goes into the water under the feet and the body stands on it, as a player builds up out of a flooded shaft
+			// (Sydney's pillar in a water pocket waited 40 s off the ground and stopped with no reason; LEVY_PILLARWATER)
+			if (PillarWaterOn && n.wet && !n.lavaWet && !n.honeyWet && _floorRow == 0 && TileNav.InBounds(cx, fy + 1) && !TileNav.IsSolid(cx, fy + 1) && !TileNav.IsPlatform(cx, fy + 1) && TileNav.IsDeepWater(cx, fy) && AgentWorld.InReach(n.position, cx, fy + 1, 0))
+			{
+				SwitchHits.Hit("PILLARWATER");
+				var wi = b.Bag[slot]; _p = new TilePlacer(slot, wi, new Point(cx, fy + 1)); Progress = "placing a block under the feet in the water"; return null;
+			}
 			// in the air, once the feet are clear of the row the body just left, put a block there; the body lands on it
 			int placeRow = _floorRow - 1;
-			if (n.Bottom.Y <= placeRow * 16 + 2 && !TileNav.IsSolid(cx, placeRow))
+			if (PillarClearOn && n.Bottom.Y > placeRow * 16 - 2 && n.Bottom.Y <= placeRow * 16 + 2 && !TileNav.IsSolid(cx, placeRow)) SwitchHits.Hit("PILLARCLEAR");
+			if (n.Bottom.Y <= placeRow * 16 + (PillarClearOn ? -2 : 2) && !TileNav.IsSolid(cx, placeRow))   // (the feet clear of the tile: vanilla refuses a block the body still overlaps, and under a low roof the next try came after the body had dropped back, LEVY_PILLARCLEAR)
 			{
 				var it = b.Bag[slot]; _p = new TilePlacer(slot, it, new Point(cx, placeRow)); Progress = "placing a block"; return null;
 			}
-			if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): {_lastWhy}"); }
+			if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): " + (_lastWhy.Length > 0 ? _lastWhy : n.wet ? "the body floats in water with no ground under it to jump from" : $"the body stays off the ground at ({cx},{fy}) (falling or sliding) and no jump starts")); }   // (a stop always says why: Sydney's said nothing)
 			Progress = $"pillaring, {_startY - fy} of {_tiles} tiles";
 			return null;
 		}

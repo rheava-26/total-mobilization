@@ -16,7 +16,7 @@ namespace Levy.Common.Agents.Body
 	internal sealed class TilePlacer
 	{
 		public enum R { Working, Placed, Failed }
-		public readonly Point T; private readonly int _slot, _tileType; private int _uses, _prevAnim, _ticks; private bool _drained;
+		public readonly Point T; private readonly int _slot, _tileType; private int _uses, _prevAnim, _ticks, _inTile; private bool _drained;
 		public string Why = "";
 		public TilePlacer(int slot, Item item, Point t) { _slot = slot; _tileType = item.createTile; T = t; }
 
@@ -45,7 +45,7 @@ namespace Levy.Common.Agents.Body
 				anim = d.itemAnimation;
 			});
 			if (!o.Ok) { Why = "the body's hands are busy"; return R.Failed; }
-			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) _uses++;
+			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) { _uses++; var hb = b.Npc.NPC.Hitbox; if (hb.Intersects(new Rectangle(T.X * 16, T.Y * 16, 16, 16))) _inTile++; }
 			_prevAnim = anim;
 			Tile t = Main.tile[T.X, T.Y];
 			if (t.HasTile && t.TileType == _tileType)
@@ -53,7 +53,11 @@ namespace Levy.Common.Agents.Body
 				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, T.X, T.Y, 5);
 				return R.Placed;
 			}
-			if (_uses > 4 || _ticks > 60) { Why = $"vanilla refused to place {it.Name} at ({T.X},{T.Y}) after {_uses} tries"; return R.Failed; }
+			if (_uses > 4 || _ticks > 60)
+			{
+				string what = t.HasTile ? $"; {AgentWorld.TileName(T.X, T.Y)} is in the tile" : _inTile > 0 ? $"; the body was in the tile at {_inTile} of the tries" : _uses == 0 ? "; the hands never came free to use it" : "";
+				Why = $"vanilla refused to place {it.Name} at ({T.X},{T.Y}) after {_uses} tries{what}"; return R.Failed;
+			}
 			return R.Working;
 		}
 	}

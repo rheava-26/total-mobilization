@@ -104,7 +104,7 @@ namespace Levy.Content.NPCs
 			TickGoalJumpDebounce(grounded);
 			bool air = UpdateAerial(grounded);
 			if (_gapAssist > 0 && !air) TickGapAssist(grounded);
-			if (AvatarFlightTick()) { WhyM = Why.MBusyAir; MirrorDummyControls(); return; } // the Avatar of Emptiness fight: the army flies with the commander and is carried where nothing holds it up (SoldierNPC.AvatarFlight.cs)
+			if (AvatarFlightTick()) { WhyM = Why.MBusyAir; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CAvatar); MirrorDummyControls(); return; } // the Avatar of Emptiness fight: the army flies with the commander and is carried where nothing holds it up (SoldierNPC.AvatarFlight.cs)
 
 			if (_doorBusy > 0) _doorBusy--;
 			NudgeOffPlayers();
@@ -116,19 +116,20 @@ namespace Levy.Content.NPCs
 			else WantsToFallThrough = false;
 			if (_dashCooldown > 0) _dashCooldown--;
 			if (_dashTravelCd > 0) _dashTravelCd--;
-			if (TickSetDash()) { WhyM = Why.MBusyAir; _dashTicks = 0; MirrorDummyControls(); return; } // a set-bonus dash (God Slayer, Solar Flare) owns the tick while it lasts (SoldierNPC.SetDash.cs)
+			if (TickSetDash()) { WhyM = Why.MBusyAir; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CSetDash); _dashTicks = 0; MirrorDummyControls(); return; } // a set-bonus dash (God Slayer, Solar Flare) owns the tick while it lasts (SoldierNPC.SetDash.cs)
 			if (_hkPhase == HookPhase.Idle && _rtHookWant) RouteHookTick(grounded);
 			if (_hkPhase == HookPhase.Idle && _hkTrigTicks > 0) HookEvaluate(); // a trigger that held long enough becomes a plan and a cast (SoldierNPC.Hook.cs)
 			if (_hkPhase == HookPhase.Idle) { FallCatchCheck(); HookFollowCommander(); }
-			if (_hkStepUntil != 0 && HookStepBackTick(grounded)) { WhyM = Why.MHook; _dashTicks = 0; MirrorDummyControls(); return; }
+			if (_hkStepUntil != 0 && HookStepBackTick(grounded)) { WhyM = Why.MHook; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CHookFlight); _dashTicks = 0; MirrorDummyControls(); return; }
 			if (_clmOn && TickClimb(grounded)) { WhyM = Why.MClimb; _dashTicks = 0; MirrorDummyControls(); return; } // up a wall face on a planned route: the climb owns the tick
-			if (TickChargeLane(grounded, air)) { WhyM = Why.MDodgeHold; _dashTicks = 0; MirrorDummyControls(); return; } // a charge lane the boss is lining up: across it, not along it (SoldierNPC.ChargeLane.cs)
-			if (TickDodge(grounded, air)) { _dashTicks = 0; if (air) ApplyAltitude(grounded); MirrorDummyControls(); return; }
-			if (_hkPhase != HookPhase.Idle && TickHook(grounded)) { WhyM = Why.MHook; _dashTicks = 0; MirrorDummyControls(); return; } // in flight, reeling or ballistic: the hook owns the tick
+			if (TickChargeLane(grounded, air)) { WhyM = Why.MDodgeHold; OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CChargeLane); _dashTicks = 0; MirrorDummyControls(); return; } // a charge lane the boss is lining up: across it, not along it (SoldierNPC.ChargeLane.cs)
+			if (TickDodge(grounded, air)) { OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CDodge); _dashTicks = 0; if (air) ApplyAltitude(grounded); MirrorDummyControls(); return; }
+			if (_hkPhase != HookPhase.Idle && TickHook(grounded)) { WhyM = Why.MHook; if (!_rtHookWant) OvMove(global::Levy.Common.Agents.Body.AgentOverlap.CHookFlight); _dashTicks = 0; MirrorDummyControls(); return; } // in flight, reeling or ballistic: the hook owns the tick
 			if (_hkAltSeen != 0 && _hkPhase == HookPhase.Idle && Main.GameUpdateCount - _hkAltSeen <= 12u) { _hkGoalNow = new Vector2(_hkAltX, _hkAltY); HookTrigger(HookReason.Altitude); }
 
 			if (!HasMoveGoal)
 			{
+				if (Abilities.AgentNav && AgentSinkGuardOn) AgentSinkGuard();   // (agent) a body held still cannot sink into the solid floor under it
 				WhyM = air || !grounded ? Why.MBusyAir : Why.MNoGoal;
 				Decelerate();
 				_blocked = false; _blockedHard = false; _flying = false; _flyRampTicks = 0;
@@ -156,6 +157,8 @@ namespace Levy.Content.NPCs
 			}
 
 			if (TickDash(goal, dx, dy, grounded, air)) { MirrorDummyControls(); return; }
+			bool leaning = false;
+			if (Abilities.AgentNav && AgentJumpLeanOn) { dx = AgentJumpLean(grounded, air, goal, dx, dy); leaning = !float.IsNaN(_leanX); }   // (agent) a waypoint overhead whose jump a block at one side refuses: the step to the clear side is decided before the goal-jump check (decided after it, the body never moved)
 
 			_blocked = false; _blockedHard = false;
 			int jumpTiles = 0; bool wantFly = false; bool flyUp = false; bool goalJump = false; FlyWhy = 0;
@@ -179,7 +182,7 @@ namespace Levy.Content.NPCs
 				if (agentRun && !walk) { agentAccel = true; accel = Math.Max(0.01f, Abilities.RunAcceleration) * floorAccel; } // Player.runAcceleration (after moveSpeed and the mods' run-speed hooks) instead of the levy's 0.2
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
-				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
+				if (!leaning) ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);   // (a lean is a few px over the body's own floor: no wall, ledge or gap ahead applies to it)
 				if (Abilities.AgentNav && grounded && !_blocked && jumpTiles == 0 && State == SoldierState.Follow && AgentHopHostile(dir, feet)) jumpTiles = Abilities.JumpTiles; // (agent) a hostile standing on the road ahead is jumped over, as a player jumps a slime
 			}
 
@@ -366,8 +369,14 @@ namespace Levy.Content.NPCs
 				int depth = TileNav.DropDepth(ax, fy);
 				if (depth < 0 && !TravelLegacy.On && _pathFromRoute && !Abilities.HasWings && TileNav.IsFloor(ax, fy + FallScanTiles + 1) && !TileNav.HasLava(ax, fy + FallScanTiles + 1)) depth = FallScanTiles;   // the route search takes a fall of exactly FallScanTiles; the scan above stops one row short
 				if (depth < 0 && PathSearch.Travel8On && _pathFromRoute && !Abilities.HasWings && _path.Count > 0 && _path[0].Y - NPC.Bottom.Y > 3 * 16f && Math.Abs((int)(_path[0].X / 16f) - ax) <= 2) depth = FallScanTiles;   // the route's next waypoint is down the column ahead, further than the scan above reaches: a long fall (a shaft) whose far floor the route search checked
+				// (agent) an agent body takes a player's fall damage: Levy's own footwork (no action of the agent's walking it) neither jumps a gap over a drop the agent's route search would refuse nor steps off one,
+				// and an action's walk off its route does not step off one; an action's walk on its route goes where the route search sent it (an idle body chased a Green Slime across a 40-deep shaft and died; LEVY_AGENTLEDGE)
+				bool agentAct = AgentCtl?.Goal.HasValue ?? false;
+				bool agentDeep = Record != null && Record.AgentMode && AgentLedgeOn && !(agentAct && _pathFromRoute) && !AgentDropSafe(ax, fy);
+				bool agentOwn = agentDeep && !agentAct;
 				// a narrow gap with floor on the far side: jump it rather than drop into a pit that cannot be climbed back out of
-				if ((depth < 0 || depth >= GapJumpMinDepthTiles) && TryGapJump(ax, fy, dir, dyPx, ref jumpTiles)) return;
+				if ((depth < 0 || depth >= GapJumpMinDepthTiles) && !agentOwn && TryGapJump(ax, fy, dir, dyPx, ref jumpTiles)) return;
+				if (agentDeep) { SwitchHits.Hit("AGENTLEDGE"); _blocked = true; _blockedHard = true; BlockWhy = 7; return; }
 				if (depth < 0)
 				{
 					if (!TravelLegacy.On && Abilities.HasWings && _wingTime > 0) { wantFly = true; FlyWhy = 7; return; } // a gap wider than a jump: wings fly it
@@ -735,8 +744,10 @@ namespace Levy.Content.NPCs
 		private bool TryJump(int tiles)
 		{
 			tiles = Math.Clamp(tiles, 1, MaxJumpTiles);
-			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && AgentGrounded))   // (an agent body resting on a slope stands: its jump goes, as a player's does)
+			bool swimJump = false;
+			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && (AgentGrounded || (swimJump = AgentSwimJumpOk()))))   // (an agent body resting on a slope stands: its jump goes, as a player's does; so does its jump out of the water at the surface)
 			{
+				if (swimJump) tiles = Math.Max(tiles, Math.Min(Abilities.JumpTiles, MaxJumpTiles));   // (out of the water a player holds the jump: the water drags the first rows of it)
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
 				NPC.netUpdate = true;
 				if (DodgeDebug) Levy.Instance?.Logger.Info($"JUMPDBG t={Main.GameUpdateCount} {SoldierName} tiles={tiles} from {string.Join('<', new System.Diagnostics.StackTrace(false).GetFrames().Skip(1).Take(3).Select(fr => fr.GetMethod()?.Name))} state={State}");
@@ -1226,7 +1237,7 @@ namespace Levy.Content.NPCs
 		// pathfinding (Follow and Haul only)
 		// =====================================================================================================
 
-		private bool UsesPath => State == SoldierState.Follow || State == SoldierState.Haul || State == SoldierState.Resupply || State == SoldierState.ReturnHome || State == SoldierState.SearchDestroy || State == SoldierState.FreeRein || State == SoldierState.Mutiny
+		private bool UsesPath => _ovRoutLed || State == SoldierState.Follow || State == SoldierState.Haul || State == SoldierState.Resupply || State == SoldierState.ReturnHome || State == SoldierState.SearchDestroy || State == SoldierState.FreeRein || State == SoldierState.Mutiny
 			|| (_engPathOk && (State == SoldierState.Engage || State == SoldierState.Shaken));
 
 		/// <summary>
@@ -1300,6 +1311,9 @@ namespace Levy.Content.NPCs
 					// in a shaft the way on is straight down, so 'onward' is a coin toss: never aim into the shaft wall (the look-ahead takes it for a wall and a winged body flies up against it); if both sides are walls, drop straight
 					int fy = TileNav.FeetTile(NPC.Bottom).Y;
 					bool wallAt(float sd) { int ax = (int)((NPC.Center.X + sd * (NPC.width / 2f + LookAheadPx)) / 16f); return TileNav.IsSolid(ax, fy) || TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2); }
+					// (agent) a body held on the lip of the drop by the 2 px of its box over the floor beside the hole steps off that floor's side, not toward 'onward': with the next waypoint
+					// straight down the same column the side flipped each time the centre crossed it, and the body jittered on the lip (seg1-024, seg1-039; LEVY_DROPLIP)
+					if (Abilities.AgentNav && AgentDropLipOn && AgentLipSide() is int lip && lip != 0) { side = lip; SwitchHits.Hit("DROPLIP"); }
 					if (wallAt(side)) side = wallAt(-side) ? 0f : -side;
 				}
 				next.X += side * 24f;

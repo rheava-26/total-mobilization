@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_hurt"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); int d = (int?)j["damage"] ?? 30; n.life = Math.Max(1, n.life - d); return new JObject { ["life"] = n.life, ["max"] = n.lifeMax }; };
 			AgentAdmin.Extra["lab_heal"] = j => { foreach (var a in AgentRegistry.Snapshot()) { var n = a.Npc; if (n != null) n.life = n.lifeMax; } return true; };
 			AgentAdmin.Extra["lab_perf"] = Perf;
-			AgentSpLab.Register(); AgentPlayerLab.Register(); AgentSmallLab.Register(); AgentRespawnLab.Register(); AgentEventsLab.Register(); AgentMoveLab.Register(); AgentRealMoveLab.Register();
+			AgentSpLab.Register(); AgentPlayerLab.Register(); AgentSmallLab.Register(); AgentRespawnLab.Register(); AgentEventsLab.Register(); AgentMoveLab.Register(); AgentRealMoveLab.Register(); AgentPlaceLab.Register(); AgentOverlapLab.Register();
 			AgentAdmin.Extra["lab_real_setup"] = RealSetup;
 			AgentAdmin.Extra["lab_kill"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var n = a?.Npc ?? throw new ArgumentException("no body npc"); n.StrikeInstantKill(); return true; };
 			AgentAdmin.Extra["lab_fast_respawn"] = j => { var a = AgentRegistry.ById((string)j["agent"]); var rec = a?.Record ?? throw new ArgumentException("no record"); if (rec.Dead) rec.RespawnTimer = Math.Min(rec.RespawnTimer, (int?)j["ticks"] ?? 120); return new JObject { ["dead"] = rec.Dead, ["timer"] = rec.RespawnTimer }; };
@@ -161,7 +161,16 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_set_time"] = j => { if (j["day"] != null) { bool day = (bool)j["day"]; Main.dayTime = day; Main.time = j["time"] != null ? (double)j["time"] : day ? 8000 : 4000; } return new JObject { ["day"] = Main.dayTime, ["time"] = Main.time }; }; // no arguments: just reports the clock
 			AgentAdmin.Extra["lab_spawn_enemy"] = j =>
 			{
-				int type = (int?)j["type"] ?? NPCID.GreenSlime; int x = (int)j["x"], y = (int)j["y"];
+				int x = (int)j["x"], y = (int)j["y"]; int type = NPCID.GreenSlime;
+				if (j["type"] != null && j["type"].Type == JTokenType.String)
+				{
+					// a name: "Mod/NpcName" for a mod's NPC (the run's own mod list loaded), else a vanilla internal name ("BlueSlime")
+					string nm = (string)j["type"];
+					if (nm.Contains('/') && ModContent.TryFind<ModNPC>(nm, out var mn)) type = mn.Type;
+					else if (NPCID.Search.TryGetId(nm, out int vid)) type = vid;
+					else throw new ArgumentException("no NPC named " + nm + " (is its mod loaded?)");
+				}
+				else if (j["type"] != null) type = (int)j["type"];
 				int i = NPC.NewNPC(new EntitySource_WorldEvent(), x * 16 + 8, y * 16, type);
 				if (i < 0 || i >= Main.maxNPCs) throw new InvalidOperationException("no free NPC slot");
 				var m = Main.npc[i]; m.SpawnedFromStatue = true; m.timeLeft = 100000000; m.netUpdate = true;

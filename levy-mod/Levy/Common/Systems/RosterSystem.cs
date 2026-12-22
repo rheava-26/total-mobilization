@@ -459,6 +459,7 @@ namespace Levy.Common.Systems
 		public virtual bool Demobilize(SoldierRecord rec)
 		{
 			if (LevyUtil.IsClient || rec == null || rec.Kind != SoldierKind.Regular || !Regulars.Contains(rec) || rec.Reserve) return false;
+			if (global::Levy.Common.Agents.Body.AgentOverlap.Reserve && global::Levy.Common.Agents.Body.AgentSwitch.On(rec)) { global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTRESERVE"); return false; } // (agent) Levy's orders never reach an agent body: its body is not stood down into the reserve (AGENTRESERVE)
 			var commander = OnlineCommander(rec);
 			if (MutinySystem.IsMutinous(rec)) { if (!_reserveBatch) SendToPlayer(commander, LevyUtil.T("Roster.ReserveMutinous", rec.Name), LevyConstants.Mutiny.Alarm); return false; }
 			if (ReserveCount >= LevyConstants.ReserveMax) { if (!_reserveBatch) SendToPlayer(commander, LevyUtil.T("Roster.ReserveFull", LevyConstants.ReserveMax)); return false; }
@@ -520,6 +521,7 @@ namespace Levy.Common.Systems
 				foreach (var r in list)
 				{
 					if (r == null || r.Kind != SoldierKind.Regular || r.Reserve == toReserve) continue;
+					if (toReserve && global::Levy.Common.Agents.Body.AgentOverlap.Reserve && global::Levy.Common.Agents.Body.AgentSwitch.On(r)) { global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTRESERVE"); continue; } // (agent) not one of the army's to stand down (AGENTRESERVE)
 					if (toReserve ? Demobilize(r) : Remobilize(r)) done++; else refused++;
 				}
 			}
@@ -640,7 +642,11 @@ namespace Levy.Common.Systems
 			if (!ArmyHasRoom(rec)) return -1; // the commander's active army size is full: he waits (RosterSystem.ActiveArmy.cs)
 			if (global::Levy.Common.Events.OldOnesArmySystem.BlocksSpawn(rec)) return -1; // Old One's Army: regular levies stand down; only sentries call them up
 			if (global::Levy.Common.Budget.BossSlots.ExtraReserve > 0 && Main.maxNPCs - global::Levy.Common.Budget.CrowdBudget.LiveFreeNpcs() >= 0 && global::Levy.Common.Budget.CrowdBudget.LiveFreeNpcs() <= global::Levy.Common.Budget.BossSlots.ExtraReserve) return -1; // a boss that needed room: bodies wait while its slots are short
-			if (ActiveBodyCount >= LevyConfig.Get.RenderCap - global::Levy.Common.Budget.BossSlots.Squeeze) return -1; // a boss that needed the room holds Squeeze bodies off the field until it is gone
+			if (ActiveBodyCount >= LevyConfig.Get.RenderCap - global::Levy.Common.Budget.BossSlots.Squeeze) // a boss that needed the room holds Squeeze bodies off the field until it is gone
+			{
+				if (!(global::Levy.Common.Agents.Body.AgentOverlap.Room && global::Levy.Common.Agents.Body.AgentSwitch.On(rec))) return -1;
+				global::Levy.Common.Agents.Body.AgentOverlap.Hit("AGENTROOM"); // (agent) an agent body is a player: it respawns whatever "Soldiers on screen" the army fills (AGENTROOM)
+			}
 			int type = ModContent.NPCType<SoldierNPC>();
 			if (type <= 0) return -1;
 			if (rec.Order == SoldierOrder.Regroup && RegroupSpot(rec, out Vector2 beside)) position = beside; // Regroup: a levy that returns to duty appears beside its commander

@@ -8,6 +8,7 @@ using Levy.Common.Agents.Body;
 using Terraria.ID;
 using Levy.Common.Agents.Link;
 using Levy.Common.Agents.Perception;
+using Levy.Common.Movement;
 
 namespace Levy.Common.Agents.Scripts
 {
@@ -193,6 +194,14 @@ namespace Levy.Common.Agents.Scripts
 			Visited.Add(Key(bx / 8, by / 8));
 			if (Dir == 0) Dir = Mode == "W" ? -1 : Mode == "E" ? 1 : (bx < Main.maxTilesX / 2 ? 1 : -1);
 			Point best = Point.Zero; double bestS = double.MinValue; bool blockedAhead = false;
+			// (agent) the targets come from the planner: a walk-only flood from where the body stands says which frontier tiles it walks to and how far round that is (LEVY_EXPLOREPLAN)
+			Wayfinder reach = null;
+			if (ExplorePlanOn && body is AgentBody rb && rb.Npc != null)
+			{
+				try { reach = new Wayfinder(null, null); if (reach.BeginReach(rb, body.FeetTile, v.Rect)) reach.Step(Wayfinder.MaxNodes); else reach = null; }
+				catch (Exception) { reach = null; }
+			}
+			try {
 			for (int x = v.Rect.Left + 1; x < v.Rect.Right - 1; x += 2)
 				for (int y = v.Rect.Top + 2; y < v.Rect.Bottom - 2; y++)
 				{
@@ -207,12 +216,29 @@ namespace Levy.Common.Agents.Scripts
 					for (int ox = -4; ox <= 4; ox += 2) for (int oy = -4; oy <= 4; oy += 2) if (!f.Lit(x + ox, y + oy)) unknown++;
 					if (unknown == 0 && !(Mode == "W" || Mode == "E" || Mode == "surface")) continue;
 					double s = unknown * 2;
+					if (reach != null)
+					{
+						// a tile the body cannot walk to is no target; one it walks to the long way round counts its detour against it; a "down" run takes only tiles below the feet (else it digs down)
+						float rc = reach.ReachCost(x, y); if (float.IsPositiveInfinity(rc)) continue;
+						if (Mode == "down" && dy < 2) continue;
+						s -= Math.Max(0.0, rc - dist) * 0.25;
+						SwitchHits.Hit("EXPLOREPLAN");
+					}
 					switch (Mode)
 					{
 						case "W": case "E": s += Dir * dx * 1.5 - Math.Abs(dy) * 0.8; break;
 						case "surface": s += Dir * dx * 1.5 - Math.Abs(y - SurfaceAt(x)) * 2.0; break;
 						case "down": s += dy * 1.5 + Math.Abs(dx) * 0.2; break;
 						default: // cave: open caves first, sideways as much as down; above the surface it heads for cave mouths
+							if (ExploreDepthOn && reach != null)
+							{
+								// (agent) "as much as" over the view: the view is wider than it is tall, so per tile a target down counts the view's width over its height; on a run near the surface the far side won
+								// every time and the body ran 400 tiles along the grass (sq1-054; LEVY_EXPLOREDEPTH)
+								double k = v.Rect.Height > 0 ? Math.Max(1.0, (double)v.Rect.Width / v.Rect.Height) : 1.0;
+								s += Math.Abs(dx) * 0.8 + Math.Max(0, dy) * 0.9 * k + OpenAround(f, x, y) * 0.15;
+								if (by < Main.worldSurface) s += Dir * dx * 0.6 / k;
+								break;
+							}
 							s += Math.Abs(dx) * 0.8 + Math.Max(0, dy) * 0.9 + OpenAround(f, x, y) * 0.15;
 							if (by < Main.worldSurface) s += Dir * dx * 0.6;
 							break;
@@ -224,6 +250,7 @@ namespace Levy.Common.Agents.Scripts
 						bestS = s; best = new Point(x, y);
 					}
 				}
+			} finally { reach?.EndReach(); }
 			// a W / E / surface run that was blocked by a hostile biome ahead does not turn round and wander back: it stops at the edge
 			if (blockedAhead && (Mode == "W" || Mode == "E" || Mode == "surface") && (bestS == double.MinValue || Dir * (best.X - bx) <= 0))
 			{
@@ -233,7 +260,7 @@ namespace Levy.Common.Agents.Scripts
 			if (bestS > double.MinValue)
 			{
 				// the body's own short search says whether it can get there on foot: a frontier tile behind a wall it cannot climb is passed over for the next best (three tries; then the walk is tried anyway)
-				if (_reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
+				if (reach == null && _reachTries < 3 && !QuickReach(body, best)) { _reachTries++; Bad.Add(Key(best.X, best.Y)); return PlanExplore(body); }
 				_reachTries = 0;
 				var target = best; _planKey = Key(target.X, target.Y); Bad.Add(_planKey); // visited once whatever happens
 				Enqueue($"explore {Mode} to ({target.X},{target.Y})", b => b.GoTo(target, true));
@@ -268,6 +295,10 @@ namespace Levy.Common.Agents.Scripts
 		private readonly List<Vector2> _reachPath = new();
 		/// <summary>Lab switch: LEVY_WAYREACH=0 checks explore targets with the old 3000-node short search.</summary>
 		internal static readonly bool WayReachOn = Environment.GetEnvironmentVariable("LEVY_WAYREACH") != "0";
+		/// <summary>Lab switch: LEVY_EXPLOREPLAN=0 picks explore targets from the view and checks them one at a time with the short search (A/B).</summary>
+		internal static readonly bool ExplorePlanOn = Environment.GetEnvironmentVariable("LEVY_EXPLOREPLAN") != "0";
+		/// <summary>Lab switch: LEVY_EXPLOREDEPTH=0 scores a cave explore's targets per tile across and down alike (A/B).</summary>
+		internal static readonly bool ExploreDepthOn = Environment.GetEnvironmentVariable("LEVY_EXPLOREDEPTH") != "0";
 		/// <summary>The short route search (the body's own abilities, a few thousand nodes) finds a way on foot to the tile. A body that is not a real agent body always passes.</summary>
 		private bool QuickReach(IAgentBody body, Point t)
 		{

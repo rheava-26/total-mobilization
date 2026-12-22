@@ -8,9 +8,10 @@ Run by agentlink_lab.sh. Standard library only.
 import argparse, base64, json, os, statistics, sys, threading, time, urllib.error, urllib.request
 
 P = argparse.ArgumentParser()
-P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-respawn", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-respawn", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-placefix", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission-shot", default=""); P.add_argument("--mission-hold", type=int, default=0)
-P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--move-only-real", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -166,6 +167,7 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("explore checks completed", False, f"{type(e).__name__}: {e}")
+    if A.e2e_stop_after == "explore": return   # investigation: the chain up to the explore checks
     try:
         e2e_queue(tk, adm)
     except Exception as e:
@@ -203,6 +205,11 @@ def e2e():
         import traceback; traceback.print_exc()
         check("craft checks completed", False, f"{type(e).__name__}: {e}")
     try:
+        e2e_placefix(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("placefix checks completed", False, f"{type(e).__name__}: {e}")
+    try:
         e2e_mine(tk, adm)
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -237,6 +244,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("sys e2e checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_overlap(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("overlap checks completed", False, f"{type(e).__name__}: {e}")
     try:
         e2e_unattended(tk)
     except Exception as e:
@@ -374,13 +386,13 @@ def e2e_respawn(tk, adm):
     check("respawn: a saved body put back at world load over a 40-tile shaft appears on the floor beside it, alive and unhurt",
           all(x[0].get("has_body") is True and x[1].get("y") == Y0 - 2 and 2 <= abs(x[1].get("x", 0) - SX) <= 12 and x[1].get("hp") == x[1].get("hp_max") and not x[1].get("dead") for x in wl), str([(x[0], x[1].get("x"), x[1].get("y"), x[1].get("hp")) for x in wl]))
     check("respawn: the world-load placement spreads over the floor (2 or more distinct columns in 4 loads)", len({x[1].get("x") for x in wl}) >= 2, str([x[1].get("x") for x in wl]))
-    sw(spread=0, safe=0)
+    sw(spread=0, safe=0, ledge=0)   # the control turns off every guard against the old fall: the spread, the safe spot and AGENTLEDGE (an idle body never steps off a drop its route search refuses)
     r = admin("lab_world_load_place", agent=aid); time.sleep(1.0); wl0 = (r, body(tk))
     note(f"respawn world load, switches off: {wl0[0]} body ({wl0[1].get('x')},{wl0[1].get('y')})")
     check("respawn: with the spread and safe switches off the same world-load placement puts the body at the commander's spot beside or over the spawn tile (the placement is what the switches move)", wl0[0].get("has_body") is True and abs(wl0[1].get("x", 0) - SX) <= 3, str((wl0[0], wl0[1].get("x"), wl0[1].get("y"))))
     time.sleep(3.0); revive(); admin("lab_heal")
     # ---- restore the lab's world spawn and the agent
-    sw(spread=1, safe=1, digwarn=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
+    sw(spread=1, safe=1, digwarn=1, ledge=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
     tp(adm, x0 + 26, y0 - 1)
 
 
@@ -509,7 +521,8 @@ def e2e_agentfix2(tk, adm):
     tl = []
     for x in range(FX - 4, FX + 14):
         for y in range(y0 - 6, y0): tl.append([x, y, -1])
-        tl.append([x, y0, 1])
+        tl.append([x, y0, -1 if (x - (FX + 1)) % 3 == 0 and x != FX + 1 else 1])   # a hole in every third floor tile: no other three in a row anywhere near, so there is no spot to move the furnace to
+        for y in range(y0 + 1, y0 + 5): tl.append([x, y, 1])
     admin("lab_set_tiles", tiles=tl)
     setitem(adm, FURNACE, 2)
     tp(adm, FX - 2, y0 - 1); time.sleep(0.5)
@@ -589,6 +602,233 @@ def e2e_agentfix2(tk, adm):
         hr = admin("lab_herb_rule"); note(f"agentfix2 herb rule (vanilla IsHarvestableHerbWithSeed): {hr}")
     except Exception as e:
         note(f"agentfix2 herb rule not available: {e}")
+
+
+def e2e_overlap(tk, adm):
+    """overlap (tools/agents/OVERLAP_AUDIT.md): the Levy systems that took an agent body from the action its agent chose. Each rule is A/B'd in this one server with its trigger present:
+    its switch off (Levy's system acts: the overlap reproduced), then on (the action leads). The census (lab_overlap) counts the ticks each system decided for the body while its agent led it."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; F = y0 - 1
+    admin("lab_fix_scene", kind="strip"); admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    clock0 = admin("lab_set_time"); admin("lab_set_time", day=True)
+    S = x0 + 200   # the start column on the strip (x0+151..x0+330: a flat brick floor at y0, open sky over it)
+    spawned = []
+    kit0 = admin("lab_ov_kit", agent=aid); kit0_type = 3507   # the lab agent's Copper Shortsword
+    note(f"overlap: scene strip x {x0 + 151}..{x0 + 330} floor {y0}, start x {S}; world spawn (the stand-in commander) {adm.get('spawn')}; kit {kit0}")
+
+    def spawn(t, x, y, hold=False):
+        r = admin("lab_hold_npc" if hold else "lab_spawn_enemy", type=t, x=x, y=y); spawned.append(r["who"]); return r["who"]
+
+    def clear():
+        for w in spawned:
+            try: admin("lab_release_npc", who=w)
+            except Exception: pass
+        spawned.clear(); admin("lab_clear_hostiles")
+
+    def ready(x=S):
+        settle(tk); clear(); admin("lab_heal"); tool(tk, "resume"); tp(adm, x, F); time.sleep(0.6); events(tk, 0.2)
+
+    def go(tool_name, max_s, args, heal=False, during=None, after_s=None):
+        """starts a body action, polls until its action_done / action_failed event (or max_s); the outcome, the census of the trip, the rules that gave way, and the path."""
+        admin("lab_overlap", agent=aid, reset=True)
+        t0 = time.time(); tick0 = admin("state")["tick"]
+        r = tool(tk, tool_name, **args)
+        ev = None; path = []; fired = False
+        while time.time() - t0 < max_s:
+            for e in events(tk, 0.4, ["action_done", "action_failed"]):
+                if e["kind"] in ("action_done", "action_failed"): ev = e
+            b = body(tk); path.append((b.get("x"), b.get("y")))
+            if heal: admin("lab_heal")
+            if during and not fired and (after_s is None or time.time() - t0 >= after_s): during(); fired = True
+            if ev: break
+        if ev is None: tool(tk, "cancel_action")
+        ov = admin("lab_overlap", agent=aid); b = body(tk)
+        return dict(ok=bool(ev and ev["kind"] == "action_done"), why=((ev or {}).get("text") or "timeout")[:160], secs=round((admin("state")["tick"] - tick0) / 60.0, 1),
+                    census=ov["census"], gave=ov["gave"], end=(b.get("x"), b.get("y")), path=path[::4], start=(r.get("result") or r)) 
+
+    def ab(rule, trial, on_first=False):
+        """the trial with the rule's switch off (Levy's system acts) and on (the action leads), off first unless on_first (a rule whose plain arm leaves a cooldown behind); the switch is left on."""
+        def arm(v):
+            admin("lab_overlap_switch", name=rule, on=v)
+            try: return trial()
+            finally: admin("lab_overlap_switch", name=rule, on=True)
+        if on_first: on = arm(True); off = arm(False)
+        else: off = arm(False); on = arm(True)
+        note(f"overlap {rule} off: {json.dumps(off)[:900]}")
+        note(f"overlap {rule} on: {json.dumps(on)[:900]}")
+        return off, on
+
+    def c(r, k): return r["census"].get(k, 0)
+
+    try:
+        # ---- 1. AGENTSTILL: two zombies walk up while the body mines a vein from where it stands; the combat AI's footwork walked a melee body off its spot
+        def still(zombies=True):
+            ready(S)
+            admin("lab_set_tiles", tiles=[[S + 2 + dx, F - k, 7] for dx in range(3) for k in range(4)])   # 12 copper ore, 3 wide and 4 high beside the body: every block in reach from where it stands
+            if zombies: spawn(3, S - 14, F - 1); spawn(3, S - 20, F - 1)
+            r = go("body_mine_vein", 45, dict(tile=[S + 2, F]), heal=True)
+            admin("lab_set_tiles", tiles=[[S + 2 + dx, F - k, -1] for dx in range(3) for k in range(4)])
+            return r
+        ctl = still(zombies=False)
+        note(f"overlap AGENTSTILL control (no zombies): {json.dumps(ctl)[:500]}")
+        off, on = ab("AGENTSTILL", still)
+        check("overlap AGENTSTILL: with the switch off the combat AI's footwork took the body while its mine_vein held it still (the overlap, zombies coming at it)", c(off, "engage") > 0, json.dumps(off)[:400])
+        check("overlap AGENTSTILL: with it on the action holds the body (the census shows hold, never the fight's footwork) and the vein is mined", c(on, "engage") == 0 and c(on, "hold") > 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 2. MARCHHOOK: a flier hangs 10 tiles over the walk; the body carries a grappling hook
+        def flier():
+            ready(S); admin("lab_ov_kit", agent=aid, hook=84)
+            spawn(2, S + 14, F - 10, hold=True)
+            r = go("body_go_to", 40, dict(tile=[S + 40, F]), heal=True)
+            admin("lab_ov_kit", agent=aid, hook=0)
+            return r
+        off, on = ab("MARCHHOOK", flier)
+        check("overlap MARCHHOOK: with the switch off a walking body with a hook started a hook up toward the flier it fought (the overlap)", c(off, "hook_altitude") > 0, json.dumps(off)[:400])
+        check("overlap MARCHHOOK: with it on the walk starts no hook toward the flier and arrives", c(on, "hook_altitude") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 3. AGENTUNARMED: no weapon in hand, a zombie (held still) 30 tiles east, the goal 18 tiles east
+        def unarmed():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=0)
+            spawn(3, S + 30, F - 1, hold=True)
+            r = go("body_go_to", 30, dict(tile=[S + 18, F]))
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+            return r
+        off, on = ab("AGENTUNARMED", unarmed)
+        check("overlap AGENTUNARMED: with the switch off an unarmed body was walked off its go_to by the stand-away (the overlap)", c(off, "unarmed") > 0 and not off["ok"], json.dumps(off)[:400])
+        check("overlap AGENTUNARMED: with it on the unarmed body walks its go_to to the goal", c(on, "unarmed") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 4. AGENTRESUPPLY: a dry bow (no arrows) and an Armory 20 tiles west; the goal 25 tiles east
+        def resupply():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=39, ammo=0)
+            arm = admin("lab_ov_armory", x=S - 20, y=F)
+            r = go("body_go_to", 35, dict(tile=[S + 25, F]))
+            r["armory"] = arm
+            admin("lab_ov_armory", x=S - 20, y=F, remove=True); admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0)
+            return r
+        off, on = ab("AGENTRESUPPLY", resupply, on_first=True)
+        check("overlap AGENTRESUPPLY: with the switch off a body with a dry bow went on an Armory errand instead of its go_to (the overlap)", c(off, "resupply") > 0, json.dumps(off)[:400])
+        check("overlap AGENTRESUPPLY: with it on the body walks its go_to and never heads for the Armory", c(on, "resupply") == 0 and on["ok"] and on["gave"].get("AGENTRESUPPLY", 0) > 0, json.dumps(on)[:400])
+
+        # ---- 5. AGENTBODYGUARD: a ranged body that King Slime (harmless here) has in its sights, walking 35 tiles
+        def boss():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=39, ammo=40, ammo_n=500)
+            w = spawn(50, S - 12, F - 2); admin("lab_ov_npc", who=w, damage=0); time.sleep(1.0)
+            r = go("body_go_to", 40, dict(tile=[S + 35, F]), heal=True)
+            r["boss"] = admin("lab_ov_npc", who=w)
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0)
+            return r
+        off, on = ab("AGENTBODYGUARD", boss)
+        check("overlap AGENTBODYGUARD: with the switch off the bodyguard rule rewrote the walk's goal while a boss had the body in its sights (the overlap)", c(off, "bodyguard") > 0, json.dumps(off)[:400])
+        check("overlap AGENTBODYGUARD: with it on the bodyguard rule never takes the walking body and the go_to arrives", c(on, "bodyguard") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 6. AGENTROUT: the body routs (as from a boss fight) a second into a 40-tile walk
+        def rout():
+            ready(S)
+            try: return go("body_go_to", 40, dict(tile=[S + 40, F]), during=lambda: admin("lab_rout", agent=aid, on=True), after_s=1.0)
+            finally: admin("lab_rout", agent=aid, on=False)
+        off, on = ab("AGENTROUT", rout)
+        check("overlap AGENTROUT: with the switch off the routed retreat took the walking body (the overlap)", c(off, "routed") > 0, json.dumps(off)[:400])
+        check("overlap AGENTROUT: with it on the walk leads the routed body (still Routed) and arrives", c(on, "routed") == 0 and c(on, "rout_led") > 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 6b. AGENTROUT during a body_wait: a wait guards its spot (placefix LEVY_WAITGUARD: it strikes within 4 tiles), so the rout must not walk the waiting body off it either
+        def rout_wait():
+            ready(S); sx = body(tk)["x"]
+            tool(tk, "body_wait", ticks=900); time.sleep(0.5)
+            admin("lab_overlap", agent=aid, reset=True)
+            admin("lab_rout", agent=aid, on=True); xs = []; t0 = time.time()
+            try:
+                while time.time() - t0 < 6.0: xs.append(body(tk)["x"]); time.sleep(0.5)
+                ov = admin("lab_overlap", agent=aid)
+            finally: admin("lab_rout", agent=aid, on=False); tool(tk, "cancel_action")
+            return dict(drift=max(abs(x - sx) for x in xs), census=ov["census"], gave=ov["gave"], xs=xs[::2], start=sx)
+        off, on = ab("AGENTROUT", rout_wait)
+        note(f"overlap AGENTROUT during body_wait: off {json.dumps(off)[:400]} | on {json.dumps(on)[:400]}")
+        check("overlap AGENTROUT + body_wait: with the switch off the rout walked the waiting body off its spot (the overlap)", off["drift"] > 4, json.dumps(off)[:300])
+        check("overlap AGENTROUT + body_wait: with it on the waiting body keeps its spot (the wait leads, as WAITGUARD's guard does)", on["drift"] <= 4 and c(on, "rout_led") > 0, json.dumps(on)[:300])
+
+        # ---- 7. AGENTFLEE: a Dungeon Guardian (held still) 45 tiles east; the goal 20 tiles east
+        def flee():
+            ready(S); spawn(68, S + 45, F - 3, hold=True)
+            return go("body_go_to", 30, dict(tile=[S + 20, F]))
+        off, on = ab("AGENTFLEE", flee)
+        check("overlap AGENTFLEE: with the switch off the flee ran the walking body off (the overlap)", c(off, "flee") > 0 and not off["ok"], json.dumps(off)[:400])
+        check("overlap AGENTFLEE: with it on the go_to arrives", c(on, "flee") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 8. AGENTFALLBACK: the Autonomous buff (a Spectator commander who read the Guide to Autonomy) at 20% life
+        def fallback():
+            ready(S); admin("lab_autonomous", agent=aid, on=True, life=20)
+            try: return go("body_go_to", 30, dict(tile=[S + 30, F]))
+            finally: admin("lab_autonomous", agent=aid, on=False); admin("lab_heal")
+        off, on = ab("AGENTFALLBACK", fallback)
+        check("overlap AGENTFALLBACK: with the switch off the Autonomous fall-back took the wounded walking body (the overlap)", c(off, "fallback") > 0, json.dumps(off)[:400])
+        check("overlap AGENTFALLBACK: with it on the go_to arrives", c(on, "fallback") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 9. AGENTHOOKFOLLOW: the commander swings on a hook 16 tiles east, 10 up, while the body (with a hook) walks 40 tiles
+        def hookfollow():
+            ready(S); admin("lab_ov_kit", agent=aid, hook=84)
+            admin("lab_commander", x=S + 16, y=F - 10, grapple=True)
+            try: return go("body_go_to", 40, dict(tile=[S + 40, F]))
+            finally: admin("lab_commander", restore=True); admin("lab_ov_kit", agent=aid, hook=0)
+        off, on = ab("AGENTHOOKFOLLOW", hookfollow)
+        check("overlap AGENTHOOKFOLLOW: with the switch off the walking body started a hook after the commander on a hook (the overlap)", c(off, "hook_follow") > 0, json.dumps(off)[:400])
+        check("overlap AGENTHOOKFOLLOW: with it on no hook goes after the commander and the go_to arrives", c(on, "hook_follow") == 0 and on["ok"], json.dumps(on)[:400])
+
+        # ---- 10. AGENTOOA: the Old One's Army starts; the fix arm runs first (the plain arm takes the body off the field)
+        ready(S)
+        admin("lab_overlap", agent=aid, reset=True)
+        admin("lab_ooa", on=True); time.sleep(3.0)
+        o_on = admin("lab_overlap", agent=aid)
+        admin("lab_overlap_switch", name="AGENTOOA", on=False); time.sleep(3.0)
+        o_off = admin("lab_overlap", agent=aid)
+        admin("lab_ooa", on=False); admin("lab_overlap_switch", name="AGENTOOA", on=True); time.sleep(1.0)
+        rb = adm_try("lab_respawn_body", agent=aid); time.sleep(1.5)
+        note(f"overlap AGENTOOA on: {json.dumps(o_on)[:400]} | off: {json.dumps(o_off)[:400]} | respawned {rb}")
+        check("overlap AGENTOOA: with the switch on the Old One's Army leaves the agent body on the field", o_on["has_body"] and o_on["gave"].get("AGENTOOA", 0) > 0, json.dumps(o_on)[:300])
+        check("overlap AGENTOOA: with it off the event took the agent body off the field (the overlap)", not o_off["has_body"], json.dumps(o_off)[:300])
+
+        # ---- 11. AGENTROOM: the army fills "Soldiers on screen" (5 ordinary bodies under a cap of 5); the agent body dies and is due to respawn at once
+        def room():
+            ready(S)
+            rr = admin("lab_ov_room", cap=5, n=5)
+            admin("lab_overlap", agent=aid, reset=True)
+            admin("lab_kill", agent=aid); time.sleep(1.0); tool(tk, "resume")
+            admin("lab_fast_respawn", agent=aid, ticks=30); time.sleep(3.0); tool(tk, "resume")
+            o = admin("lab_overlap", agent=aid)
+            admin("lab_ov_room", cap=rr["cap_was"], drop=rr["made"])
+            for _ in range(6):
+                if admin("lab_overlap", agent=aid)["has_body"]: break
+                adm_try("lab_fast_respawn", agent=aid, ticks=1); tool(tk, "resume"); time.sleep(1.0)
+            if not admin("lab_overlap", agent=aid)["has_body"]: adm_try("lab_respawn_body", agent=aid); time.sleep(1.0)
+            return dict(has_body=o["has_body"], gave=o["gave"], bodies_before=rr["bodies"], cap=rr["cap"])
+        off, on = ab("AGENTROOM", room, on_first=True)
+        check("overlap AGENTROOM: with the switch off the agent body waited off the field while the army filled the render cap (the overlap)", not off["has_body"], json.dumps(off)[:300])
+        check("overlap AGENTROOM: with it on the agent body respawns whatever the render cap", on["has_body"] and on["gave"].get("AGENTROOM", 0) > 0, json.dumps(on)[:300])
+
+        # ---- 12. AGENTRESERVE: the agent's card in the Barracks panel gets Reserve (Stand down all asks it of every levy)
+        def reserve():
+            ready(S)
+            admin("lab_overlap", agent=aid, reset=True)
+            r = admin("lab_ov_reserve", agent=aid); time.sleep(0.5)
+            o = admin("lab_overlap", agent=aid)
+            admin("lab_ov_reserve", agent=aid, unreserve=True); time.sleep(1.0)
+            return dict(has_body=o["has_body"], gave=o["gave"], demobilized=r["demobilized"])
+        off, on = ab("AGENTRESERVE", reserve, on_first=True)
+        check("overlap AGENTRESERVE: with the switch off a Reserve order took the agent body off the field (the overlap)", off["demobilized"] and not off["has_body"], json.dumps(off)[:300])
+        check("overlap AGENTRESERVE: with it on the agent body is never stood down by a Levy order", not on["demobilized"] and on["has_body"] and on["gave"].get("AGENTRESERVE", 0) > 0, json.dumps(on)[:300])
+
+        # ---- the reflexes, measured (not changed): a walk past three hopping slimes; the census shows the dodge, the knockback and the march
+        ready(S)
+        for k in range(3): spawn(1, S + 10 + 9 * k, F - 1)
+        rx = go("body_go_to", 45, dict(tile=[S + 45, F]), heal=True)
+        note(f"overlap reflexes (3 slimes on a 45-tile walk): {json.dumps(rx)[:700]}")
+        check("overlap: the walk past three slimes arrives (the dodge, the knockback and the hop are reflexes that leave the goal alone)", rx["ok"], json.dumps(rx)[:300])
+    finally:
+        try:
+            clear(); admin("lab_commander", restore=True); admin("lab_ooa", on=False); admin("lab_rout", agent=aid, on=False)
+            for n in ("AGENTSTILL", "MARCHHOOK", "AGENTUNARMED", "AGENTRESUPPLY", "AGENTBODYGUARD", "AGENTROUT", "AGENTFLEE", "AGENTFALLBACK", "AGENTHOOKFOLLOW", "AGENTOOA", "AGENTROOM", "AGENTRESERVE"): admin("lab_overlap_switch", name=n, on=True)
+            if not admin("lab_overlap", agent=aid)["has_body"]: adm_try("lab_respawn_body", agent=aid)
+            admin("lab_ov_kit", agent=aid, weapon=3507, ammo=0, hook=0)
+            admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
+        except Exception as e: note(f"overlap cleanup: {e}")
 
 
 def e2e_unattended(tk):
@@ -1721,6 +1961,17 @@ def e2e_craft(tk, adm):
     mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1))
     tpx(adm, SX + 62, f); time.sleep(0.8)
     if has["body_mine_vein"]:
+        # several runs of the same vein: the pickup's dig once took the silver block and the lone gold block on its way to a drop still in the air
+        bad = []
+        for k in range(6):
+            stage(); clear_bag(); adm_try("lab_items_clear")
+            mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1)); tpx(adm, SX + 62, f); time.sleep(0.8)
+            r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
+            lone = tiles_in(SX + 70, SX + 70, f - 5, f - 5, GOLD); silver = tiles_in(SX + 66, SX + 66, f - 5, f - 5, 9)
+            if lone != 1 or silver != 1: bad.append(f"run {k}: lone gold {lone} silver {silver} {stat('lab_craft_stats').get('last_pickup')}")
+        check("craft: body_mine_vein's pickup breaks neither the separate gold block nor the silver block, over 6 runs", not bad, str(bad)[:400])
+        stage(); clear_bag(); adm_try("lab_items_clear")
+        mass(SX + 40, SX + 112, blob); set_tiles(box_tiles(SX + 54, SX + 69, f - 3, f, -1)); tpx(adm, SX + 62, f); time.sleep(0.8)
         n0 = bag_count(tk, "Gold Ore"); g0 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
         r, last, b = act(tk, "body_mine_vein", tile=[SX + 62, f - 4], max_s=200)
         n1 = bag_count(tk, "Gold Ore"); g1 = tiles_in(SX + 55, SX + 72, f - 8, f, GOLD)
@@ -1846,6 +2097,198 @@ def e2e_mine(tk, adm):
     stage(); set_tiles(box_tiles(SX + 40, SX + 43, TY, TY + 2, -1) + box_tiles(SX + 44, SX + 45, TY - 2, TY, -1))
     tpx(adm, SX + 41, TY + 2); time.sleep(0.7)
     mine(SX + 43, TY - 1, "stair step 2 across, 3 up", (SX + 41, TY + 2))
+
+
+# ====================================================================================================== placefix: placement spots and refusals, give by name, wait, bounds, vein drops, the shelter
+def e2e_placefix(tk, adm):
+    """The agent-tool problems of the 2026-12-20 squad run."""
+    x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
+    BENCH, FURN, GRASS_T, TREE_T, AMETHYST_T, GOLD_T = 18, 17, 2, 5, 67, 8
+    want = set((os.environ.get("AL_PLACEFIX") or "place,wait,give,bounds,vein,shelter").split(","))
+    settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+        time.sleep(1.0)
+    admin("give", agent=aid, item="Copper Pickaxe", count=1)
+
+    def stage():
+        settle(tk)
+        set_tiles(box_tiles(SX - 14, SX + 60, f - 20, f, -1) + box_tiles(SX - 14, SX + 60, y0, y0 + 20, 1))
+        adm_try("lab_clear_liquid", x0=SX - 14, x1=SX + 60, y0=f - 20, y1=y0 + 20)
+        adm_try("lab_items_clear")
+        admin("lab_clear_hostiles"); admin("lab_heal"); tool(adm["token"], "resume")
+
+    def at(x, y):
+        tp(adm, x, y); time.sleep(0.7)
+
+    def have(item, n):
+        it = {"Work Bench": 36, "Furnace": 33, "Stone Block": 3, "Dirt Block": 2, "Grass Seeds": 62, "Wood": 9, "Gold Ore": 13, "Amethyst": 181, "Iron Bar": 22}[item]
+        admin("lab_set_item", agent=aid, item=it, count=n)
+
+    def txt(r, b): return (r.get("error") or json.dumps(r.get("result"))) if refused(r) else b.get("last_result", "")
+
+    def place(item, x, y, max_s=30):
+        r = tool(tk, "body_place", item_type=item, tile=[x, y]); b = body(tk) if refused(r) else wait_idle(tk, max_s)
+        return r, txt(r, b)
+
+    def tile(x, y): return admin("lab_tiles", at=[[x, y]])[0]
+
+    if "place" in want:
+        stage(); at(SX, f); have("Work Bench", 1)
+        set_tiles([[SX + 4, y0, -1]])   # a one-tile hole under the asked spot; flat ground beside it
+        r, t = place("Work Bench", SX + 3, f)
+        n = len(admin("lab_find_tile", type=BENCH, x0=SX - 8, x1=SX + 12, y0=f - 4, y1=f))
+        check("placefix place: a Work Bench asked over a hole goes to the nearest spot that takes it, and the answer says so", n == 2 and "nearest spot" in t, f"{t[:260]} | bench tiles {n}")
+        stage(); set_tiles([[x, y0, -1] for x in range(SX - 14, SX + 30) if (x - SX - 4) % 3 == 0]); at(SX, f); have("Furnace", 1)
+        r, t = place("Furnace", SX + 4, f)
+        check("placefix place: with no spot anywhere the refusal names the gap and how to fill it", refused(r) and "flat solid tiles" in t and "fill the gap at (" in t, t[:400])
+        stage(); at(SX, f); have("Stone Block", 5)
+        r, t = place("Stone Block", SX + 3, f - 3)
+        check("placefix place: a block in open air is refused in plain words (what holds a block)", refused(r) and "can hold" in t and "background wall" in t, t[:300])
+        stage(); at(SX, f); have("Stone Block", 5); admin("lab_liquid", kind="water", tiles=[[SX + 4, f - 3]])
+        r, t = place("Stone Block", SX + 3, f - 3)
+        check("placefix place: water beside a tile holds no block, and that is said up front (not after five vanilla tries)", refused(r) and "can hold" in t and "tries" not in t, t[:300])
+        stage(); set_tiles([[SX + 3, y0, GRASS_T]] + [[SX + 3, y, TREE_T] for y in range(f - 4, f + 1)]); at(SX, f)
+        r = tool(tk, "body_mine", tile=[SX + 3, y0]); t = txt(r, body(tk) if refused(r) else wait_idle(tk, 20))
+        check("placefix place: mining the grass under a tree says a tree stands on it", "a tree stands on it" in t, t[:300])
+        stage(); at(SX, f); have("Stone Block", 5); set_tiles([[SX + 3, y0, GRASS_T]])
+        r, t = place("Stone Block", SX + 3, y0)
+        check("placefix place: asking for the ground tile itself says to place one above", refused(r) and "the ground itself" in t and f"({SX + 3},{f})" in t, t[:300])
+        r, t = place("Stone Block", SX + 3, f)
+        check("placefix place: a block goes on grass as a player places it", tile(SX + 3, f) == 1, t[:200])
+        stage(); at(SX, f); have("Grass Seeds", 5); set_tiles([[SX + 3, y0, 0]])
+        r, t = place("Grass Seeds", SX + 3, y0)
+        check("placefix place: grass seeds are sown onto dirt as a player sows them", tile(SX + 3, y0) == GRASS_T, t[:300])
+
+    if "wait" in want:
+        # an enemy that stays away is left there: the wait does not walk off after it
+        stage(); at(SX, f); admin("lab_heal"); time.sleep(2.0)
+        sx = body(tk)["x"]; h = admin("lab_hold_npc", type=3, x=sx + 10, y=f - 1)
+        tool(tk, "body_wait", ticks=600); tool(tk, "resume"); xs = []; t0 = time.time()
+        while time.time() - t0 < 9:
+            xs.append(body(tk)["x"]); time.sleep(0.8); tool(tk, "resume")
+        note(f"placefix wait held enemy 10 tiles off: body x {xs} from {sx}")
+        check("placefix wait: a waiting body does not walk off after an enemy that stays 10 tiles away", max(abs(x - sx) for x in xs) <= 4, f"from {sx}: {xs}")
+        admin("lab_release_npc", who=h["who"]); admin("lab_heal"); settle(tk)
+        stage(); at(SX, f)
+        z = admin("lab_spawn_enemy", type=3, x=SX + 2, y=f)   # a zombie beside the waiting body
+        life0 = admin("lab_npc", who=z["who"])["life"]
+        r = tool(tk, "body_wait", ticks=600); seen = []
+        t0 = time.time()
+        while time.time() - t0 < 14:
+            e = admin("lab_enemy_pos", who=z["who"]); seen.append(e["life"] if e["active"] else 0)
+            if seen[-1] <= 0: break
+            time.sleep(0.5)
+        b = body(tk); lo = min(seen)
+        note(f"placefix wait: zombie life {life0} -> {lo} over {len(seen)} samples; body ({b['x']},{b['y']}) {b.get('last_result')} dbg {adm_try('lab_fight_debug', agent=aid)}")
+        check("placefix wait: a waiting body strikes the zombie beside it", lo <= life0 - 20 or lo == 0, f"zombie {life0} -> {lo}")
+        admin("lab_clear_hostiles"); settle(tk)
+        # what killed the squad's resting bodies: a Clad Crab (Calamity only), and a Demon Eye from above at night
+        for label, who in (("Clad Crab", "CalamityMod/CladCrab"), ("Demon Eye", None)):
+            t = (adm_try("lab_npc_type", name=who) or {}).get("type") if who else 2
+            if not t: note(f"placefix wait: no {label} in this mod set"); continue
+            stage(); at(SX, f); admin("lab_set_time", day=who is not None)
+            z = admin("lab_spawn_enemy", type=t, x=SX + 3, y=f - (0 if who else 6))
+            life0 = admin("lab_npc", who=z["who"])["life"]; hp0 = body(tk)["hp"]
+            tool(tk, "body_wait", ticks=900); tool(tk, "resume"); seen = []; dbg = []; t0 = time.time()
+            while time.time() - t0 < 20:
+                e = admin("lab_enemy_pos", who=z["who"]); seen.append((e["life"] if e["active"] else 0, e["x"] - SX))
+                d = adm_try("lab_fight_debug", agent=aid) or {}; dbg.append(f"{d.get('state')}/{d.get('target')}@{body(tk)['x'] - SX}")
+                if seen[-1][0] <= 0: break
+                time.sleep(0.8); tool(tk, "resume")
+            lo = min(v[0] for v in seen); b = body(tk)
+            note(f"placefix wait {label}: life {life0} -> {lo}; samples {seen[:30]}; brain {dbg[:30]}; body hp {hp0} -> {b['hp']} at ({b['x']},{b['y']})")
+            check(f"placefix wait: a waiting body strikes the {label} that comes at it", lo < life0, f"{life0} -> {lo}")
+            admin("lab_clear_hostiles"); settle(tk); t0 = time.time()
+            while time.time() - t0 < 60:
+                if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+                time.sleep(1.0)
+            admin("lab_heal")
+    if "give" in want:
+        stage(); at(SX, f)
+        friend = admin("lab_second_agent", id="pf2", name="Pvt. Porter", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)
+        have("Wood", 0); have("Gold Ore", 0); have("Iron Bar", 0); have("Iron Bar", 7)
+        inv = tool(tk, "look", what="inventory")["result"]["bag"]
+        other = next(int(l.split(":")[0].split()[-1]) for l in inv if "Copper Pickaxe" in l)
+        before = bag_count(ft, "Iron Bar")
+        r = tool(tk, "body_give", item="Iron Bar", count=4, to="pf2", bag_slot=other); b = wait_idle(tk, 40); t = txt(r, b)
+        after = bag_count(ft, "Iron Bar")
+        check("placefix give: give by name hands over that item even when the named slot holds another", after - before == 4 and bag_count(tk, "Iron Bar") == 3 and bag_count(tk, "Copper Pickaxe") >= 1 and "Iron Bar" in t, f"{before}->{after}: {t[:260]}")
+        r = tool(tk, "body_give", item="Gold Ore", to="pf2"); t = json.dumps(r)
+        check("placefix give: a give of an item not carried is refused", refused(r) and "no Gold Ore" in t, t[:200])
+        admin("lab_remove_agent", agent="pf2")
+
+    if "bounds" in want:
+        stage(); at(SX, f); tool(tk, "set_bounds", clear=True)
+        r = tool(tk, "body_go_to", tile=[SX + 3, f], bounds={"max_distance": 6, "from": [SX, f]}); wait_idle(tk, 30)
+        time.sleep(0.5)
+        r = tool(tk, "body_dig_hold", direction="right", seconds=14, torches=False, rope=False); b = wait_idle(tk, 25); t = txt(r, b)
+        r2 = tool(tk, "body_walk", tiles=12); b = wait_idle(tk, 25)
+        check("placefix bounds: one call's bounds end with it; the next action is not held to its anchor", "your bounds" not in t, t[:300])
+        stage(); set_tiles(box_tiles(SX + 4, SX + 30, f - 3, f, 1)); at(SX, f)
+        tool(tk, "set_bounds", max_distance=6, **{"from": [SX, f]})
+        r = tool(tk, "body_go_to", tile=[SX + 3, f]); wait_idle(tk, 30)
+        tool(tk, "set_bounds", max_distance=60, **{"from": [SX, f]})
+        r = tool(tk, "body_dig_hold", direction="right", seconds=14, torches=False, rope=False); b = wait_idle(tk, 25); t = txt(r, b)
+        check("placefix bounds: new set_bounds hold for the next action", "your bounds" not in t and b["x"] > SX + 7, f"x {b['x']} {t[:300]}")
+        tool(tk, "set_bounds", clear=True)
+
+    if "vein" in want:
+        for label, block, item, type_ in (("gold in a pit", GOLD_T, "Gold Ore", 13), ("amethyst in a pit", AMETHYST_T, "Amethyst", 181)):
+            stage()
+            vein = [[x, y, block] for x in (SX + 4, SX + 5) for y in (y0, y0 + 1)]
+            set_tiles(vein); at(SX, f); have(item, 0)
+            n0 = bag_count(tk, item)
+            r = tool(tk, "body_mine_vein", tile=[SX + 4, y0]); b = wait_idle(tk, 90); t = txt(r, b); time.sleep(1.0)
+            n1 = bag_count(tk, item)
+            left = adm_try("lab_items_near", x=SX + 4, y=f, r=12, type=type_)
+            check(f"placefix vein: {label}: all 4 drops reach the bag", n1 - n0 == 4, f"bag {n0}->{n1} left {left} body ({b['x']},{b['y']}) {t[:300]}")
+
+        # drops at the bottom of a one-wide hole no walk reaches, silver lining one side: the pickup digs, and leaves the silver
+        stage(); hole = [[SX + 4, y, -1] for y in range(y0 + 1, y0 + 9)]
+        set_tiles([[SX + 4, y0, GOLD_T]] + [[SX + 3, y, 9] for y in range(y0, y0 + 9)] + hole); at(SX, f); have("Gold Ore", 0)
+        s0 = adm_try("lab_craft_stats") or {}
+        r = tool(tk, "body_mine_vein", tile=[SX + 4, y0]); b = wait_idle(tk, 120); t = txt(r, b); time.sleep(1.0)
+        s1 = adm_try("lab_craft_stats") or {}; silver = sum(1 for y in range(y0, y0 + 9) if tile(SX + 3, y) == 9); got = bag_count(tk, "Gold Ore")
+        note(f"placefix vein hole: bag {got} silver {silver}/9 digs {s1.get('drop_digs', 0) - s0.get('drop_digs', 0)} {s1.get('last_pickup')} body ({b['x']},{b['y']}) {t[:300]}")
+        check("placefix vein: a drop no walk reaches is dug to or reported, and the dig breaks none of the silver beside it", silver == 9 and (got == 1 or "lie on the ground" in t), f"bag {got} silver {silver}/9 {t[:300]}")
+
+    if "shelter" in want:
+        stage(); set_tiles(box_tiles(SX - 14, SX + 60, y0, y0 + 9, 0)); set_tiles([[x, y0, GRASS_T] for x in range(SX - 14, SX + 60)]); at(SX, f); have("Dirt Block", 10); have("Stone Block", 0)
+        admin("lab_set_time", day=False)
+
+        def covered():
+            bx = body(tk)["x"]; roof = admin("lab_find_tile", type=0, x0=bx - 2, x1=bx + 2, y0=y0, y1=y0)
+            px = admin("lab_body_px", agent=aid); l, rt = int(px["left"] // 16), int((px["right"] - 1) // 16)
+            return all(tile(x, y0) == 0 for x in range(l, rt + 1)) and px["top"] >= (y0 + 1) * 16, f"body px {px} under row {y0}: {[tile(x, y0) for x in range(l - 1, rt + 2)]}"
+        ev, r = run_to_end(tk, "shelter", {"until": "told"}, {}, wait_s=120)
+        ok, d = covered()
+        check("placefix shelter: a pit is dug, the body is in it under a block roof", ev is not None and ev["kind"] == "script_done" and ok, f"{(ev or r).get('text', r)!s:.300} | {d}")
+        z = admin("lab_spawn_enemy", type=3, x=body(tk)["x"] + 3, y=f); admin("lab_heal"); tool(tk, "resume")
+        hp0 = tool(tk, "status")["result"]["body"]["hp"]; time.sleep(8.0); hp1 = tool(tk, "status")["result"]["body"]["hp"]
+        check("placefix shelter: a zombie walking over the roof does not reach the body", hp1 >= hp0, f"hp {hp0}->{hp1}")
+        admin("lab_clear_hostiles"); tool(tk, "resume")
+        ev, r = run_to_end(tk, "shelter", {"open": True}, {}, wait_s=90)
+        b = body(tk)
+        check("placefix shelter: open=true opens the roof and the body climbs out", ev is not None and ev["kind"] == "script_done" and b["y"] < y0, f"body ({b['x']},{b['y']}) ground {y0}: {(ev or r)!s:.300}")
+        # until dawn
+        stage(); set_tiles(box_tiles(SX - 14, SX + 60, y0, y0 + 9, 0)); at(SX + 20, f); have("Dirt Block", 0); admin("lab_set_time", day=False); tool(tk, "resume")
+        r = tool(tk, "run_script", name="shelter", args={}, stop={}); t0 = time.time(); closed = None
+        while time.time() - t0 < 100 and not closed:
+            for e in events(tk, 3.0):
+                if "covered" in e.get("text", "") or e["kind"] in ("script_stuck", "script_done"): closed = e
+        ok, d = covered()
+        check("placefix shelter: with no blocks carried it roofs with the dirt it dug, and waits for dawn", r.get("ok") and closed is not None and closed["kind"] == "script_progress" and ok, f"{r.get('error')} {(closed or {}).get('text')!s:.200} | {d}")
+        time.sleep(45.0); ss = tool(tk, "script_status")
+        check("placefix shelter: waiting at night is not 'stuck'", "shelter" in json.dumps(ss) and "waiting for dawn" in json.dumps(ss), json.dumps(ss)[:300])
+        admin("lab_set_time", day=True); tool(tk, "resume"); done = None; t0 = time.time()
+        while time.time() - t0 < 90 and not done:
+            for e in events(tk, 3.0):
+                if e["kind"] in ("script_stuck", "script_done"): done = e
+        b = body(tk)
+        check("placefix shelter: at dawn it opens and climbs out", done is not None and done["kind"] == "script_done" and b["y"] < y0, f"body ({b['x']},{b['y']}) {(done or {}).get('text')!s:.300}")
+        admin("lab_set_time", day=True)
 
 
 def e2e_wormhole(tk, adm):
@@ -3251,7 +3694,7 @@ def e2e_player(tk, adm):
     cm0 = tool(tk, "chests").get("result", {})
     ids0 = [c["chest"] for c in cm0.get("chests", [])]
     check("player 5: chests lists the chest the agent opened and took from (its contents as last seen) and the one it put into", ci in ids0 and any("Wood" in s or "Gel" in s for c in cm0["chests"] if c["chest"] == ci for s in c["items"]) or ci in ids0, json.dumps(cm0)[:400])
-    check("player 5: a chest the agent never looked into is not remembered", ch2["chest"] not in ids0, json.dumps(cm0)[:300])
+    check("player 5: a chest the agent never looked into is not remembered", not any(c["chest"] == ch2["chest"] and not c.get("gone") for c in cm0.get("chests", [])), json.dumps(cm0)[:300])   # by identity: a memo at ch2's index that is not gone is at ch2's tile, so a memory of ch2; a gone one is an earlier chest whose index the world reused
     pk = tool(tk, "peek_chest", chest=ch2["chest"]); time.sleep(1.2)
     cm1 = tool(tk, "chests").get("result", {}); m2 = [c for c in cm1.get("chests", []) if c["chest"] == ch2["chest"]]
     check("player 5: after peek_chest the chest is remembered with its contents and when it was seen", len(m2) == 1 and any("x5" in s or "5" in s for s in m2[0]["items"]) and m2[0]["seen_s_ago"] >= 0 and "seen_at" in m2[0], json.dumps(m2)[:300])
@@ -3424,6 +3867,7 @@ KP = KD + [[94, 40]]                              # + Wood Platforms
 K0 = []
 KWO = [[9, 40]]                                   # Wood only (blocks to pillar or bridge with)
 KPO = [[94, 40]]                                  # Wood Platforms only
+KDB = KD + [[2, 40]]                              # + Dirt Blocks (a dig or a pillar lays them)
 
 
 def mv_trials(st):
@@ -3485,6 +3929,19 @@ def mv_trials(st):
         "cliff_up": [go(kit=KWO, name="go_wood", max_s=60), go(kit=KR, name="go_rope", max_s=60), go(kit=KD, name="go_pick", max_s=90), go(kit=KPO, name="go_platforms", max_s=60), walkonly(kit=KW)],
         "bridge_gap": [go(kit=KPO, name="go_platforms", max_s=60), go(kit=KWO, name="go_wood", max_s=60), go(kit=K0, expect="refuse", name="go_nothing")],
         "walk_round": [go(), sgo()],
+        # the movepass4 findings (movepass4r)
+        "dig_gap": [dig(kit=KDB, max_s=60), dig(kit=KD, name="dig_to_noblocks", expect="refuse", max_s=60), go(kit=KDB, max_s=60)],
+        "hop_one": [walkonly(expect="reach"), go(kit=K0, name="go_nothing")],
+        "notch_lean": [walkonly(expect="reach"), go()],
+        "pillar_furniture": [("build_up", "body_build_up", {"tiles": 10}, KDB, 40, "refuse", None, None)],
+        # the movepass4r-2 findings (--move-part course2)
+        "lake_ledge": [go(max_s=40), sgo(max_s=60)],
+        "lake_gap": [go(max_s=40), sgo(max_s=60)],
+        "lake_lip": [go(max_s=40), sgo(max_s=60)],
+        "place_pocket": [("place", "body_place", {"tile": ex.get("place"), "item_type": "Stone Block"}, KD + [[3, 20]], 20, "reach", None, None)],
+        "pillar_torch": [("build_up", "body_build_up", {"tiles": 14, "item": "Dirt Block"}, KDB, 60, "reach", None, None)],
+        "dig_tree": [dig(kit=KD, max_s=60), dig(kit=KD + [[3506, 1]], name="dig_to_axe", max_s=60)],
+        "bridge_bump": [("bridge_to", "body_bridge_to", {}, KP, 60, "reach", None, None)],
     }
     return T.get(sid, [go()])
 
@@ -3500,12 +3957,18 @@ def mv_reset(tk, adm):
 
 
 def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None):
-    """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record."""
+    """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record.
+    --move-only with a real-terrain label (real-dig2, real18-cavern) runs only those of the real part (the course's own filter is by station)."""
+    ronly = [x for x in A.move_only.split(",") if x.startswith("real")]
+    if ronly and label.startswith("real") and label not in ronly: return {}
+    if A.move_only_real and label.startswith(("real", "walk")) and label not in A.move_only_real.split(","): return {}   # --move-only-real: only these labels of the real-terrain and walk parts
     aid = adm["id"]; sx, sy = start; gx, gy = goal
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
     hz = adm_try("lab_move_hazards", x0=sx, y0=sy, x1=gx, y1=gy) if not label.startswith(("plat", "rope", "vine", "hell", "stairs", "half", "tunnel", "low", "gap", "ledge", "water", "lava", "honey", "doors", "tree", "vines", "sand", "minecart", "thin", "cobweb", "fall", "pit", "dig_wet", "shaft", "floor", "perch", "notch", "slope", "flat", "wall", "pocket", "cliff", "bridge")) else None
+    air = (extra_rec or {}).pop("air_arm", None) if extra_rec else None
+    if air: admin("lab_spawn_when_airborne", agent=aid, type=air[0], dx=air[1], dy=air[2], min_drop=air[3])   # a hostile comes close the moment the body is over a drop of min_drop rows (move part "air")
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
     t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
@@ -3525,7 +3988,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
             else: tool(tk, "cancel_script")
     else:
         a2 = dict(args)
-        if tl in ("body_go_to", "body_dig_to"): a2["tile"] = [gx, gy]
+        if tl in ("body_go_to", "body_dig_to", "body_bridge_to"): a2["tile"] = [gx, gy]
         r = tool(tk, tl, **a2); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
         if refused(r): ended = "refused"; text = started
         else:
@@ -3543,6 +4006,8 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
                     lastpos = pos
             else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
     secs = round(time.time() - t0, 1)
+    air_st = None
+    if air: air_st = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
     rep = admin("lab_move_track", agent=aid, stop=True) or {}
     try: deaths_ev = [e.get("text", "")[:300] for e in events(tk, 0.05, ["death"])]
     except Exception: deaths_ev = []
@@ -3552,13 +4017,15 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     reached = fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
     if tl == "script:climb_out": reached = feet_y is not None and feet_y <= gy + 1 and (rep.get("deaths") or 0) == 0   # a climb passes when the feet reached the row
     if tl == "body_hold": reached = fx is not None and (rep.get("max_feet_y") or sy) <= sy + 1 and (rep.get("deaths") or 0) == 0   # a hold passes when the body never dropped below its start row
+    if tl == "body_place": reached = (text or "").startswith("OK: placed") and (rep.get("deaths") or 0) == 0   # a placement passes when the block went down
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
+    if air: rec["air_spawn"] = air_st
     with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
     log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")
     return rec
@@ -3573,7 +4040,7 @@ def move_course(tk, adm, c):
         if only and st["id"] not in only: continue
         for (name, tl, args, kit, max_s, expect, start, goal) in mv_trials(st):
             s0 = start or st["start"]; g0 = goal or st["goal"]
-            if not A.move_keep: admin("lab_move_course")   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
+            if not A.move_keep: admin("lab_move_course", **({"set": c["set"]} if c.get("set") else {}))   # every trial on a fresh course: what an earlier trial dug, hung or placed is gone
             orc = admin("lab_move_oracle", x0=s0[0], y0=s0[1], x1=g0[0], y1=g0[1], jump=jump or 5)
             try:
                 rec = mv_trial(tk, adm, st["id"], name, tl, args, kit, max_s, s0, g0, {"expect": expect, "oracle": orc.get("reachable"), "station_extra": st.get("extra")})
@@ -3719,6 +4186,33 @@ def e2e_move():
         try: move_real(tk, adm, c["box"])
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
+    if "air" in parts:   # (combatleash, opt-in) a script's walk across a deep gap, with a hostile coming close mid-jump: the body must not drop into the gap
+        try:
+            for rep in range(3):   # an idle body (no action) with a slime across a deep shaft: Levy's own chase must not walk it off the edge
+                ca = admin("lab_move_course", set="air"); st = [x for x in ca["stations"] if x["id"] == "idle_shaft"][0]; aid = adm["id"]
+                mv_reset(tk, adm); admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+                tp(adm, *st["start"]); admin("lab_move_kit", agent=aid, items=KW); time.sleep(0.5)
+                admin("lab_move_track", agent=aid, start=True)
+                sl = admin("lab_spawn_enemy", type=1, x=st["goal"][0], y=st["goal"][1])
+                time.sleep(20.0)
+                rep_ = admin("lab_move_track", agent=aid, stop=True) or {}; b = body(tk); admin("lab_clear_hostiles")
+                rec = {"label": f"idle_shaft{rep}", "trial": "idle", "tool": "-", "start": st["start"], "goal": st["goal"], "end": [b.get("x"), b.get("y")], "reached": (rep_.get("deaths") or 0) == 0 and (rep_.get("max_feet_y") or 0) < st["f"] + 3, "ended": "idle", "text": f"slime {sl}", "secs": 20}
+                for k in ("deaths", "falls", "fall_damage", "min_life", "max_feet_y", "switch_hits", "samples", "fight_trace"): rec[k] = rep_.get(k)
+                with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
+                log(f"MOVE idle_shaft{rep}/idle alive={(rep_.get('deaths') or 0) == 0} max_feet_y={rep_.get('max_feet_y')} (floor {st['f'] - 1}) falls={rep_.get('falls')}/{rep_.get('fall_damage')}dmg min_life={rep_.get('min_life')} end={rec['end']}")
+            for si in (0, 2):
+                for rep, md in enumerate((20, 30, 40)):   # the hostile comes when the drop under the body first reaches md rows: early, mid and late in the jump
+                    ca = admin("lab_move_course", set="air"); st = ca["stations"][si]
+                    mv_trial(tk, adm, f"{st['id']}{rep}", "queue_go", "script:queue", {"steps": [{"action": "go_to", "tile": st["goal"], "walk_only": True}]}, KW, 40, st["start"], st["goal"], {"expect": "reach", "air_arm": [1, 2, -2, md]})
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move air threw {type(e).__name__}: {e}")
+    if "course2" in parts:   # the movepass4r-2 stations, on a row of their own after everything else (the default course and the real pairs are as before)
+        try:
+            c2 = admin("lab_move_course", set="mp4r2"); c2["set"] = "mp4r2"
+            with open(os.path.join(A.out, "move_course2.json"), "w") as f: json.dump(c2, f, indent=1)
+            move_course(tk, adm, c2)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move course2 threw {type(e).__name__}: {e}")
     if A.move_hold > 0: note(f"move: holding the server {A.move_hold} s for probes"); time.sleep(A.move_hold)
     rows = [json.loads(l) for l in open(MV_OUT)]
     note(f"move done: {len(rows)} trials, reached {sum(r['reached'] for r in rows)}, deaths {sum((r.get('deaths') or 0) for r in rows)}, falls {sum((r.get('falls') or 0) for r in rows)}")
@@ -3819,7 +4313,20 @@ def rm_trial(tk, adm, c, terr, jump):
             near = lambda e, px, py: abs(e[0] - px) <= 3 and -3 <= e[1] - py <= 1
             rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
                              "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
-            for i in range(0, len(ed), 4000): admin("lab_rm_rewind", edits=ed[i:i + 4000])
+            drops = []
+            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
+            rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
+            if c.get("trees"):   # the case asks for the view's trees back (the rewind leaves non-solid tiles alone): a trunk tile on every open cell the view saw a tree in
+                tx0, tx1, ty0, ty1 = t["box"]; wx0, wx1, wy0, wy1 = w["box"]; tid = next((k for k, n in t["pal"].items() if n == "Trees"), None); put = []
+                for r_, rle in enumerate(t["rows"]):
+                    y = ty0 + r_; x = tx0
+                    for i in range(0, len(rle), 2):
+                        v, n = rle[i], rle[i + 1]
+                        if v >= 0 and v % 8 == 4 and str(v // 8) == tid:
+                            for xx in range(x, x + n):
+                                if wx0 <= xx <= wx1 and wy0 <= y <= wy1 and w["rows"][y - wy0][xx - wx0] in "01": put.append([xx, y, 5])
+                        x += n
+                rec["rewind"]["trees"] = admin("lab_raw_tiles", tiles=put) if put else 0
         pr = admin("lab_rm_probe", x=sx, y=sy); rec["start_probe"] = pr
         if goal: rec["goal_probe"] = admin("lab_rm_probe", x=gx, y=gy, r=2)
         if not (pr.get("fits") and (pr.get("standable") or pr.get("wet") or pr.get("rope"))):
@@ -3833,6 +4340,13 @@ def rm_trial(tk, adm, c, terr, jump):
             return rec
         tp(adm, sx, sy)
         k = admin("lab_rm_kit", agent=aid, items=c.get("kit", []), wear=c.get("wear", [])); rec["kit_given"] = k; time.sleep(0.4)
+        late = (adm_try("lab_rm_clear_drops") or {}).get("drops") or []   # drops that came loose after the rewind (a frame update a tick later)
+        hostile = bool(c.get("hostiles"))   # a case that names hostiles (type, x, y) gets them spawned and kept for the trial (the run's own enemies at that moment), not cleared
+        if hostile:
+            admin("lab_clear_hostiles"); rec["hostiles"] = [admin("lab_spawn_enemy", type=h[0], x=h[1], y=h[2]) for h in c["hostiles"]]
+        if late:
+            if rec.get("rewind") is None: rec["rewind"] = {}
+            rec["rewind"]["drops"] = (rec["rewind"].get("drops") or []) + late
         if A.rm_probe:   # investigation: the world as the trial sees it (class digits: 0 open, 1 liquid, 2 solid, 3 platform, 4 other) and the route planner's own route start -> goal
             rec["map"] = admin("lab_rm_classes", box=[sx - 34, sx + 34, sy - 14, sy + 8])
             if goal: rec["route"] = adm_try("lab_move_route", agent=aid, x0=sx, y0=sy, x1=gx, y1=gy)
@@ -3840,6 +4354,9 @@ def rm_trial(tk, adm, c, terr, jump):
                 bx0, bx1, by0, by1 = (sx - 12, sx + 12, sy - 5, sy + 6) if A.rm_probe_box == "start" else [int(v) for v in A.rm_probe_box.split(":")]
                 pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
+        if c.get("hostile_on_air"):   # a hostile that comes on screen when the body is first in the air over a drop of min_drop rows or more: [type, dx, dy, min_drop]
+            ha = c["hostile_on_air"]; hostile = True
+            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3])
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""
@@ -3854,7 +4371,7 @@ def rm_trial(tk, adm, c, terr, jump):
                     for e in events(tk, 2.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
                         if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
                     if done: ended = done["kind"]; text = done.get("text", ""); break
-                    admin("lab_clear_hostiles")
+                    if not hostile: admin("lab_clear_hostiles")
                 else: tool(tk, "cancel_script")
         else:
             r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
@@ -3866,13 +4383,15 @@ def rm_trial(tk, adm, c, terr, jump):
                     if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
                     time.sleep(0.5); n += 1
                     if n % 6 == 0:
-                        admin("lab_clear_hostiles"); pos = (b.get("x"), b.get("y"))
+                        if not hostile: admin("lab_clear_hostiles")
+                        pos = (b.get("x"), b.get("y"))
                         if pos == lastpos and len(dbg) < 3:
                             d = adm_try("lab_move_debug", agent=aid)
                             if d: dbg.append({"t": round(time.time() - t0, 1), "pos": pos, "still": d.get("still"), "route": (d.get("route") or "")[:300]})
                         lastpos = pos
                 else: tool(tk, "cancel_action"); time.sleep(0.3); text = body(tk).get("last_result", "")
         rec["secs"] = round(time.time() - t0, 1)
+        if c.get("hostile_on_air"): rec["air_spawn"] = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
         rep = admin("lab_move_track", agent=aid, stop=True) or {}
         b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1
         tol = 4 if c["call"].startswith("script:") else (int(c["args"].get("reach_tiles", 4)) + 1 if c["call"] == "go_near" else 2)
@@ -3884,7 +4403,7 @@ def rm_trial(tk, adm, c, terr, jump):
         elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
         reached = bool(reached) and (rep.get("deaths") or 0) == 0
         rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
-        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y"):
+        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight"):
             rec[kk] = rep.get(kk)
         rec["samples"] = rep.get("samples", [])[-30:]
         return rec
@@ -4086,11 +4605,25 @@ def main():
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_move:
         e2e_move(); log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_overlap:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_overlap(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("overlap checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_realmove:
         try: e2e_realmove()
         except Exception as e:
             import traceback; traceback.print_exc()
             check("realmove checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_placefix:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_placefix(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("placefix checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_mine:
         adm = admin("lab_real_setup"); time.sleep(1.0)

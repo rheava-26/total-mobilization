@@ -119,11 +119,18 @@ namespace Levy.Common.Agents.Scripts
 			if (rec != null && rec.Dead) { Died(); return; }
 			RoadHits(); TravelStance(rec);
 			// fights belong to Levy's AI (a travelling script walks on past them while the body is healthy: see Travelling)
-			if (InFight() && !TravelPasses())
+			if (!Sheltered && InFight() && !TravelPasses())
 			{
+				// (agent) a body in the air finishes its jump or drop before the script lets go of it: a walk cancelled mid-jump over a chasm left the body falling where its speed carried it
+				// (solo c3 1:14:57: a Giant Worm came on screen at the top of explore's jump at (3009,542), the walk was cancelled, and Ada fell 42 tiles at full HP; LEVY_SUSPENDLAND)
+				if (!Suspended && body.IsBusy && SuspendLandOn && A.Soldier is global::Levy.Content.NPCs.SoldierNPC sn && !sn.AgentGrounded && !sn.NPC.wet) { if (_airHeld++ == 0) { AirDeferrals++; global::Levy.Common.Movement.SwitchHits.Hit("SUSPENDLAND"); } FightTicks++; LastProgressTick = Main.GameUpdateCount; return; }
+				_airHeld = 0;
 				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
 			}
+			_airHeld = 0;
+			// (agent) after a fight a body still in the air lands before the script plans its next move: a move planned from mid-jump steered the body on over the drop (LEVY_SUSPENDLAND)
+			if (Suspended && !body.IsBusy && SuspendLandOn && A.Soldier is global::Levy.Content.NPCs.SoldierNPC sl && !sl.AgentGrounded && !sl.NPC.wet) { LastProgressTick = Main.GameUpdateCount; return; }
 			if (Suspended) { Suspended = false; Progressed(); }
 			if (Main.GameUpdateCount % 10 == 0)
 			{
@@ -165,24 +172,49 @@ namespace Levy.Common.Agents.Scripts
 			return false;
 		}
 
+		/// <summary>Lab switch: LEVY_FIGHTREAL=0 suspends a script for any hostile it can see in range, as before (A/B). On: only fights the body can take part in count (below).</summary>
+		public static readonly bool FightRealOn = Environment.GetEnvironmentVariable("LEVY_FIGHTREAL") != "0";
+		/// <summary>Ticks a seen hostile may wait for the combat AI to take it up before the script stops waiting for it.</summary>
+		public const int FightPickupTicks = 180;
+		public static long FightsIgnored, AirDeferrals;
+		/// <summary>Lab switch: LEVY_SUSPENDLAND=0 cancels the body's action the moment a fight suspends the script, in the air or not (A/B).</summary>
+		public static readonly bool SuspendLandOn = Environment.GetEnvironmentVariable("LEVY_SUSPENDLAND") != "0";
+		private int _airHeld;
+		private uint _idleSince; private bool _ignoredNoted;
+
+		/// <summary>
+		/// The script waits for a fight while Levy's combat AI has one the body can take part in: its held target (in range and seen), or hostiles in range that it can see while the combat AI
+		/// takes one up within <see cref="FightPickupTicks"/>. A hostile the body has written off (no way to it, no line, nothing lands: SoldierNPC.Leash.cs) does not count, nor hostiles the
+		/// combat AI leaves alone for that long (out of its chase bounds, hold fire, no weapon): waiting on them would never end.
+		/// </summary>
 		public bool InFight()
 		{
 			var s = A.Soldier; var n = A.Npc; if (n == null) return false;
+			bool real = FightRealOn && s != null;
 			if (s != null && s.TargetIndex >= 0 && s.TargetIndex < Main.maxNPCs)
 			{
 				var t = Main.npc[s.TargetIndex];
-				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n)) return true;
+				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n) && !(real && s.CannotFight(s.TargetIndex))) { _idleSince = 0; _ignoredNoted = false; return true; }
 			}
-			for (int i = 0; i < Main.maxNPCs; i++)
+			bool seen = false;
+			for (int i = 0; i < Main.maxNPCs && !seen; i++)
 			{
 				var t = Main.npc[i];
-				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n)) return true;
+				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n) && !(real && s.CannotFight(i))) seen = true;
 			}
+			if (!seen) { _idleSince = 0; _ignoredNoted = false; return false; }
+			if (!real) return true;
+			uint now = Main.GameUpdateCount;
+			if (_idleSince == 0) _idleSince = now;
+			if (now - _idleSince <= FightPickupTicks) return true;
+			if (!_ignoredNoted) { _ignoredNoted = true; FightsIgnored++; global::Levy.Common.Movement.SwitchHits.Hit("FIGHTREAL"); if (AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] fightreal: {Name} goes on past hostiles the combat AI has not taken up in {FightPickupTicks / 60} s"); }
 			return false;
 		}
 
 		/// <summary>A script that walks somewhere (go_to, return_home): while it runs the body holds its fire and the script is not suspended by a hostile in range, so a slime beside the road does not turn a trip into a fight. Below <see cref="TravelMinHpPct"/> % HP the body fights again and the script waits, as every script does.</summary>
 		public virtual bool Travelling => false;
+		/// <summary>A script that has shut itself in (shelter): a hostile outside does not suspend it.</summary>
+		public virtual bool Sheltered => false;
 		public const int TravelMinHpPct = 50;
 		private bool _heldFire, _prevHoldFire;
 		private bool TravelHealthy() { var n = A.Npc; return n == null || (n.life * 100 >= TravelMinHpPct * n.lifeMax && Main.GameUpdateCount >= _roadFightUntil); }
@@ -225,7 +257,7 @@ namespace Levy.Common.Agents.Scripts
 
 	public static class ScriptEngine
 	{
-		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out", "follow", "join" };
+		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out", "follow", "join", "shelter" };
 
 		public static void Tick(Agent a)
 		{
@@ -255,7 +287,8 @@ namespace Levy.Common.Agents.Scripts
 				"climb_out" => new ClimbOutScript(),
 				"follow" => new FollowScript(),
 				"join" => new JoinScript(),
-				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
+				"shelter" when ShelterScript.On => new ShelterScript(),
+				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names.Where(x => ShelterScript.On || x != "shelter"))),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
 			{
@@ -304,6 +337,7 @@ namespace Levy.Common.Agents.Scripts
 			["queue"] = new() { ["steps"] = L },
 			["follow"] = new() { ["who"] = S, ["name"] = S, ["distance"] = I },
 			["join"] = new() { ["who"] = S, ["name"] = S, ["leash"] = I },
+			["shelter"] = new() { ["depth"] = I, ["until"] = S, ["open"] = B },
 			["build_room"] = Build(), ["build"] = Build(),
 		};
 		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,

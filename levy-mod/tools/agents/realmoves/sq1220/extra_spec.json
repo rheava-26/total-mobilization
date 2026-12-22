@@ -1,0 +1,532 @@
+[
+{
+"id": "x1-place",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "place",
+"args": {
+"tile": [
+3691,
+517
+],
+"item_type": "Stone Block"
+},
+"kit_add": [
+"Stone Block"
+],
+"message": "can't get within reach of (3691,517): the route planner found no way from (3692,518) to (3693,518)"
+},
+{
+"id": "x1-go1",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3693,
+518
+]
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x1-go1w",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3693,
+518
+],
+"walk_only": true
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x4-cap",
+"run": "sq1",
+"agent": "a2",
+"tick": 161351,
+"call": "go_to",
+"args": {
+"tile": [
+3830,
+458
+]
+},
+"message": "refused: the planned route to (3810,529) is 237 tiles long for a goal 53 tiles away (cap 199)"
+},
+{
+"id": "x4-up48",
+"run": "sq1",
+"agent": "a2",
+"tick": 163404,
+"call": "go_to",
+"args": {
+"tile": [
+3713,
+441
+]
+},
+"message": "no path: the goal is 48 tiles up and the body jumps 7"
+},
+{
+"id": "x1-place-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "place",
+"args": {
+"tile": [
+3691,
+517
+],
+"item_type": "Stone Block"
+},
+"kit_add": [
+"Stone Block"
+],
+"hostiles": [
+[
+1,
+3693,
+537
+]
+],
+"message": "the run: Blue Slime (NPC 12) 20 rows down through rock was the body's target the whole time"
+},
+{
+"id": "x1-go4-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3688,
+518
+]
+},
+"start": [
+3692,
+518
+],
+"hostiles": [
+[
+1,
+3693,
+537
+]
+]
+},
+{
+"id": "x1-go4",
+"run": "sq1",
+"agent": "a2",
+"tick": 121910,
+"call": "go_to",
+"args": {
+"tile": [
+3688,
+518
+]
+},
+"start": [
+3692,
+518
+]
+},
+{
+"id": "x2-go-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+1,
+3356,
+410
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408)"
+},
+{
+"id": "x2-go",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+}
+},
+{
+"id": "x2-far-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+]
+},
+"hostiles": [
+[
+1,
+3356,
+410
+]
+]
+},
+{
+"id": "x2-far-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+]
+],
+"message": "the route planner found no way from (3379,408) to (3205,410)"
+},
+{
+"id": "x2-go-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3356,
+409
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408)"
+},
+{
+"id": "x2-explore-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "suspended for fights 77 s of 77 s over 1 fight, 0 moves"
+},
+{
+"id": "x2-explore-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+1,
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "stand-in for x2-explore-r without Calamity: a Blue Slime where the Wulfrum Gyrator was"
+},
+{
+"id": "x1-gather-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 119010,
+"call": "script:gather",
+"args": {
+"what": "wood",
+"count": 30
+},
+"hostiles": [
+[
+1,
+3692,
+536
+]
+],
+"outcome": "stuck",
+"message": "gather stuck: no progress for 40 s; last: explore surface to (3699,516)"
+},
+{
+"id": "x2-wait-r",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "waited 900 ticks in Engage on npc 15 (the Wulfrum Gyrator 20 tiles west), which kept 25/25 HP for 22,000 ticks"
+},
+{
+"id": "x2-wait-h",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3359,
+409
+],
+[
+1,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "stand-in for x2-wait-r without Calamity"
+},
+{
+"id": "x1-wait-h",
+"run": "sq1",
+"agent": "a2",
+"tick": 122534,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3692,
+536
+]
+],
+"outcome": "done",
+"message": "waited 3000 ticks in Engage on npc 12 (a Blue Slime 20 rows down through rock)"
+},
+{
+"id": "x2-far-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 12376,
+"call": "go_to",
+"args": {
+"tile": [
+3205,
+409
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+]
+],
+"message": "the route planner found no way from (3379,408) to (3205,410) (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-go-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 17150,
+"call": "go_to",
+"args": {
+"tile": [
+3372,
+408
+],
+"walk_only": true
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3356,
+409
+]
+],
+"message": "the route planner found no way from (3380,408) to (3372,408) (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-explore-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "suspended for fights 77 s of 77 s over 1 fight, 0 moves (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-explore-ht",
+"run": "sq1",
+"agent": "a3",
+"tick": 21145,
+"call": "script:explore",
+"args": {
+"direction": "E",
+"loot_chests": true,
+"loot_pots": true,
+"mine": "all"
+},
+"hostiles": [
+[
+1,
+3359,
+405
+]
+],
+"outcome": "cancelled",
+"message": "stand-in for x2-explore-r without Calamity: a Blue Slime where the Wulfrum Gyrator was (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-wait-rt",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+"CalamityMod/WulfrumGyrator",
+3359,
+409
+],
+[
+333,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "waited 900 ticks in Engage on npc 15 (the Wulfrum Gyrator 20 tiles west), which kept 25/25 HP for 22,000 ticks (the view's trees put back)",
+"trees": true
+},
+{
+"id": "x2-wait-ht",
+"run": "sq1",
+"agent": "a3",
+"tick": 13677,
+"call": "wait",
+"args": {
+"ticks": 1800
+},
+"hostiles": [
+[
+1,
+3359,
+409
+],
+[
+1,
+3326,
+408
+]
+],
+"outcome": "done",
+"message": "stand-in for x2-wait-r without Calamity (the view's trees put back)",
+"trees": true
+}
+]

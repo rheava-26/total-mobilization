@@ -32,7 +32,7 @@ namespace Levy.Common.Agents.Body
 		[AgentDoc("Jump from the ground, as a player holds the jump key. A longer hold goes higher, up to the body's full jump at 15 ticks; give a direction to move through the air, or leave it empty to jump straight up. It ends when you land.")]
 		public AgentActionResult Jump([AgentParam("ticks the jump key is held, 1 to 15 (default 15)")] int holdTicks = 15, [AgentParam("left | right | empty for straight up")] string direction = "") => Begin(new JumpAction(holdTicks, direction));
 
-		[AgentDoc("Stand still for a number of ticks (60 ticks are one second).")]
+		[AgentDoc("Stand still for a number of ticks (60 ticks are one second). Your body still strikes what comes to it, with your equipped weapon; it does not chase. The answer says how often you were hit.")]
 		public AgentActionResult Wait([AgentParam("ticks to wait, 1 to 3600")] int ticks) => Begin(new WaitAction(ticks));
 
 		[AgentDoc("Pick a bag slot as the one in hand. use_item without a bag_slot then uses it. Ends at once.")]
@@ -153,20 +153,26 @@ namespace Levy.Common.Agents.Body
 	/// <summary>Stands still for some ticks.</summary>
 	internal sealed class WaitAction : AgentAction
 	{
-		private readonly int _ticks;
+		private readonly int _ticks; private int _life = -1, _hits, _lost;
 		public WaitAction(int ticks) { _ticks = ticks; }
 		public override string Name => "wait";
 		public override int MaxTicks => 3600 + 60;
 		public override AgentActionResult Start(AgentBody b)
 		{
 			if (_ticks < 1 || _ticks > 3600) return Fail("ticks must be 1 to 3600 (60 ticks are one second)");
+			b.Npc?.AgentWaitHere();
 			return null;
 		}
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			b.Still = true; b.Goal = null;
+			var n = b.Npc.NPC;
+			if (_life >= 0 && n.life < _life - 1) { _hits++; _lost += _life - n.life; b.Npc.AgentWaitHit(); }
+			_life = n.life;
 			Progress = $"{_ticks - Age} ticks left";
-			return Age >= _ticks ? Ok($"waited {_ticks} ticks") : null;
+			if (Age < _ticks) return null;
+			string hurt = _hits > 0 && Content.NPCs.SoldierNPC.WaitGuardOn ? $"; you were hit {_hits} times and lost {_lost} HP (now {n.life}/{n.lifeMax}). Your weapon strikes what comes within {Content.NPCs.SoldierNPC.WaitLeashTiles} tiles while you wait" : "";
+			return Ok($"waited {_ticks} ticks{hurt}");
 		}
 	}
 }

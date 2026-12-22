@@ -311,7 +311,12 @@ namespace Levy.Content.NPCs
 			int row = (int)(n.Bottom.Y / 16f); float top = row * 16f, sink = n.Bottom.Y - top;
 			if (sink <= 0f || sink > 10f) return;
 			int x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f); bool under = false;
-			for (int x = x0; x <= x1; x++) if (TileNav.IsSolid(x, row) && !TileNav.IsPlatform(x, row)) under = true;
+			for (int x = x0; x <= x1; x++)
+			{
+				if (!TileNav.IsSolid(x, row) || TileNav.IsPlatform(x, row)) continue;
+				Tile t = Main.tile[x, row]; if (t.IsHalfBlock || t.Slope != SlopeType.Solid) return;   // (a body stands into a slope or a half block's row by design)
+				under = true;
+			}
 			if (!under || Collision.SolidCollision(new Vector2(n.position.X, top - n.height), n.width, n.height - 1)) return;
 			n.position.Y = top - n.height; n.velocity.Y = 0f; SwitchHits.Hit("SINKGUARD");
 		}

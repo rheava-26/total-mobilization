@@ -518,6 +518,14 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - movepass4r-2 STATE (its /home/user/movepass4r-lab/STATE.md, 03:00 UTC 12-22): 28 commits on movepass4r (tip bda2e7d).
+        - Switches: 8 inherited + 7 climb + 17 new (DIGTREE BRIDGEMINE PILLARTORCH DIGBESIDE DIGSTEP JUMPFIT SWIMJUMP REACHSTOP WALKNEAR PILLARWATER SWIMTAKEOFF PILLARALIGN DIGBRIDGEFIRST DIGDROPCAP DIGSTOP SINKGUARD DIGEDGE), each with a lab station and switch_hits counting.
+        - It built a NEW replay set from the squad run: 206 cases on levy-squad-01 (sq1220cases).
+        - Evidence (partial):
+          - AL_ONLY_MOVE on 1d604e5, 172 common trials: reached 109 → 115, deaths 1 → 0, no losses.
+          - Probes: lake seg3-041 4 s (base timeout 34 s); seg2-006 reaches with SINKGUARD; seg2-037, seg3-067, seg1-077 reach; Belle's pillar 35 rows in 30 s (was 28).
+        - Full bench on bda2e7d was running when the box restarted.
+        - Next: bench vs regen327, A/B, sq1220 base vs final, gates, audit.
       - THIS container also restarted at ~03:00 UTC (idle ~53 min since 02:06 apart from a 1-min wake), killing my bench job. The subagents seem to have survived: they're resumed, messages are queued at their next tool round.
         - Restarted the regen327 squad bench (b35g0zba0).
         - Set a send_later check-in at +35 min, both to watch the work and to keep the session from idling out during long background jobs.

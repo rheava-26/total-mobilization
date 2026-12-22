@@ -312,7 +312,7 @@ namespace Levy.Common.Agents.Body
 					if (!TileNav.IsSolid(x, y - 3) && AStand(nx, y - 1)) Relax(nx, y - 1, cur, g + 1.2f, EWalk, used);
 					if (!nStand && ASwim(nx, y)) Relax(nx, y, cur, g + 2f, EWalk, used);
 					if (!nStand && ARope(nx, y)) Relax(nx, y, cur, g + 1.5f, EWalk, used);
-					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y)) Fall(nx, y, cur, g + 1f, EWalk, used);
+					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y) && PathSearch.ALedgeFit(x, nx, y)) Fall(nx, y, cur, g + 1f, EWalk, used);   // (LEVY_LEDGEFIT)
 					if (!TileNav.IsFloor(nx, y + 1) && _gap >= 2) Gap(x, y, side, cur, g, used);
 					if (_dig)
 					{

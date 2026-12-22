@@ -623,6 +623,17 @@ namespace Levy.Common.Movement
 		}
 		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, hot tiles; cactus only in the worlds where vanilla makes it hurt): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
 		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; if (ty == Terraria.ID.TileID.Cactus && !Terraria.Main.dontStarveWorld && !Terraria.Main.getGoodWorld) return false; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
+		/// <summary>(agent) A body that walks off the ledge at (x, y) into column nx clears the ledge's floor only when it can stand in nx leaning away from the ledge: the 20 px body
+		/// over a one-tile hole overlaps the ledge's floor or the column past the hole, and with a wall at head height there (seg1-048) it hangs on the ledge for good (LEVY_LEDGEFIT).</summary>
+		public static bool ALedgeFit(int x, int nx, int y)
+		{
+			if (!AgentLedgeFitOn || !TileNav.IsFloor(x, y + 1)) return true;
+			int far = nx + (nx - x);
+			if (TileNav.IsBodyClear(far, y)) return true;
+			SwitchHits.Hit("LEDGEFIT"); return false;
+		}
+		/// <summary>Lab switch: LEVY_LEDGEFIT=0 plans a walk off a ledge into a one-tile hole whose far side is a wall at head height (the body hangs on the ledge).</summary>
+		public static readonly bool AgentLedgeFitOn = Environment.GetEnvironmentVariable("LEVY_LEDGEFIT") != "0";
 		/// <summary>A floor tile whose top is under the tile grid's row line: a half block or a slope (a body on it stands up to half a tile lower than on a full block).</summary>
 		public static bool LowFloor(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasUnactuatedTile && Terraria.Main.tileSolid[t.TileType] && !Terraria.Main.tileSolidTop[t.TileType] && (t.IsHalfBlock || t.Slope != Terraria.ID.SlopeType.Solid); }
 		/// <summary>Lab switch: LEVY_HALFJUMP=0 plans the full jump from a half block or a slope (the executor, measuring from the real feet, refused it as out of reach).</summary>
@@ -648,7 +659,7 @@ namespace Levy.Common.Movement
 					if (!nStand && ARope(nx, y)) Relax(nx, y, cur, g + 1.5f, KindRope);                                // onto a rope that hangs beside the ledge
 					else if (!nStand && AFit(nx, y) && !TileNav.IsFloor(nx, y + 1))
 						for (int dy = 0; dy <= 3; dy++) if (ARope(x + side * 2, y + dy) && TileNav.IsBodyClear(nx, y + dy)) { Relax(x + side * 2, y + dy, cur, g + 2f + dy, KindRope); break; }   // a rope two columns out over the drop: a player steps off and grabs it
-					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y)) AFall(nx, y, cur, g + 1f);   // walk off the ledge
+					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y) && ALedgeFit(x, nx, y)) AFall(nx, y, cur, g + 1f);   // walk off the ledge
 					if (!TileNav.IsFloor(nx, y + 1) && _gapTiles >= 2) ARelaxGap(x, y, side, cur, g);
 				}
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot

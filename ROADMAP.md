@@ -518,6 +518,9 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - THIS container also restarted at ~03:00 UTC (idle ~53 min since 02:06 apart from a 1-min wake), killing my bench job. The subagents seem to have survived: they're resumed, messages are queued at their next tool round.
+        - Restarted the regen327 squad bench (b35g0zba0).
+        - Set a send_later check-in at +35 min, both to watch the work and to keep the session from idling out during long background jobs.
     - SQUAD run: segment 2 pushed (7182e1e). Its planned end (12-21 17:00) has passed, so NOT resumed. Asked the operator for a "What happened" summary (per agent, the squad, movement problems, perf, interventions) for Eve. Resume play only if Eve wants more.
     - Eve's Among Us chat (claude.ai/share link): WebFetch gets only the app shell; headless Chromium hits Cloudflare's bot check ("Just a moment..."). Not bypassing it; asked Eve to paste or export the text.
   - ⛔→▶ 12-20 ~21:20 UTC: Eve's 5-HOUR LIMIT hit and stopped everything (both child sessions failed with "hit your 5-hour limit"); the 3 local builders were killed, and the container then REBOOTED (disk kept: toolchain, worlds, worktrees). 12-21 02:02 Eve: "You can restart." Restarted:

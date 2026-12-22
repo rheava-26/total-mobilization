@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 11:42 INTEGRATOR: rc328 6b49071 = + overlap final 2d7fd0d (source merged clean; 3 lab-plumbing conflicts, both kept) + movepass4r 6fe7a98 docs. Round 4 queued.
+        - On 785ca63: CRAFT 22/1. The rope build_up check ("no ground to step onto from the rope at (2650,330) within 4 tiles") also fails with movepass4r ALONE on that box → its ShipWorld copy or flaky; sent to movepass4r-2 to check ×3.
+        - mine_vein passed; PLACEFIX 24/0.
+        - The respawn world-load check also fails on stardust alone (1 of 3) → a base flake from natural slimes; AGENTLEDGE should cover it.
       - ▶ 11:4x `climbhome` (Opus, LOCAL, ports 9680-9689, branch climbhome off origin/rc328): the one area that didn't improve.
         - The bench: return_home 3/13 (most hit 75 s still 50-238 tiles out; "207 tiles up, cannot climb"); climb_out 2/5, with the long ones at 0.5-0.8 TILES/S (46 of 129, 27 of 166 in 60 s); a 48-rise go_to timed out. The real runs: climb_rope 0/4, return_home 2/13.
         - Plan:

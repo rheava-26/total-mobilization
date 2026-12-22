@@ -119,7 +119,7 @@ namespace Levy.Common.Agents.Link
 				float tx = np.Center.X / 16, ty = np.Center.Y / 16;
 				bool boss = np.boss || NPCID.Sets.ShouldBeCountedAsBoss[np.type];
 				if (!boss && !(tx >= vx0 && tx <= vx1 && ty >= vy0 && ty <= vy1)) continue;
-				npcs.Add(new JObject { ["x"] = Math.Round(tx, 1), ["y"] = Math.Round(ty, 1), ["name"] = np.GivenOrTypeName, ["boss"] = boss, ["friendly"] = np.friendly || np.townNPC, ["hp"] = np.life, ["hp_max"] = np.lifeMax });
+				npcs.Add(new JObject { ["x"] = Math.Round(tx, 1), ["y"] = Math.Round(ty, 1), ["name"] = np.GivenOrTypeName, ["boss"] = boss, ["friendly"] = np.friendly || np.townNPC || NPCID.Sets.CountsAsCritter[np.type], ["hp"] = np.life, ["hp_max"] = np.lifeMax });
 			}
 			long since = (long?)j?["chat_since"] ?? -1; var chat = new JArray(); long next;
 			lock (AgentWorldDriver.Chat)

@@ -518,6 +518,19 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 04:09 SOLO COMPARISON (d) pushed: docs/agents/runs/2026-12-20-solo-ada-3127.md (b9e72957). OBSERVED, n=9 partials vs n=1 baseline:
+        - REAL-PLAY MOVEMENT IS STILL POOR on 3.1.27 + respawnfix (no movepass4r/moveplan yet):
+          - go_to reached 18/72 (25%), 31 ended short (half with <3 tiles of progress);
+          - dig_to 5/42 (12%); build_up 5/8; mine_until 1/8; climb_rope 0/3;
+          - stuck spells 11-30 per game hour, 7-18% of game time.
+        - Better than baseline by game min 42:
+          - deepest y median 800 vs 639;
+          - deaths 0-2 per run vs 2;
+          - error rate 4.2% vs 8.6%;
+          - script stalls median 4.8/h vs 8.6/h.
+        - Worse: a house in only 2/9 runs (~0:40) vs 0:04.
+        - CONFOUNDS: the Starter Bag (since eb2c2c89: Recall Potions, mirror, Tin Broadsword, bow) let Ada recall past every climb, and the prompt changed.
+        - (c) full resumable runs use the 3.1.19-like kit (NO Starter Bag) to isolate movement.
       - 04:08 check-in: this box up 1:08. The regen327 squad bench is still running (started 03:00). movepass4r c4b52f5, moveplan 0e0c1bb, agentevents 82a9473 (no new push since 03:37, likely in its lab). Next keep-alive at ~04:38.
       - 04:10 placefix → hosted on the SQUAD MACHINE (beside moveplan), since the solo machine is busy. Sonnet, branch placefix off origin/movepass4r.
         - Scope: placement (grass "protected"; stations finding a flat spot or naming what's missing; air/tree refusal wording); a `shelter` script (2-wide pit, roofed); gives by item not slot; body_wait keeps combat AI; the stale bounds anchor; mine_vein collects drops (fixes the flaky lab count); the GUIDE common-sense line.

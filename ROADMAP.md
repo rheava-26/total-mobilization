@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 12:54 COMBATLEASH status (squad host's read): tip c015f67; UNSEEN (an unseen target is let go after 1 s) + COMBATLEASH + FIGHTREAL + SUSPENDLAND + CLIMBALIGN + WAYCANKILL + AGENTLEDGE.
+        - Its 12:47 full lab: 509/5; the hidden-hostile explore check INFERRED passing (the body moves, no cascade).
+        - One unattributed failure: "agentfix2: add_agent on a saved levy with no body ... emits rejoined".
+        - It's running final gates (3 full labs) and writing its MOVEMENT_AUDIT section.
       - ✅ 12:53 INTEGRATOR ROUND 4 (rc328 6b49071 = everything + overlap): full lab 549/7. The 7 are ONLY the explore hidden-zombie hold + its 5-section cascade (combatleash's). NO new interaction failures.
         - Craft rope ×2 pass (flaky on that box: movepass4r alone 0/2 in section runs). coopux 3 passes (a flake). OVERLAP 28/0, PLACEFIX 24/0, COOP 63/0.
         - The wait seam verified: a rout during a wait → walked 69 tiles (off) vs drift 0 (on); WAITGUARD's checks pass in the same build.

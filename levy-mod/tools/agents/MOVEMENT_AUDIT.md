@@ -919,7 +919,9 @@ and has a `LEVY_*=0` switch. Lab dir `/home/user/combatleash-lab/`.
   action walking the body) neither steps off nor gap-jumps a drop the agent's route search would refuse (deeper than `AgentSafeFall` onto
   ground, onto lava, or into water that is not a pool), and an action's walk off its route does not step off one. An action's walk on its
   route is left to the route search (cl8 held sq2-153's trip at a ledge its route took; cl9 does not).
-- **CLIMBALIGN** (`AgentTravelGo`): the walk to a climb's foot ends on the climb's own column.
+- **CLIMBALIGN** (`AgentTravelGo`), **off by default** (`LEVY_CLIMBALIGN=1` opts in): the walk to a climb's foot ends on the climb's own
+  column. It fixed sq1-087, but in the move lab it looped real04-surface's climb (each climb from the exact column stepped east) and
+  real02-cavern script_go_to died with it on; with it off, both behave as on base (single-case reruns, OBSERVED). WAYCANKILL alone fixes sq1-087.
 - **WAYCANKILL** (`AgentWayfinder.BlockRaw`): the trip planner does not dig or climb through a block vanilla will not break
   (`WorldGen.CanKillTile` false: grass a tree stands on, altars).
 - Lab: hostiles by name (`lab_spawn_enemy type:"Mod/Name"`), `trees` cases, the combat AI's trace (`fight_trace`, `fight`), a hostile
@@ -946,12 +948,13 @@ column 3674 or 3676 instead of the planned 3675-3677, and build_up stopped at on
 Grass ... something rests on it" (a tree). After two failed climbs the trip planned digs, and each dig failed on grass under the next
 tree east ("vanilla does not break a block under a tree"), so the body dug east away from the goal for 30 s. TAKEOFF only changed the
 timing; the faults are that a climb leg starts wherever the walk stopped, and that the planner priced grass under a tree as diggable.
-CLIMBALIGN alone, or WAYCANKILL alone, makes it arrive in 8 s with TAKEOFF on.
+CLIMBALIGN alone, or WAYCANKILL alone, makes it arrive in 8 s with TAKEOFF on; the tip keeps WAYCANKILL only (8.2 s on e259274).
 
 ## Numbers
 
-Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = 0c71e59 (moveplan's tip; 174, as moveplan's 173
-on 644b11b plus one), mine = cl8 (d1b7a50) with the 10 cases AGENTLEDGE acted on rerun on cl9 (c015f67):
+Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = 0c71e59 (moveplan's tip; 174, moveplan's 173 on
+644b11b plus one). mine = the full bench on cl8 (d1b7a50), with every case where a later change acts rerun on the tip build e259274: the
+10 cases AGENTLEDGE acted on and the 39 cases CLIMBALIGN acted on.
 
 | | base | mine |
 |---|---|---|
@@ -961,47 +964,55 @@ on 644b11b plus one), mine = cl8 (d1b7a50) with the 10 cases AGENTLEDGE acted on
 | dig_to (45) | 22 | 22 |
 | deaths | 0 | 0 |
 
-Gained sq1-087 (CLIMBALIGN, WAYCANKILL) and sq2-055 (WAYCANKILL acted, 46 s; base timed out at 48 s). On cl8, sq2-153 was lost:
-AGENTLEDGE held the trip's route walk at a ledge 828 times. cl9 lets an action's route walk alone, and sq2-153 arrives in 10 s. No
-losses on cl9. COMBATLEASH, UNSEEN, FIGHTREAL and SUSPENDLAND never acted on the bench, because hostiles are cleared every 3 s.
+The tip gains sq1-087 (WAYCANKILL; 8.2 s) and sq2-055 (39.4 s on the tip; base timed out at 48 s). It loses nothing. On cl8, sq2-153 was
+lost: AGENTLEDGE held the trip's route walk at a ledge 828 times. The tip leaves an action's walk on its route to the route search, and
+sq2-153 arrives in 10 s. COMBATLEASH, UNSEEN, FIGHTREAL and SUSPENDLAND never acted on the bench, because hostiles are cleared every 3 s.
 
-Hostile real-move cases (tML 10, the run's mod list, the run's enemies kept, cl7). x2-explore-r (Calypso's explore with the real
-Wulfrum Gyrator): with COMBATLEASH, FIGHTREAL and UNSEEN all off, 3 of 3 timed out with 0 moves, suspended the whole time. With them on,
-the script ran to its end in 3 of 4 runs with 1-5 moves, and one run died fighting Gyrators. With LEVY_COMBATLEASH=0 alone, all 4
-explore variants (r, h, rt, ht) timed out. With FIGHTREAL=0 alone (leash on), all 4 completed. So the leash is what unsticks the
-script; FIGHTREAL never acted in these cases (it acted once in the full lab). UNSEEN acted on Montiago's slime (x1-place-h, x1-wait-h):
-"let go of Blue Slime: not seen in 1.0 s (19 tiles, no line from the body)".
+Hostile real-move cases (tML 10, the run's mod list, the run's enemies kept, cl7). x2-explore-r is Calypso's explore with the real
+Wulfrum Gyrator. With COMBATLEASH, FIGHTREAL and UNSEEN all off, 3 of 3 timed out with 0 moves, suspended the whole time. With them on,
+3 of 4 ran to their end with 1-5 moves, and one died fighting several Gyrators. With LEVY_COMBATLEASH=0 alone, all 4 explore variants (r,
+h, rt, ht) timed out. With FIGHTREAL=0 alone (leash on), all 4 completed. So the leash is what unsticks the script. FIGHTREAL never acted
+in these cases; it acted once in the full lab. UNSEEN acted on Montiago's slime (x1-place-h, x1-wait-h): "let go of Blue Slime: not seen
+in 1.0 s (19 tiles, no line from the body)".
 
-Air and ledge (move part `air`, cl8/cl9, 3 runs each). idle_shaft: with LEVY_AGENTLEDGE=0, 1 of 3 idle bodies chased the slime into
-the 44-deep shaft and died (max feet 775); with it on, 3 of 3 lived on cl8 and 3 of 3 on cl9, AGENTLEDGE acting in each. gap_deep with a
-slime coming close mid-jump: no deaths with SUSPENDLAND on or off; it acted on every run with it on.
+Air and ledge (move part `air`, 3 runs each):
+- idle_shaft: with LEVY_AGENTLEDGE=0, 1 of 3 idle bodies chased the slime into the 44-deep shaft and died (max feet 775). With it on, 3
+  of 3 lived on cl8 and 3 of 3 on cl9, AGENTLEDGE acting in each.
+- gap_deep with a slime coming close mid-jump: no deaths with SUSPENDLAND on or off. It acted on every run with it on.
 
-A/B on the bench cases where each switch acted (at most 12 per run, cl9, the switch off): WAYCANKILL 24 cases, 18 reached on and 18
-off, no flips; CLIMBALIGN 24 cases, 8 on and 8 off, no flips (sq1-087 was not in the sample; alone, each switch fixes it). AGENTLEDGE:
-see sq2-153 above.
+A/B on the bench cases where each switch acted (at most 12 per run, the switch off): WAYCANKILL 24 cases, 18 reached on and 18 off, no
+flips. CLIMBALIGN: 24 cases, 8 and 8, no flips; the whole 39 on the tip (off) match cl8 (on) except sq1-087's switch now being WAYCANKILL.
 
-Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each): base 153 reached, 4 deaths, 404 stuck spells -> mine (cl9) 154 reached,
-3 deaths, 393 stuck spells. Gained real-climb2 (base died; AGENTLEDGE acted) and real16 script_go_to. Lost real04-surface go (its
-script_go_to twin arrived; the world note at the start differs: "drops 183+ tiles" vs "22+", so an earlier trial had changed the
-terrain). Deaths: real-explore2 and real05 died in both. Mine also died in real02-cavern script_go_to, with no fall and min life 1, in
-the same desert cave (touch_damage:484): a Rolling Cactus, as above. That is INFERRED: real02 alone is being rerun.
+Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each), base 0c71e59 -> tip e259274:
+- reached: 153 -> 153, with no flips.
+- stuck spells: 404 -> 405.
+- deaths: base real-climb2, real-explore2, real05-underground and real18-cavern; tip the first three. All of them are at Rolling Cactus
+  spots (above).
 
-Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each): base 15/15, mean arrival 77.2-77.4 s,
-max 93.3 s, 12 falls, 0 stuck; mine (cl8) 15/15, 77.0-77.5 s, 92.8-93.3 s, 12 falls, 0 stuck; planner 105/105 routes in all eight.
+On cl9 (CLIMBALIGN on), the movement lab lost real04-surface and died in real02-cavern. That is why CLIMBALIGN is now off.
 
-Full agent lab (`-t 08`, AL_TIMEOUT=6000):
-- cl7: 511 pass, 3 fail.
-- cl8: 509/5 and then 511/3.
+Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each):
+- base: 15/15, mean arrival 77.2-77.4 s, max 93.3 s, 12 falls, 0 stuck.
+- mine (cl8): 15/15, 77.0-77.5 s, 92.8-93.3 s, 12 falls, 0 stuck.
+- The planner found 105/105 routes in all eight.
+- This pass's changes are all behind agent-mode or AgentNav checks.
+
+Full agent lab (`-t 08`, AL_TIMEOUT=6000), pass/fail:
+- tip e259274: 510/4.
 - cl9: 509/5.
-- With the switches off (cl5, LEVY_COMBATLEASH=0): 509/5, failing both explore hidden-hostile checks.
+- cl8: 509/5, then 511/3.
+- cl7: 511/3.
+- with the switches off (cl5, LEVY_COMBATLEASH=0): 509/5, failing both explore hidden-hostile checks.
 - 74 exception lines in every run, as on moveplan.
 
-The explore hidden-hostile checks pass in every run with this pass on. The 3 failures that stay are the same 3 that fail on base: the
-two craft rope checks and agentfix's furniture dig. The other failures came once each and passed when their sections were rerun:
+The explore hidden-hostile checks pass in every run with this pass on. Three failures are the ones moveplan also saw: the two craft rope
+checks and agentfix's furniture dig. The others came singly and passed when their sections were rerun:
 - companion 3 join (52/0 three times, AGENTLEDGE on and off);
 - player 4 chest wait (47/0 twice);
-- mine_vein (44/0 three times);
 - agentfix2 rebind (passed in a full E2E run).
+
+mine_vein ("bag 0 -> 5", needs 6) failed in the full lab on cl9 and on the tip, and passed on cl7 and on cl8 twice. It passes alone
+(AL_ONLY_MINE 44/0 three times, AGENTLEDGE on and off). Open: see below.
 
 ## What still fails (INFERRED unless marked)
 
@@ -1014,3 +1025,6 @@ two craft rope checks and agentfix's furniture dig. The other failures came once
   body is being hit. One x2-explore-r replay died that way. A player would run. Retreating is a design call, not changed here.
 - Rolling Cactus deaths in desert caves: dig code (movepass4r).
 - The move lab leaves real terrain changed between trials, so deaths and losses there depend on which trials ran before.
+- mine_vein in the full lab on cl9 and the tip (2 of 2) against cl7/cl8 (3 of 3 passing). cl9's only change from cl8 is that AGENTLEDGE no
+  longer holds an action's route walk; INFERRED candidates: the body now walks a route off a ledge near the vein and some ore drops land
+  out of reach, a sequence effect of earlier sections, or chance. Not found.

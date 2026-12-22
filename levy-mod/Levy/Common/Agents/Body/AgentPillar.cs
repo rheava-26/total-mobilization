@@ -57,6 +57,11 @@ namespace Levy.Common.Agents.Body
 		}
 		/// <summary>Lab switch: LEVY_PILLARWATER=0 waits for ground under a pillar started in deep water (there is none).</summary>
 		internal static readonly bool PillarWaterOn = Environment.GetEnvironmentVariable("LEVY_PILLARWATER") != "0";
+		/// <summary>Lab switch: LEVY_PILLARSTEP=0 fills the rows under a jump from the bottom up, also where a wall beside the column would hold one block at the top of the jump.</summary>
+		internal static readonly bool PillarStepOn = Environment.GetEnvironmentVariable("LEVY_PILLARSTEP") != "0";
+		private bool _stepJump;
+		/// <summary>A block at (x, y) would hold by vanilla's rule (a block, rope or wall beside it, or a wall behind it), so a pillar jump can put its one block there.</summary>
+		private static bool StepHolds(int x, int y, int create) => TileNav.InBounds(x, y) && (Main.tile[x, y].WallType > 0 || TileNav.IsSolid(x - 1, y) || TileNav.IsSolid(x + 1, y)) && PlaceRules.PlayerAttaches(x, y, create);
 		/// <summary>Lab switch: LEVY_PILLARMULTI=0 puts one block under the feet a jump, the hands emptied between blocks.</summary>
 		internal static readonly bool PillarMultiOn = Environment.GetEnvironmentVariable("LEVY_PILLARMULTI") != "0";
 		private HeldPlacer _held;
@@ -140,6 +145,7 @@ namespace Levy.Common.Agents.Body
 				// (agent) a tile that hurts on touch beside or over the rows the jump rises into: the pillar stops there with the reason (LEVY_CLIMBHAZARD)
 				if (BuildUpAction.ClimbHazardOn && BuildUpAction.HazardOver(lx, rx, fy) is Point hz) { SwitchHits.Hit("CLIMBHAZARD"); return Fail($"build_up stopped ({Done(b)}): {AgentWorld.TileName(hz.X, hz.Y)} at ({hz.X},{hz.Y}) is over the climb and hurts on touch; climb elsewhere, or clear it first"); }
 				if (!s.AgentJump(Math.Max(3, s.AgentAbilities?.JumpTiles ?? 3))) { _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): the body cannot jump here"); }
+				else _stepJump = PillarStepOn && fy - _goalY >= 3 && StepHolds(cx, Math.Max(_goalY + 1, fy - 5), b.Bag[slot].createTile);   // a wall or block beside the column where the jump tops out: one block there, near the top of the jump (a climb of a row or two fills under the feet as before)
 				b.JumpHeld = true;
 				return null;
 			}
@@ -153,6 +159,21 @@ namespace Levy.Common.Agents.Body
 			}
 			// (agent) the use button held through the jump, as a player pillars: a block goes into every row the feet have cleared, one per use time (10 ticks), and the body lands on the highest
 			// (one block a jump made the pillar a row per jump; LEVY_PILLARMULTI)
+			// (agent) in a shaft whose walls hold a block, a player puts one block at the top of the jump, in the row just under the feet, and lands on it: six rows a jump and a block for them, as a
+			// platform ladder goes (a block a row made the pillar two rows a jump: under the feet only two rows are in reach, and the jump outruns the use time; LEVY_PILLARSTEP)
+			if (_stepJump && _floorRow > 0)
+			{
+				int r = Math.Max((int)Math.Ceiling((n.Bottom.Y + 2f) / 16f), _goalY + 1);   // (not past the goal's floor)
+				bool top = n.velocity.Y >= -0.6f || (r == _goalY + 1 && n.Bottom.Y <= r * 16 - 2);
+				if (top && r < _floorRow - 1 && r >= _goalY + 1 && !TileNav.IsSolid(cx, r) && !Main.tile[cx, r].HasTile && AgentWorld.InReach(n.position, cx, r, b.Bag[slot].tileBoost) && PlaceRules.PlayerAttaches(cx, r, b.Bag[slot].createTile))
+				{
+					if (_held == null || _held.Slot != slot || !_held.Matches(b)) _held = new HeldPlacer(slot, b.Bag[slot]);
+					if (_held.Hold(b, new Point(cx, r))) { _placed++; _fails = 0; _settle = 0; _aligns = 0; _stepJump = false; SwitchHits.Hit("PILLARSTEP"); }
+					Progress = "placing a block under the feet at the top of the jump"; return null;
+				}
+				if (!top || n.velocity.Y < 1.5f) { _held?.Release(b); Progress = $"pillaring, {_startY - fy} of {_tiles} tiles"; return null; }
+				_stepJump = false;   // the top passed with no block down (it would not hold there): the rows under the feet are filled as the body comes down
+			}
 			if (PillarMultiOn && _floorRow > 0)
 			{
 				int row = _floorRow - 1; while (row > _goalY + 1 && TileNav.IsSolid(cx, row)) row--;

@@ -101,17 +101,19 @@ namespace Levy.Common.Agents.Body
 			return r;
 		}
 
+		/// <summary>The first row whose top edge is at or under the feet: a piece put there holds the body (a platform in a row the feet reach into by a pixel lets the body fall through it).</summary>
+		private static int LandRow(NPC n) => (int)Math.Ceiling(n.Bottom.Y / 16f - 0.001f);
 		/// <summary>A floor under the feet in one of the body's columns.</summary>
 		private static bool FloorUnder(AgentBody b)
 		{
-			var n = b.Npc.NPC; int fy = (int)((n.Bottom.Y - 1f) / 16f), lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
-			for (int x = lx; x <= rx; x++) if (TileNav.IsFloor(x, fy + 1)) return true;
+			var n = b.Npc.NPC; int ly = LandRow(n), lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
+			for (int x = lx; x <= rx; x++) if (TileNav.IsFloor(x, ly)) return true;
 			return false;
 		}
 		private AgentActionResult LetGo(AgentBody b, string why) { b.Kinematic = null; b.Npc.NPC.noGravity = false; _landing = false; return Fail(why); }
 		private AgentActionResult LandTick(AgentBody b)
 		{
-			var n = b.Npc.NPC; int fy = (int)((n.Bottom.Y - 1f) / 16f); _vy = 0f;
+			var n = b.Npc.NPC; int ly = LandRow(n); _vy = 0f;
 			if (FloorUnder(b)) return LetGo(b, _landWhy);
 			if (_land != null)
 			{
@@ -128,9 +130,9 @@ namespace Levy.Common.Agents.Body
 			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
 			for (int x = lx; x <= rx; x++)
 			{
-				if (x == _x || TileNav.IsSolid(x, fy + 1) || Ropes.IsRope(x, fy + 1)) continue;
-				Tile t = Main.tile[x, fy + 1]; if (t.HasTile && !Main.tileCut[t.TileType]) continue;
-				_land = new TilePlacer(slot, b.Bag[slot], new Point(x, fy + 1)); Progress = "putting a piece under the feet beside the rope"; return null;
+				if (x == _x || TileNav.IsSolid(x, ly) || Ropes.IsRope(x, ly)) continue;
+				Tile t = Main.tile[x, ly]; if (t.HasTile && !Main.tileCut[t.TileType]) continue;
+				_land = new TilePlacer(slot, b.Bag[slot], new Point(x, ly)); Progress = "putting a piece under the feet beside the rope"; return null;
 			}
 			return LetGo(b, _landWhy);
 		}
@@ -209,13 +211,15 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>
 		/// (agent) Climbing with rope at a player's pace (LEVY_ROPEPACE): the use button stays held, so a piece goes up above the rope's top at the rope's own use time (8 ticks) wherever the rope's own reach
-		/// allows (4 tiles over the head plus its 3); meanwhile the body climbs the rope that is there with the player's climb (0.2 px a tick faster each tick up to 3, then 0.02 up to 8) and waits only when its
-		/// feet are at the rope's top. A block over the rope's top ends the rope climb with the reason, and the platforms or blocks carry on (ClimbUpAction).
+		/// allows (4 tiles over the head plus its 3); meanwhile the body climbs the rope that is there with the player's climb (0.2 px a tick faster each tick up to 3, then 0.02 up to 8) while the tile over its
+		/// head is rope (Player.Update's own test), and waits for the next piece when it is not. A block over the rope's top ends the rope climb with the reason, and the platforms or blocks carry on (ClimbUpAction).
 		/// </summary>
 		private AgentActionResult PaceTick(AgentBody b, NPC n, int fy)
 		{
-			int top = fy; while (Ropes.IsRope(_x, top - 1) && top > _goalY) top--;
-			int next = top - 1; bool needMore = top > _goalY; bool atTop = fy <= top;
+			// as Player.Update climbs a rope: up only while the tile 16 px over the head is rope, so the rope goes three rows over the goal row for the feet to reach it
+			int ropeGoal = _goalY - 3;
+			int top = fy; while (Ropes.IsRope(_x, top - 1) && top > ropeGoal) top--;
+			int next = top - 1; bool needMore = top > ropeGoal; bool atTop = !Ropes.IsRope(_x, (int)(n.position.Y - 16f) / 16);
 			int rs = Ropes.Slot(b, _type);
 			if (needMore)
 			{

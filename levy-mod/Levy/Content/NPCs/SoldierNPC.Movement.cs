@@ -730,7 +730,11 @@ namespace Levy.Content.NPCs
 		private float JumpSpeedFor(int tiles)
 		{
 			float rise = tiles * 16 + JumpClearancePx;
-			if (Abilities != null && Abilities.PlayerRisePx > 0f && tiles >= Abilities.JumpTiles && global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this)) rise = Abilities.PlayerRisePx; // an agent's biggest jump rises exactly what a player's held jump does
+			if (Abilities != null && Abilities.PlayerRisePx > 0f && tiles >= Abilities.JumpTiles && global::Levy.Common.Agents.Parity.AgentParity.IsAgent(this))
+			{
+				if (Abilities.AgentJumpV0 > 0f) return MathHelper.Clamp(Abilities.AgentJumpV0, MinJumpSpeed, MaxJumpSpeed);   // (agent) launched to peak where a player's held jump does (LEVY_JUMPPARITY)
+				rise = Abilities.PlayerRisePx; // an agent's biggest jump rises exactly what a player's held jump does
+			}
 			return MathHelper.Clamp((float)Math.Sqrt(2f * Gravity() * rise) + JumpSpeedOffset, MinJumpSpeed, MaxJumpSpeed);
 		}
 

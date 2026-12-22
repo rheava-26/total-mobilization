@@ -102,7 +102,10 @@ namespace Levy.Common.Agents.Link
 					Box(x0 + 1, zx0 - 1, T + 86, T + 89, Open);               // the corridor back west at the bottom (floor row T + 90)
 					s.Start = new Point(x0 + 5, T + 89); s.Goal = new Point(x0 + 5, T - 1);
 					s.Extra["home"] = new JArray(x0 + 5, T - 1); s.Extra["top_feet_row"] = T - 1;
-					s.Extra["way_down"] = new JArray(new JArray(zx0 - 2, T - 1), new JArray(zx0 + 9, T + 89), new JArray(x0 + 5, T + 89));
+					var wd = new JArray { new JArray(zx0 - 2, T - 1) };   // the walk down: the corridor's end, each ledge's far end (the gap is past it), the floor at the bottom, home's column
+					for (int k = 1; k <= 17; k++) wd.Add(new JArray(k % 2 == 1 ? zx1 - 8 : zx0 + 8, T + 5 * k - 1));
+					wd.Add(new JArray(zx0 + 9, T + 89)); wd.Add(new JArray(x0 + 5, T + 89));
+					s.Extra["way_down"] = wd;
 					list.Add(s);
 				}
 			}

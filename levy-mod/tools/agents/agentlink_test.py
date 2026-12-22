@@ -4201,7 +4201,9 @@ def move_climb(tk, adm):
                         # home is the room at the top (the world spawn moved there); the body walks down the long way with no pickaxe, then gets the trial's kit back
                         spawn0 = admin("lab_move_info").get("spawn"); cl_state["spawn0"] = spawn0
                         admin("lab_set_spawn", x=home[0], y=home[1] + 1); tp(adm, home[0], home[1]); admin("lab_move_kit", agent=adm["id"], items=[[8, 30]])
-                        for wx, wy in ex.get("way_down", []): go(tk, wx, wy, 90)
+                        for wx, wy in ex.get("way_down", []):
+                            r0, b0 = go(tk, wx, wy, 60)
+                            if abs((b0.get("x") or 0) - wx) > 3 or abs((b0.get("y") or 0) + 1 - wy) > 3: note(f"CLIMB detour: the walk down to ({wx},{wy}) ended at ({b0.get('x')},{b0.get('y')}): {(b0.get('last_result') or json.dumps(r0))[:200]}")
                         bb = body(tk); note(f"CLIMB detour: walked down to ({bb.get('x')},{bb.get('y')})")
                         admin("lab_move_kit", agent=adm["id"], items=CL_KITS[kit])
                 elif call == "climb_out": tl, args, goal = "script:climb_out", {"y": top}, [sx, top]

@@ -450,7 +450,14 @@ namespace Levy.Common.Agents.Link
 				string id = "a" + (k + 1);
 				if (AgentRegistry.ById(id) != null) continue;
 				Vector2 at = k == 0 ? new Vector2(Cx * 16 + 8, FloorY * 16) : k < 5 ? new Vector2((Cx - 30 + k * 6) * 16 + 8, FloorY * 16) : new Vector2((600 + (k - 5) * 700) * 16 + 8, (FloorY - 100 + (k - 5) * 25) * 16);
-				if (k >= 5) { int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); } }
+				if (k >= 5)
+				{
+					int fx = (int)(at.X / 16), fy = (int)(at.Y / 16); for (int x = fx - 3; x <= fx + 3; x++) { for (int y = fy - 4; y < fy; y++) Air(x, y); Solid(x, fy); }
+					// sealed (stone walls and roof): the world's cave water and sand stay out. An agent body drowns and suffocates as a player does (parity2), and a stub parked an hour in a flooded pocket drowned
+					// again and again, its hp_low freezing the lab's world for a minute each time.
+					for (int y = fy - 5; y <= fy; y++) { Solid(fx - 4, y); Solid(fx + 4, y); }
+					for (int x = fx - 4; x <= fx + 4; x++) Solid(x, fy - 5);
+				}
 				var rec = AgentAdmin.NewLevy("Pvt. Agent" + (k + 1), at, ItemID.CopperShortsword);
 				if (rec == null) throw new InvalidOperationException("levy did not spawn for " + id);
 				if (k == n - 1 && (bool?)j["real_last"] == true && AgentBodies.Get(rec.Id) != null)

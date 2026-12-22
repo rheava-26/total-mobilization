@@ -781,6 +781,15 @@ namespace Levy.Common.Agents.Body
 		}
 
 		private string Hint(string why) => why.Contains("attach") ? ". A platform needs a block or a wall beside it" : "";
+		/// <summary>Lab switch: LEVY_CLIMBHAZARD=0 lets a climb step beside, or rise into, a tile that hurts on touch (spikes, thorns, a cactus where it hurts).</summary>
+		internal static readonly bool ClimbHazardOn = Environment.GetEnvironmentVariable("LEVY_CLIMBHAZARD") != "0";
+		/// <summary>A tile that hurts on touch in the body's columns and the one beside each, in the four rows over the head: what a climb from feet row <paramref name="fy"/> rises into
+		/// (one beside the body's own rows is left behind as it rises).</summary>
+		internal static Point? HazardOver(int lx, int rx, int fy)
+		{
+			for (int y = fy - 6; y <= fy - 3; y++) for (int x = lx - 1; x <= rx + 1; x++) if (PathSearch.Spike(x, y)) return new Point(x, y);
+			return null;
+		}
 
 		private AgentActionResult Next(AgentBody b)
 		{
@@ -799,6 +808,7 @@ namespace Levy.Common.Agents.Body
 					foreach (int sx in dx == 0 ? new[] { f.X } : new[] { f.X - dx, f.X + dx })
 					{
 						if (_badStep.Contains(K(sx, sy)) || !TileNav.IsStandable(sx, sy)) continue;
+						if (ClimbHazardOn && PathSearch.AHazard(sx, sy)) { SwitchHits.Hit("CLIMBHAZARD"); continue; }   // (agent) not a step beside or on a tile that hurts on touch (real-climb2 climbed into a cactus at the desert's top and died; LEVY_CLIMBHAZARD)
 						if (BuStepOn && !StepReachable(f, sx, sy)) { SwitchHits.Hit("BUSTEP"); continue; }   // (a step behind a wall or under an overhang: the walk to it stood 5 s each time, six of them a 30 s stall)
 						best = new Point(sx, sy); found = true; break;
 					}
@@ -810,6 +820,8 @@ namespace Levy.Common.Agents.Body
 				return null;
 			}
 
+			// (agent) a tile that hurts on touch beside or over the rows the body rises into: the climb stops there with the reason, instead of climbing into it (LEVY_CLIMBHAZARD)
+			if (ClimbHazardOn && HazardOver(lx, rx, f.Y) is Point hz) { SwitchHits.Hit("CLIMBHAZARD"); return Fail($"{AgentWorld.TileName(hz.X, hz.Y)} at ({hz.X},{hz.Y}) is over the climb and hurts on touch ({Where(b)}); climb elsewhere, or clear it first"); }
 			// 2. the head room the next platform and the body on it need: rows f-3 (the platform) to f-6 (the head), both body columns
 			int pick = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			for (int dy = 3; dy <= 6; dy++)

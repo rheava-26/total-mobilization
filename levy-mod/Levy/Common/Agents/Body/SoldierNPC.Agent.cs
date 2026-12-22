@@ -51,6 +51,14 @@ namespace Levy.Content.NPCs
 			return hurts && depth > safe;
 		}
 
+		/// <summary>Lab switch: LEVY_AGENTMARCH=0 lets the combat AI hold an agent body that an action is walking somewhere (A/B).</summary>
+		internal static readonly bool AgentMarchOn = Environment.GetEnvironmentVariable("LEVY_AGENTMARCH") != "0";
+		internal static long AgentMarches;
+		/// <summary>(agent) An action of the agent wants the body somewhere (a walk, a trip's leg, the walk to a tile it mines or places): the body goes there and its weapon still fires at the target in reach, as a player walks and shoots.
+		/// The combat AI used to hold the body on its target instead, and a target the body could never reach (a slime 20 rows down through rock, an enemy across a gap) held it for the whole walk: the walk ended after 8 s
+		/// with "the route planner found no way" (squad run 12-20: a 1-tile place walk, and Calypso's 47,000 ticks on the mound at (3380,408)). With no action running, or a wait or hold, the combat AI fights as before. Always false for an ordinary levy.</summary>
+		internal bool AgentMarching { get { if (!AgentMarchOn || !Abilities.AgentNav) return false; var c = AgentCtl; return c != null && c.Goal.HasValue; } }
+
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 
@@ -233,8 +241,124 @@ namespace Levy.Content.NPCs
 			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
 			return 0;
 		}
+		/// <summary>The side a body standing on a lip steps to to fall: +1 when the floor is under its left column only, -1 under its right column only, else 0 (columns as the tile collision counts them).</summary>
+		internal int AgentLipSide()
+		{
+			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1;
+			if (x0 >= x1 || n.velocity.Y < 0f || n.velocity.Y > 2.5f) return 0;
+			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
+			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
+			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
+			return 0;
+		}
+		/// <summary>Lab switch: LEVY_DROPLIP=0 aims a body on the lip of a drop by the route's onward direction only (it jittered where the way on is straight down).</summary>
+		internal static readonly bool AgentDropLipOn = Environment.GetEnvironmentVariable("LEVY_DROPLIP") != "0";
 		/// <summary>Lab switch: LEVY_HOLENUDGE=0 leaves a body perched on a hole's edge where it stands (A/B).</summary>
 		internal static readonly bool AgentHoleNudgeOn = Environment.GetEnvironmentVariable("LEVY_HOLENUDGE") != "0";
+
+		// ---------------------------------------------------------------- (agent) a jump straight up whose head room a block at one side overlaps
+		private float _leanX = float.NaN, _leanGoalX, _leanGoalY, _leanClearY; private int _leanTicks; private bool _leanUp;
+		internal static long AgentLeans;
+		/// <summary>Lab switch: LEVY_JUMPLEAN=0 leaves the body under a waypoint overhead whose jump a block at its side refuses (A/B).</summary>
+		internal static readonly bool AgentJumpLeanOn = Environment.GetEnvironmentVariable("LEVY_JUMPLEAN") != "0";
+
+		/// <summary>The top (px) of the highest solid tile in the 32 px over the head with the body's left edge at <paramref name="left"/>; NaN when that room is clear (the goal jump's own head room check, at any x).</summary>
+		private float HeadroomBlockTop(float left)
+		{
+			var n = NPC; int h = LevyConstants.Movement.GoalJumpHeadroomPx;
+			if (!Collision.SolidCollision(new Vector2(left, n.position.Y - h), n.width, h)) return float.NaN;
+			int x0 = (int)(left / 16f), x1 = (int)((left + n.width - 1f) / 16f), y0 = (int)((n.position.Y - h) / 16f), y1 = (int)((n.position.Y - 1f) / 16f);
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (TileNav.IsSolid(x, y)) return y * 16f;
+			return n.position.Y - h;
+		}
+
+		/// <summary>
+		/// (agent, decided before the goal-jump check) The route's next waypoint is overhead within the jump, and a block at one side overlaps the 20 px body's head room, so the goal jump is refused every tick (the notch at (3225,406)):
+		/// the body steps to the nearest side where the head room is clear (up to 28 px, the goal's side first), jumps from there, and is held at that side until its feet are above the block. Returns the dx to steer by this tick.
+		/// </summary>
+		internal float AgentJumpLean(bool grounded, bool air, Vector2 goal, float dx, float dy)
+		{
+			var n = NPC;
+			if (!float.IsNaN(_leanX))
+			{
+				_leanTicks++;
+				if (!grounded || n.velocity.Y < 0f) _leanUp = true;
+				bool goalMoved = Math.Abs(goal.X - _leanGoalX) > 16f || Math.Abs(goal.Y - _leanGoalY) > 16f;
+				bool above = _leanUp && n.Bottom.Y <= _leanClearY + 1f;   // the feet are over the block: the body moves on to the waypoint
+				bool landed = _leanUp && grounded && n.velocity.Y == 0f && _leanTicks > 8;
+				if (goalMoved || above || landed || air || _leanTicks > 180) { _leanX = float.NaN; return dx; }
+				return _leanX - n.Center.X;
+			}
+			if (air || !grounded || !_pathFromRoute || dy >= -LevyConstants.Movement.JumpUpAbovePx || Math.Abs(dx) > 40f) return dx;
+			if ((int)Math.Ceiling(-dy / 16f - 0.25f) > Abilities.JumpTiles) return dx;   // out of the jump's reach anyway
+			float top = HeadroomBlockTop(n.position.X);
+			if (float.IsNaN(top)) return dx;   // the head room is clear: the goal jump goes as it is
+			int pref = _path.Count > 1 ? Math.Sign(_path[1].X - n.Center.X) : Math.Sign(dx); if (pref == 0) pref = n.direction != 0 ? n.direction : 1;
+			float best = float.NaN;
+			foreach (int sd in new[] { pref, -pref })
+			{
+				int first = -1, last = -1;
+				for (int off = 1; off <= 28; off++)
+				{
+					float left = n.position.X + sd * off;
+					if (Collision.SolidCollision(new Vector2(left, n.position.Y), n.width, n.height - 2)) break;   // the body cannot slide further this way
+					int fy = (int)((n.Bottom.Y + 1f) / 16f), x0 = (int)(left / 16f), x1 = (int)((left + n.width - 1f) / 16f); bool floor = false;
+					for (int tx = x0; tx <= x1; tx++) if (TileNav.IsFloor(tx, fy)) floor = true;
+					bool clear = floor && float.IsNaN(HeadroomBlockTop(left));
+					if (clear) { if (first < 0) first = off; last = off; }
+					else if (first >= 0) break;
+				}
+				if (first < 0) continue;
+				int aim = Math.Min(last, first + 6);   // a few px into the clear room: the walk stops within a few px of where it aims
+				best = n.Center.X + sd * aim;
+				break;
+			}
+			if (float.IsNaN(best)) return dx;
+			_leanX = best; _leanGoalX = goal.X; _leanGoalY = goal.Y; _leanClearY = top; _leanTicks = 0; _leanUp = false; AgentLeans++; SwitchHits.Hit("JUMPLEAN");
+			return _leanX - n.Center.X;
+		}
+
+		/// <summary>Lab switch: LEVY_SINKGUARD=0 lets a body held still sink into the floor (the collision misses it).</summary>
+		internal static readonly bool AgentSinkGuardOn = Environment.GetEnvironmentVariable("LEVY_SINKGUARD") != "0";
+		/// <summary>
+		/// (agent) A body held still (placing or mining from where it stands) whose feet are a few px into a solid tile under it is put back on top of that tile. The tile collision let such a body sink through the floor
+		/// a fraction of a px at first and then at full fall speed: seg2-006 sank through its own bridge while it laid the next piece and fell 17 rows down the hole under it.
+		/// </summary>
+		private void AgentSinkGuard()
+		{
+			var n = NPC;
+			if (n.velocity.Y <= 0f || n.wet || n.noTileCollide) return;
+			int row = (int)(n.Bottom.Y / 16f); float top = row * 16f, sink = n.Bottom.Y - top;
+			if (sink <= 0f || sink > 10f) return;
+			int x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f); bool under = false;
+			for (int x = x0; x <= x1; x++)
+			{
+				if (!TileNav.IsSolid(x, row) || TileNav.IsPlatform(x, row)) continue;
+				Tile t = Main.tile[x, row]; if (t.IsHalfBlock || t.Slope != SlopeType.Solid) return;   // (a body stands into a slope or a half block's row by design)
+				under = true;
+			}
+			if (!under || Collision.SolidCollision(new Vector2(n.position.X, top - n.height), n.width, n.height - 1)) return;
+			n.position.Y = top - n.height; n.velocity.Y = 0f; SwitchHits.Hit("SINKGUARD");
+		}
+		/// <summary>Lab switch: LEVY_SWIMTAKEOFF=0 lets a swimming body pass a route waypoint from two tiles off, as on land.</summary>
+		internal static readonly bool AgentSwimTakeoffOn = Environment.GetEnvironmentVariable("LEVY_SWIMTAKEOFF") != "0";
+		/// <summary>Lab switches (agent route following, SoldierNPC.Route.cs): LEVY_TAKEOFF=0 passes a jump's takeoff waypoint from 36 px off, as an ordinary levy does; LEVY_REFEED=0 hands the route's path to the movement code only when the leg's end moves.</summary>
+		internal static readonly bool AgentTakeoffOn = Environment.GetEnvironmentVariable("LEVY_TAKEOFF") != "0", AgentRefeedOn = Environment.GetEnvironmentVariable("LEVY_REFEED") != "0";
+		/// <summary>Lab switch: LEVY_SWIMJUMP=0 keeps a swimming body from jumping (it only swims up, and a bank over the water's surface stays out of reach).</summary>
+		internal static readonly bool AgentSwimJumpOn = Environment.GetEnvironmentVariable("LEVY_SWIMJUMP") != "0";
+		/// <summary>
+		/// (agent) Swimming with the head out of the water: a player's jump out onto a bank or a ledge over the surface goes from here. An NPC is never "on the ground" while it swims, so the jump the route plans
+		/// out of a pool was never made and the body stayed in the water under the ledge (seg3-041's lake; the squad's water pockets).
+		/// </summary>
+		internal bool AgentSwimJumpOk()
+		{
+			var n = NPC;
+			if (!AgentSwimJumpOn || !n.wet || n.lavaWet || n.honeyWet) return false;
+			int cx = (int)(n.Center.X / 16f), head = (int)(n.position.Y / 16f);
+			if (TileNav.IsDeepWater(cx, head)) return false;   // the head is still under water: swimming up comes first
+			SwitchHits.Hit("SWIMJUMP");
+			return true;
+		}
 
 		/// <summary>An action finished: a body under a Hold order stays where it now stands (as the map order's arrival does), instead of walking back to the old hold point.</summary>
 		internal void AgentSettle()
@@ -254,6 +378,8 @@ namespace Levy.Content.NPCs
 
 		/// <summary>The body stands on the ground: still, or resting on a slope. World gen slopes cave floors, and a body on a slope keeps a small downward speed, so a test for "vertical speed exactly 0" never holds there: a jump or
 		/// an arrival that asked for it never came, and the body looked frozen.</summary>
+		/// <summary>The executor's next waypoint (lab traces).</summary>
+		internal Vector2? AgentNextWaypoint => _path.Count > 0 ? _path[0] : null;
 		internal bool AgentGrounded => NPC.velocity.Y == 0f || (!NPC.noGravity && (NPC.wet ? Math.Abs(NPC.velocity.Y) < 1.5f : NPC.velocity.Y > 0f && NPC.velocity.Y < 2.2f) && Collision.SolidCollision(new Vector2(NPC.position.X, NPC.Bottom.Y), NPC.width, 4));   // (in water a standing body bobs: it stands when the floor is under its feet)
 
 		/// <summary>Drinks a potion from the agent's own bag the way the body drinks one from the Armory: heal (with sickness), mana, and the buff on the body, where the stat pass reads it.</summary>
@@ -291,11 +417,13 @@ namespace Levy.Content.NPCs
 			{
 				int y = fy + d;
 				if (TileNav.HasLava(ax, y)) return false;
-				if (TileNav.IsDeepWater(ax, y)) return true;
+				if (TileNav.IsDeepWater(ax, y)) { bool okDrop = d - 1 <= safe || !AgentDropPoolOn || PathSearch.APool(ax, y + 1); if (!okDrop) SwitchHits.Hit("DROPPOOL"); return okDrop; }   // (a drop past the safe fall lands only in a settled pool two rows deep or more, as the route search plans it: squad-159 fell 32 rows into a puddle)
 				if (TileNav.IsFloor(ax, y)) return d - 1 <= safe;
 			}
 			return false;
 		}
+		/// <summary>Lab switch: LEVY_DROPPOOL=0 lets the executor walk off a drop past the safe fall into any deep water (A/B).</summary>
+		internal static readonly bool AgentDropPoolOn = Environment.GetEnvironmentVariable("LEVY_DROPPOOL") != "0";
 
 		/// <summary>A player holding a rope has no fall under way: the fall is measured again from where it lets go. The agent's rope holds call this every tick they carry the body (a 30-tile climb down a rope cost 40 life as a fall).</summary>
 		internal void AgentFallReset() { _fallStartRow = (int)(NPC.position.Y / 16f); }

@@ -67,6 +67,8 @@ namespace Levy.Common.Agents.Body
 	internal sealed class Walker
 	{
 		public readonly Point Stand; private readonly int _ax, _ay; private float _best = float.MaxValue; private int _bestTick, _routeFailTicks; public int Ticks;
+		/// <summary>Lab switch: LEVY_WALKNEAR=0 counts headway only in whole tiles, also on the last tiles of a walk.</summary>
+		internal static readonly bool WalkNearOn = Environment.GetEnvironmentVariable("LEVY_WALKNEAR") != "0";
 		/// <summary>Give up when the distance to the stand has not shrunk by a tile for this long (sooner once the route planner has given up).</summary>
 		public int NoProgressTicks = 60 * 8;
 		/// <summary>A walk to "near" a target (its stand tile is the nearest standable one): standing anywhere in that tile counts as arrived, not only within 4 px of its centre. The levy's own steering stops a few px short of the centre, which left a body already in the tile (a pylon's, right after a teleport) failing with a route-planner error for a goal it was standing on.</summary>
@@ -88,8 +90,9 @@ namespace Levy.Common.Agents.Body
 				prev = p;
 			}
 			len /= 16.0; double straight = Vector2.Distance(n.Bottom, TileNav.BottomCentre(Stand.X, Stand.Y)) / 16.0;
-			double cap = (bnd ?? Bounds.None).PathCap(straight);
-			if (len > cap) return $"refused: the planned route to ({Stand.X},{Stand.Y}) is {len:0} tiles long for a goal {straight:0} tiles away (cap {cap:0} = {(bnd ?? Bounds.None).RatioOrDefault:0.#} x the straight distance + {(bnd ?? Bounds.None).SlackOrDefault} tiles), and it goes as far as ({farTile.X},{farTile.Y}). Take the goal in stages, dig_to straight at it, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)";
+			double capBase = CapBase(n.Bottom, Stand, straight, out string capWords);
+			double cap = (bnd ?? Bounds.None).PathCap(capBase);
+			if (len > cap) return $"refused: the planned route to ({Stand.X},{Stand.Y}) is {len:0} tiles long for a goal {straight:0} tiles away (cap {cap:0} = {(bnd ?? Bounds.None).RatioOrDefault:0.#} x {capWords} + {(bnd ?? Bounds.None).SlackOrDefault} tiles), and it goes as far as ({farTile.X},{farTile.Y}). Take the goal in stages, dig_to straight at it, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)";
 			if (bnd != null && !bnd.Empty && a != null && bnd.Violation(a, Stand.X, Stand.Y) == null)
 				for (int i = 0; i < rt.Pts.Count; i += Math.Max(1, rt.Pts.Count / 40))
 				{
@@ -97,6 +100,22 @@ namespace Levy.Common.Agents.Body
 					if (bnd.Violation(a, tx, ty) is string v) return $"refused: the planned route leaves your bounds at ({tx},{ty}): {v}; the goal is inside them but the way there is not. Go in stages, or widen the bounds";
 				}
 			return null;
+		}
+
+		/// <summary>Lab switch: LEVY_CAPCLIMB=0 holds a route against the straight distance alone (A/B).</summary>
+		internal static readonly bool CapClimbOn = Environment.GetEnvironmentVariable("LEVY_CAPCLIMB") != "0";
+		/// <summary>
+		/// (agent) The distance the path cap is a multiple of: the tiles across plus the tiles up or down. A body walks, jumps, climbs and digs along the tile grid, so a way up a cliff 48 rows high and 20 across is at least 68 tiles
+		/// long however straight it goes, and the straight line (52) let a fair climb look like a detour. A way round that is several times longer than across plus up is still refused (LEVY_CAPCLIMB).
+		/// </summary>
+		internal static double CapBase(Vector2 from, Point to, double straight, out string words)
+		{
+			words = "the straight distance";
+			if (!CapClimbOn) return straight;
+			Point f = TileNav.FeetTile(from); int ax = Math.Abs(to.X - f.X), ay = Math.Abs(to.Y - f.Y);
+			if (ax + ay <= straight + 0.5) return straight;
+			words = $"({ax} across + {ay} {(to.Y < f.Y ? "up" : "down")})"; SwitchHits.Hit("CAPCLIMB");
+			return ax + ay;
 		}
 
 		public static bool At(SoldierNPC n, Point stand, int ax, int ay, bool anyInTile = false)
@@ -115,7 +134,7 @@ namespace Levy.Common.Agents.Body
 			if (Ticks % 10 == 3) { string why = RouteWhy(b); if (why != null) { b.Goal = null; return AgentActionResult.Fail(why); } }
 			if (Ticks % 30 == 7) { var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId); if (bnd != null && !bnd.Empty && ag != null) { var ft = TileNav.FeetTile(n.Bottom); if (bnd.Violation(ag, ft.X, ft.Y) is string v && bnd.Violation(ag, Stand.X, Stand.Y) == null) { b.Goal = null; return AgentActionResult.Fail($"stopped at your bounds on the way to ({Stand.X},{Stand.Y}): {v}"); } } }
 			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
-			if (d < _best - 16f) { _best = d; _bestTick = Ticks; }
+			if (d < _best - (WalkNearOn && _best < 48f ? 4f : 16f)) { if (d >= _best - 16f) SwitchHits.Hit("WALKNEAR"); _best = d; _bestTick = Ticks; }   // (agent) within three tiles a few px closer is headway too: a 1-tile walk could never gain the 16 px it was held to (LEVY_WALKNEAR)
 			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
 			if (Ticks - _bestTick > NoProgressTicks || (_routeFailTicks > 180 && Ticks - _bestTick > 180))
 				return AgentActionResult.Fail(FailText(s));
@@ -275,6 +294,13 @@ namespace Levy.Common.Agents.Body
 		public bool Approach;
 		/// <summary>LEVY_MINEDIG=0 switches the dig-toward-it approach off (the lab's A/B for the old refusal).</summary>
 		internal static readonly bool DigOn = Environment.GetEnvironmentVariable("LEVY_MINEDIG") != "0";
+		/// <summary>Mining a movement action does on the way (dig, build up, pillar, vein mining): a tile that is furniture, or that furniture stands on or hangs from, is refused unless the agent placed it itself (<see cref="DigToAction.Protects"/>). The agent's own body_mine is not careful: it breaks what it is told to.</summary>
+		public bool Careful;
+		/// <summary>Lab switch: LEVY_REACHSTOP=0 walks a mine or a placement all the way to its stand tile even once the tile is in reach.</summary>
+		internal static readonly bool ReachStopOn = Environment.GetEnvironmentVariable("LEVY_REACHSTOP") != "0";
+		/// <summary>Lab switch: LEVY_CAREFULMINE=0 lets a careful mine break furniture and what holds it (A/B).</summary>
+		internal static readonly bool CarefulOn = Environment.GetEnvironmentVariable("LEVY_CAREFULMINE") != "0";
+		public static long CarefulRefusals;
 		private int _swings, _prevAnim, _useTicks, _fallbackTimer; private bool _fallback; private int _startType;
 		public static long ItemCheckSwings, FallbackSwings, Mined;
 		public MineAction(Point t, bool wall) { _t = t; _wall = wall; }
@@ -314,6 +340,11 @@ namespace Levy.Common.Agents.Body
 			if (!_wall && t.TileType == TileID.DemonAltar && (!Main.hardMode || tool.hammer < 80))
 				return Fail($"a {_what} needs Hardmode and a hammer of power 80+ (Pwnhammer); the best hammer is {tool.Name} ({tool.hammer}){(Main.hardMode ? "" : " and the world is not in Hardmode yet")}. A weaker hit hurts the user");
 			if (!_wall && !WorldGen.CanKillTile(x, y)) return Fail($"{_what} at {P(_t)} can't be broken now: something rests on it (a chest, a tree, a pot, an altar) or it is protected; clear what sits on it first");
+			if (!_wall && Careful && CarefulOn && DigToAction.Protects(x, y, out int pfx, out int pfy, b.Inv))
+			{
+				CarefulRefusals++; SwitchHits.Hit("CAREFULMINE");
+				return Fail(pfx == x && pfy == y ? $"{_what} at {P(_t)} is furniture; movement does not break furniture (body_mine does when you mean to)" : $"{AgentWorld.TileName(pfx, pfy)} at ({pfx},{pfy}) stands on or hangs from {_what} at {P(_t)}; movement does not break furniture or what holds it (body_mine does when you mean to)");
+			}
 			return Reach(b);
 		}
 
@@ -357,6 +388,7 @@ namespace Levy.Common.Agents.Body
 				var rr = Reach(b); if (rr != null) return rr;
 				if (_w != null) return null;
 			}
+			if (_w != null && ReachStopOn && b.Bag[_slot] is Item wt && !wt.IsAir && (n.AgentGrounded || n.NPC.wet) && AgentWorld.InReach(n.NPC.position, _t.X, _t.Y, wt.tileBoost)) { _w = null; b.Goal = null; SwitchHits.Hit("REACHSTOP"); }   // (agent) in reach on the way to the stand: a player swings from here (LEVY_REACHSTOP)
 			if (_w != null)
 			{
 				Progress = "walking within reach";
@@ -464,7 +496,7 @@ namespace Levy.Common.Agents.Body
 			return Reach(b);
 		}
 
-		private static bool AttachOk(int x, int y)
+		internal static bool AttachOk(int x, int y)
 		{
 			Tile c = Main.tile[x, y];
 			if (c.WallType > 0) return true;
@@ -538,6 +570,12 @@ namespace Levy.Common.Agents.Body
 
 		public override AgentActionResult Tick(AgentBody b)
 		{
+			if (_w != null && MineAction.ReachStopOn && b.Bag[_slot] is Item pw && !pw.IsAir && (b.Npc.AgentGrounded || b.Npc.NPC.wet))
+			{
+				// (agent) in reach on the way to the stand, and the body is out of the tile: a player places from here (a 1-tile walk in a water pocket failed on the route and the place with it; LEVY_REACHSTOP)
+				bool psolid = !_isWall && pw.createTile >= 0 && Main.tileSolid[pw.createTile] && !Main.tileSolidTop[pw.createTile];
+				if (AgentWorld.InReach(b.Npc.NPC.position, _t.X, _t.Y, pw.tileBoost) && !(psolid && AgentWorld.CoversTile(b.Npc.NPC.position, _t.X, _t.Y))) { _w = null; b.Goal = null; SwitchHits.Hit("REACHSTOP"); }
+			}
 			if (_w != null)
 			{
 				Progress = "walking within reach";

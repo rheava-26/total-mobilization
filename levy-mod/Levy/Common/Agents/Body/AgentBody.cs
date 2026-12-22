@@ -61,6 +61,8 @@ namespace Levy.Common.Agents.Body
 		private AgentAction _cur;
 		public bool IsBusy => _cur != null;
 		public string CurrentAction => _cur?.Name;
+		/// <summary>The running action's own words on what it is doing (a lab samples it).</summary>
+		internal string CurrentProgress => _cur?.Progress;
 		public AgentActionResult LastResult { get; private set; }
 		/// <summary>A dig_hold or dig_to stood in the world spawn column (within a tile) below the spawn row: its result says if the shaft is a drop there.</summary>
 		private bool _dugSpawnColumn;

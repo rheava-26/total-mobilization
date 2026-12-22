@@ -129,6 +129,7 @@ namespace Levy.Content.NPCs
 
 			if (!HasMoveGoal)
 			{
+				if (Abilities.AgentNav && AgentSinkGuardOn) AgentSinkGuard();   // (agent) a body held still cannot sink into the solid floor under it
 				WhyM = air || !grounded ? Why.MBusyAir : Why.MNoGoal;
 				Decelerate();
 				_blocked = false; _blockedHard = false; _flying = false; _flyRampTicks = 0;
@@ -156,6 +157,8 @@ namespace Levy.Content.NPCs
 			}
 
 			if (TickDash(goal, dx, dy, grounded, air)) { MirrorDummyControls(); return; }
+			bool leaning = false;
+			if (Abilities.AgentNav && AgentJumpLeanOn) { dx = AgentJumpLean(grounded, air, goal, dx, dy); leaning = !float.IsNaN(_leanX); }   // (agent) a waypoint overhead whose jump a block at one side refuses: the step to the clear side is decided before the goal-jump check (decided after it, the body never moved)
 
 			_blocked = false; _blockedHard = false;
 			int jumpTiles = 0; bool wantFly = false; bool flyUp = false; bool goalJump = false; FlyWhy = 0;
@@ -179,7 +182,7 @@ namespace Levy.Content.NPCs
 				if (agentRun && !walk) { agentAccel = true; accel = Math.Max(0.01f, Abilities.RunAcceleration) * floorAccel; } // Player.runAcceleration (after moveSpeed and the mods' run-speed hooks) instead of the levy's 0.2
 				Point feet = TileNav.FeetTile(npc.Bottom);
 				int ax = (int)((npc.Center.X + dir * (npc.width / 2f + LookAheadPx)) / 16f);
-				ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);
+				if (!leaning) ScanAhead(feet.X, ax, feet.Y, dir, grounded, dy, ref jumpTiles, ref wantFly, ref flyUp);   // (a lean is a few px over the body's own floor: no wall, ledge or gap ahead applies to it)
 				if (Abilities.AgentNav && grounded && !_blocked && jumpTiles == 0 && State == SoldierState.Follow && AgentHopHostile(dir, feet)) jumpTiles = Abilities.JumpTiles; // (agent) a hostile standing on the road ahead is jumped over, as a player jumps a slime
 			}
 
@@ -735,8 +738,10 @@ namespace Levy.Content.NPCs
 		private bool TryJump(int tiles)
 		{
 			tiles = Math.Clamp(tiles, 1, MaxJumpTiles);
-			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && AgentGrounded))   // (an agent body resting on a slope stands: its jump goes, as a player's does)
+			bool swimJump = false;
+			if (NPC.velocity.Y == 0f || (Abilities.AgentNav && (AgentGrounded || (swimJump = AgentSwimJumpOk()))))   // (an agent body resting on a slope stands: its jump goes, as a player's does; so does its jump out of the water at the surface)
 			{
+				if (swimJump) tiles = Math.Max(tiles, Math.Min(Abilities.JumpTiles, MaxJumpTiles));   // (out of the water a player holds the jump: the water drags the first rows of it)
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
 				NPC.netUpdate = true;
 				if (DodgeDebug) Levy.Instance?.Logger.Info($"JUMPDBG t={Main.GameUpdateCount} {SoldierName} tiles={tiles} from {string.Join('<', new System.Diagnostics.StackTrace(false).GetFrames().Skip(1).Take(3).Select(fr => fr.GetMethod()?.Name))} state={State}");
@@ -1300,6 +1305,9 @@ namespace Levy.Content.NPCs
 					// in a shaft the way on is straight down, so 'onward' is a coin toss: never aim into the shaft wall (the look-ahead takes it for a wall and a winged body flies up against it); if both sides are walls, drop straight
 					int fy = TileNav.FeetTile(NPC.Bottom).Y;
 					bool wallAt(float sd) { int ax = (int)((NPC.Center.X + sd * (NPC.width / 2f + LookAheadPx)) / 16f); return TileNav.IsSolid(ax, fy) || TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2); }
+					// (agent) a body held on the lip of the drop by the 2 px of its box over the floor beside the hole steps off that floor's side, not toward 'onward': with the next waypoint
+					// straight down the same column the side flipped each time the centre crossed it, and the body jittered on the lip (seg1-024, seg1-039; LEVY_DROPLIP)
+					if (Abilities.AgentNav && AgentDropLipOn && AgentLipSide() is int lip && lip != 0) { side = lip; SwitchHits.Hit("DROPLIP"); }
 					if (wallAt(side)) side = wallAt(-side) ? 0f : -side;
 				}
 				next.X += side * 24f;

@@ -17,6 +17,9 @@ namespace Levy.Content.NPCs
 		private Route _rt; private int _rtIdx; private Point _rtGoal; private uint _rtAsked; private int _rtVariant, _rtReplans;
 		private Vector2 _rtProgPos; private int _rtProgTick; private Vector2 _rtLegSent = new Vector2(float.MinValue);
 		private readonly List<Vector2> _rtLeg = new();
+		/// <summary>(agent) The route index the handed-over path starts at. The movement code drops a waypoint only within 12 px of it, the route passes it within 36 px: on a short route the leg's end (the goal) never moved,
+		/// so the path was never handed over again, and a body that had jumped past a waypoint kept turning back for it (sq2-000: stuck at (3208,410), its next point two rows down behind it; LEVY_REFEED).</summary>
+		private int _rtLegFrom;
 		private bool _pathFromRoute;
 		/// <summary>The route's last waypoint is where this soldier stands and the goal is farther: nothing it can do gets it closer.</summary>
 		internal bool RouteEndedShort { get; private set; }
@@ -122,7 +125,15 @@ namespace Levy.Content.NPCs
 				return false;
 			}
 			_rtIdx = Math.Max(_rtIdx, best);
-			while (_rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < 36f * 36f) _rtIdx++;
+			float passPx = Abilities.AgentNav && AgentSwimTakeoffOn && NPC.wet && !NPC.lavaWet ? 10f : 36f;   // (agent) swimming, a waypoint is passed only when the body is at it: the route's point to rise from (under open water, beside an overhang) was skipped from two tiles off and the body jumped under the overhang (seg3-041; LEVY_SWIMTAKEOFF)
+			if (passPx < 36f && _rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < 36f * 36f && Vector2.DistanceSquared(pts[_rtIdx], me) >= passPx * passPx) SwitchHits.Hit("SWIMTAKEOFF");
+			while (_rtIdx < n - 1 && Vector2.DistanceSquared(pts[_rtIdx], me) < passPx * passPx)
+			{
+				// (agent) the waypoint a jump rises from is passed only when the body is at it or already above it: two tiles off and a row lower, it counted as passed, and the body stood under the next waypoint with
+				// a block over its head (sq2-054: stuck at (3167,439) under (3167,433), the takeoff (3165,438) skipped; LEVY_TAKEOFF)
+				if (Abilities.AgentNav && AgentTakeoffOn && !NPC.wet && pts[_rtIdx + 1].Y < pts[_rtIdx].Y - 24f && Math.Abs(pts[_rtIdx].X - me.X) > 10f && me.Y > pts[_rtIdx].Y - 8f && !AgentClearUp(me, pts[_rtIdx + 1])) { SwitchHits.Hit("TAKEOFF"); break; }   // (a body whose own column is open up to the landing's row jumps from where it is)
+				_rtIdx++;
+			}
 
 			// (agent profile) the next steps go along a rope or vine (route kind 5): walk to the foot of the run, then the agent's rope hold carries the body along it and steps it off
 			if (hasKinds && kinds[_rtIdx] == 5 && Abilities.AgentNav)
@@ -210,9 +221,11 @@ namespace Levy.Content.NPCs
 			if (j >= n) j = n - 1;
 			leg = pts[j];
 			if (j == n - 1 && _rt.State == Route.S.Ready) leg = goalBottom;
-			if (Vector2.DistanceSquared(leg, _rtLegSent) > 16f * 16f || _path.Count == 0 || (Abilities.AgentNav && !_pathFromRoute))   // (an agent body's local path, searched while it stood blocked, gives way to the route's leg as soon as the route is in hand)
+			bool refeed = Abilities.AgentNav && AgentRefeedOn && _rtIdx > _rtLegFrom && _path.Count > 0 && _pathFromRoute;   // (agent) the route went on past the head of the path handed over: the path starts again at the route's next waypoint
+			if (refeed && !(Vector2.DistanceSquared(leg, _rtLegSent) > 16f * 16f)) SwitchHits.Hit("REFEED");
+			if (Vector2.DistanceSquared(leg, _rtLegSent) > 16f * 16f || _path.Count == 0 || (Abilities.AgentNav && !_pathFromRoute) || refeed)   // (an agent body's local path, searched while it stood blocked, gives way to the route's leg as soon as the route is in hand)
 			{
-				_rtLeg.Clear();
+				_rtLeg.Clear(); _rtLegFrom = _rtIdx;
 				for (int i = _rtIdx; i <= j; i++) _rtLeg.Add(pts[i]);
 				FeedPath(_rtLeg, leg);
 				_rtLegSent = leg;
@@ -256,6 +269,14 @@ namespace Levy.Content.NPCs
 			string p0 = _path.Count > 0 ? $"({(_path[0].X - NPC.Center.X) / 16f:0.0},{(_path[0].Y - NPC.Bottom.Y) / 16f:0.0})" : "none";
 			string kd = ""; if (_rt.Kinds.Count == _rt.Pts.Count) for (int i = _rtIdx; i < Math.Min(_rt.Pts.Count, _rtIdx + 6); i++) kd += _rt.Kinds[i];
 			return $"dodge={DodgeTimers} threats={ThreatField.Snapshot().Count} hkPhase={_hkPhase} stage[{DbgStage}] lavaL={LavaAhead(-1)} lavaR={LavaAhead(1)} jump={DbgJump} blkWhy={BlockWhy} dropWhy={DropWhy} flyWhy={FlyWhy} kinds={kd} routeFlying={RouteFlying} p0={p0} whyM={WhyM} route={_rt.State} hookWant={_rtHookWant}/{_rtHookTries} bans={_rtBan.Count} idx={_rtIdx}/{_rt.Pts.Count} replans={_rtReplans} fromRoute={_pathFromRoute} pathN={_path.Count} goal=({MoveGoal.X / 16f:0},{MoveGoal.Y / 16f:0}) next={nx}";
+		}
+
+		/// <summary>(agent) The body's own column is open from over its head up to the head room of a landing at <paramref name="land"/>'s row: a jump from where it stands rises that far.</summary>
+		private static bool AgentClearUp(Vector2 me, Vector2 land)
+		{
+			Point f = TileNav.FeetTile(me); int ty = TileNav.FeetTile(land).Y;
+			for (int y = f.Y - 3; y >= ty - 2; y--) if (TileNav.IsSolid(f.X, y)) return false;
+			return true;
 		}
 
 		private static bool LevyUtilIsServerOrSingle() => global::Levy.Common.Util.LevyUtil.IsServerOrSingle;

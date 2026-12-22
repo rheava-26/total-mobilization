@@ -138,7 +138,7 @@ namespace Levy.Common.Agents.Body
 				else
 				{
 					_todo.Remove(next); _childAt = next;
-					var m = new MineAction(next, false); var r = m.Start(b);
+					var m = new MineAction(next, false) { Careful = true }; var r = m.Start(b);
 					if (r == null) _child = m;
 					else if (r.Ok || !Main.tile[next.X, next.Y].HasTile) { _mined++; _mineLog.Add(next); }
 					else { _skipped++; _unreachable.Add(next); if (_whys.Count < 3) _whys.Add(r.Reason); }

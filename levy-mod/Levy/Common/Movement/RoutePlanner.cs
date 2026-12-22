@@ -19,7 +19,16 @@ namespace Levy.Common.Movement
 		public readonly List<byte> Kinds = new();
 		public Point Start, Goal; public int Variant; public uint Born;
 		public int NodesUsed; public double Ms; public int Jump; public bool Climb; public bool Wings; public int HookTiles; public int HookEdges; public bool HookPass, GridPass;
+		/// <summary>The world's edit count (<see cref="RoutePlanner.Edits"/>) when the route was asked for: an agent route planned before a block was mined or placed is not handed out again.</summary>
+		public long Edits;
 		public bool Usable => State == S.Ready || State == S.Partial;
+	}
+
+	/// <summary>Counts the world's tile edits (a tile broken or placed) for <see cref="Route.Edits"/>. Only agent routes read the count.</summary>
+	public class RouteEditStamp : GlobalTile
+	{
+		public override void KillTile(int i, int j, int type, ref bool fail, ref bool effectOnly, ref bool noItem) { if (!fail && !effectOnly) RoutePlanner.Edits++; }
+		public override void PlaceInWorld(int i, int j, int type, Item item) { RoutePlanner.Edits++; }
 	}
 
 	/// <summary>
@@ -31,6 +40,11 @@ namespace Levy.Common.Movement
 	public class RoutePlanner : ModSystem
 	{
 		private static readonly Dictionary<long, Route> _routes = new();
+		/// <summary>Tile edits so far (broken or placed tiles; the labs add their own rewinds and restores). An agent route asked for before the latest edit is planned again rather than reused (LEVY_ROUTESTAMP): a route planned over ground that was dug and put back sent the body the old way (squad-029/030 after squad-021).</summary>
+		public static long Edits;
+		/// <summary>Lab switch: LEVY_ROUTESTAMP=0 reuses agent routes across tile edits (A/B).</summary>
+		public static readonly bool RouteStampOn = Environment.GetEnvironmentVariable("LEVY_ROUTESTAMP") != "0";
+		public static long StaleByEdit;
 		private static readonly Queue<Route> _queue = new();
 		private static PathSearch _big;
 		private static int _hookBase; private static Route _active; private static Vector2 _aFrom, _aTo; private static MovementAbilities _aAb; private static HashSet<long> _aBan;
@@ -65,13 +79,14 @@ namespace Levy.Common.Movement
 			if (_routes.TryGetValue(key, out var r))
 			{
 				bool stale = now - r.Born > (uint)RouteTtlTicks || ((r.State == Route.S.Failed || r.State == Route.S.Partial) && now - r.Born > (uint)RouteRetryTicks);
+				if (!stale && ab.AgentNav && RouteStampOn && r.Edits != Edits && r != _active) { stale = true; StaleByEdit++; SwitchHits.Hit("ROUTESTAMP"); }   // (agent) the ground changed since this route was asked for
 				if (!stale) return r;
 				if (r == _active) return r;
 				_routes.Remove(key);
 			}
 			if (_queue.Count >= RouteQueueMax) return null;
 			if (_routes.Count >= RouteCacheMax) Evict(now);
-			r = new Route { Start = s, Goal = t, Variant = variant, Born = now, Jump = ab.JumpTiles, Wings = ab.HasWings, HookTiles = hookTiles, Climb = climb };
+			r = new Route { Start = s, Goal = t, Variant = variant, Born = now, Jump = ab.JumpTiles, Wings = ab.HasWings, HookTiles = hookTiles, Climb = climb, Edits = Edits };
 			if ((hookTiles > 0 || climb || ab.AgentNav) && hookBan != null && hookBan.Count > 0) _pendingBan[r] = new HashSet<long>(hookBan);
 			_routes[key] = r;
 			r.State = Route.S.Pending;

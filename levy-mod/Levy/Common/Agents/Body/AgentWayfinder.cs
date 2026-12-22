@@ -28,6 +28,11 @@ namespace Levy.Common.Agents.Body
 		public struct Leg { public byte Kind; public Point From, To; public int Rows; public int Blocks; public int Dx, Dy; }
 
 		// the body and its bag, read at Begin
+		/// <summary>Lab switch: LEVY_CLIMBHEAD=0 plans a platform climb under a block build_up will not mine (A/B).</summary>
+		public static readonly bool ClimbHeadRoomOn = Environment.GetEnvironmentVariable("LEVY_CLIMBHEAD") != "0";
+		/// <summary>Lab switch: LEVY_STARTEDGE=0 starts the plan in the body's centre column even when the body rests on the block beside it (A/B).</summary>
+		public static readonly bool StartEdgeOn = Environment.GetEnvironmentVariable("LEVY_STARTEDGE") != "0";
+		private bool _climbPlat;
 		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
 		private Player _d; private AgentInventory _inv; private Agent _agent; private Bounds _bnd;
 		private readonly Dictionary<int, float> _typeCost = new();
@@ -100,7 +105,25 @@ namespace Levy.Common.Agents.Body
 		public static long Key(int x, int y) => ((long)x << 24) | (uint)y;
 
 		/// <summary>What the body can do this plan: dig (a pickaxe in the bag), climb (rope, platforms, blocks), bridge (platforms, blocks). <paramref name="work"/> false plans walking only.</summary>
-		public bool Begin(AgentBody b, Point from, Point to, bool work)
+		public bool Begin(AgentBody b, Point from, Point to, bool work) => Begin(b, from, to, work, null);
+
+		/// <summary>
+		/// (agent) A walk-only flood from <paramref name="from"/> over <paramref name="area"/>: every cell the body walks to (jumps, falls, swims, ropes) and its cost in tiles of walking, with no goal. Read the costs with
+		/// <see cref="ReachCost"/>, then call <see cref="EndReach"/>. Explore picks its targets from it (LEVY_EXPLOREPLAN).
+		/// </summary>
+		public bool BeginReach(AgentBody b, Point from, Rectangle area)
+		{
+			_flood = true;
+			if (!Begin(b, from, from, false, area)) { _flood = false; return false; }
+			return true;
+		}
+		/// <summary>The flood's cost to stand at (x, y), +inf when it did not get there.</summary>
+		public float ReachCost(int x, int y) { if (!_flood || _g == null || !In(x, y)) return float.PositiveInfinity; int i = Idx(x, y); return _stamp[i] == _gen && _closed[i] ? _g[i] : float.PositiveInfinity; }
+		public void EndReach() { _flood = false; Release(); }
+
+		private bool _flood;
+
+		private bool Begin(AgentBody b, Point from, Point to, bool work, Rectangle? area)
 		{
 			Status = St.Failed; Expanded = 0; Cost = WorkCost = 0; MineBlocks = ClimbRows = BridgePieces = 0; PathTiles = 0;
 			var s = b.Npc; if (s == null) return false;
@@ -124,16 +147,25 @@ namespace Levy.Common.Agents.Body
 			_bridgeCap = work && !NoBridge ? Math.Min(400, platN + blockN) : 0;
 			_typeCost.Clear();
 			_houses.Clear(); if (work) ReadHouses(from, to);
+			if (StartEdgeOn && !AStand(from.X, from.Y) && !ASwim(from.X, from.Y) && !ARope(from.X, from.Y) && s.AgentGrounded)
+			{
+				// (agent) the body rests on the edge of the block beside its centre column (its 20 px box reaches 2 px over it): the plan starts on that block's column, where the body stands; the centre column has no
+				// floor and the plan failed at its first node (sq2-055: "start 3167,438 ... stand False floorUnder False nodes 1"; LEVY_STARTEDGE)
+				var np = s.NPC; int bx0 = (int)(np.position.X / 16f), bx1 = (int)((np.position.X + np.width - 1f) / 16f), bestX = int.MinValue;
+				for (int cx = bx0; cx <= bx1; cx++) if (cx != from.X && AStand(cx, from.Y) && (bestX == int.MinValue || Math.Abs(cx - from.X) < Math.Abs(bestX - from.X))) bestX = cx;
+				if (bestX != int.MinValue) { SwitchHits.Hit("STARTEDGE"); from = new Point(bestX, from.Y); }
+			}
 			_s = from; _t = to;
 			// the window: the box of start and goal with room round it
 			int padX = 30 + Math.Abs(from.X - to.X) / 4, padUp = 24 + Math.Abs(from.Y - to.Y) / 4, padDn = 30 + Math.Abs(from.Y - to.Y) / 4;
 			int x0 = Math.Max(6, Math.Min(from.X, to.X) - padX), x1 = Math.Min(Main.maxTilesX - 7, Math.Max(from.X, to.X) + padX);
 			int y0 = Math.Max(6, Math.Min(from.Y, to.Y) - padUp), y1 = Math.Min(Main.maxTilesY - 7, Math.Max(from.Y, to.Y) + padDn);
+			if (area.HasValue) { var a = area.Value; x0 = Math.Max(6, a.Left); x1 = Math.Min(Main.maxTilesX - 7, a.Right - 1); y0 = Math.Max(6, a.Top); y1 = Math.Min(Main.maxTilesY - 7, a.Bottom - 1); }
 			_ox = x0; _oy = y0; _w = x1 - x0 + 1; _h = y1 - y0 + 1;
 			WoodOk = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b) == 0 || !SpikesIn(x0, x1, y0, y1);   // Wood made into platforms for a climb or a bridge near spikes put bodies on them: with spikes in the window Wood is not counted
 			capc = ClimbPlan(b, out cm, WoodOk);
 			_climbCap = work ? Math.Min(400, capc) : 0;
-			_ropeOnly = cm == ClimbMethod.Rope;
+			_ropeOnly = cm == ClimbMethod.Rope; _climbPlat = cm == ClimbMethod.Platform;
 			if (NoClimb) _climbCap = 0;
 			if (_w <= 2 || _h <= 2 || (long)_w * _h > 400000) return false;
 			int cells = _w * _h;
@@ -174,7 +206,7 @@ namespace Levy.Common.Agents.Body
 
 		private bool In(int x, int y) => x >= _ox && y >= _oy && x < _ox + _w && y < _oy + _h;
 		private int Idx(int x, int y) => (x - _ox) + (y - _oy) * _w;
-		private float H(int x, int y) { float dx = x - _t.X, dy = y - _t.Y; return (float)Math.Sqrt(dx * dx + dy * dy); }
+		private float H(int x, int y) { if (_flood) return 0f; float dx = x - _t.X, dy = y - _t.Y; return (float)Math.Sqrt(dx * dx + dy * dy); }
 
 		// ---- body model (the agent route search's: a body two columns wide that stands over a 1-wide crack, swims, hangs on ropes)
 		private static bool RopeTile(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Tile t = Main.tile[x, y]; return t.HasTile && Main.tileRope[t.TileType] && t.TileType != TileID.MinecartTrack; }
@@ -261,7 +293,7 @@ namespace Levy.Common.Agents.Body
 				if (_closed[cur]) continue;
 				_closed[cur] = true;
 				int x = _ox + cur % _w, y = _oy + cur / _w;
-				if (cur == gi) { Status = St.Found; PlansFound++; Finish(cur); Release(); return Status; }
+				if (cur == gi && !_flood) { Status = St.Found; PlansFound++; Finish(cur); Release(); return Status; }
 				float hc = H(x, y);
 				if (hc < _bestH) { _bestH = hc; _best = cur; }
 				Expand(x, y, cur);
@@ -269,13 +301,16 @@ namespace Levy.Common.Agents.Body
 				if (Expanded >= MaxNodes) break;
 				if (++n >= budget) return Status;
 			}
+			if (_flood) { Status = St.Partial; return Status; }   // (a flood keeps its costs until EndReach)
 			if (_best >= 0 && _best != Idx(_s.X, _s.Y)) { Status = St.Partial; Finish(_best); }
 			else Status = St.Failed;
 			Release();
 			return Status;
 		}
 
-		private const float DigStep = 1.5f, ClimbTile = 3.5f, BridgeTile = 3.5f, WorkAversion = 1.2f;
+		private const float DigStep = 1.5f, ClimbTile = 3.5f, BridgeTile = 3.5f;
+		/// <summary>How much a tile of work costs against a tile of walking (1.2: a walk wins where it is about as quick). A plan whose route is longer than the path cap allows is made again with work cheap (TravelAction, LEVY_CAPREPLAN).</summary>
+		public float WorkAversion = 1.2f;
 
 		private void Expand(int x, int y, int cur)
 		{
@@ -310,7 +345,7 @@ namespace Levy.Common.Agents.Body
 					if (!TileNav.IsSolid(x, y - 3) && AStand(nx, y - 1)) Relax(nx, y - 1, cur, g + 1.2f, EWalk, used);
 					if (!nStand && ASwim(nx, y)) Relax(nx, y, cur, g + 2f, EWalk, used);
 					if (!nStand && ARope(nx, y)) Relax(nx, y, cur, g + 1.5f, EWalk, used);
-					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y)) Fall(nx, y, cur, g + 1f, EWalk, used);
+					if (!nStand && AFit(nx, y) && !TileNav.HasLava(nx, y) && !TileNav.IsFloor(nx, y + 1) && !ASwim(nx, y) && PathSearch.ALedgeFit(x, nx, y)) Fall(nx, y, cur, g + 1f, EWalk, used);   // (LEVY_LEDGEFIT)
 					if (!TileNav.IsFloor(nx, y + 1) && _gap >= 2) Gap(x, y, side, cur, g, used);
 					if (_dig)
 					{
@@ -340,7 +375,8 @@ namespace Levy.Common.Agents.Body
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1) && !placedFloor) Fall(x, y, cur, g, EWalk, used);
 				if (!own && ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, EWalk, used);
 				int clear = 0;
-				for (int hh = 1; hh <= _jump; hh++) { if (TileNav.IsSolid(x, y - 2 - hh)) break; clear = hh; }
+				int jmax = _jump - (PathSearch.AgentHalfJumpOn && PathSearch.LowFloor(x, y + 1) ? 1 : 0);   // (from a half block; LEVY_HALFJUMP)
+				for (int hh = 1; hh <= jmax; hh++) { if (TileNav.IsSolid(x, y - 2 - hh)) break; if (PathSearch.AgentJumpFitOn && !AFit(x, y - hh)) { SwitchHits.Hit("JUMPFIT"); break; } clear = hh; }   // (the 20 px body rises through two columns; LEVY_JUMPFIT)
 				for (int hh = 2; hh <= clear; hh++)
 				{
 					int ty = y - hh;
@@ -353,6 +389,19 @@ namespace Levy.Common.Agents.Body
 							if (dx == 0) break;
 						}
 				}
+				// a hop one row up onto a ledge two or three columns off, over a gap (the route search's own edge, LEVY_HOPONE)
+				if (PathSearch.AgentHopOneOn && clear >= 1)
+					for (int side = -1; side <= 1; side += 2)
+					{
+						bool gap = false;
+						for (int dx = 1; dx <= PathJumpReachX; dx++)
+						{
+							int cx = x + side * dx;
+							if (dx >= 2 && gap && AStand(cx, y - 1)) { SwitchHits.Hit("HOPONE"); Relax(cx, y - 1, cur, g + 1 + dx + JumpEdgeCost, EWalk, used); break; }
+							if (!TileNav.IsBodyClear(cx, y) || !TileNav.IsBodyClear(cx, y - 1) || TileNav.HasLava(cx, y + 1)) break;
+							if (!TileNav.IsFloor(cx, y + 1)) gap = true;
+						}
+					}
 				if (_dig && !placedFloor)
 				{
 					// a shaft: the floor under the body (both of its columns) mined, then down to the next floor
@@ -383,7 +432,14 @@ namespace Levy.Common.Agents.Body
 					for (int hh = 1; hh <= _jump; hh++)
 					{
 						if (!TileNav.IsBodyClear(x, y - hh)) break;
-						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++) if (dx != 0 && AStand(x + dx, y - hh)) Relax(x + dx, y - hh, cur, g + hh + Math.Abs(dx) + 2f, EWalk, used);
+						if (PathSearch.AgentJumpFitOn && !AFit(x, y - hh)) { SwitchHits.Hit("JUMPFIT"); break; }   // (out through a 1-wide gap over the water: the body does not fit; seg3-041)
+						for (int dx = -PathJumpReachX; dx <= PathJumpReachX; dx++)
+						{
+							if (dx == 0 || !AStand(x + dx, y - hh)) continue;
+							bool over = true; int sd = Math.Sign(dx);
+							if (PathSearch.AgentJumpFitOn) for (int i = 1; i < Math.Abs(dx) && over; i++) if (!TileNav.IsBodyClear(x + i * sd, y - hh)) over = false;
+							if (over) Relax(x + dx, y - hh, cur, g + hh + Math.Abs(dx) + 2f, EWalk, used);
+						}
 					}
 			}
 			if (rope)
@@ -414,6 +470,12 @@ namespace Levy.Common.Agents.Body
 			float c = Block(x, y - 3); if (float.IsPositiveInfinity(c)) return c;
 			float side = Math.Min(Block(x - 1, y - 3) + (TileNav.IsBodyClear(x - 1, y - 1) ? 0f : 50f), Block(x + 1, y - 3) + (TileNav.IsBodyClear(x + 1, y - 1) ? 0f : 50f));
 			if (float.IsPositiveInfinity(side)) return side;
+			if (_climbPlat && ClimbHeadRoomOn)
+			{
+				// (agent) build_up makes room for the next platform and the body on it, rows 3 to 6 over the feet: a block there that may not or cannot be mined (furniture stands on or hangs from it, no pickaxe) stops
+				// the climb before it rises; the plan climbed under a Magic Water Dropper twice and gave up climbing for the rest of the trip (x4-up48; LEVY_CLIMBHEAD)
+				for (int k = 4; k <= 6; k++) { int ry = y - k; if (In(x, ry) && TileNav.IsSolid(x, ry) && float.IsPositiveInfinity(Block(x, ry))) { SwitchHits.Hit("CLIMBHEAD"); return float.PositiveInfinity; } }
+			}
 			if (_ropeOnly)
 			{
 				bool hang = false;
@@ -426,10 +488,12 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Down the column from (x, y) to where the body lands: water, a rope, or a floor within the safe fall.</summary>
 		private void Fall(int x, int y, int cur, float g, byte kind, int used)
 		{
+			int lean = PathSearch.ALean(x, y);
 			for (int d = 1; d <= 400; d++)
 			{
 				int fy = y + d;
 				if (!In(x, fy) || TileNav.IsSolid(x, fy) || TileNav.HasLava(x, fy) || !AFit(x, fy)) return;
+				if (PathSearch.AgentFallFitOn && (lean = PathSearch.ALeanOn(x, fy, lean)) == 0) { SwitchHits.Hit("FALLFIT"); return; }   // (LEVY_FALLFIT)
 				float c = g + (d <= FallScanTiles ? d * FallEdgeCost : FallScanTiles * FallEdgeCost + (d - FallScanTiles) * LongFallEdgeCost);
 				if (ASwim(x, fy)) { if (d <= _safe || PathSearch.APool(x, fy)) Relax(x, fy, cur, c, kind, used); return; }
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, kind, used);

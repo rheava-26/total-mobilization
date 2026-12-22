@@ -274,6 +274,7 @@ namespace Levy.Content.NPCs
 						if (_lzMode != 0) Leisure_StopAt(now, true); // a fight ends a pastime in the same think it starts
 						// Return / a map order outrank a fight: the body keeps walking its order and shoots what is in reach on the way (State stays Engage so the weapon fires)
 						if (MarchingOrder) MarchWhileEngaged(now, nearestHostileTiles);
+						else if (AgentMarching) { AgentMarches++; SwitchHits.Hit("AGENTMARCH"); MarchWhileEngaged(now, nearestHostileTiles, agent: true); }   // (agent) an action walking the body somewhere outranks the fight's footwork; the weapon still fires (SoldierNPC.Agent.cs)
 					}
 					else
 					{
@@ -576,12 +577,14 @@ namespace Levy.Content.NPCs
 		/// <summary>A regular under Return (not yet home) or a map order: it leaves the fight rather than standing in it.</summary>
 		private bool MarchingOrder => IsRegular && Record != null && (Record.Order == SoldierOrder.GoTo || BannerMarching || (Record.Order == SoldierOrder.ReturnToBarracks && Home != null && !NearHome()));
 
-		private void MarchWhileEngaged(int now, float nearestHostileTiles)
+		private void MarchWhileEngaged(int now, float nearestHostileTiles, bool agent = false)
 		{
 			_engMode = EngageMode.None; _engPathOk = true; /* the order walks the path planner */ _perchActive = false; WantsAltitude = false; _altHeld = false; _focusBare = false;
 			int tgt = TargetIndex;
 			ThinkOrder(now, nearestHostileTiles); // sets the goal toward the muster point / map point (and may change State)
-			if (!MarchingOrder) return; // arrived: the next think engages normally
+			if (!MarchingOrder && !AgentMarching) return; // arrived: the next think engages normally
+			// (agent) a target the body cannot see from where it walks (a zombie inside rock) is not kept: walking, the body never learns it is out of reach, and a script it runs would wait on the "fight" for good
+			if (agent && (tgt < 0 || tgt >= Main.maxNPCs || !Main.npc[tgt].active || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, Main.npc[tgt].position, Main.npc[tgt].width, Main.npc[tgt].height))) { TargetIndex = -1; return; }
 			TargetIndex = tgt;
 			State = SoldierState.Engage; // keep firing at the held target while walking
 		}

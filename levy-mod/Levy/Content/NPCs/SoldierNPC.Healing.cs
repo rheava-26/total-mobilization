@@ -67,7 +67,7 @@ namespace Levy.Content.NPCs
 		/// <summary>Mana only: the Star in a Bottle's extra mana. The life half moved into <see cref="Regen"/>.</summary>
 		private void StationMana()
 		{
-			if ((Stations & StationFlags.StarInBottle) != 0 && Record != null && Record.MaxMana > 0 && Record.Mana < Record.MaxMana)
+			if ((Stations & StationFlags.StarInBottle) != 0 && Record != null && Record.MaxMana > 0 && Record.Mana < Record.MaxMana && !(AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.PlayerMana)) // (agent) the bottle's bonus is the dummy's manaRegenBonus inside Player.UpdateManaRegen (AGENTMANA)
 			{
 				if (++_stationManaTick >= LevyConstants.StationStarManaIntervalTicks) { _stationManaTick = 0; Record.Mana++; }
 			}

@@ -120,7 +120,7 @@ namespace Levy.Content.NPCs
 		public BarracksTE Home => SettlementSystem.Instance.GetBarracks(Record?.HomeBarracksId ?? -1);
 		public string SoldierName => Record?.Name ?? "Soldier";
 		public Grade Grade => Record?.Grade ?? Grade.Levy;
-		public float DamageMultiplier => LevyConfig.Get.SoldierDamageMultiplier * (Shaken ? LevyConstants.ShakenDamageMult : 1f);
+		public float DamageMultiplier => (AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.NoDamageSetting ? 1f : LevyConfig.Get.SoldierDamageMultiplier) * (Shaken ? LevyConstants.ShakenDamageMult : 1f); // (agent) the setting never scales an agent body (AGENTDMGSETTING)
 		/// <summary>
 		/// Owner index for projectiles the soldier spawns. Must be Main.myPlayer: Projectile.NewProjectile only assigns ai[], sends the
 		/// spawn packet and runs NPC hit detection when owner == Main.myPlayer (255 on a dedicated server). Loot credit is separate: see <see cref="CreditPlayer"/>.
@@ -351,7 +351,7 @@ namespace Levy.Content.NPCs
 			if (OfficerMode) { Officer_RefreshStats(); return; } // officers take their HP/defense from constants + the combat books, not from gear
 			if (Record == null) return;
 			EquipDummy();
-			Stations = StationBuffSystem.For(NPC.Center, Commander);
+			Stations = global::Levy.Common.Agents.Parity.PlayerRules.OwnStations && AgentBodyOn ? StationBuffSystem.ForPlayer(NPC.Center) : StationBuffSystem.For(NPC.Center, Commander); // (agent) what a player standing there gets: the scene stations and honey; a use station works when it uses it (AGENTSTATIONS)
 			MarkStationBuffs();
 			_upkeepGear = ComputeUpkeepNeed();
 			bool ok = false;

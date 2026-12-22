@@ -78,6 +78,18 @@ namespace Levy.Common.Systems
 			return f;
 		}
 
+		/// <summary>What a player standing at <paramref name="pos"/> gets without using anything (parity2, AGENTSTATIONS): the scene stations within vanilla's scan box and honey. The use stations (Ammo Box, Sharpening Station,
+		/// Crystal Ball, Bewitching Table, War Table, Slice of Cake) give their buff to whoever uses them, as for a player.</summary>
+		public static StationFlags ForPlayer(Vector2 pos)
+		{
+			if (ForceFlags.HasValue) return ForceFlags.Value;
+			if (!LevyUtil.IsServerOrSingle) return StationFlags.None;
+			Refresh();
+			StationFlags f = SceneFlags(pos);
+			if (InHoney(pos)) f |= StationFlags.Honey;
+			return f;
+		}
+
 		/// <summary>Scene stations within vanilla's scan box of a point: |dx| <= 84 and |dy| <= 62 tiles (Main.buffScanAreaWidth/Height halved).</summary>
 		public static StationFlags SceneFlags(Vector2 pos)
 		{

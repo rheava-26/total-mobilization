@@ -46,6 +46,14 @@ namespace Levy.Common.Agents.Link
 			if (l.Count > 400) l.RemoveRange(0, 200);
 		}
 
+		/// <summary>The hits an agent body's own attacks landed since <paramref name="since"/> (the lab reads them).</summary>
+		public static List<(uint Tick, int Dmg)> DealtSince(int levyId, uint since)
+		{
+			var o = new List<(uint, int)>();
+			if (_dealt.TryGetValue(levyId, out var l)) foreach (var d in l) if (d.Tick >= since) o.Add((d.Tick, d.Dmg));
+			return o;
+		}
+
 		/// <summary>Forget an agent's fight (death, respawn, a new world).</summary>
 		public static void Reset(Agent a) { if (a != null) _logs.Remove(a.Id); }
 		public static void Clear() { _logs.Clear(); _dealt.Clear(); Fired = Evaluated = 0; }

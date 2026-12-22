@@ -12,6 +12,7 @@ P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-af
 P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission-shot", default=""); P.add_argument("--mission-hold", type=int, default=0)
 P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 P.add_argument("--move-only-real", default="")
+P.add_argument("--only-parity2", action="store_true")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -264,6 +265,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("agentevents checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_parity2(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("parity2 checks completed", False, f"{type(e).__name__}: {e}")
 
 
 def e2e_respawn(tk, adm):
@@ -829,6 +835,91 @@ def e2e_overlap(tk, adm):
             admin("lab_ov_kit", agent=aid, weapon=3507, ammo=0, hook=0)
             admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
         except Exception as e: note(f"overlap cleanup: {e}")
+
+
+def e2e_parity2(tk, adm):
+    """parity2 (tools/agents/PARITY_AUDIT.md): an agent body against a player's rules, checked against Terraria's own player code. Each fix is A/B'd in this one server with its switch off (Levy's rule for
+    a levy) and on (the player's rule); the switch is left on. Also the fight_losing event: it fires in a losing fight and not in an even one."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; F = y0 - 1
+    admin("lab_fix_scene", kind="strip"); admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    clock0 = admin("lab_set_time"); admin("lab_set_time", day=True)
+    S = x0 + 200   # the start column on the strip (a flat brick floor at y0, open sky over it)
+    spawned = []
+    kit0_type = 3507   # the lab agent's Copper Shortsword
+    made2 = [False]
+    note(f"parity2: scene strip floor {y0}, start x {S}; switches {json.dumps(admin('lab_p2_switch'))}")
+
+    def spawn(t, x, y, hold=False):
+        r = admin("lab_hold_npc" if hold else "lab_spawn_enemy", type=t, x=x, y=y); spawned.append(r["who"]); return r["who"]
+
+    def clear():
+        for w in spawned:
+            try: admin("lab_release_npc", who=w)
+            except Exception: pass
+        spawned.clear(); admin("lab_clear_hostiles")
+
+    def ready(x=S):
+        settle(tk); clear(); admin("lab_heal"); tool(tk, "resume"); tp(adm, x, F); time.sleep(0.6); events(tk, 0.2)
+
+    try:
+        # ---- TASK 1. AGENTFORMATION: five ordinary levies and a second agent body stand within 15 tiles of the agent body; the same strike (no variation) on each, switch off then on
+        ready(S)
+        admin("lab_second_agent", id="p2b", name="Pvt. Second", x=S + 3, y=F); made2[0] = True
+        admin("lab_p2_levies", n=5, x=S - 8, y=F, step=2); time.sleep(1.5)
+        fm = admin("lab_p2_formation", agent=aid, agent2="p2b", damage=50)
+        note(f"parity2 AGENTFORMATION: {json.dumps(fm)}")
+        off, on = fm["off"], fm["on"]
+        check("parity2 AGENTFORMATION: with the switch off the agent body takes formation defense from the levies near it (Levy's rule)", off["agent_dr"] > 0 and off["agent_hit"] < on["agent_hit"], json.dumps(off))
+        check("parity2 AGENTFORMATION: with it on the agent body gets no cut and takes the plain hit; the second agent body beside it gets none either", on["agent_dr"] == 0 and on["agent2_dr"] == 0 and on["agent_hit"] > off["agent_hit"] and off["agent2_dr"] > 0 and on["agent2_hit"] > off["agent2_hit"], json.dumps(on))
+        check("parity2 AGENTFORMATION: an ordinary levy's formation is the same in both arms and still counts the agent bodies near it", off["control_dr"] == on["control_dr"] and on["control_hit"] == off["control_hit"] and on["control_dr"] > fm["control_without_agents_dr"] >= 0, json.dumps(fm)[:400])
+        admin("lab_p2_levies", drop=True); admin("lab_remove_agent", agent="p2b"); made2[0] = False
+
+        # ---- TASK 2. fight_losing: the body held at a spot with a zombie held against it (a steady stream of contact hits); the body is kept above the lab's hp_low pause
+        def fight(weapon, zlife, zdmg, secs, stop_when_dead=True):
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=weapon); time.sleep(0.3)
+            admin("lab_p2_pin", agent=aid, x=S, y=F)
+            w = spawn(3, S + 1, F - 1, hold=True)
+            admin("lab_npc", who=w, life=zlife); admin("lab_ov_npc", who=w, damage=zdmg)
+            admin("lab_p2_fight", agent=aid, reset=True); f0 = admin("lab_p2_fight", agent=aid)
+            evs = []; t0 = time.time(); low = 10 ** 6; dead_at = None
+            try:
+                while time.time() - t0 < secs:
+                    evs += events(tk, 0.4)
+                    b = body(tk); hp = b.get("hp")
+                    if hp is not None:
+                        low = min(low, hp)
+                        if hp < 45: admin("lab_p2_life", agent=aid, life=95); tool(tk, "resume")
+                    z = admin("lab_enemy_pos", who=w)
+                    if not z["active"] or z["life"] <= 0:
+                        if dead_at is None: dead_at = round(time.time() - t0, 1)
+                        if stop_when_dead: break
+            finally: admin("lab_p2_pin", agent=aid, off=True)
+            f1 = admin("lab_p2_fight", agent=aid); z = admin("lab_enemy_pos", who=w)
+            fl = [e for e in evs if e["kind"] == "fight_losing"]
+            return dict(fired=f1["fired"] - f0["fired"], events=[e["text"] for e in fl], data=[e.get("data") for e in fl][:1], hits=f1.get("hits_taken", 0) - f0.get("hits_taken", 0), low=low, zombie_alive=z["active"] and z["life"] > 0, zombie_life=z["life"], zombie_dead_s=dead_at, kinds=sorted({e["kind"] for e in evs}))
+        def sentences(t): return [x for x in t.split(". ") if x]
+        lose = fight(0, 3000, 10, 12.0, stop_when_dead=False)
+        note(f"parity2 fight_losing, losing (no weapon, a 3000-life zombie): {json.dumps(lose)[:900]}")
+        txt = lose["events"][0] if lose["events"] else ""
+        check("parity2 fight_losing: an unarmed body under a zombie it cannot hurt is told it is losing, once in 12 s (the throttle)", len(lose["events"]) == 1 and lose["fired"] == 1 and lose["hits"] >= 6, json.dumps(lose)[:400])
+        check("parity2 fight_losing: the event names the attacker, how hard it hits, the life left and that the body's hits have not hurt it", "losing a fight with Zombie" in txt and "damage in" in txt and "your life is" in txt and "have not hurt it" in txt and (lose["data"][0] or {}).get("dealt") == 0, txt)
+        check("parity2 fight_losing: the text is at most 4 sentences with no word in capitals", 1 <= len(sentences(txt)) <= 4 and not any(w.isupper() and len(w) > 2 for w in txt.replace("(", " ").replace(")", " ").replace(",", " ").replace(";", " ").split()), txt)
+        trade = fight(273, 6000, 30, 8.0, stop_when_dead=False)
+        note(f"parity2 fight_losing, losing while trading back (Night's Edge against a 6000-life zombie hitting for 30): {json.dumps(trade)[:900]}")
+        t2 = trade["events"][0] if trade["events"] else ""
+        check("parity2 fight_losing: a body whose hits land but cannot keep up is told it is losing, with what its hits took", len(trade["events"]) >= 1 and "your hits took" in t2 and (trade["data"][0] or {}).get("dealt", 0) > 0, json.dumps(trade)[:400])
+        even = fight(273, 300, 10, 15.0)
+        note(f"parity2 fight_losing, even (Night's Edge against a 300-life zombie hitting for 10): {json.dumps(even)[:900]}")
+        check("parity2 fight_losing: an armed body that takes hits and trades them back (its zombie goes down) is not told it is losing", even["hits"] >= 2 and not even["zombie_alive"] and len(even["events"]) == 0 and even["fired"] == 0, json.dumps(even)[:400])
+        admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+    finally:
+        try:
+            clear(); adm_try("lab_p2_levies", drop=True); adm_try("lab_p2_pin", agent=aid, off=True)
+            if made2[0]: adm_try("lab_remove_agent", agent="p2b")
+            for n in admin("lab_p2_switch")["switches"]: admin("lab_p2_switch", name=n, on=True)
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0, hook=0)
+            admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
+        except Exception as e: note(f"parity2 cleanup: {e}")
 
 
 def e2e_unattended(tk):
@@ -4611,6 +4702,13 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("overlap checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_parity2:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_parity2(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("parity2 checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_realmove:
         try: e2e_realmove()

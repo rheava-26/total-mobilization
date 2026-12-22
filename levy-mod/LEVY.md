@@ -472,6 +472,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
 - **Memory**: `notes`, kept per agent in the run folder, in three parts: lessons with their context, people and world, and a loose wish list. Notes and the prompt are an agent's only memory across sessions.
 - **Events**:
   - the pauseOn kinds;
+  - `fight_losing` (parity2): the body is losing a fight: who hits it, how hard, its life, whether its hits hurt them; once per fight, again only when it gets worse; information only;
   - finds: `chest_found`, `crystal_found`, `ore_found`, `house_found`, `place_found`, `statue_found`, `ally_found`;
   - people: `human_joined`, `human_left`, `human_near`, `human_away`, `human_hurt`, `human_died`, `human_biome`, `human_ping`, `human_emote`;
   - `check_in`, `timer`, `action_done`, `action_failed`, `script_died`, `world_paused`.

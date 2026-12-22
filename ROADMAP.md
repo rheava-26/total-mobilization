@@ -529,6 +529,15 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 12:25 check-in:
+        - CLIMBHOME's first findings (OBSERVED), with the player pace from the decompiled code:
+          - player pace: rope 7.3 rows/s, platform ladder 8.1, block pillar 5.9, dig-up 2-wide with a Copper Pickaxe ~0.67 rows/s;
+          - seg2-032: climb_out dug straight up into rock beside a CAVE THAT LEADS UP;
+          - squad-122: rope tried for 4.25 s under solid rock, then a block pillar with mining at 150 ticks/row;
+          - seg2-039: build_up stepped off an open 4-wide shaft into a vine nook and climbed through dirt.
+          - So the climb picks the slowest way, digging, over open ways. WIP switches: ROPEPACE, PILLARMULTI, CLIMBWALK, plus a lab climb course.
+        - combatleash c015f67: AGENTLEDGE refined (an action's own route walk is left to the route search, sq2-153).
+        - movepass4r ac11e71: the craft rope checks 3 runs on dd241f3, and why they failed on 60d66cd.
       - 12:23 integrator: rc328 80af702 = merge 9 (placefix 6012de0, clean). The post-overlap lab is running.
       - ✅ ~12:0x PLACEFIX mine_vein regression FIXED (placefix 6012de0; told the integrator to merge it).
         - Cause: the pickup chased a drop at the TOP of its toss (speed ~0), found no walk, and dug through the guarded silver and lone gold: 3/12 runs with VEINPICKUP on, 0/12 off.

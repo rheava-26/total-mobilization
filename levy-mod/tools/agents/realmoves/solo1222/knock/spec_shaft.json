@@ -1,0 +1,6 @@
+[
+ {"id":"x3-shaft","run":"d3","agent":"a1","tick":329871,"call":"script:go_to","args":{"place":"3064,478"},"goal":[3064,478]},
+ {"id":"x3-shaft-top","run":"d3","agent":"a1","tick":330800,"call":"go_to","args":{"tile":[3064,478]},"goal":[3064,478],"start":[3065,406]},
+ {"id":"x3-shaft-top-h","run":"d3","agent":"a1","tick":330800,"call":"go_to","args":{"tile":[3064,478]},"goal":[3064,478],"start":[3065,406],"hostile_on_air":[3,0,-5,20]},
+ {"id":"x3-shaft-s-h","run":"d3","agent":"a1","tick":330800,"call":"script:go_to","args":{"place":"3064,478"},"goal":[3064,478],"start":[3065,406],"hostile_on_air":[3,0,-5,20]}
+]

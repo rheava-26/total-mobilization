@@ -1,0 +1,23 @@
+[2026-12-22T14:44:59Z] segment 1 starts; kept so far 0 ticks (0 game min) of 360000
+[2026-12-22T14:44:59Z] world copied from pristine: e0c611822e7a
+[2026-12-22T14:44:59Z] server pid 3284 ports 9584/9585
+[2026-12-22T14:46:02Z] spawn_agent (start_kit false): {"ok":true,"result":{"id":"a1","token":"d401736d4f323f19471898f2d3f41197","levy_id":1,"name":"Pvt. Ada","body_index":3,"appearance":{"male":false,"hair":50,"ski
+[2026-12-22T14:46:02Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Pickaxe"}}
+[2026-12-22T14:46:02Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Axe"}}
+[2026-12-22T14:46:02Z] agent start (segment 1): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+[2026-12-22T15:19:24Z] segment seg1 was cut (no clean end): kept 10212 ticks (last save), last tick seen 12036, lost 1824 ticks (0 game min) to the rollback
+[2026-12-22T15:19:24Z] segment 2 starts; kept so far 10212 ticks (2 game min) of 360000
+[2026-12-22T15:19:25Z] resuming from the last saved world: wld 222e105ad5dc, saved 14:51:01
+[2026-12-22T15:19:25Z] server pid 788 ports 9584/9585
+[2026-12-22T15:20:33Z] add_agent: {"ok":true,"result":{"id":"a1","token":"ff23ee1354117271b1b86617fd60b9ac","levy_id":1,"name":"Pvt. Ada","rejoined":false,"appearance":{"male":false,"hair":50,"skin_variant":6,"hair_color":"#966437","skin_color":"#f09678","eye_color":"#50505a","shirt_color":"#64646e","undershirt_color":"#dcdcd2","pan
+[2026-12-22T15:20:33Z] notes copied from seg1/run-20261222-144551 (572 bytes)
+[2026-12-22T15:20:33Z] continuation prompt: You are continuing as Pvt._Ada; your body and notes persist: start with status and your notes. The run goes on until the... (2139 chars)
+[2026-12-22T15:20:33Z] agent start (segment 2): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+[2026-12-22T15:45:25Z] segment seg2 was cut (no clean end): kept 14171 ticks (last save), last tick seen 14820, lost 649 ticks (0 game min) to the rollback
+[2026-12-22T15:45:25Z] segment 3 starts; kept so far 24383 ticks (6 game min) of 360000
+[2026-12-22T15:45:25Z] resuming from the last saved world: wld e2127e8f0fd4, saved 15:25:32
+[2026-12-22T15:45:25Z] server pid 778 ports 9584/9585
+[2026-12-22T15:46:36Z] add_agent: {"ok":true,"result":{"id":"a1","token":"d38cd64f5b27ec9c56d9dfb611eb07e2","levy_id":1,"name":"Pvt. Ada","rejoined":true,"appearance":{"male":false,"hair":50,"skin_variant":6,"hair_color":"#966437","skin_color":"#f09678","eye_color":"#50505a","shirt_color":"#64646e","undershirt_color":"#dcdcd2","pant
+[2026-12-22T15:46:36Z] notes copied from seg2/run-20261222-152021 (868 bytes)
+[2026-12-22T15:46:36Z] continuation prompt: You are continuing as Pvt._Ada; your body and notes persist: start with status and your notes. The run goes on until the... (2139 chars)
+[2026-12-22T15:46:36Z] agent start (segment 3): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5

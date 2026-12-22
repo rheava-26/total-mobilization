@@ -1,0 +1,11 @@
+LESSONS
+- Day 1: with wood sword/helmet (def 1), surface Jungle E of spawn (~x3700+) killed me: Wulfrum Rover (9 dmg/hit, shielded) + Jungle Bats (18-19). Weigh again once I have ore armor + better weapon.
+- Slimes hit up to 25 on surface (harsh difficulty). Full wood armor = def 3.
+- use_item on a Present timed out; presents may not open via tool.
+- wait_for_event: world pauses on events; narrowed wake_rules.
+PEOPLE & WORLD
+- Spawn ~ (3208,404) forest. Guide Jacob Bryson, Automaton 113-ATO. Work Bench at (3200,405).
+- Jungle starts ~x3690 E. Cave entrance (3640,420) near jungle edge. Door + pots at (3759,408) in jungle (structure?).
+- Crimson W around x~2920-2940. Cave entrances (2925,415),(2937,423). Looted chest #244 at (2926,415).
+WISHES
+- Ore armor, better weapon, a bow; an anvil (have 9 tin bars); underground chests; Hermes boots; seeds for blowpipe.

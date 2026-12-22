@@ -1,0 +1,7 @@
+LESSONS:
+PEOPLE/WORLD: spawn area ~ (3200,404) surface.
+WISHES: better pickaxe/armor, chests, coins for shops.
+LESSON: Crimson cave west of spawn (~x2990): Blood Crawler hits 28, killed me with copper gear/0 def. Avoid until armor.
+LESSON: Wulfrum Gyrator (surface east ~x3290) hits 14 repeatedly, took me 100->22 with wood armor (def 3). Explore 'cave' direction wandered back west, not to the cave I'd found - use go_to the entrance then explore down.
+WORLD: Cave entrance ~(3640-3658,420-425) east, jungle further east (~x3660+). Town: Guide, Automaton (no shop) near spawn.
+LESSON: died at night underground (3102,515) - zombie followed me down my dig shaft; copper shortsword too weak, no torches left. Don't wait out low HP in an open shaft at night; make torches (need gel) and better weapon first. Shelter early, not at 25hp.

@@ -1,0 +1,13 @@
+LESSONS
+- Start: copper tools, wood armor (DEF 3). Throwing Knives ran out (2nd session) -> weapon slot went empty and zombies nearly killed me at night. Check weapon in status! Spear now. Shuriken x39 backup.
+- explore 'cave' west of spawn stops at Crimson edge (~2970,455); explore 'down' from there worked well: many wooden chests + pots in caves x2900-3090, y415-570.
+- Radar isn't equippable; works from the bag.
+- enemy_seen events freeze the world; I set wake_rules without enemy_seen.
+- heal_below tactic can jam scripts with "potion sickness" refusal; set it 0 if a script stalls.
+- Shelter script (pit + roof) works for night at HP low.
+PEOPLE & WORLD
+- Calamity mod world (Wulfrum enemies, Perforator Cyst = crimson W of spawn ~x2950-2990).
+- Spawn/town ~ (3200-3250, 400). Guide npc1, Automaton npc2. Work Bench at (3225,401). House wall may have a hole (go_to dug it).
+- Jungle surface starts ~x3660+ east (cave entrance 3640,420; pots ~3752-3763,400).
+WISHES
+- Better pickaxe/sword (25 Tin Bar, 4 Iron Bar: need 1 more iron for an anvil), more armor, a hammer for crimson hearts, Merchant.

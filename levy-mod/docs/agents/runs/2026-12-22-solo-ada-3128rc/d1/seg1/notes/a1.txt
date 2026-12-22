@@ -1,0 +1,6 @@
+LESSONS
+- Start: copper tools, wood armor crafted (DEF 3). Wooden Boomerang as weapon.
+PEOPLE & WORLD
+- Spawn/town ~ (3200-3250, 400). Guide npc1, Automaton npc2. Work Bench at (3225,401).
+WISHES
+- Gel for torches, a better pickaxe/sword, Merchant for supplies, find chests underground.

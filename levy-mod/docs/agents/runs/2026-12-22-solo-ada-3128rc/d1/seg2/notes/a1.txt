@@ -1,0 +1,9 @@
+LESSONS
+- Start: copper tools, wood armor (DEF 3). Throwing Knives (from chests) now main weapon, Boomerang backup.
+- explore 'cave' west of spawn stops at Crimson edge (~2970,455); explore 'down' from there worked well: many wooden chests + pots in caves x2900-3090, y415-570.
+- Radar isn't equippable; works from the bag.
+PEOPLE & WORLD
+- Calamity mod world (Wulfrum enemies, Perforator Cyst = crimson W of spawn ~x2950-2990).
+- Spawn/town ~ (3200-3250, 400). Guide npc1, Automaton npc2, Traveling Merchant visits. Work Bench at (3225,401).
+WISHES
+- Better pickaxe/sword (have 25 Tin Bar, 4 Iron Bar: tin armor/pick at an anvil?), Merchant, a hammer for crimson hearts, sell junk for coins.

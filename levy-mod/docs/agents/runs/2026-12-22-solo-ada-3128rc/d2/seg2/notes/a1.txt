@@ -1,0 +1,4 @@
+LESSONS:
+PEOPLE/WORLD: spawn area ~ (3200,404) surface.
+WISHES: better pickaxe/armor, chests, coins for shops.
+LESSON: Crimson cave west of spawn (~x2990): Blood Crawler hits 28, killed me with copper gear/0 def. Avoid until armor.

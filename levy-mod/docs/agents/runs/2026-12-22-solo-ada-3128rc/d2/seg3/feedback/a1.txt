@@ -1,0 +1,1 @@
+[2026-12-22 16:00:44] [play 11.6 min, tick 41680 at (3208,404)] bug: body_use_item on a Present (bag slot 12) times out after 10s and the Present stays unopened. No way to open grab bags/presents?

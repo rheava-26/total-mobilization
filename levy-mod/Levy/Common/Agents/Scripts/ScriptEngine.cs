@@ -66,6 +66,13 @@ namespace Levy.Common.Agents.Scripts
 		public uint Started, LastReport, LastProgressTick, FightTicks; public bool StartedDay, Suspended, Finished;
 		/// <summary>How many times a fight has suspended this script (a script that started a body action reads it to tell a fight's cancel from a failure).</summary>
 		public int Suspensions;
+		/// <summary>Fights that cancelled the body's action under way (the queue and go_to send a step cancelled that way again; it is not the step's failure).</summary>
+		public int FightCancels;
+		private bool _suspCancelled, _pickupOnly;
+		/// <summary>Lab switch: LEVY_FIGHTPICKUP=0 cancels the body's action the moment a seen hostile suspends the script, before the combat AI has taken one up (A/B).</summary>
+		public static readonly bool FightPickupOn = Environment.GetEnvironmentVariable("LEVY_FIGHTPICKUP") != "0";
+		/// <summary>The count a step's caller compares to tell a fight's cancel from the step's own failure.</summary>
+		public int CancelMark => FightPickupOn ? FightCancels : Suspensions;
 		public string Status = "running", Note = "", FinalReason = "";
 		private Vector2 _anchor; private int _bagSig;
 		public int Actions, ActionsFailed;
@@ -125,7 +132,12 @@ namespace Levy.Common.Agents.Scripts
 				// (solo c3 1:14:57: a Giant Worm came on screen at the top of explore's jump at (3009,542), the walk was cancelled, and Ada fell 42 tiles at full HP; LEVY_SUSPENDLAND)
 				if (!Suspended && body.IsBusy && SuspendLandOn && A.Soldier is global::Levy.Content.NPCs.SoldierNPC sn && !sn.AgentGrounded && !sn.NPC.wet) { if (_airHeld++ == 0) { AirDeferrals++; global::Levy.Common.Movement.SwitchHits.Hit("SUSPENDLAND"); } FightTicks++; LastProgressTick = Main.GameUpdateCount; return; }
 				_airHeld = 0;
-				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
+				// (agent) while the combat AI has not taken a hostile up (the pickup window, FIGHTREAL) the body's action goes on: a player does not stop walking because a monster came on screen.
+				// It is cancelled when the combat AI holds a target (d1-d3: 368 of 598 suspensions never had a target, each cancelled the walk under way; a queue gives a step up after 6; LEVY_FIGHTPICKUP)
+				bool cancel = !(FightPickupOn && _pickupOnly);
+				if (!Suspended) { Suspended = true; Suspensions++; _suspCancelled = false; }
+				if (cancel && !_suspCancelled) { _suspCancelled = true; if (body.IsBusy) { body.Cancel(); FightCancels++; } }
+				else if (!cancel && !_suspCancelled && body.IsBusy) global::Levy.Common.Movement.SwitchHits.Hit("FIGHTPICKUP");
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
 			}
 			_airHeld = 0;
@@ -194,7 +206,7 @@ namespace Levy.Common.Agents.Scripts
 			if (s != null && s.TargetIndex >= 0 && s.TargetIndex < Main.maxNPCs)
 			{
 				var t = Main.npc[s.TargetIndex];
-				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n) && !(real && s.CannotFight(s.TargetIndex))) { _idleSince = 0; _ignoredNoted = false; return true; }
+				if (t.active && !t.friendly && t.Distance(n.Center) < FightTiles * 16 * 2 && Perceived(s.TargetIndex, t, n) && !(real && s.CannotFight(s.TargetIndex))) { _idleSince = 0; _ignoredNoted = false; _pickupOnly = false; return true; }
 			}
 			bool seen = false;
 			for (int i = 0; i < Main.maxNPCs && !seen; i++)
@@ -203,10 +215,10 @@ namespace Levy.Common.Agents.Scripts
 				if (t.active && !t.friendly && !t.townNPC && t.lifeMax > 5 && t.damage > 0 && !t.dontTakeDamage && t.Distance(n.Center) < FightTiles * 16 && Perceived(i, t, n) && !(real && s.CannotFight(i))) seen = true;
 			}
 			if (!seen) { _idleSince = 0; _ignoredNoted = false; return false; }
-			if (!real) return true;
+			if (!real) { _pickupOnly = false; return true; }
 			uint now = Main.GameUpdateCount;
 			if (_idleSince == 0) _idleSince = now;
-			if (now - _idleSince <= FightPickupTicks) return true;
+			if (now - _idleSince <= FightPickupTicks) { _pickupOnly = true; return true; }
 			if (!_ignoredNoted) { _ignoredNoted = true; FightsIgnored++; global::Levy.Common.Movement.SwitchHits.Hit("FIGHTREAL"); if (AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] fightreal: {Name} goes on past hostiles the combat AI has not taken up in {FightPickupTicks / 60} s"); }
 			return false;
 		}

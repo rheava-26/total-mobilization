@@ -503,6 +503,16 @@ namespace Levy.Common.Agents.Scripts
 			label = "home"; return new Point(Main.spawnTileX, Main.spawnTileY - 2);
 		}
 
+		/// <summary>Lab switch: LEVY_ARRIVEGROUND=0 lets go_to report "arrived" for a body that passes within 4 tiles of the goal in the air (A/B).</summary>
+		public static readonly bool ArriveGroundOn = Environment.GetEnvironmentVariable("LEVY_ARRIVEGROUND") != "0";
+		/// <summary>(agent) The body is where it can stop: on the ground, in a liquid, or holding a rope. A body falling past the goal has not arrived (d3 1:32:10: "arrived ... 4 tiles from (3064,478)" 8 ticks before a 47-tile fall killed it).</summary>
+		private bool Settled()
+		{
+			if (!ArriveGroundOn || !(A.Soldier is global::Levy.Content.NPCs.SoldierNPC sn)) return true;
+			var c = sn.NPC.Center; bool rope = Math.Abs(sn.NPC.velocity.Y) < 1f && global::Levy.Common.Agents.Body.Ropes.IsRope((int)(c.X / 16f), (int)(c.Y / 16f));
+			if (sn.AgentGrounded || sn.NPC.wet || rope) return true;
+			global::Levy.Common.Movement.SwitchHits.Hit("ARRIVEGROUND"); return false;
+		}
 		private bool _goalChecked; private int _suspAtSend;
 		public override string Step(IAgentBody body)
 		{
@@ -511,7 +521,7 @@ namespace Levy.Common.Agents.Scripts
 				_goalChecked = true;
 				if (!Home && Bnd != null && !Bnd.Empty && Bnd.Violation(A, _target.X, _target.Y) is string gv) return $"refused: the goal {_label} is outside your bounds ({gv}); go somewhere inside them or widen them (set_bounds, or this script's bounds argument)";
 			}
-			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;
+			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4 && Settled()) return "arrived at " + _label;
 			if (_climber != null)
 			{
 				switch (_climber.Step(body))
@@ -537,7 +547,7 @@ namespace Levy.Common.Agents.Scripts
 					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
 					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
 			}
-			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
+			if (_sent && body.LastResult != null && !body.LastResult.Ok && CancelMark != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
 				var f = body.FeetTile; string why = body.LastResult.Reason;
@@ -549,7 +559,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
 			}
-			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target));
+			_suspAtSend = CancelMark; _sent = Do("go to " + _label, () => body.GoTo(_target));
 			return null;
 		}
 		public override string Progress() { var p = A.Position ?? Vector2.Zero; return $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}"; }

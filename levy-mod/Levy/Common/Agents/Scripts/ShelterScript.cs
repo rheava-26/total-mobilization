@@ -138,7 +138,7 @@ namespace Levy.Common.Agents.Scripts
 
 		private bool Act(string what, Func<AgentActionResult> act)
 		{
-			_issued = what; _issuedFights = Suspensions;
+			_issued = what; _issuedFights = CancelMark;
 			if (Do(what, act)) return true;
 			_issued = null; _fails++; _lastFail = Note;
 			return false;
@@ -160,7 +160,7 @@ namespace Levy.Common.Agents.Scripts
 			if (b.IsBusy) { Progressed(); return null; }
 			if (_issued != null)
 			{
-				if (b.LastResult != null && !b.LastResult.Ok && Suspensions == _issuedFights) { // (a fight cancels the action under way: that is not the pit's failure)
+				if (b.LastResult != null && !b.LastResult.Ok && CancelMark == _issuedFights) { // (a fight cancels the action under way: that is not the pit's failure)
 					_fails++; _lastFail = _issued + ": " + b.LastResult.Reason; }
 				_issued = null;
 			}

@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 16:33 d1-d3 HALF-WAY (47-49 kept game min each; no restart since 15:46). NO LETHAL FALLS so far.
+        - d1: 0 deaths; deepest y 1051 (c1's best 1027); 184 calls; stuck build_room 2, explore 2, queue 1, shelter 1 (it uses the new shelter script).
+        - d2: 3 combat deaths (a Blood Crawler at the Crimson edge, a Zombie, a Salamander at y 837); deepest 860; 121 calls.
+        - d3: 1 real death (a Jungle Bat at 2.8 game min; a second "death" is a restart artifact, not counted); deepest 870; 145 calls; stuck queue 7.
+        - Ends ~17:25 UTC.
       - 16:28 the local bench rc328_e0eac59, seg1-3 (Ada's 188 cases): 137/188 vs regen327 85 (movepass4r b18bc9f alone 138; the real run 39); 0 falls. Squad 28/173 running.
         - climbhome: CLIMBWALK made opt-in; CLIMBNODROP; a full bench on candidate 29eef55 is running.
       - 16:2x 3.1.28 CHANGELOG drafted at scratchpad/ship-3.1.28/CHANGELOG.md (numbers __BENCH__/__LAB__/__BOOTA__/__SHIPB__ pending).

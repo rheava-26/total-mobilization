@@ -258,7 +258,7 @@ namespace Levy.Common.Agents.Scripts
 				"follow" => new FollowScript(),
 				"join" => new JoinScript(),
 				"shelter" when ShelterScript.On => new ShelterScript(),
-				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
+				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names.Where(x => ShelterScript.On || x != "shelter"))),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
 			{

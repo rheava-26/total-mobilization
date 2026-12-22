@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 20:58: climbhome 85003f0. Its full lab, stopped at 295 checks, had 2 regressions (the agentfix shaft go_to; craft rope build_up ending at the mouth and falling) → ROPEMOUTH; repro running. realgoto 35cc3ea. Eve hasn't answered the parity questions yet.
       - ✅ ~20:5x PARITY2 FINAL & MERGED into integration (8b77727; parity2 a711534, code f431f72). PARITY_AUDIT.md: 40 rows cited from decompiled tML; 15 same / 13 fixed / 4 proposals / 8 questions.
         - FIXES (default ON):
           - FORMATION 12% → 0; FIGHTLOSING (event: who, hits, life, rate; info only);

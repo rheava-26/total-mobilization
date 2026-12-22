@@ -514,7 +514,10 @@ namespace Levy.Common.Agents.Link
 				{ // grass with a tree on it, the body beside the trunk: dig_to a tile down and to the right, under the tree (five surface digs stopped on "something rests on it")
 					var s = Cell("dig_tree", 30); int x0 = s.X0, f = s.F;
 					Box(x0, x0 + 29, f, f, (x, y) => Set(x, y, TileID.Grass)); Box(x0, x0 + 29, f + 1, f + 14, (x, y) => Set(x, y, TileID.Dirt));
-					bool tr = WorldGen.GrowTree(x0 + 12, f); s.Extra["tree"] = tr && Main.tile[x0 + 12, f - 1].TileType == TileID.Trees;
+					Box(x0, x0 + 29, f - Up, f - 1, (x, y) => { Tile t = Main.tile[x, y]; t.WallType = 0; });   // (a tree does not grow in front of a wall)
+					bool Tree() => Main.tile[x0 + 12, f - 1].HasTile && Main.tile[x0 + 12, f - 1].TileType == TileID.Trees;
+					for (int k = 0; k < 8 && !Tree(); k++) { WorldGen.GrowTree(x0 + 12, f - 1); if (!Tree()) WorldGen.GrowTree(x0 + 12, f); }
+					s.Extra["tree"] = Tree();
 					s.Start = P(x0 + 11, f - 1); s.Goal = P(x0 + 18, f + 10);
 				}
 				{ // a pit twenty wide with a stone pillar standing two rows over the floor in its middle: bridge_to across (the bridge mines the pillar's top; seg1-077)

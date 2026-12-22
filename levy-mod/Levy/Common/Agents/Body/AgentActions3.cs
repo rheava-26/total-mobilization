@@ -156,7 +156,7 @@ namespace Levy.Common.Agents.Body
 						if (AgentLinkLab.On) Tr($"plan {_steps}: {AgentWorld.TileName(top.X, top.Y)} at ({top.X},{top.Y}) stands on ({rp.X},{rp.Y}); clearing it first");
 						return null;
 					}
-					if (pass > 0 && SideStep(f, top.X, out Point side))
+					if (pass > 0 && SideStep(f, top.X, _goal.X, out Point side))
 					{
 						// the body's own columns are under the tree too: a step aside, away from it, and the dig goes on from there
 						_todo.Clear(); _placeAt = null; _placeBridge = false; _next = side;
@@ -375,12 +375,12 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBesideOn = Environment.GetEnvironmentVariable("LEVY_DIGBESIDE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSTEP=0 walks to the nearest stand of a floorless step even when that is where the body already is.</summary>
 		internal static readonly bool DigStepOn = Environment.GetEnvironmentVariable("LEVY_DIGSTEP") != "0";
-		/// <summary>A tile one to three columns aside, away from the tree at <paramref name="treeX"/> (else the other way), the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on.</summary>
-		private static bool SideStep(Point f, int treeX, out Point side)
+		/// <summary>A tile up to eight columns aside (toward the goal first, else away from the tree at <paramref name="treeX"/>) the body stands on with nothing resting on the blocks under its columns: the dig steps there and goes on (a forest has a tree every few columns).</summary>
+		private static bool SideStep(Point f, int treeX, int goalX, out Point side)
 		{
-			int away = treeX >= f.X ? -1 : 1;
-			foreach (int d in new[] { away, -away })
-				for (int k = 1; k <= 3; k++)
+			int first = goalX != f.X ? Math.Sign(goalX - f.X) : (treeX >= f.X ? -1 : 1);
+			foreach (int d in new[] { first, -first })
+				for (int k = 1; k <= 8; k++)
 				{
 					int sx = f.X + d * k;
 					if (!TileNav.IsBodyClear(sx, f.Y)) break;

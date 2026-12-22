@@ -163,9 +163,13 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>One step of the running action (called once a tick by <see cref="AgentBodySystem"/>).</summary>
+		/// <summary>(agent) The way the body came, for return_home (LEVY_BREADCRUMB).</summary>
+		internal readonly Trail Trail = new();
+
 		internal void Tick()
 		{
 			var n = Npc;
+			try { Trail.Tick(this, n); } catch (Exception) { }
 			if (OpenChestIndex != -1 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
 			if (_cur == null) return;
 			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }

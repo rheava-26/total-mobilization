@@ -10,7 +10,7 @@ namespace Levy.Common.Agents.Body
 {
 	public sealed partial class AgentBody
 	{
-		[AgentDoc("Climb by hanging rope from the bag (Rope, Vine Rope, Silk Rope, Web Rope): rope is placed above you one tile at a time within reach, each piece through the real item use, and you climb it with the rope's own climbing, a few tiles at a time, up to the row tiles higher. At the top you step off onto the nearest ground. Vanilla's own placement rule decides where a piece will stay; when it will not, this says so, and body_build_up then uses platforms.")]
+		[AgentDoc("Climb by hanging rope from the bag (Rope, Vine Rope, Silk Rope, Web Rope): you climb with the rope's use held, a piece going up above the rope's top each time the rope's use time allows, within its reach, each through the real item use, up to the row tiles higher. At the top you step off onto the nearest ground. Vanilla's own placement rule decides where a piece will stay; when it will not, this says so, and body_build_up then uses platforms.")]
 		public AgentActionResult RopeUp([AgentParam("how many tiles to climb")] int tiles, [AgentParam("the rope item by name; omit for any rope in the bag")] string item = null)
 		{
 			int type = 0;
@@ -83,7 +83,59 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool RopeLandOn = Environment.GetEnvironmentVariable("LEVY_ROPELAND") != "0";
 		private string Done(AgentBody b) => $"climbed {Math.Max(0, _startY - b.FeetTile.Y)} tiles by rope ({_placed} pieces hung)";
 
+		/// <summary>Lab switch: LEVY_ROPEHANG=0 lets go of the rope when a rope climb cannot go on in mid-air (out of rope, a block over it), and the body falls down the shaft.</summary>
+		internal static readonly bool RopeHangOn = Environment.GetEnvironmentVariable("LEVY_ROPEHANG") != "0";
+		private bool _landing; private string _landWhy = ""; private TilePlacer _land; private int _landTries;
+
 		public override AgentActionResult Tick(AgentBody b)
+		{
+			if (_landing) return LandTick(b);
+			var r = TickInner(b);
+			// (agent) a rope climb that cannot go on in mid-air keeps hold of the rope, puts a platform or block from the bag under its feet beside the rope and stands on it, as a player does, before the
+			// platforms or blocks carry on: letting go dropped the body down the shaft (out of rope two rows under the top of a 60-row shaft: a 60-row fall and a death, the climb lab; LEVY_ROPEHANG)
+			if (r != null && !r.Ok && RopeHangOn && _hang && !FloorUnder(b))
+			{
+				_landing = true; _landWhy = r.Reason; _exit = false; _vy = 0f; b.Kinematic = Hold; b.Npc.NPC.noGravity = true;
+				return null;
+			}
+			return r;
+		}
+
+		/// <summary>A floor under the feet in one of the body's columns.</summary>
+		private static bool FloorUnder(AgentBody b)
+		{
+			var n = b.Npc.NPC; int fy = (int)((n.Bottom.Y - 1f) / 16f), lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
+			for (int x = lx; x <= rx; x++) if (TileNav.IsFloor(x, fy + 1)) return true;
+			return false;
+		}
+		private AgentActionResult LetGo(AgentBody b, string why) { b.Kinematic = null; b.Npc.NPC.noGravity = false; _landing = false; return Fail(why); }
+		private AgentActionResult LandTick(AgentBody b)
+		{
+			var n = b.Npc.NPC; int fy = (int)((n.Bottom.Y - 1f) / 16f); _vy = 0f;
+			if (FloorUnder(b)) return LetGo(b, _landWhy);
+			if (_land != null)
+			{
+				var r = _land.Step(b);
+				if (r == TilePlacer.R.Working) { Progress = "putting a piece under the feet beside the rope"; return null; }
+				var at = _land.T; _land = null;
+				if (r == TilePlacer.R.Placed) { SwitchHits.Hit("ROPEHANG"); return LetGo(b, _landWhy + $"; it put {AgentWorld.TileName(at.X, at.Y)} under its feet at ({at.X},{at.Y}) beside the rope and stands on it"); }
+				if (++_landTries >= 3) return LetGo(b, _landWhy);
+			}
+			int slot = -1;
+			for (int i = 0; i < AgentInventory.CursorSlot && i < b.Bag.Length && slot < 0; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && it.createTile >= 0 && TileID.Sets.Platforms[it.createTile]) slot = i; }
+			if (slot < 0) slot = PillarUpAction.BlockSlot(b, 0);
+			if (slot < 0) return LetGo(b, _landWhy);
+			int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
+			for (int x = lx; x <= rx; x++)
+			{
+				if (x == _x || TileNav.IsSolid(x, fy + 1) || Ropes.IsRope(x, fy + 1)) continue;
+				Tile t = Main.tile[x, fy + 1]; if (t.HasTile && !Main.tileCut[t.TileType]) continue;
+				_land = new TilePlacer(slot, b.Bag[slot], new Point(x, fy + 1)); Progress = "putting a piece under the feet beside the rope"; return null;
+			}
+			return LetGo(b, _landWhy);
+		}
+
+		private AgentActionResult TickInner(AgentBody b)
 		{
 			var s = b.Npc; var n = s.NPC;
 			int fy = (int)((n.Bottom.Y - 1f) / 16f), headTile = (int)(n.position.Y / 16f);
@@ -129,6 +181,7 @@ namespace Levy.Common.Agents.Body
 				}
 				_hang = true; b.Kinematic = Hold;
 			}
+			if (RopePaceOn) return PaceTick(b, n, fy);
 			// the top of the rope above the feet
 			int top = fy; while (Ropes.IsRope(_x, top - 1) && top > _goalY) top--;
 			int next = top - 1;
@@ -147,6 +200,43 @@ namespace Levy.Common.Agents.Body
 			Progress = $"rope climb at y={fy}, rope top {top}, goal {_goalY}";
 			// a climb that does not rise (a block over the head, a wall the body overlaps): the rope cannot carry it further, and the platforms or blocks take over (it hung 30 s under a ceiling: seg2-045, seg3-066; LEVY_ROPESTALL)
 			if (RopeStallOn) { if (float.IsNaN(_stallY) || Math.Abs(n.position.Y - _stallY) >= 1f) { _stallY = n.position.Y; _stall = 0; } else if (++_stall > 40) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"the rope climb stopped at ({_x},{fy}): {Blocker(n, 0, -1)} is over the body; " + Done(b)); } }
+			return null;
+		}
+
+		/// <summary>Lab switch: LEVY_ROPEPACE=0 stops on the rope for every piece (the hands emptied between pieces, a piece only within the plain reach) and climbs at a fixed 3 px a tick.</summary>
+		internal static readonly bool RopePaceOn = Environment.GetEnvironmentVariable("LEVY_ROPEPACE") != "0";
+		private HeldPlacer _held; private int _waitTicks, _refused;
+
+		/// <summary>
+		/// (agent) Climbing with rope at a player's pace (LEVY_ROPEPACE): the use button stays held, so a piece goes up above the rope's top at the rope's own use time (8 ticks) wherever the rope's own reach
+		/// allows (4 tiles over the head plus its 3); meanwhile the body climbs the rope that is there with the player's climb (0.2 px a tick faster each tick up to 3, then 0.02 up to 8) and waits only when its
+		/// feet are at the rope's top. A block over the rope's top ends the rope climb with the reason, and the platforms or blocks carry on (ClimbUpAction).
+		/// </summary>
+		private AgentActionResult PaceTick(AgentBody b, NPC n, int fy)
+		{
+			int top = fy; while (Ropes.IsRope(_x, top - 1) && top > _goalY) top--;
+			int next = top - 1; bool needMore = top > _goalY; bool atTop = fy <= top;
+			int rs = Ropes.Slot(b, _type);
+			if (needMore)
+			{
+				Tile nt = Main.tile[_x, next];
+				bool blocked = TileNav.IsSolid(_x, next) || (nt.HasTile && !Main.tileRope[nt.TileType] && !Main.tileCut[nt.TileType] && !TileID.Sets.BreakableWhenPlacing[nt.TileType]);
+				if (blocked && atTop) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPEPACE"); return Fail($"the rope stopped at ({_x},{top}): {AgentWorld.TileName(_x, next)} at ({_x},{next}) is over it; " + Done(b)); }
+				if (rs < 0 && atTop) { b.Kinematic = null; n.noGravity = false; return Fail($"ran out of rope after {_placed} pieces: " + Done(b)); }
+				if (!blocked && rs >= 0 && AgentWorld.InReach(n.position, _x, next, b.Bag[rs].tileBoost))
+				{
+					if (_held == null || _held.Slot != rs || !_held.Matches(b)) _held = new HeldPlacer(rs, b.Bag[rs]);
+					if (_held.Hold(b, new Point(_x, next))) { _placed++; Ropes.Placed++; _waitTicks = 0; SwitchHits.Hit("ROPEPACE"); }
+					else if (++_waitTicks > 45) { _waitTicks = 0; if (++_refused >= 3) { b.Kinematic = null; n.noGravity = false; return Fail($"rope stopped hanging at ({_x},{next}) after {_placed} pieces: vanilla refused it there; " + Done(b)); } }
+				}
+				else _held?.Release(b);
+			}
+			else _held?.Release(b);
+			// the climb: up while the feet are under the rope's top, the speed building as a player's does; at the top the body waits for the next piece
+			if (!atTop) { if (_vy > -3f) _vy -= 0.2f; else _vy -= 0.02f; if (_vy < -8f) _vy = -8f; }
+			else _vy = 0f;
+			Progress = $"rope climb at y={fy}, rope top {top}, goal {_goalY}";
+			if (RopeStallOn && !atTop) { if (float.IsNaN(_stallY) || Math.Abs(n.position.Y - _stallY) >= 1f) { _stallY = n.position.Y; _stall = 0; } else if (++_stall > 40) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"the rope climb stopped at ({_x},{fy}): {Blocker(n, 0, -1)} is over the body; " + Done(b)); } }
 			return null;
 		}
 
@@ -202,8 +292,18 @@ namespace Levy.Common.Agents.Body
 		}
 		private bool _swam;
 
+		/// <summary>Lab switch: LEVY_ROPEROOF=0 starts a rope climb under a block that is right over the head (the rope then fails a few seconds later and the platforms or blocks take over).</summary>
+		internal static readonly bool RopeRoofOn = Environment.GetEnvironmentVariable("LEVY_ROPEROOF") != "0";
 		private AgentActionResult StartRope(AgentBody b)
 		{
+			// (agent) a block within two rows over the head in the rope's column: the rope cannot go up there, so the climb starts with the platforms or blocks (a climb under rock spent 4 s on rope
+			// pieces vanilla refused before every pillar: squad-122; LEVY_ROPEROOF)
+			if (RopeRoofOn && Ropes.Slot(b, _ropeType) >= 0)
+			{
+				var n = b.Npc.NPC; int rx = (int)(n.Center.X / 16f), head = (int)(n.position.Y / 16f);
+				for (int y = head - 1; y >= head - 2; y--)
+					if (TileNav.IsSolid(rx, y)) { SwitchHits.Hit("ROPEROOF"); _ropeNote = $"{AgentWorld.TileName(rx, y)} at ({rx},{y}) is over the head"; return StartPlatforms(b, Math.Max(1, _tiles - (_startY - b.FeetTile.Y))); }
+			}
 			var rope = new RopeUpAction(Math.Max(1, _tiles - (_startY - b.FeetTile.Y)), _ropeType);
 			var r = rope.Start(b);
 			if (r == null) { _cur = rope; return null; }

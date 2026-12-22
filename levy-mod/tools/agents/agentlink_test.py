@@ -10,7 +10,7 @@ import argparse, base64, json, os, statistics, sys, threading, time, urllib.erro
 P = argparse.ArgumentParser()
 P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-respawn", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-placefix", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real,course2"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
 P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission-shot", default=""); P.add_argument("--mission-hold", type=int, default=0)
-P.add_argument("--climb-kits", default="blocks,platforms,rope,mixed"); P.add_argument("--climb-calls", default="climb_out,build_up,script_go_to,go_to"); P.add_argument("--climb-limit", type=float, default=1.0)
+P.add_argument("--climb-kits", default="blocks,platforms,rope,mixed"); P.add_argument("--climb-calls", default="climb_out,build_up,script_go_to,go_to,return_home"); P.add_argument("--climb-limit", type=float, default=1.0); P.add_argument("--climb-trials", default="", help="station/call/kit triples (fnmatch patterns), e.g. sh60_w2/*/*,sh200_w2/climb_out/rope")
 P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
@@ -3935,7 +3935,7 @@ def mv_reset(tk, adm):
             if not b.get("dead") and b.get("x") is not None: break
 
 
-def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None, keep_samples=False):
+def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec=None, keep_samples=False, pre=None):
     """One trial: tp to start, set the bag, start the tracker, run the tool or script, wait, read the tracker. Returns the record.
     --move-only with a real-terrain label (real-dig2, real18-cavern) runs only those of the real part (the course's own filter is by station)."""
     ronly = [x for x in A.move_only.split(",") if x.startswith("real")]
@@ -3944,6 +3944,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
+    if pre: pre()   # (the climb lab's detour: the walk down before the timed trip)
     hz = adm_try("lab_move_hazards", x0=sx, y0=sy, x1=gx, y1=gy) if not label.startswith(("plat", "rope", "vine", "hell", "stairs", "half", "tunnel", "low", "gap", "ledge", "water", "lava", "honey", "doors", "tree", "vines", "sand", "minecart", "thin", "cobweb", "fall", "pit", "dig_wet", "shaft", "floor", "perch", "notch", "slope", "flat", "wall", "pocket", "cliff", "bridge")) else None
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
@@ -4129,6 +4130,7 @@ def move_freeze(tk, adm, c):
 
 
 # ------------------------------------------------ the climb lab (--move-part climb): how fast a body climbs out of a shaft or a cave with what its bag holds
+cl_state = {}
 CL_KITS = {"blocks": KD + [[2, 500], [3, 500]], "platforms": KD + [[94, 300]], "rope": KD + [[965, 500]],
            "mixed": KD + [[2, 300], [3, 300], [9, 60], [94, 40], [965, 60]]}
 CL_ITEMS = {"Dirt Block": "blocks", "Stone Block": "blocks", "Wood Platform": "platforms", "Rope": "rope", "Wood": "wood"}
@@ -4155,11 +4157,12 @@ def cl_metrics(rec, start_y, goal_y):
         t1 = prog[i + 1][0] if i + 1 < len(prog) else ticks
         k = cl_phase(p); ph[k] = ph.get(k, 0) + max(0, t1 - t)
     samp = rec.get("samples") or []
-    ys = [s[2] for s in samp]; best = min(ys) if ys else start_y
+    ys = [s[2] for s in samp] + ([rec["end"][1]] if rec.get("end") and rec["end"][1] is not None else []); best = min(ys) if ys else start_y
     slips = 0; slip_rows = 0
     for a, b in zip(ys, ys[1:]):
         if b >= a + 2: slips += 1; slip_rows += b - a
     t_goal = next((s[0] for s in samp if s[2] <= goal_y + 1), None)
+    if t_goal is None and rec.get("reached"): t_goal = int((rec.get("secs") or 0) * 60)
     rows = max(0, start_y - best); secs = rec.get("secs") or 0
     return {"phases_s": {k: round(v / 60.0, 1) for k, v in sorted(ph.items(), key=lambda kv: -kv[1])}, "rows": rows, "rows_per_s": round(rows / secs, 2) if secs else 0,
             "slips": slips, "slip_rows": slip_rows, "goal_s": round(t_goal / 60.0, 1) if t_goal is not None else None}
@@ -4187,13 +4190,28 @@ def move_climb(tk, adm):
         for kit in kits:
             for call in calls:
                 if sid.startswith("cave") and call in ("climb_out", "build_up"): continue   # a cave is walked: go_to only
-                if call == "climb_out": tl, args, goal = "script:climb_out", {"y": top}, [sx, top]
+                if (sid == "detour") != (call == "return_home"): continue   # the detour is the return_home station, and only it
+                if A.climb_trials:
+                    import fnmatch
+                    if not any(fnmatch.fnmatch(f"{sid}/{call}/{kit}", pat) for pat in A.climb_trials.split(",") if pat): continue
+                pre = None
+                if call == "return_home":
+                    tl, args, goal = "script:return_home", {}, [gx, gy]; home = ex.get("home", [gx, gy])
+                    def pre(ex=ex, home=home, kit=kit):
+                        # home is the room at the top (the world spawn moved there); the body walks down the long way with no pickaxe, then gets the trial's kit back
+                        spawn0 = admin("lab_move_info").get("spawn"); cl_state["spawn0"] = spawn0
+                        admin("lab_set_spawn", x=home[0], y=home[1] + 1); tp(adm, home[0], home[1]); admin("lab_move_kit", agent=adm["id"], items=[[8, 30]])
+                        for wx, wy in ex.get("way_down", []): go(tk, wx, wy, 90)
+                        bb = body(tk); note(f"CLIMB detour: walked down to ({bb.get('x')},{bb.get('y')})")
+                        admin("lab_move_kit", agent=adm["id"], items=CL_KITS[kit])
+                elif call == "climb_out": tl, args, goal = "script:climb_out", {"y": top}, [sx, top]
                 elif call == "build_up": tl, args, goal = "body_build_up", {"tiles": sy - top}, [ex.get("shaft_x", sx), top]
                 elif call == "script_go_to": tl, args, goal = "script:go_to", {}, [gx, gy]
                 else: tl, args, goal = "body_go_to", {}, [gx, gy]
                 admin("lab_climb_course", only=[sid])   # a fresh station for every trial
-                rec = mv_trial(tk, adm, sid, f"{call}/{kit}", tl, args, CL_KITS[kit], max_s, [sx, sy], goal,
-                               {"climb": {"station": sid, "depth": depth, "kit": kit, "call": call}}, keep_samples=True)
+                rec = mv_trial(tk, adm, sid, f"{call}/{kit}", tl, args, CL_KITS[kit], max_s, [sx, sy] if call != "return_home" else ex.get("home", [sx, sy]), goal,
+                               {"climb": {"station": sid, "depth": depth, "kit": kit, "call": call}}, keep_samples=True, pre=pre)
+                if cl_state.get("spawn0"): sp = cl_state.pop("spawn0"); admin("lab_set_spawn", x=sp[0], y=sp[1])
                 if not rec: continue
                 given = {}
                 for it in CL_KITS[kit]:

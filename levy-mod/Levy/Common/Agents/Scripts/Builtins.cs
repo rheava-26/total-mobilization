@@ -474,6 +474,10 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>go_to(place): "x,y" or [x,y], "spawn"/"home", "bed", an agent id, or a remembered landmark kind ("chest", "altar", "life_crystal"...); return_home is go_to(home) and uses a Magic Mirror / Recall Potion if carried.</summary>
 	public sealed class GoToScript : BodyScript
 	{
+		/// <summary>Lab switch: LEVY_RECALL=0 makes return_home walk and climb even with a Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion in the bag.</summary>
+		internal static readonly bool RecallOn = Environment.GetEnvironmentVariable("LEVY_RECALL") != "0";
+		/// <summary>A mirror is used when home is farther than this (tiles); a Recall Potion, being used up, only past <see cref="RecallPotionTiles"/> tiles or <see cref="RecallPotionRows"/> rows down.</summary>
+		internal const float RecallMirrorTiles = 30f, RecallPotionTiles = 100f; internal const int RecallPotionRows = 40;
 		public bool Home; private Point _target; private string _label; private bool _sent, _mirrored;
 		private bool _travel = true; private Climber _climber; private int _climbs;
 		/// <summary>go_to and return_home are trips: the body holds its fire and walks past hostiles while it is healthy (travel: false hands the road back to the combat AI).</summary>
@@ -482,7 +486,7 @@ namespace Levy.Common.Agents.Scripts
 		public override void Begin()
 		{
 			base.Begin();
-			_travel = (bool?)Args["travel"] ?? true; ReadDetour(15, def: !Home);
+			_travel = (bool?)Args["travel"] ?? true; ReadDetour(15, def: !Home); _from = A.Body?.FeetTile;
 			var place = Args["place"] ?? Args["to"];
 			if (Home || place == null || (place.Type == JTokenType.String && ((string)place == "home" || (string)place == "spawn"))) { _target = HomeTile(out _label); Home = true; if (Args["detour_loot"]?.Type != JTokenType.Boolean) Detour = false; return; }
 			if (place is JArray arr && arr.Count >= 2) { _target = new Point((int)arr[0], (int)arr[1]); _label = $"({_target.X},{_target.Y})"; return; }
@@ -529,14 +533,24 @@ namespace Levy.Common.Agents.Scripts
 				else if (!body.IsBusy && DetourPlan(body)) return null;
 			}
 			if (body.IsBusy) return null;
-			if (Home && !_mirrored)
+			if (Home && !_mirrored && RecallOn)
 			{
+				// a recall item in the bag takes the body home, as a player uses one: a mirror (it is not used up) when home is more than a short walk away, a Recall Potion only for a long way home
+				// (LEVY_RECALL=0: return_home always walks and climbs)
 				_mirrored = true;
-				var bag = body.Bag;
-				for (int i = 0; bag != null && i < bag.Length; i++)
-					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
-					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
+				var bag = body.Bag; var fe = body.FeetTile;
+				float dist = Vector2.Distance(fe.ToVector2(), _target.ToVector2()); int up = fe.Y - _target.Y;
+				int pick = -1;
+				for (int i = 0; bag != null && i < AgentInventory.CursorSlot && i < bag.Length; i++)
+				{
+					if (StatusBuilder.Empty(bag[i])) continue; int t = bag[i].type;
+					bool mirror = t == ItemID.MagicMirror || t == ItemID.IceMirror || t == ItemID.CellPhone || t == ItemID.Shellphone;
+					if (mirror && dist > RecallMirrorTiles) { pick = i; break; }
+					if (t == ItemID.RecallPotion && (dist > RecallPotionTiles || up > RecallPotionRows) && pick < 0) pick = i;
+				}
+				if (pick >= 0) { int slot = pick; SwitchHits.Hit("RECALL"); if (Do("use " + bag[pick].Name + " to go home", () => body.UseItem(slot))) return null; }
 			}
+			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
 			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
@@ -552,7 +566,65 @@ namespace Levy.Common.Agents.Scripts
 			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target));
 			return null;
 		}
-		public override string Progress() { var p = A.Position ?? Vector2.Zero; return $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}"; }
+		// ---- (agent) back the way the body came (LEVY_BREADCRUMB): home deep above and the trail leads there, so the trip goes back along the trail a stretch at a time, each stretch a go_to of its own
+		// (a short plan; a drop the body fell down is climbed); after three stretches in a row fail, or once home is no longer deep above, the trip plans straight for home as before
+		private List<Point> _crumb; private bool _crumbOff, _crumbSent; private int _ci, _cTarget, _crumbFails, _crumbLeg = CrumbLegTiles; private string _crumbWhy = "";
+		/// <summary>The trail is followed only when home is at least this many rows above the feet.</summary>
+		internal const int CrumbRows = 12;
+		/// <summary>A stretch of the way back: this many tiles of trail, at most 28 tiles from the body in a straight line.</summary>
+		internal const int CrumbLegTiles = 36;
+		/// <summary>True while a stretch is under way or was just sent.</summary>
+		private bool CrumbStep(IAgentBody body)
+		{
+			var tb = (Body.AgentBody)body; var f = body.FeetTile;
+			if (_crumb == null)
+			{
+				_crumbOff = true;
+				if (f.Y - _target.Y < CrumbRows) return false;
+				_crumb = tb.Trail.Back(f, _target, 20, out _crumbWhy);
+				if (_crumb == null) { Note = "no way back along the trail (" + _crumbWhy + "); going straight home"; return false; }
+				_crumbOff = false; _ci = 0; SwitchHits.Hit("BREADCRUMB");
+			}
+			if (_crumbSent)
+			{
+				_crumbSent = false; var lr = body.LastResult;
+				if (lr != null && lr.Ok) { _ci = Math.Max(_ci, _cTarget); _crumbFails = 0; _crumbLeg = CrumbLegTiles; Progressed(); }
+				else if (Suspensions == _suspAtSend)
+				{
+					_crumbFails++; _crumbLeg = Math.Max(6, _crumbLeg / 2);
+					if (_crumbFails >= 3) { _crumbOff = true; Note = "the way it came is blocked (" + Trim(lr?.Reason) + "); going straight home"; return false; }
+				}
+			}
+			// the body may be further along than the stretch's end: on from the furthest point it stands by
+			for (int i = _crumb.Count - 1; i > _ci; i--) if (Math.Abs(_crumb[i].X - f.X) <= 2 && Math.Abs(_crumb[i].Y - f.Y) <= 2) { _ci = i; break; }
+			if (_ci >= _crumb.Count - 1 || f.Y - _target.Y < CrumbRows / 2) { _crumbOff = true; Note = "back up the way it came; going on home"; return false; }
+			int j = _ci; double len = 0;
+			while (j + 1 < _crumb.Count)
+			{
+				double d = Vector2.Distance(_crumb[j].ToVector2(), _crumb[j + 1].ToVector2());
+				if (j > _ci && (len + d > _crumbLeg || Vector2.Distance(_crumb[j + 1].ToVector2(), f.ToVector2()) > 28)) break;
+				len += d; j++;
+			}
+			_cTarget = j; var pt = _crumb[j]; _suspAtSend = Suspensions;
+			_crumbSent = Do($"go back the way it came, to ({pt.X},{pt.Y})", () => body.GoTo(pt));
+			if (_crumbSent) { Note = $"back the way it came: point {j} of {_crumb.Count - 1} on the trail home"; return true; }
+			if (++_crumbFails >= 3) { _crumbOff = true; return false; }
+			return true;
+		}
+		private static string Trim(string s) => s == null ? "?" : s.Length > 120 ? s.Substring(0, 120) : s;
+
+		public override string Progress()
+		{
+			var p = A.Position ?? Vector2.Zero;
+			string s = $"{Vector2.Distance(p / 16f, _target.ToVector2()):0} tiles from {_label}";
+			var body = A.Body; if (!Climber.TripSaysOn || body == null || _from == null) return s;
+			// (agent) how far the trip got and what the bag still holds for the rest (LEVY_TRIPSAYS)
+			var f = body.FeetTile; int up = f.Y - _target.Y, across = Math.Abs(f.X - _target.X);
+			s += $": {(up > 0 ? up + " rows up" : up < 0 ? -up + " rows down" : "level")} and {across} across, {Vector2.Distance(_from.Value.ToVector2(), _target.ToVector2()):0} tiles at the start";
+			if (up > 4) s += "; " + Climber.Kit(body);
+			return s;
+		}
+		private Point? _from;
 	}
 
 	/// <summary>guard(x, y, radius, time_s): holds an area; Levy's AI fights whatever comes. Ends after time_s (if given).</summary>

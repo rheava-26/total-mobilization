@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Link
 				cx += w + 2; return s;
 			}
 			// the whole mass is stone (with a stone wall behind every tile), the stations are carved out of it
-			int xMax = X + 6 * 26 + 2 * 40 + 20;
+			int xMax = X + 6 * 26 + 2 * 42 + 132 + 10;
 			Box(X - 3, xMax + 3, yTop, yBot, Stone);
 
 			foreach (int depth in new[] { 60, 120, 200 })
@@ -84,6 +84,27 @@ namespace Levy.Common.Agents.Link
 				s.Start = new Point(x0 + 4, floorRow - 1); s.Goal = new Point(x0 + 18, topRow - 1);
 				s.Extra["rise"] = rise; s.Extra["steps"] = new JArray(gaps); s.Extra["top_feet_row"] = topRow - 1;
 				list.Add(s);
+			}
+			{
+				// the long way down: from the room at the top (home) a corridor runs 95 tiles east, a winding drop of 5-row ledges goes 90 rows down, and a corridor runs back west under home: the body ends
+				// right under home with 90 rows of rock between, and the way it came is all walking and jumps (a player's way back up)
+				var s = Cell("detour", 130); s.Depth = 90;
+				if (Want(s.Id))
+				{
+					int x0 = s.X0, zx0 = x0 + 100, zx1 = x0 + 125;
+					Box(x0 + 1, zx0 - 1, T - 5, T - 1, Open);                 // the top room and the corridor east (floor row T)
+					Box(zx0, zx1, T - 5, T + 89, Open);                        // the drop's shaft, 26 wide
+					for (int k = 1; k <= 17; k++)
+					{
+						int row = T + 5 * k;
+						if (k % 2 == 1) Box(zx0, zx1 - 7, row, row, Stone); else Box(zx0 + 7, zx1, row, row, Stone);
+					}
+					Box(x0 + 1, zx0 - 1, T + 86, T + 89, Open);               // the corridor back west at the bottom (floor row T + 90)
+					s.Start = new Point(x0 + 5, T + 89); s.Goal = new Point(x0 + 5, T - 1);
+					s.Extra["home"] = new JArray(x0 + 5, T - 1); s.Extra["top_feet_row"] = T - 1;
+					s.Extra["way_down"] = new JArray(new JArray(zx0 - 2, T - 1), new JArray(zx0 + 9, T + 89), new JArray(x0 + 5, T + 89));
+					list.Add(s);
+				}
 			}
 			Box(X - 3, xMax + 3, yTop, yBot, (x, y) => WorldGen.SquareTileFrame(x, y, false));
 			return new JObject

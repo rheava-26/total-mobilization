@@ -35,7 +35,7 @@ namespace Levy.Common.Agents.Body
 		/// The slide (px, smallest first, at most 6) that clears the two rows over the body's head of solid tiles in every column the body covers, the body staying clear of solids where it stands and over the pillar's column;
 		/// 0 when the rows overhead are already clear or no slide clears them (a roof over the pillar column itself is mined as before).
 		/// </summary>
-		private static float AlignShift(NPC n, int headRow)
+		internal static float AlignShift(NPC n, int headRow)
 		{
 			bool Clear(float left)
 			{
@@ -57,6 +57,9 @@ namespace Levy.Common.Agents.Body
 		}
 		/// <summary>Lab switch: LEVY_PILLARWATER=0 waits for ground under a pillar started in deep water (there is none).</summary>
 		internal static readonly bool PillarWaterOn = Environment.GetEnvironmentVariable("LEVY_PILLARWATER") != "0";
+		/// <summary>Lab switch: LEVY_PILLARMULTI=0 puts one block under the feet a jump, the hands emptied between blocks.</summary>
+		internal static readonly bool PillarMultiOn = Environment.GetEnvironmentVariable("LEVY_PILLARMULTI") != "0";
+		private HeldPlacer _held;
 		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
 		internal static readonly bool PillarRoomOn = Environment.GetEnvironmentVariable("LEVY_PILLARROOM") != "0";
 		public override string Name => "build_up";
@@ -119,6 +122,7 @@ namespace Levy.Common.Agents.Body
 			if (onGround)
 			{
 				_airTicks = 0; _floorRow = fy + 1;
+				if (_held != null && !TilePlacer.Drain(b)) return null;   // (the held use of the last jump runs out before a pickaxe or a new use starts)
 				if (++_settle < 4) return null; // land first: the pillar is stepped one block at a time
 				// rope hanging in the tile the next block goes into (a rope climb that could not go on hung it there): taken down first, as vanilla puts no block on a rope tile (seg3-066, LEVY_PILLARROPE)
 				if (PillarRopeOn && Ropes.IsRope(cx, fy)) { SwitchHits.Hit("PILLARROPE"); var rp = new Point(cx, fy); _mine = new MineAction(rp, false) { Careful = true }; var rr = _mine.Start(b); if (rr == null) return null; _mine = null; if (!rr.Ok) return Fail($"build_up stopped ({Done(b)}): the rope at {P(rp)} where the next block goes cannot be taken down: {rr.Reason}"); return null; }
@@ -146,6 +150,22 @@ namespace Levy.Common.Agents.Body
 			{
 				SwitchHits.Hit("PILLARWATER");
 				var wi = b.Bag[slot]; _p = new TilePlacer(slot, wi, new Point(cx, fy + 1)); Progress = "placing a block under the feet in the water"; return null;
+			}
+			// (agent) the use button held through the jump, as a player pillars: a block goes into every row the feet have cleared, one per use time (10 ticks), and the body lands on the highest
+			// (one block a jump made the pillar a row per jump; LEVY_PILLARMULTI)
+			if (PillarMultiOn && _floorRow > 0)
+			{
+				int row = _floorRow - 1; while (row > _goalY + 1 && TileNav.IsSolid(cx, row)) row--;
+				bool placing = row >= _goalY + 1 && !TileNav.IsSolid(cx, row) && n.Bottom.Y <= row * 16 - 2 && AgentWorld.InReach(n.position, cx, row, b.Bag[slot].tileBoost);
+				if (placing)
+				{
+					if (_held == null || _held.Slot != slot || !_held.Matches(b)) _held = new HeldPlacer(slot, b.Bag[slot]);
+					if (_held.Hold(b, new Point(cx, row))) { _placed++; _fails = 0; _settle = 0; _aligns = 0; if (row < _floorRow - 1) SwitchHits.Hit("PILLARMULTI"); }
+				}
+				else _held?.Release(b);
+				if (_airTicks > 120) { _airTicks = 0; _fails++; if (_fails >= 20) return Fail($"build_up stopped ({Done(b)}): " + (_lastWhy.Length > 0 ? _lastWhy : n.wet ? "the body floats in water with no ground under it to jump from" : $"the body stays off the ground at ({cx},{fy}) (falling or sliding) and no jump starts")); }
+				Progress = placing ? "placing blocks under the feet" : $"pillaring, {_startY - fy} of {_tiles} tiles";
+				return null;
 			}
 			// in the air, once the feet are clear of the row the body just left, put a block there; the body lands on it
 			int placeRow = _floorRow - 1;

@@ -522,6 +522,7 @@ namespace Levy.Content.NPCs
 			NPC.Bottom = bottom; NPC.velocity = Vector2.Zero; NPC.oldPosition = NPC.position;
 			_fallImmuneTicks = LevyConstants.Movement.TeleportFallImmunityTicks; _fallStartRow = int.MinValue; // a jump in place is not a fall from where the body was
 			RouteReset(); ClearGoal(); _agentGoalKey = long.MinValue;
+			AgentCtl?.Trail.Break();   // (agent) a teleport starts the way it came anew (LEVY_BREADCRUMB)
 			if (Record != null && Record.Order == SoldierOrder.Hold) Record.HoldPos = NPC.Center;
 			NPC.netUpdate = true;
 			SyncDummyTransform();

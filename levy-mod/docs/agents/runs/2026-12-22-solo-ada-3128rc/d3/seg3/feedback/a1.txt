@@ -1,0 +1,1 @@
+[2026-12-22 17:19:48] [play 85.4 min, tick 307450 at (0,0)] bug: go_to 3064,478 said 'arrived' (4 tiles off) while the body was at the top/side of my old 47-tile shaft; the very next mine_until step walked 2 tiles and the body fell 47 tiles and died at 100/120 HP. The shaft at x=3066 has no rope anymore. go_to/mine_until might check for a fatal drop before stepping.

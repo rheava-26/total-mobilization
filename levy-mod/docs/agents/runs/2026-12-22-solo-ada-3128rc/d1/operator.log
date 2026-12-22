@@ -21,3 +21,9 @@
 [2026-12-22T15:45:54Z] notes copied from seg2/run-20261222-151946 (692 bytes)
 [2026-12-22T15:45:54Z] continuation prompt: You are continuing as Pvt._Ada; your body and notes persist: start with status and your notes. The run goes on until the... (2139 chars)
 [2026-12-22T15:45:54Z] agent start (segment 3): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+2026-12-22T17:27:54Z target reached at segment tick 335599
+{"ok":true,"result":{"id":"a1","stopped":true}}
+[2026-12-22T17:28:01Z] supervisor ended rc=0
+[2026-12-22T17:28:16Z] save + exit sent at segment tick 336032
+[2026-12-22T17:28:16Z] segment 3 kept 336032 ticks; run total 360642 (100 game min)
+[2026-12-22T17:28:18Z] RUN COMPLETE: 360642 ticks

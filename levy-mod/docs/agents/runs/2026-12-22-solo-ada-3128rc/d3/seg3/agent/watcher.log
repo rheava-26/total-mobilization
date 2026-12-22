@@ -1,0 +1,4 @@
+[supervisor 17:29:33] the operator stopped a1: ending its session
+stop_agent: ending claude 1398 (posix)
+stop_agent: ending bridge 1411 (native)
+stop_agent: a1 stopped

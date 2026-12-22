@@ -1,18 +1,17 @@
 LESSONS
-- Day 1: wood gear, surface Jungle E (~x3700+) killed me: Wulfrum Rover + Jungle Bats (18-19). Weigh again with better gear.
-- Harsh world: slimes up to 25, Skeletons 18-35, Giant Shelly 32, Cave Bats 20 in cavern (~y900).
-- World pauses on every event; resume or act to unpause. Narrowed wake_rules.
-- explore script stops at Crimson edge and loops in my own tunnels; dig_to a far tile then explore again works better.
-- Trees block dig_hold down. Stations can be mined and carried (bench+furnace+anvil in bag); place needs 2 flat solid tiles. Magic Water Droppers block dig_to.
-- Ammo runs out fast: 163 arrows gone in ~20 fights. Stone+wood at bench = arrows.
-- Crystal chest (3481,904) sits on Explosives (3482,908),(3486,908) + dart trap: don't mine there.
+- Harsh world: slimes up to 25, Skeletons 18-35, Giant Shelly 16-32, Cave Bats 20, Salamanders 24, Diamond Crawler 40, Blue Jellyfish 22 in water. Surface zombie packs at night 10-32 each.
+- Deaths so far: jungle surface day1 (wood gear); spawn at night after mirroring home at 23 HP; a 47-tile fall in my old shaft x=3066 (no rope). Mirror home at low HP only by day or after drinking; falls >25 tiles hurt; set_bounds max_drop 20 is on.
+- World pauses on every event; resume or act to unpause.
+- explore script loops/crawls a lot; dig_to a far tile then explore works better. Fights cancel dig_to/go_to inside queues: just re-queue.
+- Trees block dig_hold down. Magic Water Droppers block dig_to: mine them. Chests block dig_to: take from where it stops.
+- Stations: carry Furnace + Iron Anvil (work bench is just 10 wood). Place needs flat solid ground (furnace 3 wide).
+- Ammo runs out fast; stone+wood at bench = arrows.
+- Crystal chest (3481,904) sits on Explosives + dart trap.
 PEOPLE & WORLD
-- Spawn ~ (3208,404) forest. Guide Jacob Bryson, Automaton 113-ATO. Work Bench (3200,405).
-- Jungle E from ~x3690 surface. Crimson W ~x2920. My shaft (3066,405)->(3066,480).
-- Cabins w/ gold chests (all looted): (3177,635), (3503,767), (3492,885), crystal (3481,904). Spider cave ~(3550,785).
-- Crimtane ore (3484,911) & (3388,751) needs better pick.
-GEAR (day 3): Gold Broadsword, Gold Bow + 150 wood/42 flaming arrows, Silver Pickaxe, Tin helm/greaves, wood chest, Hermes Boots, Shoe Spikes, Magic Mirror. Bag: 18 iron bars, 7 gold bars, 6 silver bars, Mace, Enchanted Knife Staff, Dead Man's Sweater.
+- Spawn ~ (3208,404). Guide Jacob Bryson, Automaton 113-ATO (no shop). My room (3211-3226, 401-404) valid, empty, for a Merchant. Home chest #378 at (3203,404): lab mats, gems, presents, mace, knife staff.
+- Jungle E from ~x3690 surface. Crimson W ~x2920 (explore stops there).
+- Looted cabins: (3177,635), (3503,767), (3492,885), crystal (3481,904), water chest (3446,994), Calamity lab (3479,1055), mushroom cabin (3141,874), twin gold chests (3029,713)+(3033,740).
+- Mushroom/jungle caves under spawn ~(3100-3170, 880-950): silver vein (3162,901), gold (3138,907), iron (3120,947). Crimtane (3484,911) needs better pick.
+GEAR (day 5): Gold Broadsword, Gold Bow + 300 arrows, Silver Pickaxe, Silver Helmet, Iron Chainmail, Tin Greaves (DEF 10), Hermes Boots, Shoe Spikes, Shackle, Band of Regeneration, Magic Mirror, 140 HP. 13 gold.
 WISHES
-- Iron chainmail (25 bars) or better armor; more accessories (cloud bottle!); find the underground jungle / a lake; sell junk to buy stuff.
-- Day3 night: home chest #378 at (3203,404) holds lab mats, gems, presents, mace, knife staff, etc. Built empty valid room (3210-3227,~400-405) for a Merchant. Life Crystal used: 120 HP. 11 gold carried. Calamity lab at (3479,1055) w/ aged security chest (looted).
-- Surface at night east of spawn (~x3560): zombie pack (10-32 per hit) took me 120->14 in seconds; ran + mirrored home. Travel the surface by day; at night stay underground.
+- Greaves upgrade; Cloud in a Bottle / grappling hook; find the underground jungle proper or the ocean; a Merchant/Nurse in town; more life crystals.

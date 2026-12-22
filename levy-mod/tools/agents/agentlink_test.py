@@ -165,6 +165,7 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("explore checks completed", False, f"{type(e).__name__}: {e}")
+    if A.e2e_stop_after == "explore": return   # investigation: the chain up to the explore checks
     try:
         e2e_queue(tk, adm)
     except Exception as e:

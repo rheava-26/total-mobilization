@@ -28,7 +28,7 @@ namespace Levy.Content.NPCs
 		internal static int LeashMaxProductiveStall;
 
 		private int _lsTarget = -1, _lsProgressTick, _lsLanded, _lsRepeatNpc = -1, _lsRepeats;
-		private float _lsBest; private bool _lsWould; private int _lsSeen;
+		private float _lsBest; private bool _lsWould, _lsSeenOnce; private int _lsSeen, _lsAcq;
 		/// <summary>The last write-off: the NPC and its evidence, for the lab and the body's status.</summary>
 		internal string LeashLast = "";
 
@@ -39,6 +39,38 @@ namespace Levy.Content.NPCs
 		/// <summary>True while this body has NPC <paramref name="idx"/> written off as a fight it cannot take part in (unreachable, no line, nothing lands).</summary>
 		internal bool CannotFight(int idx) => IsUnreachable(idx, (int)Main.GameUpdateCount);
 
+		private readonly int[] _lsOff = { -1, -1, -1 }; private readonly bool[] _lsOffOpen = new bool[3], _lsOffUnseen = new bool[3]; private int _lsOffN, _lsLife = -1;
+		internal static long LeashLifts;
+
+		/// <summary>A written-off target that hits the body is a fight again, and so is one written off for want of a line once it is in reach with a clear line: it is taken off the list at once (a player who
+		/// gave up on a slime in the rock fights it when it comes out). One written off with a clear line (it was in sight, nothing landed) comes back only by hitting the body. Called every think before the target is chosen.</summary>
+		private void Leash_Lift(int now)
+		{
+			if (!IsAgentCombat || !LeashOn) return;
+			bool hurt = _lsLife >= 0 && NPC.life < _lsLife; _lsLife = NPC.life;
+			for (int k = 0; k < _lsOff.Length; k++)
+			{
+				int idx = _lsOff[k]; if (idx < 0) continue;
+				if (!IsUnreachable(idx, now) || !Main.npc[idx].active) { _lsOff[k] = -1; continue; }
+				NPC t = Main.npc[idx]; NPC seg = Aiming.NearestSegment(t, NPC.Center) ?? t;
+				bool hit = hurt && LastAttackerIndex == idx;
+				if (_lsOffUnseen[k] && !hit) { if (!SeesTarget(t)) continue; ForgetUnreachable(idx); _lsOff[k] = -1; LeashLifts++; SwitchHits.Hit("LEASHLIFT"); continue; }
+				bool open = !hit && !_lsOffOpen[k] && Aiming.TilesToHitbox(NPC.Center, seg) <= PlanningRange(t) * FireBuffer * LevyConstants.ShootableRangeFrac && HasFiringLine(seg);
+				if (!hit && !open) continue;
+				ForgetUnreachable(idx); _lsOff[k] = -1; LeashLifts++; SwitchHits.Hit("LEASHLIFT");
+				if (global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info($"[AgentLink] leash: {t.TypeName} (npc {idx}) is a fight again: {(hit ? "it hit the body" : "in reach with a clear line")}");
+			}
+		}
+
+		/// <summary>Lab switch: LEVY_UNSEEN=0 keeps a target the body has never seen (A/B).</summary>
+		internal static readonly bool UnseenOn = Environment.GetEnvironmentVariable("LEVY_UNSEEN") != "0";
+		internal const int UnseenForgetTicks = 60 * 10;
+		internal static long LeashUnseen;
+		/// <summary>The body can see the target: a clear line from its box to the target's, or the target within touching distance (5 tiles), as a script's fight check counts it.</summary>
+		private bool SeesTarget(NPC t) => t.Distance(NPC.Center) < 5 * 16 || Collision.CanHitLine(NPC.position, NPC.width, NPC.height, t.position, t.width, t.height);
+
+		private void ForgetUnreachable(int idx) { for (int k = 0; k < _unreachSlot.Length; k++) if (_unreachSlot[k] == idx) _unreachSlotUntil[k] = 0; }
+
 		/// <summary>Called by TryEngage with the target chosen this think. True when the target is written off (the caller drops it).</summary>
 		private bool Leash_WriteOff(NPC target, int now)
 		{
@@ -47,7 +79,19 @@ namespace Levy.Content.NPCs
 			NPC seg = Aiming.NearestSegment(target, NPC.Center) ?? target;
 			float d = Aiming.TilesToHitbox(NPC.Center, seg);
 			bool fresh = now - _lsSeen > 60; _lsSeen = now; // a target held again after a pause starts a new clock
-			if (TargetIndex != _lsTarget || fresh) { _lsTarget = TargetIndex; _lsProgressTick = now; _lsBest = d; _lsLanded = LastLandedTick; _lsWould = false; return false; }
+			if (TargetIndex != _lsTarget || fresh) { _lsTarget = TargetIndex; _lsProgressTick = now; _lsAcq = now; _lsSeenOnce = SeesTarget(target); _lsBest = d; _lsLanded = LastLandedTick; _lsWould = false; return false; }
+			if (!_lsSeenOnce && SeesTarget(target)) _lsSeenOnce = true;
+			// a target the body has never seen since it took it up (a zombie inside the rock: no line from the body, not within touching distance) is let go after a second, until it shows itself:
+			// a player does not chase what is not on the screen (agentlab: the hidden zombie held explore and walked the body west into it; LEVY_UNSEEN)
+			if (!_lsSeenOnce && UnseenOn && now - _lsAcq >= 60 && LastLandedTick <= _lsLanded)
+			{
+				MarkUnreachable(TargetIndex, now + UnseenForgetTicks);
+				_lsOff[_lsOffN] = TargetIndex; _lsOffOpen[_lsOffN] = false; _lsOffUnseen[_lsOffN] = true; _lsOffN = (_lsOffN + 1) % _lsOff.Length;
+				LeashUnseen++; SwitchHits.Hit("UNSEEN");
+				LeashLast = $"let go of {target.TypeName} (npc {TargetIndex}): not seen in {(now - _lsAcq) / 60f:0.0} s ({d:0} tiles, no line from the body)";
+				if (global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info("[AgentLink] leash: " + LeashLast);
+				_lsTarget = -1; return true;
+			}
 			bool landed = LastLandedTick > _lsLanded;
 			if (landed || d <= _lsBest - 2f)
 			{
@@ -69,6 +113,7 @@ namespace Levy.Content.NPCs
 			if (_lsRepeatNpc == TargetIndex) _lsRepeats++; else { _lsRepeatNpc = TargetIndex; _lsRepeats = 0; }
 			int forget = Math.Min(LeashForgetMaxTicks, LeashForgetTicks << Math.Min(_lsRepeats, 3));
 			MarkUnreachable(TargetIndex, now + forget);
+			_lsOff[_lsOffN] = TargetIndex; _lsOffOpen[_lsOffN] = line; _lsOffUnseen[_lsOffN] = false; _lsOffN = (_lsOffN + 1) % _lsOff.Length;
 			LeashWriteOffs++; SwitchHits.Hit("COMBATLEASH");
 			LeashLast = $"wrote off {target.TypeName} (npc {TargetIndex}) after {stalled / 60} s: no hit landed, {d:0} tiles off and none closed, {(line ? "a clear line" : "no line of fire")}, {(reach ? "in reach" : "out of reach")}; ignored {forget / 60} s";
 			if (global::Levy.Common.Agents.Link.AgentLinkLab.On) global::Levy.Levy.Instance.Logger.Info("[AgentLink] leash: " + LeashLast);

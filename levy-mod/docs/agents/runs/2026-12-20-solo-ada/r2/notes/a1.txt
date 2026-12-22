@@ -6,3 +6,7 @@ WISH LIST
 - better pickaxe/ore, accessories from chests, coins for gear
 - Jungle underground ~(3700-3800, 520-560): jungle bats hit ~20 with 1 def; explore script wanders/sticks here, dig_hold down_left works better. Stations (bench/furnace/anvil) carried in bag. Present item won't open via use_item.
 - Living wood tree w/ chest at (3739,409) looted. Iron ore veins at (3800,539),(3698,555) mined.
+- Underground cabin w/ Gold Chest (3507,766) looted: Magic Mirror + 4 silver bars. Have Iron helmet, Aglet. explore script wanders badly in these caves; dig_hold diagonals (90s) is the productive way to find stuff.
+- DIED to Wall Creeper (spider cave ~(3476,786), near gold-chest cabin) with 120HP/~5 def: hits 28-58. Avoid spider-web zones until better armor/HP; mirror out early (hp<50%).
+- BASE at spawn: room1 (Guide) x3195-3204, room2 (Automaton) x3206-3220 (door between at 3205, room2's east door opens into hill), room3 EMPTY x3169-3183 door (3184,406) for Merchant. Spawn point is inside room1. Work benches at (3191,406),(3210,406).
+- Crimson starts ~x2930 W of spawn (surface). Jungle E from ~x3650.

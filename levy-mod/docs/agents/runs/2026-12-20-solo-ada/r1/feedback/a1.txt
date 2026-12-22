@@ -1,0 +1,2 @@
+[2026-12-22 03:41:12] [play 40.5 min, tick 145671 at (3218,510)] bug: body_use_item on a Present (bag slot 47) times out after 10 s every time; Herb Bag and Starter Bag opened fine. There's no way to right-click-open a Present.
+[2026-12-22 03:48:13] [play 47.2 min, tick 169967 at (3180,634)] bug: Copper Coins stay in many separate stacks of x100 (9 stacks in the bag right now) and don't turn into Silver Coins like they do in vanilla, so they eat bag slots. Sort doesn't merge them either.

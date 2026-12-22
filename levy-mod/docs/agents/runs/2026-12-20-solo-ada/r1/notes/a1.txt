@@ -1,9 +1,10 @@
 LESSONS:
-- Water pit at ~(3072,557) fed by Magic Water Droppers (3074,542): pathing gets stuck in it, had to use Recall Potion. Avoid that area.
-- Copper pick is slow; explore "down" stalls. Get iron (need ~10 ore for anvil + furnace) for a better pick. Have 16 Tin Bars (tin pick needs anvil).
+- Magic Water Dropper pools all over this world's caves (3072,557), (3156,501): scripts stall in the water; Recall Potion gets you out.
+- Night surface zombies (12-24 dmg) killed me with 100hp/wood armor; they even follow down shafts. Crimson edge (~2970) Face Monster hits 48: died there. Bounds: avoid crimson.
+- Present: use_item times out, can't open (reported).
 PEOPLE & WORLD:
-- Spawn ~ (3200,404), Guide npc1 + Automaton npc2 there.
-- Crimson to the west (~2950). Work Bench placed at (3034,456). Cave entrance (3000,450) / (3026,457).
+- Spawn ~ (3200,404), Guide npc1 + Automaton npc2. Surface workbench+furnace (3209,405).
+- Underground base: Work Bench (3217,512), Furnace (3219,510), Iron Anvil (3215,512).
+- Crimson to the west (~2950-2970).
 WISH LIST:
-- anvil+furnace -> better pick, armor, accessories (boots/cloud), more chests
-- Died to zombie pack on surface at night (2967,404), 100hp wood armor, it was ~3am. Surface at night = dig down instead of walking.
+- Tin Pickaxe now. Want: iron/lead for armor, accessories (boots, cloud), life crystals, more chests

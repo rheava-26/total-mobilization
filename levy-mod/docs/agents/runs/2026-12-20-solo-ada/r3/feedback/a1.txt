@@ -1,1 +1,2 @@
 [2026-12-22 03:25:29] [play 24.6 min, tick 88615 at (3198,718)] bug: explore script repeatedly gets stuck forever ("1300 moves") when its dig path is blocked by a Magic Water Dropper or pressure plate; it should dig around or mine such decor itself instead of retrying the same refused dig.
+[2026-12-22 03:46:32] [play 44.1 min, tick 158889 at (3201,438)] bug: mine_until Iron Ore from (3202,465) underground keeps heading to "explore cave to (3184,407)" on the surface and stalls there; twice. Known iron ore at (3064,480),(3056,512) etc. ignored.

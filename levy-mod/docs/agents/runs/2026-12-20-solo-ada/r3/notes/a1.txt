@@ -6,3 +6,8 @@ WISH LIST
 - armor, accessories from chests, coins to shop, better pickaxe
 - explore script gets stuck on furniture (water droppers, pressure plates) in its dig path: cancel, body_mine the thing, restart. dig_hold down is a good fallback.
 - Crabs in caves near (3180,635) hit 18 each with DEF 3 — nearly died. Healing potion sickness 60s. Iron Anvil + gold chest (looted) at (3179,636).
+- DIED to Diamond Crawler (Calamity) ~ (3240,800) cavern, hits 40-42 vs DEF 4/100hp. Avoid that depth until ~DEF 15+/more HP. Also Giant Shelly, Skeletons there. Shaft w/ rope at x=3210 from 650 down to ~713.
+- DIED 2nd time: surface at night ~ (3654,378) east, zombie swarm + Wulfrum + jungle bats; wood/tin armor DEF5 too weak. Go underground at night.
+- Living Wood tree with rooms/doors at ~ (3750-3761, 370-410), east of spawn ~550 tiles, jungle edge. Unlooted!
+- Base kit at Living tree (3744-3752,410): furnace, work bench, iron anvil. Living Wood chest looted.
+- Gear now: Tin Helmet, Wood Breastplate, Iron Greaves, Shoe Spikes, Rover Drive, Aglet, Silver Pickaxe.

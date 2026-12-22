@@ -27,8 +27,12 @@ namespace Levy.Content.NPCs
 				try { return LevyConfig.Get.SoldiersTakeFallDamage; } catch (Exception) { return false; }
 			}
 		}
-		/// <summary>The planner's view of the same switch: falls are free of damage, so a route may take any fall.</summary>
+		/// <summary>The planner's view of the same switch for an ordinary levy: when falls are free of damage a route may take any fall.</summary>
 		internal static bool FallDamageEnabled => FallDamageOn;
+		/// <summary>An agent body falls as a player does: full fall damage whatever the SoldiersTakeFallDamage setting says (an ordinary levy's default is none). Only the harness override (0 off, 1 on) changes it. The agent route planner, the safe respawn and the dig warning read this.</summary>
+		internal static bool AgentFallDamageEnabled => FallDamageOverride >= 0 ? FallDamageOverride == 1 : true;
+		/// <summary>The fall damage switch for this body: an agent body's own (always on), an ordinary levy's config.</summary>
+		private bool FallDamageOnHere => AgentBodyOn ? AgentFallDamageEnabled : FallDamageOn;
 		private int _fallStartRow = int.MinValue;
 		/// <summary>Ticks left after a teleport in which no fall counts; ends early on landing.</summary>
 		private int _fallImmuneTicks;
@@ -58,7 +62,7 @@ namespace Levy.Content.NPCs
 				if (npc.velocity.Y == 0f && _fallImmuneTicks < LevyConstants.Movement.TeleportFallImmunityTicks - 2) _fallImmuneTicks = 0; // landed
 				return;
 			}
-			if (_fallStartRow == int.MinValue || !FallDamageOn) { _fallStartRow = row; return; }
+			if (_fallStartRow == int.MinValue || !FallDamageOnHere) { _fallStartRow = row; return; }
 			if (npc.velocity.Y == 0f)
 			{
 				int tiles = row - _fallStartRow;
@@ -124,7 +128,7 @@ namespace Levy.Content.NPCs
 						ticks = t;
 						int tiles = (int)(y / 16f) - startRow;
 						int free = 25 + (Abilities?.ExtraFall ?? 0);
-						bool hurts = FallDamageOn && !Abilities.NoFallDamage && !ThinAir(y);
+						bool hurts = FallDamageOnHere && !Abilities.NoFallDamage && !ThinAir(y);
 						bad = hurts && NPC.life > 0 && (tiles - free) * 10 * 4 >= NPC.life; // a landing that would take a quarter of the life or more
 						return true;
 					}

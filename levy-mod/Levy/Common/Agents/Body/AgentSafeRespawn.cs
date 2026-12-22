@@ -50,7 +50,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The fall under the world spawn point (rows), for the dig warning.</summary>
 		public static int SpawnDrop() { int d = DropDepth(Main.spawnTileX, Main.spawnTileY - 1, out bool wet); return wet ? 0 : d; }
 
-		private static bool Hurts(int depth, bool wet) => !wet && depth > FreeFall && SoldierNPC.FallDamageEnabled;
+		private static bool Hurts(int depth, bool wet) => !wet && depth > FreeFall && SoldierNPC.AgentFallDamageEnabled;
 
 		/// <summary>
 		/// The bottom-centre where agent <paramref name="rec"/>'s body should appear, for a spawn wanted at <paramref name="wanted"/> (bottom-centre, the spawn tile's top edge). <paramref name="label"/> names the point in the event ("spawn" or "bed").

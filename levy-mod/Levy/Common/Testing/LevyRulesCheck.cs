@@ -434,7 +434,7 @@ namespace Levy.Common.Testing
 		private static void FallPart()
 		{
 			Arena(FloorY, Half); PlaceCommander(-150);
-			Check("fall: the default config has fall damage on", LevyConfig.Get.SoldiersTakeFallDamage);
+			Check("fall: the default config has fall damage off", !LevyConfig.Get.SoldiersTakeFallDamage);
 			SoldierNPC.FallDamageOverride = -1; // the config's own default
 			var s0 = Levy(new Vector2((Cx + 10) * 16f, _floorY * 16f)); if (s0 == null) { Check("fall: the levy spawns", false); return; }
 			int lifeMax = s0.NPC.lifeMax; Remove(s0);
@@ -452,11 +452,14 @@ namespace Levy.Common.Testing
 				}
 				finally { Remove(s); }
 			}
+			var dflt = Fall(0);
+			Check($"fall: with the default config a levy takes none ({dflt.hits} hits, {dflt.dmg} HP)", dflt.hits == 0 && dflt.dmg == 0);
+			SoldierNPC.FallDamageOverride = 1; // the setting on
 			var f = Fall(0);
 			int raw = (f.tiles - 25) * 10;
 			int refDmg = RefHurt(f.def, lifeMax, 0, raw);
 			Note($"fall: dropped from {dropTiles + 3} tiles, counted {f.tiles} tiles fallen, raw {raw}, defense {f.def}: levy lost {f.dmg}, Player.Hurt on the same defense {refDmg}");
-			Check($"fall: with the default config a levy takes fall damage ({f.hits} hit, {f.dmg} HP)", f.hits >= 1 && f.dmg > 0);
+			Check($"fall: with the setting on a levy takes fall damage ({f.hits} hit, {f.dmg} HP)", f.hits >= 1 && f.dmg > 0);
 			Check($"fall: the damage is the Player's ({f.dmg} vs {refDmg})", Math.Abs(f.dmg - refDmg) <= 1);
 			// 2. the Lucky Horseshoe spares it, as it spares a Player
 			var h = Fall(ItemID.LuckyHorseshoe);

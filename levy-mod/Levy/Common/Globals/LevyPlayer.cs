@@ -33,6 +33,7 @@ namespace Levy.Common.Globals
 			if (LevyUtil.IsClient) return;
 			RosterSystem.Instance.OnCommanderDied(Player); // issues no order: the army keeps its orders through the death (see RosterSystem.OnCommanderDied)
 			FearSystem.OnPlayerDied(Player);
+			global::Levy.Common.Agents.Link.AgentPeople.HumanKilled(Player, damageSource);
 		}
 	}
 }

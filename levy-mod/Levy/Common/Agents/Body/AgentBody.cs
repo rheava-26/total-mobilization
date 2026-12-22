@@ -131,7 +131,7 @@ namespace Levy.Common.Agents.Body
 			try
 			{
 				bool dug = _dugSpawnColumn; _dugSpawnColumn = false;
-				if (!dug || !AgentSafeRespawn.DigWarnOn || res == null || (a.Name != "dig_hold" && a.Name != "dig_to") || !SoldierNPC.FallDamageEnabled) return res;
+				if (!dug || !AgentSafeRespawn.DigWarnOn || res == null || (a.Name != "dig_hold" && a.Name != "dig_to") || !SoldierNPC.AgentFallDamageEnabled) return res;
 				int d = AgentSafeRespawn.SpawnDrop();
 				if (d <= AgentSafeRespawn.FreeFall) return res;
 				string w = d == int.MaxValue ? "an open drop" : $"a {d}-tile drop";

@@ -21,7 +21,7 @@ namespace Levy.Common.Agents.Link
 	public static class AgentPeople
 	{
 		/// <summary>The event kinds of this file.</summary>
-		public static readonly string[] Kinds = { "human_joined", "human_left", "human_near", "human_away", "human_hurt", "human_died", "human_biome", "human_ping", "human_emote" };
+		public static readonly string[] Kinds = { "human_joined", "human_left", "human_near", "human_away", "human_hurt", "human_died", "squad_died", "human_biome", "human_ping", "human_emote" };
 		public const int NearTiles = 30, AwayTiles = 45, NearbyTiles = 100, HurtPct = 25, BiomeStableTicks = 90;
 
 		public sealed class Person
@@ -42,7 +42,7 @@ namespace Levy.Common.Agents.Link
 		private static readonly Dictionary<string, uint> _lastAlly = new();
 		public static long PingsHeard, EmotesHeard;
 
-		public static void Reset() { _h.Clear(); _near.Clear(); _present.Clear(); _agentNotable.Clear(); _lastAlly.Clear(); PingsHeard = EmotesHeard = 0; }
+		public static void Reset() { lock (_cause) _cause.Clear(); _h.Clear(); _near.Clear(); _present.Clear(); _agentNotable.Clear(); _lastAlly.Clear(); PingsHeard = EmotesHeard = 0; }
 
 		// ------------------------------------------------------------------------------------------------ what a human is
 		public static List<Person> Now()
@@ -184,7 +184,7 @@ namespace Levy.Common.Agents.Link
 					}
 				}
 				// hurt / died
-				if (p.Dead && !st.Dead) { st.Dead = true; st.HurtFired = true; foreach (var a in agents) if (Dist(a, p.Pos) <= NearbyTiles) AgentRegistry.Emit(a, "human_died", $"{p.Name} died {Rel(a.Position.Value, p.Pos)}.", new JObject { ["name"] = p.Name, ["x"] = p.Tile.X, ["y"] = p.Tile.Y }); }
+				if (p.Dead && !st.Dead) { st.Dead = true; st.HurtFired = true; HumanDied(agents, p); }
 				else if (!p.Dead && st.Dead) { st.Dead = false; st.HurtFired = false; }
 				if (!p.Dead)
 				{
@@ -207,6 +207,76 @@ namespace Levy.Common.Agents.Link
 			}
 			// squadmates: an agent that picked up something notable tells the others
 			foreach (var a in agents) { try { SquadPickups(agents, a); } catch (Exception) { } }
+		}
+
+		// ------------------------------------------------------------------------------------------------ deaths (world-wide, as a player reads them in chat)
+		private static readonly Dictionary<string, string> _cause = new();
+
+		/// <summary>ModPlayer.Kill on the server: the game's own death line for this human ("Eve fell to her death."), kept for the death event the next tick raises.</summary>
+		public static void HumanKilled(Player pl, Terraria.DataStructures.PlayerDeathReason reason)
+		{
+			try
+			{
+				if (pl == null || string.IsNullOrEmpty(pl.name) || !AgentMode.On || !AgentWorldDriver.HumanSlots().Any(h => h.Slot == pl.whoAmI)) return;
+				string t = reason?.GetDeathText(pl.name).ToString();
+				if (!string.IsNullOrWhiteSpace(t)) lock (_cause) _cause[pl.name] = t.Trim();
+			}
+			catch (Exception) { }
+		}
+
+		/// <summary>The death line as the game put it in chat (the game picks one of several texts at random, so the line a player read is the one to quote); else the text the death reason gives.</summary>
+		private static string Cause(string name)
+		{
+			string fallback = null;
+			lock (_cause) { if (_cause.TryGetValue(name, out var t)) { _cause.Remove(name); fallback = t; } }
+			try
+			{
+				lock (AgentWorldDriver.Chat)
+				{
+					for (int i = AgentWorldDriver.Chat.Count - 1; i >= 0; i--)
+					{
+						var c = AgentWorldDriver.Chat[i]; if (Main.GameUpdateCount - c.Tick > 300) break;
+						if (string.IsNullOrEmpty(c.From) && c.Text != null && c.Text.StartsWith(name, StringComparison.Ordinal) && !c.Text.Contains("[")) return c.Text.Trim();
+					}
+				}
+			}
+			catch (Exception) { }
+			return fallback;
+		}
+
+		/// <summary>"Eve fell to her death" from "Eve fell to her death." (a trailing full stop comes off so the place can follow).</summary>
+		private static string NoStop(string s) => s.TrimEnd().TrimEnd('.', '!');
+
+		/// <summary>A human died: every agent is told, wherever it was (a player sees the death line in chat from any distance), with the cause and where, relative to that agent. "near" in the data says it was within <see cref="NearbyTiles"/>.</summary>
+		private static void HumanDied(List<Agent> agents, Person p)
+		{
+			string cause = Cause(p.Name);
+			foreach (var a in agents)
+			{
+				var ap = a.Position; string head = cause != null ? NoStop(cause) : p.Name + " died";
+				string text; int dist = -1;
+				if (ap.HasValue) { dist = (int)(Vector2.Distance(ap.Value, p.Pos) / 16f); string rel = Rel(ap.Value, p.Pos); text = rel == "right beside you" ? $"{head} right beside you." : $"{head}, {rel}."; }
+				else text = head + ".";
+				AgentRegistry.Emit(a, "human_died", text, new JObject { ["name"] = p.Name, ["x"] = p.Tile.X, ["y"] = p.Tile.Y, ["cause"] = cause, ["distance"] = dist, ["near"] = dist >= 0 && dist <= NearbyTiles });
+			}
+		}
+
+		/// <summary>An agent body died: the other agents hear of it wherever it was, with the cause the body's own death record gives.</summary>
+		public static void SquadmateDied(Agent dead, JObject info)
+		{
+			try
+			{
+				string cause = info != null ? (string)info["cause"] : null; bool has = info?["x"] != null; int x = has ? (int)info["x"] : 0, y = has ? (int)info["y"] : 0;
+				var at = new Vector2(x * 16f + 8f, y * 16f + 8f);
+				foreach (var o in AgentRegistry.Snapshot())
+				{
+					if (o == dead || o.LevyId == dead.LevyId) continue;
+					var op = o.Position; string rel = op.HasValue && has ? Rel(op.Value, at) : null;
+					string text = $"{dead.Name} died" + (cause != null ? " of " + cause : "") + (rel == null ? "" : rel == "right beside you" ? " right beside you" : ", " + rel) + ".";
+					AgentRegistry.Emit(o, "squad_died", text, new JObject { ["name"] = dead.Name, ["x"] = x, ["y"] = y, ["cause"] = cause, ["distance"] = op.HasValue && has ? (int)(Vector2.Distance(op.Value, at) / 16f) : -1 });
+				}
+			}
+			catch (Exception) { }
 		}
 
 		private static string PlaceText(Person p) => $"in the {Place(p)}";

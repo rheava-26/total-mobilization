@@ -5,3 +5,6 @@ LESSONS:
 PEOPLE/WORLD: Spawn ~(3200,404) forest. Guide npc1, Automaton npc2. Workbench (3228,401) surface.
 - Shrine/cabin with Iron Anvil (3180,636), my Furnace (3185,637) + Workbench (3182,636). Rope shaft at x3160 from ~536 down to 676.
 WISHES: armor (iron/silver), better weapon, accessories, more life crystals, coins.
+- Deep base (3260-3265,916-918): Workbench, Furnace, Iron Anvil, in Jungle/Glowing Mushroom cavern. Gold/silver veins around (3265,890).
+- Gear now: Gold Broadsword, Silver Pickaxe, wood armor, 140 HP. Saving bars: iron 12, silver 8, gold 6, tin 11.
+- LESSON: passive stance in jungle/mushroom cavern got me swarmed by cave bats 140->12 HP. Keep stance normal; explore stalls there from fights though—use manual digs.

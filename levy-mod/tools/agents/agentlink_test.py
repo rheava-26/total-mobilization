@@ -386,13 +386,13 @@ def e2e_respawn(tk, adm):
     check("respawn: a saved body put back at world load over a 40-tile shaft appears on the floor beside it, alive and unhurt",
           all(x[0].get("has_body") is True and x[1].get("y") == Y0 - 2 and 2 <= abs(x[1].get("x", 0) - SX) <= 12 and x[1].get("hp") == x[1].get("hp_max") and not x[1].get("dead") for x in wl), str([(x[0], x[1].get("x"), x[1].get("y"), x[1].get("hp")) for x in wl]))
     check("respawn: the world-load placement spreads over the floor (2 or more distinct columns in 4 loads)", len({x[1].get("x") for x in wl}) >= 2, str([x[1].get("x") for x in wl]))
-    sw(spread=0, safe=0)
+    sw(spread=0, safe=0, ledge=0)   # the control turns off every guard against the old fall: the spread, the safe spot and AGENTLEDGE (an idle body never steps off a drop its route search refuses)
     r = admin("lab_world_load_place", agent=aid); time.sleep(1.0); wl0 = (r, body(tk))
     note(f"respawn world load, switches off: {wl0[0]} body ({wl0[1].get('x')},{wl0[1].get('y')})")
     check("respawn: with the spread and safe switches off the same world-load placement puts the body at the commander's spot beside or over the spawn tile (the placement is what the switches move)", wl0[0].get("has_body") is True and abs(wl0[1].get("x", 0) - SX) <= 3, str((wl0[0], wl0[1].get("x"), wl0[1].get("y"))))
     time.sleep(3.0); revive(); admin("lab_heal")
     # ---- restore the lab's world spawn and the agent
-    sw(spread=1, safe=1, digwarn=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
+    sw(spread=1, safe=1, digwarn=1, ledge=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
     tp(adm, x0 + 26, y0 - 1)
 
 

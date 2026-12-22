@@ -9,7 +9,7 @@ namespace Levy.Common.Agents.Link
 	/// <summary>
 	/// Lab commands for the respawn checks (agentlink_test.py, e2e_respawn):
 	///   lab_spawn_scene   a flat stone block far east of the arena with the world spawn on its floor and a shaft under the spawn point: {depth (0 = no shaft), half (the shaft is 2 x half + 1 wide, default 1), x_off};
-	///   lab_spawn_switch  flips the spread, safe-respawn and dig-warning switches at run time (A/B): {spread, safe, digwarn} each 0 or 1.
+	///   lab_spawn_switch  flips the spread, safe-respawn and dig-warning switches, and combatleash's AGENTLEDGE, at run time (A/B): {spread, safe, digwarn, ledge} each 0 or 1.
 	/// </summary>
 	public static class AgentRespawnLab
 	{
@@ -23,7 +23,8 @@ namespace Levy.Common.Agents.Link
 				if (j["spread"] != null) AgentSafeRespawn.SpreadOn = (int)j["spread"] != 0;
 				if (j["safe"] != null) AgentSafeRespawn.SafeOn = (int)j["safe"] != 0;
 				if (j["digwarn"] != null) AgentSafeRespawn.DigWarnOn = (int)j["digwarn"] != 0;
-				return new JObject { ["spread"] = AgentSafeRespawn.SpreadOn, ["safe"] = AgentSafeRespawn.SafeOn, ["digwarn"] = AgentSafeRespawn.DigWarnOn, ["relocated"] = AgentSafeRespawn.Relocated, ["kept_plain"] = AgentSafeRespawn.KeptPlain, ["spread_n"] = AgentSafeRespawn.Spread };
+				if (j["ledge"] != null) global::Levy.Content.NPCs.SoldierNPC.AgentLedgeOn = (int)j["ledge"] != 0;   // AGENTLEDGE (combatleash), for a control arm that turns off every guard against the old fall
+				return new JObject { ["spread"] = AgentSafeRespawn.SpreadOn, ["safe"] = AgentSafeRespawn.SafeOn, ["digwarn"] = AgentSafeRespawn.DigWarnOn, ["ledge"] = global::Levy.Content.NPCs.SoldierNPC.AgentLedgeOn, ["relocated"] = AgentSafeRespawn.Relocated, ["kept_plain"] = AgentSafeRespawn.KeptPlain, ["spread_n"] = AgentSafeRespawn.Spread };
 			};
 			AgentAdmin.Extra["lab_spawn_scene"] = j =>
 			{

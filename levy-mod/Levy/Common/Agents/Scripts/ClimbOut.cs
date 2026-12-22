@@ -79,8 +79,10 @@ namespace Levy.Common.Agents.Scripts
 
 		/// <summary>Lab switch: LEVY_CLIMBBLOCKS=0 climbs with rope or platforms only; a bag with blocks and neither digs stairs.</summary>
 		internal static readonly bool ClimbBlocksOn = Environment.GetEnvironmentVariable("LEVY_CLIMBBLOCKS") != "0";
-		/// <summary>Lab switch: LEVY_CLIMBWALK=0 climbs straight up from where the body stands, never walking an open way up first.</summary>
-		internal static readonly bool ClimbWalkOn = Environment.GetEnvironmentVariable("LEVY_CLIMBWALK") != "0";
+		/// <summary>Lab switch, OFF by default (LEVY_CLIMBWALK=1 turns it on): walk the open way up that gains the most height before climbing. On the real-move climb cases it acted in 5 and lost
+		/// more than it gained (seg1-083 6 rows higher; seg2-032 9 and seg3-061 18 rows lower, squad-027 and squad-090 1 s and 8 s slower): the walk stood "path-blocked" under a jump the walk-only flood
+		/// had counted on, or walked down before going up. It waits for the walk executor to follow every jump the flood plans.</summary>
+		internal static readonly bool ClimbWalkOn = Environment.GetEnvironmentVariable("LEVY_CLIMBWALK") == "1";
 		private int _walks, _walkBestY, _walkTicks; private bool _walkingUp; private readonly HashSet<Point> _walkedHere = new();
 		/// <summary>
 		/// The cell the body walks to (walk, jump, fall, swim, hanging rope: the planner's walk-only flood) within 60 tiles across that is worth walking to before climbing: the most rows gained toward the goal

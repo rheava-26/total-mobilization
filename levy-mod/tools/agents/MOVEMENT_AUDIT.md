@@ -1285,6 +1285,9 @@ Climbing:
   elsewhere) is kept; the handover now starts from a piece the body stands on.
 - **ROPEROOF** (`ClimbUpAction.StartRope`): no rope climb starts under a block within two rows over the head; the platforms or blocks
   start at once (squad-122's 4.25 s of refused pieces).
+- **ROPELEDGE** (`RopeUpAction`): at the goal, a ledge level with the feet within four columns is stepped onto before any lower floor.
+  seg1-006 (build_up 3 rows by rope) stepped off toward a floor two rows down beside its ledge and ended a row short; it now stands on the
+  ledge.
 - **PILLARMULTI** (`PillarUpAction`): the use button is held through a pillar jump, so a block goes into every row the feet clear while
   it is in reach (2 rows under the feet at most), not one a jump.
 - **PILLARSTEP** (`PillarUpAction`): where a wall or block beside the column holds a block (a walled shaft), one block goes in at the top
@@ -1293,17 +1296,29 @@ Climbing:
   this was added).
 - **PLATSTEP** (`BuildUpAction`): with open air seven rows over the head and the full 6-row jump, the platform goes five rows over the
   feet (six over the floor), not three.
+- **PLATMULTI** (`BuildUpAction`): the platform pillar (no wall or ledge to build from, four rows open over the head) holds the use
+  button through a full jump and puts a platform into every row the feet clear while it is in reach, as the blocks pillar does; it put
+  one platform a jump before (seg2-029 spent 43 s placing platforms in an open cave).
 - **BUALIGN** (`BuildUpAction`): a body a few px into the shaft's wall slides off it (at most 2 px a tick, 20 ticks), as the pillar's
-  PILLARALIGN does, instead of mining the wall at every row. With PLATSTEP: 0.99 -> 9.8 rows/s.
+  PILLARALIGN does, instead of mining the wall at every row. With PLATSTEP: 0.99 -> 9.8 rows/s. Both measure the box by its true right
+  edge (a body 0.6 px into the next column bumps a block there as the collision sees it; seg3-064's pillar jumps hit one seven times).
 - **CLIMBSTAY** (`BuildUpAction`): a ledge to the side is no step when the body's own column is open higher than the ledge's (seg2-039's
   vine nook).
+- **CLIMBNODROP** (`BuildUpAction`): the walk onto a step is called off when its route, or the body, goes more than a row under the row
+  the walk started from; the climb goes on from where it stands. seg2-032 (OBSERVED, traced): a step 3 tiles to the side was walked to by
+  a route down to the cave floor 7 rows lower, where the walk stood 5 s under a jump it could not make, and the climb never got back.
 - **CLIMBBLOCKS** (`Climber`): blocks in the bag climb too (pillar), before stairs are dug; 0.23 -> 9.0 rows/s in the 60-row shaft.
-- **CLIMBWALK** (`Climber.WalkUp`): climb_out (and the climb of go_to and return_home) first walks the open way up that gains the most
-  height for the walk (a walk-only flood of the planner, 60 tiles each side; a row counts as 4 tiles of walking, 12 when rock is over
-  the body), at most three times.
+- **CLIMBWALK** (`Climber.WalkUp`), **off by default** (`LEVY_CLIMBWALK=1` turns it on): climb_out (and the climb of go_to and
+  return_home) first walks the open way up that gains the most height for the walk (a walk-only flood of the planner, 60 tiles each side;
+  a row counts as 4 tiles of walking, 12 when rock is over the body). It lost more than it gained where it acted (OBSERVED, on vs off on
+  the same build): seg1-083 497 vs 493 (the row reached), seg3-061 505 vs 479, squad-027 4.0 vs 2.8 s, squad-090 16.5 vs 7.0 s. The walks
+  stood "path-blocked" under a jump the walk-only flood had counted on (seg2-032, traced), or went down before going up (seg3-061). It
+  waits for the walk to follow every jump the flood plans.
 - **LEGROPE** (`TravelAction.StartLeg`): a trip's climb leg uses rope when the bag holds rope for the whole climb, the column is open over
   it and there is ground to step onto at the top (rope is the quickest climb, 7 rows a second).
 - **JUMPPARITY** (`MovementAbilities.ApplyPlayerJump`, `SoldierNPC.JumpSpeedFor`): see the parity check.
+- **HELDJUMP** (`SoldierNPC.TryJump`, `AgentJumpHoldTick`; set by `PillarUpAction` and `BuildUpAction` for their own jumps): see the parity
+  check.
 
 Getting home:
 - **BREADCRUMB** (`Trail`, `GoToScript.CrumbStep`): the body records where it stood (a point every 3 tiles walking, swimming or on a
@@ -1320,7 +1335,7 @@ Getting home:
   distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,
   platforms, Wood or blocks, and no pickaxe").
 
-Tool texts: run_script (return_home's recall rule; climb_out walks an open way first and climbs with blocks too), build_up and rope_up
+Tool texts: run_script (return_home's recall rule; climb_out climbs with blocks too), build_up and rope_up
 (the rope hung while climbing, the hand-over to a platform or block beside the rope, blocks as wall steps).
 
 Lab: `AgentClimbLab.cs` (`lab_climb_course`), `agentlink_test.py --move-part climb` (`--climb-trials station/call/kit`, `--climb-kits`,

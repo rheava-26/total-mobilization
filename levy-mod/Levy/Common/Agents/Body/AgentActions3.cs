@@ -741,10 +741,16 @@ namespace Levy.Common.Agents.Body
 			}
 			if (_walk != null)
 			{
-				var r = _walk.Step(b);
-				if (r == null && _walk.Ticks < 300) { Progress = _walkWhat; return null; }
-				_walk = null; b.Goal = null;
-				if (r != null && !r.Ok) { _cycleFails++; _lastWalkWhy = r.Reason; }
+				// (agent) the walk onto a step never goes down first: a route that drops under the row the walk started from gives the climb's height away (seg2-032: a step 3 tiles to the side was
+				// reached by a route down to the cave's floor 7 rows lower, where the walk stood 5 s under a jump it could not make; LEVY_CLIMBNODROP)
+				if (ClimbNoDropOn && StepWalkDrops(b)) { SwitchHits.Hit("CLIMBNODROP"); _lastWalkWhy = $"the way onto the step at ({_walk.Stand.X},{_walk.Stand.Y}) went down first"; _walk = null; b.Goal = null; b.Still = true; }
+				else
+				{
+					var r = _walk.Step(b);
+					if (r == null && _walk.Ticks < 300) { Progress = _walkWhat; return null; }
+					_walk = null; b.Goal = null;
+					if (r != null && !r.Ok) { _cycleFails++; _lastWalkWhy = r.Reason; }
+				}
 			}
 			var n = b.Npc.NPC;
 			if (_pillarRow >= 0)
@@ -838,7 +844,7 @@ namespace Levy.Common.Agents.Body
 			{
 				_badStep.Add(K(best.X, best.Y)); _stepped++; Tr(b, $"use step {best}");
 				if (Math.Abs(best.X - f.X) <= 1 && f.Y - best.Y >= 1) { _wantJump = true; _jumpTiles = f.Y - best.Y + 1; _jumpNeed = f.Y - best.Y - 1 > 0 ? f.Y - best.Y - 1 : 1; Progress = $"jumping up onto the step at ({best.X},{best.Y})"; return null; }
-				_walk = new Walker(best, 1, 1); _walkWhat = $"stepping up onto ({best.X},{best.Y})";
+				_walk = new Walker(best, 1, 1); _walkWhat = $"stepping up onto ({best.X},{best.Y})"; _walkFromY = n.Bottom.Y;
 				return null;
 			}
 
@@ -934,6 +940,19 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_BUSTEP=0 lets build_up walk to any standable tile within a jump as a step, reachable or not.</summary>
 		internal static readonly bool BuStepOn = Environment.GetEnvironmentVariable("LEVY_BUSTEP") != "0";
 		/// <summary>A step the body can get onto from where it stands: room over its head for the rise, and the columns between clear for its three rows at the step's height.</summary>
+		/// <summary>Lab switch: LEVY_CLIMBNODROP=0 lets a climb walk onto a step by a route that goes down first.</summary>
+		internal static readonly bool ClimbNoDropOn = Environment.GetEnvironmentVariable("LEVY_CLIMBNODROP") != "0";
+		private float _walkFromY;
+		/// <summary>The walk onto a step goes more than a row under the row it started from: by the route the planner chose for it, or the body already on its way down.</summary>
+		private bool StepWalkDrops(AgentBody b)
+		{
+			var s = b.Npc; var n = s.NPC;
+			if (n.Bottom.Y > _walkFromY + 20f) return true;
+			var rt = s.AgentRoute;
+			if (rt != null && rt.Usable && Math.Abs(rt.Goal.X - _walk.Stand.X) <= 1 && Math.Abs(rt.Goal.Y - _walk.Stand.Y) <= 1)
+				foreach (var p in rt.Pts) if (p.Y > _walkFromY + 20f) return true;
+			return false;
+		}
 		private static bool StepReachable(Point f, int sx, int sy)
 		{
 			int rise = f.Y - sy;

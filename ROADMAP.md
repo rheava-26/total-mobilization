@@ -518,6 +518,7 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 06:4x missionctl → dispatched to the (now free) SOLO MACHINE (Opus). v1 is the watch-only /mission page; v2 adds experiment tools behind a flag, every edit logged.
       - ✅ 06:32 SOLO FULL RUNS DONE (c1-c3, 3.1.19 kit, 100 game min each, no restarts or relaunches). Doc on run-1220-solo a19f7903. OBSERVED, n=3 vs n=1 (12-05, 3.1.19):
         - Better:
           - script stalls 5.4/3.0/4.8 per game hour vs 8.6;

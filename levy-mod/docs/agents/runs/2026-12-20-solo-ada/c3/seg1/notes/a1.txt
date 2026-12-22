@@ -13,3 +13,4 @@ PEOPLE & WORLD
 - My shaft at x3400 from surface to ~y530; caverns ~y780-900 at x3380-3540. Gold chest #52 (3492,885) + crystal chest #56 (3481,904) looted (explosives under 3482,908!). Crimtane ore (3480,906), iron ore (3534,885).
 WISH LIST
 - Gold/platinum armor, grappling hook, Lucky Horseshoe/Cloud in a Bottle, a Merchant (needs a house), Calamity early boss prep.
+- DIED #2: night, zombies (21 dmg/hit, 3+ of them) followed me into my fresh shaft at x3206 below spawn; bow is bad in a 1-wide shaft and potion sickness. With DEF 6, stay off the surface/shafts at night or fight with Bat Bat. Armor is the priority.

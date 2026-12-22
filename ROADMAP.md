@@ -518,6 +518,8 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 07:14 check-in: b18bc9f seg1-3 vs regen327 (Ada's own 188 cases): 85 → 138 reached, falls 1 → 0. The real runs had 39/188. Squad segment running.
+        - Pushes: missionctl 68ce96a (started), placefix 6be70f0 (started), movepass4r c8f25c4 (benching), moveplan 644b11b.
       - 06:45 check-in:
         - b18bc9f seg1+seg2 vs regen327 (127 cases): 54 → 90 reached, falls 1 → 0. seg3 running.
         - The squad session NEVER started placefix: it's in foreground sleep loops watching moveplan only, with no replies since 04:10. Cancelled it there; ▶ placefix now runs LOCALLY (Sonnet, ports 9670-9679, branch placefix off origin/movepass4r).

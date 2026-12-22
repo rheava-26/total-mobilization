@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 10:52 check-in: quiet. movepass4r e3c1d6e (new); combatleash, overlap and rc328 unchanged (the integrator is in its long gate/bench round).
       - 10:21 check-in:
         - combatleash d1b7a50 (10:04) ALREADY has the idle-chase fix: LEVY_AGENTLEDGE. Levy's own AI never walks or gap-jumps an agent body over a drop its route search would refuse, and no walk steps off one. Lab station idle_shaft.
         - Earlier combatleash commits: COMBATLEASH (write off a target not hurt or closed on for 12 s / 24 s; re-engage if it hits); FIGHTREAL (scripts wait only for joinable fights); SUSPENDLAND; CLIMBALIGN.

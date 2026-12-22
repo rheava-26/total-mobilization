@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 16:12 INTEGRATOR: rc328 FINAL TIP ea0a741d (two test-only commits).
+        - A) The player 5 chest check tests identity.
+        - B) The A/B confirmed AGENTLEDGE (with it off: 21/0, placement 2670 and the old fall) → AgentLedgeOn is writable by the respawn lab's runtime switch (lab_spawn_switch ledge, the spread/safe/digwarn pattern); the control arm runs sw(spread=0, safe=0, ledge=0).
+        - Sections on e0eac59: CRAFT 24/0 ×2, OVERLAP 28/0, PLACEFIX 25/0, RESPAWN 21/0 with the ledge off.
+        - Now: MOVE, then the full lab -b on ea0a741d (quiet box), then boot A + shipworld B (the WOTG fetch is running).
       - 16:02: rc328 7460880 = the player 5 chest check now tests identity (test only, as decided). The respawn control-arm A/B is pending.
         - The local bench rc328_e0eac59: seg1 79 + seg2 48 done; seg3 at 40.
       - 15:47 d1-d3: a SECOND squad-container restart at 15:26 (6 min after the host's turn ended, while it relied on send_later). Back 15:44; resumed 15:46 (segment 3). Rollbacks 5,729 / 4,831 / 649 ticks.

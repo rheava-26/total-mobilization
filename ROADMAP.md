@@ -529,6 +529,15 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~11:3x OVERLAP FINAL (origin/overlap 2d7fd0db = moveplan + overlap + placefix 0d6c0e9a; told the integrator to merge it).
+        - 14 agent-only rules, each with a switch and a lab A/B; recorder samples now carry `brain` and `move`.
+        - Wait reconciled: AgentLeads counts a wait as leading; WAITGUARD's 4-tile strike stays; a new check: a rout during a wait → 66 tiles walked (off) vs 0 (on).
+        - Composes with combatleash on paper: different lines; merge-tree conflicts only on argparse.
+        - Gates:
+          - before the merge: overlap 26/26; full lab 535/4 (= moveplan); movement course 192/156/3; ordinary levies identical;
+          - merged: full lab 504/9 (the hidden-zombie cascade) then 559/5. All 27 overlap + 23 placefix checks pass both times.
+        - Possibly new: the craft mine_vein check (a block it must leave was gone; INFERRED placefix's dig-to-drop) → resumed placefix's builder to investigate; coopux 3 (19→21 floating lines) to watch.
+        - Proposals left: the WotG Avatar void hold, a boss's room retiring an agent body, Mind Link via death.
       - 11:23 check-in:
         - movepass4r 6fe7a98: gates on dd241f3 written to MOVEMENT_AUDIT (movement lab, CombatHarness, full lab; deaths and rope checks verified); now re-benching the climb/rope cases.
         - overlap f08ab92: the merged tip (overlap + placefix) full lab 504/9 = the hidden-zombie cascade + the known 3; every overlap and placefix check passes.

@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 09:43 INTEGRATOR round 2: rc328 5c1a5a6, full lab 520/9, ALL base failures (no interactions):
+        - explore hidden-hostile + "heading east" + the 5-section cascade (the queue dummy kills a body the hidden zombie left at 13 HP; chance-dependent);
+        - craft rope ×2, fixed in movepass4r 60b8257 → told the integrator to merge it.
+        - The respawn spread passed. One world-load placement death (within 5 s) is being re-run to tell a flake from an interaction.
       - 09:20 movepass4r-2 handled the integration findings:
         - (1) agentfix dig_to under furniture: DIGAROUND refuses furniture in the body's own columns/rows (d83ecdd; AGENTFIX 25/0).
         - (2) The new deaths real-climb2/real-dig2 were a hazardous tile at the desert top → CLIMBHAZARD (23bb414).

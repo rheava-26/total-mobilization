@@ -1,0 +1,5 @@
+[2026-12-22T02:03:53Z] world copied from pristine: e0c611822e7a
+[2026-12-22T02:03:53Z] server pid 857 ports 9482/9483
+[2026-12-22T02:05:00Z] tokens: /home/user/solo/r2/out/run-20261222-020452/tokens.json
+[2026-12-22T02:05:03Z] spawn_agent: {"ok":true,"result":{"id":"a1","token":"544c3faae9506808e3f066899bbb489b","levy_id":1,"name":"Pvt. Ada","body_index":3,"appearance":{"male":false,"hair":50,"skin_variant":6,"hair_color":"#966437","skin_color":"#f09678","eye_color":"#50505a","shirt_color":"#64646e","undershirt_color":"#dcdcd2","pants
+[2026-12-22T02:05:03Z] agent start: SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=6000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5

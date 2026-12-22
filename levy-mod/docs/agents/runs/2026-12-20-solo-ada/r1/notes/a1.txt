@@ -1,0 +1,7 @@
+LESSONS
+- Crimeras (surface W ~x2980, crimson nearby W) hit 24-26 each with 0 def; took me from 100 to 4 HP. Need armor before going W.
+PEOPLE & WORLD
+- Spawn (3199,406). Guide npc1, Automaton npc2 at spawn. Crimson to the W of x~2980.
+WISH LIST
+- armor (wood/ore), healing potions, a house, any chest loot
+- Died at jungle edge (3631,400) to Clad Crabs + Jungle Slime, wood armor, melee AI. Swapped to Tin Bow + mid range. Jungle surface starts ~x3600 E of spawn; cave entrance (3658,425).

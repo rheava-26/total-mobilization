@@ -1,0 +1,9 @@
+LESSONS
+- Day 1: surface Jungle E of spawn (~x3700) with 0 DEF + Tin Broadsword: Jungle Bats hit 20 each, died fast. Get armor first; avoid jungle until DEF ~10+.
+- World freezes on events; call resume before wait_for_event.
+PEOPLE & WORLD
+- Spawn ~ (3209,404). Guide + Automaton NPCs there. Jungle starts ~x3600 E. Cave entrance (3640,420). Structure w/ door + pots (3759,408) in jungle.
+- AgentCommander: someone in the world (death msg mentions their wall).
+WISH LIST
+- Wood armor, better pickaxe/sword, Hermes boots, life crystals
+- Day 1 midday: Crimson ~x3000 W of spawn (crimson enemies spread to forest x3000-3040). Crimera 25 dmg, Face Monster killed me in wood armor (DEF 3). Both surface directions hostile at this gear -> go DOWN near spawn.

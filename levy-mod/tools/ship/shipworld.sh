@@ -15,20 +15,9 @@ VAN_MODS=${VAN_MODS:-Levy,Mechanization,Warbands}
 CAL_MODS=${CAL_MODS:-CalamityModMusic,CalamityMod,Levy,Mechanization,Warbands}
 WOT_MODS=${WOT_MODS:-CalamityModMusic,CalamityMod,Daybreak,Luminance,SubworldLibrary,NoxusBoss,Fargowiltas,miningcracks_take_on_luiafk,Levy,Mechanization,Warbands}   # optional "wot" half (shipwotg.sh --world, SHIPWORLD_HALVES=wot)
 WORLD=$LAB/world/ShipWorld.wld
-mkdir -p "$LAB/world"
 
-# ---- 1. the world, once ----
-if [ ! -f "$WORLD" ]; then
-  echo "== making ShipWorld (seed shipworld1, small) =="
-  GEN=$LAB/gen; rm -rf "$GEN"; mkdir -p "$GEN"; ensure_install "$TML08" "$GEN/tml" || exit 1
-  mkdir -p "$GEN/save/Mods"; write_enabled "$GEN/save/Mods"      # no mods: plain vanilla world
-  "$SHIP_DIR/tmlboot.sh" -i "$GEN/tml" -s "$GEN/save" -w "$GEN/ShipWorld.wld" -p "$PORT_GEN" -x 'Listening on port' -q 4 -t 600 \
-      -- -autocreate 1 -worldname ShipWorld -seed shipworld1 -pass "" -secure 0
-  # tML writes an autocreated world to <save>/Worlds/<worldname>.wld whatever -world says
-  [ -f "$GEN/save/Worlds/ShipWorld.wld" ] && cp -f "$GEN/save/Worlds/ShipWorld.wld" "$WORLD"
-  [ -f "$WORLD" ] || { echo "ERROR: world was not created; see $GEN/tml/boot.out"; tail -20 "$GEN/tml/boot.out"; exit 1; }
-  rm -rf "$GEN"
-fi
+# ---- 1. the world, once (ensure_shipworld in env.sh, shared with setup_toolchain.sh) ----
+ensure_shipworld || exit 1
 echo "world: $(ls -la "$WORLD" | awk '{print $5, $6, $7, $8}')"
 
 # ---- 2. a private run dir per half ----

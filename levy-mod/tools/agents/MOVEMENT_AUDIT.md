@@ -1013,3 +1013,74 @@ fails on movepass4r b18bc9f without this pass: its dig-round-furniture commits).
   sq2-055); both planners plan them.
 - explore cave runs near the surface run far along the grass when no frontier below is in view (sq1-054).
 - sq1-087 (above): not found.
+
+# climbhome (from rc328 6b49071 + movepass4r dbeb601): getting home from deep underground, and long climbs
+
+Goal: an agent body gets home from deep underground and climbs long distances at a player's pace, with only what its bag holds, by a
+player's rules. Everything below is agent-only (the agent profile, an agent body's own actions and scripts); each change has its own
+`LEVY_*=0` switch. OBSERVED = seen in a trace, a bench line or a lab run; INFERRED = read from code or numbers.
+
+## Parity with the player's rules (the coordinator's check)
+
+Levy's rule is that a body moves by a player's rules and never faster. Sources: the tML 2026.08 decompile of `Terraria.Player`,
+`Terraria.Item` and `Terraria.WorldGen` (ilspycmd 9.1); the pace model is `analysis/player_pace.py` (lab notes, not in the repo; its
+numbers are below).
+
+The player, from the code:
+- **Jump.** `JumpMovement` sets `velocity.Y = -jumpSpeed` (5.01) on the press tick and for `jumpHeight` (15) more ticks; `Player.Update`
+  adds gravity (0.4) after it every tick, then moves. The body rises 4.61 px a tick for 16 ticks (73.76 px), then coasts 24.31 px: the
+  apex is **98.07 px (6.13 rows) after 27 ticks**.
+- **Rope.** With up held, the body climbs while the tile 16 px over its head is rope (`(int)(position.Y - 16) / 16`): `vy -= 0.2` while
+  `vy > -3`, then `-= 0.02`, capped at -8; no gravity on a rope; `vy = 0` when the tile over the head is not rope. Jump on a rope is a full
+  jump off it.
+- **Placing.** `PlaceThing_Tiles` places only when `ItemTimeIsZero && itemAnimation > 0 && controlUseItem`, then `ApplyItemTime(item,
+  tileSpeed)`: blocks and platforms every 10 ticks (useAnimation 15, autoReuse), Rope every 8 (tileBoost +3). Reach is
+  `tileRangeX` 5 / `tileRangeY` 4 plus the item's `tileBoost` and `blockRange` from the box's edges: up to 4 rows over the box's top, and
+  down to `bottom / 16 + 4 - 2`, i.e. **only 2 rows under the feet**. A solid tile is never placed over a body (`Collision.EmptyTile`), and
+  a block, platform or rope needs a tile beside, over or under it, or a wall behind it (`PlaceThing_Tiles_BlockPlacementForAssortedThings`;
+  rope on rope counts, so a rope can be hung upward from the floor).
+- **Mining.** `PickTile`: a Copper Pickaxe (pick 35, useTime 15) does 35 a hit to dirt or stone, 100 breaks it: 3 hits, 45 ticks a block.
+- **Recall.** A Magic Mirror, Ice Mirror, Cell Phone or Shellphone moves the player at `itemTime == itemTimeMax / 2`: 45 ticks into the use.
+
+A player's pace with exactly these kits (ticks from the code above):
+
+| technique | per cycle | rows/s |
+|---|---|---|
+| platform ladder, a platform every 6 rows (reach: 6 rows over the feet; the 98.07 px jump clears a 96 px step by 2.07 px, lands at tick 31, the next press at 32; the next platform can go up at the top of the jump, 12 rows of reach) | 6 rows / 32 ticks | **11.2** |
+| the same every 5 rows (the model's first version) | 5 rows / 38 ticks | 7.9 |
+| wall steps: blocks in a 2-wide walled shaft, one block at the top of each jump in the row just under the feet (its top 2.07 px under them: in reach, not over the body, held by the wall), landing on it | 6 rows / 32 ticks, 1 block | **11.2** |
+| a filled pillar, a block in every row (each row placed once the feet clear it, every 10 ticks, and only rows within 2 under the feet) | 2 rows / 47 ticks | 2.6 |
+| rope hung while climbing (a piece every 8 ticks within 7 rows over the head; the climb as above) | 60 / 120 / 200 rows in 511 / 992 / 1633 ticks | **7.05 / 7.26 / 7.35** |
+| digging up a 2-wide shaft with a Copper Pickaxe | 2 blocks / 90 ticks a row | 0.67 |
+
+So the first model was conservative where it used a 15-tick hold (93.5 px: 5 rows a platform, 8.1 rows/s) and generous for the filled
+pillar (it ignored the reach under the feet: 5.9 rows/s).
+
+What the body did, checked against it:
+- **(a) Placements.** Every piece the climbs put down goes through vanilla `Player.ItemCheck` on the body's dummy, which stands at the
+  body's position with the body's 20x42 box (`SoldierOwner.Enter` copies `NPC.position` every frame): `TilePlacer` (one use, the hands
+  emptied first), `PlaceAction` and the new `HeldPlacer` (the button held, the cursor moved each tick). So the use time and animation
+  (with `tileSpeed`), the reach with the item's own `tileBoost`, the no-block-over-a-body rule and the attach rule are vanilla's own, one
+  `ItemCheck` a tick. While a held use is not placing, `HeldPlacer.Release` runs `ItemCheck` with the button up, so its timers count down
+  as a player's do; a timer that is not run only delays. A gap that is not new and not used by the climbs: `AgentBody.Begin` gives every
+  new body action fresh hands, so the first use of an action can come up to one animation (15 ticks) early, once per action; each climb is
+  one action.
+- **(b) Jump and rise.** OBSERVED (fine trace, the climb lab's pillar): the body's full jump rose **101.9 px**, 4 px over a player's.
+  Levy's `PlayerRisePx` was `jumpHeight x jumpSpeed + jumpSpeed^2 / 2g` = 106.5 px, which leaves out the gravity Player.Update adds during
+  the hold, and the body's own tick (speed += gravity, then the move) peaks at 102.2 px for that launch. **Fixed (LEVY_JUMPPARITY):** the
+  rise is the held jump's (`HeldApexPx`, 98.07 px with any mod's jump speed and hold) and the launch speed is the one whose arc under the
+  body's tick peaks there (`NpcV0ForApex`, 9.058 px a tick); OBSERVED 97.8-98.1 px (sampled every 3 ticks), 27 ticks in the air on a
+  6-row step. `JumpTiles` stays 6. The rope climb (`LEVY_ROPEPACE`) went on until the feet reached the rope's top, 2 to 3 rows past where a
+  player stops (the old rope_up did the same); it now climbs only while rope is over the head, and hangs the rope three rows over the goal
+  row so the feet reach it (OBSERVED: 65 pieces for 61 rows, a player's 64). No placement gives lift; every jump starts from the ground
+  (`AgentJump` requires it); `BUALIGN` and `PILLARALIGN` slide the body at most 2 px a tick sideways, and only off a wall a teleport set it
+  2 px into.
+- **(c) The pace.** After both fixes (climb lab, ch_m055, one run): blocks climb_out 61 rows in 7.3 s (**9.0 rows/s**, 11 blocks),
+  build_up 8.7, platforms **9.8** (sh120: 9.8), rope **6.85** for 60 rows and **7.28** for 200 (205 pieces, as many as the player model):
+  all under the player's numbers above. A pillar cycle is 39 ticks against the player's 32 (the body settles 4 ticks and empties its hands
+  after landing).
+- **PILLARSTEP's 11 blocks for 61 rows** are the wall steps above: one block at the top of each 6-row jump, held by the shaft's wall (a
+  background wall or the block beside), the rows between left open, as a platform ladder leaves them. No block is reused or taken: the
+  climbs mine only overhead, with the bag's pickaxe through `ItemCheck` (`MineAction`), and what they mine drops as items.
+- **Recall** (pre-existing, found in this check): `UseItemAction` moved the body home on the press. **Fixed (LEVY_RECALLTIME):** it now
+  moves the body half way through the item's use time (45 ticks for a mirror), where `Player.ItemCheck` moves a player.

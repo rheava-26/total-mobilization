@@ -52,6 +52,8 @@ namespace Levy.Common.Agents.Body
 			// ---- recall / mirrors: home (the bed spawn, else the barracks, else the world spawn) ----
 			if (it.type == ItemID.RecallPotion || it.type == ItemID.MagicMirror || it.type == ItemID.IceMirror || it.type == ItemID.CellPhone || it.type == ItemID.Shellphone || it.type == ItemID.ShellphoneSpawn)
 			{
+				// (agent) the body goes home half way through the item's use, where Player.ItemCheck moves a player (itemTime == itemTimeMax / 2: 45 ticks for a mirror), not on the press (LEVY_RECALLTIME)
+				if (RecallTimeOn && !_recallDue) { _recallDue = true; _recallWait = Math.Max(1, it.useTime / 2); Progress = $"using {_name}"; return null; }
 				Vector2 home = HomeOf(b, out string where);
 				string pn = null;
 				if (where.StartsWith("the world spawn") || where.StartsWith("its bed")) { home = AgentSafeRespawn.Adjust(rec, home, where.StartsWith("its bed") ? "bed" : "spawn", "Arrived"); pn = AgentSafeRespawn.TakeNote(rec.Id, out _); } // a recall or mirror lands as a respawn does: beside the spawn point, on safe floor
@@ -105,9 +107,21 @@ namespace Levy.Common.Agents.Body
 			return null; // everything else: vanilla's own use, over ticks
 		}
 
+		/// <summary>Lab switch: LEVY_RECALLTIME=0 takes a body home at once when it uses a mirror or a Recall Potion.</summary>
+		internal static readonly bool RecallTimeOn = Environment.GetEnvironmentVariable("LEVY_RECALLTIME") != "0";
+		private bool _recallDue; private int _recallWait, _recallAge;
+
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			Item it = b.Bag[_slot];
+			if (_recallDue)
+			{
+				b.Still = true; b.Goal = null;
+				if (it == null || it.IsAir || it.type != _type) return Fail("the item left the bag");
+				if (++_recallAge < _recallWait) return null;
+				SwitchHits.Hit("RECALLTIME");
+				return Start(b);   // the use's middle: home now (_recallDue stays set, so Start goes on to the move)
+			}
 			if ((it == null || it.IsAir || it.type != _type) && !_started) return Fail("the item left the bag");
 			b.Still = true; b.Goal = null;
 			Vector2 aim = _lead ?? _target ?? (b.Npc.NPC.Center + new Vector2(b.Npc.NPC.direction * 64f, 0f));

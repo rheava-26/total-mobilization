@@ -119,7 +119,7 @@ namespace Levy.Common.Agents.Scripts
 			if (rec != null && rec.Dead) { Died(); return; }
 			RoadHits(); TravelStance(rec);
 			// fights belong to Levy's AI (a travelling script walks on past them while the body is healthy: see Travelling)
-			if (InFight() && !TravelPasses())
+			if (!Sheltered && InFight() && !TravelPasses())
 			{
 				if (!Suspended) { Suspended = true; Suspensions++; if (body.IsBusy) body.Cancel(); }
 				FightTicks++; LastProgressTick = Main.GameUpdateCount; return;
@@ -183,6 +183,8 @@ namespace Levy.Common.Agents.Scripts
 
 		/// <summary>A script that walks somewhere (go_to, return_home): while it runs the body holds its fire and the script is not suspended by a hostile in range, so a slime beside the road does not turn a trip into a fight. Below <see cref="TravelMinHpPct"/> % HP the body fights again and the script waits, as every script does.</summary>
 		public virtual bool Travelling => false;
+		/// <summary>A script that has shut itself in (shelter): a hostile outside does not suspend it.</summary>
+		public virtual bool Sheltered => false;
 		public const int TravelMinHpPct = 50;
 		private bool _heldFire, _prevHoldFire;
 		private bool TravelHealthy() { var n = A.Npc; return n == null || (n.life * 100 >= TravelMinHpPct * n.lifeMax && Main.GameUpdateCount >= _roadFightUntil); }
@@ -225,7 +227,7 @@ namespace Levy.Common.Agents.Scripts
 
 	public static class ScriptEngine
 	{
-		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out", "follow", "join" };
+		public static readonly string[] Names = { "explore", "mine_until", "gather", "go_to", "return_home", "guard", "build_room", "build", "farm", "stance", "queue", "climb_out", "follow", "join", "shelter" };
 
 		public static void Tick(Agent a)
 		{
@@ -255,6 +257,7 @@ namespace Levy.Common.Agents.Scripts
 				"climb_out" => new ClimbOutScript(),
 				"follow" => new FollowScript(),
 				"join" => new JoinScript(),
+				"shelter" when ShelterScript.On => new ShelterScript(),
 				_ => throw new ArgumentException("unknown script '" + name + "'; built-ins: " + string.Join(", ", Names)),
 			};
 			r.A = a; r.Name = name; r.Args = args ?? new JObject(); r.Stop = StopConditions.From(stop);
@@ -304,6 +307,7 @@ namespace Levy.Common.Agents.Scripts
 			["queue"] = new() { ["steps"] = L },
 			["follow"] = new() { ["who"] = S, ["name"] = S, ["distance"] = I },
 			["join"] = new() { ["who"] = S, ["name"] = S, ["leash"] = I },
+			["shelter"] = new() { ["depth"] = I, ["until"] = S, ["open"] = B },
 			["build_room"] = Build(), ["build"] = Build(),
 		};
 		private static Dictionary<string, string> Build() => new() { ["template"] = S, ["x"] = I, ["y"] = I, ["w"] = I, ["h"] = I, ["length"] = I, ["rows"] = I, ["spacing"] = I, ["campfire_every"] = I, ["lantern_every"] = I, ["tiles"] = L,

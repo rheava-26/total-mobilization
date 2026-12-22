@@ -61,7 +61,80 @@ namespace Levy.Common.Agents.Body
 			return list;
 		}
 
-		private int Held(AgentBody b) { int n = 0; for (int i = 0; i < AgentInventory.CursorSlot; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && it.createTile == _type) n += it.stack; } return n; }
+		private int Held(AgentBody b) { int n = 0; for (int i = 0; i < AgentInventory.CursorSlot; i++) { var it = b.Bag[i]; if (it != null && !it.IsAir && IsDrop(it)) n += it.stack; } return n; }
+		/// <summary>The item this vein yields: the ore that places the tile, or the gem a gem tile gives.</summary>
+		private bool IsDrop(Item it) => PickupOn && GemDrop(_type) is int gem && gem > 0 ? it.type == gem : it.createTile == _type;
+		private static int GemDrop(int tile) => tile switch { TileID.Amethyst => ItemID.Amethyst, TileID.Topaz => ItemID.Topaz, TileID.Sapphire => ItemID.Sapphire, TileID.Emerald => ItemID.Emerald, TileID.Ruby => ItemID.Ruby, TileID.Diamond => ItemID.Diamond, _ => 0 };
+
+		/// <summary>Lab switch: LEVY_VEINPICKUP=0 keeps the earlier walk over the drops.</summary>
+		internal static readonly bool PickupOn = Environment.GetEnvironmentVariable("LEVY_VEINPICKUP") != "0";
+		private const int DropSearchTiles = 14, MaxWalks = 24, MaxDigs = 3;
+		private readonly HashSet<int> _walkFailed = new(), _dug = new(); private int _sweepItem = -1, _collectFrom = -1, _digs; private AgentAction _digDrop;
+
+		/// <summary>After the last block: walk to every dropped ore near the vein until it is in grab range, as a player walks over what fell; one that no walk reaches is dug to.</summary>
+		private AgentActionResult Collect(AgentBody b)
+		{
+			var s = b.Npc; var n = s.NPC;
+			if (_collectFrom < 0) _collectFrom = Age;
+			if (Age - _collectFrom > 60 * 45) return Finish(b);
+			int best = -1; float bd = float.MaxValue; bool moving = false;
+			for (int i = 0; i < Main.maxItems; i++)
+			{
+				Item it = Main.item[i]; if (!it.active || it.IsAir) continue;
+				int reach = IsDrop(it) ? DropSearchTiles : 6; Vector2 c = it.Center; bool near = false;
+				foreach (var p in _mineLog) if (Math.Abs(c.X - (p.X * 16 + 8)) < reach * 16 && Math.Abs(c.Y - (p.Y * 16 + 8)) < reach * 16) { near = true; break; }
+				if (!near || AgentBodySystem.ThrownByBody(b.LevyId, i)) continue;
+				if (it.velocity.LengthSquared() > 1f) { moving = true; continue; }
+				if (InGrab(s, it, n.Bottom)) continue;
+				float d = Vector2.DistanceSquared(c, n.Center) + (IsDrop(it) ? 0f : 1e9f);
+				if (d < bd && !(_walkFailed.Contains(i) && (_dug.Contains(i) || !IsDrop(it)))) { bd = d; best = i; }
+			}
+			if (best >= 0)
+			{
+				Item it = Main.item[best]; Point at = new Point((int)(it.Center.X / 16f), (int)(it.Center.Y / 16f));
+				if (!_walkFailed.Contains(best) && _sweepN < MaxWalks && GrabStand(s, it, at) is Point st)
+				{
+					_sweepN++; _sweepItem = best; _sweep = new Walker(st, 0, 0) { NoProgressTicks = 60 * 4, AnyInTile = true };
+					Progress = "collecting the drops"; return null;
+				}
+				_walkFailed.Add(best);
+				if (!IsDrop(it)) return null;
+				_dug.Add(best);
+				if (_digs < MaxDigs)
+				{
+					var dig = new DigToAction(at); var r = dig.Start(b);
+					if (r == null) { _digDrop = dig; _digs++; SwitchHits.Hit("VEINPICKUP"); return null; }
+				}
+				return null;
+			}
+			if ((moving || AgentBodySystem.PullPending(b, s)) && _settle < 150) { _settle++; Progress = "collecting the drops"; b.Still = true; b.Goal = null; return null; }
+			return Finish(b);
+		}
+
+		/// <summary>The body would take the item from here (its grab range round a body whose feet are at <paramref name="bottom"/>).</summary>
+		private static bool InGrab(Content.NPCs.SoldierNPC s, Item it, Vector2 bottom)
+		{
+			int range = AgentBodySystem.GrabRangeOf(s, it) - 6; var n = s.NPC;
+			float left = bottom.X - n.width / 2f, top = bottom.Y - n.height;
+			return !(it.position.X > left + n.width + range || it.position.X + it.width < left - range || it.position.Y > bottom.Y + range || it.position.Y + it.height < top - range);
+		}
+
+		/// <summary>The standable tile nearest the body from which the item is in grab range.</summary>
+		private static Point? GrabStand(Content.NPCs.SoldierNPC s, Item it, Point at)
+		{
+			Point? best = null; float bd = float.MaxValue; Vector2 from = s.NPC.Bottom;
+			for (int dx = -3; dx <= 3; dx++)
+				for (int dy = -2; dy <= 4; dy++)
+				{
+					int x = at.X + dx, y = at.Y + dy;
+					if (!TileNav.InBounds(x, y) || !TileNav.IsStandable(x, y)) continue;
+					Vector2 p = TileNav.BottomCentre(x, y);
+					if (!InGrab(s, it, p)) continue;
+					float d = Vector2.DistanceSquared(p, from);
+					if (d < bd) { bd = d; best = new Point(x, y); }
+				}
+			return best;
+		}
 
 		public override AgentActionResult Start(AgentBody b)
 		{
@@ -88,12 +161,12 @@ namespace Levy.Common.Agents.Body
 			if (_mined > 0 && _walk && now - _bagBefore > 0 && now - _bagBefore < _mined)
 			{
 				var lie = new List<string>(); int onGround2 = 0;
-				for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type) { onGround2 += it.stack; if (lie.Count < 3) lie.Add($"({(int)(it.Center.X / 16f)},{(int)(it.Center.Y / 16f)})"); } }
+				for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && IsDrop(it)) { onGround2 += it.stack; if (lie.Count < 3) lie.Add($"({(int)(it.Center.X / 16f)},{(int)(it.Center.Y / 16f)})"); } }
 				drops = $"; NOTE: {_mined} blocks broke but the bag gained {now - _bagBefore}" + (onGround2 > 0 ? $"; {onGround2} item(s) still lie on the ground, at {string.Join(", ", lie)} (walk over them)" : "; the rest is not on the ground near the vein either");
 			}
 			if (_mined > 0 && _walk && now - _bagBefore <= 0)
 			{
-				int onGround = 0; for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && it.createTile == _type) onGround += it.stack; }
+				int onGround = 0; for (int i = 0; i < Main.maxItems; i++) { Item it = Main.item[i]; if (it.active && !it.IsAir && IsDrop(it)) onGround += it.stack; }
 				drops = onGround > 0 ? $"; NOTE: none of it reached the bag: {onGround} {_what} item(s) lie on the ground near the vein (walk over them to pick them up)" : $"; NOTE: {_mined} blocks broke but no {_what} item is in the bag or on the ground near it (the block's drop is a different item: look at the bag, or the tile drops something else here)";
 			}
 			string text = $"mined {_mined} of {_vein} {_what} in the vein at {P(_t)}{more}{skip}{bag}{drops}" + (why != null ? "; " + why : "");
@@ -113,11 +186,18 @@ namespace Levy.Common.Agents.Body
 				if (r.Ok || !Main.tile[_childAt.X, _childAt.Y].HasTile) { _mined++; _mineLog.Add(_childAt); }
 				else { _skipped++; _unreachable.Add(_childAt); if (_whys.Count < 3) _whys.Add(r.Reason); }
 			}
+			if (_digDrop != null)
+			{
+				_digDrop.Age++; var dr = _digDrop.Tick(b); Progress = "digging to the drops";
+				if (dr == null && _digDrop.Age <= 60 * 30) return null;
+				_digDrop = null; b.Goal = null; b.Still = false; _collectFrom = -1;
+			}
 			if (_sweep != null)
 			{
 				b.Steer = true; // a walk over the drops a few tiles off is walked straight, not routed: the drops lie in the gap the mining left, often too low for the body to stand in, and the grab range reaches them from its edge
 				var r = _sweep.Step(b);
 				if (r == null) { Progress = "collecting the drops"; return null; }
+				if (!r.Ok && _sweepItem >= 0) _walkFailed.Add(_sweepItem);
 				_sweep = null; b.Goal = null;
 			}
 			_todo.RemoveAll(p => { Tile t = Main.tile[p.X, p.Y]; return !t.HasTile || t.TileType != _type; });
@@ -145,6 +225,7 @@ namespace Levy.Common.Agents.Body
 					return null;
 				}
 			}
+			if (_walk && PickupOn && _mineLog.Count > 0) return Collect(b);
 			// the drops: walk over what fell near the vein (the body grabs items within 5 tiles)
 			if (_walk && _sweepN < 12 && _mineLog.Count > 0)
 			{

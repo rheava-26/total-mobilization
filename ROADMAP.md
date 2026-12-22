@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 07:31 MISSIONCTL MERGED (069772e).
+        - /mission: live world map with agents, humans and bosses; per-agent cards (HP, held item, action/script + progress, last call, last say, recent deaths/stuck/finds); chat feed; follow/zoom/pan.
+        - Experiment mode (LEVY_AGENT_EXPERIMENT=1 or "experiment": true) enables mission_act: tile boxes ≤120², spawn NPC/boss (1-20), a High Command line, pause. Every action is logged to run.jsonl as an operator line.
+        - Bound to 127.0.0.1; token in tokens.json "mission_url"; "adminToken" in AgentMode.json makes the URL stable.
+        - Builder's full lab 556/1 (mine_vein); Playwright 0 errors; screenshots in docs/agents/mission/. Map draw ≤ every 12 s, 47-68 ms (ShipWorld); the MapRender colour cache also speeds up recorder snapshots.
+        - Untested: Windows/Host & Play/client/SP; tile/NPC sync to clients unverified; spawned bosses may despawn.
+        - The solo machine is idle again (held for the climb work after movepass4r-2 lands).
       - EVE 12-22 ~07:2x (going to sleep): "You can take all night... I would probably look away from just looking at the actual problem first and trying to figure out what might also be causing this. Obviously, the pathfinding is the issue, but it could be different AI systems interlapping."
         - ▶ `overlap` (Opus, LOCAL, ports 9680-9689, branch overlap off origin/moveplan):
           - map every Levy subsystem that can move, steer, stop, teleport or override an agent body, and how each is gated;

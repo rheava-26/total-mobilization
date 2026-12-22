@@ -180,7 +180,7 @@ namespace Levy.Common.Agents.Body
 			if (_waterNote == null && (AgentWorld.Wet(next.X, next.Y) || WaterBy(f, next))) _waterNote = _goal.Y > f.Y + 1 ? "the shaft fills with water from where you stand; a side trench drains it" : "the dig goes through water; you swim where it is deep";
 			if (_goal.Y > f.Y + 1 && next.Y > f.Y && _todo.Count > 0 && OpenDrop(next.X, next.Y, b) is string drop) return Fail(drop + $" ({_steps} steps, {_mined} blocks mined so far)");
 			_walk = null; _mine = null;
-			if (AgentLinkLab.On) Tr($"plan {_steps}: feet ({f.X},{f.Y}) px {n.position.X:0.0},{n.position.Y:0.0} vy {n.velocity.Y:0.00} wet {n.wet} next ({next.X},{next.Y}) todo {_todo.Count}{(_placeAt.HasValue ? $" place ({_placeAt.Value.X},{_placeAt.Value.Y}){(_placeBridge ? " bridge" : "")}" : "")}{(_beside ? " beside" : "")}");
+			if (AgentLinkLab.On) Tr($"plan {_steps}: feet ({f.X},{f.Y}) px {n.position.X:0.0},{n.position.Y:0.0} v {n.velocity.X:0.00},{n.velocity.Y:0.00} wet {n.wet} next ({next.X},{next.Y}) todo {_todo.Count}{(_placeAt.HasValue ? $" place ({_placeAt.Value.X},{_placeAt.Value.Y}){(_placeBridge ? " bridge" : "")}" : "")}{(_beside ? " beside" : "")}");
 			// the step's stand: the next tile if it will be standable, else the nearest standable at it
 			_next = next;
 			return null;
@@ -249,6 +249,7 @@ namespace Levy.Common.Agents.Body
 				if (!Blocks(p.X, p.Y) && !TileNav.IsPlatform(p.X, p.Y)) continue;
 				_mine = new MineAction(p, false) { Careful = true };
 				var r = _mine.Start(b);
+				if (AgentLinkLab.On) { var nn = b.Npc.NPC; Tr($"mine ({p.X},{p.Y}) from px {nn.position.X:0.0},{nn.position.Y:0.0} v {nn.velocity.X:0.00},{nn.velocity.Y:0.00}: {(r == null ? "started" : r.Ok ? "done" : "failed: " + r.Reason)}"); }
 				if (r == null) return null;
 				_mine = null;
 				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
@@ -304,6 +305,7 @@ namespace Levy.Common.Agents.Body
 				if (!TileNav.IsSolid(pa.X, pa.Y) && !(_placeBridge && TileNav.IsFloor(pa.X, pa.Y)))
 				{
 					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
+					if (AgentLinkLab.On) { var nn = b.Npc.NPC; Tr($"place ({pa.X},{pa.Y}){(_placeBridge ? " bridge" : "")} from px {nn.position.X:0.0},{nn.position.Y:0.0} v {nn.velocity.X:0.00},{nn.velocity.Y:0.00}: {(pr == null ? "started" : pr.Ok ? "done" : "failed: " + pr.Reason)}"); }
 					if (pr == null) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return true; }
 					_place = null; Placed(pr);
 				}

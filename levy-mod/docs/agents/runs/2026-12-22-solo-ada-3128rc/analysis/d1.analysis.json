@@ -1,0 +1,482 @@
+{
+ "run": "d1",
+ "ticks": 360640,
+ "game_min": 100.2,
+ "days": 4.17,
+ "deepest_y": 1209.7,
+ "deepest_at": "1:21:36",
+ "hp_max_end": 140,
+ "hp_max_max": 140,
+ "def_end": 4,
+ "def_max": 4,
+ "deaths": [
+  {
+   "at": "1:00:04",
+   "text": "Pvt. Ada died of Zombie (1 tiles away when the body fell) at (3201,404), HP 4/120 a moment before; near: Zombie 1 tiles; respawn in about 60 s",
+   "pos": [
+    3201.5,
+    404.7
+   ],
+   "hits_before": [
+    "Took 13 damage (Zombie W); HP 16/120.",
+    "Took 12 damage (Zombie W); HP 4/120."
+   ]
+  },
+  {
+   "at": "1:03:20",
+   "text": "Pvt. Ada died of Raincoat Zombie (0 tiles away when the body fell) at (3466,383), HP 5/120 a moment before; near: Raincoat Zombie 0 tiles, Raincoat Zombie 5 tiles, Demon Eye 6 tiles, Demon Eye 8 tiles, Demon Eye 10 tiles; respawn in about 60 s",
+   "pos": [
+    3466.4,
+    383.7
+   ],
+   "hits_before": [
+    "Took 16 damage (Demon Eye NE); HP 48/120.",
+    "Took 12 damage (Raincoat Zombie NE); HP 36/120.",
+    "HP low: 22/120 (18%).",
+    "Took 14 damage (Demon Eye NE); HP 22/120."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "script_done": 30,
+  "enemy_seen": 177,
+  "action_done": 29,
+  "hit": 115,
+  "script_cancelled": 12,
+  "hp_low": 6,
+  "script_stuck": 31,
+  "rejoined": 2,
+  "chest_found": 11,
+  "place_found": 4,
+  "script_progress": 24,
+  "nightfall": 4,
+  "action_failed": 11,
+  "daybreak": 4,
+  "ore_found": 25,
+  "orb_found": 2,
+  "chat": 4,
+  "crystal_found": 2,
+  "death": 2,
+  "script_died": 1,
+  "respawn": 2,
+  "statue_found": 1
+ },
+ "script_stuck": {
+  "build_room": 2,
+  "explore": 1,
+  "queue": 21,
+  "shelter": 1,
+  "go_to": 5,
+  "climb_out": 1
+ },
+ "script_stuck_list": [
+  [
+   "0:01:51",
+   "build_room stuck: the bag needs 40 more Wood Wall, 1 more Wooden Chair, 1 more Wooden Table, 1 more Wooden Door for the room. room: 0/73 spots done (0 placed)"
+  ],
+  [
+   "0:01:51",
+   "build_room stuck: the bag needs 60 more Wood Wall, 1 more Wooden Chair, 1 more Wooden Table, 1 more Wooden Door for the room. room: 0/103 spots done (0 placed)"
+  ],
+  [
+   "0:07:31",
+   "explore stuck: no progress for 40 s; last: walk E to (3233,401). explored 0.04% of the world (+0.04% this run), 15 moves, 11 tiles walked, now +11 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cryst"
+  ],
+  [
+   "0:07:35",
+   "queue stuck: step 2 of 2 (walk) was refused: no way on foot reaches (3232,401); the nearest the body can walk to is (3218,403), 14 tiles from it. the route planner found no way from (3217,404) to (3232,401) with this bod"
+  ],
+  [
+   "0:13:22",
+   "shelter stuck: shelter could not be finished: walk to the pit at (3205,404): potion sickness: 53 s left before another healing potion. walking to the pit at (3205,405)"
+  ],
+  [
+   "1:01:46",
+   "queue stuck: step 4 of 5 (interact) was refused: can't get within reach: stuck at (3214,399) on the way to (3216,403): a way exists, but the body could not get past this spot. Try again from a step or two back, go in sta"
+  ],
+  [
+   "1:01:51",
+   "queue stuck: step 3 of 3 (housing_query) was refused: not valid housing: HoleInWallIsTooBig; open at (3204,401), (3205,400) (a missing block, platform or door in the frame, or a missing wall behind an open tile: place it"
+  ],
+  [
+   "1:01:55",
+   "queue stuck: step 3 of 3 (housing_query) was refused: not valid housing: HoleInWallIsTooBig (a room needs a closed frame of blocks, doors or platforms, background walls throughout, 60+ tiles in all). 1 steps did not run,"
+  ],
+  [
+   "1:24:35",
+   "queue stuck: step 1 of 8 (open_chest) was refused: can't reach chest 270: stuck at (2894,1209) on the way to (2886,1209): a way exists, but the body could not get past this spot. Try again from a step or two back, go in "
+  ],
+  [
+   "1:24:53",
+   "queue stuck: step 3 of 12 (mine) was refused: can't get within reach of (2887,1208): digging toward it stopped: dig stuck at (2894,1209): the body cannot get onto the next step (2892,1209). The step is under water. 4 ste"
+  ],
+  [
+   "1:25:04",
+   "queue stuck: step 6 of 13 (open_chest) was refused: can't reach chest 270: stuck at (2893,1209) on the way to (2886,1209): a way exists, but the body could not get past this spot. Try again from a step or two back, go in"
+  ],
+  [
+   "1:25:04",
+   "queue stuck: step 1 of 4 (mine) was refused: nothing to mine at (2892,1209): air. 4 steps did not run, starting with that one. step 1 of 4; step 1 mine: REFUSED: nothing to mine at (2892,1209): air"
+  ],
+  [
+   "1:25:04",
+   "queue stuck: step 1 of 11 (place) was refused: (2893,1210) is occupied by Obsidian: that is the ground itself. To put something on it, place at (2893,1209).. 11 steps did not run, starting with that one. step 1 of 11; st"
+  ],
+  [
+   "1:27:24",
+   "go_to stuck: cannot reach (2949,1211): stuck at (2886,1209) on the way to (2949,1212): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_dig_to"
+  ],
+  [
+   "1:27:48",
+   "queue stuck: step 2 of 2 (go_to) was refused: stuck at (2893,1204) on the way to (2949,1212): a way exists, but the body could not get past this spot (a low overhang ahead). Try again from a step or two back, go in stage"
+  ],
+  [
+   "1:28:28",
+   "go_to stuck: no progress for 40 s; last: go to (2884,725). 479 tiles from (2884,725)"
+  ],
+  [
+   "1:29:06",
+   "climb_out stuck: no headway after 10 tries (16 of 54 tiles up to y=1150; 4 rope or platform climbs, 6 stair digs, 0 platforms crafted from Wood; last: dig stuck at (2890,1188): the body cannot get onto the next step (289"
+  ],
+  [
+   "1:30:34",
+   "go_to stuck: cannot reach (2850,1155): it is 33 tiles up and the climb failed: cannot climb: the dig is blocked by Minecart Track at (2890,1183) (it stands on or against the ground to dig); a dig goes through decor and w"
+  ],
+  [
+   "1:31:29",
+   "queue stuck: step 5 of 5 (go_to) was refused: go_to cancelled. 1 steps did not run, starting with that one. step 5 of 5; step 5 go_to: REFUSED: go_to cancelled"
+  ],
+  [
+   "1:32:12",
+   "go_to stuck: no progress for 40 s; last: go to (2850,1155). 64 tiles from (2850,1155)"
+  ],
+  [
+   "1:32:25",
+   "queue stuck: step 2 of 3 (dig_hold) was refused: dug left for 0 s with Iron Pickaxe: mined nothing; did not change tile; bag change: none, now at (2885,1204). Stopped: Magic Water Dropper at (2883,1203) stands on or agai"
+  ],
+  [
+   "1:32:28",
+   "queue stuck: step 2 of 3 (dig_hold) was refused: dug left for 3.4 s with Iron Pickaxe: mined nothing; moved 1 tile left and 4 tiles down; placed 1 torch; bag change: -1 Torch, now at (2885,1209). Stopped: the body stands"
+  ],
+  [
+   "1:37:17",
+   "go_to stuck: cannot reach (2850,1155): stuck at (2965,1056) on the way to (2905,1061): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_dig_to"
+  ],
+  [
+   "1:39:38",
+   "queue stuck: step 6 of 6 (dig_to) was refused: the dig is blocked by Minecart Track at (2934,1103) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other fur"
+  ],
+  [
+   "1:39:38",
+   "queue stuck: step 2 of 3 (mine_vein) was refused: mined 0 of 1 Gold Ore in the vein at (2942,1111); 1 could not be reached ((2942,1111); Minecart Track at (2942,1110) stands on or hangs from Gold Ore at (2942,1111); move"
+  ],
+  [
+   "1:39:49",
+   "queue stuck: step 3 of 3 (dig_to) was refused: the dig is blocked by Minecart Track at (2943,1110) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other fur"
+  ],
+  [
+   "1:39:49",
+   "queue stuck: step 3 of 4 (mine) was refused: nothing to mine at (2944,1110): RocksUnsafe2 wall (no block). 2 steps did not run, starting with that one. step 3 of 4; step 3 mine: REFUSED: nothing to mine at (2944,1110): R"
+  ],
+  [
+   "1:39:54",
+   "queue stuck: step 2 of 3 (dig_to) was refused: the dig is blocked by Minecart Track at (2945,1112) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other fur"
+  ],
+  [
+   "1:39:55",
+   "queue stuck: step 4 of 5 (dig_to) was refused: the dig is blocked by Minecart Track at (2949,1116) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other fur"
+  ],
+  [
+   "1:39:59",
+   "queue stuck: step 1 of 2 (dig_hold) was refused: dug down for 4.2 s with Iron Pickaxe: mined 1 block (Stone Block 1); did not change tile; placed 1 torch; no rope hung: vanilla refused to place Rope at (2949,1116) after "
+  ],
+  [
+   "1:40:03",
+   "queue stuck: step 3 of 3 (dig_to) was refused: the dig is blocked by Minecart Track at (2950,1117) (it stands on or against the ground to dig); a dig goes through decor and what you placed yourself, not through other fur"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 2,
+  "explore": 18,
+  "return_home": 1,
+  "build_room": 3,
+  "go_to": 12,
+  "shelter": 3,
+  "climb_out": 1
+ },
+ "valid_housing_mentions": [
+  [
+   "0:02:29",
+   "housing_query"
+  ],
+  [
+   "1:01:09",
+   "body_housing_query"
+  ]
+ ],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Amethyst x14",
+  "Bomb x23",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x2",
+  "Crimson Torch x16",
+  "Dangersense Potion x2",
+  "Dirt Block x15",
+  "Dynamite x2",
+  "Enchanted Knife Staff x1",
+  "Featherfall Potion x2",
+  "Gel x30",
+  "Glowstick x40",
+  "Gold Bar x19",
+  "Gold Coin x5",
+  "Gold Ore x1",
+  "Grenade x3",
+  "Healing Potion x3",
+  "Herb Bag x3",
+  "Iron Bar x3",
+  "Iron Pickaxe x1",
+  "Ironskin Potion x3",
+  "Jester's Arrow x30",
+  "Lesser Healing Potion x14",
+  "Magic Mirror x1",
+  "Minecart Track x14",
+  "Mud Block x14",
+  "Present x9",
+  "Radar x1",
+  "Recall Potion x21",
+  "Rope x534",
+  "Sapphire x7",
+  "Shuriken x62",
+  "Silver Bar x15",
+  "Silver Bow x1",
+  "Silver Coin x1",
+  "Silver Coin x34",
+  "Silver Ore x13",
+  "Spelunker Potion x1",
+  "Stone Block x1791",
+  "Swiftness Potion x2",
+  "Throwing Knife x81",
+  "Tin Bar x4",
+  "Torch x105",
+  "Wood Platform x23",
+  "Wood x267",
+  "Wooden Arrow x232",
+  "Wooden Boomerang x1",
+  "Work Bench x1",
+  "Wormhole Potion x1"
+ ],
+ "final_gear": [
+  "Trident",
+  "Wood Helmet",
+  "Tin Chainmail",
+  "Tin Greaves",
+  "Lucky Horseshoe",
+  "Band of Regeneration",
+  "Web Slinger"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe",
+  "Iron Pickaxe"
+ ],
+ "tool_calls": 643,
+ "errors": 34,
+ "error_rate_pct": 5.3,
+ "calls_by_tool": {
+  "wait_for_event": 255,
+  "run_script": 41,
+  "body_craft": 40,
+  "queue": 37,
+  "look": 33,
+  "status": 29,
+  "body_inventory": 18,
+  "body_use_item": 16,
+  "say": 14,
+  "notes": 12,
+  "body_place": 11,
+  "resume": 11,
+  "body_dig_to": 11,
+  "body_mine_vein": 10,
+  "cancel_script": 9,
+  "recipes": 9,
+  "body_go_to": 9,
+  "script_status": 8,
+  "cancel_action": 7,
+  "peek_chest": 7,
+  "body_fight_with": 6,
+  "set_tactics": 6,
+  "body_equip": 6,
+  "body_hold": 5,
+  "body_dig_hold": 5,
+  "wake_rules": 4,
+  "body_mine": 4,
+  "body_open_chest": 3,
+  "body_interact": 2,
+  "emote": 2,
+  "body_close_chest": 2,
+  "body_go_near": 2,
+  "housing_query": 1,
+  "body_assign_room": 1,
+  "body_drop": 1,
+  "chests": 1,
+  "body_wait": 1,
+  "body_housing_query": 1,
+  "body_jump": 1,
+  "body_walk": 1,
+  "body_build_up": 1
+ },
+ "errors_by_tool": {
+  "body_place": 8,
+  "body_use_item": 8,
+  "body_craft": 5,
+  "body_fight_with": 1,
+  "body_hold": 1,
+  "run_script": 1,
+  "body_equip": 1,
+  "body_go_to": 1,
+  "body_open_chest": 1,
+  "body_housing_query": 1,
+  "recipes": 1,
+  "body_mine_vein": 1,
+  "body_mine": 1,
+  "body_dig_to": 1,
+  "queue": 1,
+  "wait_for_event": 1
+ },
+ "craft": [
+  40,
+  5
+ ],
+ "resume": 11,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Wooden Boomerang",
+  "Throwing Knife x149",
+  "none",
+  "Spear",
+  "Silver Bow"
+ ],
+ "weapon_end": "Spear",
+ "models": {
+  "claude-opus-5-5": 838
+ },
+ "sessions": 1,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [
+  3
+ ],
+ "tokens": {
+  "input_tokens": 622,
+  "output_tokens": 5659,
+  "cache_creation_input_tokens": 227153,
+  "cache_read_input_tokens": 41723251
+ },
+ "supervisor_tail": [
+  "[supervisor 15:45:54 +0s] session 1 starts (9000s of wall time left, model claude-opus-5-5, effort default)",
+  "[supervisor 17:28:01 +6127s] the operator stopped a1: not relaunching",
+  "[supervisor 17:28:01 +6127s] done: 1 session(s), 6127s wall (log /home/user/solo3128/d1/seg3/tmp/levy-agent-a1.Mu7blf/supervisor.log; per-session files in /home/user/solo3128/d1/seg3/tmp/levy-agent-a1.Mu7blf)"
+ ],
+ "stuck_spells": 21,
+ "stuck_total_s": 492,
+ "stuck_spells_per_game_hour": 12.6,
+ "script_stuck_per_game_hour": 18.6,
+ "worst_stuck": [
+  {
+   "from": "1:31:32",
+   "secs": 50,
+   "pos": [
+    2885.4,
+    1208.4
+   ],
+   "action": "go_near",
+   "script": "go_to",
+   "progress": "64 tiles from (2850,1155)",
+   "calls_before": [
+    "queue {\"steps\": [{\"action\": \"mine\", \"tile\": [2890, 1183]}, {\"action\": \"mine\", \"tile\": [2893, 1183]}, {\"action\": \"mine\", \"tile\"",
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"2850,1155\", \"travel\": true}}"
+   ],
+   "events": [
+    "go_to stuck: no progress for 40 s; last: go to (2850,1155). 64 tiles from (2850,1155)",
+    "body_dig_to failed: dig stuck at (2885,1209): the body cannot get onto the next step (2883,1209). The step is under water. 4 steps, 0 blocks mined. Dig another "
+   ]
+  },
+  {
+   "from": "1:27:40",
+   "secs": 48,
+   "pos": [
+    2893.1,
+    1203.7
+   ],
+   "action": "go_to",
+   "script": "queue",
+   "progress": "step 2 of 2; step 1 build_up: swam up 3 tiles to (2886,1206)",
+   "calls_before": [
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"2949,1211\", \"travel\": false}}",
+    "queue {\"steps\": [{\"action\": \"build_up\", \"tiles\": 4}, {\"action\": \"go_to\", \"tile\": [2949, 1211]}]}"
+   ],
+   "events": [
+    "queue stuck: step 2 of 2 (go_to) was refused: stuck at (2893,1204) on the way to (2949,1212): a way exists, but the body could not get past this spot (a low ove",
+    "go_to stuck: no progress for 40 s; last: go to (2884,725). 479 tiles from (2884,725)"
+   ]
+  },
+  {
+   "from": "0:06:52",
+   "secs": 43,
+   "pos": [
+    3217.4,
+    403.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.04% of the world (+0.04% this run), 3 moves, 11 tiles walked, now +11 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks t",
+   "calls_before": [
+    "notes {}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"E\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": [\"Iron Ore\", \"Lead Ore\", "
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: walk E to (3233,401). explored 0.04% of the world (+0.04% this run), 15 moves, 11 tiles walked, now +11 x, +0 y from ",
+    "queue stuck: step 2 of 2 (walk) was refused: no way on foot reaches (3232,401); the nearest the body can walk to is (3218,403), 14 tiles from it. the route plan"
+   ]
+  },
+  {
+   "from": "1:29:36",
+   "secs": 38,
+   "pos": [
+    2893.2,
+    1202.7
+   ],
+   "action": "go_to",
+   "script": "go_to",
+   "progress": "64 tiles from (2850,1155)",
+   "calls_before": [
+    "resume {}",
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"2850,1155\", \"travel\": true}}"
+   ],
+   "events": []
+  },
+  {
+   "from": "1:25:24",
+   "secs": 32,
+   "pos": [
+    2893.3,
+    1208.7
+   ],
+   "action": "go_to",
+   "script": "",
+   "progress": "",
+   "calls_before": [
+    "body_hold {\"direction\": \"left\", \"ticks\": 120, \"jump\": true}",
+    "body_go_to {\"tile\": [2885, 1209]}"
+   ],
+   "events": []
+  }
+ ]
+}

@@ -1,0 +1,281 @@
+{
+ "actions": {
+  "mine": {
+   "inst": 41,
+   "samples": 242,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 82,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 8,
+   "hand": 5,
+   "ended": 5,
+   "ok": 5
+  },
+  "go_near": {
+   "inst": 73,
+   "samples": 1340,
+   "engage": 33,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 255,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 57,
+   "hand": 7,
+   "inst_eng": 5,
+   "hand_eng": 2,
+   "ended": 5,
+   "ok": 2,
+   "ended_eng": 1,
+   "ok_eng": 1
+  },
+  "go_to": {
+   "inst": 119,
+   "samples": 3871,
+   "engage": 15,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 592,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 185,
+   "inst_eng": 5,
+   "hand": 15,
+   "hand_eng": 3,
+   "ended": 11,
+   "ok": 5,
+   "ended_eng": 2,
+   "ok_eng": 1
+  },
+  "use_item": {
+   "inst": 3,
+   "samples": 23,
+   "engage": 2,
+   "dead": 0,
+   "other": 0,
+   "fighting": 2,
+   "stuck": 20,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 1,
+   "inst_eng": 1
+  },
+  "dig_to": {
+   "inst": 53,
+   "samples": 2200,
+   "engage": 45,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 286,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 259,
+   "inst_eng": 4,
+   "hand": 12,
+   "hand_eng": 4,
+   "ended": 12,
+   "ok": 3,
+   "ended_eng": 4,
+   "ok_eng": 0
+  },
+  "dig_hold": {
+   "inst": 15,
+   "samples": 561,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 20,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 64,
+   "hand": 12,
+   "ended": 10,
+   "ok": 5
+  },
+  "craft": {
+   "inst": 3,
+   "samples": 13,
+   "engage": 1,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 10,
+   "hand": 3,
+   "inst_eng": 1,
+   "hand_eng": 1
+  },
+  "place": {
+   "inst": 18,
+   "samples": 67,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 1
+  },
+  "mine_vein": {
+   "inst": 15,
+   "samples": 662,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 359,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 64,
+   "hand": 8,
+   "ended": 8,
+   "ok": 4
+  },
+  "build_up": {
+   "inst": 3,
+   "samples": 22,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0,
+   "hand": 3,
+   "ended": 3,
+   "ok": 2
+  },
+  "wait": {
+   "inst": 7,
+   "samples": 18,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0
+  },
+  "hold": {
+   "inst": 8,
+   "samples": 53,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0,
+   "hand": 2,
+   "ended": 2,
+   "ok": 2
+  }
+ },
+ "scripts": {
+  "explore": {
+   "inst": 83,
+   "samples": 1274,
+   "engage": 471,
+   "dead": 0,
+   "fighting": 1257,
+   "stuck": 469,
+   "stuck_eng": 51,
+   "shot_near": 0,
+   "enemy_near": 1005
+  },
+  "queue": {
+   "inst": 13,
+   "samples": 75,
+   "engage": 4,
+   "dead": 0,
+   "fighting": 75,
+   "stuck": 37,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 55
+  },
+  "mine_until": {
+   "inst": 11,
+   "samples": 168,
+   "engage": 159,
+   "dead": 0,
+   "fighting": 165,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 122
+  },
+  "build_room": {
+   "inst": 18,
+   "samples": 64,
+   "engage": 5,
+   "dead": 0,
+   "fighting": 7,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 9
+  }
+ },
+ "fails": {
+  "dig_to": {
+   "other|some": 3,
+   "other|free": 3,
+   "dig next step|free": 2,
+   "no way|held": 1
+  },
+  "go_near": {
+   "could not get past|free": 2,
+   "no path|free": 1
+  },
+  "mine_vein": {
+   "other|free": 2,
+   "no path|free": 1,
+   "could not get past|free": 1
+  },
+  "go_to": {
+   "no path|free": 1,
+   "could not get past|free": 2,
+   "no headway|free": 1,
+   "dig next step|some": 1,
+   "no way|free": 1
+  },
+  "dig_hold": {
+   "other|free": 5
+  },
+  "build_up": {
+   "other|free": 1
+  }
+ },
+ "held_examples": [
+  {
+   "run": "c1",
+   "agent": "a1",
+   "action": "dig_to",
+   "tick": 342384,
+   "why": "no way",
+   "reason": "dig stopped: can't get within reach of (3062,618): the route planner found no way from (3079,623) to (3066,620); a pressure plate at (3073,621) is near and the ",
+   "engage_s": 8.5,
+   "secs": 8.5,
+   "at": [
+    3080.0,
+    622.7
+   ],
+   "target": 8
+  }
+ ]
+}

@@ -3,7 +3,7 @@
 Sources: out/run-*/run.jsonl (samples, events, decisions), view.jsonl (bag), tmp/levy-agent-a1.*/session-N.stream.jsonl + result.json (tool calls, errors, cost),
 realmoves extract (movement call outcomes; run realmoves_extract.py first, --out <RUN>/../rm)."""
 import glob, gzip, json, os, re, sys, collections
-NAMES = json.load(open("/home/user/solo/names.json"))["result"]["item"]
+NAMES = json.load(open("/home/user/solo3128/names.json"))["result"]["item"]
 SPELL = 600  # ticks: a stuck spell is >= 10 s of game time within 1 tile while a movement call runs
 MOVE_ACTS = {"go_to", "go_near", "dig_to", "build_up", "bridge_to"}
 MOVE_SCRIPTS = {"go_to", "go_near", "dig_to", "build_up", "bridge_to", "climb_out", "return_home", "explore", "mine_until"}

@@ -1,0 +1,475 @@
+{
+ "actions": {
+  "mine": {
+   "inst": 46,
+   "samples": 395,
+   "engage": 20,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 43,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 8,
+   "hand": 5,
+   "ended": 4,
+   "ok": 3,
+   "inst_eng": 10
+  },
+  "go_near": {
+   "inst": 55,
+   "samples": 712,
+   "engage": 105,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 255,
+   "stuck_eng": 69,
+   "shot_near": 0,
+   "enemy_near": 105,
+   "hand": 5,
+   "ended": 4,
+   "ok": 1,
+   "inst_eng": 7,
+   "hand_eng": 3,
+   "ended_eng": 3,
+   "ok_eng": 0
+  },
+  "go_to": {
+   "inst": 74,
+   "samples": 3061,
+   "engage": 69,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 496,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 289,
+   "inst_eng": 6,
+   "hand": 10,
+   "hand_eng": 3,
+   "ended": 8,
+   "ok": 4,
+   "ended_eng": 3,
+   "ok_eng": 1
+  },
+  "dig_hold": {
+   "inst": 47,
+   "samples": 2081,
+   "engage": 136,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 1,
+   "enemy_near": 218,
+   "hand": 34,
+   "ended": 34,
+   "ok": 18,
+   "inst_eng": 15,
+   "hand_eng": 10,
+   "ended_eng": 10,
+   "ok_eng": 3
+  },
+  "dig_to": {
+   "inst": 20,
+   "samples": 1247,
+   "engage": 125,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 159,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 112,
+   "inst_eng": 5,
+   "hand": 11,
+   "ended": 11,
+   "ok": 3,
+   "hand_eng": 4,
+   "ended_eng": 4,
+   "ok_eng": 0
+  },
+  "bridge_to": {
+   "inst": 3,
+   "samples": 47,
+   "engage": 3,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0,
+   "hand": 3,
+   "ended": 3,
+   "ok": 1,
+   "inst_eng": 1,
+   "hand_eng": 1,
+   "ended_eng": 1,
+   "ok_eng": 0
+  },
+  "mine_vein": {
+   "inst": 12,
+   "samples": 918,
+   "engage": 6,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 765,
+   "stuck_eng": 1,
+   "shot_near": 0,
+   "enemy_near": 4,
+   "hand": 8,
+   "ended": 8,
+   "ok": 4,
+   "inst_eng": 1,
+   "hand_eng": 1,
+   "ended_eng": 1,
+   "ok_eng": 0
+  },
+  "hold": {
+   "inst": 9,
+   "samples": 29,
+   "engage": 5,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 2,
+   "hand": 4,
+   "ended": 4,
+   "ok": 4,
+   "inst_eng": 2,
+   "hand_eng": 2,
+   "ended_eng": 2,
+   "ok_eng": 2
+  },
+  "place": {
+   "inst": 19,
+   "samples": 59,
+   "engage": 1,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 8,
+   "hand": 1,
+   "ended": 1,
+   "ok": 0,
+   "inst_eng": 1
+  },
+  "craft": {
+   "inst": 1,
+   "samples": 1,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0
+  },
+  "build_up": {
+   "inst": 3,
+   "samples": 150,
+   "engage": 24,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 82,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 27,
+   "inst_eng": 1,
+   "hand": 2,
+   "hand_eng": 1,
+   "ended": 2,
+   "ok": 1,
+   "ended_eng": 1,
+   "ok_eng": 1
+  },
+  "climb_rope": {
+   "inst": 1,
+   "samples": 51,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 51,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 7,
+   "hand": 1
+  },
+  "use_item": {
+   "inst": 4,
+   "samples": 4,
+   "engage": 1,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0,
+   "hand": 2,
+   "ended": 2,
+   "ok": 2,
+   "inst_eng": 1,
+   "hand_eng": 1,
+   "ended_eng": 1,
+   "ok_eng": 1
+  },
+  "rope_up": {
+   "inst": 2,
+   "samples": 222,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 219,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 187,
+   "hand": 1
+  },
+  "wait": {
+   "inst": 4,
+   "samples": 18,
+   "engage": 0,
+   "dead": 0,
+   "other": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0
+  }
+ },
+ "scripts": {
+  "explore": {
+   "inst": 24,
+   "samples": 721,
+   "engage": 40,
+   "dead": 0,
+   "fighting": 711,
+   "stuck": 618,
+   "stuck_eng": 1,
+   "shot_near": 0,
+   "enemy_near": 466
+  },
+  "return_home": {
+   "inst": 1,
+   "samples": 2,
+   "engage": 2,
+   "dead": 0,
+   "fighting": 2,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 2
+  },
+  "go_to": {
+   "inst": 5,
+   "samples": 100,
+   "engage": 16,
+   "dead": 0,
+   "fighting": 20,
+   "stuck": 80,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 22
+  },
+  "queue": {
+   "inst": 24,
+   "samples": 534,
+   "engage": 368,
+   "dead": 0,
+   "fighting": 534,
+   "stuck": 337,
+   "stuck_eng": 191,
+   "shot_near": 60,
+   "enemy_near": 95
+  },
+  "gather": {
+   "inst": 1,
+   "samples": 1,
+   "engage": 0,
+   "dead": 0,
+   "fighting": 0,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 0
+  },
+  "build_room": {
+   "inst": 21,
+   "samples": 48,
+   "engage": 16,
+   "dead": 0,
+   "fighting": 25,
+   "stuck": 0,
+   "stuck_eng": 0,
+   "shot_near": 0,
+   "enemy_near": 15
+  }
+ },
+ "fails": {
+  "go_to": {
+   "no path|some": 1,
+   "no headway|free": 1,
+   "could not get past|free": 1,
+   "could not get past|held": 1
+  },
+  "bridge_to": {
+   "other|free": 1,
+   "other|held": 1
+  },
+  "dig_to": {
+   "other|free": 2,
+   "dig next step|free": 2,
+   "other|some": 1,
+   "no way|some": 2,
+   "other|held": 1
+  },
+  "mine_vein": {
+   "no path|free": 2,
+   "could not get past|free": 1,
+   "no path|some": 1
+  },
+  "dig_hold": {
+   "other|free": 9,
+   "other|some": 4,
+   "other|held": 3
+  },
+  "place": {
+   "no way|free": 1
+  },
+  "mine": {
+   "other|free": 1
+  },
+  "build_up": {
+   "other|free": 1
+  },
+  "go_near": {
+   "other|some": 1,
+   "dig next step|held": 1,
+   "could not get past|some": 1
+  }
+ },
+ "held_examples": [
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "go_to",
+   "tick": 194558,
+   "why": "could not get past",
+   "reason": "stuck at (3630,621) on the way to (3648,639): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig t",
+   "engage_s": 23.5,
+   "secs": 52.5,
+   "at": [
+    3630.5,
+    620.7
+   ],
+   "target": -1
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "go_near",
+   "tick": 334879,
+   "why": "dig next step",
+   "reason": "dig stuck at (2877,685): the body cannot get onto the next step (2875,686) (4 steps, 1 blocks mined). Dig another way (body_dig_hold), or build up a step (at (2",
+   "engage_s": 41.5,
+   "secs": 74.5,
+   "at": [
+    2877.2,
+    684.7
+   ],
+   "target": 12
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "dig_hold",
+   "tick": 335119,
+   "why": "other",
+   "reason": "dug left for 2.5 s with Silver Pickaxe: mined nothing; did not change tile; bag change: none, now at (2877,685). Stopped: the body stands still with nothing to ",
+   "engage_s": 2.5,
+   "secs": 2.5,
+   "at": [
+    2877.2,
+    684.7
+   ],
+   "target": 12
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "dig_hold",
+   "tick": 351008,
+   "why": "other",
+   "reason": "dug right for 20.7 s with Silver Pickaxe: mined 38 blocks (Dirt Block 19, Stone Block 11, Mud Block 8); moved 8 tiles right and 1 tile down; placed 1 torch; bag",
+   "engage_s": 14.0,
+   "secs": 21.0,
+   "at": [
+    2953.2,
+    740.7
+   ],
+   "target": 5
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "dig_hold",
+   "tick": 355556,
+   "why": "other",
+   "reason": "dug right for 10.2 s with Silver Pickaxe: mined 5 blocks (Stone Block 3, Mud Block 2); moved 8 tiles right and 1 tile down; bag change: +3 Stone Block, +2 Mud B",
+   "engage_s": 10.0,
+   "secs": 10.0,
+   "at": [
+    2953.3,
+    740.7
+   ],
+   "target": 5
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "bridge_to",
+   "tick": 355830,
+   "why": "other",
+   "reason": "a block at (2944,740) stands in the bridge's way; mine it (DigTo) or bridge on another row",
+   "engage_s": 1.5,
+   "secs": 1.5,
+   "at": [
+    2945.7,
+    739.2
+   ],
+   "target": 5
+  },
+  {
+   "run": "c2",
+   "agent": "a1",
+   "action": "dig_to",
+   "tick": 357430,
+   "why": "other",
+   "reason": "gave up after 401 steps; still 47 across and 1 up/down from the goal",
+   "engage_s": 23.5,
+   "secs": 23.5,
+   "at": [
+    2953.3,
+    740.7
+   ],
+   "target": 5
+  }
+ ]
+}

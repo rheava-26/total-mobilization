@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 14:29 climbhome:
+        - Climbset bench (40 climb cases): 12/40 vs base 7/40 (+6, -1 seg3-064 → a true-edge align fix).
+        - return_home is STILL 3/13 at the 75 s limit, but each gets further: seg1-085 26 → 37 rows; seg2-039 now 14 tiles from home; squad-122 climb_out 27 → 53 rows.
+        - Open-air pillar (no walls): blocks 2.35, platforms 2.64 rows/s ≈ a player's filled pillar 2.6. But the agent's ballistic arc topped out 5 ticks before the held jump → HELDJUMP (hold the jump speed for the hold ticks, as Player.JumpMovement does): another parity refinement.
+        - rc328 round 5 not reported yet.
       - ✅ 13:58 CLIMBHOME PARITY CHECK found a real parity bug and fixed it.
         - Agent bodies jumped HIGHER than a player: 101.9 px observed vs 98.07 px. Levy's PlayerRisePx = h·v + v²/2g ignores the gravity added during the 16-tick hold.
         - LEVY_JUMPPARITY (agent-only; ApplyPlayerJump runs only for agent bodies) now launches the arc to peak at 98.07; observed 97.8-98.1.

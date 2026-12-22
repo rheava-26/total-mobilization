@@ -114,9 +114,14 @@ namespace Levy.Common.Agents.Body
 				int dirX = 0;
 				for (int k = 1; k <= 4 && dirX == 0; k++) foreach (int sd in new[] { -1, 1 })
 					if (FloorNear(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && (!RopeStallOn || PathClear(sd, k, fy))) { dirX = sd; break; }
-				// at the goal with no ground a step off reaches (the feet level with the ground's top row at a shaft's mouth): the climb asked for is done, as before
+				// at the goal at a shaft's mouth (the feet level with the ground's top row beside the rope, a ledge one row up): the climb asked for is done, as before
 				// (handing it to blocks there had the pillar take the rope down: the full lab's craft rope checks)
-				if (TileNav.IsFloor(_x, fy + 1) || dirX == 0) { b.Kinematic = null; n.noGravity = false; Ropes.Climbed += _startY - fy; return Ok(Done(b)); }
+				bool mouth = false;
+				for (int k = 1; k <= 2 && !mouth; k++) foreach (int sd in new[] { -1, 1 }) if (TileNav.IsFloor(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && !TileNav.IsSolid(_x + sd * k, fy - 2)) { mouth = true; break; }
+				if (TileNav.IsFloor(_x, fy + 1) || (dirX == 0 && (mouth || !RopeStallOn))) { b.Kinematic = null; n.noGravity = false; Ropes.Climbed += _startY - fy; return Ok(Done(b)); }
+				// (no ground a step off can reach and no ledge at the lip: the body would let go and drop back down the rope; the climb is handed to platforms or blocks, LEVY_ROPESTALL;
+				// seg1-056 dropped back to its start when the climb ended here)
+				if (dirX == 0) { b.Kinematic = null; n.noGravity = false; SwitchHits.Hit("ROPESTALL"); return Fail($"no ground to step onto from the rope at ({_x},{fy}) within 4 tiles; " + Done(b)); }
 				_exit = true; _exitDir = dirX; _stall = 0; _stallX = n.position.X; return null;
 			}
 			if (!_hang)

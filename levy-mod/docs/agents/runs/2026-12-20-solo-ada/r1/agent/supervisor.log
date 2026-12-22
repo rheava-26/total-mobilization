@@ -1,1 +1,44 @@
 [supervisor 02:05:36 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:51:51 +2775s] session 1 result: model claude-opus-5-5 cost 4.129025800000001 tokens in 332 out 24795 cache_write 134017 cache_read 12798309 (result event) turns 242 wall_s 2775
+[supervisor 02:51:51 +2775s] session 1 exited early (rc=1, 2775s) with 3225s left
+[supervisor 02:51:51 +2775s] relaunch in 5s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:51:56 +2780s] session 2 starts (3220s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:51:58 +2782s] session 2 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:51:58 +2782s] session 2 exited early (rc=1, 1s) with 3218s left
+[supervisor 02:51:58 +2782s] short exit #1 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:51:58 +2782s] relaunch in 5s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:52:03 +2787s] session 3 starts (3213s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:52:04 +2788s] session 3 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:52:04 +2788s] session 3 exited early (rc=1, 1s) with 3212s left
+[supervisor 02:52:04 +2788s] short exit #2 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:52:04 +2788s] relaunch in 10s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:52:14 +2798s] session 4 starts (3202s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:52:15 +2799s] session 4 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:52:15 +2799s] session 4 exited early (rc=1, 1s) with 3201s left
+[supervisor 02:52:15 +2799s] short exit #3 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:52:15 +2799s] relaunch in 20s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:52:35 +2819s] session 5 starts (3181s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:52:37 +2821s] session 5 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:52:37 +2821s] session 5 exited early (rc=1, 1s) with 3179s left
+[supervisor 02:52:37 +2821s] short exit #4 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:52:37 +2821s] relaunch in 40s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:53:17 +2861s] session 6 starts (3139s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:53:18 +2862s] session 6 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:53:18 +2862s] session 6 exited early (rc=1, 1s) with 3138s left
+[supervisor 02:53:18 +2862s] short exit #5 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:53:18 +2862s] relaunch in 60s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:54:18 +2922s] session 7 starts (3078s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:54:19 +2923s] session 7 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:54:19 +2923s] session 7 exited early (rc=1, 1s) with 3077s left
+[supervisor 02:54:19 +2923s] short exit #6 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:54:19 +2923s] relaunch in 60s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:55:19 +2983s] session 8 starts (3017s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:55:21 +2985s] session 8 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:55:21 +2985s] session 8 exited early (rc=1, 1s) with 3015s left
+[supervisor 02:55:21 +2985s] short exit #7 (under 60s): not counted toward MAX_RELAUNCH
+[supervisor 02:55:21 +2985s] relaunch in 60s with the continuation prompt (long relaunches 1 of 8)
+[supervisor 02:56:21 +3045s] session 9 starts (2955s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 02:56:22 +3046s] session 9 result: model claude-opus-5-5 cost 0 tokens in 0 out 0 cache_write 0 cache_read 0 (result event) turns 1 wall_s 1
+[supervisor 02:56:22 +3046s] session 9 exited early (rc=1, 1s) with 2954s left
+[supervisor 02:56:22 +3046s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)
+[supervisor 02:56:22 +3046s] done: 9 session(s), 3046s wall (log /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1/supervisor.log; per-session files in /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1)

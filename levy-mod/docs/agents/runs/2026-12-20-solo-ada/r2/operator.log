@@ -3,3 +3,7 @@
 [2026-12-21T02:05:39Z] tokens: /home/user/solo/r2/out/run-20261221-020532/tokens.json
 [2026-12-21T02:05:43Z] spawn_agent: {"ok":true,"result":{"id":"a1","token":"32cf69c22a7703578548036ce903344a","levy_id":1,"name":"Pvt. Ada","body_index":3,"appearance":{"male":false,"hair":50,"skin_variant":6,"hair_color":"#966437","skin_color":"#f09678","eye_color":"#50505a","shirt_color":"#64646e","undershirt_color":"#dcdcd2","pants
 [2026-12-21T02:05:43Z] agent start: SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=6000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+[2026-12-21T02:56:37Z] supervisor ended rc=0
+[2026-12-21T02:56:37Z] agent home: /home/user/solo/r2/tmp/levy-agent-a1.Ujd3rg
+[2026-12-21T02:56:52Z] save + exit sent
+[2026-12-21T02:56:54Z] done

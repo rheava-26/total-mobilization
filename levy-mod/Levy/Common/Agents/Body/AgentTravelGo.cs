@@ -252,7 +252,6 @@ namespace Levy.Common.Agents.Body
 			if ((r.Reason.StartsWith("refused") && !capRefusal) || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
 			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
-			if (leg.Kind == Wayfinder.EClimb && ClimbBanOn) { SwitchHits.Hit("CLIMBBAN"); for (int y = leg.To.Y; y < leg.From.Y; y++) _banAll.Add(Wayfinder.Key(leg.From.X, y)); }   // (agent) nor is any row of that climb's column: the plan climbed the same column again from a row lower and failed the same way (LEVY_CLIMBBAN)
 			if (leg.Kind == Wayfinder.EClimb) _climbFails++; if (leg.Kind == Wayfinder.EBridge) _bridgeFails++;   // two failed climbs (or bridges) and the rest of the trip goes without them: dig or walk
 			return Plan(b, false);
 		}
@@ -273,7 +272,5 @@ namespace Levy.Common.Agents.Body
 		private string Stopped(AgentBody b, string why) { var f = b.FeetTile; string w = WorkText(b); return why + (w.Length > 0 ? $" (at ({f.X},{f.Y}){w})" : ""); }
 
 		public override void Cleanup(AgentBody b) { try { _sub?.Cleanup(b); } catch (Exception) { } }
-		/// <summary>Lab switch: LEVY_CLIMBBAN=0 closes only the end cell of a failed climb to the next plan (A/B).</summary>
-		internal static readonly bool ClimbBanOn = Environment.GetEnvironmentVariable("LEVY_CLIMBBAN") != "0";
 	}
 }

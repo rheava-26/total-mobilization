@@ -738,3 +738,138 @@ Baseline c412095 on the 46 house cases of the sample: 20 reached; after the chan
 - The gap jump to a lower or higher landing and the step-down under an overhang are agent-only; levies reach `TryGapJump` with the same level-only rule and
   refuse the same gaps.
 - Touch-damage tiles in `PathSearch` (earlier proposal) remain the cause of every spike death seen here.
+
+# moveplan (from movepass4r e178866): the planners and the walk executor against the 12-20 squad run
+
+Goal: the five movement failures the six-agent squad run reported on Levy 3.1.27 (levy-squad-01). The planners (agent profile of
+`Pathfinder.cs`, `AgentWayfinder.cs`, `AgentTravelGo.cs`) and the route follower / walk executor (`SoldierNPC.Route.cs`,
+`SoldierNPC.Movement.cs` behind `Abilities.AgentNav`) are this pass's; dig, climb, pillar, swim and place belong to movepass4r. Every change
+is agent-only and has a `LEVY_*=0` switch.
+
+## The case set
+
+- `realmoves/sq1220/`: `realmoves_extract.py --root /home/user/moveplan-lab/runs --runs sq1,sq2` over the run's two stretches
+  (`sq1` = run-20261220-200352 on the 21:15 autosave, `sq2` = run-20261221-020517 on the end world): 368 cases (516 calls).
+  The bench takes all but explore (8 per run): 308 cases.
+- `realmoves/extra_cases.py` + `sq1220/extra_spec.json`: cases the extractor does not make (a place step's walk, the reported spots),
+  with the kit and terrain of that tick. A case may name `hostiles` ([type, x, y]): the lab spawns them after the rewind and does not
+  clear hostiles during that trial (`agentlink_test.py`, real-move lab).
+
+## The five failures (OBSERVED unless marked)
+
+1. **"no way" for a one-tile move** ((3692,518) -> (3693,518), a2, tick 122393). It was a `place` step's walk, not a go_to. The text
+   "the route planner found no way" is `WhyNoPath`'s last fallback, given whenever a walk made no headway for 8 s with no route in hand.
+   The body did not move at all: for the whole minute before, and the 8 s of the walk, its sample shows state Engage with target NPC 12, a
+   Blue Slime 20 rows down through rock (view record `en`, x 3692.9 y 537.6). An agent action's goal is only read in `ThinkOrder`, which
+   runs after the fight checks: while the combat AI held a target, it held the body. In the lab the walk passes on base with hostiles
+   cleared (as the real-move lab always ran); with the slime spawned where it was, base walks a 4-tile go_to in 14.3 s over 65 tiles
+   (`x1-go4-h`; 1.4 s without it).
+2. **Calypso boxed in at (3380,408) for ~47,000 ticks.** Same cause. Her sample shows Engage with target NPC 15 from tick 14,000 on,
+   two enemies 21-24 tiles west (types 333 and 878) on the ground below her mound; every go_to failed after exactly 8 s ("the route planner
+   found no way", "a gap 23 tiles wide": `WhyNoPath` measured from a body in mid-hop), and her explore ran 0 moves ("suspended for fights
+   77 s of 77 s"). There was no lake in the view record or the pristine world at that spot (INFERRED: the agent read the mound's drops
+   as water). In the lab with hostiles cleared every one of her calls passes on base.
+3. **"no headway for 8 s" / "a way exists, but the body could not get past".** Several causes; the ones found and fixed:
+   - the route follower handed the movement code its path only when the leg's end moved; on a short route that end is the goal and
+     never moves, so a waypoint the body had jumped past stayed at the head of the path and the body turned back for it (sq2-000);
+   - a jump's takeoff waypoint counted as passed from 36 px off, a row lower and two columns over, and the body stood under the landing
+     with a block over its head (sq2-054);
+   - a body resting 2 px on the block beside its centre column (over a hole) had no floor under its centre cell: the plan failed at its
+     first node and the trip fell back to a plain walk that stuck (sq2-055).
+4. **"route refused, 237 tiles for a goal 53 tiles away".** OBSERVED in the run: a walk leg of a trip to (3830,458) (from (3692,518));
+   the route planner's way to the leg's end went 62 tiles back west, as far as (3695,519). That one was a real detour, and the cap did
+   what it is for. On base a walk leg refused by the cap is already planned again with work (movepass4r, LEVY_CAPREPLAN). The second
+   call (a go_to to the trees 48 rows up with the cap off, "no path: the goal is 48 tiles up") still fails on base and on this branch: the
+   plan's climbs are refused by build_up twice (a Magic Water Dropper hangs over the column, "build_up made no headway") and after two
+   failed climbs the trip plans without climbing (zigzag digs, 60 s limit). The cap itself now counts across plus up (below).
+5. **explore drifting or circling.** Its targets were tiles in view checked one at a time with the short search (three tries, then
+   walked anyway); a cave run near the surface scored per tile across like per tile down, and the view is wider than tall, so the far
+   side won (sq1-054: 586 tiles walked, +475 x in 45 s). The targets now come from the planner (below). The surface drift is unchanged
+   in the replays: no frontier tile below the surface was in view (INFERRED: a cave run that finds none should say so or dig down; a
+   design question, not changed).
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **AGENTMARCH** (`SoldierNPC.Brain.cs`, `SoldierNPC.Agent.cs`): while an action walks the body somewhere (a go_to, a trip's leg, the walk
+  to a tile it mines or places) the combat AI's footwork gives way to the walk, the way a regular's map order already does
+  (`MarchWhileEngaged`): the weapon still fires at the held target, the body goes where the action asks. A target the walking body
+  cannot see is let go, so a script never waits on a fight behind rock. No action running, or a wait or a hold: the combat AI fights
+  as before.
+- **REFEED** (`SoldierNPC.Route.cs`): the path handed to the movement code starts again at the route's next waypoint once the route has
+  passed its head.
+- **TAKEOFF** (`SoldierNPC.Route.cs`): a jump's takeoff waypoint is passed only at it or above it, unless the body's own column is open up
+  to the landing.
+- **STARTEDGE** (`AgentWayfinder.cs`): a body resting on the block beside its centre column starts the plan on that column.
+- **CLIMBHEAD** (`AgentWayfinder.cs`): a platform climb is not planned under a block build_up will not mine (rows 4-6 over the feet:
+  furniture on or under it, no pickaxe), the check build_up makes before it rises.
+- **CAPCLIMB** (`Walker.CapBase`, `TravelAction.Decide`): the path cap is a multiple of the tiles across plus the tiles up or down, not of
+  the straight line ("cap 244 = 3 x (53 across + 3 up) + 40 tiles"). A body moves on the tile grid, so a climb 48 up and 20 across is
+  at least 68 tiles long however straight it goes; a way round several times that is still refused.
+- **EXPLOREPLAN** (`Builtins.cs`, `Wayfinder.BeginReach`): explore's targets come from a walk-only flood of the planner from where the
+  body stands: a tile it cannot walk to is no target, a detour counts against a target, and `down` takes only tiles at least two rows
+  below the feet (else it digs down, as it did when nothing open was left). **EXPLOREDEPTH**: a cave run counts a tile down as the
+  view's width over its height tiles across.
+- Lab: `realmoves/extra_cases.py`, case `hostiles`, `sq1220/` cases.
+- Tried and taken out after an A/B (each lost a case base reached and reached none base missed): walking a trip's walk legs on the
+  plan's own cells instead of the route planner's (LEGROUTE: sq1-057), a swimming body ducking under an overhang (SWIMDUCK: sq1-094),
+  closing a failed climb's whole column to the next plan (CLIMBBAN: sq2-055 reached only with it off).
+
+## Numbers
+
+Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = e178866 (movepass4r at the branch point),
+head = c8ea368 (this pass's first set alone, before the merges), tip = 644b11b (this pass plus movepass4r up to b18bc9f; CLIMBBAN
+taken out after it):
+
+| | base | head | tip |
+|---|---|---|---|
+| all | 163 | 163 | **173** |
+| go_to (172) | 84 | 81 | 86 |
+| go_near (42) | 32 | 34 | 34 |
+| dig_to (45) | 17 | 17 | 22 |
+| oracle foot (136) | 110 | 110 | 111 |
+| oracle dig / build | 33 / 4 | - | 39 / 6 |
+| deaths | 0 | 0 | 0 |
+
+Flips base -> tip: gained sq2-000, sq2-054 (REFEED, TAKEOFF), sq1-127, sq2-031, sq2-068, sq2-084, sq2-087, sq2-138 (go_to / go_near;
+REFEED and CAPCLIMB acted, the merged movepass4r executor changes too), sq1-036, sq1-202, sq2-062, sq2-076, sq2-081 (digs: movepass4r's,
+no switch of this pass acted), sq2-074 (explore); lost sq1-087 (go_near, deterministic: passes with every switch of this pass off and
+with only the climb switches on; fails with REFEED and TAKEOFF on and in each single-switch A/B), sq2-055 (go_to, 48 s limit: lost to
+CLIMBBAN; with it taken out, the pushed tip, it arrives in 17.5 s, as do sq2-000 and sq2-054 in 4.0 and 4.5 s), sq2-155 (a dig), sq1-205 and sq2-121 (arrived, counted short by a row).
+
+A/B on the tip build (the switch off against the tip bench, the cases where it acted, at most 12 per run):
+
+| switch | cases | reached on / off | flips |
+|---|---|---|---|
+| AGENTMARCH (hostile cases) | 4 | 3 / 3 | none; x1-go4-h 1.4 s and 3.5 tiles vs 14.3 s and 45 tiles, x2-far-h 15.4 s vs 27.7 s |
+| REFEED | 24 | 15 / 15 | none; sq2-000 4.0 s vs 8.2 s |
+| TAKEOFF | 24 | 15 / 14 | sq2-054 only with it on |
+| CLIMBHEAD | 16 | 3 / 3 | none |
+| CAPCLIMB | 24 | 20 / 20 | none |
+| EXPLOREPLAN | 17 | 15 / 15 | none |
+| CLIMBBAN | 15 | 1 / 2 | sq2-055 only with it off (taken out) |
+
+Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each): base 191 pass, 151 reached, 4 deaths -> tip 191 pass, 154 reached,
+3 deaths; stuck spells 459 -> 400. Lost: vinerope_shaft go / script (40 s and 60 s limits; also lost with ROPELAND off and with REFEED,
+TAKEOFF and STARTEDGE off), walk07 script, real07; gained walk09 (both), real06 (both), real16, real17, real-home1. Deaths: base
+real-explore1, real-explore2, real05; tip real-dig2 (a dig), real18-cavern (go_to script).
+
+Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each): base 15/15, mean arrival 77.1-77.4 s,
+max 92.8-93.4 s, 12 falls, 0 stuck; tip 15/15, 76.9-77.3 s, 92.8-93.2 s, 12 falls, 0 stuck; planner nodes base 83536-84748, tip
+81292-84013 (105 routes found in all eight).
+
+Full agent lab (`-t 08`, AL_TIMEOUT=6000) on the tip: 510 pass / 4 fail, 74 exception lines. The four: "explore: a hostile the body
+cannot see ... does not suspend the script" (fails on base e178866 and on movepass4r b18bc9f in the same section run), the two craft
+rope checks (fail on base too), "agentfix: dig_to still refuses to dig out from under furniture it did not place" (passes on base,
+fails on movepass4r b18bc9f without this pass: its dig-round-furniture commits).
+
+## What still fails (INFERRED unless marked)
+
+- Calypso's and Montiago's enemies were held as targets for thousands of ticks; with AGENTMARCH a walk goes on, but a script still
+  suspends for a fight it can see and never wins (InFight), and the combat AI never writes such a target off (OBSERVED: target 15 held
+  from tick 14,000 to past 36,000). Not changed here: combat and the script engine.
+- The trees 48 rows up (x4-up48, Montiago): build_up drifts the body off the planned column under a Magic Water Dropper twice
+  (OBSERVED in the trace), then the trip plans without climbing and zigzags. build_up is movepass4r's.
+- Walk legs the planner plans as a jump of the full jump height (6 rows on the lab body) that the executor misses (x4-up48's first leg,
+  sq2-055); both planners plan them.
+- explore cave runs near the surface run far along the grass when no frontier below is in view (sq1-054).
+- sq1-087 (above): not found.

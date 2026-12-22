@@ -1,0 +1,27 @@
+{
+ "session": 1,
+ "model_requested": "claude-opus-5-5",
+ "model_init": "claude-opus-5-5",
+ "models_seen": {
+  "claude-opus-5-5": 799
+ },
+ "exit_code": 137,
+ "wall_s": 6529,
+ "ended_utc": "2026-12-22T06:28:02Z",
+ "result": null,
+ "note": "no result event: the session was cut (wall limit or crash); token sums are those of its messages, cost is not known",
+ "message_token_sums": {
+  "input_tokens": 734,
+  "output_tokens": 7501,
+  "cache_creation_input_tokens": 252517,
+  "cache_read_input_tokens": 53609005
+ },
+ "cost_usd": null,
+ "tokens": {
+  "input_tokens": 734,
+  "output_tokens": 7501,
+  "cache_creation_input_tokens": 252517,
+  "cache_read_input_tokens": 53609005
+ },
+ "tokens_source": "sum of the session's messages"
+}

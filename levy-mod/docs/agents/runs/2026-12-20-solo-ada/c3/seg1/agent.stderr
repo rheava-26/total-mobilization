@@ -1,1 +1,4 @@
 [supervisor 04:39:58 +0s] session 1 starts (9000s of wall time left, model claude-opus-5-5, effort default)
+/home/user/total-mobilization/levy-mod/tools/agents/run_agent.sh: line 108:  8126 Killed                  timeout -k 20 "$lim" "${cmd[@]}" > >(tee "$sf")
+[supervisor 06:29:37 +6579s] the operator stopped a1: not relaunching
+[supervisor 06:29:37 +6579s] done: 1 session(s), 6579s wall (log /home/user/solo/c3/seg1/tmp/levy-agent-a1.O2GVgT/supervisor.log; per-session files in /home/user/solo/c3/seg1/tmp/levy-agent-a1.O2GVgT)

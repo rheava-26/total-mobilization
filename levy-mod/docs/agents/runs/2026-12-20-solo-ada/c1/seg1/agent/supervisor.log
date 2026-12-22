@@ -1,1 +1,3 @@
 [supervisor 04:39:13 +0s] session 1 starts (9000s of wall time left, model claude-opus-5-5, effort default)
+[supervisor 06:28:02 +6529s] the operator stopped a1: not relaunching
+[supervisor 06:28:02 +6529s] done: 1 session(s), 6529s wall (log /home/user/solo/c1/seg1/tmp/levy-agent-a1.d9Vo0y/supervisor.log; per-session files in /home/user/solo/c1/seg1/tmp/levy-agent-a1.d9Vo0y)

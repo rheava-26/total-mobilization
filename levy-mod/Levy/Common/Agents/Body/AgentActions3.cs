@@ -698,6 +698,7 @@ namespace Levy.Common.Agents.Body
 			}
 			Point f = b.FeetTile; _startY = f.Y; _goalY = f.Y - _tiles;
 			if (!TileNav.InBounds(f.X, _goalY - 6)) return Fail("the climb would leave the world");
+			b.HeldJump = true;   // (agent) its jumps are held jumps (LEVY_HELDJUMP)
 			return null;
 		}
 
@@ -751,7 +752,21 @@ namespace Levy.Common.Agents.Body
 				// a pillar jump: leap, and put a platform into the tile the feet just left, as a player does under a roof he cannot reach
 				_pillarTicks++;
 				b.Still = true; b.Goal = null;
-				if (_child == null && !_pillarPlaced && n.Bottom.Y <= _pillarRow * 16 - 2)
+				if (_pillarMulti)
+				{
+					// (agent) the use button held through the jump: a platform into every row the feet clear while it is in reach (two rows under the feet), each on the one under it, as a player
+					// pillars (one platform a jump made an open cave's climb a row a jump: seg2-029; LEVY_PLATMULTI)
+					int slot = b.Inv.Find(_type);
+					int row = _pillarNext;
+					bool placing = slot >= 0 && row >= _goalY + 1 && n.Bottom.Y <= row * 16 - 2 && !TileNav.IsSolid(_pillarCol, row) && !Main.tile[_pillarCol, row].HasTile && AgentWorld.InReach(n.position, _pillarCol, row, b.Bag[slot].tileBoost);
+					if (placing)
+					{
+						if (_platHeld == null || _platHeld.Slot != slot || !_platHeld.Matches(b)) _platHeld = new HeldPlacer(slot, b.Bag[slot]);
+						if (_platHeld.Hold(b, new Point(_pillarCol, row))) { _laid++; _pillarPlaced = true; _pillarNext = row - 1; if (row < _pillarRow) SwitchHits.Hit("PLATMULTI"); }
+					}
+					else _platHeld?.Release(b);
+				}
+				else if (_child == null && !_pillarPlaced && n.Bottom.Y <= _pillarRow * 16 - 2)
 				{
 					var pa = new PlaceAction(new Point(_pillarCol, _pillarRow), _type);
 					var r = pa.Start(b);
@@ -760,6 +775,7 @@ namespace Levy.Common.Agents.Body
 				}
 				if (b.Npc.AgentGrounded && _pillarTicks > 4)
 				{
+					if (_pillarMulti && _platHeld != null && !TilePlacer.Drain(b)) return null;   // (the held use runs out before a pickaxe or a new use starts)
 					int fy = TileNav.FeetTile(n.Bottom).Y; bool ok = fy <= _pillarFrom - 1; _pillarRow = -1;
 					if (ok) { _pillars++; _cycleFails = 0; } else { _cycleFails++; if (_lastWalkWhy == "") _lastWalkWhy = "the pillar jump did not land on the new platform"; }
 				}
@@ -908,6 +924,9 @@ namespace Levy.Common.Agents.Body
 			return n;
 		}
 		private bool _tall; private int _aligns;
+		/// <summary>Lab switch: LEVY_PLATMULTI=0 puts one platform under the feet a pillar jump (a small jump), the hands emptied between platforms.</summary>
+		internal static readonly bool PlatMultiOn = Environment.GetEnvironmentVariable("LEVY_PLATMULTI") != "0";
+		private bool _pillarMulti; private int _pillarNext; private HeldPlacer _platHeld;
 		/// <summary>Lab switch: LEVY_BUALIGN=0 mines the wall a body overlaps by a few px at every row of a platform climb instead of sliding off it.</summary>
 		internal static readonly bool BuAlignOn = Environment.GetEnvironmentVariable("LEVY_BUALIGN") != "0";
 		/// <summary>Lab switch: LEVY_PLATSTEP=0 puts each platform three rows over the feet; on, five rows when the air over the body is open that high (a player's full jump lands on it).</summary>
@@ -930,9 +949,11 @@ namespace Levy.Common.Agents.Body
 			for (int pcx = lx; pcx <= rx; pcx++)
 				if (Anchored(pcx, f.Y) && (!Main.tile[pcx, f.Y].HasTile || Main.tileCut[Main.tile[pcx, f.Y].TileType])) { col = pcx; if (pcx == f.X) break; }
 			if (col < 0) return false;
-			_pillarCol = col; _pillarRow = f.Y; _pillarFrom = f.Y; _pillarTicks = 0; _pillarPlaced = false; _lastWalkWhy = "";
-			Tr(b, $"pillar jump at ({col},{f.Y})");
-			if (!b.Npc.AgentJump(2)) { _pillarRow = -1; _cycleFails++; _lastWalkWhy = "the body could not start a jump"; }
+			_pillarCol = col; _pillarRow = f.Y; _pillarFrom = f.Y; _pillarTicks = 0; _pillarPlaced = false; _lastWalkWhy = ""; _pillarNext = f.Y;
+			// open air four rows or more over the head: the full jump, a platform into every row it clears (LEVY_PLATMULTI); under a low roof the small jump and one platform, as before
+			_pillarMulti = PlatMultiOn && f.Y - _goalY >= 2 && OpenOver(lx, rx, f.Y, 4) >= 4 && (b.Npc.AgentAbilities?.JumpTiles ?? 0) >= 4;
+			Tr(b, $"pillar jump at ({col},{f.Y})" + (_pillarMulti ? " (held use)" : ""));
+			if (!b.Npc.AgentJump(_pillarMulti ? b.Npc.AgentAbilities.JumpTiles : 2)) { _pillarRow = -1; _cycleFails++; _lastWalkWhy = "the body could not start a jump"; }
 			return true;
 		}
 

@@ -81,7 +81,7 @@ namespace Levy.Common.Agents.Scripts
 		internal static readonly bool ClimbBlocksOn = Environment.GetEnvironmentVariable("LEVY_CLIMBBLOCKS") != "0";
 		/// <summary>Lab switch: LEVY_CLIMBWALK=0 climbs straight up from where the body stands, never walking an open way up first.</summary>
 		internal static readonly bool ClimbWalkOn = Environment.GetEnvironmentVariable("LEVY_CLIMBWALK") != "0";
-		private int _walks; private readonly HashSet<Point> _walkedHere = new();
+		private int _walks, _walkBestY, _walkTicks; private bool _walkingUp; private readonly HashSet<Point> _walkedHere = new();
 		/// <summary>
 		/// The cell the body walks to (walk, jump, fall, swim, hanging rope: the planner's walk-only flood) within 60 tiles across that is worth walking to before climbing: the most rows gained toward the goal
 		/// row against the walk, a row counted as 4 tiles of walking (12 when the rows over the body are rock that would have to be dug); null when nothing gains 4 rows or more.
@@ -120,6 +120,13 @@ namespace Levy.Common.Agents.Scripts
 			{ var pf = body.FeetTile; if (_markX == int.MinValue || Math.Abs(pf.X - _markX) + Math.Abs(pf.Y - _markY) >= 3) { _markX = pf.X; _markY = pf.Y; _o.NoteProgress(); } }
 			if (body.IsBusy)
 			{
+				// (agent) the walk up an open way that does not rise for five seconds is not working (the walk stood 24 s at a cave's lip: seg2-032): it is cancelled and the climb goes on from here (LEVY_CLIMBWALK)
+				if (_issued && _walkingUp)
+				{
+					int wy = body.FeetTile.Y;
+					if (wy < _walkBestY) { _walkBestY = wy; _walkTicks = 0; }
+					else if (++_walkTicks > 300) { _walkTicks = 0; _last = "the walk up the open way made no headway for 5 s"; body.Cancel(); }
+				}
 				// a rope or platform climb whose body has not risen to a new row for eight seconds is not working here (a rope with nothing to hang from, a shaft too narrow for the platforms): it is cancelled and the stairs are dug instead
 				if (_issued && _lastWasBuild && ClimbWatchOn)
 				{
@@ -133,7 +140,7 @@ namespace Levy.Common.Agents.Scripts
 			if (f.Y <= _goalY + 1) { Status = "climbed " + Describe(body); return R.Done; }
 			if (_issued)
 			{
-				_issued = false; var lr = body.LastResult;
+				_issued = false; _walkingUp = false; var lr = body.LastResult;
 				if (f.Y < _lastY - 1) { _stall = 0; _o.NoteProgress(); } else _stall++;
 				if (lr != null && !lr.Ok)
 				{
@@ -157,7 +164,7 @@ namespace Levy.Common.Agents.Scripts
 			// beside a cave that went up 15 rows: seg2-032; LEVY_CLIMBWALK)
 			if (ClimbWalkOn && _walks < 3 && !_walkedHere.Contains(f) && WalkUp(ab, f) is Point up)
 			{
-				_walks++; _walkedHere.Add(f); _issued = true; _lastWasBuild = false; global::Levy.Common.Movement.SwitchHits.Hit("CLIMBWALK");
+				_walks++; _walkedHere.Add(f); _issued = true; _lastWasBuild = false; _walkingUp = true; _walkBestY = f.Y; _walkTicks = 0; global::Levy.Common.Movement.SwitchHits.Hit("CLIMBWALK");
 				if (_o.DoAction($"walk up the open way to ({up.X},{up.Y}) first ({f.Y - up.Y} tiles up)", () => ab.GoTo(up, true))) return R.Running;
 				_issued = false;
 			}

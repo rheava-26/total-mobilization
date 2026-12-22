@@ -204,6 +204,7 @@ namespace Levy.Content.NPCs
 		{
 			var ctl = AgentCtl;
 			if (ctl == null) { if (_arPts != null) AgentRopeCancel(); return false; }
+			AgentJumpHoldTick();   // (agent) a climb's held jump (LEVY_HELDJUMP)
 			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this) || AgentRopeTick(); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
 		}
 

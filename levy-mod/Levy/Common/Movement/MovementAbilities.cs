@@ -182,6 +182,10 @@ namespace Levy.Common.Movement
 		public static readonly bool JumpParityOn = Environment.GetEnvironmentVariable("LEVY_JUMPPARITY") != "0";
 		/// <summary>Agent only (LEVY_JUMPPARITY): the launch speed whose arc, under the body's own tick (gravity added, then the move), peaks at <see cref="PlayerRisePx"/>; 0 = from the rise.</summary>
 		public float AgentJumpV0;
+		/// <summary>Lab switch: LEVY_HELDJUMP=0 launches a climb's full jump in one push (the same top, reached 5 ticks sooner than a player's held jump).</summary>
+		public static readonly bool HeldJumpOn = Environment.GetEnvironmentVariable("LEVY_HELDJUMP") != "0";
+		/// <summary>Agent only (LEVY_HELDJUMP): the player's jump speed and hold (Player.jumpSpeed, Player.jumpHeight after the gear), for a climb's held jump.</summary>
+		public float AgentJumpSpeed; public int AgentJumpHoldTicks;
 		/// <summary>The top of a player's held jump in px: the hold (press tick + <paramref name="h"/>) at v - g a tick, then the coast while the speed lasts.</summary>
 		public static float HeldApexPx(float v, int h, float g)
 		{
@@ -221,6 +225,7 @@ namespace Levy.Common.Movement
 					// (agent) the held jump as Player.Update runs it: JumpMovement sets the speed to -jumpSpeed for the hold (the press tick and jumpHeight more), and gravity is added after it every tick, so the
 					// body rises jumpSpeed - gravity a tick while held, then coasts: 98.07 px with the base 5.01 and 15, not 106.5. The body's own arc is launched to peak there (LEVY_JUMPPARITY)
 					if (JumpParityOn) { PlayerRisePx = HeldApexPx(v, h, Player.defaultGravity); AgentJumpV0 = NpcV0ForApex(PlayerRisePx, Player.defaultGravity); }
+					if (HeldJumpOn) { AgentJumpSpeed = v; AgentJumpHoldTicks = h; }
 				}
 				finally { Player.jumpSpeed = s0; Player.jumpHeight = h0; }
 				if (PlayerRisePx > 0f) JumpTiles = Math.Clamp((int)(PlayerRisePx / 16f), 1, LevyConstants.Movement.MaxJumpTiles);

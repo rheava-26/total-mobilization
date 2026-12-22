@@ -1075,10 +1075,19 @@ What the body did, checked against it:
   row so the feet reach it (OBSERVED: 65 pieces for 61 rows, a player's 64). No placement gives lift; every jump starts from the ground
   (`AgentJump` requires it); `BUALIGN` and `PILLARALIGN` slide the body at most 2 px a tick sideways, and only off a wall a teleport set it
   2 px into.
-- **(c) The pace.** After both fixes (climb lab, ch_m055, one run): blocks climb_out 61 rows in 7.3 s (**9.0 rows/s**, 11 blocks),
-  build_up 8.7, platforms **9.8** (sh120: 9.8), rope **6.85** for 60 rows and **7.28** for 200 (205 pieces, as many as the player model):
-  all under the player's numbers above. A pillar cycle is 39 ticks against the player's 32 (the body settles 4 ticks and empties its hands
-  after landing).
+- **The arc's shape.** With the top fixed, the body's arc still reached it in 22 ticks against a player's 27 (one push, then gravity;
+  a player's speed is held for 16 ticks): the same height, less time in the air. In the open-air pillar that made the body 1.5% faster
+  than a player could (2.64 rows/s against 2.6, the climb lab's `open60` station). **Fixed for the climbs (LEVY_HELDJUMP):** a pillar's
+  or a platform climb's full jump holds the player's jump speed (`Player.jumpSpeed` after the gear) for the player's hold
+  (`Player.jumpHeight` + the press tick), gravity after it, then coasts, as `JumpMovement` and `Player.Update` do. OBSERVED: 97.2-98.1 px,
+  the top at 27-30 ticks (sampled every 3), 30-36 ticks in the air on a 6-row step. With a hold of only 15 it rose 93.3 px (the climb's
+  jump is set after that tick's move, so the press tick's rise comes a tick late; the hold is one tick longer to match). The walk's own
+  jumps (ledges, gaps) keep the one-push arc with the player's top: changing their shape changes every jump the route planner and the
+  walk executor are tuned for, so it is a proposal for the movement owner, not done here.
+- **(c) The pace.** After the fixes (climb lab, one run each): blocks in a walled shaft (wall steps) **7.6-7.8 rows/s** (11 blocks for 61
+  rows), platforms **8.7**, go_to with platforms 7.5, a filled pillar in open air (blocks) **2.2** and (platforms) **2.3**, rope **6.85** for 60
+  rows and **7.28** for 200 (205 pieces, as many as the player model): all under the player's numbers above (11.2, 11.2, 2.6, 2.6, 7.05,
+  7.35). A wall-step cycle is 39-42 ticks against the player's 32 (the body settles 4 ticks and empties its hands after landing).
 - **PILLARSTEP's 11 blocks for 61 rows** are the wall steps above: one block at the top of each 6-row jump, held by the shaft's wall (a
   background wall or the block beside), the rows between left open, as a platform ladder leaves them. No block is reused or taken: the
   climbs mine only overhead, with the bag's pickaxe through `ItemCheck` (`MineAction`), and what they mine drops as items.

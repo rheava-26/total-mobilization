@@ -43,7 +43,7 @@ namespace Levy.Common.Agents.Link
 				cx += w + 2; return s;
 			}
 			// the whole mass is stone (with a stone wall behind every tile), the stations are carved out of it
-			int xMax = X + 6 * 26 + 2 * 42 + 132 + 10;
+			int xMax = X + 6 * 26 + 2 * 42 + 42 + 132 + 10;
 			Box(X - 3, xMax + 3, yTop, yBot, Stone);
 
 			foreach (int depth in new[] { 60, 120, 200 })
@@ -84,6 +84,18 @@ namespace Levy.Common.Agents.Link
 				s.Start = new Point(x0 + 4, floorRow - 1); s.Goal = new Point(x0 + 18, topRow - 1);
 				s.Extra["rise"] = rise; s.Extra["steps"] = new JArray(gaps); s.Extra["top_feet_row"] = topRow - 1;
 				list.Add(s);
+			}
+			{
+				// an open cavern with no walls behind and nothing beside the climb: a platform or block holds only on the one under it (a pillar), 55 rows up from the floor
+				var s = Cell("open60", 40); s.Depth = 55;
+				if (Want(s.Id))
+				{
+					int x0 = s.X0;
+					Box(x0 + 1, x0 + 38, T - 8, T + 60, (x, y) => { Tile t = Main.tile[x, y]; t.ClearEverything(); });
+					s.Start = new Point(x0 + 19, T + 60); s.Goal = new Point(x0 + 19, T + 5);
+					s.Extra["top_feet_row"] = T + 5; s.Extra["shaft_x"] = x0 + 19;
+					list.Add(s);
+				}
 			}
 			{
 				// the long way down: from the room at the top (home) a corridor runs 95 tiles east, a winding drop of 5-row ledges goes 90 rows down, and a corridor runs back west under home: the body ends

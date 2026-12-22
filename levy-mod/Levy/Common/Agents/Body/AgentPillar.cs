@@ -35,11 +35,13 @@ namespace Levy.Common.Agents.Body
 		/// The slide (px, smallest first, at most 6) that clears the two rows over the body's head of solid tiles in every column the body covers, the body staying clear of solids where it stands and over the pillar's column;
 		/// 0 when the rows overhead are already clear or no slide clears them (a roof over the pillar column itself is mined as before).
 		/// </summary>
+		private static bool BuAlignOn => BuildUpAction.BuAlignOn;
 		internal static float AlignShift(NPC n, int headRow)
 		{
 			bool Clear(float left)
 			{
-				int x0 = (int)(left / 16f), x1 = (int)((left + n.width - 1f) / 16f);
+				// (the box's true right edge: a body 0.6 px into the next column bumps a block there as the collision sees it, where (width - 1) did not; seg3-064's pillar jumps hit it seven times)
+				int x0 = (int)(left / 16f), x1 = BuAlignOn ? (int)Math.Ceiling((left + n.width) / 16f - 0.001f) - 1 : (int)((left + n.width - 1f) / 16f);
 				for (int x = x0; x <= x1; x++) for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(x, headRow - k)) return false;
 				return true;
 			}
@@ -98,6 +100,7 @@ namespace Levy.Common.Agents.Body
 			_type = b.Bag[_slot].type;
 			Point f = b.FeetTile; _startY = f.Y; _goalY = f.Y - _tiles;
 			if (!TileNav.InBounds(f.X, _goalY - 6)) return Fail("the climb would leave the world");
+			b.HeldJump = true;   // (agent) its jumps are held jumps (LEVY_HELDJUMP)
 			return null;
 		}
 

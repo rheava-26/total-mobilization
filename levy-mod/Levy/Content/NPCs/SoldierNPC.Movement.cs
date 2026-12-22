@@ -726,6 +726,15 @@ namespace Levy.Content.NPCs
 			if (Math.Abs(NPC.velocity.X) < StopBelowPx) NPC.velocity.X = 0f;
 		}
 
+		/// <summary>(agent) Ticks left of a held jump (LEVY_HELDJUMP): while above 0 and still rising, the upward speed is set back to the player's jump speed each tick, before gravity.</summary>
+		private int _agentJumpHold;
+		internal void AgentJumpHoldTick()
+		{
+			if (_agentJumpHold <= 0) return;
+			if (NPC.velocity.Y >= 0f || Abilities == null) { _agentJumpHold = 0; return; }   // (a roof stopped it, or it landed: the hold ends, as Player.JumpMovement's does at velocity 0)
+			NPC.velocity.Y = -Abilities.AgentJumpSpeed; _agentJumpHold--;
+		}
+
 		/// <summary>v = sqrt(2 g h); the small offset keeps the arc from passing through exactly 0 (the grounded test).</summary>
 		private float JumpSpeedFor(int tiles)
 		{
@@ -747,6 +756,10 @@ namespace Levy.Content.NPCs
 			{
 				if (swimJump) tiles = Math.Max(tiles, Math.Min(Abilities.JumpTiles, MaxJumpTiles));   // (out of the water a player holds the jump: the water drags the first rows of it)
 				NPC.velocity.Y = -JumpSpeedFor(tiles);
+				_agentJumpHold = 0;
+				// (agent) a climb's full jump rises as a player's held jump does: the jump speed held for the hold's ticks, gravity after it, then the coast (the same top, reached in 27 ticks, not 22; LEVY_HELDJUMP)
+				if (!swimJump && Abilities != null && Abilities.AgentJumpHoldTicks > 0 && tiles >= Abilities.JumpTiles && AgentCtl is global::Levy.Common.Agents.Body.AgentBody hjb && hjb.HeldJump)
+				{ NPC.velocity.Y = -Abilities.AgentJumpSpeed; _agentJumpHold = Abilities.AgentJumpHoldTicks + 1; global::Levy.Common.Movement.SwitchHits.Hit("HELDJUMP"); }   // (+1: a climb's jump is set after this tick's move, so the press tick's own rise comes a tick later; 16 rising ticks as a player's, OBSERVED 93.3 px with 15)
 				NPC.netUpdate = true;
 				if (DodgeDebug) Levy.Instance?.Logger.Info($"JUMPDBG t={Main.GameUpdateCount} {SoldierName} tiles={tiles} from {string.Join('<', new System.Diagnostics.StackTrace(false).GetFrames().Skip(1).Take(3).Select(fr => fr.GetMethod()?.Name))} state={State}");
 				return true;

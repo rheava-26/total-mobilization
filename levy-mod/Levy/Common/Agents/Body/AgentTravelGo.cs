@@ -248,7 +248,7 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult LegEnd(AgentBody b, AgentActionResult r)
 		{
 			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
-			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
+			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false; b.HeldJump = false;
 			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
 			if (r.Ok && idle) r = Fail($"the dig toward {P(leg.To)} mined nothing and the body did not move");
 			if (r.Ok && leg.Kind == Wayfinder.EClimb && b.FeetTile.Y >= _legFeet.Y) r = Fail($"the climb at ({_legFeet.X},{_legFeet.Y}) did not raise the body: {r.Reason}");   // (a build-up that ends at once without rising looped the plan 40 times: squad-068)

@@ -103,21 +103,31 @@ namespace Levy.Content.NPCs
 		internal int[] OvCensus;
 		/// <summary>The agent led the body at the last think (the census counts only then).</summary>
 		private bool _ovLead;
+		/// <summary>An agent body (set each think): the run recorder's sample carries which system decided its goal at the last think and which moved it instead of the walk lately.</summary>
+		private bool _ovRec;
+		internal int OvBrainSlot = -1, OvMoveSlot = -1; internal uint OvMoveTick;
+		/// <summary>The system that decided this agent body's goal at its last think (a census slot name), for the run recorder; "" for an ordinary levy.</summary>
+		internal string OvBrainName => OvBrainSlot >= 0 ? AgentOverlap.CNames[OvBrainSlot] : "";
+		/// <summary>The system that last moved this agent body instead of its walk (dodge, knockback, a hook, ...), if that was within <paramref name="window"/> ticks; else "".</summary>
+		internal string OvMoveRecent(uint window) => OvMoveSlot >= 0 && Main.GameUpdateCount - OvMoveTick <= window ? AgentOverlap.CNames[OvMoveSlot] : "";
 		private void OvBeginThink()
 		{
-			_ovRoutLed = false;
+			_ovRoutLed = false; _ovRec = AgentBodyOn;
 			if (OvCensus == null) { if (!AgentBodyOn || !global::Levy.Common.Agents.Link.AgentLinkLab.On) { _ovLead = false; return; } OvCensus = new int[AgentOverlap.CCount]; }
 			_ovLead = AgentBodyOn && AgentLeads;
 		}
 		/// <summary>The brain slot that decided this think (counts the think's ticks).</summary>
-		private void OvThink(int slot) { if (OvCensus != null && _ovLead && slot >= 0) OvCensus[slot] += LevyConstants.ThinkIntervalTicks; }
+		private void OvThink(int slot) { if (_ovRec) OvBrainSlot = slot; if (OvCensus != null && _ovLead && slot >= 0) OvCensus[slot] += LevyConstants.ThinkIntervalTicks; }
 		/// <summary>A movement slot that took this tick.</summary>
-		private void OvMove(int slot) { if (OvCensus != null && _ovLead) OvCensus[slot]++; }
-		/// <summary>A system after the think changed the goal the think left: count its slot.</summary>
+		private void OvMove(int slot) { if (_ovRec) { OvMoveSlot = slot; OvMoveTick = Main.GameUpdateCount; } if (OvCensus != null && _ovLead) OvCensus[slot]++; }
+		/// <summary>A system after the think changed the goal the think left: it decided this think (the recorder's slot; the census counts it while the agent leads).</summary>
 		private void OvPost(ref bool hadGoal, ref Vector2 goal, int slot)
 		{
-			if (OvCensus == null) return;
-			if (hadGoal != HasMoveGoal || (HasMoveGoal && goal != MoveGoal)) { if (_ovLead) OvCensus[slot] += LevyConstants.ThinkIntervalTicks; hadGoal = HasMoveGoal; goal = MoveGoal; }
+			if (!_ovRec) return;   // an ordinary levy: nothing is kept
+			if (hadGoal == HasMoveGoal && (!HasMoveGoal || goal == MoveGoal)) return;
+			OvBrainSlot = slot;
+			if (OvCensus != null && _ovLead) OvCensus[slot] += LevyConstants.ThinkIntervalTicks;
+			hadGoal = HasMoveGoal; goal = MoveGoal;
 		}
 		internal void OvReset() { if (OvCensus != null) Array.Clear(OvCensus, 0, OvCensus.Length); }
 		/// <summary>Counts a rule that gave way to the agent; always true (for a condition chain).</summary>

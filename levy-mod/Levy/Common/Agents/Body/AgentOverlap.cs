@@ -32,7 +32,7 @@ namespace Levy.Common.Agents.Body
 		public static bool HookFollow = Env("LEVY_AGENTHOOKFOLLOW");
 		/// <summary>LEVY_AGENTOOA=0: the Old One's Army takes an agent body off the field (and keeps it off), or calls it up to a human's sentry banner.</summary>
 		public static bool Ooa = Env("LEVY_AGENTOOA");
-		/// <summary>LEVY_AGENTROOM=0: an agent body waits to respawn while the army fills "Soldiers on screen" (the render cap), and a boss that needs NPC slots may take an agent body off the field.</summary>
+		/// <summary>LEVY_AGENTROOM=0: an agent body waits to respawn while the army fills "Soldiers on screen" (the render cap).</summary>
 		public static bool Room = Env("LEVY_AGENTROOM");
 		/// <summary>LEVY_AGENTRESERVE=0: Stand down all (and a card's Reserve) puts an agent body in the reserve with its commander's army: the body leaves the world.</summary>
 		public static bool Reserve = Env("LEVY_AGENTRESERVE");

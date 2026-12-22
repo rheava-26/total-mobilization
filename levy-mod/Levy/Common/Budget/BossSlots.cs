@@ -163,7 +163,6 @@ namespace Levy.Common.Budget
 			{
 				NPC n = Main.npc[i];
 				if (!n.active || n.ModNPC is not SoldierNPC s || s.Hostile || s.Record == null || s.IsMilitia) continue;
-				if (global::Levy.Common.Agents.Body.AgentOverlap.Room && global::Levy.Common.Agents.Body.AgentSwitch.On(s.Record)) continue; // (agent) a boss making room never takes an agent body off the field: it is a player (AGENTROOM)
 				float d = Vector2.DistanceSquared(n.Center, at);
 				if (d > bd) { bd = d; best = i; }
 			}

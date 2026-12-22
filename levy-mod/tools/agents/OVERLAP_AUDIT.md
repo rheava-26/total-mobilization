@@ -177,7 +177,7 @@ keeps its own footing, as moveplan decided for AGENTMARCH.
 | AGENTFALLBACK | `Autonomy_FallBack` | an agent body never falls back to its commander nor regenerates by the fall-back. |
 | AGENTHOOKFOLLOW | `HookFollowCommander` | an agent body never casts its hook after its commander (its walk runs in State Follow). |
 | AGENTOOA | `OldOnesArmySystem` (`BlocksSpawn`, `PickCallups`, the stand-down) | the Old One's Army never takes an agent body off the field, never blocks its respawn, never calls it up to a sentry banner. |
-| AGENTROOM | `RosterSystem.SpawnBody`, `BossSlots.FarthestLevy` | an agent body respawns whatever the render cap ("Soldiers on screen"); a boss making room never retires an agent body. The boss-room reserve still holds a respawn while a boss's slots are short. |
+| AGENTROOM | `RosterSystem.SpawnBody` | an agent body respawns whatever the render cap ("Soldiers on screen"). The boss-room reserve still holds a respawn while a boss's slots are short. |
 | AGENTRESERVE | `RosterSystem.Demobilize`, `SetReserveAll` | Reserve and Stand down all never put an agent body in the reserve. |
 
 Lab infrastructure: a census per agent body (`OvCensus`, lab only) of which system decided for it while its agent led it,
@@ -218,7 +218,7 @@ trigger present), then on. Two runs (ov1, ov2) on the first build; the census is
 | 17-21, 23, 24 | blast avoid, arena box, threat dodge, charge lane, worm dodge, fall catch, knockback, player nudge | reflexes or world walls: each lasts ticks, then the action's walk takes over again with its route intact (the 3-slime walk: 9 ticks of dodge, 12-36 of knockback). The nudge pushes a respawned body out of the stand-in commander at the world spawn (a few px). |
 | 25 | set-bonus dashes (God Slayer, Solar Flare) | combat moves of endgame sets the agent equipped; INFERRED rare, not measured. |
 | 26 | the Avatar of Emptiness void hold (Wrath of the Gods) | every agent body is held still in the void (it has no Follow order). Wrath of the Gods is not in the lab's mods, so it has no lab check; the fix would be one line in `AvatarMode` (an agent body gets mode 0, or 1 with wings). Proposal only. |
-| 29 (half) | a boss's room reserve holding a respawn | the NPC table is a hard limit; the boss's segments need the slots. AGENTROOM only lifts the render cap and keeps agent bodies out of the boss's retire list. The retire half has no lab check (filling 200 NPC slots in the lab is out of reach); it is the same one-line test as the render cap. |
+| 29 | a boss making room retires the farthest levy body, agent bodies included; its reserve holds a respawn | the NPC table is a hard limit and the boss's segments need the slots. Retiring an agent body is the same overlap as the render cap, but a lab check needs the whole NPC table full of levy bodies (about 195 on a shared 4-core box), so it is a proposal: `BossSlots.FarthestLevy` skips agent records (one line, as AGENTROOM does in `SpawnBody`). |
 | 32 | Mind Link (single player) | a human taking a body on purpose. Its "via death" pick takes the next levy, agent bodies included: proposal, `MindControl.PickNext` skips agent records. |
 
 ## Proposals that touch ordinary levies (not applied)
@@ -240,4 +240,17 @@ trigger present), then on. Two runs (ov1, ov2) on the first build; the census is
 - The Haikus' "aggressive" stance (above) costs them more than any single movement bug in the squad run. The tool text could say that
   aggressive also chases what it sees, wherever that is.
 
-(The gates follow.)
+## Measuring the next run
+
+The run recorder's sample now ends with `brain, move` (viewer/FORMAT.md): which Levy system decided the agent body's goal at its last
+think, and which moved it instead of its walk since the last sample. The 12-20 runs could only show the Levy state (Engage, Routed,
+...); dodges, hooks, stand-aways and the decoy left it at Follow or Idle. `overlap_measure.py run.jsonl.gz [...] --view view.jsonl.gz
+[...]` prints the tables above, and a table of who decided while each action ran when the new fields are there.
+
+## Gates
+
+- Overlap section (`AL_ONLY_OVERLAP=1`, tML 08, ports 9680/9681): 26/26 pass, 0 exception lines (ov3, the rule build 2f8d38f).
+- Full agent lab (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`) on 2f8d38f: **535 pass / 4 fail, 74 exception lines**; moveplan's
+  tip had 510 / 4 / 74. The 25 new passes are this section; the four failures are the same four moveplan's tip has (the explore
+  check with a hostile inside rock, the two craft rope checks, the agentfix dig under a world Work Bench); the 74 lines are the lab's
+  own fault tests (34 silently caught, the recipe-hook and bad-argument checks).

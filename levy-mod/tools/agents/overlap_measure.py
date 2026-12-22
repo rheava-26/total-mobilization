@@ -37,7 +37,8 @@ def load(path):
                 for a in o["a"]:
                     if a[1] is None: continue
                     samples[a[0]].append(dict(tick=o["tick"], x=a[1], y=a[2], hp=a[3], hpmax=a[4], state=a[5], action=a[6], script=a[7], target=a[8],
-                                             dead=(a[12] if len(a) > 12 else 0), prog=(a[13] if len(a) > 13 else "")))
+                                             dead=(a[12] if len(a) > 12 else 0), prog=(a[13] if len(a) > 13 else ""),
+                                             ovb=(a[14] if len(a) > 14 else None), ovm=(a[15] if len(a) > 15 else None)))
             elif t == "e": events[o.get("agent")].append(o)
             elif t == "d": decisions[o.get("agent")].append(o)
     return hdr, samples, events, decisions
@@ -153,6 +154,9 @@ def main():
                 c["stuck"] += stuck; c["stuck_eng"] += stuck_eng; c["shot_near"] += shots; c["enemy_near"] += enem
                 for k, v in st.items():
                     if k not in ("Follow", "Idle", "Engage"): c["state:" + k] += v
+                for s in run:
+                    if s.get("ovb"): c["brain:" + s["ovb"]] += 1
+                    if s.get("ovm"): c["move:" + s["ovm"]] += 1
                 if eng: c["inst_eng"] += 1
                 hand = all(not s["script"] for s in run)
                 if hand:
@@ -194,6 +198,13 @@ def main():
     T = Counter()
     for c in tot.values(): T.update(c)
     print(f"| **all** | {T['inst']} | {s_(T['samples'])} | {s_(T['engage'])} | {100.0 * T['engage'] / max(1, T['samples']):.1f} | {T['inst_eng']} | {s_(T['stuck'])} | {s_(T['stuck_eng'])} | {s_(T['shot_near'])} | {s_(T['enemy_near'])} | | {T['ended']} | {T['ok']} | {T['ended_eng']} | {T['ok_eng']} |")
+    if any(k.startswith("brain:") for k in T):
+        print("\nWho decided the body's goal while each action ran (run recorder `brain`, 12-22 on), and what moved it instead of the walk (`move`), seconds:\n")
+        bk = sorted({k for c in tot.values() for k in c if k.startswith("brain:")}); mk = sorted({k for c in tot.values() for k in c if k.startswith("move:")})
+        print("| action | " + " | ".join(k[6:] for k in bk) + " | " + " | ".join("moved: " + k[5:] for k in mk) + " |")
+        print("|---|" + "---|" * (len(bk) + len(mk)))
+        for name, c in sorted(tot.items(), key=lambda kv: -kv[1]["samples"]):
+            print(f"| {name} | " + " | ".join(s_(c[k]) for k in bk) + " | " + " | ".join(s_(c[k]) for k in mk) + " |")
     print("\nScripts with no body action running (the script between actions, or suspended):\n")
     print("| script | secs | engage s | suspended 'fighting' s | stuck s | stuck in engage s | other states |")
     print("|---|---|---|---|---|---|---|")

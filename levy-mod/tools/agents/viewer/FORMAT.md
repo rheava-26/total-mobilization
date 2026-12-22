@@ -7,7 +7,7 @@ Two recordings per run, both in the run folder, both JSON lines. `runview.py` re
 Row type is the `t` field: `header`, `s`, `d`, `e`, `c`, `m`.
 
 - `header` has `format` (2 when `view.jsonl` exists), `view` ("view.jsonl"), world size, spawn and agent list.
-- `s` sample every 30 ticks: `[id, x, y, hp, hpmax, state, action, script, target]` then, new runs only, `mana, manamax, defense, dead(0/1), scriptProgress`.
+- `s` sample every 30 ticks: `[id, x, y, hp, hpmax, state, action, script, target]` then, new runs only, `mana, manamax, defense, dead(0/1), scriptProgress`, then (overlap, 12-22 on) `brain, move`: the Levy system that decided the body's goal at its last think (`order` = the agent's action or its standing still, `march` / `hold` = the action led through a fight, `engage` = the combat AI's footwork, `routed`, `rout_led`, `flee`, `fallback`, `grace`, `resupply`, `unarmed`, `bodyguard`, `blast`, `arena`, `other`) and the one that moved it instead of its walk since the last sample (`dodge`, `charge_lane`, `set_dash`, `hook_flight`, `hook_altitude`, `hook_follow`, `hook_other`, `knock`, `avatar`; "" for none). `tools/agents/overlap_measure.py` reads them.
 - `d` decision (a tool call and its result; args over 6000 chars are stored as `{_cut, _len}`), `e` event, `c` chat line.
 - `m` map snapshot: a PNG in `maps/`, 2 tiles per pixel (4 when the view record is on), about every `LEVY_AGENT_MAP_MIN` minutes.
 

@@ -844,7 +844,7 @@ namespace Levy.Content.NPCs
 		/// <summary>Posts, holds, settlements and commanders bound how far a soldier may be dragged by a target.</summary>
 		private bool WithinChaseBounds(NPC target, float rangeTiles)
 		{
-			if (HoldPosition && !LevyUtil.WithinTiles(Record.HoldPos, target.Center, LevyConstants.HoldChaseLimit + rangeTiles)) return false;
+			if (HoldPosition && !LevyUtil.WithinTiles(Record.HoldPos, target.Center, HoldTargetTiles(rangeTiles))) return false;
 			if ((Record.Order == SoldierOrder.Patrol || (IsMilitia && !Roaming)) && TryNearestPatrolPoint(out var post)
 				&& !LevyUtil.WithinTiles(post, target.Center, LevyConstants.PostChaseLimit + rangeTiles)) return false;
 			if (IsMilitia)
@@ -2002,7 +2002,7 @@ namespace Levy.Content.NPCs
 
 		private void ApplyChaseClamp(ref Vector2 goal, bool skipFollow = false)
 		{
-			if (HoldPosition) ClampToCircle(ref goal, Record.HoldPos, LevyConstants.HoldChaseLimit);
+			if (HoldPosition) ClampToCircle(ref goal, Record.HoldPos, HoldLeash);
 			if ((Record.Order == SoldierOrder.Patrol || (IsMilitia && !Roaming)) && TryNearestPatrolPoint(out var post)) ClampToCircle(ref goal, post, LevyConstants.PostChaseLimit);
 			if (IsMilitia)
 			{
@@ -2861,7 +2861,7 @@ namespace Levy.Content.NPCs
 			if (!FindFlatStep(dir, DisperseSteps(), out Vector2 dest)) return false;
 			float leeway = LevyConstants.IdleSlotLeewayTiles * LevyConstants.TilePx;
 			dest.X = MathHelper.Clamp(dest.X, _idleSlotX - leeway, _idleSlotX + leeway);
-			if (HoldPosition) ClampToCircle(ref dest, Record.HoldPos, LevyConstants.HoldChaseLimit);
+			if (HoldPosition) ClampToCircle(ref dest, Record.HoldPos, HoldLeash);
 			if (Math.Abs(dest.X - NPC.Center.X) < LevyConstants.TilePx) return false;
 			_nudgeNextTick = now + LevyConstants.DispersionNudgeCooldownTicks;
 			_idleNextDecisionTick = Math.Max(_idleNextDecisionTick, now + LevyConstants.DispersionNudgeCooldownTicks);

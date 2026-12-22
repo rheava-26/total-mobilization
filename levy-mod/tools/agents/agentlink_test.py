@@ -1693,7 +1693,7 @@ def e2e_mine(tk, adm):
 def e2e_placefix(tk, adm):
     """The agent-tool problems of the 2026-12-20 squad run."""
     x0, y0 = adm["x0"], adm["y0"]; f = y0 - 1; SX = x0 + 440; aid = adm["id"]
-    BENCH, FURN, GRASS_T, TREE_T, AMETHYST_T, GOLD_T = 18, 17, 2, 5, 63, 8
+    BENCH, FURN, GRASS_T, TREE_T, AMETHYST_T, GOLD_T = 18, 17, 2, 5, 67, 8
     want = set((os.environ.get("AL_PLACEFIX") or "place,wait,give,bounds,vein,shelter").split(","))
     settle(tk); tool(tk, "cancel_script"); admin("lab_set_time", day=True)
     t0 = time.time()
@@ -1730,7 +1730,7 @@ def e2e_placefix(tk, adm):
         r, t = place("Work Bench", SX + 3, f)
         n = len(admin("lab_find_tile", type=BENCH, x0=SX - 8, x1=SX + 12, y0=f - 4, y1=f))
         check("placefix place: a Work Bench asked over a hole goes to the nearest spot that takes it, and the answer says so", n == 2 and "nearest spot" in t, f"{t[:260]} | bench tiles {n}")
-        stage(); set_tiles([[x, y0, -1] for x in range(SX - 14, SX + 30) if (x - SX - 4) % 3 == 0]); set_tiles(box_tiles(SX - 1, SX + 1, y0, y0, 1)); at(SX, f); have("Furnace", 1)
+        stage(); set_tiles([[x, y0, -1] for x in range(SX - 14, SX + 30) if (x - SX - 4) % 3 == 0]); at(SX, f); have("Furnace", 1)
         r, t = place("Furnace", SX + 4, f)
         check("placefix place: with no spot anywhere the refusal names the gap and how to fill it", refused(r) and "flat solid tiles" in t and "fill the gap at (" in t, t[:400])
         stage(); at(SX, f); have("Stone Block", 5)
@@ -1752,6 +1752,15 @@ def e2e_placefix(tk, adm):
         check("placefix place: grass seeds are sown onto dirt as a player sows them", tile(SX + 3, y0) == GRASS_T, t[:300])
 
     if "wait" in want:
+        # an enemy that stays away is left there: the wait does not walk off after it
+        stage(); at(SX, f); admin("lab_heal"); time.sleep(2.0)
+        sx = body(tk)["x"]; h = admin("lab_hold_npc", type=3, x=sx + 10, y=f - 1)
+        tool(tk, "body_wait", ticks=600); tool(tk, "resume"); xs = []; t0 = time.time()
+        while time.time() - t0 < 9:
+            xs.append(body(tk)["x"]); time.sleep(0.8); tool(tk, "resume")
+        note(f"placefix wait held enemy 10 tiles off: body x {xs} from {sx}")
+        check("placefix wait: a waiting body does not walk off after an enemy that stays 10 tiles away", max(abs(x - sx) for x in xs) <= 4, f"from {sx}: {xs}")
+        admin("lab_release_npc", who=h["who"]); admin("lab_heal"); settle(tk)
         stage(); at(SX, f)
         z = admin("lab_spawn_enemy", type=3, x=SX + 2, y=f)   # a zombie beside the waiting body
         life0 = admin("lab_npc", who=z["who"])["life"]
@@ -1765,7 +1774,27 @@ def e2e_placefix(tk, adm):
         note(f"placefix wait: zombie life {life0} -> {lo} over {len(seen)} samples; body ({b['x']},{b['y']}) {b.get('last_result')} dbg {adm_try('lab_fight_debug', agent=aid)}")
         check("placefix wait: a waiting body strikes the zombie beside it", lo <= life0 - 20 or lo == 0, f"zombie {life0} -> {lo}")
         admin("lab_clear_hostiles"); settle(tk)
-
+        # what killed the squad's resting bodies: a Clad Crab (Calamity only), and a Demon Eye from above at night
+        for label, who in (("Clad Crab", "CalamityMod/CladCrab"), ("Demon Eye", None)):
+            t = (adm_try("lab_npc_type", name=who) or {}).get("type") if who else 2
+            if not t: note(f"placefix wait: no {label} in this mod set"); continue
+            stage(); at(SX, f); admin("lab_set_time", day=who is not None)
+            z = admin("lab_spawn_enemy", type=t, x=SX + 3, y=f - (0 if who else 6))
+            life0 = admin("lab_npc", who=z["who"])["life"]; hp0 = body(tk)["hp"]
+            tool(tk, "body_wait", ticks=900); tool(tk, "resume"); seen = []; dbg = []; t0 = time.time()
+            while time.time() - t0 < 20:
+                e = admin("lab_enemy_pos", who=z["who"]); seen.append((e["life"] if e["active"] else 0, e["x"] - SX))
+                d = adm_try("lab_fight_debug", agent=aid) or {}; dbg.append(f"{d.get('state')}/{d.get('target')}@{body(tk)['x'] - SX}")
+                if seen[-1][0] <= 0: break
+                time.sleep(0.8); tool(tk, "resume")
+            lo = min(v[0] for v in seen); b = body(tk)
+            note(f"placefix wait {label}: life {life0} -> {lo}; samples {seen[:30]}; brain {dbg[:30]}; body hp {hp0} -> {b['hp']} at ({b['x']},{b['y']})")
+            check(f"placefix wait: a waiting body strikes the {label} that comes at it", lo < life0, f"{life0} -> {lo}")
+            admin("lab_clear_hostiles"); settle(tk); t0 = time.time()
+            while time.time() - t0 < 60:
+                if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+                time.sleep(1.0)
+            admin("lab_heal")
     if "give" in want:
         stage(); at(SX, f)
         friend = admin("lab_second_agent", id="pf2", name="Pvt. Mate", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)

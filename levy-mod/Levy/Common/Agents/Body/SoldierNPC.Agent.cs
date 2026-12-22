@@ -54,6 +54,20 @@ namespace Levy.Content.NPCs
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 
+		/// <summary>An agent body in body_wait guards its spot: it fights what comes to it and does not walk off after what stays away. LEVY_WAITGUARD=0 leaves a waiting body the hold leash of 15 tiles.</summary>
+		internal static readonly bool WaitGuardOn = Environment.GetEnvironmentVariable("LEVY_WAITGUARD") != "0";
+		/// <summary>How far (tiles) from its spot a waiting agent body goes to strike.</summary>
+		internal const int WaitLeashTiles = 4;
+		private bool AgentWaiting => WaitGuardOn && AgentBodyOn && AgentCtl?.CurrentAction == "wait";
+		/// <summary>The leash of a holding body in tiles.</summary>
+		private int HoldLeash => AgentWaiting ? WaitLeashTiles : LevyConstants.HoldChaseLimit;
+		/// <summary>How far from the held spot a target may be: the leash plus the weapon's reach. A waiting melee body counts the leash alone, its acquire range is a hunting range.</summary>
+		private float HoldTargetTiles(float rangeTiles) => AgentWaiting ? WaitLeashTiles + (PositionsAsMelee ? 0f : rangeTiles) : LevyConstants.HoldChaseLimit + rangeTiles;
+		/// <summary>A hit while waiting (a knock across the floor included): the body guards where it is now, so what struck it is in its leash.</summary>
+		internal void AgentWaitHit() { if (WaitGuardOn && AgentBodyOn) Record.HoldPos = NPC.Center; }
+		/// <summary>body_wait starts: the spot it waits on is the one it guards.</summary>
+		internal void AgentWaitHere() { if (!WaitGuardOn || !AgentBodyOn) return; HoldPosition = true; Record.HoldPos = NPC.Center; TargetIndex = -1; }
+
 		/// <summary>Brain hook (top of ThinkOrder). True when the agent action set the goal this think (the brain stops here).</summary>
 		internal bool Agent_Think(int now)
 		{
@@ -78,7 +92,7 @@ namespace Levy.Content.NPCs
 			if (ctl.WantStill)
 			{
 				ClearGoal(); SetState(SoldierState.Idle);
-				HoldPosition = true; Record.HoldPos = NPC.Center;
+				HoldPosition = true; if (!AgentWaiting) Record.HoldPos = NPC.Center;
 				return true;
 			}
 			// no action running: the body stands where it is. Levy's brain never sweeps, follows or wanders for an agent body. The agent's own set_tactics stance "aggressive" (search and destroy) or "free" only lets the

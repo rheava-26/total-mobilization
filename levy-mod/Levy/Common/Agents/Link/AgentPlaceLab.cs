@@ -11,6 +11,7 @@ namespace Levy.Common.Agents.Link
 		public static void Register()
 		{
 			AgentAdmin.Extra["lab_items_clear"] = j => { int n = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) { Main.item[i].TurnToAir(); Main.item[i].active = false; n++; } return n; };
+			AgentAdmin.Extra["lab_npc_type"] = j => Terraria.ModLoader.ModContent.TryFind<Terraria.ModLoader.ModNPC>((string)j["name"], out var m) ? new JObject { ["type"] = m.Type } : new JObject();
 			// what the body's combat brain sees right now: why a body does or does not fight
 			AgentAdmin.Extra["lab_fight_debug"] = j =>
 			{

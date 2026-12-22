@@ -268,6 +268,11 @@ namespace Levy.Common.Agents.Link
 					Box(x0 + 16, x0 + 20, f, f + 44, Open);
 					s.Start = P(x0 + 4, f - 1); s.Goal = P(x0 + 32, f - 1); s.Extra["bottom"] = new JArray(x0 + 18, f + 44);
 				}
+				{ // an idle body with a slime across a shaft 3 wide and 44 deep (a fall that kills): Levy's own chase must stop at the edge (rc328 respawn section)
+					var s = Cell("idle_shaft", 40); int x0 = s.X0, f = s.F;
+					Box(x0 + 12, x0 + 14, f, f + 44, Open);
+					s.Start = P(x0 + 26, f - 1); s.Goal = P(x0 + 4, f - 1); s.Extra["bottom"] = new JArray(x0 + 13, f + 44);
+				}
 				{ // the same gap with its far side three rows higher: the jump lands only while the body keeps going
 					var s = Cell("gap_deep_up", 40); int x0 = s.X0, f = s.F;
 					Box(x0 + 16, x0 + 20, f, f + 44, Open); Box(x0 + 21, x0 + 39, f - 3, f - 1, Stone);

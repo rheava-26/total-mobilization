@@ -3556,7 +3556,19 @@ def e2e_move():
             import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
     if "air" in parts:   # (combatleash, opt-in) a script's walk across a deep gap, with a hostile coming close mid-jump: the body must not drop into the gap
         try:
-            for si in range(2):
+            for rep in range(3):   # an idle body (no action) with a slime across a deep shaft: Levy's own chase must not walk it off the edge
+                ca = admin("lab_move_course", set="air"); st = [x for x in ca["stations"] if x["id"] == "idle_shaft"][0]; aid = adm["id"]
+                mv_reset(tk, adm); admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+                tp(adm, *st["start"]); admin("lab_move_kit", agent=aid, items=KW); time.sleep(0.5)
+                admin("lab_move_track", agent=aid, start=True)
+                sl = admin("lab_spawn_enemy", type=1, x=st["goal"][0], y=st["goal"][1])
+                time.sleep(20.0)
+                rep_ = admin("lab_move_track", agent=aid, stop=True) or {}; b = body(tk); admin("lab_clear_hostiles")
+                rec = {"label": f"idle_shaft{rep}", "trial": "idle", "tool": "-", "start": st["start"], "goal": st["goal"], "end": [b.get("x"), b.get("y")], "reached": (rep_.get("deaths") or 0) == 0 and (rep_.get("max_feet_y") or 0) < st["f"] + 3, "ended": "idle", "text": f"slime {sl}", "secs": 20}
+                for k in ("deaths", "falls", "fall_damage", "min_life", "max_feet_y", "switch_hits", "samples", "fight_trace"): rec[k] = rep_.get(k)
+                with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
+                log(f"MOVE idle_shaft{rep}/idle alive={(rep_.get('deaths') or 0) == 0} max_feet_y={rep_.get('max_feet_y')} (floor {st['f'] - 1}) falls={rep_.get('falls')}/{rep_.get('fall_damage')}dmg min_life={rep_.get('min_life')} end={rec['end']}")
+            for si in (0, 2):
                 for rep, md in enumerate((20, 30, 40)):   # the hostile comes when the drop under the body first reaches md rows: early, mid and late in the jump
                     ca = admin("lab_move_course", set="air"); st = ca["stations"][si]
                     mv_trial(tk, adm, f"{st['id']}{rep}", "queue_go", "script:queue", {"steps": [{"action": "go_to", "tile": st["goal"], "walk_only": True}]}, KW, 40, st["start"], st["goal"], {"expect": "reach", "air_arm": [1, 2, -2, md]})

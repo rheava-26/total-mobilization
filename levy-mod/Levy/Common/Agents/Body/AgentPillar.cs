@@ -28,6 +28,33 @@ namespace Levy.Common.Agents.Body
 			ushort ty = t.TileType;
 			return !Main.tileSolid[ty] && !Main.tileSolidTop[ty] && !Main.tileRope[ty] && !Main.tileCut[ty] && !TileID.Sets.BreakableWhenPlacing[ty];
 		}
+		/// <summary>Lab switch: LEVY_PILLARALIGN=0 mines the wall column the body overlaps by a few px instead of sliding off it.</summary>
+		internal static readonly bool PillarAlignOn = Environment.GetEnvironmentVariable("LEVY_PILLARALIGN") != "0";
+		private int _aligns;
+		/// <summary>
+		/// The slide (px, smallest first, at most 6) that clears the two rows over the body's head of solid tiles in every column the body covers, the body staying clear of solids where it stands and over the pillar's column;
+		/// 0 when the rows overhead are already clear or no slide clears them (a roof over the pillar column itself is mined as before).
+		/// </summary>
+		private static float AlignShift(NPC n, int headRow)
+		{
+			bool Clear(float left)
+			{
+				int x0 = (int)(left / 16f), x1 = (int)((left + n.width - 1f) / 16f);
+				for (int x = x0; x <= x1; x++) for (int k = 1; k <= 2; k++) if (TileNav.IsSolid(x, headRow - k)) return false;
+				return true;
+			}
+			if (Clear(n.position.X)) return 0f;
+			int cx = (int)(n.Center.X / 16f);
+			for (int d = 1; d <= 6; d++)
+				foreach (int sd in new[] { -1, 1 })
+				{
+					float left = n.position.X + sd * d;
+					if ((int)((left + n.width / 2f) / 16f) != cx) continue;   // the body stays over the pillar's column
+					if (Collision.SolidCollision(new Vector2(left, n.position.Y), n.width, n.height - 2)) continue;
+					if (Clear(left)) return sd * d;
+				}
+			return 0f;
+		}
 		/// <summary>Lab switch: LEVY_PILLARWATER=0 waits for ground under a pillar started in deep water (there is none).</summary>
 		internal static readonly bool PillarWaterOn = Environment.GetEnvironmentVariable("LEVY_PILLARWATER") != "0";
 		/// <summary>Lab switch: LEVY_PILLARROOM=0 clears only the centre column overhead before a pillar jump.</summary>
@@ -85,7 +112,7 @@ namespace Levy.Common.Agents.Body
 			{
 				var r = _p.Step(b);
 				if (r == TilePlacer.R.Working) { Progress = "placing a block under the feet"; return null; }
-				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
+				if (r == TilePlacer.R.Placed) { _placed++; _fails = 0; _settle = 0; _aligns = 0; } else { _fails++; _lastWhy = _p.Why; if (_fails >= 8) return Fail($"build_up stopped ({Done(b)}): a block would not go down: {_lastWhy}"); }
 				_p = null; return null;
 			}
 			bool onGround = b.Npc.AgentGrounded;
@@ -97,6 +124,9 @@ namespace Levy.Common.Agents.Body
 				if (PillarRopeOn && Ropes.IsRope(cx, fy)) { SwitchHits.Hit("PILLARROPE"); var rp = new Point(cx, fy); _mine = new MineAction(rp, false) { Careful = true }; var rr = _mine.Start(b); if (rr == null) return null; _mine = null; if (!rr.Ok) return Fail($"build_up stopped ({Done(b)}): the rope at {P(rp)} where the next block goes cannot be taken down: {rr.Reason}"); return null; }
 				// a torch (a dig hangs one every few rows of its shaft) or other small tile in the tile the next block goes into: knocked out first, as vanilla puts no block there (Belle's 48-row pillar out of Ada's shaft stopped at once on a torch; LEVY_PILLARTORCH)
 				if (PillarTorchOn && Blocker(cx, fy)) { SwitchHits.Hit("PILLARTORCH"); var tp = new Point(cx, fy); _mine = new MineAction(tp, false) { Careful = true }; var tr = _mine.Start(b); if (tr == null) return null; _mine = null; if (!tr.Ok) return Fail($"build_up stopped ({Done(b)}): the {AgentWorld.TileName(tp.X, tp.Y)} at {P(tp)} where the next block goes cannot be taken out: {tr.Reason}"); return null; }
+				// (agent) the 20 px body overlaps the wall column of a 2-wide shaft by 2 px: it slides those few px off the wall rather than mine the wall at every row (Belle's pillar out of Ada's shaft mined a wall block a row; LEVY_PILLARALIGN)
+				if (PillarAlignOn && _aligns < 20 && AlignShift(n, headRow) is float sh && sh != 0f)   // (a slide that does not come off in 20 ticks: the wall is mined as before)
+				{ _aligns++; SwitchHits.Hit("PILLARALIGN"); n.position.X += Math.Sign(sh) * Math.Min(Math.Abs(sh), 2f); n.velocity.X = 0f; return null; }
 				// a block overhead (a roof, the dirt that sealed a shaft) is mined before the jump: over both of the body's columns (the 20 px body bumped a block over its other edge and the jump fell short, LEVY_PILLARROOM)
 				int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f);
 				for (int k = 1; k <= 2; k++)

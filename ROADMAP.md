@@ -529,6 +529,15 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅✅ 17:35 REAL-PLAY REPLICATION d1-d3 DONE (run-1222-solo 1e3632d, doc 2026-12-22-solo-ada-3128rc.md), rc328 e0eac59 vs c1-c3 (3.1.27), n=3 vs 3, the same world/kit/prompt:
+        - Stuck time while moving: 11.2% → 6.1% of game time (per run 9.6/8.3/15.5% → 8.2/5.3/4.9%).
+        - Engage during actions 452 → 174 s (−62%); script suspended "fighting" 1,683 → 1,403 s (−17%); stuck within actions 3,210 → 1,262 s.
+        - explore finished 4/43 → 13/49; dig_to 4/31 → 9/38.
+        - BUT go_to unchanged ~30% (25/81 → 17/58): "stuck" 7 → 14, died 2 → 4.
+        - Deepest y 1027/785/905 → 1210/860/1056. Deaths 7 → 11, almost all fights (deeper; n small).
+        - NEW lethal fall (d3): go_to went down her own 47-tile shaft; Zombie knockback from above mid-descent; free fall. go_to said "arrived 4 tiles off" 8 ticks before death. Ada filed it as a bug.
+        - Error rate ~same; cost ~$14/9/15.
+        - → `realgoto` (Opus, on the squad machine): why go_to stays ~30% live while the bench says 74%. Replay d1-d3's go_to cases; classify the failures; the knock-off-a-climb fall (check Terraria's player rule first); the false "arrived" while falling.
       - 17:2x EVE ANSWERED:
         - (3) YES: return_home uses a Magic Mirror / recall item from the body's own bag.
         - NEW STANDING RULE: "if there's any system or mechanic... you're unsure about, check what Terraria actually does to players and try to mimic that" → NORTH_STAR §3.

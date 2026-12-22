@@ -474,7 +474,7 @@ namespace Levy.Common.Agents.Scripts
 	/// <summary>go_to(place): "x,y" or [x,y], "spawn"/"home", "bed", an agent id, or a remembered landmark kind ("chest", "altar", "life_crystal"...); return_home is go_to(home) and uses a Magic Mirror / Recall Potion if carried.</summary>
 	public sealed class GoToScript : BodyScript
 	{
-		/// <summary>Lab switch: LEVY_RECALL=0 makes return_home walk and climb even with a Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion in the bag.</summary>
+		/// <summary>Lab switch: LEVY_RECALL=0 has return_home use any Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion in the bag at once, whatever the distance home.</summary>
 		internal static readonly bool RecallOn = Environment.GetEnvironmentVariable("LEVY_RECALL") != "0";
 		/// <summary>A mirror is used when home is farther than this (tiles); a Recall Potion, being used up, only past <see cref="RecallPotionTiles"/> tiles or <see cref="RecallPotionRows"/> rows down.</summary>
 		internal const float RecallMirrorTiles = 30f, RecallPotionTiles = 100f; internal const int RecallPotionRows = 40;
@@ -533,10 +533,19 @@ namespace Levy.Common.Agents.Scripts
 				else if (!body.IsBusy && DetourPlan(body)) return null;
 			}
 			if (body.IsBusy) return null;
+			if (Home && !_mirrored && !RecallOn)
+			{
+				// (LEVY_RECALL=0) any recall item in the bag at once, whatever the distance
+				_mirrored = true;
+				var bag = body.Bag;
+				for (int i = 0; bag != null && i < bag.Length; i++)
+					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
+					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
+			}
 			if (Home && !_mirrored && RecallOn)
 			{
-				// a recall item in the bag takes the body home, as a player uses one: a mirror (it is not used up) when home is more than a short walk away, a Recall Potion only for a long way home
-				// (LEVY_RECALL=0: return_home always walks and climbs)
+				// (agent) a recall item in the bag takes the body home, as a player uses one: a mirror (it is not used up) when home is more than a short walk away, a Recall Potion only for a long way
+				// home (any of them at once, a Recall Potion for a trip of a few tiles, before; LEVY_RECALL)
 				_mirrored = true;
 				var bag = body.Bag; var fe = body.FeetTile;
 				float dist = Vector2.Distance(fe.ToVector2(), _target.ToVector2()); int up = fe.Y - _target.Y;

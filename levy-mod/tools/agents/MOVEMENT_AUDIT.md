@@ -1328,8 +1328,9 @@ Getting home:
   the straight way plus 80 tiles, and the straight way is 30% rock or more; three stretches failing in a row, or home no longer deep, and
   it plans straight for home. The bench cannot show it (a bench case starts from a teleport, with no trail); the climb lab's detour can.
 - **RECALL** (`GoToScript`): return_home used a Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion whenever the bag had
-  one; it now uses a mirror when home is more than 30 tiles away and a Recall Potion (used up) only past 100 tiles or 40 rows. Off, it
-  always walks and climbs. The run_script tool text says so.
+  one, a Recall Potion for a trip of a few tiles too; it now uses a mirror when home is more than 30 tiles away and a Recall Potion (used
+  up) only past 100 tiles or 40 rows. Off, it uses any of them at once, as before. The run_script tool text says so. INFERRED from the
+  code only: no bench case has a recall item in the bag, and the climb lab's detour (90 rows) uses the mirror either way.
 - **RECALLTIME** (`UseItemAction`): see the parity check.
 - **TRIPSAYS** (`GoToScript.Progress`, `Climber.Describe`): the result says how far the trip got (rows up and tiles across left, the
   distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,

@@ -156,6 +156,7 @@ namespace Levy.Content.Buffs
 			{
 				if (s == null || !s.IsAlive || s.Record == null) continue;
 				if (commander != null && s.IsRegular && s.Record.CommanderName != commander) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.NoArmyBuffs && s.AgentBodyOn) continue; // (agent) drinks and meals served to the army are not a player's (AGENTARMYBUFFS)
 				l.Add(s);
 			}
 			return l;

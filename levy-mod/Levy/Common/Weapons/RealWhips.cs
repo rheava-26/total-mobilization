@@ -87,7 +87,8 @@ namespace Levy.Common.Weapons
 			Vector2 dir = target.Center - s.NPC.Center;
 			if (dir == Vector2.Zero) dir = Vector2.UnitX * (s.NPC.direction == 0 ? 1 : s.NPC.direction);
 			dir = Vector2.Normalize(dir);
-			int damage = Math.Max(1, (int)Math.Round(s.WeaponDamage(item) * s.DamageMultiplier * LevyConstants.WhipRealDamageMult));
+			bool playerWhip = s.AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.PlayerWhip; if (playerWhip) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTWHIP");
+			int damage = Math.Max(1, (int)Math.Round(s.WeaponDamage(item) * s.DamageMultiplier * (playerWhip ? 1f : LevyConstants.WhipRealDamageMult))); // (agent) a player's lash deals the weapon's damage (AGENTWHIP)
 			List<Projectile> made = HeldWeapons.ShootHooks(s, item, dir * Math.Max(1f, item.shootSpeed), damage, Slot, false, null, out bool threw);
 			Projectile whip = null;
 			foreach (Projectile c in made)

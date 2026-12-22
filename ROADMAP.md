@@ -529,6 +529,281 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~20:5x PARITY2 FINAL & MERGED into integration (8b77727; parity2 a711534, code f431f72). PARITY_AUDIT.md: 40 rows cited from decompiled tML; 15 same / 13 fixed / 4 proposals / 8 questions.
+        - FIXES (default ON):
+          - FORMATION 12% → 0; FIGHTLOSING (event: who, hits, life, rate; info only);
+          - IFRAMES 30 → 40; RESPAWN 3600 → 600 (900 Expert, 1200 near a boss); DEATHDROP (coins/gems by mode); DROWN; LAVA 50/30 → 80/40 + On Fire!; MANA (= a fresh Player); USESPEED (Feral Claws 25 → 22);
+          - DODGE (Black Belt 1/10, Brain of Confusion 1/6: missing for ALL levies); WHIP ×4 → ×1 (median 59 → 14); HAZARDS (hot tiles 8 → 65 in 2 s, sand); MELEEHIT (knockback, armor pen, luck).
+        - QUESTIONS (default OFF = no change): AGENTARMORY, AGENTSTATIONS, AGENTARMYBUFFS, AGENTFEAR, AGENTDMGSETTING; plus Autonomous, officer services, aim error (no switches yet).
+        - Q9: the 0.75 i-frames and ×4 whip were Eve's LEVY decisions; agents now get the player values. Confirm.
+        - Proposals: luck on incoming hits; knockback/armor pen on Levy-spawned shots; reach/blockRange; the `hit` event names the nearest hostile rather than the attacker (an agent-facing info bug → fix in 3.1.29).
+        - Gates: full lab 649/0 (after a stub-pocket sealing test fix: a drowning stub froze the lab); harness ×3 unchanged. Combat-seam "ordinary unchanged" is INFERRED (no levylab combat gate: /home/user/lab/tmlv missing).
+        - The movement notes went to climbhome.
+      - 20:27: parity2 full lab #2 on f431f72 (= rc328 + the parity work) = 649/0, ALL GREEN (72 exception lines = the lab's fault tests). Its report is near.
+      - 19:56 check-in: climbhome 8a049f9 (pipe2: movelab, then the full lab, harness, recall kits, ROPEROOF A/B, abclimb); parity2 f431f72 (full lab); realgoto 4a4774d. Waiting on Eve: the .tmod docs trim; three more Ada games with the new GUIDE.
+      - ✅✅ 3.1.28 SHIPPED 12-22 ~19:3x (integration f15670c; code = rc328 ea0a741d + the build.txt bump; local tag levy-3.1.28).
+        - Built for tML 2026.08 (Levy.tmod 12.2 MB, sha 9f4f8b39…); .tmod and CHANGELOG in scratchpad/ship-3.1.28/out; sent to Eve.
+        - Verify on a quiet box (the integrator):
+          - full lab 608/1: the respawn world-load check's natural-slime exposure (14 tiles vs 12; a known exposure; the fall is now stopped by AGENTLEDGE);
+          - boot A: only the known summon-staff pick and Apathanull tier check (Calamity compat=1, MS 52 OK, MS craft 36/0);
+          - shipworld B (3348 s): only known flickers (ScalArena shaft height, SetAbility slime contact, AmmoWorld DryadsTear 1.30; exceptions 7/87 as at 3.1.23); MechWorld 74/0 84/0;
+          - MOVE 192/219 ok, 151 reached, 1 death (real-dig2's Rolling Cactus, the lab's non-restored terrain).
+        - Bench 249/361 (163). Real play d1-d3: stuck 11.2% → 6.1%, explore 4/43 → 13/49, dig_to 4/31 → 9/38, go_to unchanged ~30% (→ realgoto).
+        - The integrator's final list of INTERACTIONS FOUND:
+          - (1) _longFall reading the ordinary fall switch;
+          - (2) the duplicate "Pvt. Mate" fixture;
+          - (3) player 5 chest-index reuse (a test fix);
+          - (4) the respawn control arm vs AGENTLEDGE (plumbing).
+        - Ruled out (each reproduced on its own branch): the explore cascade, craft rope, spread clustering, mine_vein, coopux 3.
+        - sq1220 worlds on the solo box: /home/user/sqroot/{sq1,sq2}. I asked for the sq1220 bench on ea0a741d for the record.
+        - FOLLOW-UPS:
+          - the respawn world-load check should measure the placement itself, not the body after a 5 s chase;
+          - Levy.tmod packs levy-mod/Levy/docs (boss_trials/boss_lab raw data, MBs): consider adding docs\* to buildIgnore (ask Eve; it shrinks the download);
+          - the WOTG LuiAFK fetch needed a retry.
+      - 18:38 check-in: the integrator is in verify (the final lab and boot A appear done, shipworld B running since ~18:23); parity2 510b4ac is in its full lab; realgoto 2ebe34c; climbhome post-bench gates.
+      - 18:12 check-in:
+        - parity2 (22590d2) coded a batch of PlayerRules switches: IFRAMES RESPAWN DEATHDROP DROWN ARMORY STATIONS ARMYBUFFS FEAR DMGSETTING WHIP DODGE MANA LAVA USESPEED.
+          - Told it: clear Terraria-mechanic mismatches default ON; Levy-only mechanics (Armory, station/army buffs, fear/morale, the damage setting, Levy dodge) are EVE'S QUESTIONS → default OFF = current behaviour, listed in PARITY_AUDIT.md. Formation defence is decided (off for agents).
+        - climbhome: post-bench gates running (recall kits, ROPEROOF, movelab, harness, full lab, climb lab, abclimb).
+        - realgoto dc71023. The integrator's verify is not reported yet.
+      - ✅ 17:47 FULL BENCH on the release candidate rc328 e0eac59: 249/361 (regen327 163; movepass4r alone 252; the real runs 70), 0 falls, 0 deaths. Saved as docs/agents/realmoves/rc328_e0eac59.jsonl.gz (slimmed to regen327's fields).
+        - dig_to 87/123 (39); go_to 79/108 (64); build_up 17/28 (6); bridge_to 12/15 (3); go_near 18/23 (17); script:go_to 11/25 (9); explore 13/14; return_home 3/13 (3); climb_out 2/5 (2).
+        - The bench was killed by the tool's 2 h limit at squad 61/173; resumed detached with --rm-only for the remaining 112; concatenated.
+      - ✅✅ 17:35 REAL-PLAY REPLICATION d1-d3 DONE (run-1222-solo 1e3632d, doc 2026-12-22-solo-ada-3128rc.md), rc328 e0eac59 vs c1-c3 (3.1.27), n=3 vs 3, the same world/kit/prompt:
+        - Stuck time while moving: 11.2% → 6.1% of game time (per run 9.6/8.3/15.5% → 8.2/5.3/4.9%).
+        - Engage during actions 452 → 174 s (−62%); script suspended "fighting" 1,683 → 1,403 s (−17%); stuck within actions 3,210 → 1,262 s.
+        - explore finished 4/43 → 13/49; dig_to 4/31 → 9/38.
+        - BUT go_to unchanged ~30% (25/81 → 17/58): "stuck" 7 → 14, died 2 → 4.
+        - Deepest y 1027/785/905 → 1210/860/1056. Deaths 7 → 11, almost all fights (deeper; n small).
+        - NEW lethal fall (d3): go_to went down her own 47-tile shaft; Zombie knockback from above mid-descent; free fall. go_to said "arrived 4 tiles off" 8 ticks before death. Ada filed it as a bug.
+        - Error rate ~same; cost ~$14/9/15.
+        - → `realgoto` (Opus, on the squad machine): why go_to stays ~30% live while the bench says 74%. Replay d1-d3's go_to cases; classify the failures; the knock-off-a-climb fall (check Terraria's player rule first); the false "arrived" while falling.
+      - 17:2x EVE ANSWERED:
+        - (3) YES: return_home uses a Magic Mirror / recall item from the body's own bag.
+        - NEW STANDING RULE: "if there's any system or mechanic... you're unsure about, check what Terraria actually does to players and try to mimic that" → NORTH_STAR §3.
+        - Applying it: (1) formation defence comes OFF for agent bodies (players don't get it); (2) no auto-retreat, the agent is told it's losing (players decide). Both stated to Eve with a veto.
+        - (4) the ordinary-levy proposals are still open.
+        - → climbhome told to add the Magic Mirror / recall item to return_home: the player's use time; bed spawn else world spawn; the potion consumed; reuse the existing recall path; its own switch, default ON.
+        - ▶ `parity2` (Opus, LOCAL, ports 9670-9679, from rc328), a parity audit under Eve's new rule:
+          - (1) no formation defence for agent bodies;
+          - (2) a throttled "losing this fight" agent event (no auto-retreat);
+          - (3) a systematic agent-body vs player audit from decompiled Terraria (damage taken/dealt, regen, breath, lava, debuffs, death and coins, buffs, mining/placement, Levy-only effects) → PARITY_AUDIT.md. Agent-only fixes with switches; ordinary-levy items are proposals.
+
+      - 17:20: the squad remainder is at 87/112 on the bench; d1-d3 end ~17:25; the integrator's verify is still running. climbhome is chasing seg2-045 (ROPEROOF skipped a rope; BuildUp's done check fired while floating in water).
+      - 17:1x EVE IS AWAKE (11:12 her time, so UTC-6): "Holy shit, you're still running?... Let me know how it's going." Gave her the morning summary and the open design questions (formation-defence parity; hopeless-fight retreat; the recall item in return_home; the ordinary-levy proposals).
+      - 16:45 my local bench was killed by the tool's 2 h background limit at squad 61/173. Saved as squad.part1.jsonl; the remaining 112 labels (from the same 173 selection as regen327/mp4r2) were resumed DETACHED (setsid nohup) as rc328_e0eac59_sq2 with --rm-only; concatenate when done.
+      - 16:33 d1-d3 HALF-WAY (47-49 kept game min each; no restart since 15:46). NO LETHAL FALLS so far.
+        - d1: 0 deaths; deepest y 1051 (c1's best 1027); 184 calls; stuck build_room 2, explore 2, queue 1, shelter 1 (it uses the new shelter script).
+        - d2: 3 combat deaths (a Blood Crawler at the Crimson edge, a Zombie, a Salamander at y 837); deepest 860; 121 calls.
+        - d3: 1 real death (a Jungle Bat at 2.8 game min; a second "death" is a restart artifact, not counted); deepest 870; 145 calls; stuck queue 7.
+        - Ends ~17:25 UTC.
+      - 16:28 the local bench rc328_e0eac59, seg1-3 (Ada's 188 cases): 137/188 vs regen327 85 (movepass4r b18bc9f alone 138; the real run 39); 0 falls. Squad 28/173 running.
+        - climbhome: CLIMBWALK made opt-in; CLIMBNODROP; a full bench on candidate 29eef55 is running.
+      - 16:2x 3.1.28 CHANGELOG drafted at scratchpad/ship-3.1.28/CHANGELOG.md (numbers __BENCH__/__LAB__/__BOOTA__/__SHIPB__ pending).
+        - Ship steps (LEVY.md 6.8): merge rc328 ea0a741 → integration; build.txt 3.1.28; LEVY.md section 5 line; build_mod -t 08 → ship-3.1.28/out/Levy.tmod; local tag levy-3.1.28; SendUserFile .tmod + CHANGELOG; ROADMAP ✅✅ line.
+      - ✅ 16:12 INTEGRATOR: rc328 FINAL TIP ea0a741d (two test-only commits).
+        - A) The player 5 chest check tests identity.
+        - B) The A/B confirmed AGENTLEDGE (with it off: 21/0, placement 2670 and the old fall) → AgentLedgeOn is writable by the respawn lab's runtime switch (lab_spawn_switch ledge, the spread/safe/digwarn pattern); the control arm runs sw(spread=0, safe=0, ledge=0).
+        - Sections on e0eac59: CRAFT 24/0 ×2, OVERLAP 28/0, PLACEFIX 25/0, RESPAWN 21/0 with the ledge off.
+        - Now: MOVE, then the full lab -b on ea0a741d (quiet box), then boot A + shipworld B (the WOTG fetch is running).
+      - 16:02: rc328 7460880 = the player 5 chest check now tests identity (test only, as decided). The respawn control-arm A/B is pending.
+        - The local bench rc328_e0eac59: seg1 79 + seg2 48 done; seg3 at 40.
+      - 15:47 d1-d3: a SECOND squad-container restart at 15:26 (6 min after the host's turn ended, while it relied on send_later). Back 15:44; resumed 15:46 (segment 3). Rollbacks 5,729 / 4,831 / 649 ticks.
+        - The host now stays in a foreground loop (reads notifications every ~9 min) until the runs end.
+        - ~9-10 kept game min each so far; the end is ETA ~17:25 UTC.
+        - LESSON: an idle host session lets the container be reclaimed under long background runs; keep the host turn alive during runs.
+      - ✅ 15:42 ROUND 6 LAB HALF (e0eac59, quiet box): FULL LAB 607/2, 72 exception lines (76 before).
+        - The explore hidden-hostile hold + its 5-section cascade are GONE; the respawn world-load check passes; ALL mine_vein checks pass ("pickup breaks neither block over 6 runs"); coopux 3 and craft rope pass.
+        - Two non-known failures:
+          - A) `player 5: a chest the agent never looked into is not remembered`: chest-index reuse in the long run. The product already marks a reused-index memo `gone`; the check compared index only → told the integrator to fix the CHECK to `not any(chest == ch2 and not gone)` (same intent, not a loosening).
+          - B) The respawn control arm (spread + safe switches off) now places at 2672-2677, not 2670, on the full run and alone. Suspect AGENTLEDGE. Rule: if AGENTLEDGE=0 restores it, the control arm also turns AGENTLEDGE off (lab switch); if not, stop and report.
+        - Then MOVE, the full lab on the final tip, and straight into verify.
+      - 15:31 check-in:
+        - The local bench rc328_e0eac59, seg1 = 54/79 (regen327 34; movepass4r b18bc9f 55; 6b49071 54) → the combined build holds. 0 falls. seg2 running.
+        - climbhome stopped its own full bench at 110/361 to merge rc328 e0eac59 + ROPELEDGE (seg1-006: a rope step-off fell beside the ledge); it will use my rc328 bench as its base.
+      - 15:21 d1-d3: the squad container restarted ~14:52 (about 6 game min in) and came back ~15:18. All three were resumed with the c1-c3 harness (last 5-min save + add_agent rejoin + the standard continuation prompt). Rollbacks 5,922 / 4,449 / 1,824 ticks; d3 was dead at its save (Jungle Bat). Disclosed in the doc.
+      - 15:00 check-in: the local bench rc328_e0eac59 is at seg1 38/79; climbhome is running its full 361 bench on candidate 666d2fa (climbhome 236aab5); the integrator's round 6 lab half is running; d1-d3 running.
+      - ▶ 14:45 d1-d3 STARTED on the squad machine on rc328 e0eac59 (combatleash included): tML 10 private copy; the exact pristine AdaCmp (sha checked); the 3.1.19 kit; run_agent.sh + bridge from run-1220-solo (no new GUIDE lines); cfull.sh (WALL_S 9000 vs 6000; the 360k-tick stop decides); ports 9580-9585. Spawn (3200.8, 404.7) = baseline. Doc on run-1222-solo. Half-way note ~15:40.
+      - 14:43 INTEGRATOR: rc328 e0eac59 = + combatleash final (only agentlink_test.py argparse/mv_trial conflicted; Brain/Agent/ScriptEngine merged clean). Round 6 started 14:42.
+        - The 6b49071 bench was stopped partway: seg1 34 → 54.
+        - PLAN CHANGE (mine, to ship sooner): the integrator does round 6's LAB half (~2 h), then goes straight to verify (boot A + shipworld B; "verify" is AUTHORIZED if no new failures). It skips the benches there.
+        - I run the regen327 bench on e0eac59 LOCALLY (/home/user/rc328-wt, AL_LAB /home/user/rc328-bench, ports 9690/9691). sq1220 comes after the release.
+        - The squad machine builds e0eac59 (tML 10) for d1-d3.
+      - ✅ 14:40 COMBATLEASH FINAL: origin/combatleash 20f41d2 (code e259274). Told the integrator to merge it (the last 3.1.28 piece).
+        - Switches:
+          - COMBATLEASH: write off a target not hit or closed 2 tiles on for 12 s (24 s with a clear line); remembered 60 s, doubling to 4 min; bosses exempt; a fight again if it hits.
+          - UNSEEN: drop a never-seen target after 1 s (the hidden-zombie fix). FIGHTREAL. SUSPENDLAND.
+          - AGENTLEDGE: Levy's own footwork never takes a drop the route search refuses; an action's own route walk is left alone.
+          - WAYCANKILL: the planner won't dig or climb through what vanilla refuses (grass under a tree; fixes sq1-087).
+          - CLIMBALIGN: OFF by default (it looped real04 and killed real02).
+        - Evidence:
+          - Calypso's Gyrator explore: all off 3/3 timed out with 0 moves; all on 3/4 finished; the leash is what unsticks it.
+          - The idle 44-deep shaft: off 1/3 died; on 6/6 lived.
+        - Gates: sq1220 174 → 176; AL_ONLY_MOVE 153 → 153 with no flips, deaths 4 → 3 (Rolling Cactus spots the base also dies in; the move lab doesn't restore terrain between trials); harness equal within spread; full lab 510/4 (3 base + mine_vein).
+        - Item 5 (Ada's 42-tile fall): a Giant Worm appeared on the tick of explore's jump top; the script suspended and cancelled the walk, and she fell. SUSPENDLAND covers it (not reproduced in 13 replays).
+        - OPEN: mine_vein full-lab bag count 5 of 6 (2/2 on its final code; passes alone 3/3). Placefix's pickup fix is not on its branch, so the integrator checks it on rc328 with AGENTLEDGE/VEINPICKUP A/B.
+        - DESIGN CALL for Eve: a real but hopeless fight (copper vs Gyrators landing hits) still holds a script. Should the body retreat? My view: tell the AGENT (an event: "losing this fight") and let it decide; Levy shouldn't flee for it.
+      - ▶ 14:4x SOLO REPLICATION d1-d3 → the squad machine (now idle).
+        - Exactly c1-c3's recipe from origin/run-1220-solo: the pristine AdaCmp files, the cfull.sh harness, the 3.1.19 kit, the same env, the 12-20 run_agent.sh/GUIDE (the new GUIDE lines would confound), 100 game min.
+        - Build = the rc328 tip once it contains combatleash, in parallel with verification on the solo machine.
+        - Doc 2026-12-22-solo-ada-3128rc.md on run-1222-solo: baseline | c1-c3 | d1-d3, plus overlap_measure.
+      - 14:29 climbhome:
+        - Climbset bench (40 climb cases): 12/40 vs base 7/40 (+6, -1 seg3-064 → a true-edge align fix).
+        - return_home is STILL 3/13 at the 75 s limit, but each gets further: seg1-085 26 → 37 rows; seg2-039 now 14 tiles from home; squad-122 climb_out 27 → 53 rows.
+        - Open-air pillar (no walls): blocks 2.35, platforms 2.64 rows/s ≈ a player's filled pillar 2.6. But the agent's ballistic arc topped out 5 ticks before the held jump → HELDJUMP (hold the jump speed for the hold ticks, as Player.JumpMovement does): another parity refinement.
+        - rc328 round 5 not reported yet.
+      - ✅ 13:58 CLIMBHOME PARITY CHECK found a real parity bug and fixed it.
+        - Agent bodies jumped HIGHER than a player: 101.9 px observed vs 98.07 px. Levy's PlayerRisePx = h·v + v²/2g ignores the gravity added during the 16-tick hold.
+        - LEVY_JUMPPARITY (agent-only; ApplyPlayerJump runs only for agent bodies) now launches the arc to peak at 98.07; observed 97.8-98.1.
+        - The corrected player model: platform ladder at 6-row spacing 11.2 rows/s; wall-step blocks 11.2; a filled pillar only 2.6 (reach under the feet is 2 rows); rope 7.05-7.35.
+        - With the parity fix (ch_m055): 9/9 reached, 0 deaths. sh60 blocks 9.04, build_up blocks 8.68, platforms 9.84, go_to platforms 8.03, rope 6.85, mixed 6.38; sh120 platforms 9.76; sh200 rope 7.28; a detour home with the mixed kit 107.6 s. ALL under the player model.
+        - climbhome 9c0f6bb (merged rc328 797cd2d). Next: the climbset bench, the full 361, movelab, harness, full lab, per-switch A/B.
+      - 13:33 integrator: rc328 797cd2d = + movepass4r final dbeb601 (clean). Plan:
+        - round 5 on 797cd2d (full lab, CRAFT, AL_ONLY_MOVE), after the regen327 bench on 6b49071 finishes;
+        - after combatleash: round 6 (full lab, combatleash's section, OVERLAP, PLACEFIX, regen327 + sq1220 benches on the final code);
+        - then ready for "verify".
+      - ✅ ~13:4x MOVEPASS4R-2 FINAL: origin/movepass4r dbeb601 (code 055d200). Told the integrator and climbhome to merge it.
+        - Bench b18bc9f 252/361 (+92/-3, falls 1 → 0). End classes: dig "gave up after 401 steps" 34 → 0; "cannot get onto the next step" 31 → 2; "stuck, a way exists" 12 → 5.
+        - Final code ~251: 158 touched cases rechecked, 92 → 90; the 33 climb/rope cases 19 reach (regen327 8).
+        - Explained:
+          - agentfix furniture: fixed in d83ecdd.
+          - Craft rope: ROPESTALL's NaN stall mark, plus its goal rule firing at every shaft mouth → 055d200 ends "done" at a ledge one row up, else hands over to blocks (CRAFT 22/0 ×5).
+          - real-dig2: died inside blocks the previous trial left (the lab doesn't restore between those trials).
+          - real-climb2: CLIMBHAZARD. Respawn spread: not its code.
+        - Gates: movement lab on 60b8257, reached 121 → 137 of the shared 200, deaths 2 → 1 (cleared later); harness identical; full lab 512/2. NOT re-run on the final code (the integrator covers it).
+        - Per-switch A/B: only partial (the time went to regressions).
+        - Still failing: long digs/trips past the time limits; go_to arriving 3-4 rows under air goals (the bench's 2-row rule); Ada's house roof (seg1-018, probably a bench rebuild artifact); water droppers refused by design; cases flipping near the time limit; squad explore circling.
+        - ORDINARY-LEVY PROPOSAL for Eve: the executor's drop-aim coin toss is shared code, so ordinary levies may jitter on a shaft lip the same way agents did (agents fixed by DROPLIP).
+      - 13:30 combatleash: tip e259274. CLIMBALIGN is now OFF by default: it cost an AL_ONLY_MOVE pair (real04-surface's climb loops; real02-cavern dies with it on). WAYCANKILL alone still fixes sq1-087. Final gates rerunning; ETA ~80 min.
+      - 13:27 CLIMBHOME first fixes (lab rows/s, before → after):
+        - 60-row 2-wide shaft: blocks climb_out 0.23 → 2.37 (CLIMBBLOCKS + PILLARMULTI); platforms 0.99 → 9.09 (PLATSTEP + BUALIGN); rope 3.0 → 7.1 (ROPEPACE); go_to with platforms/mixed 0.94 → 7.5-8.
+        - 1-wide: blocks 0.23 → 0.99. 120 rows: blocks 2.3, platforms 9.1, rope 7.1. 200 rows: rope 7.4.
+        - PILLARSTEP build_up/blocks 2.32 → 8.68 with 11 blocks for 61 rows (wall steps?).
+        - The mixed kit still died (ROPEHANG put a platform in the row the feet reach).
+        - return_home dug straight up because BREADCRUMB rejected a 590-tile trail; the cap is now 8x+80 + a rock test.
+        - I ASKED FOR A PARITY CHECK: platforms 9.09 > the player model's 8.1, and PILLARSTEP 8.68 > 5.9. It must prove useTime, cooldown, reach and jump are the player's, or clamp to the player's limit.
+      - 12:56 CLIMBHOME base climb lab (60-row shaft, 2 wide), vs a player's 8.1 rows/s on a platform ladder and 5.9 on a block pillar:
+        - climb_out with blocks: 0.23 rows/s (the Climber digs stairs and doesn't count the blocks in the bag → CLIMBBLOCKS);
+        - build_up with blocks: 1.06;
+        - platforms: ~0.95-0.99 (the body is set on the tile centre, overlaps the wall by 2 px, and mines the wall each row).
+        - So bodies are 6-25× SLOWER than a player. WIP 39d1859 + merged movepass4r ac11e71 → climbhome 4d1d204.
+      - 12:54 COMBATLEASH's own answer:
+        - Both explore checks pass in 3 full labs (UNSEEN: let go of a never-seen target after 1 s).
+        - The sq1220 bench 174 → 176 (+sq1-087, +sq2-055, no losses); harness 8 runs within the base spread; idle-shaft repro off 1/3 died, on 3/3 alive.
+        - Still open (ETA 40-60 min): AL_ONLY_MOVE (173/219 done); rechecks of 2 new full-lab failures on cl9 (agentfix2 rebind, mine_vein), both passing in 3 earlier runs.
+      - 12:54 COMBATLEASH status (squad host's read): tip c015f67; UNSEEN (an unseen target is let go after 1 s) + COMBATLEASH + FIGHTREAL + SUSPENDLAND + CLIMBALIGN + WAYCANKILL + AGENTLEDGE.
+        - Its 12:47 full lab: 509/5; the hidden-hostile explore check INFERRED passing (the body moves, no cascade).
+        - One unattributed failure: "agentfix2: add_agent on a saved levy with no body ... emits rejoined".
+        - It's running final gates (3 full labs) and writing its MOVEMENT_AUDIT section.
+      - ✅ 12:53 INTEGRATOR ROUND 4 (rc328 6b49071 = everything + overlap): full lab 549/7. The 7 are ONLY the explore hidden-zombie hold + its 5-section cascade (combatleash's). NO new interaction failures.
+        - Craft rope ×2 pass (flaky on that box: movepass4r alone 0/2 in section runs). coopux 3 passes (a flake). OVERLAP 28/0, PLACEFIX 24/0, COOP 63/0.
+        - The wait seam verified: a rout during a wait → walked 69 tiles (off) vs drift 0 (on); WAITGUARD's checks pass in the same build.
+        - mine_vein's section failure is the regression fixed in 6012de0 (now rc328 80af702).
+        - The regen327 bench is running on 6b49071 (4 worlds), then sq1220. WAITING ON COMBATLEASH FINAL (asked for its status/ETA).
+      - 12:25 check-in:
+        - CLIMBHOME's first findings (OBSERVED), with the player pace from the decompiled code:
+          - player pace: rope 7.3 rows/s, platform ladder 8.1, block pillar 5.9, dig-up 2-wide with a Copper Pickaxe ~0.67 rows/s;
+          - seg2-032: climb_out dug straight up into rock beside a CAVE THAT LEADS UP;
+          - squad-122: rope tried for 4.25 s under solid rock, then a block pillar with mining at 150 ticks/row;
+          - seg2-039: build_up stepped off an open 4-wide shaft into a vine nook and climbed through dirt.
+          - So the climb picks the slowest way, digging, over open ways. WIP switches: ROPEPACE, PILLARMULTI, CLIMBWALK, plus a lab climb course.
+        - combatleash c015f67: AGENTLEDGE refined (an action's own route walk is left to the route search, sq2-153).
+        - movepass4r ac11e71: the craft rope checks 3 runs on dd241f3, and why they failed on 60d66cd.
+      - 12:23 integrator: rc328 80af702 = merge 9 (placefix 6012de0, clean). The post-overlap lab is running.
+      - ✅ ~12:0x PLACEFIX mine_vein regression FIXED (placefix 6012de0; told the integrator to merge it).
+        - Cause: the pickup chased a drop at the TOP of its toss (speed ~0), found no walk, and dug through the guarded silver and lone gold: 3/12 runs with VEINPICKUP on, 0/12 off.
+        - Fix: it goes only for resting drops and walks first; the dig never breaks ore or gems (a SpareOres flag in DigToAction.Protects, AgentActions3.cs:76-79); if ore is in the way, it leaves the drop and says where it lies.
+        - 20/20 clean; new checks: the vein scene ×6, and a forced dig past 9 silver to a gold drop (all survive).
+        - coopux 3: placefix adds no floating text; the counter is global, so INFERRED an ordinary levy's bark → flake unless it repeats.
+      - 11:54 check-in:
+        - climbhome is set up: a 40-case climb set (return_home, climb_out, rise ≥20); player pace from the decompiled tML 2026.08 Player/Item code; its base bench is running.
+        - rc328 6b49071 is building for round 4. movepass4r 6fe7a98, combatleash d1b7a50, placefix 0d6c0e9 (mine_vein check pending).
+      - 11:42 INTEGRATOR: rc328 6b49071 = + overlap final 2d7fd0d (source merged clean; 3 lab-plumbing conflicts, both kept) + movepass4r 6fe7a98 docs. Round 4 queued.
+        - On 785ca63: CRAFT 22/1. The rope build_up check ("no ground to step onto from the rope at (2650,330) within 4 tiles") also fails with movepass4r ALONE on that box → its ShipWorld copy or flaky; sent to movepass4r-2 to check ×3.
+        - mine_vein passed; PLACEFIX 24/0.
+        - The respawn world-load check also fails on stardust alone (1 of 3) → a base flake from natural slimes; AGENTLEDGE should cover it.
+      - ▶ 11:4x `climbhome` (Opus, LOCAL, ports 9680-9689, branch climbhome off origin/rc328): the one area that didn't improve.
+        - The bench: return_home 3/13 (most hit 75 s still 50-238 tiles out; "207 tiles up, cannot climb"); climb_out 2/5, with the long ones at 0.5-0.8 TILES/S (46 of 129, 27 of 166 in 60 s); a 48-rise go_to timed out. The real runs: climb_rope 0/4, return_home 2/13.
+        - Plan:
+          - measure climb pace in lab shafts (60/120/200 rows) vs a player's real pace;
+          - find where the time goes, then fix agent-only with switches;
+          - ideas: fewer stalls, retrace the way down (breadcrumbs), a recall item from its own bag under its own switch;
+          - re-bench and gate.
+      - ✅ ~11:3x OVERLAP FINAL (origin/overlap 2d7fd0db = moveplan + overlap + placefix 0d6c0e9a; told the integrator to merge it).
+        - 14 agent-only rules, each with a switch and a lab A/B; recorder samples now carry `brain` and `move`.
+        - Wait reconciled: AgentLeads counts a wait as leading; WAITGUARD's 4-tile strike stays; a new check: a rout during a wait → 66 tiles walked (off) vs 0 (on).
+        - Composes with combatleash on paper: different lines; merge-tree conflicts only on argparse.
+        - Gates:
+          - before the merge: overlap 26/26; full lab 535/4 (= moveplan); movement course 192/156/3; ordinary levies identical;
+          - merged: full lab 504/9 (the hidden-zombie cascade) then 559/5. All 27 overlap + 23 placefix checks pass both times.
+        - Possibly new: the craft mine_vein check (a block it must leave was gone; INFERRED placefix's dig-to-drop) → resumed placefix's builder to investigate; coopux 3 (19→21 floating lines) to watch.
+        - Proposals left: the WotG Avatar void hold, a boss's room retiring an agent body, Mind Link via death.
+      - 11:23 check-in:
+        - movepass4r 6fe7a98: gates on dd241f3 written to MOVEMENT_AUDIT (movement lab, CombatHarness, full lab; deaths and rope checks verified); now re-benching the climb/rope cases.
+        - overlap f08ab92: the merged tip (overlap + placefix) full lab 504/9 = the hidden-zombie cascade + the known 3; every overlap and placefix check passes.
+        - rc328 413b35b (integrator notes).
+      - 11:21 integrator: AL_ONLY_MOVE on rc328 5c1a5a6 = 192/219 ok, 154 reached, 3 deaths (real05-underground, real-explore2, real-climb2), 389 stuck spells. moveplan's tip had 191/154/3/400 on a different ShipWorld copy.
+        - CLIMBHAZARD (now in rc328 785ca63) targets real-climb2.
+        - The respawn world-load check (the slime chase into the shaft) should be fixed by combatleash's AGENTLEDGE.
+        - If it still fails only because a natural slime bites the body ("unhurt"), decide then whether the check should hold natural spawns off during its 5 s window. That would be hygiene for a fall-placement check, not loosening; decide with evidence.
+      - 10:52 check-in: quiet. movepass4r e3c1d6e (new); combatleash, overlap and rc328 unchanged (the integrator is in its long gate/bench round).
+      - 10:21 check-in:
+        - combatleash d1b7a50 (10:04) ALREADY has the idle-chase fix: LEVY_AGENTLEDGE. Levy's own AI never walks or gap-jumps an agent body over a drop its route search would refuse, and no walk steps off one. Lab station idle_shaft.
+        - Earlier combatleash commits: COMBATLEASH (write off a target not hurt or closed on for 12 s / 24 s; re-engage if it hits); FIGHTREAL (scripts wait only for joinable fights); SUSPENDLAND; CLIMBALIGN.
+        - overlap 8924bb2 merged placefix and reconciled the wait: WAITGUARD's 4-tile strike stays, and body_wait counts as "the agent leads", so rout, Guardian flee and the decoy never walk a waiting body off its spot. Movement course 192 pass / 156 reached / 3 deaths vs moveplan 191/154/3.
+        - movepass4r-2 is running gates on 60b8257.
+      - 09:59 INTEGRATOR respawn A/B (4 rc328 runs vs stardust):
+        - (a) Spread "3 distinct columns of 6": placements cluster at 2666/2676. AStand and Nearest are unchanged vs stardust → INFERRED random clustering near a shaft; it's measuring the stardust rate.
+        - (b) A REAL BUG: an IDLE agent body (just put back at world load) engaged a naturally spawned Green Slime, chased it 15 tiles west across a 40-deep shaft and died of the fall (the slime hit 3 of 4 runs).
+          - Idle bodies belong to the combat AI between LLM calls, so this matters in real play.
+          - Sent to combatleash with item 5 (explore's 42-tile drop): Levy's AI must never take a drop deeper than AgentSafeFall with an agent body (reuse AgentRouteDropOk). The check stays as is.
+      - 09:5x OVERLAP AUDIT (origin/overlap ae69968, not final yet), the answer to Eve's "AI systems interlapping" hunch: YES, mainly the combat AI.
+        - Squad run: 15.6% of agent action time in Engage; 48 of 161 failed calls had combat holding the body for the last 8 s.
+        - Scripts sat suspended "fighting" 2,201 s (squad) / 1,683 s (solo c1-c3) / 2,748 s (partials) → combatleash's.
+        - The Haikus' own "aggressive" stance multiplied it: Calypso 70% of her time in Engage, Montiago 54%, Sydney 50%; Ada 11%. The tool text already says "aggressive = also hunts what it sees".
+        - Combat footwork during STILL actions (mine/place/craft) moved the body 2+ tiles in 75-90% of that time → AGENTSTILL.
+        - 10 more systems can hijack an agent body. None triggered in the cloud runs (no boss/Armory/human; the stand-in commander is a fear-immune Spectator), but each was reproduced in the lab with its trigger and fixed agent-only, each with a switch:
+          - the bodyguard decoy froze a walk 38 s with King Slime;
+          - rout walked a body 100+ tiles to the world spawn;
+          - the unarmed stand-away; the Armory errand; the Dungeon Guardian flee; the Autonomy fall-back; the follow-commander hook; the hook toward a flier;
+          - the OOA stand-down; the render cap blocking respawn; Reserve.
+        - Ordinary levies are identical (15-levy 900-tile course ×4). Overlap section 26/26; its full lab 535/4 (the base 4).
+        - FOR EVE LATER:
+          - (a) body_wait: placefix's middle ground (fight within 4 tiles, stay put) vs the audit's "hold still like any still action". My view: placefix's is right; a player told to wait still swings at a zombie at arm's length.
+          - (b) Formation defence gives agent bodies up to 10% less damage from nearby levies: a parity leak. Keep or cut for agents?
+          - (c) Ordinary-levy proposals: keep Shaken when MarchWhileEngaged sets Engage; Mind Link "via death" should skip agent bodies; the WotG Avatar void hold.
+          - (d) Future runs need a non-Spectator commander or fear is never tested.
+        - I warned overlap and the integrator that placefix WAITGUARD + overlap AGENTSTILL/AgentHolding + combatleash all edit the same Engage seam, so they need a behavioural check after merging, not just a textual one.
+      - 09:48 integrator: rc328 785ca63 = merge 6 (movepass4r 60d66cd, rope + CLIMBHAZARD; only a MOVEMENT_AUDIT append conflict). Round 3 lab running.
+      - 09:43 INTEGRATOR round 2: rc328 5c1a5a6, full lab 520/9, ALL base failures (no interactions):
+        - explore hidden-hostile + "heading east" + the 5-section cascade (the queue dummy kills a body the hidden zombie left at 13 HP; chance-dependent);
+        - craft rope ×2, fixed in movepass4r 60b8257 → told the integrator to merge it.
+        - The respawn spread passed. One world-load placement death (within 5 s) is being re-run to tell a flake from an interaction.
+      - 09:20 movepass4r-2 handled the integration findings:
+        - (1) agentfix dig_to under furniture: DIGAROUND refuses furniture in the body's own columns/rows (d83ecdd; AGENTFIX 25/0).
+        - (2) The new deaths real-climb2/real-dig2 were a hazardous tile at the desert top → CLIMBHAZARD (23bb414).
+        - (3) Craft rope ×2: ROPESTALL's _stallY started as NaN, so every climbing tick counted → fixed (60b8257; CRAFT 22/0).
+        - Bench b18bc9f: 92 gains, 3 losses (seg1-035, squad-084, squad-208).
+        - Now gates on 60b8257 (movelab, harness ×2, full lab), then the climb/rope bench re-check and reduced A/B.
+      - 09:17 integrator: rc328 5c1a5a6 = merge 5 (placefix final; the "Pvt. Porter" fixture and lab_remove_agent cleanup taken over the glue). A lab run on the new tip is going.
+      - ✅ PLACEFIX FINAL (0d6c0e9, on movepass4r d83ecdd; the integrator was told to merge it). Its findings CORRECT my squad-run reading:
+        - (a) The "protected" grass refusals were DIGS under trees (a player can't either); placing on grass already worked. The refusal now names the tree. Seeds and moss onto their base block now work.
+        - (4) body_wait DID fight back. The real issue was a waiting body chasing enemies ~20 tiles; it now fights within 4 tiles and stays. INFERRED: the deaths came from the Copper Shortsword's ~2 dmg/hit on a crab.
+        - mine_vein walked to mining reach, not grab reach, of the drops; fixed.
+        - New: placement of ground objects relocates to the nearest fitting spot within 4 tiles (scripts stay exact) or names the gap/slope/bump; the `shelter` script (depth 4-6, until dawn or told, ≥4 cols from spawn); body_give by item name; bounds don't carry over; the GUIDE common-sense lines.
+        - Switches PLACEWHY/PLACEFIT/SHELTER/GIVENAME/WAITGUARD/BOUNDSFRESH/VEINPICKUP. Lab AL_ONLY_PLACEFIX.
+        - Its full lab 476/10 (the movepass4r-base fails + the queue-zombie cascade; the first run was 533/4).
+        - Scene change: agentfix2's Furnace refusal floor now has holes (assertion unchanged).
+      - 08:48 check-in: combatleash 927e568, overlap 186fa34, placefix 0d6c0e9, rc328 7a289f7 (lab rerun going); movepass4r d83ecdd unchanged since ~07:45 (regression and rope fixes pending).
+      - 08:25 INTEGRATOR round 1 (rc328 7a289f7 = moveplan + movepass4r d83ecdd + placefix + my _longFall fix): the full lab on cf8f019 is 518/11, NOT at the release bar.
+        - (1) Interaction fixed as test glue: placefix's "Pvt. Mate" fixture collided with the player section, so it was renamed to "Pvt. Pal".
+        - (2) A cascade: explore's hidden-zombie check fails (the body stays in Engage, ends at 13 HP), then dies to a later dummy, so 5 sections fail on "no body". It fails on moveplan too and passes on integration → sent to combatleash.
+        - (3) The respawn spread check got only 2 distinct columns. Suspect movepass4r's AStand changes narrowing the safe spots → asked movepass4r-2.
+        - (4) Craft rope ×2 fail on the movepass4r base but pass on integration → a movepass4r regression → asked movepass4r-2.
+        - Note: that box's ShipWorld is missionctl's regenerated copy (GUID and timestamp bytes only).
+      - ✅✅ 08:17 FULL BENCH, movepass4r candidate b18bc9f vs regen327 (361 real moves): 163 → 252 reached (70%), falls 1 → 0. The real runs had 70/361.
+        - dig_to 39 → 88; go_to 64 → 80; build_up 6 → 17; bridge_to 3 → 12; go_near 17 → 19; explore 13 → 14; script:go_to 9 → 10.
+        - UNCHANGED: return_home 3/13, climb_out 2/5. These are the next targets: long climbs home.
       - 08:15 INTEGRATOR: rc328 cf8f019 = moveplan + movepass4r d83ecdd + placefix 5e9175e; all conflicts "both added", resolved by union (RC328.md).
         - It FLAGGED a real interaction bug: Pathfinder._longFall read the ORDINARY fall switch (now default false), so the agent route planner could plan lethal long falls for agent bodies.
         - FIXED on the integration branch (dc2ecb4): agent searches read AgentFallDamageEnabled. Compiles. Told the integrator to merge it.

@@ -107,7 +107,7 @@ namespace Levy.Content.NPCs
 		/// Steps 1 to 3 for one hit. <paramref name="baseDamage"/> is what the player path hands Player.Hurt (contact: DamageVar of the attacker's damage; projectile: DamageVar of the projectile's damage, doubled).
 		/// Returns Ran false when the sequence is off or threw (the caller then uses the earlier intake).
 		/// </summary>
-		internal HitResult PlayerSequence(NPC a, Projectile p, int baseDamage, int dir, int cooldownSlot)
+		internal HitResult PlayerSequence(NPC a, Projectile p, int baseDamage, int dir, int cooldownSlot, PlayerDeathReason environment = null)
 		{
 			var r = new HitResult();
 			Player d = Dummy;
@@ -118,7 +118,7 @@ namespace Levy.Content.NPCs
 				o = OpenDummy(); opened = true; _gearHurtRan = false;
 				d.immune = false; d.immuneTime = 0; Array.Clear(d.hurtCooldowns);
 				_buffSnap.Clear(); for (int i = 0; i < d.buffType.Length; i++) if (d.buffType[i] > 0) _buffSnap[d.buffType[i]] = d.buffTime[i];
-				var reason = a != null ? PlayerDeathReason.ByNPC(a.whoAmI) : PlayerDeathReason.ByProjectile(-1, p.whoAmI);
+				var reason = environment ?? (a != null ? PlayerDeathReason.ByNPC(a.whoAmI) : PlayerDeathReason.ByProjectile(-1, p.whoAmI)); // environment: a hit with no attacker (an agent body's lava, parity2)
 				var hm = new Player.HurtModifiers { DamageSource = reason, CooldownCounter = cooldownSlot, Dodgeable = true, HitDirection = dir };
 				using var gsDodge = new GodSlayerDodgeScope(this); // mid God Slayer dash the dummy reads as dashing, so Calamity's own dodge takes the hit (SoldierNPC.SetDash.cs)
 				PlayerLoader.ModifyHurt(d, ref hm);
@@ -126,13 +126,16 @@ namespace Levy.Content.NPCs
 				if (Endurance > 0f) hm.FinalDamage *= 1f - Endurance; // Player.Hurt's ApplyVanillaHurtEffectModifiers: endurance (Endurance potion, Worm Scarf, Brain of Confusion, Calamity's DR)
 				var info = hm.ToHurtInfo(Math.Max(1, baseDamage), HitDefense(), LevyUtil.ModeDefenseEffectiveness(), 4.5f, d.noKnockback);
 				r.Info = info; r.Damage = info.Damage; r.Ran = true; SeqRuns++;
+				int playerDodge = 0;
 				if (info.Cancelled) r.Dodged = true;
-				else if (info.Dodgeable && (PlayerLoader.FreeDodge(d, in info) || PlayerLoader.ConsumableDodge(d, in info))) r.Dodged = true;
+				else if (info.Dodgeable && PlayerLoader.FreeDodge(d, in info)) r.Dodged = true;
+				else if (info.Dodgeable && (playerDodge = AgentPlayerDodge(d)) > 0) r.Dodged = true; // (agent) Player.Hurt: the Black Belt and the Brain of Confusion, after FreeDodge and before the consumable dodges (AGENTDODGE)
+				else if (info.Dodgeable && PlayerLoader.ConsumableDodge(d, in info)) r.Dodged = true;
 				if (r.Dodged)
 				{
 					SeqDodges++; r.DummyImmune = d.immuneTime;
 					if (SeqDodges <= 5) Levy.Instance?.Logger.Info($"[PlayerHit] dodge #{SeqDodges}: cancelled={info.Cancelled} dodgeable={info.Dodgeable} from {(a != null ? a.TypeName : p?.Name)} base={baseDamage} dmg={info.Damage} dummyImmune={d.immuneTime} shadow={d.shadowDodge}");
-					int t = LevyConstants.ScaledImmune(d.immuneTime);
+					int t = playerDodge > 0 ? ImmuneScaled(playerDodge) : ImmuneScaled(d.immuneTime);
 					if (t > 0) { if (t > ImmuneTime) ImmuneTime = t; if (t > AllImmune) AllImmune = t; }
 				}
 				d.immune = false; d.immuneTime = 0; Array.Clear(d.hurtCooldowns);
@@ -144,6 +147,27 @@ namespace Levy.Content.NPCs
 			}
 			finally { if (opened) CloseDummy(o, false); }
 			return r;
+		}
+
+		/// <summary>Counters the parity2 lab reads: Black Belt and Brain of Confusion dodges taken by agent bodies.</summary>
+		internal static long AgentBeltDodges, AgentBrainDodges;
+
+		/// <summary>
+		/// (agent, AGENTDODGE) The two dodges Player.Hurt rolls itself, which a levy's hit sequence skipped: the Black Belt (and Master Ninja Gear), 1 in 10, and the Brain of Confusion, 1 in 6 while its Cerebral Mindtrick
+		/// cooldown (buff 321, 4 s, which also gives +10% crit) is not running. Both take the hit and give an all-types window of 80 ticks, 120 with a Cross Necklace or Star Veil (Player.NinjaDodge, Player.BrainOfConfusionDodge).
+		/// Returns the window (0: no dodge). Agent bodies only.
+		/// </summary>
+		private int AgentPlayerDodge(Player d)
+		{
+			if (!global::Levy.Common.Agents.Parity.PlayerRules.Dodges || !AgentBodyOn) return 0;
+			int window = d.longInvince ? 120 : 80;
+			if (d.blackBelt && Main.rand.Next(10) == 0) { AgentBeltDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); return window; }
+			if (d.brainOfConfusionItem != null && !d.brainOfConfusionItem.IsAir && Main.rand.Next(6) == 0 && !NPC.HasBuff(BuffID.BrainOfConfusionBuff))
+			{
+				NPC.buffImmune[BuffID.BrainOfConfusionBuff] = false; NPC.AddBuff(BuffID.BrainOfConfusionBuff, 240); StatsDirty = true;
+				AgentBrainDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); return window;
+			}
+			return 0;
 		}
 
 		/// <summary>Step 4: the hit landed. The attacker's on-hit hooks run on the dummy, the debuffs it caught move onto the body, the knockback is taken.</summary>

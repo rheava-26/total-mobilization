@@ -64,7 +64,7 @@ namespace Levy.Content.NPCs
 			if (!IsAlive) return;
 			Bleedout_Update(); // Calamity's Chalice of the Blood God: the part of a hit it deferred is taken a little each tick, as a player takes it (SoldierNPC.Bleedout.cs)
 			if (!IsAlive) return;
-			if (IsAlive && ImmuneTime == 0) TileHazards(); // spikes, thorns, meteorite and the like, when the setting is on (SoldierNPC.TileHazards.cs)
+			if (IsAlive && (ImmuneTime == 0 || AgentHazardRule)) TileHazards(); // spikes, thorns, meteorite and the like, when the setting is on (SoldierNPC.TileHazards.cs); an agent body's touch step runs every tick and keeps its own cooldown (AGENTHAZARDS)
 			if (!IsAlive) return;
 			Regen();
 			Potions();
@@ -126,7 +126,14 @@ namespace Levy.Content.NPCs
 		{
 			if (!LevyConstants.PlayerParityIFrames) return LevyConstants.ImmuneTicksOnHit;
 			bool longI = Dummy != null && Dummy.longInvince;
-			return LevyConstants.ScaledImmune(damageDone <= 1 ? (longI ? 40 : 20) : (longI ? 80 : 40));
+			return ImmuneScaled(damageDone <= 1 ? (longI ? 40 : 20) : (longI ? 80 : 40));
+		}
+
+		/// <summary>A post-hit window as this body takes it: Levy's <see cref="LevyConstants.HitImmuneScale"/> of the player's, or, for an agent body, the player's own (AGENTIFRAMES, Player.Hurt).</summary>
+		internal int ImmuneScaled(int ticks)
+		{
+			if (global::Levy.Common.Agents.Parity.PlayerRules.FullIFrames && AgentBodyOn) { if (ticks > 0) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTIFRAMES"); return Math.Max(0, ticks); }
+			return LevyConstants.ScaledImmune(ticks);
 		}
 
 		/// <summary>Harness telemetry (null = off): per levy, the game tick of the previous body hit; gaps between consecutive hits go into <see cref="HitGapDbg"/> (gap in ticks to count).</summary>
@@ -228,7 +235,7 @@ namespace Levy.Content.NPCs
 				bool longI = Dummy != null && Dummy.longInvince;
 				int ordinary = damageDone <= 1 ? (longI ? 40 : 20) : (longI ? 80 : 40);
 				int w = SpecialImmunity.Window(projectile, NPC, damageDone, ordinary);
-				if (w < ordinary) ImmuneTime = Math.Min(ImmuneTime, Math.Max(1, LevyConstants.ScaledImmune(w)));
+				if (w < ordinary) ImmuneTime = Math.Min(ImmuneTime, Math.Max(1, ImmuneScaled(w)));
 			}
 			if (IsAlive && _projResolved) { var res = LastProjectileResult; PlayerOnHit(null, projectile, in res, projectile.Center.X < NPC.Center.X ? 1 : -1); }
 			else if (IsAlive) global::Levy.Common.Util.HostileProjectile.OnHit(projectile, this, damageDone); // earlier intake: the debuffs a player would have caught
@@ -405,6 +412,7 @@ namespace Levy.Content.NPCs
 			bool wantBuff = _buffPotionCooldown == 0 && (State == SoldierState.Engage || TargetIndex >= 0);
 			if (!wantHeal && !wantMana && !wantBuff) return;
 			var armory = SettlementSystem.Instance.NearestArmory(NPC.Center, LevyConstants.ResupplyArmoryRadius);
+			if (armory != null && global::Levy.Common.Agents.Parity.PlayerRules.NoArmoryPotions && AgentBodyOn) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTARMORY"); _armoryRetry = LevyConstants.PotionRetryTicks; return; } // (agent) a player drinks only what it carries (AGENTARMORY); the agent's own potion rules use its bag
 			if (armory == null) { _armoryRetry = LevyConstants.PotionRetryTicks; return; }
 			bool drank = false;
 			if (wantHeal || wantMana)

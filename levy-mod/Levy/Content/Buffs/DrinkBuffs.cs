@@ -71,6 +71,7 @@ namespace Levy.Content.Buffs
 			{
 				if (s == null || !s.IsAlive || s.Record == null) continue;
 				if (s.IsRegular && s.Record.CommanderName != commander) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.NoArmyBuffs && s.AgentBodyOn) continue; // (agent) a round served to the army is not a player's drink (AGENTARMYBUFFS)
 				if (!InReach(centre, s.NPC.Center)) continue;
 				s.NPC.AddBuff(type, LevyConstants.DrinkDurationTicks);
 				s.StatsDirty = true;

@@ -14,6 +14,7 @@ P.add_argument("--climb-kits", default="blocks,platforms,rope,mixed"); P.add_arg
 P.add_argument("--rm-limit-scale", type=float, default=1.0, help="a separate, labelled measure only: the trial time limits times this (the bench itself always runs at 1)")
 P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 P.add_argument("--move-only-real", default="")
+P.add_argument("--only-parity2", action="store_true"); P.add_argument("--p2-only", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -266,6 +267,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("agentevents checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_parity2(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("parity2 checks completed", False, f"{type(e).__name__}: {e}")
 
 
 def e2e_respawn(tk, adm):
@@ -388,13 +394,13 @@ def e2e_respawn(tk, adm):
     check("respawn: a saved body put back at world load over a 40-tile shaft appears on the floor beside it, alive and unhurt",
           all(x[0].get("has_body") is True and x[1].get("y") == Y0 - 2 and 2 <= abs(x[1].get("x", 0) - SX) <= 12 and x[1].get("hp") == x[1].get("hp_max") and not x[1].get("dead") for x in wl), str([(x[0], x[1].get("x"), x[1].get("y"), x[1].get("hp")) for x in wl]))
     check("respawn: the world-load placement spreads over the floor (2 or more distinct columns in 4 loads)", len({x[1].get("x") for x in wl}) >= 2, str([x[1].get("x") for x in wl]))
-    sw(spread=0, safe=0)
+    sw(spread=0, safe=0, ledge=0)   # the control turns off every guard against the old fall: the spread, the safe spot and AGENTLEDGE (an idle body never steps off a drop its route search refuses)
     r = admin("lab_world_load_place", agent=aid); time.sleep(1.0); wl0 = (r, body(tk))
     note(f"respawn world load, switches off: {wl0[0]} body ({wl0[1].get('x')},{wl0[1].get('y')})")
     check("respawn: with the spread and safe switches off the same world-load placement puts the body at the commander's spot beside or over the spawn tile (the placement is what the switches move)", wl0[0].get("has_body") is True and abs(wl0[1].get("x", 0) - SX) <= 3, str((wl0[0], wl0[1].get("x"), wl0[1].get("y"))))
     time.sleep(3.0); revive(); admin("lab_heal")
     # ---- restore the lab's world spawn and the agent
-    sw(spread=1, safe=1, digwarn=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
+    sw(spread=1, safe=1, digwarn=1, ledge=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
     tp(adm, x0 + 26, y0 - 1)
 
 
@@ -831,6 +837,339 @@ def e2e_overlap(tk, adm):
             admin("lab_ov_kit", agent=aid, weapon=3507, ammo=0, hook=0)
             admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
         except Exception as e: note(f"overlap cleanup: {e}")
+
+
+def e2e_parity2(tk, adm):
+    """parity2 (tools/agents/PARITY_AUDIT.md): an agent body against a player's rules, checked against Terraria's own player code. Each rule is A/B'd in this one server with its switch off (Levy's rule for a levy)
+    and on (the player's rule); the switch is put back to its default after (on for a fix, off for a question for Eve). Also the fight_losing event: it fires in a losing fight and not in an even one.
+    --p2-only formation,fight,iframes,death,drown,armory,stations,levy,whip,dodge,mana,lava,usespeed runs some groups (AL_MOVE_ARGS)."""
+    x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; F = y0 - 1
+    admin("lab_fix_scene", kind="strip"); admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
+    clock0 = admin("lab_set_time"); admin("lab_set_time", day=True)
+    S = x0 + 200   # the start column on the strip (a flat brick floor at y0, open sky over it)
+    spawned = []
+    kit0_type = 3507   # the lab agent's Copper Shortsword
+    made2 = [False]
+    only = set(x for x in A.p2_only.split(",") if x)
+    sw0 = admin("lab_p2_switch"); defaults = sw0["defaults"]
+    pause0 = admin("lab_set_pause_on", setting="none")   # the lab's hp_low freeze would stop the world under a fight; put back at the end
+    note(f"parity2: scene strip floor {y0}, start x {S}; switches {json.dumps(sw0)}; pause_on was {pause0}")
+
+    def spawn(t, x, y, hold=False):
+        r = admin("lab_hold_npc" if hold else "lab_spawn_enemy", type=t, x=x, y=y); spawned.append(r["who"]); return r["who"]
+
+    def clear():
+        for w in spawned:
+            try: admin("lab_release_npc", who=w)
+            except Exception: pass
+        spawned.clear(); admin("lab_clear_hostiles")
+
+    def ready(x=S):
+        settle(tk); clear(); admin("lab_heal"); tool(tk, "resume"); tp(adm, x, F); time.sleep(0.6); events(tk, 0.2)
+
+    def sw(name, on): admin("lab_p2_switch", name=name, on=on)
+
+    def ab(name, trial):
+        """the trial with the switch off (Levy's rule), then on (the player's rule); the switch goes back to its default."""
+        try:
+            sw(name, False); off = trial()
+            sw(name, True); on = trial()
+        finally: sw(name, defaults[name])
+        note(f"parity2 {name} off: {json.dumps(off)[:700]}"); note(f"parity2 {name} on: {json.dumps(on)[:700]}")
+        return off, on
+
+    def gaps_of(drops):
+        t = [d[0] for d in drops]; g = [b - a for a, b in zip(t, t[1:])]
+        return g, (max(set(g), key=g.count) if g else None)
+
+    def heal_loop(secs, below, to):
+        t0 = time.time()
+        while time.time() - t0 < secs:
+            time.sleep(0.4); b = body(tk)
+            if b.get("hp") is not None and b["hp"] < below: admin("lab_p2_life", agent=aid, life=to); tool(tk, "resume")
+
+    def revive_p2(max_s=60):
+        t0 = time.time()
+        while time.time() - t0 < max_s:
+            r = admin("lab_fast_respawn", agent=aid, ticks=1)
+            if not r.get("dead") and admin("lab_p2_body", agent=aid).get("has_body"): time.sleep(0.5); return True
+            time.sleep(0.5)
+        adm_try("lab_respawn_body", agent=aid); time.sleep(1.0); return False
+
+    def sentences(t): return [x for x in t.split(". ") if x]
+
+    # ---------------------------------------------------------------- TASK 1. AGENTFORMATION (decided: on by default)
+    def g_formation():
+        ready(S)
+        admin("lab_second_agent", id="p2b", name="Pvt. Second", x=S + 3, y=F); made2[0] = True
+        admin("lab_p2_levies", n=5, x=S - 8, y=F, step=2); time.sleep(1.5)
+        fm = admin("lab_p2_formation", agent=aid, agent2="p2b", damage=50)
+        note(f"parity2 AGENTFORMATION: {json.dumps(fm)}")
+        off, on = fm["off"], fm["on"]
+        check("parity2 AGENTFORMATION: with the switch off the agent body takes formation defense from the levies near it (Levy's rule)", off["agent_dr"] > 0 and off["agent_hit"] < on["agent_hit"], json.dumps(off))
+        check("parity2 AGENTFORMATION: with it on the agent body gets no cut and takes the plain hit; the second agent body beside it gets none either", on["agent_dr"] == 0 and on["agent2_dr"] == 0 and on["agent_hit"] > off["agent_hit"] and off["agent2_dr"] > 0 and on["agent2_hit"] > off["agent2_hit"], json.dumps(on))
+        check("parity2 AGENTFORMATION: an ordinary levy's formation is the same in both arms and still counts the agent bodies near it", off["control_dr"] == on["control_dr"] and on["control_hit"] == off["control_hit"] and on["control_dr"] > fm["control_without_agents_dr"] >= 0, json.dumps(fm)[:400])
+        admin("lab_p2_levies", drop=True); admin("lab_remove_agent", agent="p2b"); made2[0] = False
+
+    # ---------------------------------------------------------------- TASK 2. fight_losing: the body held at a spot with a zombie held against it (a steady stream of contact hits)
+    def fight(weapon, zlife, zdmg, secs, stop_when_dead=True):
+        ready(S); admin("lab_ov_kit", agent=aid, weapon=weapon); time.sleep(0.3)
+        admin("lab_p2_pin", agent=aid, x=S, y=F)
+        w = spawn(3, S + 1, F - 1, hold=True)
+        admin("lab_npc", who=w, life=zlife); admin("lab_ov_npc", who=w, damage=zdmg)
+        admin("lab_p2_fight", agent=aid, reset=True); f0 = admin("lab_p2_fight", agent=aid)
+        evs = []; t0 = time.time(); low = 10 ** 6; dead_at = None
+        try:
+            while time.time() - t0 < secs:
+                evs += events(tk, 0.4)
+                b = body(tk); hp = b.get("hp")
+                if hp is not None:
+                    low = min(low, hp)
+                    if hp < 45: admin("lab_p2_life", agent=aid, life=95); tool(tk, "resume")
+                z = admin("lab_enemy_pos", who=w)
+                if not z["active"] or z["life"] <= 0:
+                    if dead_at is None: dead_at = round(time.time() - t0, 1)
+                    if stop_when_dead: break
+        finally: admin("lab_p2_pin", agent=aid, off=True)
+        f1 = admin("lab_p2_fight", agent=aid); z = admin("lab_enemy_pos", who=w)
+        fl = [e for e in evs if e["kind"] == "fight_losing"]
+        return dict(fired=f1["fired"] - f0["fired"], events=[e["text"] for e in fl], data=[e.get("data") for e in fl][:1], hits=f1.get("hits_taken", 0) - f0.get("hits_taken", 0), low=low, zombie_alive=z["active"] and z["life"] > 0, zombie_life=z["life"], zombie_dead_s=dead_at, kinds=sorted({e["kind"] for e in evs}))
+
+    def g_fight():
+        lose = fight(0, 3000, 10, 12.0, stop_when_dead=False)
+        note(f"parity2 fight_losing, losing (no weapon, a 3000-life zombie): {json.dumps(lose)[:900]}")
+        txt = lose["events"][0] if lose["events"] else ""
+        check("parity2 fight_losing: an unarmed body under a zombie it cannot hurt is told it is losing, once in 12 s (the throttle)", len(lose["events"]) == 1 and lose["fired"] == 1 and lose["hits"] >= 6, json.dumps(lose)[:400])
+        check("parity2 fight_losing: the event names the attacker, how hard it hits, the life left and that the body's hits have not hurt it", "losing a fight with Zombie" in txt and "damage in" in txt and "your life is" in txt and "have not hurt it" in txt and (lose["data"][0] or {}).get("dealt") == 0, txt)
+        check("parity2 fight_losing: the text is at most 4 sentences with no word in capitals", 1 <= len(sentences(txt)) <= 4 and not any(w.isupper() and len(w) > 2 for w in txt.replace("(", " ").replace(")", " ").replace(",", " ").replace(";", " ").split()), txt)
+        trade = fight(273, 6000, 30, 8.0, stop_when_dead=False)
+        note(f"parity2 fight_losing, losing while trading back (Night's Edge against a 6000-life zombie hitting for 30): {json.dumps(trade)[:900]}")
+        t2 = trade["events"][0] if trade["events"] else ""
+        check("parity2 fight_losing: a body whose hits land but cannot keep up is told it is losing, with what its hits took", len(trade["events"]) >= 1 and "your hits took" in t2 and (trade["data"][0] or {}).get("dealt", 0) > 0, json.dumps(trade)[:400])
+        even = fight(273, 300, 10, 15.0)
+        note(f"parity2 fight_losing, even (Night's Edge against a 300-life zombie hitting for 10): {json.dumps(even)[:900]}")
+        check("parity2 fight_losing: an armed body that takes hits and trades them back (its zombie goes down) is not told it is losing", even["hits"] >= 2 and not even["zombie_alive"] and len(even["events"]) == 0 and even["fired"] == 0, json.dumps(even)[:400])
+        admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+
+    # ---------------------------------------------------------------- TASK 3 fixes (on by default): a Terraria mechanic a player with the same gear gets differently
+    def g_iframes():
+        ifr = admin("lab_p2_iframes", agent=aid)
+        note(f"parity2 AGENTIFRAMES windows: {json.dumps(ifr)}")
+        check("parity2 AGENTIFRAMES: the body's post-hit window is Levy's 0.75 of a player's with the switch off and Player.Hurt's own (40, 20 for a 1-damage hit) with it on", ifr["off"] == [30, 15] and ifr["on"] == [40, 20], json.dumps(ifr))
+        def hit_gaps():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=0); admin("lab_p2_pin", agent=aid, x=S, y=F)
+            w = spawn(3, S + 1, F - 1, hold=True); admin("lab_npc", who=w, life=5000); admin("lab_ov_npc", who=w, damage=5)
+            admin("lab_p2_watch", agent=aid)
+            try: heal_loop(5.0, 45, 95)
+            finally:
+                dr = admin("lab_p2_watch", agent=aid, read=True)["drops"]; admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True); clear(); admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+            g, mode = gaps_of(dr)
+            return dict(hits=len(dr), mode=mode, gaps=g[:14])
+        off, on = ab("AGENTIFRAMES", hit_gaps)
+        check("parity2 AGENTIFRAMES: under a zombie that keeps touching it the body is hit every 30 ticks with the switch off and every 40 with it on (a player's 40)", off["mode"] == 30 and on["mode"] == 40, f"off {off} on {on}")
+
+    def die(mode=-1, boss=False):
+        ready(S)
+        if boss: bw = spawn(50, S + 12, F - 3); admin("lab_ov_npc", who=bw, damage=0); time.sleep(0.6)
+        try: r = admin("lab_p2_die", agent=aid, coins=[1, 3, 5, 7], gem=True, mode=mode)
+        finally:
+            time.sleep(0.6); clear(); revive_p2()
+        return r
+
+    def g_death():
+        sw("AGENTRESPAWN", False); sw("AGENTDEATHDROP", False)
+        try: d_off = die()
+        finally: sw("AGENTRESPAWN", True); sw("AGENTDEATHDROP", True)
+        d_on = die(); d_exp = die(mode=1); d_mst = die(mode=2); d_boss = die(boss=True)
+        sw("AGENTRESPAWN", defaults["AGENTRESPAWN"]); sw("AGENTDEATHDROP", defaults["AGENTDEATHDROP"])
+        for k, v in (("off", d_off), ("on classic", d_on), ("on expert", d_exp), ("on master", d_mst), ("on classic, boss near", d_boss)): note(f"parity2 death {k}: {json.dumps(v)}")
+        check("parity2 AGENTRESPAWN: an agent body waits Levy's 60 s with the switch off and a player's 10 s with it on (Classic, no boss)", d_off["respawn_timer"] == 3600 and d_on["respawn_timer"] == 600, f"{d_off['respawn_timer']} {d_on['respawn_timer']}")
+        check("parity2 AGENTRESPAWN: Expert and Master wait 15 s, and a boss near the body adds 10 s (Player.GetRespawnTime on a server)", d_exp["respawn_timer"] == 900 and d_mst["respawn_timer"] == 900 and d_boss["respawn_timer"] == 1200, f"{d_exp['respawn_timer']} {d_mst['respawn_timer']} {d_boss['respawn_timer']}")
+        fo = d_off["fell"]; fc = d_on["fell"]; fe = d_exp["fell"]; fm2 = d_mst["fell"]
+        check("parity2 AGENTDEATHDROP: with the switch off a softcore death drops half the coins' value, reminted, and keeps the Large Ruby (Levy's rule)", fo.get("Platinum Coin", 0) == 0 and fo.get("Gold Coin", 0) == 51 and "Large Ruby" not in fo, json.dumps(d_off))
+        check("parity2 AGENTDEATHDROP: with it on Classic drops each stack but half of it (1 platinum, 2 gold, 3 silver, 4 copper) and the Large Ruby, as Player.DropCoins and KillMe do", fc == {"Platinum Coin": 1, "Gold Coin": 2, "Silver Coin": 3, "Copper Coin": 4, "Large Ruby": 1} and d_on["kept"] == {"Gold Coin": 1, "Silver Coin": 2, "Copper Coin": 3}, json.dumps(d_on))
+        check("parity2 AGENTDEATHDROP: Expert keeps a quarter of each stack and Master keeps none", fe == {"Platinum Coin": 1, "Gold Coin": 3, "Silver Coin": 4, "Copper Coin": 6, "Large Ruby": 1} and fm2 == {"Platinum Coin": 1, "Gold Coin": 3, "Silver Coin": 5, "Copper Coin": 7, "Large Ruby": 1}, f"{json.dumps(d_exp)} | {json.dumps(d_mst)}")
+
+    def pool(cx, kind, depth, wall_h):
+        """a pool of liquid on the floor, 3 wide and depth deep, held by stone walls wall_h high; returns the liquid seen in it"""
+        admin("lab_set_tiles", tiles=[[cx - 2, F - k, 1] for k in range(wall_h)] + [[cx + 2, F - k, 1] for k in range(wall_h)])
+        admin("lab_liquid", kind=kind, tiles=[[cx + dx, F - k] for dx in (-1, 0, 1) for k in range(depth)])
+        return admin("lab_liquid_box", x0=cx - 1, x1=cx + 1, y0=F - depth + 1, y1=F)
+
+    def unpool(cx, wall_h): admin("lab_set_tiles", tiles=[[cx + dx, F - k, -1] for dx in range(-2, 3) for k in range(wall_h)])
+
+    def g_drown():
+        WX = S + 30
+        def drown():
+            ready(WX); admin("lab_p2_pin", agent=aid, x=WX, y=F)
+            lq = pool(WX, "water", 4, 5)
+            time.sleep(0.6); b0 = admin("lab_p2_body", agent=aid); admin("lab_p2_breath", agent=aid, breath=2)
+            try: heal_loop(3.0, 45, 95); b1 = admin("lab_p2_body", agent=aid)
+            finally: admin("lab_p2_pin", agent=aid, off=True); unpool(WX, 5)
+            return dict(liquid_tiles=len(lq), wet=b0.get("wet"), drown_hits=b1["drown_hits"] - b0["drown_hits"], drown_damage=b1["drown_damage"] - b0["drown_damage"], breath=b1.get("breath"))
+        off, on = ab("AGENTDROWN", drown)
+        check("parity2 AGENTDROWN: with the switch off (and the setting at its default, off) the body never drowns under water with no breath left", off["wet"] and off["drown_hits"] == 0, json.dumps(off))
+        check("parity2 AGENTDROWN: with it on the body drowns as a player does (Player.CheckDrowning: 2 life a step with the meter empty)", on["wet"] and on["drown_hits"] > 3 and on["drown_damage"] >= 2 * on["drown_hits"], json.dumps(on))
+
+    def g_lava():
+        LX = S + 60
+        def lava():
+            ready(LX); admin("lab_p2_body", agent=aid, crystals=15, fruit=20); time.sleep(1.0); admin("lab_heal")
+            admin("lab_p2_pin", agent=aid, x=LX, y=F)
+            lq = pool(LX, "lava", 2, 3); admin("lab_p2_watch", agent=aid, trace=6); time.sleep(0.5); b0 = admin("lab_p2_body", agent=aid)
+            try: heal_loop(3.0, 200, 480); b = admin("lab_p2_body", agent=aid); lq1 = admin("lab_liquid_box", x0=LX - 1, x1=LX + 1, y0=F - 1, y1=F)
+            finally:
+                wr = admin("lab_p2_watch", agent=aid, read=True); dr = wr["drops"]; note(f"parity2 lava trace: {json.dumps(wr.get('trace', []))[:900]}"); admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True)
+                unpool(LX, 3); tp(adm, S, F); admin("lab_p2_body", agent=aid, crystals=0, fruit=0); time.sleep(0.5); admin("lab_heal")
+            big = [d for d in dr if d[1] >= 20]; g, mode = gaps_of(big)
+            return dict(liquid=len(lq), liquid_end=len(lq1), at=(b0.get("x"), b0.get("y")), lava_wet0=b0.get("lava_wet"), lava_wet=b.get("lava_wet"), hits=len(big), dmg=sorted(set(d[1] for d in big))[:6], mode_gap=mode, on_fire=b["buffs"].get("On Fire!", 0), max_life=b.get("life_max"))
+        off, on = ab("AGENTLAVA", lava)
+        # a tick's drop can carry the On Fire! tick (1 life) with the strike
+        check("parity2 AGENTLAVA: with the switch off lava strikes the body as an NPC: 50 every 30 ticks", off["hits"] >= 3 and off["mode_gap"] == 30 and off["dmg"] and all(50 <= d <= 52 for d in off["dmg"]), json.dumps(off))
+        check("parity2 AGENTLAVA: with it on as a player (Player.Update's lava block): 80 (no defense) every 40 ticks and On Fire!", on["hits"] >= 3 and on["mode_gap"] == 40 and on["dmg"] and all(80 <= d <= 82 for d in on["dmg"]) and on["on_fire"] > 0, json.dumps(on))
+
+    def g_whip():
+        def whip():
+            ready(S); admin("lab_ov_kit", agent=aid, weapon=4672); admin("lab_p2_pin", agent=aid, x=S, y=F)
+            w = spawn(3, S + 5, F - 1, hold=True); admin("lab_p2_npc", who=w, life=20000, defense=0)
+            t0 = admin("state")["tick"]
+            try: heal_loop(4.0, 45, 95)
+            finally:
+                hits = admin("lab_p2_dealt", agent=aid, since=t0); admin("lab_p2_pin", agent=aid, off=True); clear(); admin("lab_ov_kit", agent=aid, weapon=kit0_type)
+            d = sorted(h[1] for h in hits)
+            return dict(hits=len(d), median=d[len(d) // 2] if d else 0, max=d[-1] if d else 0)
+        off, on = ab("AGENTWHIP", whip)
+        check("parity2 AGENTWHIP: with the switch off a Leather Whip lash hits for about 4x its 14 damage (Levy's WhipRealDamageMult), with it on for about its 14 (a player's lash)", off["hits"] > 0 and on["hits"] > 0 and off["median"] >= 40 and 10 <= on["median"] <= 20, f"off {off} on {on}")
+
+    def g_dodge():
+        ready(S); w = spawn(3, S + 20, F - 1, hold=True)
+        admin("lab_p2_acc", agent=aid, slot=0, item=963); time.sleep(1.5)
+        belt = admin("lab_p2_dodge", agent=aid, who=w, n=300, clear=False)
+        admin("lab_p2_acc", agent=aid, slot=0, item=3223); time.sleep(1.5)
+        brain = admin("lab_p2_dodge", agent=aid, who=w, n=300, clear=True)
+        brain_cd = admin("lab_p2_dodge", agent=aid, who=w, n=60, clear=False)
+        admin("lab_p2_acc", agent=aid, slot=0, item=0); clear()
+        note(f"parity2 AGENTDODGE: belt {json.dumps(belt)} | brain {json.dumps(brain)} | brain without clearing its cooldown {json.dumps(brain_cd)}")
+        check("parity2 AGENTDODGE: with a Black Belt the body never dodges with the switch off and dodges about 1 hit in 10 with it on (Player.Hurt)", belt["black_belt"] and belt["off"] == 0 and 12 <= belt["on"] <= 55, json.dumps(belt))
+        check("parity2 AGENTDODGE: with a Brain of Confusion it dodges about 1 in 6 with the switch on, never with it off, and its 4 s cooldown holds the next dodge back", brain["off"] == 0 and 25 <= brain["on"] <= 80 and brain_cd["on"] <= 1, f"{json.dumps(brain)} | {json.dumps(brain_cd)}")
+
+    def g_mana():
+        def mana():
+            ready(S); admin("lab_p2_body", agent=aid, mana_crystals=4); time.sleep(1.2)
+            admin("lab_p2_mana", agent=aid, mana=100); time.sleep(0.4)
+            t0 = admin("state")["tick"]; admin("lab_p2_mana", agent=aid, mana=0)
+            time.sleep(3.0)
+            t1 = admin("state")["tick"]; m = admin("lab_p2_mana", agent=aid, ref_ticks=max(1, t1 - t0), ref_from=0, ref_seen=100)
+            return dict(max=m["max"], mana=m["mana"], player_ref=m.get("ref"), ticks=t1 - t0)
+        try: off, on = ab("AGENTMANA", mana)
+        finally: admin("lab_p2_body", agent=aid, mana_crystals=0)
+        check("parity2 AGENTMANA: with the switch off an emptied 100-mana pool refills at Levy's flat rate, well past a player's", off["max"] == 100 and off["mana"] > (off["player_ref"] or 0) + 15, json.dumps(off))
+        check("parity2 AGENTMANA: with it on it refills as a player's does (Player.UpdateManaRegen: within 6 of a fresh Player's own pass over the same ticks)", on["max"] == 100 and on["player_ref"] is not None and abs(on["mana"] - on["player_ref"]) <= 6, json.dumps(on))
+
+    def g_usespeed():
+        ready(S); admin("lab_p2_acc", agent=aid, slot=0, item=211); time.sleep(1.5)
+        ut = admin("lab_p2_usetime", agent=aid, item=273)
+        admin("lab_p2_acc", agent=aid, slot=0, item=0)
+        note(f"parity2 AGENTUSESPEED: {json.dumps(ut)}")
+        check("parity2 AGENTUSESPEED: with Feral Claws the body swings a Night's Edge at its listed use time with the switch off and at a player's use time and animation with it on", ut["off"] == [ut["use_time"], ut["use_anim"]] and ut["on"] == ut["player"] and ut["on"][0] < ut["use_time"] and ut["melee_speed"] > 1.0, json.dumps(ut))
+
+    def g_hazards():
+        HX = S + 90
+        floor0 = admin("lab_tiles", at=[[HX + dx, y0] for dx in (-1, 0, 1)])
+        def hot():
+            ready(HX); admin("lab_set_tiles", tiles=[[HX + dx, y0, 58] for dx in (-1, 0, 1)])   # hellstone under the body
+            admin("lab_p2_pin", agent=aid, x=HX, y=F); admin("lab_p2_watch", agent=aid)
+            try: time.sleep(2.0); b = admin("lab_p2_body", agent=aid)
+            finally:
+                dr = admin("lab_p2_watch", agent=aid, read=True)["drops"]; admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True)
+                admin("lab_set_tiles", tiles=[[HX + dx, y0, floor0[i]] for i, dx in enumerate((-1, 0, 1))]); admin("lab_heal")
+            return dict(buffs=b["buffs"], lost=sum(d[1] for d in dr))
+        off, on = ab("AGENTHAZARDS", hot)
+        check("parity2 AGENTHAZARDS: with the switch off a body on hellstone catches Levy's On Fire! (3 s, 4 life a second)", "On Fire!" in off["buffs"] and "Burning" not in off["buffs"], json.dumps(off))
+        check("parity2 AGENTHAZARDS: with it on it burns as a player does (Player.ApplyTouchDamage: Burning while touched, 30 life a second)", "Burning" in on["buffs"] and on["lost"] >= 2 * max(1, off["lost"]) and on["lost"] >= 30, json.dumps(on))
+        def sand():
+            ready(HX); admin("lab_p2_pin", agent=aid, x=HX, y=F)
+            admin("lab_set_tiles", tiles=[[HX, F - k, 53] for k in range(3)])   # a column of sand where the body stands
+            h0 = admin("lab_p2_hazard", agent=aid); admin("lab_p2_watch", agent=aid)
+            try: time.sleep(2.0); b = admin("lab_p2_body", agent=aid); h1 = admin("lab_p2_hazard", agent=aid)
+            finally:
+                dr = admin("lab_p2_watch", agent=aid, read=True)["drops"]; admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True)
+                admin("lab_set_tiles", tiles=[[HX + dx, F - k, -1] for dx in (-1, 0, 1) for k in range(4)]); admin("lab_heal")
+            return dict(buffs=b["buffs"], lost=sum(d[1] for d in dr), suffocate_ticks=h1["suffocate_ticks"] - h0["suffocate_ticks"])
+        off, on = ab("AGENTHAZARDS", sand)
+        check("parity2 AGENTHAZARDS: with the switch off a body inside sand never suffocates (Levy's rule)", off["suffocate_ticks"] == 0 and "Suffocation" not in off["buffs"], json.dumps(off))
+        check("parity2 AGENTHAZARDS: with it on it suffocates as a player does (Suffocation after 5 touches, 20 life a second)", on["suffocate_ticks"] > 30 and on["lost"] >= 20, json.dumps(on))
+
+    def g_meleehit():
+        ready(S); w = spawn(3, S + 20, F - 1, hold=True); admin("lab_p2_npc", who=w, life=100000, defense=30)
+        admin("lab_p2_acc", agent=aid, slot=0, item=3212); admin("lab_p2_acc", agent=aid, slot=1, item=536); time.sleep(1.5)   # Shark Tooth Necklace (+5 armor penetration), Titan Glove (melee knockback x2)
+        try: mh = admin("lab_p2_meleehit", agent=aid, who=w, item=273, n=200)
+        finally: admin("lab_p2_acc", agent=aid, slot=0, item=0); admin("lab_p2_acc", agent=aid, slot=1, item=0); clear()
+        note(f"parity2 AGENTMELEEHIT: {json.dumps(mh)}")
+        check("parity2 AGENTMELEEHIT: with the switch off a melee strike carries the item's own knockback and no armor penetration from the gear", abs(mh["off"]["knockback"] - mh["item_kb"]) < 0.01, json.dumps(mh))
+        check("parity2 AGENTMELEEHIT: with it on it carries the player's (Titan Glove doubles the knockback; the necklace's 5 armor penetration adds about 2.5 a hit against defense 30)", mh["on"]["knockback"] >= 1.9 * mh["item_kb"] and mh["armor_pen"] >= 5 and 1.5 <= mh["on"]["mean"] - mh["off"]["mean"] <= 3.5, json.dumps(mh))
+
+    # ---------------------------------------------------------------- TASK 3 questions for Eve (off by default): a Levy mechanic that reaches the body because it is a levy
+    def g_armory():
+        AX = S - 60
+        def armory():
+            ready(AX + 6); arm = admin("lab_ov_armory", x=AX, y=F); admin("lab_p2_armory_stock", x=AX, y=F, count=10)
+            admin("lab_p2_life", agent=aid, life=40, clear_sickness=True); time.sleep(2.0)
+            b = admin("lab_p2_body", agent=aid); left = admin("lab_p2_armory_left", x=AX, y=F)["slot0"]
+            admin("lab_ov_armory", x=AX, y=F, remove=True); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
+            return dict(armory=arm.get("armory"), life=b["life"], sickness=b["potion_sickness"], potions_left=left)
+        off, on = ab("AGENTARMORY", armory)
+        check("parity2 AGENTARMORY (question, off by default): with the switch off a hurt agent body drinks a Levy Armory's potion for free (Levy's rule)", off["armory"] and off["potions_left"] < 10 and off["sickness"] > 0, json.dumps(off))
+        check("parity2 AGENTARMORY: with it on it drinks nothing from the Armory (a player drinks what it carries)", on["armory"] and on["potions_left"] == 10 and on["sickness"] == 0 and on["life"] < 60, json.dumps(on))   # natural regeneration gives a few points; a Lesser Healing Potion gives 50
+
+    def g_stations():
+        def stations():
+            ready(S); admin("lab_p2_cmd_buff", buff=29); time.sleep(1.5)
+            b = admin("lab_p2_body", agent=aid); admin("lab_p2_cmd_buff", buff=29, off=True); time.sleep(0.5)
+            return dict(stations=b["stations"], crystal_ball=bool(b["stations"] & 128))
+        off, on = ab("AGENTSTATIONS", stations)
+        check("parity2 AGENTSTATIONS (question, off by default): with the switch off the commander's Crystal Ball buff reaches the agent body (Levy's rule)", off["crystal_ball"], json.dumps(off))
+        check("parity2 AGENTSTATIONS: with it on the agent body gets only what a player standing there gets", not on["crystal_ball"], json.dumps(on))
+
+    def g_levy():
+        ready(S); admin("lab_p2_levies", n=1, x=S + 2, y=F); time.sleep(1.0)
+        try:
+            ar = admin("lab_p2_armybuffs", agent=aid)
+            note(f"parity2 AGENTARMYBUFFS: {json.dumps(ar)}")
+            check("parity2 AGENTARMYBUFFS (question, off by default): with the switch off an officer's Morale aura and a round of Barracks Ale reach the agent body (Levy's rule)", ar["off"]["agent_morale"] and ar["off"]["agent_ale"], json.dumps(ar["off"]))
+            check("parity2 AGENTARMYBUFFS: with it on neither does; the ordinary levy beside it gets both in both arms", not ar["on"]["agent_morale"] and not ar["on"]["agent_ale"] and ar["on"]["control_morale"] and ar["off"]["control_morale"] and ar["on"]["control_ale"] == ar["off"]["control_ale"], json.dumps(ar))
+            def fear():
+                ready(S); r0 = admin("lab_p2_fear", agent=aid, set=True, fear=80); time.sleep(0.6); r1 = admin("lab_p2_fear", agent=aid)
+                admin("lab_p2_fear", agent=aid, end=True); time.sleep(0.3)
+                return dict(fear_set=r0["fear"], state=r1["state"], control_fear=r0["control_fear"], control_state=r1["control_state"])
+            off, on = ab("AGENTFEAR", fear)
+            check("parity2 AGENTFEAR (question, off by default): with the switch off (the commander no Spectator) the agent body takes fear and turns Shaken (Levy's rule)", off["fear_set"] >= 79 and off["state"] in ("Shaken", "Routed"), json.dumps(off))
+            check("parity2 AGENTFEAR: with it on the agent body takes no fear; the ordinary levy beside it does in both arms", on["fear_set"] == 0 and on["state"] not in ("Shaken", "Routed") and on["control_fear"] >= 79 and off["control_fear"] >= 79, json.dumps(on))
+            dm = admin("lab_p2_dmgmult", agent=aid, setting=2.0)
+            note(f"parity2 AGENTDMGSETTING: {json.dumps(dm)}")
+            check("parity2 AGENTDMGSETTING (question, off by default): with the Soldier damage setting at 2 the agent body deals 2x with the switch off and its gear's damage with it on; an ordinary levy gets 2x in both", abs(dm["off"] - 2) < 1e-3 and abs(dm["on"] - 1) < 1e-3 and abs(dm["control_on"] - 2) < 1e-3, json.dumps(dm))
+        finally: admin("lab_p2_levies", drop=True)
+
+    groups = [("formation", g_formation), ("fight", g_fight), ("iframes", g_iframes), ("death", g_death), ("drown", g_drown), ("lava", g_lava), ("whip", g_whip), ("dodge", g_dodge),
+              ("mana", g_mana), ("usespeed", g_usespeed), ("hazards", g_hazards), ("meleehit", g_meleehit), ("armory", g_armory), ("stations", g_stations), ("levy", g_levy)]
+    try:
+        for name, fn in groups:
+            if only and name not in only: continue
+            try: fn()
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                check(f"parity2 {name} checks completed", False, f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            clear(); adm_try("lab_p2_levies", drop=True); adm_try("lab_p2_pin", agent=aid, off=True); adm_try("lab_p2_watch", agent=aid, off=True); adm_try("lab_p2_fear", agent=aid, end=True)
+            adm_try("lab_p2_acc", agent=aid, slot=0, item=0); adm_try("lab_p2_acc", agent=aid, slot=1, item=0); adm_try("lab_p2_cmd_buff", buff=29, off=True); adm_try("lab_p2_body", agent=aid, crystals=0, fruit=0, mana_crystals=0)
+            if made2[0]: adm_try("lab_remove_agent", agent="p2b")
+            for n in defaults: admin("lab_p2_switch", name=n, on=defaults[n])
+            if not (adm_try("lab_p2_body", agent=aid) or {}).get("has_body"): adm_try("lab_respawn_body", agent=aid)
+            admin("lab_ov_kit", agent=aid, weapon=kit0_type, ammo=0, hook=0)
+            admin("lab_set_time", day=clock0["day"], time=clock0["time"]); admin("lab_heal"); settle(tk)
+            admin("lab_set_pause_on", setting=",".join(pause0) if pause0 else "none")
+        except Exception as e: note(f"parity2 cleanup: {e}")
 
 
 def e2e_unattended(tk):
@@ -3696,7 +4035,7 @@ def e2e_player(tk, adm):
     cm0 = tool(tk, "chests").get("result", {})
     ids0 = [c["chest"] for c in cm0.get("chests", [])]
     check("player 5: chests lists the chest the agent opened and took from (its contents as last seen) and the one it put into", ci in ids0 and any("Wood" in s or "Gel" in s for c in cm0["chests"] if c["chest"] == ci for s in c["items"]) or ci in ids0, json.dumps(cm0)[:400])
-    check("player 5: a chest the agent never looked into is not remembered", ch2["chest"] not in ids0, json.dumps(cm0)[:300])
+    check("player 5: a chest the agent never looked into is not remembered", not any(c["chest"] == ch2["chest"] and not c.get("gone") for c in cm0.get("chests", [])), json.dumps(cm0)[:300])   # by identity: a memo at ch2's index that is not gone is at ch2's tile, so a memory of ch2; a gone one is an earlier chest whose index the world reused
     pk = tool(tk, "peek_chest", chest=ch2["chest"]); time.sleep(1.2)
     cm1 = tool(tk, "chests").get("result", {}); m2 = [c for c in cm1.get("chests", []) if c["chest"] == ch2["chest"]]
     check("player 5: after peek_chest the chest is remembered with its contents and when it was seen", len(m2) == 1 and any("x5" in s or "5" in s for s in m2[0]["items"]) and m2[0]["seen_s_ago"] >= 0 and "seen_at" in m2[0], json.dumps(m2)[:300])
@@ -4716,6 +5055,13 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("overlap checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_parity2:
+        adm = admin("lab_real_setup"); time.sleep(1.0)
+        try: e2e_parity2(adm["token"], adm)
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("parity2 checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_realmove:
         try: e2e_realmove()

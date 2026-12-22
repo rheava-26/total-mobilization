@@ -29,12 +29,13 @@ namespace Levy.Common.Agents.Link
 			bool dead = rec != null ? rec.Dead || n == null && !rec.HasBody : false;
 			if (rec != null)
 			{
-				if (dead && !a.WasDead) { int hpBefore = a.LastLife; a.WasDead = true; a.LastLife = -1; EmitDeath(a, rec, hpBefore); ScriptsOnDeath(a); }
+				if (dead && !a.WasDead) { int hpBefore = a.LastLife; a.WasDead = true; a.LastLife = -1; AgentFightWatch.Reset(a); EmitDeath(a, rec, hpBefore); ScriptsOnDeath(a); }
 				else if (!dead && a.WasDead && n != null) { a.WasDead = false; string pn = global::Levy.Common.Agents.Body.AgentSafeRespawn.TakeNote(rec.Id, out JObject pinfo); AgentRegistry.Emit(a, "respawn", a.Name + " is back on its feet at " + Where(n.Center) + "." + (pn != null ? " " + pn : ""), pinfo); }
 			}
 			if (n == null) return;
 			a.LastWho = n.whoAmI;
 			int life = n.life;
+			try { AgentFightWatch.Tick(a, n, a.LastLife >= 0 && life < a.LastLife ? a.LastLife - life : 0); } catch (Exception e) { AgentFault.Log("the fight watch", e); } // fight_losing: information only
 			if (a.LastLife >= 0 && life < a.LastLife)
 			{
 				int dmg = a.LastLife - life;

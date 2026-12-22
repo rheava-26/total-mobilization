@@ -25,6 +25,11 @@ namespace Levy.Content.NPCs
 			}
 		}
 
+		/// <summary>An agent body drowns as a player does whatever the setting says (parity2, AGENTDROWN); only the harness override (0 off, 1 on) changes it.</summary>
+		internal static bool AgentDrownEnabled => DrownOverride >= 0 ? DrownOverride == 1 : true;
+		/// <summary>The drowning switch for this body: an agent body's own (AGENTDROWN), else the setting.</summary>
+		private bool DrownOnHere => AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.Drown ? AgentDrownEnabled : DrownOn;
+
 		/// <summary>Harness telemetry: drowning losses taken and the life they cost.</summary>
 		internal int DrownHits, DrownDamageTotal;
 		/// <summary>The breath meter (the dummy's), for the harness.</summary>
@@ -33,7 +38,7 @@ namespace Levy.Content.NPCs
 		private void Drown()
 		{
 			Player d = Dummy;
-			if (!DrownOn || d == null || OfficerMode || LevyUtil.IsClient || !IsAlive) return;
+			if (!DrownOnHere || d == null || OfficerMode || LevyUtil.IsClient || !IsAlive) return;
 			if (!NPC.wet && d.breath >= d.breathMax) return; // dry with a full meter: nothing to run
 			const int Room = 1000000;
 			d.statLifeMax2 = Room; d.statLife = Room; d.dead = false; // the dummy's own life is never what drowns: the loss is read off and taken from the body
@@ -43,7 +48,7 @@ namespace Levy.Content.NPCs
 			d.statLifeMax2 = Math.Max(1, NPC.lifeMax); d.statLife = NPC.life;
 			if (lost <= 0) return;
 			TicksSinceDamaged = 0; _regenCounter = 0;
-			DrownHits++; DrownDamageTotal += lost;
+			DrownHits++; DrownDamageTotal += lost; if (AgentBodyOn && !DrownOn) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDROWN");
 			LastAttackerIndex = -1; LastAttackerType = LevyConstants.EnvKillerDrowning; LastAttackerName = LevyUtil.T("Damage.KillerDrowning");
 			if (NPC.life > lost)
 			{

@@ -26,6 +26,9 @@ namespace Levy.Common.Weapons
 		/// the strike itself (once; damage is never applied twice), then the OnHit hooks. Projectiles a hook spawned are re-owned and tagged as this soldier's.
 		/// Returns the damage dealt; <paramref name="sourceDamage"/> is the hit's pre-defense damage (what vanilla passes to its on-hit effects).
 		/// </summary>
+		/// <summary>The knockback the last strike was made with (the parity2 lab reads it).</summary>
+		internal static float LastStrikeKnockback;
+
 		public static int StrikeNpc(SoldierNPC s, Item item, NPC n, int damage, int dir, bool crit, float knockback, out int sourceDamage)
 		{
 			DamageClass cls = item.DamageType ?? DamageClass.Melee;
@@ -53,10 +56,18 @@ namespace Levy.Common.Weapons
 				NPC.HitModifiers mods = n.GetIncomingStrikeModifiers(cls, dir);
 				ItemDamageModifiers(item, n, ref mods);
 				if (banner != 1f) mods.TargetDamageMultiplier *= banner;
+				bool playerHit = s.AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.MeleeHit; float luck = 0f;
+				if (playerHit)
+				{
+					// (agent) Player.ProcessHitAgainstNPC: the swing's knockback is GetWeaponKnockback, its armor penetration GetWeaponArmorPenetration, the damage roll uses the player's luck (AGENTMELEEHIT)
+					try { knockback = d.GetWeaponKnockback(item, knockback); mods.ArmorPenetration += d.GetWeaponArmorPenetration(item); luck = d.luck; } catch (Exception) { }
+					global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTMELEEHIT");
+				}
+				LastStrikeKnockback = knockback;
 				try { CombinedHooks.ModifyPlayerHitNPCWithItem(d, item, n, ref mods); } catch (Exception) { }
 				try { d.StatusToNPC(item.type, n.whoAmI); } catch (Exception) { } // item debuffs + the dummy's Magma Stone / Frostburn-style flags
 
-				NPC.HitInfo hit = mods.ToHitInfo(damage, crit, knockback, true, 0f);
+				NPC.HitInfo hit = mods.ToHitInfo(damage, crit, knockback, true, luck);
 				struck = true; // from here a throw must not trigger the fallback strike: the damage may already be applied
 				done = n.StrikeNPC(hit, false, true);
 				if (!Util.LevyUtil.SinglePlayerLike) NetMessage.SendStrikeNPC(n, in hit);

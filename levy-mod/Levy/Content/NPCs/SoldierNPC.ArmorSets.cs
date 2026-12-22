@@ -103,6 +103,7 @@ namespace Levy.Content.NPCs
 		public override void PostAI()
 		{
 			Agent_ExtraGravity();
+			Agent_LavaPostAI(); // (agent) the NPC's own lava strike is held off; the player's lava hit is BodyLava's (parity2, AGENTLAVA)
 			if (!LevyUtil.IsClient && global::Levy.Common.Compat.Calamity.ArenaBoxes.Active) NoteBoxHeld(global::Levy.Common.Compat.Calamity.ArenaBoxes.Contain(NPC)); // Calamity's arena box holds a levy as it holds a player (Common/Compat/Calamity/ArenaBoxes.cs)
 			Player d = Dummy;
 			if (d == null || Record == null) return;
@@ -571,7 +572,8 @@ namespace Levy.Content.NPCs
 			if (_holyDodgeReady <= 0 || Dummy == null || !Dummy.onHitDodge) return false;
 			_holyDodgeReady = 0;
 			_holyDodgeCooldown = LevyConstants.HallowedCooldownTicks;
-			ImmuneTime = LevyConstants.HallowedDodgeImmuneTicks; AllImmune = LevyConstants.HallowedDodgeImmuneTicks; // Player.ShadowDodge: SetImmuneTimeForAllTypes
+			int holy = global::Levy.Common.Agents.Parity.PlayerRules.Dodges && AgentBodyOn && Dummy.longInvince ? 120 : LevyConstants.HallowedDodgeImmuneTicks; // (agent) Player.ShadowDodge: 120 with a Cross Necklace or Star Veil (AGENTDODGE)
+			ImmuneTime = holy; AllImmune = holy; // Player.ShadowDodge: SetImmuneTimeForAllTypes
 			if (!Main.dedServ)
 			{
 				for (int i = 0; i < 30; i++)

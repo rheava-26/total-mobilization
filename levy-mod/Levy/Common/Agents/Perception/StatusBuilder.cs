@@ -58,6 +58,7 @@ namespace Levy.Common.Agents.Perception
 			if (rec != null) { jb["mana"] = rec.Mana; jb["mana_max"] = rec.MaxMana; jb["dead"] = rec.Dead; if (rec.Dead) jb["respawn_s"] = rec.RespawnTimer / 60; }
 			var s = a.Soldier;
 			if (s != null) { jb["defense"] = s.Defense; jb["state"] = s.State.ToString(); if (s.Dummy != null) jb["damage_reduction_pct"] = (int)Math.Round(s.Dummy.endurance * 100); }
+			if (s?.Dummy != null && s.Dummy.breath < s.Dummy.breathMax) { jb["breath"] = Math.Max(0, s.Dummy.breath); jb["breath_max"] = s.Dummy.breathMax; } // the breath meter a player sees under water (parity2: an agent body drowns)
 			var buffs = Buffs(a); if (buffs.Count > 0) jb["buffs"] = new JArray(buffs);
 			if (body != null) { jb["busy"] = body.IsBusy; if (body.CurrentAction != null) jb["action"] = body.CurrentAction; if (body.LastResult != null) jb["last_result"] = body.LastResult.ToString(); }
 			if (rec?.Gear != null)
@@ -74,6 +75,7 @@ namespace Levy.Common.Agents.Perception
 			if (jb["hp"] != null) txt.Append($" HP {jb["hp"]}/{jb["hp_max"]}");
 			if (jb["mana_max"] != null && (int)jb["mana_max"] > 0) txt.Append($" MP {jb["mana"]}/{jb["mana_max"]}");
 			if (jb["defense"] != null) txt.Append($" DEF {jb["defense"]}");
+			if (jb["breath"] != null) txt.Append($" breath {jb["breath"]}/{jb["breath_max"]}");
 			if (pos.HasValue) txt.Append($" at ({jb["x"]},{jb["y"]})");
 			if (rec != null && rec.Dead) txt.Append($" DEAD (respawns in about {Math.Max(1, rec.RespawnTimer / 60)} s; say, read_chat, notes and wait_for_event work while dead)");
 			if (buffs.Count > 0) txt.Append(" buffs: " + string.Join(", ", buffs));

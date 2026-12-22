@@ -1,6 +1,6 @@
 # Levy: current reference
 
-Dated **2026-12-21**. It describes **Levy 3.1.27** (shipped 2026-12-10), **Mechanization 0.10.14** and **Warbands 0.6.2**, as built from the integration branch `worktree-levy-stardust` (tip `e1358fd`; every commit since 3.1.27 is a ROADMAP edit). It was written by reading the code, `ROADMAP.md`, the docs under `levy-mod/` and the git log. Where a doc and the code disagree, the code wins. "(unverified)" marks what could not be checked. Section 8 ages fastest. To change this file, verify against the code first and keep the date and version line current.
+Dated **2026-12-21**. It describes **Levy 3.1.27** (shipped 2026-12-10; **3.1.28** shipped 2026-12-22, summarised in section 5 and documented in `tools/agents/MOVEMENT_AUDIT.md`, `OVERLAP_AUDIT.md` and `RC328.md`), **Mechanization 0.10.14** and **Warbands 0.6.2**, as built from the integration branch `worktree-levy-stardust` (tip `e1358fd`; every commit since 3.1.27 is a ROADMAP edit). It was written by reading the code, `ROADMAP.md`, the docs under `levy-mod/` and the git log. Where a doc and the code disagree, the code wins. "(unverified)" marks what could not be checked. Section 8 ages fastest. To change this file, verify against the code first and keep the date and version line current.
 
 Read in this order: this file; `levy-mod/NORTH_STAR.md` (Eve's standing rules); the top ~800 lines of `ROADMAP.md` (the newest Levy work, despite the file's "TOTAL MOBILIZATION" title); then the doc for your area (index in `levy-mod/README.md`).
 
@@ -472,9 +472,11 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
 - **Memory**: `notes`, kept per agent in the run folder, in three parts: lessons with their context, people and world, and a loose wish list. Notes and the prompt are an agent's only memory across sessions.
 - **Events**:
   - the pauseOn kinds;
+  - `fight_losing` (parity2): the body is losing a fight: who hits it, how hard, its life, whether its hits hurt them; once per fight, again only when it gets worse; information only;
   - finds: `chest_found`, `crystal_found`, `ore_found`, `house_found`, `place_found`, `statue_found`, `ally_found`;
   - people: `human_joined`, `human_left`, `human_near`, `human_away`, `human_hurt`, `human_died`, `human_biome`, `human_ping`, `human_emote`;
   - `check_in`, `timer`, `action_done`, `action_failed`, `script_died`, `world_paused`.
+- **A player's rules** (parity2, `tools/agents/PARITY_AUDIT.md`): where Levy treated a levy differently from a player with the same gear, an agent body takes the player's rule (immunity window, respawn wait, death drops, drowning, lava, mana regeneration, use speed, dodges, whip damage, tile hazards, melee strikes, no formation defense), each with a `LEVY_*=0` switch. Levy-only mechanics that reach the body because it is a levy (Armory potions, stations, army buffs, fear, the damage setting) stay as they are, behind switches off by default, as questions for Eve.
 - **The default prompt** ("GUIDE" in `run_agent.sh`): the game is about exploring and loot; a loose direction beats a fixed plan; death is cheap; a human is a fellow player; react out loud; keep notes without NEVER rules; give orders that run for minutes; talk like a player, not a narrator.
 
 ### 4.5 Run tooling
@@ -577,6 +579,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
 There are about 230 Levy releases between 0.1.0 (2026-10-15) and 3.1.27. Every one is listed in **Appendix A** at the end. Since 0.2.0, `build.txt` has been bumped every ship so the Mods menu shows the build. The shipped file keeps the name `Levy.tmod` so Eve can drop it over the old one.
 
 **3.1.x in detail** (verification numbers are in the ROADMAP ship lines):
+- **3.1.28** (12-22): agent movement, combat and AI overlap. `movepass4r` (about 45 dig, climb, swim and place fixes), `moveplan` (planner and walk fixes, AGENTMARCH), `overlap` (Levy's own AI gives way to an agent's action: AGENTSTILL and 11 more rules; the recorder's `brain`/`move` fields), `combatleash` (unreachable and unseen targets written off, scripts pause only for joinable fights, idle footwork never takes a refused drop), `placefix` (placement rules, the `shelter` script, gives by item name, the wait guard, mine_vein pickup), `respawnfix` (agent spawns spread within 10 tiles on safe floor), `agentevents` (human and squadmate death events; agents never mutiny), mission control (`/mission`), the one-command toolchain. Ordinary levies: fall damage off by default (Eve 12-21). Real-move bench 249/361 (3.1.27: 163).
 - **3.1.27** (12-10): agent movement. `realmoves` (the real-move benchmark), `movepass2` (go_to plans dig, build-up and bridge legs; hazard-free agent routes; rope exits; a slime hop) and `movepass3` (wedged starts, one climb method, go_near travels, gap jumps to lower or higher landings, spike-aware Wood platforms). Benchmark 107 → 155. Built for tML 2026.08.
 - **3.1.26** (12-08): agent movement pass 1 (ropes and vines, water, gaps, body width, digging, slopes) plus the movement lab and audit. Player-like give and drop. No talk window or orders on agent levies. Shop tool, Magic Storage tools, shared team map.
 - **3.1.25** (12-08): agents as players. Attach off by default; no Levy order moves an agent; action end events; chest memory. Timers and wakes, bounds and leashes. Piper voices. Looks and gender. Single-player agent mode. Fixed the Hermes boots effect shown for ordinary levies without boots.

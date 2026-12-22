@@ -68,6 +68,8 @@ The core vision: you collect thousands of weapons but can wield one, so you hand
 
 ## 3. Design principles
 
+**When unsure how a mechanic should work, do what Terraria does to players (Eve, 2026-12-22).** "If there's any system or mechanic that exists in the game that you're unsure about, you should check what Terraria actually does to players and try to mimic that. Because Terraria probably has more game dev experience than I do." Check Terraria's own code (decompiled tML), not memory, and cite it.
+
 **Never fix a problem by removing a feature (Eve, 2026-11-20).** "Don't remove a feature just because you want to fix an issue. It's the same reason you don't blow up your house because it smells bad." Fix the bug and keep the feature. A temporary block is acceptable only as a clearly labelled stopgap with the real fix already assigned, and Eve is told it's a stopgap. Example: the Magic Storage armory dupe. Blocking withdrawal (3.1.5) is a stopgap; the real fix makes withdrawal work.
 
 **Preference features become settings, never deletions (Eve, 2026-11-20).** If a behaviour is mostly personal taste, add it as a setting you can switch, and keep the old behaviour as an option. "I would always prefer that features don't get fully removed and just get put into the settings menu."
@@ -186,6 +188,7 @@ The core vision: you collect thousands of weapons but can wield one, so you hand
 **Levies and militia**
 - **Militia are not levies.** When Eve says militia, address militia only (11-04). Levies are Eve's regulars who follow them. Militia are base-defense conscripts. Guides that raise HP and mana buff militia, not regulars.
 - Levy HP and mana mirror the vanilla player and are hard-capped at 500 HP and 200 mana (10-24). Mages should have high mana (60 to 120) and be maxed by Brain of Cthulhu. Most levies should reach about 240 to 340 HP by Skeletron, rising 40 to 60 per tier to 500 (11-07).
+- Agent bodies use a Magic Mirror (or another recall item in their own bag) to get home, as a player would (Eve 12-22: "Levy should use their magic mirror if they have a magic mirror").
 - Fall damage: ordinary levies take none by default (Eve 12-21, restoring 11-06: "levies are extremely bad at not taking fall damage"); agent bodies always take full fall damage, like a player (Eve 12-21). The 11-15 parity batch had turned it on for all. Drowning is a toggle, off by default. Wage mutiny is on by default ("honestly too nice" without it). (11-06)
   - Note (12-21): the code still defaults `LevyConfig.WageMutiny` to false (since 10-21); Eve is settling that in another chat. Agent bodies never mutiny or desert: they have no way to pay themselves (Eve 12-21).
 - Mutiny: levies refuse orders until paid, loudly and visibly, may rob NPCs, and the NPCs get a negative mood for about a day (10-21, 11-04).

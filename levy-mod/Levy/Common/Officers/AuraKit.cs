@@ -73,6 +73,7 @@ namespace Levy.Common.Officers
 		/// <summary>Refresh the aura's buffs on one body and flag its stats for a recompute, so the effect lands rather than showing a dead icon. AddBuff refreshes instead of stacking, and on the server it broadcasts the buff to clients.</summary>
 		private static void Feed(SoldierNPC body, int[] buffs, int durationTicks)
 		{
+			if (global::Levy.Common.Agents.Parity.PlayerRules.NoArmyBuffs && body.AgentBodyOn) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTARMYBUFFS"); return; } // (agent) an officer's aura never buffs a player (AGENTARMYBUFFS)
 			for (int i = 0; i < buffs.Length; i++)
 				if (buffs[i] > 0) body.NPC.AddBuff(buffs[i], durationTicks);
 			body.StatsDirty = true;

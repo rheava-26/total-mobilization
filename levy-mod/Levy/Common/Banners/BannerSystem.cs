@@ -217,6 +217,7 @@ namespace Levy.Common.Banners
 			foreach (SoldierNPC s in RosterSystem.Instance.ActiveBodies())
 			{
 				if (s == null || !s.IsAlive || s.Hostile) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.NoArmyBuffs && s.AgentBodyOn) continue; // (agent) a Holding Banner never buffs a player (AGENTARMYBUFFS)
 				bool near = false;
 				foreach (Point16 top in tops) if (InAura(top, s.NPC.Center, s.NPC.Bottom.Y)) { near = true; break; }
 				if (!near) continue;

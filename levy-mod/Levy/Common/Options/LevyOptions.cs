@@ -133,6 +133,7 @@ namespace Levy.Common.Options
 		public static float FormationDr(SoldierNPC s)
 		{
 			if ((Surv & SurvMode.Formation) == 0 || s.Record == null) return 0f;
+			if (global::Levy.Common.Agents.Parity.PlayerRules.NoFormation && s.AgentBodyOn) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTFORMATION"); return 0f; } // (agent) Player.Hurt has no cut for allies near: an agent body takes none (AGENTFORMATION)
 			var roster = global::Levy.Common.Systems.RosterSystem.Instance;
 			if (roster == null) return 0f;
 			float r2 = LevyConstants.Formation.Tiles * LevyConstants.TilePx; r2 *= r2;

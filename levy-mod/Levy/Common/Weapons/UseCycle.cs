@@ -20,6 +20,21 @@ namespace Levy.Common.Weapons
 	{
 		/// <summary>The animation a new use of <paramref name="item"/> runs for a levy (what <see cref="WeaponUse.FinishUse"/> starts): the item's useAnimation, raised to the melee swing floor where that applies.</summary>
 		public static int AnimationFor(Item item) => item == null ? 1 : Math.Max(Math.Max(1, item.useAnimation), WeaponUse.SwingFloor(item));
+		/// <summary>The animation this body uses <paramref name="item"/> for: an agent body's is the player's (CombinedHooks.TotalAnimationTime on its dummy: attack speed; parity2 AGENTUSESPEED), every other levy's <see cref="AnimationFor(Item)"/>.</summary>
+		public static int AnimationFor(Item item, SoldierNPC s)
+		{
+			if (item == null || s == null || s.Dummy == null || !s.AgentBodyOn || !global::Levy.Common.Agents.Parity.PlayerRules.UseSpeed || item.useAnimation <= 0 || item.useTime <= 0) return AnimationFor(item);
+			int anim;
+			try { anim = CombinedHooks.TotalAnimationTime(item.useAnimation, s.Dummy, item); } catch (Exception) { return AnimationFor(item); }
+			return Math.Max(Math.Max(1, anim), WeaponUse.SwingFloor(item));
+		}
+		/// <summary>The use time this body uses <paramref name="item"/> at: an agent body's is the player's (CombinedHooks.TotalUseTime on its dummy; AGENTUSESPEED), every other levy's the item's own.</summary>
+		public static int UseTimeFor(Item item, SoldierNPC s)
+		{
+			if (item == null) return 1;
+			if (s == null || s.Dummy == null || !s.AgentBodyOn || !global::Levy.Common.Agents.Parity.PlayerRules.UseSpeed || item.useTime <= 0) return Math.Max(1, item.useTime);
+			try { return Math.Max(1, CombinedHooks.TotalUseTime(item.useTime, s.Dummy, item)); } catch (Exception) { return Math.Max(1, item.useTime); }
+		}
 
 		/// <summary>Whether this shot starts a new use (no animation running), as opposed to the 2nd..nth shot of a running one.</summary>
 		public static bool StartsUse(SoldierNPC s) => s == null || s.ItemAnimation <= 0;
@@ -73,11 +88,11 @@ namespace Levy.Common.Weapons
 				if (d == null || item == null) { _anim = _animMax = _time = _timeMax = _reuse = _uses = 0; return; }
 				_anim = d.itemAnimation; _animMax = d.itemAnimationMax; _time = d.itemTime; _timeMax = d.itemTimeMax; _reuse = d.reuseDelay; _uses = d.ItemUsesThisAnimation;
 				bool fresh = !currentTick && StartsUse(s);
-				int anim = fresh ? AnimationFor(item) : Math.Max(0, s.ItemAnimation);
+				int anim = fresh ? AnimationFor(item, s) : Math.Max(0, s.ItemAnimation);
 				d.itemAnimation = anim;
 				d.itemAnimationMax = fresh ? anim : Math.Max(anim, s.ItemAnimationMax);
 				d.itemTime = currentTick ? Math.Max(0, s.AttackCooldown) : 0; // a shot is made on the tick itemTime reached 0 (ApplyItemTime sets it after); between shots it counts down
-				d.itemTimeMax = Math.Max(1, item.useTime);
+				d.itemTimeMax = UseTimeFor(item, s);
 				d.reuseDelay = Math.Max(0, item.reuseDelay); // ApplyItemAnimation sets it at the use start; it only counts down once the animation is over
 				SetUsesThisAnimation(d, fresh ? 0 : Math.Max(0, s.UsesThisAnimation));
 			}

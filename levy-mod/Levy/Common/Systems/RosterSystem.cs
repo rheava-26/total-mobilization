@@ -1083,7 +1083,8 @@ namespace Levy.Common.Systems
 			rec.LastDeathTick = (int)Main.GameUpdateCount;
 			if (rec.Kind == SoldierKind.Regular)
 			{
-				rec.RespawnTimer = LevyConstants.RegularRespawnTicks;
+				rec.RespawnTimer = rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master && global::Levy.Common.Agents.Parity.PlayerRules.PlayerRespawn ? global::Levy.Common.Agents.Parity.PlayerRules.RespawnTicks(body) : LevyConstants.RegularRespawnTicks; // (agent) a player's wait (Player.GetRespawnTime) where it died (AGENTRESPAWN)
+				if (rec.AgentMode && global::Levy.Common.Agents.Body.AgentSwitch.Master && global::Levy.Common.Agents.Parity.PlayerRules.PlayerRespawn) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTRESPAWN");
 				NoteOpening(rec, npc.Bottom, killerNpcType); // an active army size: the next soldier waiting takes his place this tick
 				if (hardcore && Regulars.Remove(rec)) Memorial.Add(rec);
 				PostDeathLine(body, rec, ctx, LevyConfig.Get.RegularDeathMessages);

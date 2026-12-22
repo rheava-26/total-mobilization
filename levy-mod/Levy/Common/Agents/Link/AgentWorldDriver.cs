@@ -85,6 +85,7 @@ namespace Levy.Common.Agents.Link
 			AgentHttpServer.Stop();
 			MainThread.Clear();
 			AgentRegistry.Clear();
+			AgentFightWatch.Clear();
 			WorldScan.Reset();
 			Paused = false;
 		}

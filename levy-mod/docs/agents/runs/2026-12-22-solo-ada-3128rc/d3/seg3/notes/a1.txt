@@ -14,3 +14,6 @@ PEOPLE & WORLD
 GEAR (day 2): Silver Pickaxe, Tin Broadsword, Tin Helmet+wood armor, Shoe Spikes, Iron Anvil in bag, 10 iron ore, 10 tin ore.
 WISHES
 - Furnace -> smelt ore -> full armor; a bow; Hermes boots; more chests; seeds for blowpipe.
+- Day2 evening ~(3410,743): carry Work Bench+Furnace+Iron Anvil; place on flat dry floor (needs 2 flat tiles), craft, mine back up. Now Gold Bow+163 arrows, Tin helm/greaves, 12 iron bars (helmet needs 15, chain 25, greaves 20). Crimtane ore at (3388,751).
+- explore 'cave' can loop in my own dug tunnels; dig_to a far tile then explore again.
+- Day2 night: cabin (3503,767) gold chest #133 looted: MAGIC MIRROR (use to go home). Wall Creepers/spider area E ~3560.

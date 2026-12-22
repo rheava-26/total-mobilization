@@ -5,3 +5,5 @@ LESSON: Crimson cave west of spawn (~x2990): Blood Crawler hits 28, killed me wi
 LESSON: Wulfrum Gyrator (surface east ~x3290) hits 14 repeatedly, took me 100->22 with wood armor (def 3). Explore 'cave' direction wandered back west, not to the cave I'd found - use go_to the entrance then explore down.
 WORLD: Cave entrance ~(3640-3658,420-425) east, jungle further east (~x3660+). Town: Guide, Automaton (no shop) near spawn.
 LESSON: died at night underground (3102,515) - zombie followed me down my dig shaft; copper shortsword too weak, no torches left. Don't wait out low HP in an open shaft at night; make torches (need gel) and better weapon first. Shelter early, not at 25hp.
+LESSON: cavern layer ~(3320,835) below x3280-3370: Salamander hits 24-44, Cochineal Beetle 18-21, Undead Miner 19, Skeleton 13-26. Killed me with wood armor (def 3) + wooden bow. Need iron/gold armor before cavern depth (~y820+). Upper caves (y500-750) were fine.
+WORLD: gold vein mined at (3282,823); more ore remembered: silver (3368,848),(3216,848); crimtane (3376-3384,752); pots around (3254,875).

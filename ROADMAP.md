@@ -518,6 +518,12 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - ✅ 04:11 REGEN327 BASELINE COMPLETE (3.1.27 code on the regenerated AdaCmp worlds), committed as docs/agents/realmoves/regen327.jsonl.gz.
+        - 163/361 reached:
+          - dig_to 39/123; go_to 64/108; build_up 6/28; script:go_to 9/25; go_near 17/23; bridge_to 3/15;
+          - explore 13/14; return_home 3/13; mine_until 7/7; climb_out 2/5.
+        - 0 deaths, 985 stuck spells, 38 timeouts.
+        - It isn't comparable to the old 155 (different worlds). movepass4r-2 was told.
       - 04:09 SOLO COMPARISON (d) pushed: docs/agents/runs/2026-12-20-solo-ada-3127.md (b9e72957). OBSERVED, n=9 partials vs n=1 baseline:
         - REAL-PLAY MOVEMENT IS STILL POOR on 3.1.27 + respawnfix (no movepass4r/moveplan yet):
           - go_to reached 18/72 (25%), 31 ended short (half with <3 tiles of progress);

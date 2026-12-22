@@ -3,3 +3,4 @@
 [2026-12-22T02:04:53Z] tokens: /home/user/solo/r1/out/run-20261222-020445/tokens.json
 [2026-12-22T02:04:56Z] spawn_agent: {"ok":true,"result":{"id":"a1","token":"4801ce4e5ec276bd4000117ac3fe5935","levy_id":1,"name":"Pvt. Ada","body_index":3,"appearance":{"male":false,"hair":50,"skin_variant":6,"hair_color":"#966437","skin_color":"#f09678","eye_color":"#50505a","shirt_color":"#64646e","undershirt_color":"#dcdcd2","pants
 [2026-12-22T02:04:56Z] agent start: SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=6000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+[2026-12-22T02:56:32Z] container restarted at ~02:56 UTC (not by the operator); server, supervisor and session were killed with it; world = the game's autosave of 02:48:29

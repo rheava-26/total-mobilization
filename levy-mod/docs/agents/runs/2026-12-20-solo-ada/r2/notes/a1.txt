@@ -1,7 +1,10 @@
 LESSONS
 - Day 1: explore 'cave' from spawn (3199,406) ran into Crimson; Blood Crawlers hit ~30 each, took me 100->13 with 0 def. Avoid crimson until real armor/heals.
+- Day 1 noon: died to Jungle Bats at jungle edge ~(3643,389). Wood armor (1 def) not enough.
+- Explore script loops when a dig hits furniture (chest/anvil/dropper): mine it by hand.
+- Combat AI with broadsword got stuck vs slimes in water; Tin Bow worked better.
 PEOPLE & WORLD
-- Spawn ~(3199,406). Guide + Automaton (113-ATO) town NPCs. Work bench at (3200,405).
+- Spawn ~(3199,406). Guide + Automaton (113-ATO). Work bench (3200,405). Jungle E from ~x3600, Crimson W ~x2980.
+- Gold chest underground (3177,635) looted: Shoe Spikes, silver bars -> Silver Pickaxe. Took its Iron Anvil.
 WISH LIST
-- Healing potions, better armor (iron/silver), accessories from chests.
-- Day 1 noon: died to Jungle Bats at jungle edge ~(3643,389), east of spawn. Jungle starts ~x3600. Crimson ~x2980 west. Wood armor (1 def) not enough for either.
+- Furnace (need wood) to smelt iron/tin -> armor. Healing potions. More accessories.

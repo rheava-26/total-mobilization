@@ -1,7 +1,11 @@
 LESSONS
-- Crimeras (surface W ~x2980, crimson nearby W) hit 24-26 each with 0 def; took me from 100 to 4 HP. Need armor before going W.
+- Crimeras (surface W ~x2980) hit 24-26 each with 0 def. Weigh again with better armor.
+- Died at jungle edge (3631,400) to Clad Crabs + Jungle Slime with wood armor + melee AI. Bow at mid range works better.
+- explore 'cave' tends to wander back up to known caves; dig_hold down then explore with set_bounds y_min worked well.
+- Chest/furniture placement tile = bottom-left; needs flat solid under.
 PEOPLE & WORLD
-- Spawn (3199,406). Guide npc1, Automaton npc2 at spawn. Crimson to the W of x~2980.
+- Spawn (3199,406). Guide npc1, Automaton npc2 (no shop). Base: workbench 3177,408, furnace 3179, anvil 3184,407, storage chest #378 at (3191,406). House (valid, empty) 3206-3220,y400-404.
+- Crimson W of x~2980. Jungle surface E from ~x3600; cave entrance (3658,425).
+- Shaft with rope at x~3073 from y~560 to 596; caves y600-810 below spawn, gold/iron/silver around 3110-3150,y700-810.
 WISH LIST
-- armor (wood/ore), healing potions, a house, any chest loot
-- Died at jungle edge (3631,400) to Clad Crabs + Jungle Slime, wood armor, melee AI. Swapped to Tin Bow + mid range. Jungle surface starts ~x3600 E of spawn; cave entrance (3658,425).
+- iron/lead pickaxe, more armor (gold/silver), accessories, healing potions

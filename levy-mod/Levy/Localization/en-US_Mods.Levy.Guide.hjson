@@ -105,7 +105,7 @@ Pages: {
 			'''
 			Hold the War Horn near a Barracks and right-click to call up your town's militia. Right-click again to stand them down. The P key does the same within 120 tiles.
 			Militia arm from the Armory and fight around the settlement. A settlement needs at least two town NPCs to raise them.
-			Each town NPC adds manpower to the pool, 9 by default. Every militiaman who falls uses 1. Manpower grows by 1 for every 2 town NPCs at dawn.
+			Each town NPC adds manpower to the pool, 15 by default. Every militiaman who falls uses 1. Manpower grows by 1 for every 2 town NPCs at dawn.
 			Up to 10 militia stand at once. Calling them up costs a small fee per head from the treasury.
 			A Recruiting drive at the Barracks refills missing manpower for coins, once a day. The Manpower and recruiting page has the rest.
 			Auto-muster calls the militia when an event or a boss fight starts and stands them down when it ends. Switch it on the Barracks panel. Turn off Auto-muster for boss fights under Settings, Mod Configuration, Levy to keep it to events.
@@ -156,7 +156,7 @@ Pages: {
 		Body:
 			'''
 			Search & destroy: Regulars roam outward from the settlement hunting enemies, up to 120 tiles from their anchor. A Regular more than 60 tiles from you and out of sight teleports to you.
-			Free rein: Regulars act fully on their own. They roam up to 600 tiles from the settlement, follow the fighting and never teleport to you.
+			Free rein: Regulars act fully on their own. They roam up to 200 tiles from the settlement by default, 600 at most (Settings, Mod Configuration, Levy), follow the fighting and never teleport to you.
 			Regroup & engage: Regulars hunt as in Search & destroy. In a boss fight those in the fight act as in Free rein, and they hunt again when it ends. A Regular who respawns appears beside you.
 			Ranged soldiers keep their distance on all three. Any other order cancels them.
 			'''

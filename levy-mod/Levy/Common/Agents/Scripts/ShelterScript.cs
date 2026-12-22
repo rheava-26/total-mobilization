@@ -21,7 +21,7 @@ namespace Levy.Common.Agents.Scripts
 		public static long Closed, Opened;
 		private enum Phase { Walk, Dig, Fill, Roof, Wait, Open, Out }
 		private Phase _ph; private int _px, _g, _depth = 4; private bool _openOnly, _untilDawn = true, _sawNight;
-		private string _issued; private int _fails, _aligns, _outTries; private string _lastFail = "";
+		private string _issued; private int _fails, _aligns, _outTries, _issuedFights; private string _lastFail = "";
 		/// <summary>Under the ground with the roof going on or in place: hostiles outside do not suspend the script.</summary>
 		public override bool Sheltered => _ph >= Phase.Fill && _ph <= Phase.Wait;
 		public override bool Leashed => false;
@@ -138,7 +138,7 @@ namespace Levy.Common.Agents.Scripts
 
 		private bool Act(string what, Func<AgentActionResult> act)
 		{
-			_issued = what;
+			_issued = what; _issuedFights = Suspensions;
 			if (Do(what, act)) return true;
 			_issued = null; _fails++; _lastFail = Note;
 			return false;
@@ -160,7 +160,8 @@ namespace Levy.Common.Agents.Scripts
 			if (b.IsBusy) { Progressed(); return null; }
 			if (_issued != null)
 			{
-				if (b.LastResult != null && !b.LastResult.Ok) { _fails++; _lastFail = _issued + ": " + b.LastResult.Reason; }
+				if (b.LastResult != null && !b.LastResult.Ok && Suspensions == _issuedFights) { // (a fight cancels the action under way: that is not the pit's failure)
+					_fails++; _lastFail = _issued + ": " + b.LastResult.Reason; }
 				_issued = null;
 			}
 			if (_fails > 6) { Finish("stuck", "shelter could not be finished" + (_ph >= Phase.Fill ? "; the pit is open" : "") + ": " + _lastFail); return null; }

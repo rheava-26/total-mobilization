@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 18:38 check-in: the integrator is in verify (the final lab and boot A appear done, shipworld B running since ~18:23); parity2 510b4ac is in its full lab; realgoto 2ebe34c; climbhome post-bench gates.
       - 18:12 check-in:
         - parity2 (22590d2) coded a batch of PlayerRules switches: IFRAMES RESPAWN DEATHDROP DROWN ARMORY STATIONS ARMYBUFFS FEAR DMGSETTING WHIP DODGE MANA LAVA USESPEED.
           - Told it: clear Terraria-mechanic mismatches default ON; Levy-only mechanics (Armory, station/army buffs, fear/morale, the damage setting, Levy dodge) are EVE'S QUESTIONS → default OFF = current behaviour, listed in PARITY_AUDIT.md. Formation defence is decided (off for agents).

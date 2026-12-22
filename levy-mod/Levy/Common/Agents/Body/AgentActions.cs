@@ -117,7 +117,7 @@ namespace Levy.Common.Agents.Body
 			if (Ticks % 10 == 3) { string why = RouteWhy(b); if (why != null) { b.Goal = null; return AgentActionResult.Fail(why); } }
 			if (Ticks % 30 == 7) { var bnd = Bounds.For(b); var ag = AgentRegistry.ByLevy(b.LevyId); if (bnd != null && !bnd.Empty && ag != null) { var ft = TileNav.FeetTile(n.Bottom); if (bnd.Violation(ag, ft.X, ft.Y) is string v && bnd.Violation(ag, Stand.X, Stand.Y) == null) { b.Goal = null; return AgentActionResult.Fail($"stopped at your bounds on the way to ({Stand.X},{Stand.Y}): {v}"); } } }
 			float d = Vector2.Distance(n.Bottom, b.Goal.Value);
-			if (d < _best - (WalkNearOn && _best < 48f ? 4f : 16f)) { _best = d; _bestTick = Ticks; }   // (agent) within three tiles a few px closer is headway too: a 1-tile walk could never gain the 16 px it was held to (LEVY_WALKNEAR)
+			if (d < _best - (WalkNearOn && _best < 48f ? 4f : 16f)) { if (d >= _best - 16f) SwitchHits.Hit("WALKNEAR"); _best = d; _bestTick = Ticks; }   // (agent) within three tiles a few px closer is headway too: a 1-tile walk could never gain the 16 px it was held to (LEVY_WALKNEAR)
 			if (s.AgentRouteFailed) _routeFailTicks++; else _routeFailTicks = 0;
 			if (Ticks - _bestTick > NoProgressTicks || (_routeFailTicks > 180 && Ticks - _bestTick > 180))
 				return AgentActionResult.Fail(FailText(s));

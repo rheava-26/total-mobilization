@@ -814,7 +814,17 @@ rows of the goal), squad-084 (go_to across the house, 10 s on regen327, timed ou
 goal in the air, one column past the bench's tolerance). End classes, regen327 -> this branch: dig "gave up after 401 steps" 34 -> 0, dig "cannot get onto
 the next step" 31 -> 2, stuck "a way exists" 12 -> 5, blocked by a tile 11 -> 5, failed other 19 -> 6, timeouts (still busy) 35 -> 35, time limit 26 -> 24.
 
-Gates on the final commit (60b8257): being run (movement lab, CombatHarness travel course, full lab); numbers follow.
+Gates on the final code (60b8257):
+- Movement lab (`AL_ONLY_MOVE`, course + walk + real + course2): 219 trials. Against 3.1.27 (44332dff) on the 200 trials both have: reached 121 -> 137
+  (17 gained, 1 lost), deaths 2 -> 1, falls 0 -> 0. The two deaths of 3.1.27 (real05, real-explore2, a Rolling Cactus at the start tile) are gone; the new
+  one is real-dig2 (below). The 19 stations new on this branch: 17 pass as expected, and the two that expect a refusal refuse (dig_gap with no blocks,
+  pillar_furniture).
+- CombatHarness travel course (15 ordinary levies, 960 tiles, the ShipWorld copy), two runs: 15/15 arrived, 5720 and 5726 ticks, planner 105 routes found
+  of 105, 84144 and 84118 nodes, pathfinder 86 and 84 calls; 3.1.27: 15/15, 5708 and 5714 ticks, 83621 and 84445 nodes, 84 and 86 calls (five runs span
+  5689-5726 ticks). No ordinary-levy code path changed (every executor change is behind `Abilities.AgentNav`; the planner changes are in `ExpandAgent`).
+- Full agent lab (`-b`, 60b8257): 512 pass / 2 fail, 74 exception lines (the lab's own injected faults, as in movepass3). The fails: "explore: a hostile
+  the body cannot see (inside rock) does not suspend the script" (it fails on the base in the moveplan builder's lab too; not movement), and "craft:
+  build_up climbs the shaft by rope", whose cause is fixed after this run (dd241f3, see Coordinator findings); the craft section alone on dd241f3: 22 pass / 0 fail (all four rope checks pass).
 
 ## Coordinator findings handled
 
@@ -825,8 +835,12 @@ Gates on the final commit (60b8257): being run (movement lab, CombatHarness trav
   so every climbing tick counted and the climb was handed to blocks after 40 ticks, about 7 tiles up; the pillar then took the rope down. Reproduced with
   `AL_ONLY_CRAFT=1` (20 pass / 2 fail; 22 / 0 with `LEVY_ROPESTALL=0` and with all rope and pillar switches off); fixed in 60b8257.
 - Deaths in the movement lab on this branch alone (d83ecdd, the real part): real-climb2 died "of a hazardous tile" at the desert's top after a faster climb
-  than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die. `CLIMBHAZARD` stops a climb
-  before it rises into a tile that hurts on touch (23bb414).
+  than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die (two runs). `CLIMBHAZARD` stops a
+  climb before it rises into a tile that hurts on touch (23bb414): on 60b8257 real-climb2 lived, but real-dig2 still died 0.9 s in, at the start, "of a
+  hazardous tile" (OBSERVED: `DIGEMBED` found five blocks inside the body's own box at the start and mined two before the death). The real part runs
+  climb_out, then dig_to, from the same start without restoring the ground: the climb had been handed to a pillar (the rope rule fixed in dd241f3) and left
+  blocks in the start's column. On dd241f3, real-dig2 alone and real-climb2 then real-dig2 both reach, no death (OBSERVED, `--move-only` now picks single
+  real trials). The tile that hurts there was not identified.
 - Respawn spread (rc328, 2 distinct columns): `AStand`, `AFit` and `AHazard` are unchanged on this branch (diff from 44332dff); `SINKGUARD` moves a held
   body up only, never sideways. INFERRED: not this branch. AgentSafeRespawn is not on this branch, so it was not run here.
 - The moveplan builder found that the one-tile "no way" and the 13-minute lake pocket of the squad run were the combat AI holding an unreachable target;

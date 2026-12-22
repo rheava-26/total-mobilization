@@ -92,6 +92,12 @@ namespace Levy.Common.Agents.Body
 			if (++_steps > 400) return Fail((AgentWorld.Hazards(f.X, f.Y, 6) is string hzz ? $"{hzz} is near and blocks the dig; " : "") + $"gave up after {_steps} steps; still {Math.Abs(_goal.X - f.X)} across and {Math.Abs(_goal.Y - f.Y)} up/down from the goal" + (_torch.Placed > 0 ? $" ({_torch.Placed} torches placed on the way)" : ""));
 			_todo.Clear(); _placeAt = null; _placeBridge = false; _holdTries = 0;
 			if (DigBesideOn && _beside) { _beside = false; SwitchHits.Hit("DIGBESIDE"); }   // (agent) "dig down beside a hole" is one step's choice: it stuck for the rest of the dig and kept every later step from being bridged (seg2-006; LEVY_DIGBESIDE)
+			// (agent) a block the body's own box reaches into (a body set down on a tile's centre is 2 px into a wall beside it): it is mined first, as every step assumes the body's own columns are clear
+			// (seg1-053, seg1-058, seg1-060: the body never moved off its start, and the dig mined only the columns past the one it was stuck in; LEVY_DIGEMBED)
+			if (DigEmbedOn)
+				for (int x = lx; x <= rx; x++)
+					for (int y = (int)(n.position.Y / 16f); y <= f.Y; y++)
+						if (Blocks(x, y) && WorldGen.CanKillTile(x, y) && !Protects(x, y, out _, out _, b.Inv) && !TileNav.HasLava(x, y - 1)) { _todo.Enqueue(new Point(x, y)); SwitchHits.Hit("DIGEMBED"); }
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
@@ -462,6 +468,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
 		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
 		private int _sideSteps, _holdTries;
+		/// <summary>Lab switch: LEVY_DIGEMBED=0 leaves a block the body's own box reaches into as it is (every step assumes the body's columns are clear).</summary>
+		internal static readonly bool DigEmbedOn = Environment.GetEnvironmentVariable("LEVY_DIGEMBED") != "0";
 		/// <summary>Lab switch: LEVY_DIGFEET=0 counts a dig step reached only at the walk's stand (feet already on the step beside it walk on).</summary>
 		internal static readonly bool DigFeetOn = Environment.GetEnvironmentVariable("LEVY_DIGFEET") != "0";
 		/// <summary>Lab switch: LEVY_DIGHOLD=0 leaves a slope or a tile corner under the body above a step down as it is (the step is walked at until the dig gives up).</summary>

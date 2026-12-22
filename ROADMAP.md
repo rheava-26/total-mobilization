@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 13:27 CLIMBHOME first fixes (lab rows/s, before → after):
+        - 60-row 2-wide shaft: blocks climb_out 0.23 → 2.37 (CLIMBBLOCKS + PILLARMULTI); platforms 0.99 → 9.09 (PLATSTEP + BUALIGN); rope 3.0 → 7.1 (ROPEPACE); go_to with platforms/mixed 0.94 → 7.5-8.
+        - 1-wide: blocks 0.23 → 0.99. 120 rows: blocks 2.3, platforms 9.1, rope 7.1. 200 rows: rope 7.4.
+        - PILLARSTEP build_up/blocks 2.32 → 8.68 with 11 blocks for 61 rows (wall steps?).
+        - The mixed kit still died (ROPEHANG put a platform in the row the feet reach).
+        - return_home dug straight up because BREADCRUMB rejected a 590-tile trail; the cap is now 8x+80 + a rock test.
+        - I ASKED FOR A PARITY CHECK: platforms 9.09 > the player model's 8.1, and PILLARSTEP 8.68 > 5.9. It must prove useTime, cooldown, reach and jump are the player's, or clamp to the player's limit.
       - 12:56 CLIMBHOME base climb lab (60-row shaft, 2 wide), vs a player's 8.1 rows/s on a platform ladder and 5.9 on a block pillar:
         - climb_out with blocks: 0.23 rows/s (the Climber digs stairs and doesn't count the blocks in the bag → CLIMBBLOCKS);
         - build_up with blocks: 1.06;

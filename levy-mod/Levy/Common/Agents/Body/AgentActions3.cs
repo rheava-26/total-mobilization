@@ -97,7 +97,7 @@ namespace Levy.Common.Agents.Body
 			if (DigEmbedOn)
 				for (int x = lx; x <= rx; x++)
 					for (int y = (int)(n.position.Y / 16f); y <= f.Y; y++)
-						if (Blocks(x, y) && WorldGen.CanKillTile(x, y) && !Protects(x, y, out _, out _, b.Inv) && !TileNav.HasLava(x, y - 1)) { _todo.Enqueue(new Point(x, y)); SwitchHits.Hit("DIGEMBED"); }
+						if (Blocks(x, y) && !(y == f.Y && (Main.tile[x, y].IsHalfBlock || Main.tile[x, y].Slope != SlopeType.Solid)) && WorldGen.CanKillTile(x, y) && !Protects(x, y, out _, out _, b.Inv) && !TileNav.HasLava(x, y - 1)) { _todo.Enqueue(new Point(x, y)); SwitchHits.Hit("DIGEMBED"); }   // (a slope or half block at the feet is what the body stands on, not in its way)
 			Point next;
 			if (_goal.Y > f.Y + 1 && Math.Abs(_goal.X - f.X) <= 1)
 			{
@@ -324,7 +324,15 @@ namespace Levy.Common.Agents.Body
 			// a body that dropped onto the step was walked at a stand a wall kept it 1 px from, for 150 ticks a step (seg1-036; LEVY_DIGFEET)
 			if (DigFeetOn && w == null && _walk.Stand != _next && b.FeetTile == _next && b.Npc.AgentGrounded) { w = AgentActionResult.Success($"on the step ({_next.X},{_next.Y})"); b.Goal = null; SwitchHits.Hit("DIGFEET"); }
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
-			if (w == null && _walk.Ticks < 150) return null;
+			// (agent) a body that has not moved for half a second above a step down, resting on a tile it only partly covers, is not waited on for the whole walk (LEVY_DIGHOLD)
+			bool held = false;
+			if (DigHoldOn && w == null && _holdTries < 2)
+			{
+				var nn = b.Npc.NPC;
+				if (_walk.Ticks == 30) _holdPos = nn.position;
+				else if (_walk.Ticks >= 60 && _walk.Ticks % 15 == 0 && Vector2.Distance(nn.position, _holdPos) < 2f && b.FeetTile.Y < _next.Y && Math.Abs(nn.velocity.Y) < 0.5f && HoldTiles(b, _next.Y).Count > 0) held = true;
+			}
+			if (w == null && _walk.Ticks < 150 && !held) return null;
 			if (AgentLinkLab.On) Tr($"walk to ({_walk.Stand.X},{_walk.Stand.Y}) {(w == null ? "timed out" : w.Ok ? "arrived" : "failed: " + w.Reason)} after {_walk.Ticks} ticks; feet ({b.FeetTile.X},{b.FeetTile.Y}) still {b.Npc.StillReason()}");
 			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
 			// (agent) on the step the body plants its feet: it arrived with run speed still on it and slid on into the next column while the next piece went down (seg2-006 slid off its bridge's end; LEVY_DIGSTOP)
@@ -479,7 +487,7 @@ namespace Levy.Common.Agents.Body
 		}
 		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
 		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
-		private int _sideSteps, _holdTries;
+		private int _sideSteps, _holdTries; private Vector2 _holdPos;
 		/// <summary>Lab switch: LEVY_DIGANCHOR=0 lays only the piece under the step (with nothing beside it to attach to, it never goes down).</summary>
 		internal static readonly bool DigAnchorOn = Environment.GetEnvironmentVariable("LEVY_DIGANCHOR") != "0";
 		/// <summary>Lab switch: LEVY_DIGEMBED=0 leaves a block the body's own box reaches into as it is (every step assumes the body's columns are clear).</summary>

@@ -46,7 +46,7 @@ namespace Levy.Common.Agents.Body
 		{
 			if (++_plans > 40) return Fail(Stopped(b, _lastWhy ?? "the way was planned 40 times without arriving"));
 			var n = b.Npc; var feet = b.FeetTile;
-			_wf = new Wayfinder(_banWalk, _banAll) { NoClimb = _climbFails >= 2, NoBridge = _bridgeFails >= 2 };
+			_wf = new Wayfinder(_banWalk, _banAll) { NoClimb = _climbFails >= 2, NoBridge = _bridgeFails >= 2, WorkAversion = _capReplanned ? CapReplanAversion : 1.2f };
 			if (!_wf.Begin(b, feet, _stand, true)) _wf = null;
 			_probe = probe ? RoutePlanner.Get(n.NPC.Bottom, TileNav.BottomCentre(_stand.X, _stand.Y), n.AgentAbilities, 0, new List<long>()) : null;
 			_planTicks = 0; _ph = Ph.Plan; b.Goal = null; b.Still = true;
@@ -118,6 +118,9 @@ namespace Levy.Common.Agents.Body
 		public static long Hops => global::Levy.Content.NPCs.SoldierNPC.AgentHops;
 		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
 		internal static readonly bool WatchOn = Environment.GetEnvironmentVariable("LEVY_TRAVELWATCH") != "0";
+		/// <summary>Lab switch: LEVY_CAPREPLAN=0 refuses a trip whose cheapest plan is longer than the path cap (no plan again with work cheap).</summary>
+		internal static readonly bool CapReplanOn = Environment.GetEnvironmentVariable("LEVY_CAPREPLAN") != "0";
+		private const float CapReplanAversion = 0.3f; private bool _capReplanned;
 		/// <summary>Lab switch: LEVY_CLIMB1=0 asks build_up for exactly the climb leg's rows (it then stops a row short, and a one-row leg does not rise).</summary>
 		internal static readonly bool Climb1On = Environment.GetEnvironmentVariable("LEVY_CLIMB1") != "0";
 
@@ -147,7 +150,13 @@ namespace Levy.Common.Agents.Body
 				if (_walkStuck && !work) return Fail(Stopped(b, _lastWhy ?? "the walk stopped and no other way was found"));
 				Walked++; _walk = new Walker(_stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 }; _ph = Ph.WalkAll; LabLog($"walk from ({b.FeetTile.X},{b.FeetTile.Y}) to {P(_stand)}: route {walk:0} tiles, plan {(wf == null ? "none" : wf.Status + " cost " + wf.Cost.ToString("0") + (work ? " with work" : ""))}"); return null;
 			}
-			if (wf.PathTiles > bnd.PathCap(straight)) return Fail($"refused: the route to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
+			if (wf.PathTiles > bnd.PathCap(straight))
+			{
+				// (agent) the cheapest way is a walk round longer than the path cap: the way is planned again with work cheap, so a dig or a climb straight at the goal wins, as a player digs through rather than go round
+				// (seg2-044: 87 tiles round for a goal 6 tiles off, refused; LEVY_CAPREPLAN)
+				if (CapReplanOn && !_capReplanned && CanWork(b)) { _capReplanned = true; SwitchHits.Hit("CAPREPLAN"); LabLog($"plan over the path cap ({wf.PathTiles:0} tiles, cap {bnd.PathCap(straight):0}): planned again with work cheap"); return Plan(b, false); }
+				return Fail($"refused: the route to {P(_stand)} is {wf.PathTiles:0} tiles long for a goal {straight:0} tiles away (cap {bnd.PathCap(straight):0}); take the goal in stages, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)");
+			}
 			if (_digLegs + _climbLegs + _bridgeLegs == 0) WorkTrips++;
 			_walkStuck = false;
 			_legs.Clear(); _legs.AddRange(wf.Legs); _li = 0;

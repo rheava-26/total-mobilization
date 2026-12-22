@@ -275,7 +275,9 @@ namespace Levy.Common.Agents.Body
 			return Status;
 		}
 
-		private const float DigStep = 1.5f, ClimbTile = 3.5f, BridgeTile = 3.5f, WorkAversion = 1.2f;
+		private const float DigStep = 1.5f, ClimbTile = 3.5f, BridgeTile = 3.5f;
+		/// <summary>How much a tile of work costs against a tile of walking (1.2: a walk wins where it is about as quick). A plan whose route is longer than the path cap allows is made again with work cheap (TravelAction, LEVY_CAPREPLAN).</summary>
+		public float WorkAversion = 1.2f;
 
 		private void Expand(int x, int y, int cur)
 		{

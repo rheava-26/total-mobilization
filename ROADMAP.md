@@ -489,6 +489,13 @@
       - SetAbility should only count hits from the dash.
       - mine_vein bag pickup varies 5-9.
       - mine_vein: why are 5 ore sometimes left on the ground.
+  - ⛔→▶ 12-21 ~02:50 UTC: the 5-HOUR LIMIT hit AGAIN (movepass4r-2 and agentevents failed with HTTP 429). The container rebooted; disk kept. 12-22 02:00 UTC Eve: "You can restart." (The weekly limit has reset since: this is the new week's allowance.)
+    - movepass4r-2 RESUMED via SendMessage. It pushed a98a63d (water: a jump up a hole the 20 px body fits + swim out to the planned bank), a4d5b05 (full held swim jump) and 8ada5e2 (mine/place walk ends once in reach; a short walk counts a few px as headway).
+    - agentevents RESUMED. It had 10 UNCOMMITTED files and nothing pushed; told it to commit and push the WIP first.
+    - regen327 baseline: restarted the squad part (seg1-3 done).
+    - SOLO runs: cut at checkpoint 1 (02:39 UTC 12-21, ~35-45 of 100 min). Told the operator to keep them as PARTIAL and start 3 FRESH 100-min runs.
+    - SQUAD run: segment 2 pushed (7182e1e). Its planned end (12-21 17:00) has passed, so NOT resumed. Asked the operator for a "What happened" summary (per agent, the squad, movement problems, perf, interventions) for Eve. Resume play only if Eve wants more.
+    - Eve's Among Us chat (claude.ai/share link): WebFetch gets only the app shell; headless Chromium hits Cloudflare's bot check ("Just a moment..."). Not bypassing it; asked Eve to paste or export the text.
   - ⛔→▶ 12-20 ~21:20 UTC: Eve's 5-HOUR LIMIT hit and stopped everything (both child sessions failed with "hit your 5-hour limit"); the 3 local builders were killed, and the container then REBOOTED (disk kept: toolchain, worlds, worktrees). 12-21 02:02 Eve: "You can restart." Restarted:
     - The killed builders can't be resumed, so the work moved on:
       - movepass4r was pushed at de01f24 (9fbb036 the 8 lost fixes with switches; a70b4ab lab stations; de01f24 rope-climb/build_up stall fixes) + 9 lines of WIP trace instrumentation. New Opus builder `movepass4r-2` works IN the old worktree (agent-afed0a657d51e0a25) and pushes every step.

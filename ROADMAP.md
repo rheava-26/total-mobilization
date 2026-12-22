@@ -518,6 +518,10 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 06:12 check-in: CANDIDATE b18bc9f seg1 vs regen327 seg1 (79 cases): 34 → 55 reached.
+        - dig_to 7 → 17; go_to 19 → 22; bridge_to 0 → 5/5; build_up 2 → 5/5; falls 1 → 0.
+        - Stuck spells are up (212 → 312) because more digs keep working at it. seg2 is running.
+        - movepass4r c8f25c4, moveplan 644b11b; placefix still absent; solo 2966ffe.
       - 05:41 check-in: this box up 2:41. movepass4r b18bc9f (candidate bench, seg1 running); moveplan 3942b59. The squad session says "waiting on builder's moveplan branch; 5 lab servers up". placefix still not on origin (no reply yet); solo f6e69aa.
       - 05:3x movepass4r-2 progress (STATE.md): FINAL CANDIDATE b18bc9f, full bench running.
         - ~20 more switches since bda2e7d: CAPREPLAN DIGAROUND DIGHOLD DIGFEET DIGEMBED DIGANCHOR ROPELAND BRIDGEREFILL DROPLIP HALFJUMP LEDGEFIT FALLFIT DIGLIP, and a side-step drop.

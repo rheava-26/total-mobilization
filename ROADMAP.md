@@ -513,6 +513,8 @@
     - agentevents RESUMED. It had 10 UNCOMMITTED files and nothing pushed; told it to commit and push the WIP first.
     - regen327 baseline: restarted the squad part (seg1-3 done).
     - SOLO runs: cut at checkpoint 1 (02:39 UTC 12-21, ~35-45 of 100 min). Told the operator to keep them as PARTIAL and start 3 FRESH 100-min runs.
+      - ▶ 3 FRESH solo runs started 02:05 UTC 12-22 (same setup; the machine only rebooted, so no Thorium fetch was needed), ending ~03:45.
+      - Partial runs pushed as partial-r1..r3: ~46 wall / ~44 game min each; session-1 costs $4.13 / $2.94 / $3.47.
     - SQUAD run: segment 2 pushed (7182e1e). Its planned end (12-21 17:00) has passed, so NOT resumed. Asked the operator for a "What happened" summary (per agent, the squad, movement problems, perf, interventions) for Eve. Resume play only if Eve wants more.
     - Eve's Among Us chat (claude.ai/share link): WebFetch gets only the app shell; headless Chromium hits Cloudflare's bot check ("Just a moment..."). Not bypassing it; asked Eve to paste or export the text.
   - ⛔→▶ 12-20 ~21:20 UTC: Eve's 5-HOUR LIMIT hit and stopped everything (both child sessions failed with "hit your 5-hour limit"); the 3 local builders were killed, and the container then REBOOTED (disk kept: toolchain, worlds, worktrees). 12-21 02:02 Eve: "You can restart." Restarted:

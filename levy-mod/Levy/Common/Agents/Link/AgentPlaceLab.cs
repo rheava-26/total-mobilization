@@ -11,6 +11,8 @@ namespace Levy.Common.Agents.Link
 		public static void Register()
 		{
 			AgentAdmin.Extra["lab_items_clear"] = j => { int n = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) { Main.item[i].TurnToAir(); Main.item[i].active = false; n++; } return n; };
+			// the second agent of a check leaves again, so later checks count the agents they made
+			AgentAdmin.Extra["lab_remove_agent"] = j => { var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no agent"); var rec = a.Record; AgentRegistry.Agents.Remove(a); if (rec != null) global::Levy.Common.Systems.RosterSystem.Instance.Discharge(rec); return true; };
 			AgentAdmin.Extra["lab_npc_type"] = j => Terraria.ModLoader.ModContent.TryFind<Terraria.ModLoader.ModNPC>((string)j["name"], out var m) ? new JObject { ["type"] = m.Type } : new JObject();
 			// what the body's combat brain sees right now: why a body does or does not fight
 			AgentAdmin.Extra["lab_fight_debug"] = j =>

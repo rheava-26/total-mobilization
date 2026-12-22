@@ -1962,7 +1962,7 @@ def e2e_placefix(tk, adm):
             admin("lab_heal")
     if "give" in want:
         stage(); at(SX, f)
-        friend = admin("lab_second_agent", id="pf2", name="Pvt. Pal", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)
+        friend = admin("lab_second_agent", id="pf2", name="Pvt. Porter", x=SX + 8, y=f); ft = friend["token"]; time.sleep(1.0)
         have("Wood", 0); have("Gold Ore", 0); have("Iron Bar", 0); have("Iron Bar", 7)
         inv = tool(tk, "look", what="inventory")["result"]["bag"]
         other = next(int(l.split(":")[0].split()[-1]) for l in inv if "Copper Pickaxe" in l)
@@ -1972,7 +1972,7 @@ def e2e_placefix(tk, adm):
         check("placefix give: give by name hands over that item even when the named slot holds another", after - before == 4 and bag_count(tk, "Iron Bar") == 3 and bag_count(tk, "Copper Pickaxe") >= 1 and "Iron Bar" in t, f"{before}->{after}: {t[:260]}")
         r = tool(tk, "body_give", item="Gold Ore", to="pf2"); t = json.dumps(r)
         check("placefix give: a give of an item not carried is refused", refused(r) and "no Gold Ore" in t, t[:200])
-        admin("lab_teleport", agent="pf2", x=x0 + 120, y=f)   # out of the way of the later checks
+        admin("lab_remove_agent", agent="pf2")
 
     if "bounds" in want:
         stage(); at(SX, f); tool(tk, "set_bounds", clear=True)

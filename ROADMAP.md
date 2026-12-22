@@ -529,6 +529,16 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~20:5x PARITY2 FINAL & MERGED into integration (8b77727; parity2 a711534, code f431f72). PARITY_AUDIT.md: 40 rows cited from decompiled tML; 15 same / 13 fixed / 4 proposals / 8 questions.
+        - FIXES (default ON):
+          - FORMATION 12% → 0; FIGHTLOSING (event: who, hits, life, rate; info only);
+          - IFRAMES 30 → 40; RESPAWN 3600 → 600 (900 Expert, 1200 near a boss); DEATHDROP (coins/gems by mode); DROWN; LAVA 50/30 → 80/40 + On Fire!; MANA (= a fresh Player); USESPEED (Feral Claws 25 → 22);
+          - DODGE (Black Belt 1/10, Brain of Confusion 1/6: missing for ALL levies); WHIP ×4 → ×1 (median 59 → 14); HAZARDS (hot tiles 8 → 65 in 2 s, sand); MELEEHIT (knockback, armor pen, luck).
+        - QUESTIONS (default OFF = no change): AGENTARMORY, AGENTSTATIONS, AGENTARMYBUFFS, AGENTFEAR, AGENTDMGSETTING; plus Autonomous, officer services, aim error (no switches yet).
+        - Q9: the 0.75 i-frames and ×4 whip were Eve's LEVY decisions; agents now get the player values. Confirm.
+        - Proposals: luck on incoming hits; knockback/armor pen on Levy-spawned shots; reach/blockRange; the `hit` event names the nearest hostile rather than the attacker (an agent-facing info bug → fix in 3.1.29).
+        - Gates: full lab 649/0 (after a stub-pocket sealing test fix: a drowning stub froze the lab); harness ×3 unchanged. Combat-seam "ordinary unchanged" is INFERRED (no levylab combat gate: /home/user/lab/tmlv missing).
+        - The movement notes went to climbhome.
       - 20:27: parity2 full lab #2 on f431f72 (= rc328 + the parity work) = 649/0, ALL GREEN (72 exception lines = the lab's fault tests). Its report is near.
       - 19:56 check-in: climbhome 8a049f9 (pipe2: movelab, then the full lab, harness, recall kits, ROPEROOF A/B, abclimb); parity2 f431f72 (full lab); realgoto 4a4774d. Waiting on Eve: the .tmod docs trim; three more Ada games with the new GUIDE.
       - ✅✅ 3.1.28 SHIPPED 12-22 ~19:3x (integration f15670c; code = rc328 ea0a741d + the build.txt bump; local tag levy-3.1.28).

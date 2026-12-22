@@ -513,6 +513,11 @@ namespace Levy.Common.Agents.Scripts
 			if (sn.AgentGrounded || sn.NPC.wet || rope) return true;
 			global::Levy.Common.Movement.SwitchHits.Hit("ARRIVEGROUND"); return false;
 		}
+		/// <summary>Lab switch: LEVY_GOTOSTAND=0 makes go_to wait for the body within 4 tiles of the raw goal however the walk ended (A/B).</summary>
+		public static readonly bool GotoStandOn = Environment.GetEnvironmentVariable("LEVY_GOTOSTAND") != "0";
+		/// <summary>How far from the raw goal the stand the walk resolved may lie for go_to to call the trip done there.</summary>
+		public const float GotoStandTiles = 12f;
+		private static string Shorten(string t) { t = t ?? ""; int i = t.IndexOf(" (bag:", StringComparison.Ordinal); if (i > 0) t = t.Substring(0, i); return t.Length <= 160 ? t : t.Substring(0, 157) + "..."; }
 		private bool _goalChecked; private int _suspAtSend;
 		public override string Step(IAgentBody body)
 		{
@@ -547,6 +552,10 @@ namespace Levy.Common.Agents.Scripts
 					if (!StatusBuilder.Empty(bag[i]) && (bag[i].type == ItemID.MagicMirror || bag[i].type == ItemID.IceMirror || bag[i].type == ItemID.CellPhone || bag[i].type == ItemID.Shellphone || bag[i].type == ItemID.RecallPotion))
 					{ int slot = i; if (Do("use " + bag[i].Name, () => body.UseItem(slot))) return null; }
 			}
+			// (agent) the walk ended where it says it can get: the goal is inside blocks or in the air and the body stands on the nearest tile it can (the body's go_to resolves that stand). The script took only
+			// "within 4 tiles of the raw goal" and sent the same walk again for as long as it ran: d2 1:05 ("8 tiles from (3645,420)" for 112 s at night while zombies took Ada to 22 HP), d2-019 / d2-020 on the bench (LEVY_GOTOSTAND)
+			if (GotoStandOn && _sent && body.LastResult != null && body.LastResult.Ok && Settled() && Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= GotoStandTiles)
+			{ global::Levy.Common.Movement.SwitchHits.Hit("GOTOSTAND"); return $"arrived at {_label}: {Shorten(body.LastResult.Reason)}"; }
 			if (_sent && body.LastResult != null && !body.LastResult.Ok && CancelMark != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{

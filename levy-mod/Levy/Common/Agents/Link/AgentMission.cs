@@ -110,6 +110,17 @@ namespace Levy.Common.Agents.Link
 				var pl = slot >= 0 && slot < Main.maxPlayers ? Main.player[slot] : null; if (pl == null || !pl.active) continue;
 				humans.Add(new JObject { ["name"] = name, ["x"] = Math.Round(pl.Center.X / 16, 1), ["y"] = Math.Round(pl.Center.Y / 16, 1), ["hp"] = pl.statLife, ["hp_max"] = pl.statLifeMax2, ["dead"] = pl.dead });
 			}
+			// NPCs: every boss, and the rest inside the box the page is looking at (view: [x0, y0, x1, y1] in tiles, at most 400 x 300), levies left out (agents are drawn above)
+			var npcs = new JArray(); var vb = j?["view"] as JArray; int vx0 = 0, vy0 = 0, vx1 = -1, vy1 = -1;
+			if (vb != null && vb.Count == 4) { vx0 = (int)vb[0]; vy0 = (int)vb[1]; vx1 = Math.Min((int)vb[2], vx0 + 400); vy1 = Math.Min((int)vb[3], vy0 + 300); }
+			for (int i = 0; i < Main.maxNPCs && npcs.Count < 120; i++)
+			{
+				var np = Main.npc[i]; if (!np.active || np.ModNPC is Content.NPCs.SoldierNPC) continue;
+				float tx = np.Center.X / 16, ty = np.Center.Y / 16;
+				bool boss = np.boss || NPCID.Sets.ShouldBeCountedAsBoss[np.type];
+				if (!boss && !(tx >= vx0 && tx <= vx1 && ty >= vy0 && ty <= vy1)) continue;
+				npcs.Add(new JObject { ["x"] = Math.Round(tx, 1), ["y"] = Math.Round(ty, 1), ["name"] = np.GivenOrTypeName, ["boss"] = boss, ["friendly"] = np.friendly || np.townNPC, ["hp"] = np.life, ["hp_max"] = np.lifeMax });
+			}
 			long since = (long?)j?["chat_since"] ?? -1; var chat = new JArray(); long next;
 			lock (AgentWorldDriver.Chat)
 			{
@@ -123,7 +134,7 @@ namespace Levy.Common.Agents.Link
 				["tick"] = Main.GameUpdateCount, ["clock"] = Clock(), ["day"] = Main.dayTime,
 				["paused"] = AgentWorldDriver.WorldHeld, ["pause_reason"] = AgentWorldDriver.Paused ? AgentWorldDriver.PauseReason : AgentSp.PlayerPaused ? "the player paused the game" : null,
 				["experiment"] = AgentMode.Experiment, ["run_dir"] = AgentRunRecorder.RunDir, ["map_ms"] = Math.Round(LastMapMs, 1),
-				["agents"] = agents, ["humans"] = humans, ["chat"] = chat, ["chat_next"] = next,
+				["agents"] = agents, ["humans"] = humans, ["npcs"] = npcs, ["chat"] = chat, ["chat_next"] = next,
 			};
 		}
 
@@ -172,12 +183,13 @@ namespace Levy.Common.Agents.Link
 
 		// ------------------------------------------------------------------------------------------------ experiment mode (operator interventions)
 		public const int BoxMax = 120;
+		public const string ExperimentOff = "experiment mode is off: start the server with LEVY_AGENT_EXPERIMENT=1 or \"experiment\": true in AgentMode.json";
 
 		/// <summary>Main thread: one operator intervention. Refused unless experiment mode is on. Every one (and every refusal) is logged to the run record and the server log.</summary>
 		public static object Act(JObject j)
 		{
 			string op = ((string)j["op"] ?? "").Trim().ToLowerInvariant();
-			if (!AgentMode.Experiment) throw new InvalidOperationException("experiment mode is off: start the server with LEVY_AGENT_EXPERIMENT=1 or \"experiment\": true in AgentMode.json");
+			if (!AgentMode.Experiment) throw new InvalidOperationException(ExperimentOff);
 			JObject res;
 			try
 			{

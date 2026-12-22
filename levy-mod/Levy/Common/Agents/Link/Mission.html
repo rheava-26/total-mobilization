@@ -33,6 +33,7 @@ button.sel{background:#2d4a6a;border-color:#4d7fb3}
 .hpbar{height:6px;background:#2a1a1a;border-radius:3px;margin:5px 0 4px;overflow:hidden}
 .hpbar i{display:block;height:100%;background:var(--good)}
 .row{margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .k{color:var(--mute)}
 .say{color:#f3e7b3;font-style:italic}
 .ev{font-size:12px;margin-top:4px;color:var(--mute);max-height:96px;overflow-y:auto}
@@ -47,7 +48,8 @@ button.sel{background:#2d4a6a;border-color:#4d7fb3}
 #exp{display:none;border-bottom:1px solid var(--line);padding:8px 10px;background:#211a1a}
 #exp h2{font-size:13px;margin:0 0 6px;color:#ff8d8d}
 #exp .line{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap;align-items:center}
-#exp input{width:120px}
+#exp input:not([type=checkbox]){width:120px}
+#exp label{display:flex;gap:3px;align-items:center}
 #explog{color:var(--mute);font-size:12px;margin-top:4px;max-height:80px;overflow-y:auto}
 #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--mute);font-size:15px;background:rgba(18,21,26,.9)}
 .empty{padding:14px 10px;color:var(--mute)}
@@ -149,7 +151,14 @@ function draw() {
     g.strokeRect(Math.min(cx, mx), Math.min(cy, my), Math.abs(mx - cx), Math.abs(my - cy)); g.setLineDash([]);
   }
   if (!S) return;
-  g.font = "12px system-ui, sans-serif"; g.textBaseline = "bottom";
+  g.font = "12px system-ui, sans-serif"; g.textBaseline = "bottom"; placed = [];
+  for (const n of S.npcs || []) {
+    const [x, y] = toScreen(n.x, n.y);
+    const r = n.boss ? 7 : Math.max(2.5, Math.min(5, view.z * 0.8));
+    g.fillStyle = n.friendly ? "#e8e8e8" : n.boss ? "#ff2a2a" : "#ff7a59"; g.strokeStyle = "#000"; g.lineWidth = 1.5;
+    if (n.boss) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); label(n.name + " " + Math.round(100 * n.hp / Math.max(1, n.hp_max)) + "%", x, y - r - 3, "#ff8080"); }
+    else { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); if (view.z >= 4) label(n.name, x, y - r - 2, n.friendly ? "#ddd" : "#ffb09a", true); }
+  }
   for (const h of S.humans) {
     const [x, y] = toScreen(h.x, h.y);
     g.fillStyle = "#fff"; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill();
@@ -166,10 +175,15 @@ function draw() {
     label(a.name, x, y - r - 3, a.color);
   }
 }
-function label(t, x, y, c) {
+let placed = [];
+function label(t, x, y, c, small) {
   const w = g.measureText(t).width;
+  // move a label up until it does not cover one already drawn
+  for (let k = 0; k < 8; k++) { const hit = placed.some(p => Math.abs(p[0] - x) < (p[2] + w) / 2 + 4 && Math.abs(p[1] - y) < 15); if (!hit) break; y -= 16; }
+  placed.push([x, y, w]);
+  if (small) g.globalAlpha = 0.8;
   g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(x - w / 2 - 3, y - 14, w + 6, 15);
-  g.fillStyle = c; g.textAlign = "center"; g.fillText(t, x, y); g.textAlign = "left";
+  g.fillStyle = c; g.textAlign = "center"; g.fillText(t, x, y); g.textAlign = "left"; g.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------- side panel
@@ -187,8 +201,8 @@ function card(a) {
   h += `<div class="top"><span class="dot" style="background:${esc(a.color)}"></span><span class="name">${esc(a.name)}</span><span class="where">${a.x == null ? "no body" : esc(a.layer) + " " + Math.round(a.x) + ", " + Math.round(a.y)}</span></div>`;
   h += `<div class="hpbar"><i style="width:${pct}%;background:${hpc}"></i></div>`;
   h += `<div class="row"><span class="k">HP</span> ${a.hp}/${a.hp_max}${a.holding ? ` <span class="k">holding</span> ${esc(a.holding)}` : ""}${a.stopped ? ' <span class="k">stopped by operator</span>' : ""}${a.holding_world ? ' <span class="k">world waits for this agent</span>' : ""}</div>`;
-  h += `<div class="row" title="${esc(doing)}">${esc(doing)}</div>`;
-  h += `<div class="row" title="${esc(call)}"><span class="k">Last call${a.last_tool_s != null ? " " + ago(a.last_tool_s) + " ago" : ""}:</span> ${esc(call)}</div>`;
+  h += `<div class="row clamp" title="${esc(doing)}">${esc(doing)}</div>`;
+  h += `<div class="row clamp" title="${esc(call)}"><span class="k">Last call${a.last_tool_s != null ? " " + ago(a.last_tool_s) + " ago" : ""}:</span> ${esc(call)}</div>`;
   if (live) h += `<div class="row k">${esc(live)}</div>`;
   if (a.say) h += `<div class="row say" title="${esc(a.say)}">"${esc(a.say)}" <span class="k">${ago(a.say_s)} ago</span></div>`;
   if (a.events && a.events.length) h += `<div class="ev">${a.events.map(e => `<div class="${esc(e.kind)}" title="${esc(e.text)}">${ago(e.s)} ${esc(e.kind.replace(/_/g, " "))}: ${esc(e.text)}</div>`).join("")}</div>`;
@@ -211,7 +225,8 @@ function addChat(lines) {
     let txt = l.text, who = l.from;
     if (who && txt.startsWith("<" + who + "> ")) txt = txt.substring(who.length + 3);
     const c = who === "High Command" ? "var(--hc)" : nameColor[who] || "#cfd6df";
-    d.innerHTML = `<span class="t">${l.s < 1 ? "now" : ago(l.s) + " ago"}</span>` + (who ? `<b style="color:${esc(c)}">${esc(who)}</b>: ` : "") + esc(txt);
+    const at = new Date(Date.now() - (l.s || 0) * 1000);
+    d.innerHTML = `<span class="t">${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>` + (who ? `<b style="color:${esc(c)}">${esc(who)}</b>: ` : "") + esc(txt);
     box.appendChild(d);
   }
   while (box.childNodes.length > 400) box.removeChild(box.firstChild);
@@ -221,7 +236,9 @@ function addChat(lines) {
 // ---------------------------------------------------------------- polling
 async function poll() {
   try {
-    S = await api("mission_state", { chat_since: chatNext });
+    const req = { chat_since: chatNext };
+    if (world && view.z >= 1) { const a = toTile(0, 0), b = toTile(cv.width, cv.height); req.view = [Math.floor(a[0]), Math.floor(a[1]), Math.ceil(b[0]), Math.ceil(b[1])]; }
+    S = await api("mission_state", req);
     $("banner").style.display = "none";
     const first = !world; world = S.world;
     for (const a of S.agents) nameColor[a.name] = a.color;
@@ -309,8 +326,15 @@ function logExp(t, bad) { const d = document.createElement("div"); d.textContent
 function markTool() { document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("sel", b.dataset.tool === tool)); $("toolHint").textContent = tool ? (tool === "spawn" ? "Click a point on the map. Esc cancels." : "Click two corners on the map. Esc cancels.") : "Pick a tool, then click the map."; }
 document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; corner = null; markTool(); });
 async function act(body, what) {
-  try { const r = await api("mission_act", body); logExp(what + ": " + JSON.stringify(r)); loadBase(); crop = null; }
+  try { const r = await api("mission_act", body); logExp(what + ": " + summary(body.op, r)); loadBase(); crop = null; }
   catch (e) { logExp(what + ": " + e.message, true); }
+}
+function summary(op, r) {
+  if (op === "tiles") return `${r.placed} ${r.tile || "tiles"} placed` + (r.wall ? `, ${r.walls} ${r.wall}` : "") + ` in ${r.box.join(", ")}.`;
+  if (op === "clear") return `${r.cleared} tiles cleared in ${r.box.join(", ")}.`;
+  if (op === "spawn") return `${r.spawned} ${r.npc} at ${r.at.join(", ")}.`;
+  if (op === "say") return "sent.";
+  return r.paused ? "the world is paused." : "the world runs.";
 }
 function useTool(tx, ty) {
   if (tool === "spawn") { act({ op: "spawn", x: tx, y: ty, npc: $("sNpc").value.trim(), count: +$("sCount").value || 1 }, "Spawn"); return; }

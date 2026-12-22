@@ -48,6 +48,7 @@ namespace Levy.Common.Agents.Link
 				_ => Extra.TryGetValue(cmd, out var f) ? () => f(j) : null,
 			};
 			if (work == null) return AgentHttpServer.Err("unknown admin command '" + cmd + "'");
+			if (cmd == "mission_act" && !AgentMode.Experiment) return AgentHttpServer.Err(AgentMission.ExperimentOff);
 			var task = MainThread.Post(work);
 			if (await Task.WhenAny(task, Task.Delay(30000)) != task) return AgentHttpServer.Err("the game did not answer in 30 s");
 			try { var r = await task; return new JObject { ["ok"] = true, ["result"] = r is JToken t ? t : r == null ? JValue.CreateNull() : JToken.FromObject(r) }; }

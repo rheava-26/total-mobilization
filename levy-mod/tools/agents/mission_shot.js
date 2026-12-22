@@ -22,10 +22,10 @@ const fs = require("fs"), path = require("path");
   await page.screenshot({ path: path.join(out, "follow.png") });
   const exp = await page.$eval("#exp", e => getComputedStyle(e).display !== "none");
   if (exp) {
-    await page.click("#unfollow");
+    const all = await page.$$(".card"); await all[all.length - 1].click();   // the last agent (in the lab scene it stays near spawn, where the experiment spawned slimes)
     await page.fill("#sayText", "Hold position. Weather is turning.");
     await page.click("#sayBtn");
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(4000);
     await page.screenshot({ path: path.join(out, "experiment.png") });
   }
   await browser.close();

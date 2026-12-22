@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 10:21 check-in:
+        - combatleash d1b7a50 (10:04) ALREADY has the idle-chase fix: LEVY_AGENTLEDGE. Levy's own AI never walks or gap-jumps an agent body over a drop its route search would refuse, and no walk steps off one. Lab station idle_shaft.
+        - Earlier combatleash commits: COMBATLEASH (write off a target not hurt or closed on for 12 s / 24 s; re-engage if it hits); FIGHTREAL (scripts wait only for joinable fights); SUSPENDLAND; CLIMBALIGN.
+        - overlap 8924bb2 merged placefix and reconciled the wait: WAITGUARD's 4-tile strike stays, and body_wait counts as "the agent leads", so rout, Guardian flee and the decoy never walk a waiting body off its spot. Movement course 192 pass / 156 reached / 3 deaths vs moveplan 191/154/3.
+        - movepass4r-2 is running gates on 60b8257.
       - 09:59 INTEGRATOR respawn A/B (4 rc328 runs vs stardust):
         - (a) Spread "3 distinct columns of 6": placements cluster at 2666/2676. AStand and Nearest are unchanged vs stardust → INFERRED random clustering near a shaft; it's measuring the stardust rate.
         - (b) A REAL BUG: an IDLE agent body (just put back at world load) engaged a naturally spawned Green Slime, chased it 15 tiles west across a 40-deep shaft and died of the fall (the slime hit 3 of 4 runs).

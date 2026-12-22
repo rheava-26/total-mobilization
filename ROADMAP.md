@@ -529,6 +529,12 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 09:20 movepass4r-2 handled the integration findings:
+        - (1) agentfix dig_to under furniture: DIGAROUND refuses furniture in the body's own columns/rows (d83ecdd; AGENTFIX 25/0).
+        - (2) The new deaths real-climb2/real-dig2 were a hazardous tile at the desert top → CLIMBHAZARD (23bb414).
+        - (3) Craft rope ×2: ROPESTALL's _stallY started as NaN, so every climbing tick counted → fixed (60b8257; CRAFT 22/0).
+        - Bench b18bc9f: 92 gains, 3 losses (seg1-035, squad-084, squad-208).
+        - Now gates on 60b8257 (movelab, harness ×2, full lab), then the climb/rope bench re-check and reduced A/B.
       - 09:17 integrator: rc328 5c1a5a6 = merge 5 (placefix final; the "Pvt. Porter" fixture and lab_remove_agent cleanup taken over the glue). A lab run on the new tip is going.
       - ✅ PLACEFIX FINAL (0d6c0e9, on movepass4r d83ecdd; the integrator was told to merge it). Its findings CORRECT my squad-run reading:
         - (a) The "protected" grass refusals were DIGS under trees (a player can't either); placing on grass already worked. The refusal now names the tree. Seeds and moss onto their base block now work.

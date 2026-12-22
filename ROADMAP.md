@@ -529,6 +529,12 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 15:42 ROUND 6 LAB HALF (e0eac59, quiet box): FULL LAB 607/2, 72 exception lines (76 before).
+        - The explore hidden-hostile hold + its 5-section cascade are GONE; the respawn world-load check passes; ALL mine_vein checks pass ("pickup breaks neither block over 6 runs"); coopux 3 and craft rope pass.
+        - Two non-known failures:
+          - A) `player 5: a chest the agent never looked into is not remembered`: chest-index reuse in the long run. The product already marks a reused-index memo `gone`; the check compared index only → told the integrator to fix the CHECK to `not any(chest == ch2 and not gone)` (same intent, not a loosening).
+          - B) The respawn control arm (spread + safe switches off) now places at 2672-2677, not 2670, on the full run and alone. Suspect AGENTLEDGE. Rule: if AGENTLEDGE=0 restores it, the control arm also turns AGENTLEDGE off (lab switch); if not, stop and report.
+        - Then MOVE, the full lab on the final tip, and straight into verify.
       - 15:31 check-in:
         - The local bench rc328_e0eac59, seg1 = 54/79 (regen327 34; movepass4r b18bc9f 55; 6b49071 54) → the combined build holds. 0 falls. seg2 running.
         - climbhome stopped its own full bench at 110/361 to merge rc328 e0eac59 + ROPELEDGE (seg1-006: a rope step-off fell beside the ledge); it will use my rc328 bench as its base.

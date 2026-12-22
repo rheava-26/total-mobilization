@@ -5,6 +5,8 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Terraria;
+using Terraria.DataStructures;
+using Terraria.Localization;
 using Terraria.GameContent.UI;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -34,6 +36,12 @@ namespace Levy.Common.Agents.Link
 				if (j["item"] != null) { var it = new Item(); it.SetDefaults((int)j["item"]); p.inventory[0] = it; p.selectedItem = 0; }
 				if (j["name"] != null) p.name = (string)j["name"];
 				Apply(slot, p, pin);
+				if (j["kill"] != null)
+				{
+					// a death through the game's own KillMe (its death line goes to chat, ModPlayer.Kill reports the cause), as the server runs it for a remote player
+					var reason = (string)j["kill"] == "fall" ? PlayerDeathReason.ByOther(0) : PlayerDeathReason.ByCustomReason(NetworkText.FromLiteral((string)j["kill"]));
+					pin.Dead = true; p.statLife = 1; p.KillMe(reason, 9999.0, 0); pin.Dead = true; Apply(slot, p, pin);
+				}
 				var q = AgentPeople.Of(slot, p);
 				return new JObject { ["name"] = q.Name, ["x"] = q.Tile.X, ["y"] = q.Tile.Y, ["biome"] = q.Biome, ["layer"] = q.Layer, ["holding"] = q.Holding };
 			};

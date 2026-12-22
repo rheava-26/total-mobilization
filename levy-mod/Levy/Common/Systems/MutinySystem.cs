@@ -30,7 +30,7 @@ namespace Levy.Common.Systems
 		private static int _settleTimer;
 
 		public static bool Enabled => LevyConfig.Get.WageMutiny;
-		public static bool IsMutinous(SoldierRecord r) => r != null && r.Mutinous && r.Kind == SoldierKind.Regular && Enabled;
+		public static bool IsMutinous(SoldierRecord r) => r != null && r.Mutinous && r.Kind == SoldierKind.Regular && !r.AgentMode && Enabled; // an agent body has no way to pay itself and is never a mutineer
 		/// <summary>Back pay the soldier has not yet collected, in copper.</summary>
 		public static long Remaining(SoldierRecord r) => r == null ? 0L : Math.Max(0L, r.WageOwed - r.WageLooted);
 
@@ -47,7 +47,7 @@ namespace Levy.Common.Systems
 			int count = 0; long owed = 0;
 			foreach (var r in unpaid)
 			{
-				if (r.Kind != SoldierKind.Regular || r.Mutinous) continue;
+				if (r.Kind != SoldierKind.Regular || r.AgentMode || r.Mutinous) continue;
 				r.Mutinous = true;
 				r.WageOwed = EconomySystem.WagePerDay(r.Grade, r.StoodDown);
 				r.WageLooted = 0;
@@ -86,6 +86,7 @@ namespace Levy.Common.Systems
 			if (++_settleTimer < LevyConstants.Mutiny.SettleIntervalTicks) return;
 			_settleTimer = 0;
 			var regulars = RosterSystem.Instance.Regulars;
+			foreach (var r in regulars) if (r.AgentMode && (r.Mutinous || r.WageOwed != 0 || r.WageLooted != 0)) { r.Mutinous = false; r.WageOwed = 0; r.WageLooted = 0; } // a flag an agent body somehow carries is cleared
 			bool any = false;
 			foreach (var r in regulars) if (r.Mutinous) { any = true; break; }
 			if (!any) return;

@@ -46,7 +46,7 @@ namespace Levy.Content.NPCs
 			}
 			AgentDropTiles = depth; AgentDropX = ax;
 			if (lava || depth < 0) return true;
-			bool hurts = FallDamageEnabled && !(Abilities?.NoFallDamage ?? false) && !(Abilities?.HasWings ?? false);
+			bool hurts = AgentFallDamageEnabled && !(Abilities?.NoFallDamage ?? false) && !(Abilities?.HasWings ?? false);
 			int safe = 25 + (Abilities?.ExtraFall ?? 0) - 3;
 			return hurts && depth > safe;
 		}

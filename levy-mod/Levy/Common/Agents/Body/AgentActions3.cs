@@ -167,7 +167,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Mining the step down opens a fall under the body deeper than a fall it survives unhurt (no water to land in): the plain reason, or null.</summary>
 		private static string OpenDrop(int x, int y, AgentBody b)
 		{
-			var ab = b.Npc.AgentAbilities; if (ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.FallDamageEnabled) return null;
+			var ab = b.Npc.AgentAbilities; if (ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.AgentFallDamageEnabled) return null;
 			int rows = 0;
 			for (int k = 1; k <= 80 && TileNav.InBounds(x, y + k); k++) { if (TileNav.IsFloor(x, y + k) || Main.tile[x, y + k].LiquidAmount > 0) break; rows++; }
 			int safe = 25 + (ab?.ExtraFall ?? 0);
@@ -247,7 +247,7 @@ namespace Levy.Common.Agents.Body
 		private static bool SafeLanding(AgentBody b, Point at, out Point land)
 		{
 			land = default; var ab = b.Npc.AgentAbilities;
-			int safe = ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.FallDamageEnabled ? 200 : 25 + (ab?.ExtraFall ?? 0) - 3;
+			int safe = ab != null && (ab.NoFallDamage || ab.HasWings) || !SoldierNPC.AgentFallDamageEnabled ? 200 : 25 + (ab?.ExtraFall ?? 0) - 3;
 			for (int d = 0; d <= safe && TileNav.InBounds(at.X, at.Y + d); d++)
 			{
 				int y = at.Y + d;

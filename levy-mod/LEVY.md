@@ -13,7 +13,7 @@ Read in this order: this file; `levy-mod/NORTH_STAR.md` (Eve's standing rules); 
 - **`Levy/description.txt`** (the in-game mod description) gives the old Barracks recipe (30 wood, 10 bars, a banner). The real recipe is 20 wood and 5 iron or lead bars.
 - **`ROADMAP.md` holds both games.** Levy entries start in October. The newest are near the top, but the file is not strictly sorted: the 3.1.4 to 3.1.12 ship lines sit below 3.1.27. Grep for `✅✅` and `SHIPPED`.
 - **Two defaults the North Star gets wrong.**
-  - Fall damage: NORTH_STAR §7 says levy fall damage is off by default. Eve's 11-15 parity decisions turned fall damage and tile hazards ON, and the code agrees (`SoldiersTakeFallDamage` defaults to true).
+  - Fall damage: ordinary levies take none by default (`SoldiersTakeFallDamage` defaults to false, Eve 12-21). Agent bodies always take full fall damage, whatever the setting says (`SoldierNPC.AgentFallDamageEnabled`); only the harness override `FallDamageOverride` changes that.
   - Wage mutiny: NORTH_STAR §7 says it is on by default (Eve, 11-06), but `LevyConfig.WageMutiny` has defaulted to **false** since it was added (10-21), and no commit changed it. This is unresolved: ask Eve before changing either the code or the doc.
 - **Words.** "Soldier" is the code's word for every Levy body. The player-facing names are more specific:
   - **levy / Regular**: a named, paid soldier who follows the player;

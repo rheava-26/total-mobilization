@@ -81,6 +81,7 @@ namespace Levy.Common.Agents.Link
 			}
 			catch (Exception e) { AgentFault.Log("the death event", e); text = a.Name + " died" + tail; }
 			AgentRegistry.Emit(a, "death", text, info);
+			if (rec.Dead) AgentPeople.SquadmateDied(a, info);
 		}
 
 		private static void ScriptsOnDeath(Agent a) { if (a.Script != null) a.Script.OnDeath(); }

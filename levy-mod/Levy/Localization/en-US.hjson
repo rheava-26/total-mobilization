@@ -605,7 +605,7 @@ Mods: {
 
 				SoldiersTakeFallDamage: {
 					Label: Levies take fall damage
-					Tooltip: Levies take fall damage by the player's rules. Wings, a Lucky Horseshoe and water landings spare them.
+					Tooltip: Levies take fall damage by the player's rules. Off by default. Wings, a Lucky Horseshoe and water landings spare them. Agent bodies always take it.
 				}
 
 				SoldiersCanDrown: {

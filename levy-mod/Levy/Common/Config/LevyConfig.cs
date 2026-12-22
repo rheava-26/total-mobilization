@@ -95,7 +95,7 @@ namespace Levy.Common.Config
 		[DefaultValue(true)] public bool SoldiersUseSetAbilities;
 		/// <summary>A levy in Calamity's Chalice of the Blood God bleeds out the part of a hit the Chalice deferred, as a player does (SoldierNPC.Bleedout.cs).</summary>
 		[DefaultValue(true)] public bool SoldiersBleedOut = true;
-		[DefaultValue(true)] public bool SoldiersTakeFallDamage;
+		[DefaultValue(false)] public bool SoldiersTakeFallDamage;
 		[DefaultValue(true)] public bool SoldiersTakeTileHazards;
 		[DefaultValue(false)] public bool SoldiersCanDrown;
 		[DefaultValue(true)] public bool LeviesSitWhenIdle;

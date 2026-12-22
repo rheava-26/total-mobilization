@@ -246,6 +246,11 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("respawn checks completed", False, f"{type(e).__name__}: {e}")
+    try:
+        e2e_events(tk, adm)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("agentevents checks completed", False, f"{type(e).__name__}: {e}")
 
 
 def e2e_respawn(tk, adm):
@@ -358,9 +363,45 @@ def e2e_respawn(tk, adm):
         ru = tool(tk, "body_use_item", bag_slot=slot); b = wait_idle(tk, 30); time.sleep(6.0); b2 = body(tk)
         rc.append((str(b.get("last_result")), b2)); note(f"respawn recall {i}: {ru.get('result')} {b.get('last_result')} -> ({b2.get('x')},{b2.get('y')}) hp {b2.get('hp')}/{b2.get('hp_max')}")
     check("respawn: a Recall Potion over the shaft puts the body on the floor beside it, unhurt, and the result names the drop", all(r[1].get("y") == Y0 - 2 and 2 <= abs(r[1].get("x", 0) - SX) <= 12 and r[1].get("hp") == r[1].get("hp_max") and "40-tile drop" in r[0] for r in rc), str([(r[1].get("x"), r[1].get("y"), r[1].get("hp"), r[0][-100:]) for r in rc]))
+    # ---- 10. a saved body put back when the world loads (the roster's deployment pass, not add_agent's rejoin): over the shaft it lands on the floor beside it
+    sw(spread=1, safe=1); scene(depth=40, plug=0); revive(); admin("lab_heal")
+    wl = []
+    for i in range(4):
+        r = admin("lab_world_load_place", agent=aid); time.sleep(5.0); b = body(tk)
+        wl.append((r, b)); note(f"respawn world load {i}: {r}; body ({b.get('x')},{b.get('y')}) hp {b.get('hp')}/{b.get('hp_max')} dead {b.get('dead')}")
+    check("respawn: a saved body put back at world load over a 40-tile shaft appears on the floor beside it, alive and unhurt",
+          all(x[0].get("has_body") is True and x[1].get("y") == Y0 - 2 and 2 <= abs(x[1].get("x", 0) - SX) <= 12 and x[1].get("hp") == x[1].get("hp_max") and not x[1].get("dead") for x in wl), str([(x[0], x[1].get("x"), x[1].get("y"), x[1].get("hp")) for x in wl]))
+    check("respawn: the world-load placement spreads over the floor (2 or more distinct columns in 4 loads)", len({x[1].get("x") for x in wl}) >= 2, str([x[1].get("x") for x in wl]))
+    sw(spread=0, safe=0)
+    r = admin("lab_world_load_place", agent=aid); time.sleep(1.0); wl0 = (r, body(tk))
+    note(f"respawn world load, switches off: {wl0[0]} body ({wl0[1].get('x')},{wl0[1].get('y')})")
+    check("respawn: with the spread and safe switches off the same world-load placement puts the body at the commander's spot beside or over the spawn tile (the placement is what the switches move)", wl0[0].get("has_body") is True and abs(wl0[1].get("x", 0) - SX) <= 3, str((wl0[0], wl0[1].get("x"), wl0[1].get("y"))))
+    time.sleep(3.0); revive(); admin("lab_heal")
     # ---- restore the lab's world spawn and the agent
     sw(spread=1, safe=1, digwarn=1); admin("lab_set_spawn", x=spawn0[0], y=spawn0[1]); revive(); admin("lab_heal")
     tp(adm, x0 + 26, y0 - 1)
+
+
+def e2e_events(tk, adm):
+    """agentevents: the fall damage default (an agent body takes it whatever the setting says; an ordinary levy's setting stays off) and agent bodies never mutiny."""
+    aid = adm["id"]
+    # ---- fall damage: the setting is off, the agent body and its planner still count a fall as damaging
+    fsw = admin("lab_fall_setting", config=0, override=-1)
+    note(f"events fall setting {fsw}")
+    check("events: with SoldiersTakeFallDamage off an agent body still counts falls as damaging and an ordinary levy does not", fsw["config"] is False and fsw["agent_fall_damage"] is True and fsw["levy_fall_damage"] is False, str(fsw))
+    fsw1 = admin("lab_fall_setting", config=1, override=-1)
+    check("events: with SoldiersTakeFallDamage on the agent body's switch is on as before", fsw1["agent_fall_damage"] is True and fsw1["levy_fall_damage"] is True, str(fsw1))
+    fsw0 = admin("lab_fall_setting", config=0, override=0)
+    check("events: the harness override 0 still turns the agent body's fall damage off", fsw0["agent_fall_damage"] is False and fsw0["levy_fall_damage"] is False, str(fsw0))
+    admin("lab_fall_setting", config=0, override=-1)
+    # ---- agent bodies never mutiny or desert: Wage Mutiny on, an unpaid ordinary levy revolts and the agents do not
+    m = admin("lab_mutiny", on=1)
+    note(f"events mutiny {m}")
+    check("events: with Wage Mutiny on an unpaid ordinary levy revolts (the control)", m["enabled"] is True and m["control_mutinous"] is True, str(m))
+    check("events: with Wage Mutiny on no agent body is mutinous, owes wages or has an unpaid day, through the mutiny start and two dawn payrolls", m["agents"] >= 1 and not any(m["agent_mutinous"]) and not any(m["agent_wage_owed"]) and not any(m["agent_days_unpaid"]), str(m))
+    check("events: a mutinous flag forced onto an agent body is cleared and never acts, and no agent body deserted", m["agent_flag_survived_tick"] is False and m["agents_left"] == m["agents"], str(m))
+    st = tool(tk, "status")["result"]["body"]
+    check("events: the agent still has its body and is not mutinous after the dawns", st.get("x") is not None and not st.get("dead"), str({k: st.get(k) for k in ("x", "y", "hp", "dead")}))
 
 
 def e2e_rebuild(tk, adm, bx, by):
@@ -1622,6 +1663,8 @@ def e2e_craft(tk, adm):
     check("craft: the shaft dug with rope behind it is climbed back to the surface", b["y"] <= f + 1, f"({b['x']},{b['y']}) {last[:160]}")
 
     # ------------------------------------------------ 3. a held key at a deep drop
+    fsw = admin("lab_fall_setting", config=0, override=-1)   # the ordinary-levy setting is off: the agent body still falls as a player does
+    check("craft: with SoldiersTakeFallDamage off the agent body's fall damage and its route planner's view of falls stay on", fsw["agent_fall_damage"] is True and fsw["levy_fall_damage"] is False, str(fsw))
     clear_bag(); stage()
 
     def pit(depth, x=SX + 30): set_tiles(box_tiles(x, x + 3, y0, y0 + depth, -1))
@@ -2468,6 +2511,28 @@ def companion(toks, setup):
         st = tool(a1, "status")["result"]; dl = [l.strip() for l in st["text"].split("\n") if "(human player, not you)" in l]
         check("companion 3: a human dying nearby wakes the agent (human_died) and status says dead", bool(hit) and "died" in hit[0]["text"] and len(dl) == 1 and "dead" in dl[0], f"{[e['text'] for e in allev]} {dl}")
         admin("lab_human_set", slot=9, dead=False, life=100)
+        drain(a1, a2)
+        # a death far away reaches every agent too (a player reads every death line in chat), with the cause and where
+        wmax = admin("lab_move_info")["max_x"]; fx = cx + 600 if cx + 600 < wmax - 80 else cx - 600; ew = "east" if fx > cx else "west"
+        admin("lab_human_set", slot=9, x=fx, y=fy - 3, life=100)
+        time.sleep(0.5); drain(a1, a2)
+        kr = admin("lab_human_set", slot=9, kill="fall")
+        hit, allev = await_kind(a1, "human_died", 8, scan=False)
+        hit2, allev2 = await_kind(a2, "human_died", 8, scan=False)
+        d1 = (hit[0].get("data") or hit[0].get("info") or {}) if hit else {}
+        note(f"companion 3: far death {kr}: a1 {[(e['kind'], e['text']) for e in allev]} a2 {[e['text'] for e in allev2]}")
+        check("companion 3: a human dying 600 tiles away wakes the agent (human_died) with the game's own cause and the distance and direction", bool(hit) and "Eve" in hit[0]["text"] and f"tiles {ew}" in hit[0]["text"] and "Eve died" not in hit[0]["text"], f"{[e['text'] for e in allev]}")
+        check("companion 3: every agent gets the far death, not only the nearest", bool(hit2) and f"tiles {ew}" in hit2[0]["text"], f"{[e['text'] for e in allev2]}")
+        cause = ((hit[0].get("data") or {}).get("cause") if hit else None) or ""
+        chat = json.dumps(tool(a1, "read_chat", last=40).get("result", ""))
+        check("companion 3: read_chat shows the game's own death line, the cause the event carries", len(cause) > 4 and cause.rstrip(".") in chat, f"cause {cause!r} chat {chat[-300:]}")
+        # an agent body dying is told to the other agents too
+        drain(a1, a2, a3)
+        admin("lab_kill", agent="a2")
+        hit3, allev3 = await_kind(a1, "squad_died", 8, scan=False)
+        check("companion 3: a squadmate dying wakes the other agents (squad_died) with the cause", bool(hit3) and "died" in hit3[0]["text"] and "Pvt." in hit3[0]["text"], f"{[e['text'] for e in allev3]}")
+        admin("lab_fast_respawn", agent="a2", ticks=30); time.sleep(1.0)
+        admin("lab_human_set", slot=9, dead=False, life=100, x=cx + 40, y=fy - 3)
         drain(a1)
         # the human walks to the surface, then goes underground into a cave and a new biome
         admin("lab_human_set", slot=9, x=cx + 40, y=surf - 30, zones=["snow"]); time.sleep(3.0); drain(a1)

@@ -106,7 +106,7 @@ namespace Levy.Common.Agents.Body
 			var s = b.Npc; if (s == null) return false;
 			var ab = s.AgentAbilities ?? new MovementAbilities();
 			_jump = Math.Max(1, ab.JumpTiles); _gap = ab.AgentGapTiles > 0 ? ab.AgentGapTiles : ab.GapTiles; _wings = ab.HasWings;
-			_safe = ab.NoFallDamage || ab.HasWings || !Content.NPCs.SoldierNPC.FallDamageEnabled ? 400 : (ab.AgentSafeFall > 0 ? ab.AgentSafeFall : 24);
+			_safe = ab.NoFallDamage || ab.HasWings || !Content.NPCs.SoldierNPC.AgentFallDamageEnabled ? 400 : (ab.AgentSafeFall > 0 ? ab.AgentSafeFall : 24);
 			_tpt = 16f / Math.Max(2f, ab.MaxRunSpeed);
 			_d = s.Dummy; _inv = b.Inv; _agent = AgentRegistry.ByLevy(b.LevyId); _bnd = Bounds.For(b); if (_bnd != null && _bnd.Empty) _bnd = null; if (_bnd?.MaxDrop != null) _safe = Math.Min(_safe, Math.Max(1, _bnd.MaxDrop.Value));
 			int ps = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);

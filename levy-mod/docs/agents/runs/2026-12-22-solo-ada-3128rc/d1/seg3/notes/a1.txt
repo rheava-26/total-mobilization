@@ -11,3 +11,4 @@ PEOPLE & WORLD
 - Jungle surface starts ~x3660+ east (cave entrance 3640,420; pots ~3752-3763,400).
 WISHES
 - Better pickaxe/sword (25 Tin Bar, 4 Iron Bar: need 1 more iron for an anvil), more armor, a hammer for crimson hearts, Merchant.
+- Underground forge (Work Bench, Furnace, Iron Anvil) at ~(2880-2887,727). Copper coins don't merge in bag (clog ~12 slots) -- a chest or piggy bank would help.

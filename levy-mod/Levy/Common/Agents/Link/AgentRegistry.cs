@@ -66,6 +66,9 @@ namespace Levy.Common.Agents.Link
 		public Bounds Bounds; public Bounds CallBounds; public uint CallBoundsTick; private Bounds _defBound;
 		/// <summary>Named wake timers (the timer tool).</summary>
 		public readonly List<AgentTimer> Timers = new();
+		/// <summary>Mission control's read-outs (written where they happen, never per tick): the notable events (deaths, stuck scripts, finds; lock it to read), the last say line, the last acting tool call, and the wall time of the last call of any kind.</summary>
+		public readonly List<AgentEvent> Recent = new();
+		public string LastSay, LastTool, LastToolArgs; public uint LastSayTick, LastToolTick; public DateTime LastCallUtc;
 		/// <summary>The bounds in force for a body action started now: the running script's, else the one given on the call, else the default (anchored where the next action starts).</summary>
 		public Bounds ActiveBounds
 		{
@@ -137,6 +140,7 @@ namespace Levy.Common.Agents.Link
 				AgentWorldDriver.Pause("event " + kind + " for " + a.Id, timed: true);
 			}
 			a.Inbox.Enqueue(e); a.EventsSent++;
+			AgentMission.NoteEvent(a, e);
 			if (a.WakeOn == null || a.WakeOn.Contains(kind) || e.Paused || AlwaysWakes(kind)) a.Signal.Release();
 			AgentRunRecorder.Event(a, e);
 			return e;

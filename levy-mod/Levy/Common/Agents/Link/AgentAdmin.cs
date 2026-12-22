@@ -39,6 +39,8 @@ namespace Levy.Common.Agents.Link
 				"agents" => () => new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token, ["body"] = a.Body != null, ["pos"] = a.Position.HasValue ? new JArray((int)(a.Position.Value.X / 16), (int)(a.Position.Value.Y / 16)) : null, ["script"] = a.Script?.Name })),
 				"map_snapshot" => () => new JObject { ["path"] = AgentRunRecorder.MapSnapshot("request", (int?)j["scale"] ?? 2, (bool?)j["explored_only"] ?? false) },
 				"perf" => () => Perf(),
+				"mission_state" => () => AgentMission.State(j),
+				"mission_act" => () => AgentMission.Act(j),
 				"names" => () => AgentViewRecorder.AllNames((bool?)j["vanilla_only"] ?? false),
 				"give" => () => Give(j),
 				"log" => () => { ModContent.GetInstance<global::Levy.Levy>().Logger.Info((string)j["line"] ?? ""); return true; },
@@ -53,7 +55,7 @@ namespace Levy.Common.Agents.Link
 		}
 
 		/// <summary>POST /admin/say {text}: a chat line from "High Command" (its own colour) to everyone; every agent gets a chat event from "High Command".</summary>
-		private static object HighCommandSay(JObject j)
+		internal static object HighCommandSay(JObject j)
 		{
 			string t = ((string)j["text"] ?? "").Replace('\n', ' ').Trim(); if (t.Length == 0) throw new ArgumentException("say: empty text");
 			// a long line is several chat lines, cut at word boundaries (the chat box cuts a line at about 300 characters)

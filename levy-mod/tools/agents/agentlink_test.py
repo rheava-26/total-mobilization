@@ -9,6 +9,7 @@ import argparse, base64, json, os, statistics, sys, threading, time, urllib.erro
 
 P = argparse.ArgumentParser()
 P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-after", default=""); P.add_argument("--fix-bag", default=""); P.add_argument("--shaft-probe", action="store_true"); P.add_argument("--only-sys", action="store_true"); P.add_argument("--only-coop", action="store_true"); P.add_argument("--only-sp", action="store_true"); P.add_argument("--coop-noself", action="store_true"); P.add_argument("--only-input", action="store_true"); P.add_argument("--only-craft", action="store_true"); P.add_argument("--only-agentfix", action="store_true"); P.add_argument("--only-respawn", action="store_true"); P.add_argument("--only-companion", action="store_true"); P.add_argument("--only-mine", action="store_true"); P.add_argument("--only-player", action="store_true"); P.add_argument("--only-store", action="store_true"); P.add_argument("--only-move", action="store_true"); P.add_argument("--move-part", default="course,walk,real"); P.add_argument("--move-only", default=""); P.add_argument("--move-pairs", type=int, default=24); P.add_argument("--move-seed", type=int, default=7); P.add_argument("--move-keep", action="store_true"); P.add_argument("--go-dig-expect", default="reach"); P.add_argument("--move-hold", type=int, default=0); P.add_argument("--tml-port", type=int, default=9230); P.add_argument("--url", required=True); P.add_argument("--admin", required=True); P.add_argument("--out", required=True)
+P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission-shot", default=""); P.add_argument("--mission-hold", type=int, default=0)
 P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
 A = P.parse_args()
 PASS = FAIL = 0
@@ -3919,6 +3920,105 @@ def e2e_realmove():
 
 
 
+def get_raw(path, token=None, timeout=60):
+    """GET a path: (status, content type, bytes)."""
+    req = urllib.request.Request(A.url + path, method="GET")
+    if token: req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r: return r.status, r.headers.get("Content-Type", ""), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Content-Type", ""), e.read()
+
+
+def png_size(b):
+    return (int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")) if b[:8] == b"\x89PNG\r\n\x1a\n" else None
+
+
+def mission(say_agent=None, say_text=None):
+    """Mission control (/mission): the page needs the admin token, the state lists every agent with its position, HP and read-outs, the chat feed carries say lines, the map and the crop are PNGs, and the experiment tools are refused unless the run turns experiment mode on (then each one acts and is logged as an operator intervention)."""
+    c0, _, b0 = get_raw("/mission")
+    c1, _, b1 = get_raw("/mission?token=wrong-" + A.admin[:4])
+    c2, ct2, b2 = get_raw("/mission?token=" + A.admin)
+    check("mission: the page is refused without the admin token (none, or a wrong one)", c0 == 401 and c1 == 401, f"{c0} {c1}")
+    check("mission: /mission?token=ADMIN serves the page (HTML)", c2 == 200 and "text/html" in ct2 and b"Mission control" in b2 and b"mission_state" in b2, f"{c2} {ct2} {len(b2)} bytes")
+    reg = admin("agents"); some_tok = reg[0]["token"] if reg else None
+    if some_tok:
+        ca, ra = call("/admin/mission_state", {}, some_tok)
+        cm, _, _ = get_raw("/admin/mission_map", some_tok)
+        check("mission: an agent token cannot read mission control (state or map)", ca == 401 and cm == 401, f"{ca} {cm}")
+    st = admin("mission_state", chat_since=-1)
+    ids = {a["id"] for a in reg}; got = {a["id"]: a for a in st.get("agents", [])}
+    check("mission: the state lists every agent the registry has", ids == set(got) and len(ids) > 0, f"registry {sorted(ids)} state {sorted(got)}")
+    bad = [i for i, a in got.items() if not (a.get("x") is not None and a.get("hp_max", 0) > 0 and a.get("color", "").startswith("#") and a.get("name"))]
+    check("mission: each agent has a position, HP, a colour and a name", not bad, f"missing on {bad[:5]}")
+    w = st.get("world", {})
+    check("mission: the state has the world, the clock and the pause state", w.get("w", 0) > 0 and w.get("h", 0) > 0 and ":" in st.get("clock", "") and "paused" in st, json.dumps({k: st.get(k) for k in ("clock", "paused", "tick")}))
+    if say_agent:
+        a = got.get(say_agent, {})
+        feed = [l["text"] for l in st.get("chat", [])]
+        check("mission: an agent's say line is its last say and is in the chat feed", say_text in (a.get("say") or "") and any(say_text in t for t in feed), f"say {a.get('say')!r} feed tail {feed[-3:]}")
+        nxt = st.get("chat_next", 0); st2 = admin("mission_state", chat_since=nxt)
+        check("mission: the chat feed reads on from chat_next without repeats", all(l["n"] >= nxt for l in st2.get("chat", [])), str([l["n"] for l in st2.get("chat", [])][:5]))
+    t0 = time.time(); cw, ctw, bw = get_raw("/admin/mission_map", A.admin); dt = time.time() - t0
+    sz = png_size(bw)
+    check("mission: the world map is a PNG about 1400 pixels wide or less", cw == 200 and "image/png" in ctw and sz is not None and 0 < sz[0] <= 1400, f"{cw} {ctw} {sz} {len(bw)} bytes {dt:.2f}s")
+    st3 = admin("mission_state"); note(f"mission map: {sz} {len(bw)} bytes, {dt:.2f}s wall, map_ms {st3.get('map_ms')} on the game thread")
+    ax = next(iter(got.values()))
+    cc, _, bc = get_raw(f"/admin/mission_map?x={int(ax['x']) - 80}&y={int(ax['y']) - 45}&w=160&h=90", A.admin)
+    check("mission: the follow crop is a PNG at one tile per pixel (160 x 90)", cc == 200 and png_size(bc) == (160, 90), f"{cc} {png_size(bc)}")
+    exp = bool(st.get("experiment"))
+    if not exp:
+        cr, rr = call("/admin/mission_act", {"op": "pause"}, A.admin)
+        check("mission: the experiment tools are refused when experiment mode is off", not rr.get("ok") and "experiment mode is off" in rr.get("error", ""), str(rr)[:200])
+        return
+    # experiment mode: each tool acts and is logged
+    sx, sy = w["spawn"]
+    bx, by = sx + 40, sy - 30
+    r = admin("mission_act", op="tiles", x0=bx, y0=by, x1=bx + 4, y1=by + 2, item="Stone Block")
+    check("mission experiment: place a box of tiles", r.get("placed", 0) >= 10, str(r))
+    r = admin("mission_act", op="clear", x0=bx, y0=by, x1=bx + 4, y1=by + 2)
+    check("mission experiment: clear the box", r.get("cleared", 0) >= 10, str(r))
+    r = admin("mission_act", op="spawn", x=sx + 30, y=sy - 3, npc="Blue Slime", count=2)
+    check("mission experiment: spawn an NPC by its shown name", r.get("spawned") == 2, str(r))
+    r = admin("mission_act", op="say", text="Mission control test line.")
+    check("mission experiment: a High Command line", r.get("lines") == 1, str(r))
+    admin("mission_act", op="pause"); p1 = admin("mission_state")["paused"]; admin("mission_act", op="resume"); p2 = admin("mission_state")["paused"]
+    check("mission experiment: pause and resume the world", p1 is True and p2 is False, f"{p1} {p2}")
+    cr, rr = call("/admin/mission_act", {"op": "tiles", "x0": bx, "y0": by, "x1": bx + 500, "y1": by, "item": "Stone Block"}, A.admin)
+    check("mission experiment: a box past the size limit is refused", not rr.get("ok"), str(rr)[:200])
+    time.sleep(1.5)
+    ops = []
+    for root, _, files in os.walk(os.path.join(A.out, "out")):
+        if "run.jsonl" in files:
+            with open(os.path.join(root, "run.jsonl")) as f: ops += [json.loads(l) for l in f if '"t":"op"' in l]
+    kinds = [o.get("op") for o in ops]
+    check("mission experiment: every intervention is in run.jsonl as an operator line with tick and time", all(k in kinds for k in ("tiles", "clear", "spawn", "say", "pause", "resume")) and all("tick" in o and "utc" in o for o in ops), str(kinds))
+
+
+def mission_scene():
+    """AL_ONLY_MISSION: three agent bodies doing different things, then mission(); --mission-shot DIR screenshots the page with Chromium."""
+    toks = {}
+    for i, (aid, nm) in enumerate([("m1", "Pvt. Ada"), ("m2", "Pvt. Montiago"), ("m3", "Pvt. Calypso")]):
+        r = admin("spawn_agent", id=aid, name=nm, start_kit=True); toks[aid] = r["token"]
+    time.sleep(1.0)
+    tool(toks["m1"], "run_script", name="explore", args={"direction": "W"})
+    tool(toks["m2"], "run_script", name="explore", args={"direction": "E"})
+    tool(toks["m3"], "run_script", name="gather", args={"what": "wood", "count": 20})
+    tool(toks["m1"], "say", text="Heading west to look for caves.")
+    tool(toks["m2"], "say", text="East for me. Shout if you find ore.")
+    time.sleep(1.0)
+    tool(toks["m3"], "say", text="I'll chop wood near spawn.")
+    time.sleep(1.0)
+    mission("m3", "chop wood")
+    time.sleep(max(0, A.mission_hold))
+    if A.mission_shot:
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run(["node", os.path.join(here, "mission_shot.js"), A.url, A.admin, A.mission_shot], capture_output=True, text=True, timeout=180)
+        note("mission screenshots: " + (r.stdout + r.stderr).strip()[-600:])
+        check("mission: the page loads in Chromium with no page errors and shows every agent", r.returncode == 0, (r.stdout + r.stderr).strip()[-300:])
+
+
 def main():
     for _ in range(60):
         try:
@@ -3938,6 +4038,12 @@ def main():
         except Exception as e:
             import traceback; traceback.print_exc()
             check("sys e2e checks completed", False, f"{type(e).__name__}: {e}")
+        log(f"self-check pass={PASS} fail={FAIL}"); return
+    if A.only_mission:
+        try: mission_scene()
+        except Exception as e:
+            import traceback; traceback.print_exc()
+            check("mission checks completed", False, f"{type(e).__name__}: {e}")
         log(f"self-check pass={PASS} fail={FAIL}"); return
     if A.only_sp:
         spmode(); log(f"self-check pass={PASS} fail={FAIL}"); return
@@ -4104,6 +4210,10 @@ def main():
     e2 = events(toks["a2"], 2, ["chat"])
     rc = tool(toks["a2"], "read_chat").get("result", {}).get("lines", [])
     check("chat addressed to an agent wakes it and shows in read_chat", any(e["kind"] == "chat" and "copper here" in e["text"] for e in e2) and any("copper here" in l for l in rc), f"{[e['text'] for e in e2]} {rc[-2:]}")
+    try: mission("a1", "copper here")
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        check("mission checks completed", False, f"{type(e).__name__}: {e}")
 
     # ---- pause, step, resume
     admin("pause", reason="lab")

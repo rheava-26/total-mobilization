@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission control</title>
+<style>
+:root{--bg:#12151a;--panel:#1a1f27;--line:#2a313c;--text:#dfe5ec;--mute:#8793a3;--warn:#ffb347;--bad:#ff5d5d;--good:#5fd38d;--hc:#ff3b3b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto 1fr 190px;height:100vh}
+header{grid-column:1/3;display:flex;gap:14px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:600}
+.chip{padding:2px 8px;border-radius:10px;background:#252c36;color:var(--mute);white-space:nowrap}
+.chip.on{background:#3a2a10;color:var(--warn)}
+.chip.exp{background:#3a1515;color:#ff8d8d}
+header label{color:var(--mute);display:flex;gap:4px;align-items:center}
+button,input,select{font:inherit;color:var(--text);background:#252c36;border:1px solid var(--line);border-radius:4px;padding:3px 8px}
+button{cursor:pointer}button:hover{background:#2f3844}
+button.sel{background:#2d4a6a;border-color:#4d7fb3}
+#mapwrap{position:relative;overflow:hidden;border-right:1px solid var(--line)}
+#map{display:block;width:100%;height:100%;cursor:crosshair;background:#000}
+#hud{position:absolute;left:8px;bottom:8px;background:rgba(18,21,26,.85);padding:4px 8px;border-radius:4px;color:var(--mute);pointer-events:none}
+#followbar{position:absolute;left:8px;top:8px;display:none;gap:6px;align-items:center;background:rgba(18,21,26,.85);padding:4px 8px;border-radius:4px}
+#side{grid-row:2/4;grid-column:2;overflow-y:auto;background:var(--panel)}
+.card{border-bottom:1px solid var(--line);padding:8px 10px;cursor:pointer}
+.card:hover{background:#1f2630}
+.card.followed{background:#1d2a38;box-shadow:inset 3px 0 0 #4d9bff}
+.card .top{display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid #fff8}
+.name{font-weight:600;flex:1}
+.where{color:var(--mute);font-size:12px}
+.hpbar{height:6px;background:#2a1a1a;border-radius:3px;margin:5px 0 4px;overflow:hidden}
+.hpbar i{display:block;height:100%;background:var(--good)}
+.row{margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.k{color:var(--mute)}
+.say{color:#f3e7b3;font-style:italic}
+.ev{font-size:12px;margin-top:4px;color:var(--mute);max-height:96px;overflow-y:auto}
+.ev div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .death,.ev .script_stuck,.ev .script_died,.ev .action_failed,.ev .hp_low{color:var(--bad)}
+.ev .chest_found,.ev .crystal_found,.ev .ore_found,.ev .house_found,.ev .place_found,.ev .statue_found,.ev .ally_found{color:#8fd0ff}
+.ev .boss_seen{color:var(--warn)}
+.dead .name{text-decoration:line-through;opacity:.7}
+#chat{grid-column:1;border-top:1px solid var(--line);overflow-y:auto;padding:6px 10px;background:#151a21;font-size:12.5px}
+#chat div{margin:1px 0}
+#chat .t{color:var(--mute);margin-right:6px;font-variant-numeric:tabular-nums}
+#exp{display:none;border-bottom:1px solid var(--line);padding:8px 10px;background:#211a1a}
+#exp h2{font-size:13px;margin:0 0 6px;color:#ff8d8d}
+#exp .line{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap;align-items:center}
+#exp input{width:120px}
+#explog{color:var(--mute);font-size:12px;margin-top:4px;max-height:80px;overflow-y:auto}
+#banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--mute);font-size:15px;background:rgba(18,21,26,.9)}
+.empty{padding:14px 10px;color:var(--mute)}
+@media (max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:auto 50vh auto 160px}#side{grid-row:3;grid-column:1;max-height:none}#chat{grid-row:4}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Mission control</h1>
+  <span id="world" class="chip">connecting</span>
+  <span id="clock" class="chip"></span>
+  <span id="pause" class="chip"></span>
+  <span id="expchip" class="chip exp" style="display:none">experiment mode</span>
+  <label><input type="checkbox" id="explored"> explored only</label>
+  <button id="fit" title="Show the whole world">Whole world</button>
+</header>
+<div id="mapwrap">
+  <canvas id="map"></canvas>
+  <div id="followbar"><span id="followname"></span><button id="unfollow">Stop following</button></div>
+  <div id="hud">Scroll to zoom. Drag to pan. Click an agent to follow.</div>
+  <div id="banner"></div>
+</div>
+<div id="side">
+  <div id="exp">
+    <h2>Experiment tools</h2>
+    <div class="line"><button data-tool="tiles">Place box</button><input id="tItem" placeholder="block (Stone Block)"><input id="tWall" placeholder="wall (optional)"></div>
+    <div class="line"><button data-tool="clear">Clear box</button><label class="k"><input type="checkbox" id="cWalls"> walls</label><label class="k"><input type="checkbox" id="cLiquid"> liquid</label></div>
+    <div class="line"><button data-tool="spawn">Spawn</button><input id="sNpc" placeholder="NPC or boss (Zombie)"><input id="sCount" type="number" min="1" max="20" value="1" style="width:52px"></div>
+    <div class="line"><input id="sayText" placeholder="High Command says..." style="flex:1;width:auto"><button id="sayBtn">Send</button></div>
+    <div class="line"><button id="pauseBtn">Pause world</button><span class="k" id="toolHint">Pick a tool, then click the map.</span></div>
+    <div id="explog"></div>
+  </div>
+  <div id="cards"><div class="empty">Waiting for the game.</div></div>
+</div>
+<div id="chat"></div>
+</div>
+<script>
+"use strict";
+// ---------------------------------------------------------------- token: from ?token=, kept for this tab only, then taken out of the address bar
+let TOKEN = new URLSearchParams(location.search).get("token") || "";
+try { if (TOKEN) sessionStorage.setItem("levyMissionToken", TOKEN); else TOKEN = sessionStorage.getItem("levyMissionToken") || ""; } catch (e) {}
+try { if (location.search) history.replaceState(null, "", location.pathname); } catch (e) {}
+const H = { "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json" };
+async function api(cmd, body) {
+  const r = await fetch("/admin/" + cmd, { method: "POST", headers: H, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
+  if (!j.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j.result;
+}
+async function png(q) {
+  const r = await fetch("/admin/mission_map?" + q, { headers: H });
+  if (!r.ok) throw new Error("map HTTP " + r.status);
+  const b = await r.blob();
+  return await createImageBitmap(b);
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = s => s == null ? "" : s < 60 ? Math.round(s) + "s" : s < 3600 ? Math.round(s / 60) + "m" : (s / 3600).toFixed(1) + "h";
+
+// ---------------------------------------------------------------- state
+let S = null, world = null, base = null, baseScale = 1, crop = null, follow = null, tool = null, corner = null;
+const view = { cx: 0, cy: 0, z: 0.5 };   // z = screen pixels per tile
+let fitted = false, chatNext = -1, nameColor = {};
+const cv = $("map"), g = cv.getContext("2d");
+
+function fit() {
+  if (!world) return;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  view.z = Math.min(w / world.w, h / world.h); view.cx = world.w / 2; view.cy = world.h / 2;
+}
+function toScreen(tx, ty) { return [(tx - view.cx) * view.z + cv.width / 2, (ty - view.cy) * view.z + cv.height / 2]; }
+function toTile(sx, sy) { return [(sx - cv.width / 2) / view.z + view.cx, (sy - cv.height / 2) / view.z + view.cy]; }
+
+function draw() {
+  const W = cv.clientWidth, Hh = cv.clientHeight;
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+  if (!world) return;
+  if (base) {
+    g.imageSmoothingEnabled = view.z < 1 / baseScale;
+    const [x, y] = toScreen(0, 0);
+    g.drawImage(base, x, y, base.width * baseScale * view.z, base.height * baseScale * view.z);
+  }
+  if (crop && follow) {
+    g.imageSmoothingEnabled = false;
+    const [x, y] = toScreen(crop.x, crop.y);
+    g.drawImage(crop.img, x, y, crop.img.width * view.z, crop.img.height * view.z);
+  }
+  // spawn
+  const [sx, sy] = toScreen(world.spawn[0] + .5, world.spawn[1]);
+  g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx - 5, sy); g.lineTo(sx + 5, sy); g.moveTo(sx, sy - 5); g.lineTo(sx, sy + 5); g.stroke();
+  // pending box corner
+  if (corner) {
+    const [cx, cy] = toScreen(corner[0], corner[1]);
+    g.strokeStyle = "#ff8d8d"; g.setLineDash([4, 3]);
+    const m = toTile(mouse[0], mouse[1]);
+    const [mx, my] = toScreen(Math.floor(m[0]) + 1, Math.floor(m[1]) + 1);
+    g.strokeRect(Math.min(cx, mx), Math.min(cy, my), Math.abs(mx - cx), Math.abs(my - cy)); g.setLineDash([]);
+  }
+  if (!S) return;
+  g.font = "12px system-ui, sans-serif"; g.textBaseline = "bottom";
+  for (const h of S.humans) {
+    const [x, y] = toScreen(h.x, h.y);
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill();
+    label(h.name + " (player)", x, y - 9, "#fff");
+  }
+  for (const a of S.agents) {
+    if (a.x == null) continue;
+    const [x, y] = toScreen(a.x, a.y);
+    const r = follow === a.id ? 8 : 6;
+    if (follow === a.id) { g.strokeStyle = "#4d9bff"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.stroke(); }
+    g.fillStyle = a.dead ? "#666" : a.color; g.strokeStyle = "#000"; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+    if (a.dead) { g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke(); }
+    label(a.name, x, y - r - 3, a.color);
+  }
+}
+function label(t, x, y, c) {
+  const w = g.measureText(t).width;
+  g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(x - w / 2 - 3, y - 14, w + 6, 15);
+  g.fillStyle = c; g.textAlign = "center"; g.fillText(t, x, y); g.textAlign = "left";
+}
+
+// ---------------------------------------------------------------- side panel
+function card(a) {
+  const pct = a.hp_max > 0 ? Math.max(0, Math.min(100, 100 * a.hp / a.hp_max)) : 0;
+  const hpc = pct < 25 ? "var(--bad)" : pct < 55 ? "var(--warn)" : "var(--good)";
+  let doing = "Idle";
+  if (a.dead) doing = "Dead. Back in " + a.respawn_s + "s.";
+  else if (a.script) doing = "Script " + a.script + (a.progress ? ": " + a.progress : "");
+  else if (a.action) doing = "Action " + a.action;
+  else if (a.last_script) doing = "Idle. Last script " + a.last_script;
+  const call = a.last_tool ? `${a.last_tool} ${a.last_tool_args || ""}` : "none yet";
+  const live = a.last_call_s == null ? "No session yet." : a.last_call_s > 90 ? `No calls for ${ago(a.last_call_s)}.` : "";
+  let h = `<div class="card${follow === a.id ? " followed" : ""}${a.dead ? " dead" : ""}" data-id="${esc(a.id)}">`;
+  h += `<div class="top"><span class="dot" style="background:${esc(a.color)}"></span><span class="name">${esc(a.name)}</span><span class="where">${a.x == null ? "no body" : esc(a.layer) + " " + Math.round(a.x) + ", " + Math.round(a.y)}</span></div>`;
+  h += `<div class="hpbar"><i style="width:${pct}%;background:${hpc}"></i></div>`;
+  h += `<div class="row"><span class="k">HP</span> ${a.hp}/${a.hp_max}${a.holding ? ` <span class="k">holding</span> ${esc(a.holding)}` : ""}${a.stopped ? ' <span class="k">stopped by operator</span>' : ""}${a.holding_world ? ' <span class="k">world waits for this agent</span>' : ""}</div>`;
+  h += `<div class="row" title="${esc(doing)}">${esc(doing)}</div>`;
+  h += `<div class="row" title="${esc(call)}"><span class="k">Last call${a.last_tool_s != null ? " " + ago(a.last_tool_s) + " ago" : ""}:</span> ${esc(call)}</div>`;
+  if (live) h += `<div class="row k">${esc(live)}</div>`;
+  if (a.say) h += `<div class="row say" title="${esc(a.say)}">"${esc(a.say)}" <span class="k">${ago(a.say_s)} ago</span></div>`;
+  if (a.events && a.events.length) h += `<div class="ev">${a.events.map(e => `<div class="${esc(e.kind)}" title="${esc(e.text)}">${ago(e.s)} ${esc(e.kind.replace(/_/g, " "))}: ${esc(e.text)}</div>`).join("")}</div>`;
+  return h + "</div>";
+}
+function renderSide() {
+  if (!S) return;
+  $("cards").innerHTML = S.agents.length ? S.agents.map(card).join("") : '<div class="empty">No agents yet.</div>';
+}
+$("cards").addEventListener("click", ev => {
+  const c = ev.target.closest(".card"); if (!c) return;
+  setFollow(follow === c.dataset.id ? null : c.dataset.id);
+});
+
+// ---------------------------------------------------------------- chat
+function addChat(lines) {
+  const box = $("chat"); const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  for (const l of lines) {
+    const d = document.createElement("div");
+    let txt = l.text, who = l.from;
+    if (who && txt.startsWith("<" + who + "> ")) txt = txt.substring(who.length + 3);
+    const c = who === "High Command" ? "var(--hc)" : nameColor[who] || "#cfd6df";
+    d.innerHTML = `<span class="t">${l.s < 1 ? "now" : ago(l.s) + " ago"}</span>` + (who ? `<b style="color:${esc(c)}">${esc(who)}</b>: ` : "") + esc(txt);
+    box.appendChild(d);
+  }
+  while (box.childNodes.length > 400) box.removeChild(box.firstChild);
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+// ---------------------------------------------------------------- polling
+async function poll() {
+  try {
+    S = await api("mission_state", { chat_since: chatNext });
+    $("banner").style.display = "none";
+    const first = !world; world = S.world;
+    for (const a of S.agents) nameColor[a.name] = a.color;
+    $("world").textContent = world.name + " (" + S.agents.length + " agents)";
+    $("clock").textContent = (S.day ? "Day " : "Night ") + S.clock;
+    $("pause").textContent = S.paused ? "Paused" + (S.pause_reason ? ": " + S.pause_reason : "") : "Running";
+    $("pause").className = "chip" + (S.paused ? " on" : "");
+    $("expchip").style.display = S.experiment ? "" : "none";
+    $("exp").style.display = S.experiment ? "block" : "none";
+    $("pauseBtn").textContent = S.paused ? "Resume world" : "Pause world";
+    if (S.chat.length) addChat(S.chat);
+    chatNext = S.chat_next;
+    if (first) { fit(); fitted = true; loadBase(); }
+    if (follow) { const a = S.agents.find(x => x.id === follow); if (a && a.x != null) { view.cx = a.x; view.cy = a.y; } }
+    renderSide(); draw();
+  } catch (e) {
+    $("banner").style.display = "flex";
+    $("banner").textContent = /token/i.test(e.message) ? "The admin token is missing or wrong. Open the mission_url from tokens.json." : /no world/i.test(e.message) ? "No world is loaded." : "The game does not answer. " + e.message;
+  }
+  setTimeout(poll, 1000);
+}
+async function loadBase() {
+  if (!world) return;
+  try {
+    const scale = Math.max(1, Math.ceil(world.w / 1400));
+    base = await png("scale=" + scale + ($("explored").checked ? "&explored=1" : "")); baseScale = world.w / base.width; draw();
+  } catch (e) {}
+}
+async function loadCrop() {
+  if (follow && world) {
+    const w = Math.min(400, Math.ceil(cv.width / view.z) + 20), h = Math.min(300, Math.ceil(cv.height / view.z) + 20);
+    const x = Math.round(view.cx - w / 2), y = Math.round(view.cy - h / 2);
+    try { const img = await png(`x=${x}&y=${y}&w=${w}&h=${h}` + ($("explored").checked ? "&explored=1" : "")); if (follow) { crop = { x, y, img }; draw(); } } catch (e) {}
+  }
+  setTimeout(loadCrop, 1500);
+}
+setInterval(loadBase, 30000);
+$("explored").onchange = () => { loadBase(); crop = null; };
+
+// ---------------------------------------------------------------- follow, pan and zoom
+function setFollow(id) {
+  follow = id; crop = null;
+  const a = S && S.agents.find(x => x.id === id);
+  $("followbar").style.display = id ? "flex" : "none";
+  if (a) { $("followname").textContent = "Following " + a.name; view.z = 6; if (a.x != null) { view.cx = a.x; view.cy = a.y; } }
+  renderSide(); draw();
+}
+$("unfollow").onclick = () => { setFollow(null); fit(); draw(); };
+$("fit").onclick = () => { setFollow(null); fit(); draw(); };
+let drag = null, mouse = [0, 0], moved = false;
+cv.addEventListener("mousedown", e => { drag = [e.offsetX, e.offsetY, view.cx, view.cy]; moved = false; });
+window.addEventListener("mouseup", () => { drag = null; });
+cv.addEventListener("mousemove", e => {
+  mouse = [e.offsetX, e.offsetY];
+  const t = toTile(e.offsetX, e.offsetY);
+  $("hud").textContent = `Tile ${Math.floor(t[0])}, ${Math.floor(t[1])}` + (tool ? `. Tool: ${tool}${corner ? ", click the second corner" : ""}.` : "");
+  if (drag) {
+    const dx = e.offsetX - drag[0], dy = e.offsetY - drag[1];
+    if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; if (follow) setFollow(null); }
+    if (moved) { view.cx = drag[2] - dx / view.z; view.cy = drag[3] - dy / view.z; }
+  }
+  draw();
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const before = toTile(e.offsetX, e.offsetY);
+  view.z = Math.max(0.05, Math.min(24, view.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  if (!follow) { const after = toTile(e.offsetX, e.offsetY); view.cx += before[0] - after[0]; view.cy += before[1] - after[1]; }
+  crop = null; draw();
+}, { passive: false });
+cv.addEventListener("click", e => {
+  if (moved) return;
+  const t = toTile(e.offsetX, e.offsetY), tx = Math.floor(t[0]), ty = Math.floor(t[1]);
+  if (tool) { useTool(tx, ty); return; }
+  if (!S) return;
+  let best = null, bd = 14;
+  for (const a of S.agents) { if (a.x == null) continue; const [x, y] = toScreen(a.x, a.y); const d = Math.hypot(x - e.offsetX, y - e.offsetY); if (d < bd) { bd = d; best = a; } }
+  if (best) setFollow(best.id);
+});
+window.addEventListener("resize", draw);
+window.addEventListener("keydown", e => { if (e.key === "Escape") { tool = null; corner = null; markTool(); draw(); } });
+
+// ---------------------------------------------------------------- experiment tools (shown only in experiment mode)
+function logExp(t, bad) { const d = document.createElement("div"); d.textContent = t; if (bad) d.style.color = "var(--bad)"; $("explog").prepend(d); }
+function markTool() { document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("sel", b.dataset.tool === tool)); $("toolHint").textContent = tool ? (tool === "spawn" ? "Click a point on the map. Esc cancels." : "Click two corners on the map. Esc cancels.") : "Pick a tool, then click the map."; }
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; corner = null; markTool(); });
+async function act(body, what) {
+  try { const r = await api("mission_act", body); logExp(what + ": " + JSON.stringify(r)); loadBase(); crop = null; }
+  catch (e) { logExp(what + ": " + e.message, true); }
+}
+function useTool(tx, ty) {
+  if (tool === "spawn") { act({ op: "spawn", x: tx, y: ty, npc: $("sNpc").value.trim(), count: +$("sCount").value || 1 }, "Spawn"); return; }
+  if (!corner) { corner = [tx, ty]; return; }
+  const box = { x0: corner[0], y0: corner[1], x1: tx, y1: ty }; corner = null;
+  if (tool === "tiles") act(Object.assign({ op: "tiles", item: $("tItem").value.trim(), wall: $("tWall").value.trim() }, box), "Place");
+  else act(Object.assign({ op: "clear", walls: $("cWalls").checked, liquid: $("cLiquid").checked }, box), "Clear");
+}
+$("sayBtn").onclick = () => { const t = $("sayText").value.trim(); if (t) { act({ op: "say", text: t }, "Say"); $("sayText").value = ""; } };
+$("sayText").addEventListener("keydown", e => { if (e.key === "Enter") $("sayBtn").click(); });
+$("pauseBtn").onclick = () => act({ op: S && S.paused ? "resume" : "pause" }, S && S.paused ? "Resume" : "Pause");
+
+poll(); loadCrop();
+</script>
+</body>
+</html>

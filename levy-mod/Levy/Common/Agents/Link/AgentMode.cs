@@ -64,6 +64,8 @@ namespace Levy.Common.Agents.Link
 		/// <summary>Tiles per pixel of the periodic world map (LEVY_AGENT_MAP_SCALE; 0 = 4 when the close-up view record is on, else 2).</summary>
 		public static int MapScale;
 		public static string OutDir;
+		/// <summary>Mission control's experiment tools (edit tiles, spawn NPCs, High Command lines, pause) for operator experiments. Off by default; only LEVY_AGENT_EXPERIMENT=1 or "experiment": true in AgentMode.json turns it on. Real runs never do: their rule is no world edits.</summary>
+		public static bool Experiment;
 		public static JObject File;
 
 		private static bool FileSwitch()
@@ -99,6 +101,7 @@ namespace Levy.Common.Agents.Link
 			ReportEveryMin = Dbl(Env("LEVY_AGENT_REPORT_MIN") ?? (string)File?["reportEveryMin"], 2);
 			MapEveryMin = Dbl(Env("LEVY_AGENT_MAP_MIN") ?? (string)File?["mapEveryMin"], 5);
 			MapScale = Math.Clamp(Int(Env("LEVY_AGENT_MAP_SCALE") ?? (string)File?["mapScale"], 0), 0, 16);
+			Experiment = (Env("LEVY_AGENT_EXPERIMENT") ?? File?["experiment"]?.ToString().ToLowerInvariant() ?? "0") is "1" or "true";
 			OutDir = Env("LEVY_AGENT_DIR") ?? (string)File?["outDir"] ?? Path.Combine(Main.SavePath, "Levy", "AgentRuns");
 		}
 

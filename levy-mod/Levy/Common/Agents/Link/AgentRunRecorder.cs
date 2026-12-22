@@ -34,7 +34,7 @@ namespace Levy.Common.Agents.Link
 				Directory.CreateDirectory(Path.Combine(RunDir, "maps")); Directory.CreateDirectory(Path.Combine(RunDir, "notes"));
 				_w = new StreamWriter(Path.Combine(RunDir, "run.jsonl"), false) { AutoFlush = false };
 				TokenFile = Path.Combine(RunDir, "tokens.json");
-				Write(new JObject { ["t"] = "header", ["format"] = 2, ["view"] = AgentMode.Record ? "view.jsonl" : null, ["world"] = Main.worldName, ["w"] = Main.maxTilesX, ["h"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["record"] = AgentMode.Record, ["record_every"] = AgentMode.RecordEvery, ["pause_on"] = new JArray(AgentMode.PauseOn), ["started"] = DateTime.Now.ToString("o") });
+				Write(new JObject { ["t"] = "header", ["format"] = 2, ["view"] = AgentMode.Record ? "view.jsonl" : null, ["world"] = Main.worldName, ["w"] = Main.maxTilesX, ["h"] = Main.maxTilesY, ["surface"] = (int)Main.worldSurface, ["rock"] = (int)Main.rockLayer, ["spawn"] = new JArray(Main.spawnTileX, Main.spawnTileY), ["record"] = AgentMode.Record, ["record_every"] = AgentMode.RecordEvery, ["pause_on"] = new JArray(AgentMode.PauseOn), ["experiment"] = AgentMode.Experiment, ["started"] = DateTime.Now.ToString("o") });
 				WriteTokens();
 				if (AgentMode.Record) AgentViewRecorder.Begin(RunDir);
 				_lastMap = Main.GameUpdateCount;
@@ -52,7 +52,7 @@ namespace Levy.Common.Agents.Link
 		{
 			try
 			{
-				var o = new JObject { ["url"] = $"http://127.0.0.1:{AgentMode.Port}", ["admin_token"] = AgentMode.AdminToken, ["agents"] = new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token })) };
+				var o = new JObject { ["url"] = $"http://127.0.0.1:{AgentMode.Port}", ["admin_token"] = AgentMode.AdminToken, ["mission_url"] = AgentMission.Url(), ["agents"] = new JArray(AgentRegistry.Snapshot().Select(a => new JObject { ["id"] = a.Id, ["name"] = a.Name, ["levy_id"] = a.LevyId, ["token"] = a.Token })) };
 				File.WriteAllText(TokenFile, o.ToString());
 			}
 			catch (Exception) { }
@@ -81,6 +81,13 @@ namespace Levy.Common.Agents.Link
 			Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = tool, ["args"] = ja, ["result"] = r });
 		}
 
+		/// <summary>An operator intervention from mission control's experiment mode: the op, its arguments and what it did (or the error), with the game tick and wall time.</summary>
+		public static void Operator(string op, JObject args, JObject result)
+		{
+			Write(new JObject { ["t"] = "op", ["tick"] = Main.GameUpdateCount, ["utc"] = DateTime.UtcNow.ToString("o"), ["op"] = op, ["args"] = args, ["result"] = result });
+			ModContent.GetInstance<global::Levy.Levy>().Logger.Info("[AgentLink] operator intervention (mission control): " + op + " " + args.ToString(Formatting.None) + " -> " + (result?.ToString(Formatting.None) ?? ""));
+		}
+
 		public static void Tactic(Agent a, string why, string item, AgentActionResult r) => Write(new JObject { ["t"] = "d", ["tick"] = Main.GameUpdateCount, ["agent"] = a.Id, ["tool"] = "tactic:" + why, ["args"] = new JObject { ["item"] = item }, ["result"] = r?.ToString() ?? "null" });
 
 		public static void Tick(List<Agent> agents)
@@ -102,7 +109,7 @@ namespace Levy.Common.Agents.Link
 			if (AgentMode.MapEveryMin > 0 && now - _lastMap >= AgentMode.MapEveryMin * 3600) { _lastMap = now; MapSnapshot("periodic", AgentMode.MapScale > 0 ? AgentMode.MapScale : AgentViewRecorder.On ? 4 : 2, false); }
 		}
 
-		private static string ScriptProgress(Agent a)
+		public static string ScriptProgress(Agent a)
 		{
 			try { return a.Script == null || a.Script.Finished ? "" : (a.Script.Suspended ? "fighting; " : "") + a.Script.Progress(); } catch (Exception) { return ""; }
 		}

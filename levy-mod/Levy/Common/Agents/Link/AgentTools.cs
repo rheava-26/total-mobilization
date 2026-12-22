@@ -162,6 +162,7 @@ namespace Levy.Common.Agents.Link
 
 		public static async Task<JObject> Call(Agent a, string tool, JObject args)
 		{
+			a.LastCallUtc = DateTime.UtcNow;
 			var specs = Specs();
 			if (!specs.TryGetValue(tool, out var s))
 			{
@@ -187,7 +188,7 @@ namespace Levy.Common.Agents.Link
 			catch (Exception e) { return AgentHttpServer.Err(AgentHttpServer.Plain(e)); }
 			double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 			var reply = new JObject { ["ok"] = true, ["result"] = res is JToken jt ? jt : res == null ? JValue.CreateNull() : JToken.FromObject(res) };
-			if (tool != "wait_for_event" && tool != "status" && tool != "look" && tool != "read_chat") AgentRunRecorder.Decision(a, tool, args, reply);
+			if (tool != "wait_for_event" && tool != "status" && tool != "look" && tool != "read_chat") { AgentRunRecorder.Decision(a, tool, args, reply); AgentMission.NoteCall(a, tool, args); }
 			reply["ms"] = Math.Round(ms, 2);
 			return reply;
 		}

@@ -237,6 +237,12 @@ namespace Levy.Common.Agents.Body
 				}
 				return Plan(b);
 			}
+			// (agent) a bridge piece under the step goes down before the step's blocks are mined: the body drifts on into the step's column while it swings, and fell 17 rows down the hole it was bridging (seg2-006; LEVY_DIGBRIDGEFIRST)
+			if (DigBridgeFirstOn && _placeBridge && (_place != null || (_placeAt.HasValue && _walk == null)))
+			{
+				if (_place == null) SwitchHits.Hit("DIGBRIDGEFIRST");
+				if (PlaceStep(b)) return null;
+			}
 			while (_todo.Count > 0)
 			{
 				Point p = _todo.Dequeue();
@@ -248,22 +254,7 @@ namespace Levy.Common.Agents.Body
 				if (!r.Ok) return Fail("dig stopped: " + r.Reason);
 				_mined++;
 			}
-			if (_place != null)
-			{
-				_place.Age++; var pr = _place.Tick(b);
-				if (pr == null && _place.Age < _place.MaxTicks) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return null; }
-				_place = null; Placed(pr ?? Fail("the placement timed out"));
-			}
-			else if (_placeAt.HasValue && _walk == null)
-			{
-				var pa = _placeAt.Value; _placeAt = null;
-				if (!TileNav.IsSolid(pa.X, pa.Y) && !(_placeBridge && TileNav.IsFloor(pa.X, pa.Y)))
-				{
-					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
-					if (pr == null) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return null; }
-					_place = null; Placed(pr);
-				}
-			}
+			if (PlaceStep(b)) return null;
 			// walk onto the step (a short hop: the movement code steps up one tile and drops down a shaft by itself)
 			if (_walk == null)
 			{
@@ -298,6 +289,29 @@ namespace Levy.Common.Agents.Body
 			return Plan(b);
 		}
 
+		/// <summary>The step's placement (a stair block or a bridge piece): started, or ticked while it runs. True while it is under way (the dig waits for it).</summary>
+		private bool PlaceStep(AgentBody b)
+		{
+			if (_place != null)
+			{
+				_place.Age++; var pr = _place.Tick(b);
+				if (pr == null && _place.Age < _place.MaxTicks) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return true; }
+				_place = null; Placed(pr ?? Fail("the placement timed out"));
+			}
+			else if (_placeAt.HasValue && _walk == null)
+			{
+				var pa = _placeAt.Value; _placeAt = null;
+				if (!TileNav.IsSolid(pa.X, pa.Y) && !(_placeBridge && TileNav.IsFloor(pa.X, pa.Y)))
+				{
+					_place = new PlaceAction(pa, _placeType); var pr = _place.Start(b);
+					if (pr == null) { Progress = _placeBridge ? "laying a block under the step" : "placing a step"; return true; }
+					_place = null; Placed(pr);
+				}
+			}
+			return false;
+		}
+		/// <summary>Lab switch: LEVY_DIGBRIDGEFIRST=0 mines the step's blocks before the bridge piece under it goes down.</summary>
+		internal static readonly bool DigBridgeFirstOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGEFIRST") != "0";
 		/// <summary>The end of a placement under or at the step: a stair block or a bridge piece counted, or the failure kept for the stuck text (a failed stair block makes the step the row under it).</summary>
 		private void Placed(AgentActionResult pr)
 		{

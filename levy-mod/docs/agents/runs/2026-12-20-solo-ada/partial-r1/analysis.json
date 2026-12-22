@@ -1,0 +1,354 @@
+{
+ "run": "r1",
+ "ticks": 158010,
+ "game_min": 43.9,
+ "days": 1.83,
+ "deepest_y": 802.7,
+ "deepest_at": "0:34:55",
+ "hp_max_end": 100,
+ "hp_max_max": 100,
+ "def_end": 3,
+ "def_max": 3,
+ "deaths": [
+  {
+   "at": "0:41:13",
+   "text": "Pvt. Ada died of Face Monster (1 tiles away when the body fell) at (3068,405), HP 12/100 a moment before; near: Face Monster 1 tiles; respawn in about 60 s",
+   "pos": [
+    3068.3,
+    405.2
+   ],
+   "hits_before": []
+  }
+ ],
+ "event_kinds": {
+  "action_done": 11,
+  "enemy_seen": 45,
+  "hit": 32,
+  "place_found": 1,
+  "script_done": 7,
+  "script_stuck": 11,
+  "hp_low": 3,
+  "action_failed": 9,
+  "script_cancelled": 7,
+  "script_progress": 7,
+  "nightfall": 2,
+  "daybreak": 1,
+  "ore_found": 2,
+  "chat": 1,
+  "death": 1,
+  "respawn": 1
+ },
+ "script_stuck": {
+  "explore": 3,
+  "queue": 7,
+  "build_room": 1
+ },
+ "script_stuck_list": [
+  [
+   "0:02:39",
+   "explore stuck: no progress for 40 s; last: explore W to (3581,398). explored 0.28% of the world (+0.00% this run), 14 moves, 23 tiles walked, now -14 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ],
+  [
+   "0:07:50",
+   "queue stuck: step 1 of 2 (go_to) was refused: no way on foot reaches (3402,391); the nearest the body can walk to is (3412,389), 10 tiles from it. the route planner found no way from (3410,389) to (3402,391) with this bo"
+  ],
+  [
+   "0:20:31",
+   "queue stuck: step 1 of 2 (go_to) was refused: stuck at (3331,613) on the way to (3298,608): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_d"
+  ],
+  [
+   "0:22:28",
+   "explore stuck: no progress for 40 s; last: explore cave to (3368,623). explored 0.48% of the world (+0.01% this run), 7 moves, 248 tiles walked, now -1 x, -32 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0"
+  ],
+  [
+   "0:27:45",
+   "explore stuck: no progress for 40 s; last: dig toward (3328,732). explored 0.51% of the world (+0.01% this run), 26 moves, 113 tiles walked, now -7 x, +6 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 crys"
+  ],
+  [
+   "0:29:45",
+   "queue stuck: step 2 of 2 (mine) was refused: mine cancelled. 1 steps did not run, starting with that one. step 2 of 2; step 2 mine: REFUSED: mine cancelled"
+  ],
+  [
+   "0:33:28",
+   "queue stuck: step 1 of 3 (mine_vein) was refused: mined 0 of 6 Iron Ore in the vein at (3378,793); 6 could not be reached ((3378,793), (3379,794), (3378,794), (3377,794); can't get within reach of (3378,793): no way on f"
+  ],
+  [
+   "0:35:40",
+   "build_room stuck: the bag needs 40 more Wood Wall, 1 more Wooden Chair, 1 more Wooden Table, 1 more Wooden Door for the room. room: 0/73 spots done (0 placed)"
+  ],
+  [
+   "0:40:37",
+   "queue stuck: step 1 of 11 (mine) was refused: can't get within reach of (3191,408): digging toward it stopped: dig stopped: can't get within reach of (3136,407): refused: the planned route to (3132,407) is 90 tiles long "
+  ],
+  [
+   "0:41:03",
+   "queue stuck: step 3 of 3 (walk) was refused: the route planner found no way from (3094,405) to (3160,407) with this body's jump (7 tiles); try a nearer goal, dig (DigTo), or bridge (BridgeTo). 1 steps did not run, starti"
+  ],
+  [
+   "0:42:41",
+   "queue stuck: step 2 of 2 (walk) was refused: stuck at (3187,403) on the way to (3188,407): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_di"
+  ]
+ ],
+ "scripts_called": {
+  "explore": 13,
+  "gather": 1,
+  "build_room": 2
+ },
+ "valid_housing_mentions": [
+  [
+   "0:42:41",
+   "housing_query"
+  ]
+ ],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x9",
+  "Amethyst x3",
+  "Awakening x1",
+  "Clay Block x2",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x17",
+  "Copper Coin x49",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Daybloom x1",
+  "Dirt Block x714",
+  "Field Manual x1",
+  "Furnace x1",
+  "Gel x5",
+  "Gold Coin x1",
+  "Iron Ore x6",
+  "Lens x1",
+  "Mud Block x24",
+  "Music Box (Calamity Title) x1",
+  "Present x3",
+  "Recall Potion x1",
+  "Rope x9",
+  "Shackle x1",
+  "Silver Coin x25",
+  "Silver Ore x16",
+  "Squirrel Squire Staff x1",
+  "Stone Block x360",
+  "Stone Wall x10",
+  "Throwing Brick x150",
+  "Tin Broadsword x1",
+  "Tin Hammer x1",
+  "Tin Ore x14",
+  "Topaz Staff x1",
+  "Torch x134",
+  "Vertebra x1",
+  "Wood x32",
+  "Wormhole Potion x1",
+  "Wulfrum Metal Scrap x3"
+ ],
+ "final_gear": [
+  "Tin Bow",
+  "Wood Helmet",
+  "Wood Breastplate",
+  "Wood Greaves"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe"
+ ],
+ "tool_calls": 241,
+ "errors": 12,
+ "error_rate_pct": 5.0,
+ "calls_by_tool": {
+  "wait_for_event": 89,
+  "look": 21,
+  "run_script": 16,
+  "status": 12,
+  "script_status": 10,
+  "body_craft": 10,
+  "queue": 10,
+  "say": 8,
+  "body_place": 8,
+  "body_dig_hold": 8,
+  "body_use_item": 7,
+  "cancel_script": 7,
+  "notes": 4,
+  "set_tactics": 4,
+  "resume": 3,
+  "cancel_action": 3,
+  "body_equip": 3,
+  "body_dig_to": 3,
+  "body_go_to": 3,
+  "set_voice": 2,
+  "body_walk": 2,
+  "recipes": 2,
+  "wake_rules": 1,
+  "body_wait": 1,
+  "body_mine": 1,
+  "body_mine_vein": 1,
+  "shop": 1,
+  "housing_query": 1
+ },
+ "errors_by_tool": {
+  "body_place": 7,
+  "body_walk": 1,
+  "body_use_item": 1,
+  "look": 1,
+  "shop": 1,
+  "queue": 1
+ },
+ "craft": [
+  10,
+  0
+ ],
+ "resume": 3,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword",
+  "Tin Bow"
+ ],
+ "weapon_end": "Tin Bow",
+ "models": {
+  "claude-opus-5-5": 325,
+  "<synthetic>": 9
+ },
+ "sessions": 9,
+ "cost_usd_completed": 4.13,
+ "sessions_cut": [],
+ "tokens": {
+  "input_tokens": 332,
+  "cache_creation_input_tokens": 134017,
+  "cache_read_input_tokens": 12798309,
+  "output_tokens": 24795
+ },
+ "supervisor_tail": [
+  "[supervisor 02:56:22 +3046s] session 9 exited early (rc=1, 1s) with 2954s left",
+  "[supervisor 02:56:22 +3046s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
+  "[supervisor 02:56:22 +3046s] done: 9 session(s), 3046s wall (log /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1/supervisor.log; per-session files in /home/user/solo/r1/tmp/levy-agent-a1.Kn6DK1)"
+ ],
+ "stuck_spells": 15,
+ "stuck_total_s": 444,
+ "stuck_spells_per_game_hour": 20.5,
+ "script_stuck_per_game_hour": 15.0,
+ "worst_stuck": [
+  {
+   "from": "0:16:26",
+   "secs": 120,
+   "pos": [
+    3340.5,
+    611.7
+   ],
+   "action": "",
+   "script": "explore",
+   "progress": "fighting; explored 0.47% of the world (+0.01% this run), 3 moves, 207 tiles walked, now +28 x, +6 y from the start; looted 0 pots, 0 chests ",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 110}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  },
+  {
+   "from": "0:02:00",
+   "secs": 54,
+   "pos": [
+    3610.8,
+    399.2
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.28% of the world (+0.00% this run), 2 moves, 23 tiles walked, now -14 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks t",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"W\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"W\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore W to (3581,398). explored 0.28% of the world (+0.00% this run), 14 moves, 23 tiles walked, now -14 x, +0 y fr"
+   ]
+  },
+  {
+   "from": "0:21:48",
+   "secs": 41,
+   "pos": [
+    3329.1,
+    613.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.48% of the world (+0.01% this run), 3 moves, 248 tiles walked, now -1 x, -32 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 110}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore cave to (3368,623). explored 0.48% of the world (+0.01% this run), 7 moves, 248 tiles walked, now -1 x, -32 y"
+   ]
+  },
+  {
+   "from": "0:27:06",
+   "secs": 40,
+   "pos": [
+    3336.4,
+    724.7
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.51% of the world (+0.01% this run), 22 moves, 113 tiles walked, now -7 x, +6 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "notes {\"append\": \"- Crimtane vein (12) at (3384,751) \\u2014 needs pick power 55. Shaft from surface at x3410 then 3331 then di",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3328,732). explored 0.51% of the world (+0.01% this run), 26 moves, 113 tiles walked, now -7 x, +6 y from"
+   ]
+  },
+  {
+   "from": "0:24:27",
+   "secs": 28,
+   "pos": [
+    3344.7,
+    718.7
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.50% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "notes {\"append\": \"- Crimtane vein (12) at (3384,751) \\u2014 needs pick power 55. Shaft from surface at x3410 then 3331 then di",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  }
+ ],
+ "movement": {
+  "dig_to": {
+   "calls": 4,
+   "ended_short": 1,
+   "reached": 1,
+   "stuck": 1,
+   "died": 1
+  },
+  "explore": {
+   "calls": 13,
+   "reached": 4,
+   "stuck": 4,
+   "cancelled": 5
+  },
+  "go_to": {
+   "calls": 8,
+   "reached": 3,
+   "stuck": 2,
+   "ended_short": 3
+  }
+ }
+}

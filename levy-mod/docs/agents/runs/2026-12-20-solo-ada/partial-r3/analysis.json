@@ -1,0 +1,325 @@
+{
+ "run": "r3",
+ "ticks": 160740,
+ "game_min": 44.6,
+ "days": 1.86,
+ "deepest_y": 607.7,
+ "deepest_at": "0:43:51",
+ "hp_max_end": 100,
+ "hp_max_max": 100,
+ "def_end": 5,
+ "def_max": 5,
+ "deaths": [],
+ "event_kinds": {
+  "action_done": 9,
+  "enemy_seen": 53,
+  "hit": 62,
+  "hp_low": 2,
+  "script_cancelled": 11,
+  "script_done": 11,
+  "place_found": 2,
+  "script_progress": 4,
+  "script_stuck": 6,
+  "chest_found": 2,
+  "nightfall": 2,
+  "action_failed": 7,
+  "daybreak": 2,
+  "crystal_found": 1
+ },
+ "script_stuck": {
+  "go_to": 2,
+  "explore": 2,
+  "queue": 2
+ },
+ "script_stuck_list": [
+  [
+   "0:07:22",
+   "go_to stuck: cannot reach (3658,425): stuck at (3715,384) on the way to (3702,403): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_dig_to). "
+  ],
+  [
+   "0:10:17",
+   "go_to stuck: cannot reach (3752,408): stuck at (3761,365) on the way to (3752,410): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_dig_to). "
+  ],
+  [
+   "0:11:27",
+   "explore stuck: no progress for 40 s; last: explore down to (3755,519). explored 0.53% of the world (+0.04% this run), 8 moves, 158 tiles walked, now +19 x, +90 y from the start; looted 3 pots, 1 chests (3 stacks taken), "
+  ],
+  [
+   "0:30:53",
+   "queue stuck: step 2 of 2 (place) was refused: (3172,408) is occupied by Wooden Table; mine it first. 1 steps did not run, starting with that one. step 2 of 2; step 2 place: REFUSED: (3172,408) is occupied by Wooden Table"
+  ],
+  [
+   "0:34:24",
+   "explore stuck: no progress for 40 s; last: dig toward (3624,445) failed: dig stuck at (3632,438): the body cannot get onto the next step (3632,439) (4 steps, 0 blocks mined). Dig another way (body_dig_hold), or build up "
+  ],
+  [
+   "0:35:57",
+   "queue stuck: step 3 of 3 (dig_hold) was refused: dug down for 62.7 s with Iron Pickaxe: mined 123 blocks (Dirt Block 87, Stone Block 36); moved 62 tiles down; placed 7 torches; hung 48 rope; bag change: +86 Dirt Block, +"
+  ]
+ ],
+ "scripts_called": {
+  "explore": 11,
+  "gather": 3,
+  "go_to": 3,
+  "mine_until": 1,
+  "build_room": 1
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x9",
+  "Awakening x1",
+  "Bomb x2",
+  "Chest x1",
+  "Clay Block x18",
+  "Cobweb x11",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x65",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Dirt Block x324",
+  "Field Manual x1",
+  "Gel x12",
+  "Glowstick x23",
+  "Iron Bar x5",
+  "Iron Ore x1",
+  "Iron Pickaxe x1",
+  "Ironskin Potion x2",
+  "Leaf Wand x1",
+  "Lesser Healing Potion x3",
+  "Life Crystal x1",
+  "Living Wood Wand x1",
+  "Mud Block x195",
+  "Music Box (Calamity Title) x1",
+  "Night Owl Potion x1",
+  "Recall Potion x2",
+  "Shine Potion x1",
+  "Silver Coin x96",
+  "Squirrel Squire Staff x1",
+  "Stone Block x125",
+  "Throwing Brick x150",
+  "Throwing Knife x226",
+  "Tin Bow x1",
+  "Tin Hammer x1",
+  "Tin Ore x19",
+  "Topaz Staff x1",
+  "Torch x71",
+  "Wood Wall x8",
+  "Wood x25",
+  "Wooden Arrow x142",
+  "Wulfrum Metal Scrap x1"
+ ],
+ "final_gear": [
+  "Tin Broadsword",
+  "Wood Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Aglet"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe",
+  "Iron Pickaxe"
+ ],
+ "tool_calls": 235,
+ "errors": 15,
+ "error_rate_pct": 6.4,
+ "calls_by_tool": {
+  "wait_for_event": 94,
+  "run_script": 19,
+  "look": 14,
+  "body_place": 11,
+  "script_status": 11,
+  "status": 10,
+  "body_craft": 9,
+  "queue": 9,
+  "cancel_script": 6,
+  "body_use_item": 5,
+  "say": 5,
+  "body_go_to": 5,
+  "set_tactics": 4,
+  "body_equip": 4,
+  "body_dig_hold": 4,
+  "notes": 3,
+  "cancel_action": 3,
+  "body_dig_to": 3,
+  "set_voice": 2,
+  "body_inventory": 2,
+  "peek_chest": 2,
+  "resume": 2,
+  "body_mine": 2,
+  "read_chat": 1,
+  "wake_rules": 1,
+  "emote": 1,
+  "body_go_near": 1,
+  "body_mine_vein": 1,
+  "recipes": 1
+ },
+ "errors_by_tool": {
+  "body_place": 10,
+  "body_craft": 3,
+  "body_go_to": 1,
+  "look": 1
+ },
+ "craft": [
+  9,
+  3
+ ],
+ "resume": 2,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword"
+ ],
+ "weapon_end": "Tin Broadsword",
+ "models": {
+  "claude-opus-5-5": 300,
+  "<synthetic>": 9
+ },
+ "sessions": 9,
+ "cost_usd_completed": 3.47,
+ "sessions_cut": [],
+ "tokens": {
+  "input_tokens": 302,
+  "cache_creation_input_tokens": 92119,
+  "cache_read_input_tokens": 11216252,
+  "output_tokens": 24223
+ },
+ "supervisor_tail": [
+  "[supervisor 02:56:16 +3015s] session 9 exited early (rc=1, 2s) with 2985s left",
+  "[supervisor 02:56:16 +3015s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
+  "[supervisor 02:56:16 +3015s] done: 9 session(s), 3015s wall (log /home/user/solo/r3/tmp/levy-agent-a1.Edxy4F/supervisor.log; per-session files in /home/user/solo/r3/tmp/levy-agent-a1.Edxy4F)"
+ ],
+ "stuck_spells": 16,
+ "stuck_total_s": 464,
+ "stuck_spells_per_game_hour": 21.5,
+ "script_stuck_per_game_hour": 8.1,
+ "worst_stuck": [
+  {
+   "from": "0:37:21",
+   "secs": 104,
+   "pos": [
+    3599.8,
+    538.7
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.64% of the world (+0.01% this run), 50 moves, 241 tiles walked, now -31 x, +37 y from the start; looted 0 pots, 0 chests (0 stack",
+   "calls_before": [
+    "queue {\"steps\": [{\"action\": \"mine\", \"tile\": [3632, 438]}, {\"action\": \"walk\", \"tiles\": -3}, {\"action\": \"dig_hold\", \"direction\":",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  },
+  {
+   "from": "0:27:13",
+   "secs": 92,
+   "pos": [
+    3764.0,
+    604.2
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.61% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 90, \"tiles\": 200}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  },
+  {
+   "from": "0:33:38",
+   "secs": 46,
+   "pos": [
+    3632.4,
+    437.7
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.62% of the world (+0.00% this run), 14 moves, 124 tiles walked, now -4 x, +21 y from the start; looted 0 pots, 0 chests (0 stacks",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "resume {}"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3624,445) failed: dig stuck at (3632,438): the body cannot get onto the next step (3632,439) (4 steps, 0 "
+   ]
+  },
+  {
+   "from": "0:10:47",
+   "secs": 40,
+   "pos": [
+    3760.4,
+    499.7
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.53% of the world (+0.04% this run), 2 moves, 157 tiles walked, now +19 x, +90 y from the start; looted 3 pots, 1 chests (3 stacks",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "resume {}"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore down to (3755,519). explored 0.53% of the world (+0.04% this run), 8 moves, 158 tiles walked, now +19 x, +90 "
+   ]
+  },
+  {
+   "from": "0:23:36",
+   "secs": 32,
+   "pos": [
+    3765.0,
+    568.7
+   ],
+   "action": "go_to",
+   "script": "",
+   "progress": "",
+   "calls_before": [
+    "cancel_script {}",
+    "body_go_to {\"tile\": [3770, 680]}"
+   ],
+   "events": [
+    "body_go_to failed: no headway for 8 s while walking to (3800,611) (at (3765,569); on the way it dug 7 blocks (bag: +8 Cobweb, +6 Mud Block, +1 Stone Block))"
+   ]
+  }
+ ],
+ "movement": {
+  "dig_to": {
+   "calls": 3,
+   "ended_short": 3
+  },
+  "explore": {
+   "calls": 11,
+   "cancelled": 9,
+   "stuck": 2
+  },
+  "go_near": {
+   "calls": 1,
+   "ended_short": 1
+  },
+  "go_to": {
+   "calls": 8,
+   "stuck": 2,
+   "refused_busy": 1,
+   "reached": 2,
+   "ended_short": 2,
+   "cancelled": 1
+  },
+  "mine_until": {
+   "calls": 1,
+   "cancelled": 1
+  }
+ }
+}

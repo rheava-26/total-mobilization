@@ -1,0 +1,333 @@
+{
+ "run": "r2",
+ "ticks": 166260,
+ "game_min": 46.2,
+ "days": 1.92,
+ "deepest_y": 764.7,
+ "deepest_at": "0:46:11",
+ "hp_max_end": 120,
+ "hp_max_max": 120,
+ "def_end": 3,
+ "def_max": 3,
+ "deaths": [
+  {
+   "at": "0:19:13",
+   "text": "Pvt. Ada died of Topaz Crawler (2 tiles away when the body fell) at (3536,598), HP 9/100 a moment before; near: Topaz Crawler 2 tiles; respawn in about 60 s",
+   "pos": [
+    3538.3,
+    599.7
+   ],
+   "hits_before": [
+    "Took 20 damage (Topaz Crawler S); HP 39/100.",
+    "HP low: 19/100 (19%).",
+    "Took 20 damage (Topaz Crawler SW); HP 19/100.",
+    "Took 10 damage (Topaz Crawler W); HP 9/100."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "action_done": 8,
+  "enemy_seen": 45,
+  "hit": 28,
+  "hp_low": 2,
+  "script_done": 6,
+  "place_found": 5,
+  "script_cancelled": 5,
+  "script_progress": 9,
+  "script_stuck": 6,
+  "nightfall": 2,
+  "crystal_found": 1,
+  "chat": 1,
+  "death": 1,
+  "respawn": 1,
+  "daybreak": 2,
+  "action_failed": 6,
+  "ore_found": 4,
+  "chest_found": 1,
+  "statue_found": 1,
+  "house_found": 1
+ },
+ "script_stuck": {
+  "explore": 4,
+  "go_to": 1,
+  "queue": 1
+ },
+ "script_stuck_list": [
+  [
+   "0:09:24",
+   "explore stuck: no progress for 40 s; last: explore down to (3692,426). explored 0.37% of the world (+0.01% this run), 19 moves, 135 tiles walked, now +1 x, +13 y from the start; looted 0 pots, 0 chests (0 stacks taken), "
+  ],
+  [
+   "0:22:40",
+   "go_to stuck: cannot reach (3533,598): no path: a gap 7 tiles wide starts at (3620,515); place platforms across it (BridgeTo) or go around. 127 tiles from (3533,598)"
+  ],
+  [
+   "0:31:00",
+   "explore stuck: no progress for 40 s; last: dig toward (3484,698) refused: the dig is blocked by Magic Water Dropper at (3491,692) (it stands on or against the ground to dig); a dig goes through decor and what you placed "
+  ],
+  [
+   "0:31:51",
+   "queue stuck: no progress for 40 s; last: step 2 mine_vein. step 2 of 2; step 1 mine: mined Magic Water Dropper at (3491,692) with Copper Pickaxe in 1 swings"
+  ],
+  [
+   "0:36:44",
+   "explore stuck: no progress for 40 s; last: explore cave to (3432,719). explored 0.48% of the world (+0.02% this run), 39 moves, 760 tiles walked, now -70 x, +36 y from the start; looted 1 pots, 0 chests (0 stacks taken),"
+  ],
+  [
+   "0:37:24",
+   "explore stuck: no progress for 40 s; last: explore down to (3432,719). explored 0.48% of the world (+0.00% this run), 5 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ]
+ ],
+ "scripts_called": {
+  "explore": 9,
+  "gather": 1,
+  "go_to": 2
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Acorn x18",
+  "Active Stone Block x4",
+  "Awakening x1",
+  "Cobweb x1",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x17",
+  "Copper Pickaxe x1",
+  "Copper Shortsword x1",
+  "Dirt Block x48",
+  "Field Manual x1",
+  "Gel x23",
+  "Giant Bow x1",
+  "Glowstick x4",
+  "Gold Ore x25",
+  "Hardened Sand Block x6",
+  "Iron Ore x25",
+  "Lesser Healing Potion x1",
+  "Mining Potion x1",
+  "Mud Block x4",
+  "Music Box (Calamity Title) x1",
+  "Recall Potion x2",
+  "Rope x25",
+  "Sand Block x105",
+  "Silt Block x1",
+  "Silver Coin x18",
+  "Squirrel Squire Staff x1",
+  "Stone Block x697",
+  "Throwing Brick x150",
+  "Tin Bow x1",
+  "Tin Hammer x1",
+  "Tin Ore x21",
+  "Topaz Staff x1",
+  "Torch x7",
+  "Vertebra x1",
+  "Wood x60",
+  "Wooden Arrow x116",
+  "Wooden Boomerang x1",
+  "Wulfrum Metal Scrap x3"
+ ],
+ "final_gear": [
+  "Tin Broadsword",
+  "Wood Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Jellyfish Necklace"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe"
+ ],
+ "tool_calls": 188,
+ "errors": 9,
+ "error_rate_pct": 4.8,
+ "calls_by_tool": {
+  "wait_for_event": 84,
+  "status": 16,
+  "run_script": 12,
+  "look": 10,
+  "say": 8,
+  "cancel_script": 5,
+  "queue": 5,
+  "body_dig_to": 5,
+  "body_use_item": 4,
+  "body_place": 4,
+  "body_dig_hold": 4,
+  "body_mine": 4,
+  "body_go_to": 4,
+  "notes": 3,
+  "cancel_action": 3,
+  "resume": 3,
+  "set_tactics": 2,
+  "wake_rules": 2,
+  "emote": 2,
+  "script_status": 2,
+  "body_craft": 2,
+  "recipes": 1,
+  "shop": 1,
+  "body_inventory": 1,
+  "body_mine_vein": 1
+ },
+ "errors_by_tool": {
+  "body_place": 3,
+  "body_go_to": 2,
+  "body_craft": 1,
+  "shop": 1,
+  "body_dig_to": 1,
+  "body_mine": 1
+ },
+ "craft": [
+  2,
+  1
+ ],
+ "resume": 3,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword"
+ ],
+ "weapon_end": "Tin Broadsword",
+ "models": {
+  "claude-opus-5-5": 232,
+  "<synthetic>": 9
+ },
+ "sessions": 9,
+ "cost_usd_completed": 2.94,
+ "sessions_cut": [],
+ "tokens": {
+  "input_tokens": 312,
+  "cache_creation_input_tokens": 69775,
+  "cache_read_input_tokens": 10279183,
+  "output_tokens": 16457
+ },
+ "supervisor_tail": [
+  "[supervisor 02:56:37 +3054s] session 9 exited early (rc=1, 2s) with 2946s left",
+  "[supervisor 02:56:37 +3054s] crash loop: 8 exits in a row under 10 s with a failure code; stopping (check the claude CLI and the link)",
+  "[supervisor 02:56:37 +3054s] done: 9 session(s), 3054s wall (log /home/user/solo/r2/tmp/levy-agent-a1.Ujd3rg/supervisor.log; per-session files in /home/user/solo/r2/tmp/levy-agent-a1.Ujd3rg)"
+ ],
+ "stuck_spells": 16,
+ "stuck_total_s": 362,
+ "stuck_spells_per_game_hour": 20.8,
+ "script_stuck_per_game_hour": 7.8,
+ "worst_stuck": [
+  {
+   "from": "0:30:21",
+   "secs": 40,
+   "pos": [
+    3492.6,
+    690.7
+   ],
+   "action": "",
+   "script": "explore",
+   "progress": "explored 0.47% of the world (+0.01% this run), 12 moves, 185 tiles walked, now -2 x, +6 y from the start; looted 3 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "body_dig_hold {\"direction\": \"down\", \"seconds\": 5, \"rope\": false}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3484,698) refused: the dig is blocked by Magic Water Dropper at (3491,692) (it stands on or against the g"
+   ]
+  },
+  {
+   "from": "0:36:45",
+   "secs": 40,
+   "pos": [
+    3447.9,
+    711.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.48% of the world (+0.00% this run), 1 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore down to (3432,719). explored 0.48% of the world (+0.00% this run), 5 moves, 0 tiles walked, now +0 x, +0 y fr"
+   ]
+  },
+  {
+   "from": "0:36:05",
+   "secs": 39,
+   "pos": [
+    3447.9,
+    711.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.48% of the world (+0.02% this run), 35 moves, 760 tiles walked, now -70 x, +36 y from the start; looted 1 pots, 0 chests (0 stack",
+   "calls_before": [
+    "body_mine {\"tile\": [3504, 664]}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore cave to (3432,719). explored 0.48% of the world (+0.02% this run), 39 moves, 760 tiles walked, now -70 x, +36"
+   ]
+  },
+  {
+   "from": "0:22:04",
+   "secs": 36,
+   "pos": [
+    3623.5,
+    508.7
+   ],
+   "action": "go_to",
+   "script": "go_to",
+   "progress": "127 tiles from (3533,598)",
+   "calls_before": [
+    "notes {\"append\": \"LESSON: Topaz Crawler (underground ~y600) hits 20/hit vs DEF 3 wood armor; killed me while mining Life Cryst",
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"3533,598\", \"travel\": true}}"
+   ],
+   "events": [
+    "go_to stuck: cannot reach (3533,598): no path: a gap 7 tiles wide starts at (3620,515); place platforms across it (BridgeTo) or go around. 127 tiles from (3533,"
+   ]
+  },
+  {
+   "from": "0:08:45",
+   "secs": 32,
+   "pos": [
+    3642.1,
+    428.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.37% of the world (+0.01% this run), 7 moves, 126 tiles walked, now +2 x, +12 y from the start; looted 0 pots, 0 chests (0 stacks ",
+   "calls_before": [
+    "resume {}",
+    "wake_rules {\"kinds\": [\"chest_found\", \"crystal_found\", \"statue_found\", \"ally_found\", \"altar_found\", \"orb_found\", \"people\", \"hp_low\","
+   ],
+   "events": []
+  }
+ ],
+ "movement": {
+  "dig_to": {
+   "calls": 5,
+   "refused": 1,
+   "ended_short": 3,
+   "reached": 1
+  },
+  "explore": {
+   "calls": 9,
+   "reached": 1,
+   "cancelled": 4,
+   "stuck": 4
+  },
+  "go_to": {
+   "calls": 6,
+   "reached": 1,
+   "stuck": 1,
+   "refused_busy": 2,
+   "ended_short": 2
+  }
+ }
+}

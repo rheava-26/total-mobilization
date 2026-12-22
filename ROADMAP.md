@@ -529,6 +529,21 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 23:22 REALGOTO CAUSE TABLE (its own words; the final report is ETA 04:00-05:00 UTC):
+        - CORRECTION to the d1-d3 doc: the extractor MISREAD outcomes. Re-tallied from end events (new realmoves_truth.py): go_to done 25/58 (d) vs 37/81 (c), ~43% vs 46%, so still flat, but the d trips are LONGER (median 55 tiles vs 18 on the bench). "Stuck doubled" only because Ada ran the go_to SCRIPT 24× vs 10×; the per-script stuck rate is unchanged (~1/3).
+        - The 41 "failures":
+          - 12 not failures (misread);
+          - 4 Ada's own cancels (chests, crystals);
+          - 7 combat: 3 fight deaths, 1 hp_low cancel, 3 given up after fight cancels. 2 of those had NO target ever held: FIGHTREAL's pickup window cancelled the action every ~4 s, a combatleash bug → FIGHTPICKUP;
+          - 1 heal_below cancelling every 15 ticks, unaware of potion sickness → TACTICSICK;
+          - 1 goal inside blocks (a script loop) → GOTOSTAND;
+          - 11 executor stuck (a flooded pocket, a water hole, the house east of spawn...);
+          - 5 no route / climb failed (200+ row climbs, a 476-row trip → climbhome's area).
+        - THE d3 DEATH: not a climb-down. go_to dug down beside her open old shaft with the body 5 px over it, and a Zombie's knockback put her in. She WORE SHOE SPIKES. In decompiled Player: Hurt's knockback takes a player off a rope, but WallslideMovement with spikes resets fallStart every tick, so a careful player slides down.
+          - → WALLCATCH (spiked bodies catch a hurtful fall on a wall and slide) + SPIKESLIDE (planners use wall-slide shafts). Lab knock cases: 3/6 died → 0/6.
+          - ARRIVEGROUND: "arrived" only on ground, in liquid or on a rope.
+          - DIGDROPWALL is built but OFF (it sent a trip 120 tiles past the goal).
+        - Numbers: d cases 27 → 28/53; regen327 233 vs 157 on 325 cases; 0 deaths.
       - 23:20 realgoto (squad host's read of its lab; ~5h45 in):
         - d1-d3 go_to cases replayed on its tip: 28/53 reached (9/22, 8/13, 11/18), 0 deaths (live: 17/58).
         - regen327 on its tip: 233/325 (seg1 54/79, seg2 34/48, seg3 49/61, squad 96/137), 0 deaths.

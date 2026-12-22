@@ -510,6 +510,11 @@ namespace Levy.Common.Agents.Link
 					Box(x0 + 19, x0 + 35, f - 2, f - 1, Stone);
 					s.Start = P(x0 + 22, f + 5); s.Goal = P(x0 + 28, f - 3);
 				}
+				{ // a water pocket three deep and six wide, the body at its bottom: a block placed in the tile beside its head, which the 20 px body overlaps by 2 px (Montiago's place in a water pocket walked a tile, the route failed and the place with it)
+					var s = Cell("place_pocket", 20); int x0 = s.X0, f = s.F;
+					Box(x0, x0 + 19, f - Up, f - 1, Stone); Box(x0 + 7, x0 + 12, f - 3, f - 1, Open); Box(x0 + 7, x0 + 12, f - 3, f - 1, (x, y) => Liquid(x, y, LiquidID.Water));
+					s.Start = P(x0 + 10, f - 1); s.Goal = P(x0 + 10, f - 1); s.Extra["place"] = new JArray(x0 + 9, f - 2);
+				}
 				{ // a 2-wide shaft fourteen deep with a torch every four rows in one column, the lowest where the body stands (a dig's torches): pillar out with blocks (Belle's pillar out of Ada's spawn shaft)
 					var s = Cell("pillar_torch", 20); int x0 = s.X0, f = s.F;
 					Box(x0 + 9, x0 + 10, f, f + 13, Open);

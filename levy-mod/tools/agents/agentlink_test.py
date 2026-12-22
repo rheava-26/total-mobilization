@@ -3308,6 +3308,7 @@ def mv_trials(st):
         "lake_ledge": [go(max_s=40), sgo(max_s=60)],
         "lake_gap": [go(max_s=40), sgo(max_s=60)],
         "lake_lip": [go(max_s=40), sgo(max_s=60)],
+        "place_pocket": [("place", "body_place", {"tile": ex.get("place"), "item_type": "Stone Block"}, KD + [[3, 20]], 20, "reach", None, None)],
         "pillar_torch": [("build_up", "body_build_up", {"tiles": 14, "item": "Dirt Block"}, KDB, 60, "reach", None, None)],
         "dig_tree": [dig(kit=KD, max_s=60), dig(kit=KD + [[3506, 1]], name="dig_to_axe", max_s=60)],
         "bridge_bump": [("bridge_to", "body_bridge_to", {}, KP, 60, "reach", None, None)],
@@ -3378,6 +3379,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     reached = fx is not None and abs(fx - gx) <= tol and abs(feet_y - gy) <= tol
     if tl == "script:climb_out": reached = feet_y is not None and feet_y <= gy + 1 and (rep.get("deaths") or 0) == 0   # a climb passes when the feet reached the row
     if tl == "body_hold": reached = fx is not None and (rep.get("max_feet_y") or sy) <= sy + 1 and (rep.get("deaths") or 0) == 0   # a hold passes when the body never dropped below its start row
+    if tl == "body_place": reached = (text or "").startswith("OK: placed") and (rep.get("deaths") or 0) == 0   # a placement passes when the block went down
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}

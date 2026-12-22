@@ -11,7 +11,7 @@ namespace Levy.Common.Agents.Link
 		public override void OnWorldLoad()
 		{
 			if (!(AgentLinkLab.On && Main.dedServ)) return;
-			AgentAdmin.Extra["lab_craft_stats"] = j => new JObject { ["torches_placed"] = Torches.Placed, ["torch_smart_picks"] = Torches.SmartPicks, ["torch_own_picks"] = Torches.OwnPicks, ["torch_no_spot"] = Torches.NoSpot, ["torch_last_reject"] = Torches.LastReject, ["rope_placed"] = Ropes.Placed, ["rope_climbed_tiles"] = Ropes.Climbed, ["veins"] = MineVeinAction.VeinsMined, ["vein_blocks"] = MineVeinAction.BlocksMined };
+			AgentAdmin.Extra["lab_craft_stats"] = j => new JObject { ["torches_placed"] = Torches.Placed, ["torch_smart_picks"] = Torches.SmartPicks, ["torch_own_picks"] = Torches.OwnPicks, ["torch_no_spot"] = Torches.NoSpot, ["torch_last_reject"] = Torches.LastReject, ["rope_placed"] = Ropes.Placed, ["rope_climbed_tiles"] = Ropes.Climbed, ["veins"] = MineVeinAction.VeinsMined, ["vein_blocks"] = MineVeinAction.BlocksMined, ["drop_walks"] = MineVeinAction.DropWalks, ["drop_digs"] = MineVeinAction.DropDigs, ["last_pickup"] = MineVeinAction.LastPickup };
 			AgentAdmin.Extra["lab_torch_probe"] = j =>
 			{
 				int x = (int)j["x"], y = (int)j["y"]; var it = new Item(); it.SetDefaults(Terraria.ID.ItemID.Torch);

@@ -501,6 +501,15 @@ namespace Levy.Content.NPCs
 		internal bool AgentRouteDropOk(int ax, int fy)
 		{
 			if (_path.Count == 0 || _path[0].Y - NPC.Bottom.Y <= 24f || Math.Abs((int)(_path[0].X / 16f) - ax) > 2) return false;
+			return AgentDropSafe(ax, fy);
+		}
+
+		/// <summary>Lab switch: LEVY_AGENTLEDGE=0 lets Levy's own footwork (a chase, a dodge, a stand-away) walk an agent body off any drop an ordinary levy would take (A/B).</summary>
+		internal static readonly bool AgentLedgeOn = Environment.GetEnvironmentVariable("LEVY_AGENTLEDGE") != "0";
+		/// <summary>(agent) The drop down column <paramref name="ax"/> from the feet row is one the agent's route search takes: into water, or onto a floor no deeper than the player's safe fall, never onto lava.
+		/// An agent body always takes a player's fall damage, so Levy's own footwork, which judges a drop by an ordinary levy's rules, asks this first (LEVY_AGENTLEDGE).</summary>
+		internal bool AgentDropSafe(int ax, int fy)
+		{
 			int safe = Abilities.AgentSafeFall > 0 ? Abilities.AgentSafeFall : int.MaxValue;
 			for (int d = 1; d <= 600 && TileNav.InBounds(ax, fy + d); d++)
 			{

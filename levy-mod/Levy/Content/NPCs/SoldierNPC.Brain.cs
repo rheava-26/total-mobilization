@@ -902,6 +902,7 @@ namespace Levy.Content.NPCs
 			bool seekBoss = MeleeSeeksBoss(now); // a melee levy that has landed nothing for a few seconds looks for the boss across the field
 			if (seekBoss) range = Math.Max(range, MeleeSeekTiles);
 			NPC target = null;
+			Leash_Lift(now); // (agent) a written-off target that hits the body or comes into a clear line in reach is a fight again (SoldierNPC.Leash.cs)
 			int focus = FocusTargetIndex(range, now);
 			// Focus Attack (the commander designated a position): a real hostile inside the focus radius outranks normal target choice;
 			// critters in the radius and the bare spot only come after it (below). All inert while no position is set.
@@ -953,6 +954,7 @@ namespace Levy.Content.NPCs
 			}
 			// a melee target the body could not path to is left alone for a while
 			if (target != null && IsUnreachable(TargetIndex, now)) { TargetIndex = -1; target = null; }
+			if (target != null && Leash_WriteOff(target, now)) { TargetIndex = -1; target = null; } // (agent) a target the body has neither hurt nor closed on for a while is written off (SoldierNPC.Leash.cs)
 			if (target == null && hasFocusPos)
 			{
 				// nothing else to fight: a critter in the focus radius, else the bare spot itself (ranged weapons only: a blade cannot hit an empty point)

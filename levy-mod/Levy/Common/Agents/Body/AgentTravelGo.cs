@@ -183,7 +183,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The plan's next leg; a walk leg the body already stands at is passed over.</summary>
 		private AgentActionResult NextLeg(AgentBody b)
 		{
-			while (_li < _legs.Count && _legs[_li].Kind == Wayfinder.EWalk && _li < _legs.Count - 1 && Walker.At(b.Npc, _legs[_li].To, 1, 1)) _li++;
+			while (_li < _legs.Count && _legs[_li].Kind == Wayfinder.EWalk && _li < _legs.Count - 1 && (ClimbFootAt(_li) ? Walker.At(b.Npc, _legs[_li].To, 0, 1, true) : Walker.At(b.Npc, _legs[_li].To, 1, 1))) _li++;
 			if (_li >= _legs.Count) return Plan(b, true);
 			return StartLeg(b, _legs[_li++]);
 		}
@@ -192,12 +192,21 @@ namespace Levy.Common.Agents.Body
 		private static void LabLog(string line) { if (!AgentLinkLab.On) return; try { Terraria.ModLoader.ModContent.GetInstance<AgentMoveLab>().Mod.Logger.Info("[Travel] " + (line.Length > 400 ? line.Substring(0, 400) : line)); } catch (Exception) { } }
 		private static string LegWord(Wayfinder.Leg l) => l.Kind switch { Wayfinder.EDig => $"digging to {P(l.To)}", Wayfinder.EClimb => $"climbing {l.Rows} tiles", Wayfinder.EBridge => $"bridging to {P(l.To)}", _ => $"walking to {P(l.To)}" };
 
+		/// <summary>Lab switch, off by default: LEVY_CLIMBALIGN=1 makes the walk to a climb's foot end on the climb's own column. It fixed sq1-087 but lost real04-surface (a climb looped stepping east) and
+		/// died in real02-cavern in the move lab, where WAYCANKILL alone fixes sq1-087 (combatleash).</summary>
+		internal static readonly bool ClimbAlignOn = Environment.GetEnvironmentVariable("LEVY_CLIMBALIGN") == "1";
+		/// <summary>(agent) The walk leg at index <paramref name="i"/> ends at the foot of the climb that follows it: it ends on the climb's own column. A walk that stopped a column short rose there instead, under a block the plan had
+		/// gone round, and the trip gave up climbing (sq1-087: build_up at (3674,445) and (3676,445) under grass a tree stands on; the plan's column was clear; LEVY_CLIMBALIGN).</summary>
+		private bool ClimbFootAt(int i) => ClimbAlignOn && i + 1 < _legs.Count && _legs[i + 1].Kind == Wayfinder.EClimb && _legs[i + 1].To.X == _legs[i].To.X && Hit("CLIMBALIGN");
+		private bool ClimbFoot(Wayfinder.Leg leg) => ClimbAlignOn && _li < _legs.Count && _legs[_li].Kind == Wayfinder.EClimb && _legs[_li].To.X == leg.To.X && Hit("CLIMBALIGN");
+		private static bool Hit(string sw) { SwitchHits.Hit(sw); return true; }
+
 		private AgentActionResult StartLeg(AgentBody b, Wayfinder.Leg leg)
 		{
 			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile; _legMark = _legFeet; _legMined = 0; _legIdle = 0;
 			switch (leg.Kind)
 			{
-				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;
+				case Wayfinder.EWalk: _walk = ClimbFoot(leg) ? new Walker(leg.To, 0, 1) { AnyInTile = true } : new Walker(leg.To, 1, 1); return null;
 				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;

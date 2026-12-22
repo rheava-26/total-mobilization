@@ -38,7 +38,7 @@ for run in sorted(set(s["run"] for s in spec)):
         gx, gy = goal or start
         box = [min(start[0], gx) - 24, max(start[0], gx) + 24, min(start[1], gy) - 20, max(start[1], gy) + 12]
         c = dict(id=s["id"], run=run, agent=s["agent"], tick=s["tick"], source="extra", call=s["call"], args=s["args"], start=start, goal=goal, kit=kit, wear=wear,
-                 outcome=s.get("outcome", "failed"), reached=False, secs=0, end=start, message=s.get("message"), hostiles=s.get("hostiles"), count=1, originals=[[s["agent"], s["tick"], s.get("outcome", "failed"), 0, False]], world="", spawn=None)
+                 outcome=s.get("outcome", "failed"), reached=False, secs=0, end=start, message=s.get("message"), hostiles=s.get("hostiles"), trees=s.get("trees"), hostile_on_air=s.get("hostile_on_air"), count=1, originals=[[s["agent"], s["tick"], s.get("outcome", "failed"), 0, False]], world="", spawn=None)
         cases.append(c); terr.append({"id": s["id"], "box": box, "pal": {str(k): n for k, n in v.pal.items()}, "rows": v.box(*box)})
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "extra_cases.jsonl"), "w") as f:

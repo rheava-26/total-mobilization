@@ -13,6 +13,7 @@ P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission
 P.add_argument("--climb-kits", default="blocks,platforms,rope,mixed"); P.add_argument("--climb-calls", default="climb_out,build_up,script_go_to,go_to,return_home"); P.add_argument("--climb-limit", type=float, default=1.0); P.add_argument("--climb-trials", default="", help="station/call/kit triples (fnmatch patterns), e.g. sh60_w2/*/*,sh200_w2/climb_out/rope")
 P.add_argument("--rm-limit-scale", type=float, default=1.0, help="a separate, labelled measure only: the trial time limits times this (the bench itself always runs at 1)")
 P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--move-only-real", default="")
 A = P.parse_args()
 PASS = FAIL = 0
 RESULTS = []
@@ -168,6 +169,7 @@ def e2e():
     except Exception as e:
         import traceback; traceback.print_exc()
         check("explore checks completed", False, f"{type(e).__name__}: {e}")
+    if A.e2e_stop_after == "explore": return   # investigation: the chain up to the explore checks
     try:
         e2e_queue(tk, adm)
     except Exception as e:
@@ -3961,12 +3963,15 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     --move-only with a real-terrain label (real-dig2, real18-cavern) runs only those of the real part (the course's own filter is by station)."""
     ronly = [x for x in A.move_only.split(",") if x.startswith("real")]
     if ronly and label.startswith("real") and label not in ronly: return {}
+    if A.move_only_real and label.startswith(("real", "walk")) and label not in A.move_only_real.split(","): return {}   # --move-only-real: only these labels of the real-terrain and walk parts
     aid = adm["id"]; sx, sy = start; gx, gy = goal
     mv_reset(tk, adm)
     admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
     tp(adm, sx, sy); admin("lab_move_kit", agent=aid, items=kit); time.sleep(0.5)
     if pre: pre()   # (the climb lab's detour: the walk down before the timed trip)
     hz = adm_try("lab_move_hazards", x0=sx, y0=sy, x1=gx, y1=gy) if not label.startswith(("plat", "rope", "vine", "hell", "stairs", "half", "tunnel", "low", "gap", "ledge", "water", "lava", "honey", "doors", "tree", "vines", "sand", "minecart", "thin", "cobweb", "fall", "pit", "dig_wet", "shaft", "floor", "perch", "notch", "slope", "flat", "wall", "pocket", "cliff", "bridge")) else None
+    air = (extra_rec or {}).pop("air_arm", None) if extra_rec else None
+    if air: admin("lab_spawn_when_airborne", agent=aid, type=air[0], dx=air[1], dy=air[2], min_drop=air[3])   # a hostile comes close the moment the body is over a drop of min_drop rows (move part "air")
     events(tk, 0.05)
     admin("lab_move_track", agent=aid, start=True)
     t0 = time.time(); text = ""; ended = "timeout"; started = ""; dbg = []
@@ -4004,6 +4009,8 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
                     lastpos = pos
             else: tool(tk, "cancel_action"); text = body(tk).get("last_result", "")
     secs = round(time.time() - t0, 1)
+    air_st = None
+    if air: air_st = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
     rep = admin("lab_move_track", agent=aid, stop=True) or {}
     try: deaths_ev = [e.get("text", "")[:300] for e in events(tk, 0.05, ["death"])]
     except Exception: deaths_ev = []
@@ -4017,10 +4024,11 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", []) if keep_samples else rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
+    if air: rec["air_spawn"] = air_st
     with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
     log(f"MOVE {label}/{tname} [{tl}] reached={reached} ended={ended} {secs}s path={rec['path_tiles']} straight={rec['straight']} falls={rec['falls']}/{rec['fall_damage']}dmg deaths={rec['deaths']} stuck={rec['stuck_spells']}x{rec['stuck_max_ticks']}t :: {(text or '')[:220]}")
     return rec
@@ -4277,6 +4285,26 @@ def e2e_move():
         try: move_real(tk, adm, c["box"])
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move real threw {type(e).__name__}: {e}")
+    if "air" in parts:   # (combatleash, opt-in) a script's walk across a deep gap, with a hostile coming close mid-jump: the body must not drop into the gap
+        try:
+            for rep in range(3):   # an idle body (no action) with a slime across a deep shaft: Levy's own chase must not walk it off the edge
+                ca = admin("lab_move_course", set="air"); st = [x for x in ca["stations"] if x["id"] == "idle_shaft"][0]; aid = adm["id"]
+                mv_reset(tk, adm); admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+                tp(adm, *st["start"]); admin("lab_move_kit", agent=aid, items=KW); time.sleep(0.5)
+                admin("lab_move_track", agent=aid, start=True)
+                sl = admin("lab_spawn_enemy", type=1, x=st["goal"][0], y=st["goal"][1])
+                time.sleep(20.0)
+                rep_ = admin("lab_move_track", agent=aid, stop=True) or {}; b = body(tk); admin("lab_clear_hostiles")
+                rec = {"label": f"idle_shaft{rep}", "trial": "idle", "tool": "-", "start": st["start"], "goal": st["goal"], "end": [b.get("x"), b.get("y")], "reached": (rep_.get("deaths") or 0) == 0 and (rep_.get("max_feet_y") or 0) < st["f"] + 3, "ended": "idle", "text": f"slime {sl}", "secs": 20}
+                for k in ("deaths", "falls", "fall_damage", "min_life", "max_feet_y", "switch_hits", "samples", "fight_trace"): rec[k] = rep_.get(k)
+                with open(MV_OUT, "a") as f: f.write(json.dumps(rec) + "\n")
+                log(f"MOVE idle_shaft{rep}/idle alive={(rep_.get('deaths') or 0) == 0} max_feet_y={rep_.get('max_feet_y')} (floor {st['f'] - 1}) falls={rep_.get('falls')}/{rep_.get('fall_damage')}dmg min_life={rep_.get('min_life')} end={rec['end']}")
+            for si in (0, 2):
+                for rep, md in enumerate((20, 30, 40)):   # the hostile comes when the drop under the body first reaches md rows: early, mid and late in the jump
+                    ca = admin("lab_move_course", set="air"); st = ca["stations"][si]
+                    mv_trial(tk, adm, f"{st['id']}{rep}", "queue_go", "script:queue", {"steps": [{"action": "go_to", "tile": st["goal"], "walk_only": True}]}, KW, 40, st["start"], st["goal"], {"expect": "reach", "air_arm": [1, 2, -2, md]})
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move air threw {type(e).__name__}: {e}")
     if "course2" in parts:   # the movepass4r-2 stations, on a row of their own after everything else (the default course and the real pairs are as before)
         try:
             c2 = admin("lab_move_course", set="mp4r2"); c2["set"] = "mp4r2"
@@ -4391,6 +4419,17 @@ def rm_trial(tk, adm, c, terr, jump):
             drops = []
             for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
             rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
+            if c.get("trees"):   # the case asks for the view's trees back (the rewind leaves non-solid tiles alone): a trunk tile on every open cell the view saw a tree in
+                tx0, tx1, ty0, ty1 = t["box"]; wx0, wx1, wy0, wy1 = w["box"]; tid = next((k for k, n in t["pal"].items() if n == "Trees"), None); put = []
+                for r_, rle in enumerate(t["rows"]):
+                    y = ty0 + r_; x = tx0
+                    for i in range(0, len(rle), 2):
+                        v, n = rle[i], rle[i + 1]
+                        if v >= 0 and v % 8 == 4 and str(v // 8) == tid:
+                            for xx in range(x, x + n):
+                                if wx0 <= xx <= wx1 and wy0 <= y <= wy1 and w["rows"][y - wy0][xx - wx0] in "01": put.append([xx, y, 5])
+                        x += n
+                rec["rewind"]["trees"] = admin("lab_raw_tiles", tiles=put) if put else 0
         pr = admin("lab_rm_probe", x=sx, y=sy); rec["start_probe"] = pr
         if goal: rec["goal_probe"] = admin("lab_rm_probe", x=gx, y=gy, r=2)
         if not (pr.get("fits") and (pr.get("standable") or pr.get("wet") or pr.get("rope"))):
@@ -4418,6 +4457,9 @@ def rm_trial(tk, adm, c, terr, jump):
                 bx0, bx1, by0, by1 = (sx - 12, sx + 12, sy - 5, sy + 6) if A.rm_probe_box == "start" else [int(v) for v in A.rm_probe_box.split(":")]
                 pts = [[x, y] for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1)]
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
+        if c.get("hostile_on_air"):   # a hostile that comes on screen when the body is first in the air over a drop of min_drop rows or more: [type, dx, dy, min_drop]
+            ha = c["hostile_on_air"]; hostile = True
+            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3])
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""
@@ -4452,6 +4494,7 @@ def rm_trial(tk, adm, c, terr, jump):
                         lastpos = pos
                 else: tool(tk, "cancel_action"); time.sleep(0.3); text = body(tk).get("last_result", "")
         rec["secs"] = round(time.time() - t0, 1)
+        if c.get("hostile_on_air"): rec["air_spawn"] = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
         rep = admin("lab_move_track", agent=aid, stop=True) or {}
         b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1
         tol = 4 if c["call"].startswith("script:") else (int(c["args"].get("reach_tiles", 4)) + 1 if c["call"] == "go_near" else 2)
@@ -4463,7 +4506,7 @@ def rm_trial(tk, adm, c, terr, jump):
         elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
         reached = bool(reached) and (rep.get("deaths") or 0) == 0
         rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
-        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace"):
+        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight"):
             rec[kk] = rep.get(kk)
         rec["samples"] = rep.get("samples", [])[-30:]
         return rec

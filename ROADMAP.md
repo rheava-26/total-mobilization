@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 17:1x EVE IS AWAKE (11:12 her time, so UTC-6): "Holy shit, you're still running?... Let me know how it's going." Gave her the morning summary and the open design questions (formation-defence parity; hopeless-fight retreat; the recall item in return_home; the ordinary-levy proposals).
       - 16:45 my local bench was killed by the tool's 2 h background limit at squad 61/173. Saved as squad.part1.jsonl; the remaining 112 labels (from the same 173 selection as regen327/mp4r2) were resumed DETACHED (setsid nohup) as rc328_e0eac59_sq2 with --rm-only; concatenate when done.
       - 16:33 d1-d3 HALF-WAY (47-49 kept game min each; no restart since 15:46). NO LETHAL FALLS so far.
         - d1: 0 deaths; deepest y 1051 (c1's best 1027); 184 calls; stuck build_room 2, explore 2, queue 1, shelter 1 (it uses the new shelter script).

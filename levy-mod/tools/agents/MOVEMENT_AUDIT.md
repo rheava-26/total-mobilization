@@ -814,7 +814,15 @@ rows of the goal), squad-084 (go_to across the house, 10 s on regen327, timed ou
 goal in the air, one column past the bench's tolerance). End classes, regen327 -> this branch: dig "gave up after 401 steps" 34 -> 0, dig "cannot get onto
 the next step" 31 -> 2, stuck "a way exists" 12 -> 5, blocked by a tile 11 -> 5, failed other 19 -> 6, timeouts (still busy) 35 -> 35, time limit 26 -> 24.
 
-Gates on the final commit (60b8257): being run (movement lab, CombatHarness travel course, full lab); numbers follow.
+Gates on the final code (60b8257):
+- Movement lab (`AL_ONLY_MOVE`, course + walk + real + course2): 219 trials. Against 3.1.27 (44332dff) on the 200 trials both have: reached 121 -> 137
+  (17 gained, 1 lost), deaths 2 -> 1, falls 0 -> 0. The two deaths of 3.1.27 (real05, real-explore2, a Rolling Cactus at the start tile) are gone; the new
+  one is real-dig2 (below). The 19 stations new on this branch: 17 pass as expected, and the two that expect a refusal refuse (dig_gap with no blocks,
+  pillar_furniture).
+- CombatHarness travel course (15 ordinary levies, 960 tiles, the ShipWorld copy), two runs: 15/15 arrived, 5720 and 5726 ticks, planner 105 routes found
+  of 105, 84144 and 84118 nodes, pathfinder 86 and 84 calls; 3.1.27: 15/15, 5708 and 5714 ticks, 83621 and 84445 nodes, 84 and 86 calls (five runs span
+  5689-5726 ticks). No ordinary-levy code path changed (every executor change is behind `Abilities.AgentNav`; the planner changes are in `ExpandAgent`).
+- Full agent lab (`-b`): FULLLAB
 
 ## Coordinator findings handled
 

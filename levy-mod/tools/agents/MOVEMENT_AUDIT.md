@@ -738,3 +738,117 @@ Baseline c412095 on the 46 house cases of the sample: 20 reached; after the chan
 - The gap jump to a lower or higher landing and the step-down under an overhang are agent-only; levies reach `TryGapJump` with the same level-only rule and
   refuse the same gaps.
 - Touch-damage tiles in `PathSearch` (earlier proposal) remain the cause of every spike death seen here.
+
+# movepass4r (from 3.1.27: agent pathfinding on real terrain)
+
+Goal: the agent body gets where it is sent. Everything below is agent-only (`Abilities.AgentNav`, the agent profile of the route planner, or the agent's
+own body actions); ordinary levies, WorkSystem and the scripts (`walkOnly`) are unchanged. The baseline is **regen327** (3.1.27 code on the regenerated
+AdaCmp worlds, all four runs; `docs/agents/realmoves/regen327.jsonl.gz` on worktree-levy-stardust): 163 of 361. OBSERVED = seen in a trace or a bench
+line; INFERRED = read from code or numbers, not seen.
+
+How the failures were found: each failing case was replayed alone (`--rm-only`) with a trace of what the body did. `dig_trace`: every dig plan, walk, mine
+and placement with the body's position and speed (`LEVY_DIGTRACETICKS=1` adds every tick of a placement). `LEVY_MOVETRACE=N`: every N ticks the body's box,
+speed, ground, still reason, the executor's branch (`acc(dir,max)` / `blocked`), jump, block reason, goal, next waypoint and the tiles round the body.
+Per trial, `switch_hits` counts where each switch acted. Most of the failures were a few pixels: the 20 px body over 16 px tiles overlaps a neighbouring
+column by 2 px when it stands on a tile's centre, and the executor, the dig and the two planners each assumed something different about that.
+
+## What changed (each has a `LEVY_*=0` switch)
+
+Dig (`DigToAction`):
+- `DIGEMBED` a block the body's own box reaches into is mined before the step (not the slope or half block it stands on). seg1-053/058/060/044: a body set
+  down on its start tile's centre was 2 px into the wall beside it; every step assumed the body's own columns clear, mined only the columns past it, and the
+  body never moved (OBSERVED, dig trace). `DIGEDGE` counts the body's columns as the tile collision counts them (seg1-003: 0.8 px into a third column).
+- `DIGHOLD` a slope or tile corner that holds the body above a step down is mined after half a second without movement (seg1-025/026: hung 2-4 px over a
+  cleared step in a flooded cave, "the step is under water"). `DIGLIP` a body held on the lip of the hole under its step by its 2 px over a solid block
+  steps off that side (seg1-003; not off a table or an anvil: seg1-042). `DIGFEET` the feet on the step itself count as the step reached (seg1-036: 150
+  ticks a step against a wall 1 px away).
+- `DIGBRIDGE` (inherited) a step over a gap gets a block laid under it; `DIGBRIDGEFIRST` before the step's blocks are mined; `DIGANCHOR` from the floor's
+  edge out when the piece has nothing beside it, or an open tile lies between (seg1-060/066/080, seg3-055/062: "a block needs a block next to it";
+  seg2-035). `DIGSTOP` the body plants its feet on a step and `SINKGUARD` (executor) puts a body that sank a few px into a full block back on top (seg2-006
+  slid off its bridge and sank through its own bridge blocks during a placement, OBSERVED per tick). `DIGDROPCAP` toward a level goal a step drops 3 rows
+  at most.
+- `DIGTREE` a block under a tree or clutter is cleared first (an axe fells the tree; without one the step goes straight down or steps aside, into a hole
+  that leads down to a goal below, never across one). `DIGAROUND` furniture in a later step's way is dug round; furniture the body stands in is refused as
+  before. `DIGBESIDE`, `DIGSTEP` (one step's "beside the hole", a floorless step walked down), `DIGSPIN` (inherited: an arrival that moved nothing counts).
+
+Climbs and bridges: `PILLARTORCH` (a torch where the next block goes is knocked out: Belle's pillar), `PILLARALIGN` (in a 2-wide shaft slide the 2 px off
+the wall instead of mining it every row: sq1220-108 28 -> 35 rows in 30 s), `PILLARWATER` (a block under the feet in deep water; a stop always says why:
+Sydney's pillar stopped with an empty reason), `ROPELAND` (step off the rope's top only onto a floor above the start row: seg3-045), `CLIMBHAZARD` (no
+build_up step beside a tile that hurts on touch; a climb stops before it rises into one), `BRIDGEMINE` (a block on the bridge's row is mined),
+`BRIDGEREFILL` (other platforms or blocks when the bridge's own pick runs out: seg1-081). Inherited: `ROPEHOLD`, `ROPESTALL` (its stall mark started
+unset, so every climbing tick counted and a rope climb was handed to blocks after about 7 tiles: fixed here, see Coordinator findings), `BUSTEP`,
+`PILLARROOM`, `PILLARCLEAR`, `PILLARROPE`, `SWIMUP`, `CLIMB1`.
+
+Travel, the executor and the planners:
+- `DROPLIP` a body held on the lip of a drop steps off the floor's side. The aim past a drop waypoint took its side from the next waypoint, which in a
+  shaft is straight down the same column: the side flipped each time the centre crossed it and the body jittered at +-0.08 px/tick for 40 s (seg1-024,
+  seg1-037, seg1-039, seg3-017; OBSERVED, fine trace).
+- `FALLFIT` both planners plan a fall only where the rigid body keeps a side it can lean to from row to row (seg1-037/039: a shaft that bends from the right
+  of the column to the left under a lip). `LEDGEFIT` a walk off a ledge into a one-tile hole only where the body can lean away from the ledge (seg1-048: 4 px
+  on the ledge, a block at head height past the hole). `HALFJUMP` one row less of jump from a half block (seg1-063: 6.5 rows from the real feet, refused as
+  "goal above" for the whole trip). `JUMPFIT` a jump only up a hole the body fits through.
+- `CAPREPLAN` a plan longer than the path cap is made again with work cheap before the trip is refused (seg3-010; Montiago's "237 tiles for a goal 53
+  away"). `SWIMJUMP` / `SWIMTAKEOFF` out of a lake onto a ledge (seg3-041 34 s -> 4 s). `REACHSTOP` mine and place stop walking once in reach;
+  `WALKNEAR` a walk's last three tiles count a few px as headway. Inherited: `HOPONE`, `JUMPLEAN`, `ROUTESTAMP`, `DROPPOOL`, `CAREFULMINE`.
+
+Lab: `switch_hits`, the dig and fine traces above, and a second course row (`--move-part course2`: lake_ledge, lake_gap, lake_lip, place_pocket,
+pillar_torch, dig_tree, bridge_bump; with the new switches off the lake, pillar_torch and bridge_bump stations fail, OBSERVED on 9fbdd3b).
+
+## Numbers (real-move bench, 361 cases; regen327 vs this branch at b18bc9f, one run each)
+
+| | regen327 | movepass4r b18bc9f |
+|---|---|---|
+| all | 163 | **252** |
+| dig_to (123) | 39 | **88** |
+| go_to (108) | 64 | **80** |
+| build_up (28) | 6 | **17** |
+| bridge_to (15) | 3 | **12** |
+| go_near (23) / script go_to (25) | 17 / 9 | 19 / 10 |
+| explore (14) / return_home (13) / mine_until (7) / climb_out (5) | 13 / 3 / 7 / 2 | 14 / 3 / 7 / 2 |
+| seg1 / seg2 / seg3 / squad | 34 / 20 / 31 / 78 | 55 / 35 / 48 / 114 |
+| oracle dig (195) / foot (93) / build (25) | 69 / 61 / 9 | 131 / 82 / 14 |
+| deaths, falls | 0, 1 | 0, 0 |
+
+Flips: 92 gained, 3 lost. The losses: seg1-035 (a 29-tile dig through a cave at the 90 s limit; regen327 also timed out, but ended within the bench's two
+rows of the goal), squad-084 (go_to across the house, 10 s on regen327, timed out here after a bridge-and-dig plan), squad-208 ("arrived at (3188,410)" for a
+goal in the air, one column past the bench's tolerance). End classes, regen327 -> this branch: dig "gave up after 401 steps" 34 -> 0, dig "cannot get onto
+the next step" 31 -> 2, stuck "a way exists" 12 -> 5, blocked by a tile 11 -> 5, failed other 19 -> 6, timeouts (still busy) 35 -> 35, time limit 26 -> 24.
+
+Gates on the final commit (60b8257): being run (movement lab, CombatHarness travel course, full lab); numbers follow.
+
+## Coordinator findings handled
+
+- `agentfix: dig_to still refuses to dig out from under furniture it did not place` failed on b18bc9f (found by the moveplan builder): `DIGAROUND` stepped
+  aside and dug down beside the world's Work Bench the body stood in. Furniture in the body's own columns and rows is now refused as before (d83ecdd); the
+  agentfix section alone passes 25/0 (OBSERVED). seg1-042 (Ada's anvil under the body) is refused again, as on regen327.
+- The two craft rope checks (build_up climbs a 15-tile shaft by rope; climb_out by rope) failed on this branch: `ROPESTALL`'s stall mark started as NaN,
+  so every climbing tick counted and the climb was handed to blocks after 40 ticks, about 7 tiles up; the pillar then took the rope down. Reproduced with
+  `AL_ONLY_CRAFT=1` (20 pass / 2 fail; 22 / 0 with `LEVY_ROPESTALL=0` and with all rope and pillar switches off); fixed in 60b8257.
+- Deaths in the movement lab on this branch alone (d83ecdd, the real part): real-climb2 died "of a hazardous tile" at the desert's top after a faster climb
+  than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die. `CLIMBHAZARD` stops a climb
+  before it rises into a tile that hurts on touch (23bb414).
+- Respawn spread (rc328, 2 distinct columns): `AStand`, `AFit` and `AHazard` are unchanged on this branch (diff from 44332dff); `SINKGUARD` moves a held
+  body up only, never sideways. INFERRED: not this branch. AgentSafeRespawn is not on this branch, so it was not run here.
+- The moveplan builder found that the one-tile "no way" and the 13-minute lake pocket of the squad run were the combat AI holding an unreachable target;
+  their AGENTMARCH fix is on their branch. My own reading of the one-tile case (a queued place whose walk failed "no way") is consistent with it.
+
+## What still fails (biggest first)
+
+1. Long digs and trips past the bench's limits (35 still busy, 24 time limits): a 60-70 tile dig with a copper pickaxe needs 3 rows of blocks a tile at
+   30-45 ticks a block (a player's own pace, OBSERVED in the dig traces); return_home scripts (10 of 13 fail at 75 s).
+2. Goals in the air: go_to arrives at the nearest standable tile 3-4 rows under the goal and the bench's two-row rule counts it as not reached (seg1-036,
+   seg1-038, seg1-063, squad-016/021/111; INFERRED a bench rule, not movement). A dig past a goal in the open (seg2-010, seg1-054) cannot stand there.
+3. Ada's house: seg1-018 plans a jump through the roof. The view record names the roof's tiles "Trees" (palette 1), and the bench rebuilds the roof from it
+   (INFERRED: the record's palette, not the planner).
+4. Furniture the dig must not break: Ada's water droppers under the next row (seg2-024, seg1-007); refused by design.
+5. The squad run's explore that circled one pocket or drifted 200 tiles: explore marks a frontier tile bad only when QuickReach says no, and its walk is
+   walkOnly; not measured here (INFERRED from Builtins.PlanExplore).
+6. Variance: cases near the time limit flip between runs (seg1-025, seg1-037, seg1-080, seg2-037 each reached and timed out on different runs of nearly the
+   same code); one run per build is not enough to call a single flip.
+
+## Proposals for ordinary levies (not applied)
+
+- The lip: `ResolveLocalGoal`'s aim past a drop waypoint takes the same coin toss for every levy; a levy routed down a shaft can jitter on the lip the same
+  way (INFERRED; the CombatHarness course has no shafts). `DROPLIP`'s side test would apply as is.
+- A body set on a tile's centre is 2 px into a wall beside it (Regroup, Leisure, Sit set `NPC.Bottom`; INFERRED).
+- `FALLFIT` and `LEDGEFIT` are planner rules of the agent profile; the levy profile has the same AFit-per-row gap for its own (narrower) body checks.

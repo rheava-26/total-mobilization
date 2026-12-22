@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ▶ 11:4x `climbhome` (Opus, LOCAL, ports 9680-9689, branch climbhome off origin/rc328): the one area that didn't improve.
+        - The bench: return_home 3/13 (most hit 75 s still 50-238 tiles out; "207 tiles up, cannot climb"); climb_out 2/5, with the long ones at 0.5-0.8 TILES/S (46 of 129, 27 of 166 in 60 s); a 48-rise go_to timed out. The real runs: climb_rope 0/4, return_home 2/13.
+        - Plan:
+          - measure climb pace in lab shafts (60/120/200 rows) vs a player's real pace;
+          - find where the time goes, then fix agent-only with switches;
+          - ideas: fewer stalls, retrace the way down (breadcrumbs), a recall item from its own bag under its own switch;
+          - re-bench and gate.
       - ✅ ~11:3x OVERLAP FINAL (origin/overlap 2d7fd0db = moveplan + overlap + placefix 0d6c0e9a; told the integrator to merge it).
         - 14 agent-only rules, each with a switch and a lab A/B; recorder samples now carry `brain` and `move`.
         - Wait reconciled: AgentLeads counts a wait as leading; WAITGUARD's 4-tile strike stays; a new check: a rout during a wait → 66 tiles walked (off) vs 0 (on).

@@ -370,9 +370,10 @@ namespace Levy.Content.NPCs
 				if (depth < 0 && !TravelLegacy.On && _pathFromRoute && !Abilities.HasWings && TileNav.IsFloor(ax, fy + FallScanTiles + 1) && !TileNav.HasLava(ax, fy + FallScanTiles + 1)) depth = FallScanTiles;   // the route search takes a fall of exactly FallScanTiles; the scan above stops one row short
 				if (depth < 0 && PathSearch.Travel8On && _pathFromRoute && !Abilities.HasWings && _path.Count > 0 && _path[0].Y - NPC.Bottom.Y > 3 * 16f && Math.Abs((int)(_path[0].X / 16f) - ax) <= 2) depth = FallScanTiles;   // the route's next waypoint is down the column ahead, further than the scan above reaches: a long fall (a shaft) whose far floor the route search checked
 				// (agent) an agent body takes a player's fall damage: Levy's own footwork (no action of the agent's walking it) neither jumps a gap over a drop the agent's route search would refuse nor steps off one,
-				// and no walk steps off one (an idle body chased a Green Slime across a 40-deep shaft and died; LEVY_AGENTLEDGE)
-				bool agentDeep = Record != null && Record.AgentMode && AgentLedgeOn && !AgentDropSafe(ax, fy);
-				bool agentOwn = agentDeep && !(AgentCtl?.Goal.HasValue ?? false);
+				// and an action's walk off its route does not step off one; an action's walk on its route goes where the route search sent it (an idle body chased a Green Slime across a 40-deep shaft and died; LEVY_AGENTLEDGE)
+				bool agentAct = AgentCtl?.Goal.HasValue ?? false;
+				bool agentDeep = Record != null && Record.AgentMode && AgentLedgeOn && !(agentAct && _pathFromRoute) && !AgentDropSafe(ax, fy);
+				bool agentOwn = agentDeep && !agentAct;
 				// a narrow gap with floor on the far side: jump it rather than drop into a pit that cannot be climbed back out of
 				if ((depth < 0 || depth >= GapJumpMinDepthTiles) && !agentOwn && TryGapJump(ax, fy, dir, dyPx, ref jumpTiles)) return;
 				if (agentDeep) { SwitchHits.Hit("AGENTLEDGE"); _blocked = true; _blockedHard = true; BlockWhy = 7; return; }

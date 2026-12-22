@@ -518,6 +518,7 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 03:37 check-in: all alive. Pushes: agentevents 82a9473, movepass4r 05f9648, moveplan 1dd0432, run-1220-solo 4bed662. The regen327 squad bench is still running. Next keep-alive at ~04:08.
       - EVE 12-22 03:0x: "take as long as you need... double usage limit for the next week, and I have a free reset until December 24th... Use as many sub agents as you need."
         - PLAN (machines are the constraint: ≤3 tML-heavy jobs per 4-core box):
           - LOCAL: movepass4r-2 (dig/climb/water/place actions), agentevents, regen327 bench.

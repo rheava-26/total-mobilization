@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 20:27: parity2 full lab #2 on f431f72 (= rc328 + the parity work) = 649/0, ALL GREEN (72 exception lines = the lab's fault tests). Its report is near.
       - 19:56 check-in: climbhome 8a049f9 (pipe2: movelab, then the full lab, harness, recall kits, ROPEROOF A/B, abclimb); parity2 f431f72 (full lab); realgoto 4a4774d. Waiting on Eve: the .tmod docs trim; three more Ada games with the new GUIDE.
       - ✅✅ 3.1.28 SHIPPED 12-22 ~19:3x (integration f15670c; code = rc328 ea0a741d + the build.txt bump; local tag levy-3.1.28).
         - Built for tML 2026.08 (Levy.tmod 12.2 MB, sha 9f4f8b39…); .tmod and CHANGELOG in scratchpad/ship-3.1.28/out; sent to Eve.

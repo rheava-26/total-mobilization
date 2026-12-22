@@ -1,0 +1,67 @@
+{
+ "session": 9,
+ "model_requested": "claude-opus-5-5",
+ "model_init": "claude-opus-5-5",
+ "models_seen": {
+  "<synthetic>": 1
+ },
+ "exit_code": 1,
+ "wall_s": 1,
+ "ended_utc": "2026-12-21T02:56:37Z",
+ "result": {
+  "subtype": "success",
+  "is_error": true,
+  "duration_ms": 176,
+  "num_turns": 1,
+  "total_cost_usd": 0,
+  "usage": {
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 0,
+   "output_tokens": 0,
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 0,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "",
+   "iterations": [],
+   "speed": "standard",
+   "fallback_credit": null
+  },
+  "modelUsage": {},
+  "session_id": "1f0a1878-96fc-41c1-81fd-03d0141e0711",
+  "result": "You've hit your 5-hour limit \u00b7 resets 5:50am (UTC)"
+ },
+ "cost_usd": 0,
+ "tokens": {
+  "output_tokens_details": {
+   "thinking_tokens": 0
+  },
+  "input_tokens": 0,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "output_tokens": 0,
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 0,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "",
+  "iterations": [],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "tokens_source": "result event"
+}

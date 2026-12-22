@@ -6,3 +6,4 @@ Lessons:
 - Work bench/furnace placement needs 2 flat solid tiles; fill with stone first.
 - Wood armor needs ~75 wood total (breastplate 30). Trees near surface are sparse.
 Wish list: wood armor, iron bars, a sealed house for night, find a Merchant/shop, return to spawn bench, coins to buy from shop.
+- Lesson: deep cave (~y 650, x 3720s) with copper sword and 0 defense: Topaz Crawlers hit 12-23 each, dropped me 100->17. Retreat early at 50%; don't fight in the open. Iron vein found near (3785,695) by digging right from (3741,690). Autoexplore/mine_vein/go_to often stall in water and sand walls; hand digging with dig_hold works. climb_out script stalls in cave mazes.

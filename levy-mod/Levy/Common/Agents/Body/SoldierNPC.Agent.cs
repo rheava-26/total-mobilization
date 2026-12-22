@@ -330,6 +330,8 @@ namespace Levy.Content.NPCs
 		}
 		/// <summary>Lab switch: LEVY_SWIMTAKEOFF=0 lets a swimming body pass a route waypoint from two tiles off, as on land.</summary>
 		internal static readonly bool AgentSwimTakeoffOn = Environment.GetEnvironmentVariable("LEVY_SWIMTAKEOFF") != "0";
+		/// <summary>Lab switches (agent route following, SoldierNPC.Route.cs): LEVY_TAKEOFF=0 passes a jump's takeoff waypoint from 36 px off, as an ordinary levy does; LEVY_REFEED=0 hands the route's path to the movement code only when the leg's end moves.</summary>
+		internal static readonly bool AgentTakeoffOn = Environment.GetEnvironmentVariable("LEVY_TAKEOFF") != "0", AgentRefeedOn = Environment.GetEnvironmentVariable("LEVY_REFEED") != "0";
 		/// <summary>Lab switch: LEVY_SWIMJUMP=0 keeps a swimming body from jumping (it only swims up, and a bank over the water's surface stays out of reach).</summary>
 		internal static readonly bool AgentSwimJumpOn = Environment.GetEnvironmentVariable("LEVY_SWIMJUMP") != "0";
 		/// <summary>

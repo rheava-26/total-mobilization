@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 23:53 quiet: climbhome benching (b2452df); realgoto gates (ETA 04-05 UTC); waiting on Eve.
       - 23:41 the run doc is corrected (run-1222-solo 4896ed1) with realmoves_truth.py: go_to 37/81 (46%) → 25/58 (43%); dig_to 6/31 → 11/38; explore 4/43 → 12/49. The reading is unchanged.
       - ✅ 23:22 REALGOTO CAUSE TABLE (its own words; the final report is ETA 04:00-05:00 UTC):
         - CORRECTION to the d1-d3 doc: the extractor MISREAD outcomes. Re-tallied from end events (new realmoves_truth.py): go_to done 25/58 (d) vs 37/81 (c), ~43% vs 46%, so still flat, but the d trips are LONGER (median 55 tiles vs 18 on the bench). "Stuck doubled" only because Ada ran the go_to SCRIPT 24× vs 10×; the per-script stuck rate is unchanged (~1/3).

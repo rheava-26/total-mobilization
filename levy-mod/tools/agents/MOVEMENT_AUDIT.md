@@ -1084,3 +1084,81 @@ What the body did, checked against it:
   climbs mine only overhead, with the bag's pickaxe through `ItemCheck` (`MineAction`), and what they mine drops as items.
 - **Recall** (pre-existing, found in this check): `UseItemAction` moved the body home on the press. **Fixed (LEVY_RECALLTIME):** it now
   moves the body half way through the item's use time (45 ticks for a mirror), where `Player.ItemCheck` moves a player.
+
+## Where the time went (OBSERVED)
+
+- **The real-move bench's climb cases** (40: return_home 13, climb_out 5, and every case with a rise of 20 rows or more; base rc328 on
+  this machine reaches 7, b18bc9f reached 8). Summing the running action's own progress words per 15 ticks over the 40 trials: dig 778 s,
+  walk 429 s, mining overhead in a climb 197 s, platforms 87 s, steps 64 s, planning 44 s, jumps 43 s, blocks 35 s, rope 30 s, pillar jumps
+  26 s. Most real return_home cases are 100-250 rows down with rock between the body and home, so the trip is a long dig with a Copper
+  Pickaxe (45 ticks a block, a player's pace: the bench's 75 s limit cannot be met by anyone there) or a climb.
+- **Climbs that left an open way** (traces): seg2-039, 17 tiles from home at 75 s: the climb leg walked onto a "step" three columns to
+  the side, a vine nook beside the open 4-wide spawn shaft, and from there dug up through dirt at x 3202-3203, two blocks a row, a row
+  per pillar jump, re-planned every row. seg2-032: climb_out went straight up into the rock beside a cave that leads up. squad-122: the
+  rope was tried for 4.25 s under solid rock (three refused pieces) before every pillar.
+- **The climb lab** (`--move-part climb`, new: shafts 60, 120 and 200 rows deep, 2 wide and 1 wide; two winding caves; a 90-row detour;
+  kits blocks, platforms, rope, mixed, each with a Copper Pickaxe and torches) on the base build with only the lab added (28aaf55e):
+  - blocks: climb_out **0.23 rows/s**: the climb counted only rope and platforms, so with blocks it dug 45-degree stairs into the rock
+    beside the open shaft. build_up (the pillar) 1.06 rows/s, one block a jump.
+  - platforms: **0.99 rows/s** for climb_out, build_up and go_to alike: the body, set down on a tile's centre, overlapped the shaft's
+    wall by 2 px, so every cycle mined the wall over its head, and the wall rows out of the arm's reach turned every cycle into a
+    one-row pillar jump (55 platforms for 60 rows).
+  - rope: **3.0 rows/s**: the body stopped on the rope for every piece and emptied its hands before the next (16 ticks a piece), and
+    a piece went up only within the plain 4-row reach (the rope's own reach is 7).
+  - mixed (60 rope, platforms, blocks): the rope ran out two rows under the top of the 60-row shaft, the climb let go of the rope,
+    and the body **fell 60 rows and died**; the same in the 120- and 200-row shafts (4 deaths in 23 trials).
+
+## What changed (agent-only; each has a `LEVY_*=0` switch)
+
+Climbing:
+- **ROPEPACE** (`RopeUpAction.PaceTick`): rope is hung while climbing: the use button stays held (`HeldPlacer`), a piece goes up over the
+  rope's top each time the rope's own use time allows and within the rope's own reach (tileBoost 3), and the body climbs with a player's
+  rope climb (0.2 px a tick faster each tick up to 3, then 0.02 up to 8) while rope is over its head. 3.0 -> 6.85-7.3 rows/s.
+- **ROPEHANG** (`RopeUpAction.Tick`): a rope climb that cannot go on in mid-air (out of rope, a block over it, no ground at the top)
+  keeps hold of the rope, puts a platform or block from the bag under its feet beside the rope (in the first row whose top is at or under
+  the feet: a platform in a row the feet reach into by 0.9 px let the body fall through it), stands on it and hands the climb on. The
+  mixed kit's three deaths in the shafts are gone. The final movepass4r rule (055d200: done at a shaft's mouth, handed to blocks
+  elsewhere) is kept; the handover now starts from a piece the body stands on.
+- **ROPEROOF** (`ClimbUpAction.StartRope`): no rope climb starts under a block within two rows over the head; the platforms or blocks
+  start at once (squad-122's 4.25 s of refused pieces).
+- **PILLARMULTI** (`PillarUpAction`): the use button is held through a pillar jump, so a block goes into every row the feet clear while
+  it is in reach (2 rows under the feet at most), not one a jump.
+- **PILLARSTEP** (`PillarUpAction`): where a wall or block beside the column holds a block (a walled shaft), one block goes in at the top
+  of the jump in the row just under the feet and the body lands on it: the wall steps of the parity table, 6 rows a jump, a block for
+  them. Climbs of a row or two fill under the feet as before (a 1-row climb leg of a trip looped jump after jump without a block until
+  this was added).
+- **PLATSTEP** (`BuildUpAction`): with open air seven rows over the head and the full 6-row jump, the platform goes five rows over the
+  feet (six over the floor), not three.
+- **BUALIGN** (`BuildUpAction`): a body a few px into the shaft's wall slides off it (at most 2 px a tick, 20 ticks), as the pillar's
+  PILLARALIGN does, instead of mining the wall at every row. With PLATSTEP: 0.99 -> 9.8 rows/s.
+- **CLIMBSTAY** (`BuildUpAction`): a ledge to the side is no step when the body's own column is open higher than the ledge's (seg2-039's
+  vine nook).
+- **CLIMBBLOCKS** (`Climber`): blocks in the bag climb too (pillar), before stairs are dug; 0.23 -> 9.0 rows/s in the 60-row shaft.
+- **CLIMBWALK** (`Climber.WalkUp`): climb_out (and the climb of go_to and return_home) first walks the open way up that gains the most
+  height for the walk (a walk-only flood of the planner, 60 tiles each side; a row counts as 4 tiles of walking, 12 when rock is over
+  the body), at most three times.
+- **LEGROPE** (`TravelAction.StartLeg`): a trip's climb leg uses rope when the bag holds rope for the whole climb, the column is open over
+  it and there is ground to step onto at the top (rope is the quickest climb, 7 rows a second).
+- **JUMPPARITY** (`MovementAbilities.ApplyPlayerJump`, `SoldierNPC.JumpSpeedFor`): see the parity check.
+
+Getting home:
+- **BREADCRUMB** (`Trail`, `GoToScript.CrumbStep`): the body records where it stood (a point every 3 tiles walking, swimming or on a
+  rope; a loop is cut out when it comes back near where it stood; a teleport or a death starts it again). return_home with home 12 rows
+  or more above goes back along the trail a stretch at a time (36 tiles of trail, at most 28 tiles away, each a go_to of its own, so a
+  drop it fell down is climbed), when the trail starts within 20 tiles of home, passes within 8 tiles of the body, is at most 8 times
+  the straight way plus 80 tiles, and the straight way is 30% rock or more; three stretches failing in a row, or home no longer deep, and
+  it plans straight for home. The bench cannot show it (a bench case starts from a teleport, with no trail); the climb lab's detour can.
+- **RECALL** (`GoToScript`): return_home used a Magic Mirror, Ice Mirror, Cell Phone, Shellphone or Recall Potion whenever the bag had
+  one; it now uses a mirror when home is more than 30 tiles away and a Recall Potion (used up) only past 100 tiles or 40 rows. Off, it
+  always walks and climbs. The run_script tool text says so.
+- **RECALLTIME** (`UseItemAction`): see the parity check.
+- **TRIPSAYS** (`GoToScript.Progress`, `Climber.Describe`): the result says how far the trip got (rows up and tiles across left, the
+  distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,
+  platforms, Wood or blocks, and no pickaxe").
+
+Tool texts: run_script (return_home's recall rule; climb_out walks an open way first and climbs with blocks too), build_up and rope_up
+(the rope hung while climbing, the hand-over to a platform or block beside the rope, blocks as wall steps).
+
+Lab: `AgentClimbLab.cs` (`lab_climb_course`), `agentlink_test.py --move-part climb` (`--climb-trials station/call/kit`, `--climb-kits`,
+`--climb-limit`; `climb_results.jsonl` with rows, rows per second, the time to the goal row and where the time went), `HeldPlacer`
+(`AgentTorch.cs`).

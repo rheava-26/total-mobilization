@@ -302,6 +302,9 @@ namespace Levy.Common.Agents.Body
 			if (_dropping) b.KeyDropMode = 1;   // the held key walks off the edge (a drop deeper than a safe fall is still refused)
 			b.Steer = true; // a dig step is a tile or two through the passage the dig cut: walked straight, not routed (a route to it wandered 300 tiles in a real cave)
 			var w = _walk.Step(b);
+			// (agent) the feet on the step itself count as the step reached, also when the walk was aimed at the stand beside it (the step had no floor when it was planned):
+			// a body that dropped onto the step was walked at a stand a wall kept it 1 px from, for 150 ticks a step (seg1-036; LEVY_DIGFEET)
+			if (DigFeetOn && w == null && _walk.Stand != _next && b.FeetTile == _next && b.Npc.AgentGrounded) { w = AgentActionResult.Success($"on the step ({_next.X},{_next.Y})"); b.Goal = null; SwitchHits.Hit("DIGFEET"); }
 			Progress = $"dig step {_steps}, {_mined} blocks mined";
 			if (w == null && _walk.Ticks < 150) return null;
 			if (AgentLinkLab.On) Tr($"walk to ({_walk.Stand.X},{_walk.Stand.Y}) {(w == null ? "timed out" : w.Ok ? "arrived" : "failed: " + w.Reason)} after {_walk.Ticks} ticks; feet ({b.FeetTile.X},{b.FeetTile.Y}) still {b.Npc.StillReason()}");
@@ -459,6 +462,8 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_DIGAROUND=0 stops a dig at furniture in a step's way at once (no step straight down or aside).</summary>
 		internal static readonly bool DigAroundOn = Environment.GetEnvironmentVariable("LEVY_DIGAROUND") != "0";
 		private int _sideSteps, _holdTries;
+		/// <summary>Lab switch: LEVY_DIGFEET=0 counts a dig step reached only at the walk's stand (feet already on the step beside it walk on).</summary>
+		internal static readonly bool DigFeetOn = Environment.GetEnvironmentVariable("LEVY_DIGFEET") != "0";
 		/// <summary>Lab switch: LEVY_DIGHOLD=0 leaves a slope or a tile corner under the body above a step down as it is (the step is walked at until the dig gives up).</summary>
 		internal static readonly bool DigHoldOn = Environment.GetEnvironmentVariable("LEVY_DIGHOLD") != "0";
 		/// <summary>The solid tiles the body's box (and the pixel under it) touches, down to the step's row: what holds it above a step down. Not furniture, not a block under a tree, not beside lava.</summary>

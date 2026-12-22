@@ -282,6 +282,8 @@ namespace Levy.Common.Agents.Body
 			if (w == null && _walk.Ticks < 150) return null;
 			if (AgentLinkLab.On) Tr($"walk to ({_walk.Stand.X},{_walk.Stand.Y}) {(w == null ? "timed out" : w.Ok ? "arrived" : "failed: " + w.Reason)} after {_walk.Ticks} ticks; feet ({b.FeetTile.X},{b.FeetTile.Y}) still {b.Npc.StillReason()}");
 			_walk = null; b.Goal = null; _dropping = false; b.KeyDropMode = 0;
+			// (agent) on the step the body plants its feet: it arrived with run speed still on it and slid on into the next column while the next piece went down (seg2-006 slid off its bridge's end; LEVY_DIGSTOP)
+			if (DigStopOn && w != null && w.Ok && b.Npc.AgentGrounded && Math.Abs(b.Npc.NPC.velocity.X) > 0.1f) { b.Npc.NPC.velocity.X = 0f; SwitchHits.Hit("DIGSTOP"); }
 			// the step was not reached and nothing changed (the body cannot get onto it): three times running ends the dig with the reason, instead of planning the same step until the time runs out.
 			// An "arrival" that moved nothing (the walk went to the tile the body already stood on, because the step itself had no floor) counts the same (LEVY_DIGSPIN): 12 digs planned that step 401 times in 8 s
 			var fe = b.FeetTile; int placed = _stairBlocks + _bridged;
@@ -392,6 +394,8 @@ namespace Levy.Common.Agents.Body
 		internal static readonly bool DigBridgeOn = Environment.GetEnvironmentVariable("LEVY_DIGBRIDGE") != "0";
 		/// <summary>Lab switch: LEVY_DIGSPIN=0 counts only a walk that timed out toward the dig's "cannot get onto the next step" (an arrival that moved nothing is planned again).</summary>
 		internal static readonly bool DigSpinOn = Environment.GetEnvironmentVariable("LEVY_DIGSPIN") != "0";
+		/// <summary>Lab switch: LEVY_DIGSTOP=0 lets the body keep the speed it arrived on a dig step with.</summary>
+		internal static readonly bool DigStopOn = Environment.GetEnvironmentVariable("LEVY_DIGSTOP") != "0";
 		/// <summary>Lab switch: LEVY_DIGDROPCAP=0 lets a dig toward a goal level with the feet or above walk off a step into any hole it survives.</summary>
 		internal static readonly bool DigDropCapOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPCAP") != "0";
 		/// <summary>Lab switch: LEVY_DIGBESIDE=0 keeps "dig down beside the hole" for the rest of the dig once a step chose it.</summary>

@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 11:23 check-in:
+        - movepass4r 6fe7a98: gates on dd241f3 written to MOVEMENT_AUDIT (movement lab, CombatHarness, full lab; deaths and rope checks verified); now re-benching the climb/rope cases.
+        - overlap f08ab92: the merged tip (overlap + placefix) full lab 504/9 = the hidden-zombie cascade + the known 3; every overlap and placefix check passes.
+        - rc328 413b35b (integrator notes).
       - 11:21 integrator: AL_ONLY_MOVE on rc328 5c1a5a6 = 192/219 ok, 154 reached, 3 deaths (real05-underground, real-explore2, real-climb2), 389 stuck spells. moveplan's tip had 191/154/3/400 on a different ShipWorld copy.
         - CLIMBHAZARD (now in rc328 785ca63) targets real-climb2.
         - The respawn world-load check (the slime chase into the shaft) should be fixed by combatleash's AGENTLEDGE.

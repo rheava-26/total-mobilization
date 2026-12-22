@@ -353,6 +353,22 @@ namespace Levy.Common.Agents.Link
 				}
 				finally { PlayerRules.UseSpeed = was; }
 			};
+			// AGENTMELEEHIT: the body's own melee strike (MeleeEffects.StrikeNpc, the code its swings use) run n times on a held target (life put back each time), switch off and on: the mean damage and the knockback used
+			AgentAdmin.Extra["lab_p2_meleehit"] = j =>
+			{
+				var s = Body(A(j)); var npc = Main.npc[(int)j["who"]]; int n = (int?)j["n"] ?? 200; var it = new Item(); it.SetDefaults((int?)j["item"] ?? ItemID.NightsEdge); bool was = PlayerRules.MeleeHit;
+				int dmg = Math.Max(1, (int)(s.WeaponDamage(it) * s.DamageMultiplier));
+				JObject Run(bool on)
+				{
+					PlayerRules.MeleeHit = on; long sum = 0; int life = npc.life;
+					for (int k = 0; k < n; k++) { int done = global::Levy.Common.Weapons.MeleeEffects.StrikeNpc(s, it, npc, dmg, 1, false, it.knockBack, out _); sum += done; npc.life = life; npc.velocity = Vector2.Zero; }
+					return new JObject { ["mean"] = Math.Round((double)sum / n, 2), ["knockback"] = Math.Round(global::Levy.Common.Weapons.MeleeEffects.LastStrikeKnockback, 2) };
+				}
+				try { return new JObject { ["damage"] = dmg, ["defense"] = npc.defense, ["item_kb"] = it.knockBack, ["armor_pen"] = s.Dummy?.GetWeaponArmorPenetration(it) ?? -1, ["off"] = Run(false), ["on"] = Run(true) }; }
+				finally { PlayerRules.MeleeHit = was; }
+			};
+			// AGENTHAZARDS: what the body carries from touching tiles (suffocation ticks, hazard hits)
+			AgentAdmin.Extra["lab_p2_hazard"] = j => { var s = Body(A(j)); return new JObject { ["suffocate_ticks"] = s.SuffocateTicks, ["hazard_hits"] = s.HazardHits }; };
 			// a body's life set (keeps it out of the lab's hp_low pause while a fight runs)
 			AgentAdmin.Extra["lab_p2_life"] = j => { var a = A(j); var s = Body(a); int v = (int)Math.Clamp((long)j["life"], 1, s.NPC.lifeMax); s.NPC.life = v; if (s.Record != null) s.Record.CurrentHp = v; if ((bool?)j["clear_sickness"] ?? false) s.PotionSickness = 0; return new JObject { ["life"] = v, ["max"] = s.NPC.lifeMax, ["potion_sickness"] = s.PotionSickness }; };
 		}

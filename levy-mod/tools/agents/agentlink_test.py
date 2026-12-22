@@ -1071,6 +1071,42 @@ def e2e_parity2(tk, adm):
         note(f"parity2 AGENTUSESPEED: {json.dumps(ut)}")
         check("parity2 AGENTUSESPEED: with Feral Claws the body swings a Night's Edge at its listed use time with the switch off and at a player's use time and animation with it on", ut["off"] == [ut["use_time"], ut["use_anim"]] and ut["on"] == ut["player"] and ut["on"][0] < ut["use_time"] and ut["melee_speed"] > 1.0, json.dumps(ut))
 
+    def g_hazards():
+        HX = S + 90
+        floor0 = admin("lab_tiles", at=[[HX + dx, y0] for dx in (-1, 0, 1)])
+        def hot():
+            ready(HX); admin("lab_set_tiles", tiles=[[HX + dx, y0, 58] for dx in (-1, 0, 1)])   # hellstone under the body
+            admin("lab_p2_pin", agent=aid, x=HX, y=F); admin("lab_p2_watch", agent=aid)
+            try: time.sleep(2.0); b = admin("lab_p2_body", agent=aid)
+            finally:
+                dr = admin("lab_p2_watch", agent=aid, read=True)["drops"]; admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True)
+                admin("lab_set_tiles", tiles=[[HX + dx, y0, floor0[i]] for i, dx in enumerate((-1, 0, 1))]); admin("lab_heal")
+            return dict(buffs=b["buffs"], lost=sum(d[1] for d in dr))
+        off, on = ab("AGENTHAZARDS", hot)
+        check("parity2 AGENTHAZARDS: with the switch off a body on hellstone catches Levy's On Fire! (3 s, 4 life a second)", "On Fire!" in off["buffs"] and "Burning" not in off["buffs"], json.dumps(off))
+        check("parity2 AGENTHAZARDS: with it on it burns as a player does (Player.ApplyTouchDamage: Burning while touched, 30 life a second)", "Burning" in on["buffs"] and on["lost"] >= 2 * max(1, off["lost"]) and on["lost"] >= 30, json.dumps(on))
+        def sand():
+            ready(HX); admin("lab_p2_pin", agent=aid, x=HX, y=F)
+            admin("lab_set_tiles", tiles=[[HX, F - k, 53] for k in range(3)])   # a column of sand where the body stands
+            h0 = admin("lab_p2_hazard", agent=aid); admin("lab_p2_watch", agent=aid)
+            try: time.sleep(2.0); b = admin("lab_p2_body", agent=aid); h1 = admin("lab_p2_hazard", agent=aid)
+            finally:
+                dr = admin("lab_p2_watch", agent=aid, read=True)["drops"]; admin("lab_p2_watch", agent=aid, off=True); admin("lab_p2_pin", agent=aid, off=True)
+                admin("lab_set_tiles", tiles=[[HX + dx, F - k, -1] for dx in (-1, 0, 1) for k in range(4)]); admin("lab_heal")
+            return dict(buffs=b["buffs"], lost=sum(d[1] for d in dr), suffocate_ticks=h1["suffocate_ticks"] - h0["suffocate_ticks"])
+        off, on = ab("AGENTHAZARDS", sand)
+        check("parity2 AGENTHAZARDS: with the switch off a body inside sand never suffocates (Levy's rule)", off["suffocate_ticks"] == 0 and "Suffocation" not in off["buffs"], json.dumps(off))
+        check("parity2 AGENTHAZARDS: with it on it suffocates as a player does (Suffocation after 5 touches, 20 life a second)", on["suffocate_ticks"] > 30 and on["lost"] >= 20, json.dumps(on))
+
+    def g_meleehit():
+        ready(S); w = spawn(3, S + 20, F - 1, hold=True); admin("lab_p2_npc", who=w, life=100000, defense=30)
+        admin("lab_p2_acc", agent=aid, slot=0, item=3212); admin("lab_p2_acc", agent=aid, slot=1, item=536); time.sleep(1.5)   # Shark Tooth Necklace (+5 armor penetration), Titan Glove (melee knockback x2)
+        try: mh = admin("lab_p2_meleehit", agent=aid, who=w, item=273, n=200)
+        finally: admin("lab_p2_acc", agent=aid, slot=0, item=0); admin("lab_p2_acc", agent=aid, slot=1, item=0); clear()
+        note(f"parity2 AGENTMELEEHIT: {json.dumps(mh)}")
+        check("parity2 AGENTMELEEHIT: with the switch off a melee strike carries the item's own knockback and no armor penetration from the gear", abs(mh["off"]["knockback"] - mh["item_kb"]) < 0.01, json.dumps(mh))
+        check("parity2 AGENTMELEEHIT: with it on it carries the player's (Titan Glove doubles the knockback; the necklace's 5 armor penetration adds about 2.5 a hit against defense 30)", mh["on"]["knockback"] >= 1.9 * mh["item_kb"] and mh["armor_pen"] >= 5 and 1.5 <= mh["on"]["mean"] - mh["off"]["mean"] <= 3.5, json.dumps(mh))
+
     # ---------------------------------------------------------------- TASK 3 questions for Eve (off by default): a Levy mechanic that reaches the body because it is a levy
     def g_armory():
         AX = S - 60
@@ -1113,7 +1149,7 @@ def e2e_parity2(tk, adm):
         finally: admin("lab_p2_levies", drop=True)
 
     groups = [("formation", g_formation), ("fight", g_fight), ("iframes", g_iframes), ("death", g_death), ("drown", g_drown), ("lava", g_lava), ("whip", g_whip), ("dodge", g_dodge),
-              ("mana", g_mana), ("usespeed", g_usespeed), ("armory", g_armory), ("stations", g_stations), ("levy", g_levy)]
+              ("mana", g_mana), ("usespeed", g_usespeed), ("hazards", g_hazards), ("meleehit", g_meleehit), ("armory", g_armory), ("stations", g_stations), ("levy", g_levy)]
     try:
         for name, fn in groups:
             if only and name not in only: continue
@@ -1124,7 +1160,7 @@ def e2e_parity2(tk, adm):
     finally:
         try:
             clear(); adm_try("lab_p2_levies", drop=True); adm_try("lab_p2_pin", agent=aid, off=True); adm_try("lab_p2_watch", agent=aid, off=True); adm_try("lab_p2_fear", agent=aid, end=True)
-            adm_try("lab_p2_acc", agent=aid, slot=0, item=0); adm_try("lab_p2_cmd_buff", buff=29, off=True); adm_try("lab_p2_body", agent=aid, crystals=0, fruit=0, mana_crystals=0)
+            adm_try("lab_p2_acc", agent=aid, slot=0, item=0); adm_try("lab_p2_acc", agent=aid, slot=1, item=0); adm_try("lab_p2_cmd_buff", buff=29, off=True); adm_try("lab_p2_body", agent=aid, crystals=0, fruit=0, mana_crystals=0)
             if made2[0]: adm_try("lab_remove_agent", agent="p2b")
             for n in defaults: admin("lab_p2_switch", name=n, on=defaults[n])
             if not (adm_try("lab_p2_body", agent=aid) or {}).get("has_body"): adm_try("lab_respawn_body", agent=aid)

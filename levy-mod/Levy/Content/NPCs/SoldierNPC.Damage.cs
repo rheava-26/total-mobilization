@@ -64,7 +64,7 @@ namespace Levy.Content.NPCs
 			if (!IsAlive) return;
 			Bleedout_Update(); // Calamity's Chalice of the Blood God: the part of a hit it deferred is taken a little each tick, as a player takes it (SoldierNPC.Bleedout.cs)
 			if (!IsAlive) return;
-			if (IsAlive && ImmuneTime == 0) TileHazards(); // spikes, thorns, meteorite and the like, when the setting is on (SoldierNPC.TileHazards.cs)
+			if (IsAlive && (ImmuneTime == 0 || AgentHazardRule)) TileHazards(); // spikes, thorns, meteorite and the like, when the setting is on (SoldierNPC.TileHazards.cs); an agent body's touch step runs every tick and keeps its own cooldown (AGENTHAZARDS)
 			if (!IsAlive) return;
 			Regen();
 			Potions();

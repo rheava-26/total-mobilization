@@ -53,16 +53,22 @@ namespace Levy.Common.Agents.Parity
 		/// <summary>LEVY_AGENTUSESPEED=0: the combat AI uses a weapon at its listed use time. On: at the use time and animation a player gets (CombinedHooks.TotalUseTime / TotalAnimationTime: attack speed from gear and buffs).</summary>
 		public static bool UseSpeed = Env("LEVY_AGENTUSESPEED");
 
+		/// <summary>LEVY_AGENTHAZARDS=0: tile hazards hurt an agent body as a levy (only with the SoldiersTakeTileHazards setting, hot tiles give On Fire! for 3 s, sand and slush never suffocate, spikes start the general window). On: as a player
+		/// (Player.GetHurtTile / ApplyTouchDamage) whatever the setting says: hot tiles give Burning while touched, a body inside sand or slush suffocates, spikes start their own cooldown (slot 0).</summary>
+		public static bool Hazards = Env("LEVY_AGENTHAZARDS");
+		/// <summary>LEVY_AGENTMELEEHIT=0: an agent body's melee swing strikes with the item's own knockback and no armor penetration from its gear. On: as Player.ProcessHitAgainstNPC (GetWeaponKnockback, GetWeaponArmorPenetration, the damage roll with its luck).</summary>
+		public static bool MeleeHit = Env("LEVY_AGENTMELEEHIT");
+
 		/// <summary>The compiled-in default of each switch: true for a fix (a Terraria mechanic a player with the same gear gets differently), false for a question for Eve (a Levy mechanic that reaches the body because it is a levy).</summary>
 		public static bool DefaultOn(string name) => name switch { "AGENTARMORY" or "AGENTSTATIONS" or "AGENTARMYBUFFS" or "AGENTFEAR" or "AGENTDMGSETTING" => false, _ => true };
 
 		/// <summary>The switches by name (lab_p2_switch).</summary>
-		public static readonly string[] Names = { "AGENTFORMATION", "FIGHTLOSING", "AGENTIFRAMES", "AGENTRESPAWN", "AGENTDEATHDROP", "AGENTDROWN", "AGENTARMORY", "AGENTSTATIONS", "AGENTARMYBUFFS", "AGENTFEAR", "AGENTDMGSETTING", "AGENTWHIP", "AGENTDODGE", "AGENTMANA", "AGENTLAVA", "AGENTUSESPEED" };
+		public static readonly string[] Names = { "AGENTFORMATION", "FIGHTLOSING", "AGENTIFRAMES", "AGENTRESPAWN", "AGENTDEATHDROP", "AGENTDROWN", "AGENTARMORY", "AGENTSTATIONS", "AGENTARMYBUFFS", "AGENTFEAR", "AGENTDMGSETTING", "AGENTWHIP", "AGENTDODGE", "AGENTMANA", "AGENTLAVA", "AGENTUSESPEED", "AGENTHAZARDS", "AGENTMELEEHIT" };
 		public static bool Get(string name) => name switch
 		{
 			"AGENTFORMATION" => NoFormation, "FIGHTLOSING" => FightLosing, "AGENTIFRAMES" => FullIFrames, "AGENTRESPAWN" => PlayerRespawn, "AGENTDEATHDROP" => DeathDrop, "AGENTDROWN" => Drown,
 			"AGENTARMORY" => NoArmoryPotions, "AGENTSTATIONS" => OwnStations, "AGENTARMYBUFFS" => NoArmyBuffs, "AGENTFEAR" => NoFear, "AGENTDMGSETTING" => NoDamageSetting, "AGENTWHIP" => PlayerWhip,
-			"AGENTDODGE" => Dodges, "AGENTMANA" => PlayerMana, "AGENTLAVA" => PlayerLava, "AGENTUSESPEED" => UseSpeed,
+			"AGENTDODGE" => Dodges, "AGENTMANA" => PlayerMana, "AGENTLAVA" => PlayerLava, "AGENTUSESPEED" => UseSpeed, "AGENTHAZARDS" => Hazards, "AGENTMELEEHIT" => MeleeHit,
 			_ => throw new ArgumentException("no parity2 switch " + name),
 		};
 		public static void Set(string name, bool on)
@@ -73,6 +79,7 @@ namespace Levy.Common.Agents.Parity
 				case "AGENTDEATHDROP": DeathDrop = on; break; case "AGENTDROWN": Drown = on; break; case "AGENTARMORY": NoArmoryPotions = on; break; case "AGENTSTATIONS": OwnStations = on; break;
 				case "AGENTARMYBUFFS": NoArmyBuffs = on; break; case "AGENTFEAR": NoFear = on; break; case "AGENTDMGSETTING": NoDamageSetting = on; break; case "AGENTWHIP": PlayerWhip = on; break;
 				case "AGENTDODGE": Dodges = on; break; case "AGENTMANA": PlayerMana = on; break; case "AGENTLAVA": PlayerLava = on; break; case "AGENTUSESPEED": UseSpeed = on; break;
+				case "AGENTHAZARDS": Hazards = on; break; case "AGENTMELEEHIT": MeleeHit = on; break;
 				default: throw new ArgumentException("no parity2 switch " + name);
 			}
 		}

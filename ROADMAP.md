@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 21:38 the sq1220 bench on the SHIPPED code ea0a741d (rc328 d88605d, results docs/agents/realmoves/sq1220_ship328 + sq1220x_ship328): 174/308, 0 deaths (moveplan base 163, tip 173; combatleash 176).
+        - go_to 88/172, go_near 35/42, dig_to 21/45; sq1 96/168, sq2 78/140.
+        - Hostile extras: 15/21 non-wait reached; x4-cap / x4-up48 time out. One death: a 174-tile go_to with only a Copper Pickaxe fought two Gyrators for 11 s (landing hits, so no write-off). That's the hopeless-fight case; parity2's fight_losing event now tells the agent.
+        - The integrator is DONE and the solo machine is free.
       - 20:58: climbhome 85003f0. Its full lab, stopped at 295 checks, had 2 regressions (the agentfix shaft go_to; craft rope build_up ending at the mouth and falling) → ROPEMOUTH; repro running. realgoto 35cc3ea. Eve hasn't answered the parity questions yet.
       - ✅ ~20:5x PARITY2 FINAL & MERGED into integration (8b77727; parity2 a711534, code f431f72). PARITY_AUDIT.md: 40 rows cited from decompiled tML; 15 same / 13 fixed / 4 proposals / 8 questions.
         - FIXES (default ON):

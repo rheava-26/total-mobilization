@@ -518,6 +518,7 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 05:41 check-in: this box up 2:41. movepass4r b18bc9f (candidate bench, seg1 running); moveplan 3942b59. The squad session says "waiting on builder's moveplan branch; 5 lab servers up". placefix still not on origin (no reply yet); solo f6e69aa.
       - 05:3x movepass4r-2 progress (STATE.md): FINAL CANDIDATE b18bc9f, full bench running.
         - ~20 more switches since bda2e7d: CAPREPLAN DIGAROUND DIGHOLD DIGFEET DIGEMBED DIGANCHOR ROPELAND BRIDGEREFILL DROPLIP HALFJUMP LEDGEFIT FALLFIT DIGLIP, and a side-step drop.
         - The only complete bench segment so far is bda2e7d seg1 vs regen327 seg1 (79 cases): 34 → 46 reached (dig_to 7 → 12, go_to 19 → 20), falls 1 → 0. The real run had 16/79.

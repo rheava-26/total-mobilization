@@ -90,8 +90,9 @@ namespace Levy.Common.Agents.Body
 				prev = p;
 			}
 			len /= 16.0; double straight = Vector2.Distance(n.Bottom, TileNav.BottomCentre(Stand.X, Stand.Y)) / 16.0;
-			double cap = (bnd ?? Bounds.None).PathCap(straight);
-			if (len > cap) return $"refused: the planned route to ({Stand.X},{Stand.Y}) is {len:0} tiles long for a goal {straight:0} tiles away (cap {cap:0} = {(bnd ?? Bounds.None).RatioOrDefault:0.#} x the straight distance + {(bnd ?? Bounds.None).SlackOrDefault} tiles), and it goes as far as ({farTile.X},{farTile.Y}). Take the goal in stages, dig_to straight at it, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)";
+			double capBase = CapBase(n.Bottom, Stand, straight, out string capWords);
+			double cap = (bnd ?? Bounds.None).PathCap(capBase);
+			if (len > cap) return $"refused: the planned route to ({Stand.X},{Stand.Y}) is {len:0} tiles long for a goal {straight:0} tiles away (cap {cap:0} = {(bnd ?? Bounds.None).RatioOrDefault:0.#} x {capWords} + {(bnd ?? Bounds.None).SlackOrDefault} tiles), and it goes as far as ({farTile.X},{farTile.Y}). Take the goal in stages, dig_to straight at it, or raise max_path_ratio / path_slack (set_bounds, or the bounds argument)";
 			if (bnd != null && !bnd.Empty && a != null && bnd.Violation(a, Stand.X, Stand.Y) == null)
 				for (int i = 0; i < rt.Pts.Count; i += Math.Max(1, rt.Pts.Count / 40))
 				{
@@ -99,6 +100,22 @@ namespace Levy.Common.Agents.Body
 					if (bnd.Violation(a, tx, ty) is string v) return $"refused: the planned route leaves your bounds at ({tx},{ty}): {v}; the goal is inside them but the way there is not. Go in stages, or widen the bounds";
 				}
 			return null;
+		}
+
+		/// <summary>Lab switch: LEVY_CAPCLIMB=0 holds a route against the straight distance alone (A/B).</summary>
+		internal static readonly bool CapClimbOn = Environment.GetEnvironmentVariable("LEVY_CAPCLIMB") != "0";
+		/// <summary>
+		/// (agent) The distance the path cap is a multiple of: the tiles across plus the tiles up or down. A body walks, jumps, climbs and digs along the tile grid, so a way up a cliff 48 rows high and 20 across is at least 68 tiles
+		/// long however straight it goes, and the straight line (52) let a fair climb look like a detour. A way round that is several times longer than across plus up is still refused (LEVY_CAPCLIMB).
+		/// </summary>
+		internal static double CapBase(Vector2 from, Point to, double straight, out string words)
+		{
+			words = "the straight distance";
+			if (!CapClimbOn) return straight;
+			Point f = TileNav.FeetTile(from); int ax = Math.Abs(to.X - f.X), ay = Math.Abs(to.Y - f.Y);
+			if (ax + ay <= straight + 0.5) return straight;
+			words = $"({ax} across + {ay} {(to.Y < f.Y ? "up" : "down")})"; SwitchHits.Hit("CAPCLIMB");
+			return ax + ay;
 		}
 
 		public static bool At(SoldierNPC n, Point stand, int ax, int ay, bool anyInTile = false)

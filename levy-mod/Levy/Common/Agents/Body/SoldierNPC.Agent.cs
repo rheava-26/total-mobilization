@@ -59,6 +59,15 @@ namespace Levy.Content.NPCs
 		/// with "the route planner found no way" (squad run 12-20: a 1-tile place walk, and Calypso's 47,000 ticks on the mound at (3380,408)). With no action running, or a wait or hold, the combat AI fights as before. Always false for an ordinary levy.</summary>
 		internal bool AgentMarching { get { if (!AgentMarchOn || !Abilities.AgentNav) return false; var c = AgentCtl; return c != null && c.Goal.HasValue; } }
 
+		/// <summary>Lab switch: LEVY_SWIMDUCK=0 refuses an overhang ahead of a swimming body as it refuses one on land (A/B).</summary>
+		internal static readonly bool AgentSwimDuckOn = Environment.GetEnvironmentVariable("LEVY_SWIMDUCK") != "0";
+		/// <summary>(agent) Deep water in column <paramref name="ax"/> for as many rows under the feet row as the overhang there reaches down from the head (one row for a block at head height, two for one at the chest).</summary>
+		internal static bool AgentDuckRoom(int ax, int fy)
+		{
+			int rows = TileNav.IsSolid(ax, fy - 1) ? 2 : 1;
+			for (int d = 1; d <= rows; d++) if (TileNav.IsSolid(ax, fy + d) || !TileNav.IsDeepWater(ax, fy + d)) return false;
+			return true;
+		}
 		internal static long AgentLegRoutes;
 		/// <summary>(agent) The route of a trip's walk leg, from the trip's own plan (<see cref="AgentBody.LegPts"/>), taken once for the goal tile <paramref name="g"/>; null when there is none (the route planner plans it).</summary>
 		private Route AgentLegRoute(Point g)

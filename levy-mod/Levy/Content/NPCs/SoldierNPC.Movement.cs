@@ -341,6 +341,9 @@ namespace Levy.Content.NPCs
 			{
 				// (agent) a body perched one row above the ground ahead (on a platform's edge, a ledge) steps down first, and the overhang is then over its head, not in its way
 				if (Abilities.AgentNav && AgentStepDownOn && _pathFromRoute && grounded && !TileNav.IsSolid(ax, fy - 1) && !TileNav.IsSolid(ax, fy + 1) && !TileNav.IsFloor(ax, fy + 1) && TileNav.IsFloor(ax, fy + 2) && !TileNav.HasLava(ax, fy + 1) && !TileNav.HasLava(ax, fy + 2) && !(PathSearch.AgentHazardOn && PathSearch.AHazard(ax, fy + 1))) return;
+				// (agent) swimming, the body ducks under it: deep water goes on under the overhang's rows, and a swimmer sinks or swims down a row or two (a body on the floor at a lake's edge stood under a ledge at head height
+				// for the whole walk, sq1-090: "path-blocked:overhang"; LEVY_SWIMDUCK)
+				if (Abilities.AgentNav && AgentSwimDuckOn && _pathFromRoute && NPC.wet && !NPC.lavaWet && !TileNav.IsSolid(ax, fy) && AgentDuckRoom(ax, fy)) { SwitchHits.Hit("SWIMDUCK"); return; }
 				// an overhang at chest or head height: the body cannot duck under it and cannot jump onto it
 				_blocked = true; _blockedHard = true; BlockWhy = 5;
 				if (Abilities.HasWings) { wantFly = true; flyUp = true; FlyWhy = 5; } else HookTrigger(HookReason.Wall);

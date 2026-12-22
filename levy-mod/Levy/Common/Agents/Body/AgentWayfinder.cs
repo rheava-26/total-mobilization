@@ -103,7 +103,32 @@ namespace Levy.Common.Agents.Body
 		public static long Key(int x, int y) => ((long)x << 24) | (uint)y;
 
 		/// <summary>What the body can do this plan: dig (a pickaxe in the bag), climb (rope, platforms, blocks), bridge (platforms, blocks). <paramref name="work"/> false plans walking only.</summary>
-		public bool Begin(AgentBody b, Point from, Point to, bool work)
+		public bool Begin(AgentBody b, Point from, Point to, bool work) => Begin(b, from, to, work, null);
+
+		/// <summary>
+		/// (agent) A walk-only flood from <paramref name="from"/> over <paramref name="area"/>: every cell the body walks to (jumps, falls, swims, ropes) and its cost in tiles of walking, with no goal. Read the costs with
+		/// <see cref="ReachCost"/>, then call <see cref="EndReach"/>. Explore picks its targets from it (LEVY_EXPLOREPLAN).
+		/// </summary>
+		public bool BeginReach(AgentBody b, Point from, Rectangle area)
+		{
+			_flood = true;
+			if (!Begin(b, from, from, false, area)) { _flood = false; return false; }
+			return true;
+		}
+		/// <summary>The flood's cost to stand at (x, y), +inf when it did not get there.</summary>
+		public float ReachCost(int x, int y) { if (!_flood || _g == null || !In(x, y)) return float.PositiveInfinity; int i = Idx(x, y); return _stamp[i] == _gen && _closed[i] ? _g[i] : float.PositiveInfinity; }
+		public void EndReach() { _flood = false; Release(); }
+		/// <summary>The flood's way to (x, y) as a walk leg's cells (the start left out), for <see cref="LegWaypoints"/>; null when it did not get there.</summary>
+		public List<(Point P, byte K)> ReachPath(int x, int y)
+		{
+			if (float.IsPositiveInfinity(ReachCost(x, y))) return null;
+			var l = new List<(Point P, byte K)>(); int si = Idx(_s.X, _s.Y);
+			for (int n = Idx(x, y); n >= 0 && n != si && l.Count < 4000; n = _from[n]) l.Add((new Point(_ox + n % _w, _oy + n / _w), _kind[n]));
+			l.Reverse(); return l;
+		}
+		private bool _flood;
+
+		private bool Begin(AgentBody b, Point from, Point to, bool work, Rectangle? area)
 		{
 			Status = St.Failed; Expanded = 0; Cost = WorkCost = 0; MineBlocks = ClimbRows = BridgePieces = 0; PathTiles = 0;
 			var s = b.Npc; if (s == null) return false;
@@ -132,6 +157,7 @@ namespace Levy.Common.Agents.Body
 			int padX = 30 + Math.Abs(from.X - to.X) / 4, padUp = 24 + Math.Abs(from.Y - to.Y) / 4, padDn = 30 + Math.Abs(from.Y - to.Y) / 4;
 			int x0 = Math.Max(6, Math.Min(from.X, to.X) - padX), x1 = Math.Min(Main.maxTilesX - 7, Math.Max(from.X, to.X) + padX);
 			int y0 = Math.Max(6, Math.Min(from.Y, to.Y) - padUp), y1 = Math.Min(Main.maxTilesY - 7, Math.Max(from.Y, to.Y) + padDn);
+			if (area.HasValue) { var a = area.Value; x0 = Math.Max(6, a.Left); x1 = Math.Min(Main.maxTilesX - 7, a.Right - 1); y0 = Math.Max(6, a.Top); y1 = Math.Min(Main.maxTilesY - 7, a.Bottom - 1); }
 			_ox = x0; _oy = y0; _w = x1 - x0 + 1; _h = y1 - y0 + 1;
 			WoodOk = global::Levy.Common.Agents.Scripts.Climber.WoodCount(b) == 0 || !SpikesIn(x0, x1, y0, y1);   // Wood made into platforms for a climb or a bridge near spikes put bodies on them: with spikes in the window Wood is not counted
 			capc = ClimbPlan(b, out cm, WoodOk);
@@ -177,7 +203,7 @@ namespace Levy.Common.Agents.Body
 
 		private bool In(int x, int y) => x >= _ox && y >= _oy && x < _ox + _w && y < _oy + _h;
 		private int Idx(int x, int y) => (x - _ox) + (y - _oy) * _w;
-		private float H(int x, int y) { float dx = x - _t.X, dy = y - _t.Y; return (float)Math.Sqrt(dx * dx + dy * dy); }
+		private float H(int x, int y) { if (_flood) return 0f; float dx = x - _t.X, dy = y - _t.Y; return (float)Math.Sqrt(dx * dx + dy * dy); }
 
 		// ---- body model (the agent route search's: a body two columns wide that stands over a 1-wide crack, swims, hangs on ropes)
 		private static bool RopeTile(int x, int y) { if (!TileNav.InBounds(x, y)) return false; Tile t = Main.tile[x, y]; return t.HasTile && Main.tileRope[t.TileType] && t.TileType != TileID.MinecartTrack; }
@@ -264,7 +290,7 @@ namespace Levy.Common.Agents.Body
 				if (_closed[cur]) continue;
 				_closed[cur] = true;
 				int x = _ox + cur % _w, y = _oy + cur / _w;
-				if (cur == gi) { Status = St.Found; PlansFound++; Finish(cur); Release(); return Status; }
+				if (cur == gi && !_flood) { Status = St.Found; PlansFound++; Finish(cur); Release(); return Status; }
 				float hc = H(x, y);
 				if (hc < _bestH) { _bestH = hc; _best = cur; }
 				Expand(x, y, cur);
@@ -272,6 +298,7 @@ namespace Levy.Common.Agents.Body
 				if (Expanded >= MaxNodes) break;
 				if (++n >= budget) return Status;
 			}
+			if (_flood) { Status = St.Partial; return Status; }   // (a flood keeps its costs until EndReach)
 			if (_best >= 0 && _best != Idx(_s.X, _s.Y)) { Status = St.Partial; Finish(_best); }
 			else Status = St.Failed;
 			Release();

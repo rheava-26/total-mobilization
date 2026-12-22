@@ -79,6 +79,9 @@ namespace Levy.Common.Agents.Body
 		private static bool FloorNear(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return true; return false; }
 		/// <summary>The row the feet land in stepping off at column <paramref name="x"/> (the first floor within three rows under the feet row), or int.MaxValue.</summary>
 		private static int LandRow(int x, int fy) { for (int k = 1; k <= 3; k++) if (TileNav.IsFloor(x, fy + k)) return fy + k - 1; return int.MaxValue; }
+		/// <summary>Lab switch: LEVY_ROPEMOUTH=0 ends a rope climb at a shaft's mouth with the feet level with the mouth and lets go there.</summary>
+		internal static readonly bool RopeMouthOn = Environment.GetEnvironmentVariable("LEVY_ROPEMOUTH") != "0";
+		private bool _mouthUp;
 		/// <summary>Lab switch: LEVY_ROPELEDGE=0 steps off the rope's top toward the nearest floor within three rows under the feet, though a ledge level with the feet is a column or two further.</summary>
 		internal static readonly bool RopeLedgeOn = Environment.GetEnvironmentVariable("LEVY_ROPELEDGE") != "0";
 		private int _ledgeX = int.MinValue;
@@ -181,6 +184,9 @@ namespace Levy.Common.Agents.Body
 				// (handing it to blocks there had the pillar take the rope down: the full lab's craft rope checks)
 				bool mouth = false;
 				for (int k = 1; k <= 2 && !mouth; k++) foreach (int sd in new[] { -1, 1 }) if (TileNav.IsFloor(_x + sd * k, fy) && !TileNav.IsSolid(_x + sd * k, fy - 1) && !TileNav.IsSolid(_x + sd * k, fy - 2)) { mouth = true; break; }
+				// (agent) at a shaft's mouth with the ground one row up and nothing level with the feet: one row more up the rope, then the step off onto the ground, as a player climbs over the lip
+				// (the rope climb stops the feet at the goal row, level with the mouth, where letting go dropped the body back down the shaft: the full lab's craft rope check; LEVY_ROPEMOUTH)
+				if (dirX == 0 && mouth && RopeMouthOn && RopePaceOn && !_mouthUp && !TileNav.IsFloor(_x, fy + 1)) { _mouthUp = true; _goalY = fy - 1; SwitchHits.Hit("ROPEMOUTH"); return null; }
 				if (TileNav.IsFloor(_x, fy + 1) || (dirX == 0 && (mouth || !RopeStallOn))) { b.Kinematic = null; n.noGravity = false; Ropes.Climbed += _startY - fy; return Ok(Done(b)); }
 				// (no ground a step off can reach and no ledge at the lip: the body would let go and drop back down the rope; the climb is handed to platforms or blocks, LEVY_ROPESTALL;
 				// seg1-056 dropped back to its start when the climb ended here)

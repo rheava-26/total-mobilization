@@ -506,6 +506,9 @@ namespace Levy.Common.Agents.Scripts
 		}
 
 		private bool _goalChecked; private int _suspAtSend;
+		/// <summary>Lab switch: LEVY_GOTOCLIMB=0 lets a go_to or return_home trip that makes no headway under a goal high above run until the script's own no-progress stop.</summary>
+		internal static readonly bool GotoClimbOn = Environment.GetEnvironmentVariable("LEVY_GOTOCLIMB") != "0";
+		private int _wBestY = int.MaxValue, _wTicks; private float _wBestD = float.MaxValue;
 		public override string Step(IAgentBody body)
 		{
 			if (!_goalChecked)
@@ -530,6 +533,19 @@ namespace Levy.Common.Agents.Scripts
 				else if (_sent && body.IsBusy && Main.GameUpdateCount % 20 == 0 && DetourPlan(body)) { body.Cancel(); _sent = false; return null; }
 				else if (!body.IsBusy && DetourPlan(body)) return null;
 			}
+			// (agent) a trip that has neither risen nor come nearer for 15 s, with the goal more than a jump up, is called off and the climb takes over (rope, platforms, blocks, stairs), as when the
+			// trip is refused: the trip planner took the platform ladder in a 2-wide shaft for a walk the walk could not make, and planned the same walk again for 40 s (the full lab's shaft go_to;
+			// LEVY_GOTOCLIMB)
+			if (GotoClimbOn && _sent && body.IsBusy && _climber == null && _climbs < 5 && body is Body.AgentBody)
+			{
+				var fw = body.FeetTile; float dw = Vector2.Distance(fw.ToVector2(), _target.ToVector2());
+				if (fw.Y < _wBestY - 1 || dw < _wBestD - 3f) { _wBestY = Math.Min(_wBestY, fw.Y); _wBestD = Math.Min(_wBestD, dw); _wTicks = 0; }
+				else if (++_wTicks > 900 && fw.Y - _target.Y > 4)
+				{
+					int gy = Math.Max(_target.Y, Climber.SurfaceRow(fw.X)); _wTicks = 0;
+					if (fw.Y > gy + 1) { SwitchHits.Hit("GOTOCLIMB"); body.Cancel(); _climbs++; _climber = new Climber(this); _climber.Begin(body, gy); Note = $"the trip made no headway for 15 s -> climbing {fw.Y - gy} tiles first"; _sent = false; return null; }
+				}
+			}
 			if (body.IsBusy) return null;
 			if (Home && !_mirrored && RecallOn && body is Body.AgentBody rb)
 			{
@@ -551,7 +567,8 @@ namespace Levy.Common.Agents.Scripts
 					}
 					if (pick >= 0) { int slot = pick; SwitchHits.Hit("RECALL"); if (Do("use " + bag[pick].Name + " to go home", () => body.UseItem(slot))) return null; }
 				}
-			}			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
+			}
+			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
 			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
@@ -564,7 +581,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
 			}
-			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target));
+			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target)); _wBestY = int.MaxValue; _wBestD = float.MaxValue; _wTicks = 0;
 			return null;
 		}
 		// ---- (agent) back the way the body came (LEVY_BREADCRUMB): home deep above and the trail leads there, so the trip goes back along the trail a stretch at a time, each stretch a go_to of its own

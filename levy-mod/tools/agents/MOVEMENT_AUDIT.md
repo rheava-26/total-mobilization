@@ -1295,6 +1295,11 @@ Climbing:
   elsewhere) is kept; the handover now starts from a piece the body stands on.
 - **ROPEROOF** (`ClimbUpAction.StartRope`): no rope climb starts under a block within two rows over the head; the platforms or blocks
   start at once (squad-122's 4.25 s of refused pieces).
+- **ROPEMOUTH** (`RopeUpAction`): at a shaft's mouth, with the ground one row up and nothing level with the feet, the climb goes one row
+  further up the rope and steps off onto the ground. The rope climb stops the feet at the goal row (a player's rule, above), which at a
+  mouth is level with the lip, and letting go there dropped the body back down: the full lab's "build_up climbs the shaft by rope ...
+  and ends on the ground" failed on the merged tip (OBSERVED: the body 4 rows down the shaft) and passes with it (the craft section
+  24 / 0).
 - **ROPELEDGE** (`RopeUpAction`): at the goal, a ledge level with the feet within four columns is stepped onto before any lower floor.
   seg1-006 (build_up 3 rows by rope) stepped off toward a floor two rows down beside its ledge and ended a row short; it now stands on the
   ledge.
@@ -1331,6 +1336,15 @@ Climbing:
   check.
 
 Getting home:
+- **GOTOCLIMB** (`GoToScript`): a go_to or return_home trip that has neither risen two rows nor come three tiles nearer for 15 s, with
+  the goal more than four rows up, is called off and the climb takes over, as when the trip is refused. The full lab's "go_to from the
+  bottom of the shaft with a pickaxe and no Wood digs stairs out and arrives" failed on the merged tip (OBSERVED, three runs): the trip
+  planner took the platform ladder that the return_home check had left in the 2-wide shaft for a walk, the walk stood under it ("no
+  headway for 8 s"), and the planner sent the same walk again until the script's 40 s stop. Bisected (one run each, the go_to check
+  alone with the bag a full run leaves): every climbhome switch off passes; JUMPPARITY and HELDJUMP off fails; PLATSTEP off fails;
+  BUALIGN, PLATSTEP, PLATMULTI, CLIMBSTAY and CLIMBNODROP off passes; **BUALIGN off alone passes**. With BUALIGN the platform climb no
+  longer mines the shaft's wall at every row, and the walk cannot climb a clean 2-wide shaft's ladder (with the wall mined it could).
+  The walk's limit is the movement owner's; GOTOCLIMB is the climb side's answer.
 - **BREADCRUMB** (`Trail`, `GoToScript.CrumbStep`): the body records where it stood (a point every 3 tiles walking, swimming or on a
   rope; a loop is cut out when it comes back near where it stood; a teleport or a death starts it again). return_home with home 12 rows
   or more above goes back along the trail a stretch at a time (36 tiles of trail, at most 28 tiles away, each a go_to of its own, so a
@@ -1357,6 +1371,45 @@ Lab: `AgentClimbLab.cs` (`lab_climb_course`: shafts 60, 120 and 200 rows deep, 2
 `--climb-limit`; `climb_results.jsonl` with rows, rows per second, the time to the goal row and where the time went), `HeldPlacer`
 (`AgentTorch.cs`), `--rm-limit-scale` (a separate, labelled measure with every real-move limit multiplied; the bench itself runs at 1).
 
+## Numbers (OBSERVED, one run each, tML 08, this machine)
+
+**The real-move bench** (361 cases, the bench's own limits, hostiles cleared; `realmoves_report.py`). This branch = 29eef55f (the tip
+differs from it in the recall code, which no bench case reaches: no case's kit holds a recall item, 0 of 361, 0 of the 13 return_home
+cases; and in tool texts). base = rc328 e0eac597 (the merge base), run by the coordinator on the same worlds.
+
+| | regen327 | b18bc9f | base e0eac597 | this branch |
+|---|---|---|---|---|
+| all | 163 | 252 | 249 | **257** |
+| build_up (28) | 6 | 17 | 17 | **21** |
+| go_to (108) | 64 | 80 | 79 | **82** |
+| go_near (23) | 17 | 19 | 18 | 19 |
+| dig_to (123) | 39 | 88 | 87 | 87 |
+| script:go_to (25) | 9 | 10 | 11 | 11 |
+| return_home (13) / climb_out (5) | 3 / 2 | 3 / 2 | 3 / 2 | 3 / 2 |
+| the 40 climb cases | 6 | 8 | 7 | **13** |
+
+Deaths 0 and falls 0 in both; stuck spells 1114 -> 1094, timeouts 39 -> 32. Against the base: 11 gained (seg1-055, seg3-034, seg3-063,
+squad-049, -064, -070, -107, -113, -127, -170, and squad-166 where no switch of this branch acted), 3 lost: seg2-045 (below),
+squad-164 (a dig_to where no switch of this branch acted) and squad-165 (a 90 s script go_to, BUALIGN acted once). return_home within
+its 75 s: 3 of 13 in both; summed over the 13, the bodies ended 914 tiles nearer home than they started, the base 902 (seg1-083 9 tiles
+nearer, seg2-039 11, seg3-061 10, squad-056 8; seg2-028 27 tiles further than the base's end, seg2-029 7). climb_out in its 60 s:
+squad-122 climbed 54 rows (the base 25), seg2-032 47 (46), squad-090 got out in 7.1 s (8.9), squad-027 in 2.9 s (2.9); squad-128 is
+skipped by the bench in both.
+
+## The two notes from parity2 (weighed; not changed here)
+
+- **Knockback and the climbs.** `Player.Hurt(HurtInfo)` sets `velocity.X = Knockback x dir`, `velocity.Y = Knockback x -7/9` and
+  `fallStart` to the hit's row, and nothing else; a player on a rope lets go when `velocity.X != 0` (`pulley = false` in
+  `Player.Update`'s rope block) and grabs it again by holding up over a rope tile. Levy's `Knock_Hold` (`SoldierNPC.PlayerHit.cs`, all
+  soldiers) skips `Agent_Hold` for up to 12 ticks after a hit, so a body on a rope or in a pillar jump loses its hold as a player does,
+  but cannot grab the rope again during those ticks as a player holding up can (INFERRED from the code; no case in these runs: the
+  real-move bench and the climb lab clear hostiles). realgoto owns the d3 death (its notes: the knock-back deaths came at the shaft's
+  lip), and its branch does not touch `Knock_Hold`; the agent-side change would end the hold at the first tick the body overlaps rope
+  while a climb wants it. Left for realgoto and the movement owner.
+- **A long dive and drowning.** With parity2's AGENTDROWN a body drowns as a player does (`Player.CheckDrowning`: breath 200, one a
+  step, then 2 life a step). The trip planners price water like any walk; nothing limits a dive to the breath. Evidence in these runs:
+  {{WET}}
+
 ## What still fails, and why it was left
 
 - **Long digs.** Most return_home cases start 100 to 250 rows down with rock between the body and home. The way up is a dig with a
@@ -1379,4 +1432,9 @@ Lab: `AgentClimbLab.cs` (`lab_climb_course`: shafts 60, 120 and 200 rows deep, 2
   walking the 30-tile zigzag; the planner's costs are moveplan's. Not changed.
 - **Fresh hands at each body action** (`AgentBody.Begin`, before this work): a new action can use its item up to one animation early,
   once per action. The climbs run as one action each, so no climb uses it. Not changed.
+- **seg2-045** (build_up of 2 rows, lost against the base; OBSERVED, twice): ROPEROOF skipped the rope under the dirt two rows over the
+  head; build_up stepped onto a block one row up, called the climb done there (its goal row plus one, its own tolerance), and the body
+  stood back on its start row once the action ended. On the base the rope lifted it a row and platforms took it three rows up. The
+  body was not in water (a first reading said so; the fix made for that was taken out again). Where a step's edge leaves the body is
+  build_up's older rule; not changed.
 - **Potion of Return** is not used as a recall item: its portal back is not emulated.

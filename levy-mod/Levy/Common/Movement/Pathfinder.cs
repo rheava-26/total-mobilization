@@ -623,6 +623,10 @@ namespace Levy.Common.Movement
 		}
 		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, hot tiles; cactus only in the worlds where vanilla makes it hurt): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
 		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; if (ty == Terraria.ID.TileID.Cactus && !Terraria.Main.dontStarveWorld && !Terraria.Main.getGoodWorld) return false; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
+		/// <summary>A floor tile whose top is under the tile grid's row line: a half block or a slope (a body on it stands up to half a tile lower than on a full block).</summary>
+		public static bool LowFloor(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; return t.HasUnactuatedTile && Terraria.Main.tileSolid[t.TileType] && !Terraria.Main.tileSolidTop[t.TileType] && (t.IsHalfBlock || t.Slope != Terraria.ID.SlopeType.Solid); }
+		/// <summary>Lab switch: LEVY_HALFJUMP=0 plans the full jump from a half block or a slope (the executor, measuring from the real feet, refused it as out of reach).</summary>
+		public static readonly bool AgentHalfJumpOn = Environment.GetEnvironmentVariable("LEVY_HALFJUMP") != "0";
 		/// <summary>The body swims: it fits and its feet or chest are in deep water or honey.</summary>
 		private static bool ASwim(int x, int y) => AFit(x, y) && (TileNav.IsDeepWater(x, y) || TileNav.IsDeepWater(x, y - 1));
 		/// <summary>The body hangs on a rope or vine: it fits and the rope is at its chest or head.</summary>
@@ -649,8 +653,9 @@ namespace Levy.Common.Movement
 				}
 				if (TileNav.IsPlatform(x, y + 1) && !TileNav.IsSolid(x, y + 1)) AFall(x, y, cur, g);                     // drop through the platform underfoot
 				if (ARope(x, y - 1)) Relax(x, y - 1, cur, g + 1.5f, KindRope);                                            // up the rope that hangs here
-				int clear = 0;
-				for (int h = 1; h <= _jumpTiles; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
+				int clear = 0, jmax = _jumpTiles;
+				if (AgentHalfJumpOn && LowFloor(x, y + 1)) { jmax--; SwitchHits.Hit("HALFJUMP"); }   // (feet on a half block or a slope stand up to a half tile under the grid: the full jump falls short of the ledge; seg1-063, LEVY_HALFJUMP)
+				for (int h = 1; h <= jmax; h++) { if (TileNav.IsSolid(x, y - 2 - h)) break; if (AgentJumpFitOn && !AFit(x, y - h)) { SwitchHits.Hit("JUMPFIT"); break; } clear = h; }   // (the 20 px body rises through two columns: a jump up a 1-wide hole is not planned; LEVY_JUMPFIT)
 				for (int h = 2; h <= clear; h++)
 				{
 					int ty = y - h;

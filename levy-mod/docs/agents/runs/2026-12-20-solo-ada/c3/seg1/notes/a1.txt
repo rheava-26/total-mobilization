@@ -1,0 +1,8 @@
+LESSONS
+- Surface jungle (x~3700) day 1 w/ wood armor + boomerang: jungle bats hit 19, dropped to 34hp. Doable but careful.
+- wake_rules: drop enemy_seen or it pauses constantly.
+PEOPLE & WORLD
+- Spawn/Guide ~(3207,404) forest. Workbench (3191,406).
+- Living tree at x3761 (jungle edge), chest looted. Wooden chest #235 at (3788,477).
+WISH LIST
+- Anvil (have 14 iron bars), better armor, a grappling hook, accessories.

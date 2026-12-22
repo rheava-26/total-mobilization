@@ -1,0 +1,3 @@
+LESSONS:
+PEOPLE/WORLD: Spawn ~(3200,404) forest. Guide npc1, Automaton npc2.
+WISHES: better weapon/pickaxe, armor, coins, accessories.

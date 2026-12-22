@@ -1,0 +1,7 @@
+[2026-12-22T04:38:49Z] segment 1 starts; kept so far 0 ticks (0 game min) of 360000
+[2026-12-22T04:38:50Z] world copied from pristine: e0c611822e7a
+[2026-12-22T04:38:50Z] server pid 7607 ports 9484/9485
+[2026-12-22T04:39:57Z] spawn_agent (start_kit false): {"ok":true,"result":{"id":"a1","token":"53e20be9f0b7699727be028e2d672e33","levy_id":1,"name":"Pvt. Ada","body_index":3,"appearance":{"male":false,"hair":50,"ski
+[2026-12-22T04:39:58Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Pickaxe"}}
+[2026-12-22T04:39:58Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Axe"}}
+[2026-12-22T04:39:58Z] agent start (segment 1): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5

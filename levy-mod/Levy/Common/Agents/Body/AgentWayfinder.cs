@@ -543,8 +543,9 @@ namespace Levy.Common.Agents.Body
 			}
 		}
 
-		/// <summary>Lab switch: LEVY_DIGDROPWALL=0 prices a shaft step beside an open drop that kills like any other (A/B).</summary>
-		public static readonly bool DigDropWallOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPWALL") != "0";
+		/// <summary>Lab switch, OFF by default: LEVY_DIGDROPWALL=1 prices a shaft step beside an open drop that kills higher. On the d3 shaft cases it sent the trip 120 tiles past the goal
+		/// to a climb that stuck (x3-shaft, x3-knock-far, deterministic), and it did not stop the knock-back deaths, which came at the shaft's lip (realgoto, MOVEMENT_AUDIT.md).</summary>
+		public static readonly bool DigDropWallOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPWALL") == "1";
 		/// <summary>The extra cost (tiles of walking) of one shaft step with such a drop beside it.</summary>
 		public const float DigDropWallCost = 8f;
 		/// <summary>Column c is open at row r (no block to mine there) and the drop under it is one the body would not survive (a slide down its wall with spikes counts as survivable).</summary>

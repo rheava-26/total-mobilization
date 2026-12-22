@@ -518,6 +518,14 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - ✅ agentevents MERGED (509c1d2). Builder's full lab 546/0.
+        - (1) human_died to every agent, wherever the death happens, quoting the chat death line; a new squad_died event.
+        - (2) The world-load Deploy places saved agent bodies near spawn via AgentSafeRespawn. Levy saves no body position.
+        - (3) SoldiersTakeFallDamage defaults to false; agent bodies always take full fall damage (AgentFallDamageEnabled), and the planner, safe respawn and dig warning follow.
+        - (4) Mutiny: my guess WAS WRONG. An agent body could be matched to the barracks nearest its commander, and only an AgentMode.On check protected it. Now unconditional (RosterSystem.cs:1213) + MutinySystem refuses agent bodies.
+        - (5) Barracks recipe 20 wood + 5 iron/lead bars; militia 15 manpower/NPC; Free Rein 200 default / 600 max.
+        - Caveats: the commits aren't split (one WIP commit after the restart); world load tested via the deploy pass, not a real server restart; SP chat untested.
+        - 3.1.28 PLAN: bundle with the movement builders (movepass4r + moveplan + placefix) for one verification cycle. No machine is quiet now. Ship sooner only if a machine frees up and Eve needs the fixes for co-op.
       - 04:39 check-in: this box up 1:39. agentevents 20859f4, movepass4r cea5203, moveplan c8045e3, run-1220-solo f587521. placefix not on origin yet (the squad session may not have the message yet). Next keep-alive ~05:10.
       - ✅ 04:11 REGEN327 BASELINE COMPLETE (3.1.27 code on the regenerated AdaCmp worlds), committed as docs/agents/realmoves/regen327.jsonl.gz.
         - 163/361 reached:

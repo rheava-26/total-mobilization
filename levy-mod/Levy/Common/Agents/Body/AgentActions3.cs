@@ -538,7 +538,10 @@ namespace Levy.Common.Agents.Body
 	internal sealed class BridgeAction : AgentAction
 	{
 		private readonly Point _goal; private int _type; private int _row = -1, _dir, _laid, _mined; private PlaceAction _place; private Walker _walk; private MineAction _mine;
-		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; }
+		public BridgeAction(Point goal, int type) { _goal = goal; _type = type; _auto = type <= 0; }
+		private readonly bool _auto;
+		/// <summary>Lab switch: LEVY_BRIDGEREFILL=0 ends a bridge whose own pick of platforms runs out (no other platforms or blocks from the bag).</summary>
+		internal static readonly bool BridgeRefillOn = Environment.GetEnvironmentVariable("LEVY_BRIDGEREFILL") != "0";
 		/// <summary>Lab switch: LEVY_BRIDGEMINE=0 stops a bridge at a block on its row, as before (no mining).</summary>
 		internal static readonly bool BridgeMineOn = Environment.GetEnvironmentVariable("LEVY_BRIDGEMINE") != "0";
 		public override string Name => "bridge_to";
@@ -620,6 +623,8 @@ namespace Levy.Common.Agents.Body
 			// in reach from here? else walk to the last floor before the gap
 			if (AgentWorld.InReach(n.position, gapX, _row) && Math.Abs(gapX - f.X) <= 4)
 			{
+				// (agent) a bridge that picked the bag's platforms itself goes on with other platforms or blocks when they run out, as a player does (seg1-081: 3 platforms, 3 more pieces needed, a bag of blocks; LEVY_BRIDGEREFILL)
+				if (b.Inv.Find(_type) < 0 && _auto && BridgeRefillOn && DigToAction.BridgeSlot(b) is int rs && rs >= 0) { SwitchHits.Hit("BRIDGEREFILL"); _type = b.Bag[rs].type; }
 				if (b.Inv.Find(_type) < 0) return Fail($"ran out of {AgentWorld.ItemName(_type)} after {_laid} pieces; {Math.Abs(_goal.X - gapX) + 1} more needed");
 				_place = new PlaceAction(new Point(gapX, _row), _type);
 				var r = _place.Start(b);

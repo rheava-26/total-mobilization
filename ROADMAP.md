@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~12:0x PLACEFIX mine_vein regression FIXED (placefix 6012de0; told the integrator to merge it).
+        - Cause: the pickup chased a drop at the TOP of its toss (speed ~0), found no walk, and dug through the guarded silver and lone gold: 3/12 runs with VEINPICKUP on, 0/12 off.
+        - Fix: it goes only for resting drops and walks first; the dig never breaks ore or gems (a SpareOres flag in DigToAction.Protects, AgentActions3.cs:76-79); if ore is in the way, it leaves the drop and says where it lies.
+        - 20/20 clean; new checks: the vein scene ×6, and a forced dig past 9 silver to a gold drop (all survive).
+        - coopux 3: placefix adds no floating text; the counter is global, so INFERRED an ordinary levy's bark → flake unless it repeats.
       - 11:54 check-in:
         - climbhome is set up: a 40-case climb set (return_home, climb_out, rise ≥20); player pace from the decompiled tML 2026.08 Player/Item code; its base bench is running.
         - rc328 6b49071 is building for round 4. movepass4r 6fe7a98, combatleash d1b7a50, placefix 0d6c0e9 (mine_vein check pending).

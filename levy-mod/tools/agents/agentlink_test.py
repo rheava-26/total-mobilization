@@ -4356,7 +4356,7 @@ def rm_trial(tk, adm, c, terr, jump):
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
         if c.get("hostile_on_air"):   # a hostile that comes on screen when the body is first in the air over a drop of min_drop rows or more: [type, dx, dy, min_drop]
             ha = c["hostile_on_air"]; hostile = True
-            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3])
+            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3], any_col=bool(ha[4]) if len(ha) > 4 else False)
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""

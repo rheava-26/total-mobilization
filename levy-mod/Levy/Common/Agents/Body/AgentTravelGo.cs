@@ -181,8 +181,9 @@ namespace Levy.Common.Agents.Body
 		private static void LabLog(string line) { if (!AgentLinkLab.On) return; try { Terraria.ModLoader.ModContent.GetInstance<AgentMoveLab>().Mod.Logger.Info("[Travel] " + (line.Length > 400 ? line.Substring(0, 400) : line)); } catch (Exception) { } }
 		private static string LegWord(Wayfinder.Leg l) => l.Kind switch { Wayfinder.EDig => $"digging to {P(l.To)}", Wayfinder.EClimb => $"climbing {l.Rows} tiles", Wayfinder.EBridge => $"bridging to {P(l.To)}", _ => $"walking to {P(l.To)}" };
 
-		/// <summary>Lab switch: LEVY_CLIMBALIGN=0 lets the walk to a climb's foot end a column off it (A/B).</summary>
-		internal static readonly bool ClimbAlignOn = Environment.GetEnvironmentVariable("LEVY_CLIMBALIGN") != "0";
+		/// <summary>Lab switch, off by default: LEVY_CLIMBALIGN=1 makes the walk to a climb's foot end on the climb's own column. It fixed sq1-087 but lost real04-surface (a climb looped stepping east) and
+		/// died in real02-cavern in the move lab, where WAYCANKILL alone fixes sq1-087 (combatleash).</summary>
+		internal static readonly bool ClimbAlignOn = Environment.GetEnvironmentVariable("LEVY_CLIMBALIGN") == "1";
 		/// <summary>(agent) The walk leg at index <paramref name="i"/> ends at the foot of the climb that follows it: it ends on the climb's own column. A walk that stopped a column short rose there instead, under a block the plan had
 		/// gone round, and the trip gave up climbing (sq1-087: build_up at (3674,445) and (3676,445) under grass a tree stands on; the plan's column was clear; LEVY_CLIMBALIGN).</summary>
 		private bool ClimbFootAt(int i) => ClimbAlignOn && i + 1 < _legs.Count && _legs[i + 1].Kind == Wayfinder.EClimb && _legs[i + 1].To.X == _legs[i].To.X && Hit("CLIMBALIGN");

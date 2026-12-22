@@ -873,3 +873,144 @@ fails on movepass4r b18bc9f without this pass: its dig-round-furniture commits).
   sq2-055); both planners plan them.
 - explore cave runs near the surface run far along the grass when no frontier below is in view (sq1-054).
 - sq1-087 (above): not found.
+
+# combatleash (from moveplan 0c71e59): the combat AI's hold on agent bodies, scripts waiting on fights, and three deaths
+
+Goal: the stalls moveplan traced to the combat AI (Calypso's 47,000 ticks on the mound, Montiago's slime 20 rows down), scripts that
+suspend for fights the body never takes part in, the two new move-lab deaths, sq1-087, Ada's 42-tile fall in solo c3, and (added by the
+orchestrator) the agent lab's hidden-zombie explore check and an idle body that chased a slime into a shaft. Every change is agent-only
+and has a `LEVY_*=0` switch. Lab dir `/home/user/combatleash-lab/`.
+
+## What the stalls were (OBSERVED unless marked)
+
+- **Calypso (a3, sq1 ticks 12,300-61,000).** Her target 15 was a Wulfrum Gyrator (Calamity) 20 tiles west that kept 25/25 HP for
+  22,000 ticks and bounced in place at x 3359.5. Replayed with the real enemy (`x2-*-r` cases, tML 10 with the run's mod list,
+  `CalamityMod/WulfrumGyrator` spawned by name): `explore` from her spot timed out with 0 moves in 3 of 3 runs with this pass's switches
+  off, the body in Engage the whole time, approaching and backing off the Gyrator and landing nothing ("landed never").
+  Her "boxed in" itself is not combat: she stood among tree trunks at (3380-3382,408) (view record) and "Grass at (3380,409) can't be
+  broken" was a tree on it. The real-move rewind leaves non-solid tiles alone, so the lab world (the 21:15 autosave, after she felled
+  those trees) has none; `trees: true` cases now put the view's trunks back. With trees her go_to's still arrive in the lab
+  (INFERRED: the trunk tiles alone did not make the planner fail; not found).
+- **Montiago (a2).** In the lab his slime 20 rows down never held the body in a wait (Idle, all variants), and moveplan's AGENTMARCH
+  already lets his walks go. With this pass the body lets the slime go 1 s after taking it up (UNSEEN, below).
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **COMBATLEASH** (`SoldierNPC.Leash.cs`, called from `TryEngage`): a target the body has neither hurt (its own `LastLandedTick`) nor
+  closed 2 tiles on is written off after 12 s when there is no line of fire or it is out of reach, or 24 s when it is in reach with a
+  clear line, and remembered (60 s, doubling per repeat to 4 min) so the body goes back to its action. Bosses are never written off.
+  A written-off target that hits the body is a fight again; one written off for want of a line is a fight again once it is in reach with
+  a clear line. N from the data: in the full agent lab and the hostile real-move cases with the switch off, every stall (no hit, no ground
+  closed) that ended in a hit was 5.7 s or shorter, except one 28.8 s stall on a Gyrator that the body then hit once without killing it.
+  The run data cannot attribute hits (the view record has no NPC index), so the lab's own `LastLandedTick` is the evidence.
+- **UNSEEN** (same file): a target the body has never seen since it took it up (no `CanHitLine` from the body, not within 5 tiles) is let
+  go after 1 s for 10 s, or until it shows itself. This is the agent lab's hidden zombie: the combat AI took up a zombie held inside the
+  rock face, walked the body west to it and suspended explore.
+- **FIGHTREAL** (`ScriptEngine.InFight`): a script waits only for its body's held target (not written off), or for seen hostiles in range
+  while the combat AI takes one up within 3 s. Hostiles the combat AI leaves alone (chase bounds, hold fire, written off) no longer
+  suspend a script for good.
+- **SUSPENDLAND** (`ScriptEngine.Tick`): a body in the air finishes its jump or drop before a fight suspends its script (which cancels
+  the action), and after a fight it lands before the script plans its next move. Solo c3 (OBSERVED in the run): "Enemy on screen: Giant
+  Worm" at tick 269,760, the same tick the explore walk's jump peaked at (3009.3,542.2); the script logged a suspension ("0 s of 4 s
+  over 1 fight") and a second move, and the body fell from 542 to 582 by 269,832, moving 17 tiles west while falling. INFERRED: the
+  cancel at the apex (and a move planned from mid-air) left the body carried over the chasm by its Hermes Boots speed. Not reproduced as a
+  death: 13 lab replays of the c3 spot (explore, go_to down the chasm, a hostile spawned the moment the body is over a drop) never fell.
+- **AGENTLEDGE** (`SoldierNPC.Movement.cs` ledge check, `AgentDropSafe` split out of `AgentRouteDropOk`): Levy's own footwork (no agent
+  action walking the body) neither steps off nor gap-jumps a drop the agent's route search would refuse (deeper than `AgentSafeFall` onto
+  ground, onto lava, or into water that is not a pool), and an action's walk off its route does not step off one. An action's walk on its
+  route is left to the route search (cl8 held sq2-153's trip at a ledge its route took; cl9 does not).
+- **CLIMBALIGN** (`AgentTravelGo`): the walk to a climb's foot ends on the climb's own column.
+- **WAYCANKILL** (`AgentWayfinder.BlockRaw`): the trip planner does not dig or climb through a block vanilla will not break
+  (`WorldGen.CanKillTile` false: grass a tree stands on, altars).
+- Lab: hostiles by name (`lab_spawn_enemy type:"Mod/Name"`), `trees` cases, the combat AI's trace (`fight_trace`, `fight`), a hostile
+  that comes close the moment the body is over a drop (`lab_spawn_when_airborne`, case `hostile_on_air`), the opt-in move part `air`
+  (stations `gap_deep`, `idle_shaft`, `gap_deep_up` on a row of their own), `--move-only-real`, `--e2e-stop-after explore`,
+  `realmoves/solo1220/` (solo c3 cases), new `sq1220` extra cases (`x2-*-r`, `x2-*-t`, `x2-wait-*`, `x1-wait-h`, `x1-gather-h`).
+
+## The two move-lab deaths moveplan saw (real-dig2, real18-cavern)
+
+Both are Rolling Cactus (tile 484) in a desert cave on ShipWorld: "died of a hazardous tile" at (827,382), "touch_damage:484" in the
+trial's hazard list. They are not moveplan's or movepass4r's changes as such (OBSERVED): run alone on the tip, real-dig2 and real18-cavern
+pass with no death with every combination of LEVY_DIGEMBED and LEVY_DIGLIP; base 0c71e59's own full move lab died at the same spots
+(real05-underground, real-explore2, real-climb2, real18-cavern); and the cactus tiles were already somewhere else when the dying trial
+started (real-dig2 tip: first 484 tile at (828,382), next to the start; base: (831,396)). The move lab does not put the real-terrain
+pairs back between trials, so an earlier trial on the same cave start (real-explore2, real-climb2) knocks cacti loose and the later trial
+digs or walks into them. Dig code mining a Rolling Cactus, or the block one rests on, is movepass4r's (the deaths came on dig steps:
+DIGEMBED mined the Wood under one; the trip's dig mined "Rolling Cactus" itself). INFERRED fix for movepass4r: never mine a Rolling
+Cactus or a block that holds one up, as the planners already refuse a block next to spikes.
+
+## sq1-087 (OBSERVED)
+
+With LEVY_TAKEOFF on, the walk to the climb's foot stopped 5 px further west (px 58818 vs 58823), so the climb leg began from feet
+column 3674 or 3676 instead of the planned 3675-3677, and build_up stopped at once: "the way overhead at (3674,442) cannot be cleared:
+Grass ... something rests on it" (a tree). After two failed climbs the trip planned digs, and each dig failed on grass under the next
+tree east ("vanilla does not break a block under a tree"), so the body dug east away from the goal for 30 s. TAKEOFF only changed the
+timing; the faults are that a climb leg starts wherever the walk stopped, and that the planner priced grass under a tree as diggable.
+CLIMBALIGN alone, or WAYCANKILL alone, makes it arrive in 8 s with TAKEOFF on.
+
+## Numbers
+
+Real-move bench (308 cases of sq1220, tML 08, hostiles cleared, one run each). base = 0c71e59 (moveplan's tip; 174, as moveplan's 173
+on 644b11b plus one), mine = cl8 (d1b7a50) with the 10 cases AGENTLEDGE acted on rerun on cl9 (c015f67):
+
+| | base | mine |
+|---|---|---|
+| all | 174 | **176** |
+| go_to (172) | 87 | 88 |
+| go_near (42) | 34 | 35 |
+| dig_to (45) | 22 | 22 |
+| deaths | 0 | 0 |
+
+Gained sq1-087 (CLIMBALIGN, WAYCANKILL) and sq2-055 (WAYCANKILL acted, 46 s; base timed out at 48 s). On cl8, sq2-153 was lost:
+AGENTLEDGE held the trip's route walk at a ledge 828 times. cl9 lets an action's route walk alone, and sq2-153 arrives in 10 s. No
+losses on cl9. COMBATLEASH, UNSEEN, FIGHTREAL and SUSPENDLAND never acted on the bench, because hostiles are cleared every 3 s.
+
+Hostile real-move cases (tML 10, the run's mod list, the run's enemies kept, cl7). x2-explore-r (Calypso's explore with the real
+Wulfrum Gyrator): with COMBATLEASH, FIGHTREAL and UNSEEN all off, 3 of 3 timed out with 0 moves, suspended the whole time. With them on,
+the script ran to its end in 3 of 4 runs with 1-5 moves, and one run died fighting Gyrators. With LEVY_COMBATLEASH=0 alone, all 4
+explore variants (r, h, rt, ht) timed out. With FIGHTREAL=0 alone (leash on), all 4 completed. So the leash is what unsticks the
+script; FIGHTREAL never acted in these cases (it acted once in the full lab). UNSEEN acted on Montiago's slime (x1-place-h, x1-wait-h):
+"let go of Blue Slime: not seen in 1.0 s (19 tiles, no line from the body)".
+
+Air and ledge (move part `air`, cl8/cl9, 3 runs each). idle_shaft: with LEVY_AGENTLEDGE=0, 1 of 3 idle bodies chased the slime into
+the 44-deep shaft and died (max feet 775); with it on, 3 of 3 lived on cl8 and 3 of 3 on cl9, AGENTLEDGE acting in each. gap_deep with a
+slime coming close mid-jump: no deaths with SUSPENDLAND on or off; it acted on every run with it on.
+
+A/B on the bench cases where each switch acted (at most 12 per run, cl9, the switch off): WAYCANKILL 24 cases, 18 reached on and 18
+off, no flips; CLIMBALIGN 24 cases, 8 on and 8 off, no flips (sq1-087 was not in the sample; alone, each switch fixes it). AGENTLEDGE:
+see sq2-153 above.
+
+Movement lab (`AL_ONLY_MOVE=1`, 219 trials, one run each): base 153 reached, 4 deaths, 404 stuck spells -> mine (cl9) 154 reached,
+3 deaths, 393 stuck spells. Gained real-climb2 (base died; AGENTLEDGE acted) and real16 script_go_to. Lost real04-surface go (its
+script_go_to twin arrived; the world note at the start differs: "drops 183+ tiles" vs "22+", so an earlier trial had changed the
+terrain). Deaths: real-explore2 and real05 died in both. Mine also died in real02-cavern script_go_to, with no fall and min life 1, in
+the same desert cave (touch_damage:484): a Rolling Cactus, as above. That is INFERRED: real02 alone is being rerun.
+
+Ordinary levies (CombatHarness travel, 15 levies, 900 tiles, ShipWorld copy, four runs each): base 15/15, mean arrival 77.2-77.4 s,
+max 93.3 s, 12 falls, 0 stuck; mine (cl8) 15/15, 77.0-77.5 s, 92.8-93.3 s, 12 falls, 0 stuck; planner 105/105 routes in all eight.
+
+Full agent lab (`-t 08`, AL_TIMEOUT=6000):
+- cl7: 511 pass, 3 fail.
+- cl8: 509/5 and then 511/3.
+- cl9: 509/5.
+- With the switches off (cl5, LEVY_COMBATLEASH=0): 509/5, failing both explore hidden-hostile checks.
+- 74 exception lines in every run, as on moveplan.
+
+The explore hidden-hostile checks pass in every run with this pass on. The 3 failures that stay are the same 3 that fail on base: the
+two craft rope checks and agentfix's furniture dig. The other failures came once each and passed when their sections were rerun:
+- companion 3 join (52/0 three times, AGENTLEDGE on and off);
+- player 4 chest wait (47/0 twice);
+- mine_vein (44/0 three times);
+- agentfix2 rebind (passed in a full E2E run).
+
+## What still fails (INFERRED unless marked)
+
+- Calypso's "boxed in": the lab with her trees put back still walks out, so the cause is not found. Candidates are a tile class the view
+  record does not keep (actuated or half blocks under the trunks), a body standing inside a trunk's base tiles, or a planner start-cell
+  rule for a body on a tree's root.
+- Ada's 42-tile fall is not reproduced. SUSPENDLAND covers the sequence the run shows (a suspension at the jump's apex), but no lab
+  replay has dropped a body that way.
+- A fight that is real but hopeless (copper kit against several Gyrators that keep landing hits) still suspends a script, because the
+  body is being hit. One x2-explore-r replay died that way. A player would run. Retreating is a design call, not changed here.
+- Rolling Cactus deaths in desert caves: dig code (movepass4r).
+- The move lab leaves real terrain changed between trials, so deaths and losses there depend on which trials ran before.

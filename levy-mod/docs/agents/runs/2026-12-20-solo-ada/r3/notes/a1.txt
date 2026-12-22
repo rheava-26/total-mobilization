@@ -1,0 +1,8 @@
+LESSONS
+- (start) Starter Bag gave Tin sword/bow, Topaz Staff, Squirrel Squire staff, rope 50, torches, recall potions.
+PEOPLE & WORLD
+- Spawn ~ (3200,404) forest surface. Guide npc1, Automaton npc2 at spawn.
+WISH LIST
+- armor, accessories from chests, coins to shop, better pickaxe
+- explore script gets stuck on furniture (water droppers, pressure plates) in its dig path: cancel, body_mine the thing, restart. dig_hold down is a good fallback.
+- Crabs in caves near (3180,635) hit 18 each with DEF 3 — nearly died. Healing potion sickness 60s. Iron Anvil + gold chest (looted) at (3179,636).

@@ -1,0 +1,9 @@
+LESSONS:
+- Water pit at ~(3072,557) fed by Magic Water Droppers (3074,542): pathing gets stuck in it, had to use Recall Potion. Avoid that area.
+- Copper pick is slow; explore "down" stalls. Get iron (need ~10 ore for anvil + furnace) for a better pick. Have 16 Tin Bars (tin pick needs anvil).
+PEOPLE & WORLD:
+- Spawn ~ (3200,404), Guide npc1 + Automaton npc2 there.
+- Crimson to the west (~2950). Work Bench placed at (3034,456). Cave entrance (3000,450) / (3026,457).
+WISH LIST:
+- anvil+furnace -> better pick, armor, accessories (boots/cloud), more chests
+- Died to zombie pack on surface at night (2967,404), 100hp wood armor, it was ~3am. Surface at night = dig down instead of walking.

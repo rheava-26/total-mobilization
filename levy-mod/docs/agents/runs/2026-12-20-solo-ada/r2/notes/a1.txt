@@ -1,0 +1,8 @@
+LESSONS
+- Start: spawn ~(3205,404) forest; ground row y=407 near (3190). Workbench placed (3191,406).
+PEOPLE & WORLD
+- Guide Jacob Bryson, Automaton 113-ATO near spawn. No human seen yet.
+WISH LIST
+- better pickaxe/ore, accessories from chests, coins for gear
+- Jungle underground ~(3700-3800, 520-560): jungle bats hit ~20 with 1 def; explore script wanders/sticks here, dig_hold down_left works better. Stations (bench/furnace/anvil) carried in bag. Present item won't open via use_item.
+- Living wood tree w/ chest at (3739,409) looted. Iron ore veins at (3800,539),(3698,555) mined.

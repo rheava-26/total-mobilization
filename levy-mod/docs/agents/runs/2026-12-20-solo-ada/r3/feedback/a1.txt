@@ -1,0 +1,1 @@
+[2026-12-22 03:25:29] [play 24.6 min, tick 88615 at (3198,718)] bug: explore script repeatedly gets stuck forever ("1300 moves") when its dig path is blocked by a Magic Water Dropper or pressure plate; it should dig around or mine such decor itself instead of retrying the same refused dig.

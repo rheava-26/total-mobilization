@@ -52,42 +52,43 @@ in the brain, everything after the switch, and every movement branch above the w
 
 ## The map
 
-"Runs on an agent body" is what the code does today on this branch. Agent records only ever carry the orders Hold, Search and Destroy,
-Free Rein or Work: `AgentBodySystem.ClearLevyOrders` clears every other order each tick, and every Levy order path skips agent records.
+The map is the base (moveplan 0c71e59); a row this branch changed ends with its rule in **bold**. Agent records only ever carry the
+orders Hold, Search and Destroy, Free Rein or Work: `AgentBodySystem.ClearLevyOrders` clears every other order each tick, and every
+Levy order path skips agent records.
 
 | # | System (file) | Runs on an agent body? (gate) | Can take the body while an action runs? | What wins today | Trigger in real play |
 |---|---|---|---|---|---|
 | 1 | Combat engage, walking (`TryEngage`, Brain) | yes | yes | the action (AGENTMARCH, moveplan); the weapon fires | any enemy in reach |
-| 2 | Combat engage, still actions (mine, place, a dig's or a build's still step, craft, use) | yes | yes | **the combat AI**: AGENTMARCH covers only an action with a goal | any enemy in reach (OBSERVED) |
+| 2 | Combat engage, still actions (mine, place, a dig's or a build's still step, craft, use) | yes | yes | **the combat AI**: AGENTMARCH covers only an action with a goal | any enemy in reach (OBSERVED); now **AGENTSTILL** |
 | 3 | Combat engage, `body_wait` and no action | yes | n/a | the combat AI, by moveplan's decision (a wait lets the body fight) | - |
-| 4 | Hook toward a flying target (`HookAltitudeIntent` -> `_hkAltSeen` -> `HookTrigger(Altitude)`, Hook.cs) | yes, with a hook equipped | yes, also during an AGENTMARCH walk: the march clears `WantsAltitude` but not this | **the hook** | a flier 4+ tiles above, in reach (Demon Eyes, bats) |
-| 5 | Fear: Routed (`ThinkRouted`, Fear.cs) | yes, except while the commander has the Spectator buff (`FearSystem.Immune`) | yes: the Routed case never reaches `ThinkOrder` | **the rout**: away from the threat or to the anchor (the commander), for 20 s out of a boss's sight | main-boss fights in single player and co-op (the cloud runs' stand-in commander is a Spectator, so no fear there) |
+| 4 | Hook toward a flying target (`HookAltitudeIntent` -> `_hkAltSeen` -> `HookTrigger(Altitude)`, Hook.cs) | yes, with a hook equipped | yes, also during an AGENTMARCH walk: the march clears `WantsAltitude` but not this | **the hook** | a flier 4+ tiles above, in reach (Demon Eyes, bats); now **MARCHHOOK** |
+| 5 | Fear: Routed (`ThinkRouted`, Fear.cs) | yes, except while the commander has the Spectator buff (`FearSystem.Immune`) | yes: the Routed case never reaches `ThinkOrder` | **the rout**: away from the threat or to the anchor (the commander), for 20 s out of a boss's sight | main-boss fights in single player and co-op (the cloud runs' stand-in commander is a Spectator, so no fear there); now **AGENTROUT** |
 | 6 | Fear: Shaken | as 5 | no (it engages like Engage; the action still reads) | the action; Shaken is a damage and aim penalty | as 5 |
-| 7 | Flee from the Dungeon Guardian (`ThinkFlee`) | yes | yes | **the flee**: 30 tiles away | a Dungeon Guardian within 60 tiles |
-| 8 | Autonomy fall-back (`Autonomy_FallBack`, Autonomy.cs) | yes, with the Autonomous buff: the commander is a Spectator and the Guide to Autonomy is studied | yes | **the fall-back**: the routed retreat plus free regen | the stand-in commander of every cloud run IS a Spectator: one studied Guide to Autonomy (a Slime Rain drop an agent can read) makes it live |
+| 7 | Flee from the Dungeon Guardian (`ThinkFlee`) | yes | yes | **the flee**: 30 tiles away | a Dungeon Guardian within 60 tiles; now **AGENTFLEE** |
+| 8 | Autonomy fall-back (`Autonomy_FallBack`, Autonomy.cs) | yes, with the Autonomous buff: the commander is a Spectator and the Guide to Autonomy is studied | yes | **the fall-back**: the routed retreat plus free regen | the stand-in commander of every cloud run IS a Spectator: one studied Guide to Autonomy (a Slime Rain drop an agent can read) makes it live; now **AGENTFALLBACK** |
 | 9 | Talk-hold, call-over (`ThinkTalk`, Talk.cs) | no: the server refuses TalkCall for agent records, a click opens chat | no | - | - |
 | 10 | Spawn grace (`ThinkSpawnGrace`) | yes, 45 ticks after every spawn | yes | the grace (steps away from a hostile within 16 tiles, else holds) | every respawn (OBSERVED: about 0.7 s each) |
-| 11 | Resupply and top-up (`TryResupply`, `TopUp`) | yes | yes | **the trip**: to an Armory within 40 tiles, taking its ammo; a top-up takes Armory ammo walking past (a parity leak) | a dry gun or bow, an empty mana pool or a thrown stack, near an Armory (Eve's worlds) |
-| 12 | Unarmed stand-away (`ThinkUnarmed` -> `StandAway`) | yes | yes | **the stand-away**: 10 tiles back from a hostile within 26 tiles, or a walk to the anchor (the commander: the stand-in at the world spawn, or the human) for a hostile within 45 | no usable weapon: a bow with no arrows in the pouch, a starved magic weapon, nothing equipped |
+| 11 | Resupply and top-up (`TryResupply`, `TopUp`) | yes | yes | **the trip**: to an Armory within 40 tiles, taking its ammo; a top-up takes Armory ammo walking past (a parity leak) | a dry gun or bow, an empty mana pool or a thrown stack, near an Armory (Eve's worlds); now **AGENTRESUPPLY** |
+| 12 | Unarmed stand-away (`ThinkUnarmed` -> `StandAway`) | yes | yes | **the stand-away**: 10 tiles back from a hostile within 26 tiles, or a walk to the anchor (the commander: the stand-in at the world spawn, or the human) for a hostile within 45 | no usable weapon: a bow with no arrows in the pouch, a starved magic weapon, nothing equipped; now **AGENTUNARMED** |
 | 13 | Sit, pastimes (Sit.cs, Leisure.cs) | no (gated) | no | - | - |
 | 14 | Regroup snap-back, follow, catch-up teleports, horn, radio, map order, banner, rally, work orders | no (gated: `AgentBodyOn`, `Selected`, `DeclinedHops`, cleared orders) | no | - | - |
-| 15 | Bodyguard decoy and lane (`ApplyBodyguard`, Bodyguard.cs) | yes, unless the body positions as melee | yes: it runs after the think and rewrites the goal | **the decoy**: 12-tile legs away from the commander and the clump, then a stand; a non-target steps off the boss's lane | a boss with the agent body in its sights (bosses do target agent bodies: `ParityTargeting.AgentsOnly`) |
+| 15 | Bodyguard decoy and lane (`ApplyBodyguard`, Bodyguard.cs) | yes, unless the body positions as melee | yes: it runs after the think and rewrites the goal | **the decoy**: 12-tile legs away from the commander and the clump, then a stand; a non-target steps off the boss's lane | a boss with the agent body in its sights (bosses do target agent bodies: `ParityTargeting.AgentsOnly`); now **AGENTBODYGUARD** |
 | 16 | Fight zone (FightZone.cs) | no in effect: needs Order Follow or Regroup | no | - | - |
 | 17 | Blast avoid (Blast.cs) | yes | yes, briefly | the blast: sideways out of a telegraphed explosion (a reflex) | Calamity telegraphs |
 | 18 | Arena box (ArenaBox.cs) | yes | yes | the box: a world wall a player is held by too | Calamity boss arenas |
 | 19 | Threat dodge (Threat.cs) | yes | yes, briefly | the dodge: a step of 8-48 ticks and a hold of up to 30 (90 against a worm), a hop, a dash, a platform drop, a hook to a ledge (a reflex) | hostile shots; bodies moving 4.5+ px a tick (hopping slimes, Demon Eyes) |
 | 20 | Charge lane, worm dodge (ChargeLane.cs, WormDodge.cs) | yes | yes, briefly | the reflex | boss charges, worms |
 | 21 | Fall catch (`FallCatchCheck`, Fall.cs) | yes, with a hook | yes | the hook to a ledge, on a predicted damaging fall (a reflex) | an unplanned fall |
-| 22 | Follow-the-commander hook (`HookFollowCommander`, Hook.cs) | yes: keyed on State Follow, and every agent walk runs in State Follow | yes | **the hook toward the commander** | the commander swinging on a hook 10+ tiles away while the agent walks (single player and co-op) |
+| 22 | Follow-the-commander hook (`HookFollowCommander`, Hook.cs) | yes: keyed on State Follow, and every agent walk runs in State Follow | yes | **the hook toward the commander** | the commander swinging on a hook 10+ tiles away while the agent walks (single player and co-op); now **AGENTHOOKFOLLOW** |
 | 23 | Knockback (`Knock_Hold`), Case of Fizz flight | yes | yes, briefly | physics, as a player | hits |
 | 24 | Player nudge (`NudgeOffPlayers`) | yes | yes, a few px | the nudge out of any player hitbox, the stand-in commander's at the world spawn included | a body inside a player |
 | 25 | Set-bonus dashes (SetDash.cs, SetBonusKey.cs) | yes | yes | the dash (God Slayer, Solar Flare) | endgame sets |
 | 26 | Avatar of Emptiness flight (AvatarFlight.cs, Wrath of the Gods) | yes | yes | **the hold**: in the void a body without the Follow order (every agent body) is held still in the air | that fight only |
 | 27 | Stuck handler (`TrackStuck`) | yes | serves the goal: jump, step back; its teleport to the commander is declined for agent bodies | - | - |
-| 28 | Old One's Army stand-down (OldOnesArmySystem.cs) | yes | **removes the body**: every Regular body not called up by a sentry is retired, respawn is blocked for the event, and an agent record can be called up to a human's sentry banner | the event | an Old One's Army in the world |
+| 28 | Old One's Army stand-down (OldOnesArmySystem.cs) | yes | **removes the body**: every Regular body not called up by a sentry is retired, respawn is blocked for the event, and an agent record can be called up to a human's sentry banner | the event | an Old One's Army in the world; now **AGENTOOA** |
 | 29 | Boss room (BossSlots.cs) | yes | **removes the body**: the farthest levy body is retired when a boss needs NPC slots; a respawn waits while the room is short | the boss | a full NPC table (a big army) and a boss |
-| 30 | Render cap on a respawn (`SpawnBody`) | yes | **no body**: a respawn waits while `ActiveBodyCount >= RenderCap` (Soldiers on screen, 40) | the cap | co-op or single player beside a 40-levy army |
-| 31 | Reserve, Stand down all (`Demobilize`, `SetReserveAll`) | yes, when the human is the record's commander (single player) | **removes the body** | the human's button | single player |
+| 30 | Render cap on a respawn (`SpawnBody`) | yes | **no body**: a respawn waits while `ActiveBodyCount >= RenderCap` (Soldiers on screen, 40) | the cap | co-op or single player beside a 40-levy army; now **AGENTROOM** |
+| 31 | Reserve, Stand down all (`Demobilize`, `SetReserveAll`) | yes, when the human is the record's commander (single player) | **removes the body** | the human's button | single player; now **AGENTRESERVE** |
 | 32 | Mind Link (MindControl.cs) | yes, when the human is the commander (single player); "via death" picks the next levy, agent bodies included | **a human drives the body**, the brain is skipped | the human | single player with a Mind Link |
 | 33 | Active army size | no (`LEVY_AGENTARMY`, exempt) | no | - | - |
 | 34 | Payroll, desertion, mutiny, re-arm, Armory issue | no (gated) | no | - | - |

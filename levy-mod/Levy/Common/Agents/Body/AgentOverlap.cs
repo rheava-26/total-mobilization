@@ -20,11 +20,11 @@ namespace Levy.Common.Agents.Body
 		public static bool Unarmed = Env("LEVY_AGENTUNARMED");
 		/// <summary>LEVY_AGENTRESUPPLY=0: a body with a dry weapon walks to an Armory within 40 tiles and takes its ammo; a nearly empty pouch is topped up from an Armory walked past.</summary>
 		public static bool Resupply = Env("LEVY_AGENTRESUPPLY");
-		/// <summary>LEVY_AGENTBODYGUARD=0: a body a boss has in its sights runs the decoy legs (or stands at 60 tiles from its commander), and a body near a boss's lane steps off it, while its agent's action or script runs.</summary>
+		/// <summary>LEVY_AGENTBODYGUARD=0: a body a boss has in its sights runs the decoy legs (or stands at 60 tiles from its commander), and a body near a boss's lane steps off it, while its agent's action (a wait too) or script runs.</summary>
 		public static bool Bodyguard = Env("LEVY_AGENTBODYGUARD");
-		/// <summary>LEVY_AGENTROUT=0: a routed body retreats from the threat or walks to its commander while its agent's action or script runs.</summary>
+		/// <summary>LEVY_AGENTROUT=0: a routed body retreats from the threat or walks to its commander while its agent's action (a wait too) or script runs.</summary>
 		public static bool Rout = Env("LEVY_AGENTROUT");
-		/// <summary>LEVY_AGENTFLEE=0: a body runs 30 tiles from a Dungeon Guardian while its agent's action or script runs.</summary>
+		/// <summary>LEVY_AGENTFLEE=0: a body runs 30 tiles from a Dungeon Guardian while its agent's action (a wait too) or script runs.</summary>
 		public static bool Flee = Env("LEVY_AGENTFLEE");
 		/// <summary>LEVY_AGENTFALLBACK=0: an Autonomous body (its commander a Spectator who read the Guide to Autonomy) falls back to its commander and regenerates below a third of its life.</summary>
 		public static bool FallBack = Env("LEVY_AGENTFALLBACK");

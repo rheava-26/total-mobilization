@@ -564,6 +564,22 @@ def e2e_overlap(tk, adm):
         check("overlap AGENTROUT: with the switch off the routed retreat took the walking body (the overlap)", c(off, "routed") > 0, json.dumps(off)[:400])
         check("overlap AGENTROUT: with it on the walk leads the routed body (still Routed) and arrives", c(on, "routed") == 0 and c(on, "rout_led") > 0 and on["ok"], json.dumps(on)[:400])
 
+        # ---- 6b. AGENTROUT during a body_wait: a wait guards its spot (placefix LEVY_WAITGUARD: it strikes within 4 tiles), so the rout must not walk the waiting body off it either
+        def rout_wait():
+            ready(S); sx = body(tk)["x"]
+            tool(tk, "body_wait", ticks=900); time.sleep(0.5)
+            admin("lab_overlap", agent=aid, reset=True)
+            admin("lab_rout", agent=aid, on=True); xs = []; t0 = time.time()
+            try:
+                while time.time() - t0 < 6.0: xs.append(body(tk)["x"]); time.sleep(0.5)
+                ov = admin("lab_overlap", agent=aid)
+            finally: admin("lab_rout", agent=aid, on=False); tool(tk, "cancel_action")
+            return dict(drift=max(abs(x - sx) for x in xs), census=ov["census"], gave=ov["gave"], xs=xs[::2], start=sx)
+        off, on = ab("AGENTROUT", rout_wait)
+        note(f"overlap AGENTROUT during body_wait: off {json.dumps(off)[:400]} | on {json.dumps(on)[:400]}")
+        check("overlap AGENTROUT + body_wait: with the switch off the rout walked the waiting body off its spot (the overlap)", off["drift"] > 4, json.dumps(off)[:300])
+        check("overlap AGENTROUT + body_wait: with it on the waiting body keeps its spot (the wait leads, as WAITGUARD's guard does)", on["drift"] <= 4 and c(on, "rout_led") > 0, json.dumps(on)[:300])
+
         # ---- 7. AGENTFLEE: a Dungeon Guardian (held still) 45 tiles east; the goal 20 tiles east
         def flee():
             ready(S); spawn(68, S + 45, F - 3, hold=True)

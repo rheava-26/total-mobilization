@@ -64,18 +64,19 @@ namespace Levy.Content.NPCs
 
 		// ---------------------------------------------------------------- OVERLAP: Levy's own AI gives way to the agent's action (Common/Agents/Body/AgentOverlap.cs, tools/agents/OVERLAP_AUDIT.md)
 		/// <summary>(agent) An action holds the body still (mining, placing, a dig's or a build's still step, crafting, using an item; not a wait): the combat AI's footwork gives way and the weapon still fires at a target the
-		/// body can see (AGENTSTILL). In the 12-20 runs the combat AI walked such a body 2+ tiles off its spot in most of the time it held it. Always false for an ordinary levy.</summary>
+		/// body can see (AGENTSTILL). In the 12-20 runs the combat AI walked such a body 2+ tiles off its spot in most of the time it held it. A body_wait is left to the combat AI on purpose: it guards its spot and steps
+		/// out to strike what comes within <see cref="WaitLeashTiles"/> (LEVY_WAITGUARD). Always false for an ordinary levy.</summary>
 		internal bool AgentHolding { get { if (!AgentOverlap.Still || !Abilities.AgentNav || !AgentBodyOn) return false; var c = AgentCtl; return c != null && c.IsBusy && !c.Goal.HasValue && c.CurrentAction != "wait"; } }
 
-		/// <summary>(agent) The body's agent leads it right now: an action other than a wait runs, or a script runs and is not waiting out a fight. Levy's stand-aways, retreats and decoy runs give way while this holds.
-		/// Always false for an ordinary levy.</summary>
+		/// <summary>(agent) The body's agent leads it right now: an action runs (a body_wait too: it guards its spot, LEVY_WAITGUARD), or a script runs and is not waiting out a fight. Levy's retreats and decoy runs
+		/// (the rout, the Dungeon Guardian flee, the bodyguard) give way while this holds. Always false for an ordinary levy.</summary>
 		internal bool AgentLeads
 		{
 			get
 			{
 				if (!AgentBodyOn) return false;
 				var c = AgentCtl;
-				if (c != null && c.IsBusy && c.CurrentAction != "wait") return true;
+				if (c != null && c.IsBusy) return true;
 				var s = global::Levy.Common.Agents.Link.AgentRegistry.ByLevy(Record.Id)?.Script;
 				return s != null && !s.Finished && !s.Suspended;
 			}

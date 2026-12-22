@@ -70,7 +70,7 @@ namespace Levy.Common.Agents.Link
 			};
 			AgentAdmin.Extra["lab_fall_totals"] = j =>
 			{
-				var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no such agent"); var s = a.Npc ?? throw new ArgumentException("no body");
+				var a = AgentRegistry.ById((string)j["agent"]) ?? throw new ArgumentException("no such agent"); var s = a.Soldier ?? throw new ArgumentException("no body");
 				return new JObject { ["hits"] = s.FallHits, ["damage"] = s.FallDamageTotal, ["last_tiles"] = s.LastFallTiles, ["life"] = s.NPC.life };
 			};
 		}

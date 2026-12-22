@@ -224,7 +224,25 @@ namespace Levy.Common.Agents.Link
 			catch (Exception) { }
 		}
 
-		private static string Cause(string name) { lock (_cause) { if (_cause.TryGetValue(name, out var t)) { _cause.Remove(name); return t; } } return null; }
+		/// <summary>The death line as the game put it in chat (the game picks one of several texts at random, so the line a player read is the one to quote); else the text the death reason gives.</summary>
+		private static string Cause(string name)
+		{
+			string fallback = null;
+			lock (_cause) { if (_cause.TryGetValue(name, out var t)) { _cause.Remove(name); fallback = t; } }
+			try
+			{
+				lock (AgentWorldDriver.Chat)
+				{
+					for (int i = AgentWorldDriver.Chat.Count - 1; i >= 0; i--)
+					{
+						var c = AgentWorldDriver.Chat[i]; if (Main.GameUpdateCount - c.Tick > 300) break;
+						if (string.IsNullOrEmpty(c.From) && c.Text != null && c.Text.StartsWith(name, StringComparison.Ordinal) && !c.Text.Contains("[")) return c.Text.Trim();
+					}
+				}
+			}
+			catch (Exception) { }
+			return fallback;
+		}
 
 		/// <summary>"Eve fell to her death" from "Eve fell to her death." (a trailing full stop comes off so the place can follow).</summary>
 		private static string NoStop(string s) => s.TrimEnd().TrimEnd('.', '!');

@@ -47,7 +47,7 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_fall_stats"] = j =>
 			{
 				var a = AgentRegistry.ById((string)j["agent"]); var s = a?.Soldier ?? throw new ArgumentException("no body npc");
-				return new JObject { ["fall_hits"] = s.FallHits, ["fall_damage_total"] = s.FallDamageTotal, ["last_fall_tiles"] = s.LastFallTiles, ["life"] = s.NPC.life, ["life_max"] = s.NPC.lifeMax, ["defense"] = s.NPC.defense, ["alive"] = s.IsAlive, ["run_speed"] = s.AgentAbilities?.MaxRunSpeed ?? -1f, ["jump_tiles"] = s.AgentAbilities?.JumpTiles ?? -1, ["fall_damage_on"] = global::Levy.Content.NPCs.SoldierNPC.FallDamageEnabled, ["no_fall"] = s.AgentAbilities?.NoFallDamage ?? false, ["extra_fall"] = s.AgentAbilities?.ExtraFall ?? 0 };
+				return new JObject { ["fall_hits"] = s.FallHits, ["fall_damage_total"] = s.FallDamageTotal, ["last_fall_tiles"] = s.LastFallTiles, ["life"] = s.NPC.life, ["life_max"] = s.NPC.lifeMax, ["defense"] = s.NPC.defense, ["alive"] = s.IsAlive, ["run_speed"] = s.AgentAbilities?.MaxRunSpeed ?? -1f, ["jump_tiles"] = s.AgentAbilities?.JumpTiles ?? -1, ["fall_damage_on"] = global::Levy.Content.NPCs.SoldierNPC.AgentFallDamageEnabled, ["no_fall"] = s.AgentAbilities?.NoFallDamage ?? false, ["extra_fall"] = s.AgentAbilities?.ExtraFall ?? 0 };
 			};
 			AgentAdmin.Extra["lab_count_tiles"] = j =>
 			{

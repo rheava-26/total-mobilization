@@ -518,6 +518,7 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 04:39 check-in: this box up 1:39. agentevents 20859f4, movepass4r cea5203, moveplan c8045e3, run-1220-solo f587521. placefix not on origin yet (the squad session may not have the message yet). Next keep-alive ~05:10.
       - ✅ 04:11 REGEN327 BASELINE COMPLETE (3.1.27 code on the regenerated AdaCmp worlds), committed as docs/agents/realmoves/regen327.jsonl.gz.
         - 163/361 reached:
           - dig_to 39/123; go_to 64/108; build_up 6/28; script:go_to 9/25; go_near 17/23; bridge_to 3/15;

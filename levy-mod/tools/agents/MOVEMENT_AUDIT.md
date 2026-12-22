@@ -831,9 +831,13 @@ Gates on the final code (60b8257):
 - `agentfix: dig_to still refuses to dig out from under furniture it did not place` failed on b18bc9f (found by the moveplan builder): `DIGAROUND` stepped
   aside and dug down beside the world's Work Bench the body stood in. Furniture in the body's own columns and rows is now refused as before (d83ecdd); the
   agentfix section alone passes 25/0 (OBSERVED). seg1-042 (Ada's anvil under the body) is refused again, as on regen327.
-- The two craft rope checks (build_up climbs a 15-tile shaft by rope; climb_out by rope) failed on this branch: `ROPESTALL`'s stall mark started as NaN,
-  so every climbing tick counted and the climb was handed to blocks after 40 ticks, about 7 tiles up; the pillar then took the rope down. Reproduced with
-  `AL_ONLY_CRAFT=1` (20 pass / 2 fail; 22 / 0 with `LEVY_ROPESTALL=0` and with all rope and pillar switches off); fixed in 60b8257.
+- The two craft rope checks (build_up climbs a 15-tile shaft by rope; climb_out by rope) failed on this branch, both from the inherited `ROPESTALL`:
+  (1) its stall mark started as NaN, so every climbing tick counted and the climb was handed to blocks after 40 ticks, about 7 tiles up, and the pillar took
+  the rope down (fixed in 60b8257); (2) at the goal, "no ground to step onto from the rope within 4 tiles" also handed the climb to blocks: at a shaft's
+  mouth the feet are level with the ground's top row, so no step-off qualifies at that row, every time (the full lab on 60b8257 and the integrator's 21/1 on
+  60d66cd4 fail with this message). Not timing and not terrain: the rule is deterministic there. dd241f3 ends the climb at its goal as 3.1.27 did.
+  `ROPELAND` only refuses step-offs onto a floor lower than the start row and is not involved. Reproduced with `AL_ONLY_CRAFT=1`: d83ecdd 20 / 2; with
+  `LEVY_ROPESTALL=0` 22 / 0; dd241f3 22 / 0 in each of three runs, the rope climb the same each time (15 tiles by rope, 16 pieces).
 - Deaths in the movement lab on this branch alone (d83ecdd, the real part): real-climb2 died "of a hazardous tile" at the desert's top after a faster climb
   than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die (two runs). `CLIMBHAZARD` stops a
   climb before it rises into a tile that hurts on touch (23bb414): on 60b8257 real-climb2 lived, but real-dig2 still died 0.9 s in, at the start, "of a

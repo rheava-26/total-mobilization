@@ -413,7 +413,15 @@ namespace Levy.Common.Agents.Body
 					if (c0 > 0f && !float.IsPositiveInfinity(c0))
 					{
 						float cl = Block(x - 1, y + 1), cr = Block(x + 1, y + 1), cs = Math.Min(cl, cr);
-						if (!float.IsPositiveInfinity(cs)) DigDown(x, y + 1, cur, g + (DigStep + c0 + cs) * WorkAversion, used);
+						// (agent) a shaft step with an open drop that kills right beside the body (no wall between: the body stands half over it, or the next column is the hole) is priced up, so the dig keeps a column of
+						// rock between itself and the hole, as a careful player digs down beside a shaft: d3 1:32:10, a dig beside Ada's old 56-row shaft, two Zombie knock-backs, a 47-tile fall (LEVY_DIGDROPWALL)
+						float wall = 0f;
+						if (DigDropWallOn && !float.IsPositiveInfinity(cs))
+						{
+							int a = cr <= cl ? x : x - 1, bb = a + 1;
+							if (DropBeside(a, y + 1) || DropBeside(bb, y + 1) || DropBeside(a - 1, y + 1) || DropBeside(bb + 1, y + 1)) { wall = DigDropWallCost; SwitchHits.Hit("DIGDROPWALL"); }
+						}
+						if (!float.IsPositiveInfinity(cs)) DigDown(x, y + 1, cur, g + (DigStep + c0 + cs + wall) * WorkAversion, used);
 					}
 				}
 				// climbing: a piece (rope, platform, block) per row, the block over the head mined
@@ -533,6 +541,19 @@ namespace Levy.Common.Agents.Body
 				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost + (_bridgeCap > 0 && GapDeadly(x + side, y) ? (w - 1 >= 4 ? 60f : 8f) : 0f), EWalk, used);   // a jump over a drop that kills is worth a bridge when the bag has one
 				return;
 			}
+		}
+
+		/// <summary>Lab switch: LEVY_DIGDROPWALL=0 prices a shaft step beside an open drop that kills like any other (A/B).</summary>
+		public static readonly bool DigDropWallOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPWALL") != "0";
+		/// <summary>The extra cost (tiles of walking) of one shaft step with such a drop beside it.</summary>
+		public const float DigDropWallCost = 8f;
+		/// <summary>Column c is open at row r (no block to mine there) and the drop under it is one the body would not survive (a slide down its wall with spikes counts as survivable).</summary>
+		private bool DropBeside(int c, int r)
+		{
+			if (TileNav.IsSolid(c, r) || TileNav.IsDeepWater(c, r)) return false;
+			if (!GapDeadly(c, r)) return false;
+			if (_slide) { int fy = r; while (fy < r + 400 && In(c, fy + 1) && !TileNav.IsFloor(c, fy + 1) && !TileNav.IsDeepWater(c, fy + 1) && !TileNav.HasLava(c, fy + 1)) fy++; if (TileNav.IsFloor(c, fy + 1) && PathSearch.SlideSafe(c, r, fy, _safe)) return false; }
+			return true;
 		}
 
 		/// <summary>The drop in column x under row y is deeper than the safe fall (or has no floor, or lava).</summary>

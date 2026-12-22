@@ -1,10 +1,15 @@
 LESSONS:
-- Magic Water Dropper pools all over this world's caves (3072,557), (3156,501): scripts stall in the water; Recall Potion gets you out.
-- Night surface zombies (12-24 dmg) killed me with 100hp/wood armor; they even follow down shafts. Crimson edge (~2970) Face Monster hits 48: died there. Bounds: avoid crimson.
-- Present: use_item times out, can't open (reported).
+- Magic Water Dropper pools all over this world's caves (3072,557), (3156,501): scripts stall in water; Recall Potion gets out.
+- dig_hold down hangs rope and then the body clings to it and can't dig further: use rope:false.
+- explore script often loops in place in these caves; long dig_hold tunnels (down_right / right) find more (gold vein found that way).
+- Night surface zombies (12-24 dmg) killed me w/ 100hp wood armor; they follow down shafts. Crimson edge (~2970) Face Monster hits 48: died. Bounds avoid crimson.
+- Full bag = ore drops stay on ground. Keep slots free (trash stone/dirt). Craft copper->silver coins by hand (recipe 3019).
+- Furniture placement needs truly flat floor: a dig_hold right tunnel gives one.
+- Present: use_item times out (reported).
 PEOPLE & WORLD:
-- Spawn ~ (3200,404), Guide npc1 + Automaton npc2. Surface workbench+furnace (3209,405).
-- Underground base: Work Bench (3217,512), Furnace (3219,510), Iron Anvil (3215,512).
-- Crimson to the west (~2950-2970).
+- Spawn ~ (3200,404), Guide + Automaton.
+- Bases: surface bench+furnace (3209,405); (3217,512) furnace; deep base Work Bench (3337,680), Iron Anvil (3335,680), Furnace (3340,680). Another anvil at (3179,636) near looted gold chest.
+- 2 gold ore left at (3326,668). Silver vein (3306,674).
+- Crimson west (~2950-2970).
 WISH LIST:
-- Tin Pickaxe now. Want: iron/lead for armor, accessories (boots, cloud), life crystals, more chests
+- Silver Pickaxe now; 7 gold bars saved -> gold armor/bow. Want life crystals, accessories (boots/cloud), more chests.

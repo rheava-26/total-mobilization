@@ -1,10 +1,13 @@
 LESSONS
-- Surface/underground jungle (x3700-3900) day 1, wood armor + knives: jungle bats 19, lac beetles 31-35, slimes 15. Barely survived; pathing through jungle vines/mud is painfully slow for go_to/dig_to. Revisit with better armor.
+- Surface/underground jungle (x3700-3900) day 1, wood armor + knives: jungle bats 19, lac beetles 31-35, slimes 15. Barely survived; jungle vines/mud make go_to/dig_to very slow. Revisit with better armor.
 - wake_rules: drop enemy_seen or it pauses constantly.
-- Fights cancel go_to steps inside a queue; use body_go_to directly or run_script go_to.
-- Presents opened give nothing visible (seasonal, Dec).
+- Fights cancel go_to/mine_vein steps inside a queue; use body_* directly or run_script go_to.
+- explore script is weak (bounces in small caves, stuck on Magic Water Droppers). Better: dig_hold down/right long tunnels, chests pop as chest_found.
+- explore/mine_until with loot_chests re-loots MY OWN stash chests -> stash at home only.
+- Bag fills fast: copper coins form 100-stacks that don't merge. Crafted items drop on the ground when bag full.
 PEOPLE & WORLD
-- Spawn ~(3199,406) forest. Workbench (3191,406), Iron Anvil (3193,406). Guide + Automaton (no shop).
-- Jungle E of spawn ~x3650+. Living tree x3761 looted. Iron ore vein near (3800,472) & (3805,550).
+- Spawn ~(3199,406) forest. Home: Workbench (3191,406), Iron Anvil (3193,406), Furnace (3195,405), stash Chest #235 at (3200,404).
+- Crimson W of spawn ~x2930. Jungle E ~x3650+. Living tree x3761 looted.
+- My shaft at x3400 from surface to ~y530; caves down to cavern ~y780-900 at x3380-3540. Gold chest #52 (3492,885) + crystal chest #56 (3481,904) looted (dead man's chest trap: explosives under 3482,908!). Crimtane ore (3480,906), iron ore (3534,885).
 WISH LIST
-- Iron chainmail/greaves, grappling hook, more accessories, a Merchant to move in (needs a house).
+- Gold/platinum for armor, grappling hook, more accessories (cloud in a bottle), a Merchant (needs a house), Calamity early boss prep.

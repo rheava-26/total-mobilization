@@ -7,3 +7,4 @@ WISHES
 LESSON: Crimson surface W of spawn (~x 2990-3000). Blood Crawler hits 57, Face Monster 23-26; died there in wood armor (day 1). Go east/underground first.
 WORLD: Jungle is E of spawn (~x 3600+). Underground jungle caves 3690-3760, y 600-700: silver/iron veins, lots of pots, Armor Statue at (3700,668). Blue Jellyfish in water pools hit 46 - avoid swimming. explore script dithers underground; dig_hold + mine_vein/queue work better.
 LESSON: Skeletons in underground jungle-cave layer (~3700,770) hit 36-37; killed me with wood armor+boomerang, 120hp. Need real armor before y>740. Life Crystal still at (3654,775); Topaz at (3627,759); statue (3734,779).
+LESSON: Died 2nd time at (3772,780) cavern jungle to a Salamander (26/hit spit) while roped/stuck and arrows maybe gone. Check ammo before going deep; carry healing potions. Unmined: silver vein 12 at (3771,759), silver x10 near (3736,768).

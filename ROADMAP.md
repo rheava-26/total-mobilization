@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 07:5x toolchain2 MERGED (3117f41).
+        - `FETCH_WORKSHOP=1 levy-mod/tools/ship/setup_toolchain.sh` readies a fresh machine: DepotDownloader opt-in for Thorium + the WOTG set; ShipWorld via the shared ensure_shipworld (env.sh); --check covers both. Docs in levy-mod/README "Fresh machine" + LEVY.md 6.4.
+        - The ShipWorld sha differs only in the 16-byte world GUID + 5 timestamp bytes; terrain is byte-identical.
       - 07:45 check-in: all pushing (combatleash e578084, movepass4r d83ecdd, overlap e78cb49, placefix 5e9175e, rc328 939d28f; toolchain2 not yet). b18bc9f squad segment still running.
       - EVE 12-22 07:3x: a 2× winter usage limit, 44% of the 5-hour window left: "Go as long and as hard as you want." Also: "very glad mission control is a real thing now."
         - ▶ integrator STARTED 07:44 on the solo machine (send_later check-ins; interims via send_message or RC328.md; I say "verify" through the solo host). (Opus) → SOLO MACHINE = the RELEASE-CANDIDATE machine.

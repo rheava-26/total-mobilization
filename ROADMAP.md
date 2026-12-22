@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 08:15 INTEGRATOR: rc328 cf8f019 = moveplan + movepass4r d83ecdd + placefix 5e9175e; all conflicts "both added", resolved by union (RC328.md).
+        - It FLAGGED a real interaction bug: Pathfinder._longFall read the ORDINARY fall switch (now default false), so the agent route planner could plan lethal long falls for agent bodies.
+        - FIXED on the integration branch (dc2ecb4): agent searches read AgentFallDamageEnabled. Compiles. Told the integrator to merge it.
       - ✅ 07:5x toolchain2 MERGED (3117f41).
         - `FETCH_WORKSHOP=1 levy-mod/tools/ship/setup_toolchain.sh` readies a fresh machine: DepotDownloader opt-in for Thorium + the WOTG set; ShipWorld via the shared ensure_shipworld (env.sh); --check covers both. Docs in levy-mod/README "Fresh machine" + LEVY.md 6.4.
         - The ShipWorld sha differs only in the 16-byte world GUID + 5 timestamp bytes; terrain is byte-identical.

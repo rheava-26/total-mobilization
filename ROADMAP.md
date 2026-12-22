@@ -521,7 +521,7 @@
       - EVE 12-22 03:0x: "take as long as you need... double usage limit for the next week, and I have a free reset until December 24th... Use as many sub agents as you need."
         - PLAN (machines are the constraint: ≤3 tML-heavy jobs per 4-core box):
           - LOCAL: movepass4r-2 (dig/climb/water/place actions), agentevents, regen327 bench.
-          - SQUAD MACHINE (session_015x7nu58k5u99yThefqCPmk, idle, fully set up): hosts `moveplan` (Opus, foreground so the box stays alive), branch moveplan off origin/movepass4r.
+          - SQUAD MACHINE: moveplan STARTED 03:10 UTC (ran async despite the foreground ask; the host was told to keep its turn alive with 30-min send_later check-ins). Session_015x7nu58k5u99yThefqCPmk, idle, fully set up: hosts `moveplan` (Opus, foreground so the box stays alive), branch moveplan off origin/movepass4r.
             - It owns the planners and the walk executor: one-tile "no way", the lake pocket, overhang no-headway, "a way exists", the path cap refusing climbs (237 for 53), explore drift.
             - Test data: its own case set extracted from the squad run.
           - SOLO MACHINE after the runs (~04:45): host `placefix` (placement refused on grass "protected"/air/trees, stations needing a flat row, the night-shelter box, gives by slot, body_wait not fighting back, the stale bounds anchor, mine_vein drops, the explore churn, GUIDE common sense: small night shelter + ore in caves) and `missionctl` v1.

@@ -1,0 +1,428 @@
+{
+ "run": "r1",
+ "ticks": 224970,
+ "game_min": 62.5,
+ "days": 2.6,
+ "deepest_y": 766.7,
+ "deepest_at": "1:02:29",
+ "hp_max_end": 100,
+ "hp_max_max": 100,
+ "def_end": 5,
+ "def_max": 5,
+ "deaths": [
+  {
+   "at": "0:18:34",
+   "text": "Pvt. Ada died of Zombie (1 tiles away when the body fell) at (2967,404), HP 7/100 a moment before; near: Zombie 1 tiles, Zombie 8 tiles, Crimera 17 tiles; respawn in about 60 s",
+   "pos": [
+    2963.7,
+    398.4
+   ],
+   "hits_before": [
+    "HP low: 22/100 (22%).",
+    "Took 13 damage (Zombie NW); HP 22/100.",
+    "Took 15 damage (Zombie SE); HP 7/100."
+   ]
+  },
+  {
+   "at": "0:29:02",
+   "text": "Pvt. Ada died of Face Monster (1 tiles away when the body fell) at (2969,406), HP 8/100 a moment before; near: Face Monster 1 tiles; respawn in about 60 s",
+   "pos": [
+    2969.6,
+    405.9
+   ],
+   "hits_before": [
+    "Took 48 damage (Face Monster SE); HP 56/100.",
+    "Took 26 damage (Face Monster W); HP 30/100.",
+    "HP low: 8/100 (8%)."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "action_done": 17,
+  "script_done": 17,
+  "enemy_seen": 42,
+  "hit": 48,
+  "script_cancelled": 10,
+  "chest_found": 6,
+  "script_stuck": 21,
+  "place_found": 1,
+  "script_progress": 10,
+  "action_failed": 11,
+  "nightfall": 3,
+  "hp_low": 3,
+  "chat": 2,
+  "death": 2,
+  "respawn": 2,
+  "daybreak": 2,
+  "ore_found": 5,
+  "statue_found": 3,
+  "house_found": 1
+ },
+ "script_stuck": {
+  "queue": 16,
+  "explore": 4,
+  "mine_until": 1
+ },
+ "script_stuck_list": [
+  [
+   "0:03:33",
+   "queue stuck: step 3 of 3 (use_item) was refused: bag slot 21 is empty: look with what=inventory lists the slots and what is in them. 1 steps did not run, starting with that one. step 3 of 3; step 3 use_item: REFUSED: bag"
+  ],
+  [
+   "0:07:49",
+   "explore stuck: no progress for 40 s; last: dig toward (3063,550) refused: the dig is blocked by Magic Water Dropper at (3057,543) (it stands on or against the ground to dig); a dig goes through decor and what you placed "
+  ],
+  [
+   "0:10:16",
+   "explore stuck: no progress for 40 s; last: dig toward (3082,571). explored 0.23% of the world (+0.01% this run), 24 moves, 406 tiles walked, now +19 x, +21 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cr"
+  ],
+  [
+   "0:17:35",
+   "queue stuck: step 3 of 3 (use_item) was refused: use_item timed out after 10 s. 1 steps did not run, starting with that one. step 3 of 3; step 3 use_item: REFUSED: use_item timed out after 10 s"
+  ],
+  [
+   "0:26:42",
+   "mine_until stuck: no progress for 40 s; last: explore cave to (3195,477). 14/24 Iron Ore (+0 this run), 0 ore tiles mined"
+  ],
+  [
+   "0:32:11",
+   "explore stuck: no progress for 40 s; last: explore E to (3212,473). explored 0.29% of the world (+0.00% this run), 7 moves, 85 tiles walked, now -4 x, +19 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 cry"
+  ],
+  [
+   "0:37:31",
+   "queue stuck: step 2 of 2 (craft) was refused: can't craft Furnace: no Work Bench is placed within 60 tiles of you; you carry one: place it from your bag first, e.g. body_place item='Work Bench' tile=[3193,537], then craf"
+  ],
+  [
+   "0:39:19",
+   "queue stuck: step 2 of 2 (use_item) was refused: potion sickness: 46 s left before another healing potion. 1 steps did not run, starting with that one. step 2 of 2; step 2 use_item: REFUSED: potion sickness: 46 s left be"
+  ],
+  [
+   "0:39:20",
+   "queue stuck: step 2 of 4 (place) was refused: (3218,513) is occupied by Dirt Block; mine it first. 3 steps did not run, starting with that one. step 2 of 4; step 2 place: REFUSED: (3218,513) is occupied by Dirt Block; mi"
+  ],
+  [
+   "0:39:20",
+   "queue stuck: step 1 of 7 (place) was refused: a block at (3214,513) needs a block or a wall next to it (or behind it) to attach to. 7 steps did not run, starting with that one. step 1 of 7; step 1 place: REFUSED: a block"
+  ],
+  [
+   "0:39:28",
+   "queue stuck: step 2 of 7 (place) was refused: can't get within reach of (3215,513): stuck at (3219,511) on the way to (3219,512): a way exists, but the body could not get past this spot. Try again from a step or two back"
+  ],
+  [
+   "0:40:15",
+   "queue stuck: step 7 of 9 (use_item) was refused: use_item timed out after 10 s. 3 steps did not run, starting with that one. step 7 of 9; step 7 use_item: REFUSED: use_item timed out after 10 s"
+  ],
+  [
+   "0:42:31",
+   "explore stuck: no progress for 40 s; last: explore down to (3217,515). explored 0.31% of the world (+0.00% this run), 25 moves, 267 tiles walked, now -8 x, +7 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0"
+  ],
+  [
+   "0:43:23",
+   "queue stuck: step 1 of 2 (jump) was refused: you are in the air: jump from the ground. 2 steps did not run, starting with that one. step 1 of 2; step 1 jump: REFUSED: you are in the air: jump from the ground"
+  ],
+  [
+   "0:45:51",
+   "queue stuck: step 3 of 5 (dig_hold) was refused: dug down for 1.9 s with Tin Pickaxe: mined 4 blocks (Stone Block 4); moved 2 tiles down; bag change: +3 Stone Block, now at (3217,575). Stopped: an open drop of 14+ tiles "
+  ],
+  [
+   "0:47:11",
+   "queue stuck: step 1 of 6 (take_from_chest) was refused: the bag is full. 6 steps did not run, starting with that one. step 1 of 6; step 1 take_from_chest: REFUSED: the bag is full"
+  ],
+  [
+   "0:53:16",
+   "queue stuck: step 2 of 3 (dig_hold) was refused: dug right for 68.5 s with Tin Pickaxe: mined 171 blocks (Dirt Block 88, Stone Block 83); moved 76 tiles right and 22 tiles down; placed 5 torches; bag change: +83 Stone Bl"
+  ],
+  [
+   "0:53:25",
+   "queue stuck: step 2 of 4 (mine_vein) was refused: mined 0 of 26 Gold Ore in the vein at (3326,673); 26 could not be reached ((3327,673), (3326,673), (3327,672), (3325,673); no place to stand within reach of (3327,673) (5"
+  ],
+  [
+   "0:54:25",
+   "queue stuck: no progress for 40 s; last: step 2 mine_vein. step 2 of 2; step 1 build_up: climbed 3 tiles by pillaring (3 blocks of Stone Block placed, 2 blocks mined)"
+  ],
+  [
+   "0:56:47",
+   "queue stuck: step 3 of 5 (place) was refused: Furnace can't be placed at (3334,680): it is 3 tiles wide and 2 high and needs 3 flat solid tiles under it; Torch fills (3333,679), nothing solid under (3333,681). Pick anoth"
+  ],
+  [
+   "0:59:38",
+   "queue stuck: step 4 of 4 (dig_hold) was refused: dig_hold cancelled. 1 steps did not run, starting with that one. step 4 of 4; step 4 dig_hold: REFUSED: dig_hold cancelled"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 1,
+  "explore": 11,
+  "mine_until": 4
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "Amethyst x15",
+  "Awakening x1",
+  "Blinkroot Seeds x2",
+  "Blowpipe x1",
+  "Bomb x12",
+  "Copper Axe x1",
+  "Copper Coin x82",
+  "Crimson Torch x10",
+  "Deathweed Seeds x2",
+  "Dirt Block x170",
+  "Furnace x1",
+  "Gel x21",
+  "Gold Bar x7",
+  "Gold Ore x28",
+  "Ha-pu Fruit x1",
+  "Iron Bar x5",
+  "Iron Ore x16",
+  "Ironskin Potion x3",
+  "Lesser Healing Potion x5",
+  "Magic Mirror x1",
+  "Mining Potion x1",
+  "Moonglow x2",
+  "Mud Block x1",
+  "Present x4",
+  "Radar x1",
+  "Recall Potion x9",
+  "Rope x157",
+  "Shiverthorn x4",
+  "Shuriken x53",
+  "Silt Block x2",
+  "Silver Bar x6",
+  "Silver Coin x59",
+  "Silver Pickaxe x1",
+  "Spear x1",
+  "Squirrel Squire Staff x1",
+  "Stone Block x779",
+  "Swiftness Potion x1",
+  "Throwing Knife x156",
+  "Tin Bar x11",
+  "Tin Bow x1",
+  "Tin Hammer x1",
+  "Tin Ore x8",
+  "Topaz Staff x1",
+  "Topaz x17",
+  "Torch x35",
+  "Waterleaf x6",
+  "Wood Platform x6",
+  "Wood x111",
+  "Wooden Arrow x158",
+  "Wormhole Potion x3"
+ ],
+ "final_gear": [
+  "Tin Broadsword",
+  "Wood Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Shoe Spikes"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe",
+  "Silver Pickaxe",
+  "Tin Pickaxe"
+ ],
+ "tool_calls": 377,
+ "errors": 20,
+ "error_rate_pct": 5.3,
+ "calls_by_tool": {
+  "wait_for_event": 148,
+  "queue": 33,
+  "look": 29,
+  "run_script": 16,
+  "script_status": 16,
+  "status": 15,
+  "say": 13,
+  "body_place": 11,
+  "body_use_item": 10,
+  "cancel_script": 9,
+  "body_dig_hold": 9,
+  "body_mine_vein": 9,
+  "notes": 7,
+  "body_go_to": 5,
+  "cancel_action": 4,
+  "body_craft": 4,
+  "set_tactics": 3,
+  "body_go_near": 3,
+  "peek_chest": 3,
+  "body_open_chest": 3,
+  "body_equip": 3,
+  "body_dig_to": 3,
+  "resume": 2,
+  "wake_rules": 2,
+  "body_mine": 2,
+  "recipes": 2,
+  "set_bounds": 2,
+  "body_hold": 2,
+  "emote": 2,
+  "feedback": 2,
+  "body_take_from_chest": 2,
+  "read_chat": 1,
+  "body_climb_rope": 1,
+  "body_walk": 1
+ },
+ "errors_by_tool": {
+  "body_place": 8,
+  "body_mine_vein": 4,
+  "body_use_item": 3,
+  "body_equip": 2,
+  "body_hold": 1,
+  "emote": 1,
+  "body_climb_rope": 1
+ },
+ "craft": [
+  4,
+  0
+ ],
+ "resume": 2,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 0,
+  "body_guide_lookup": 0
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Tin Broadsword"
+ ],
+ "weapon_end": "Tin Broadsword",
+ "models": {
+  "claude-opus-5-5": 500
+ },
+ "sessions": 0,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [],
+ "tokens": {},
+ "supervisor_tail": [
+  "[supervisor 02:57:54 +0s] session 1 starts (6000s of wall time left, model claude-opus-5-5, effort default)"
+ ],
+ "stuck_spells": 20,
+ "stuck_total_s": 609,
+ "stuck_spells_per_game_hour": 19.2,
+ "script_stuck_per_game_hour": 20.2,
+ "worst_stuck": [
+  {
+   "from": "0:11:44",
+   "secs": 208,
+   "pos": [
+    3069.6,
+    544.2
+   ],
+   "action": "dig_to",
+   "script": "mine_until",
+   "progress": "4/30 Iron Ore (+4 this run), 8 ore tiles mined",
+   "calls_before": [
+    "run_script {\"name\": \"mine_until\", \"args\": {\"item\": \"Iron Ore\", \"count\": 30}, \"stop\": {\"hp_below_pct\": 25, \"time_s\": 400}}",
+    "say {\"text\": \"This copper pick is painfully slow. Grabbing iron so I can smelt a real one.\"}"
+   ],
+   "events": []
+  },
+  {
+   "from": "0:07:09",
+   "secs": 40,
+   "pos": [
+    3055.4,
+    542.7
+   ],
+   "action": "",
+   "script": "explore",
+   "progress": "explored 0.22% of the world (+0.04% this run), 49 moves, 1047 tiles walked, now +25 x, +87 y from the start; looted 17 pots, 4 chests (17 st",
+   "calls_before": [
+    "body_equip {\"bag_slot\": 34, \"equip_slot\": 3}",
+    "say {\"text\": \"4 chests and a pile of pots so far. Got a Radar, bombs, 150 throwing knives, and like 190 rope. Rich in rope!\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3063,550) refused: the dig is blocked by Magic Water Dropper at (3057,543) (it stands on or against the g",
+    "body_mine done: mined Magic Water Dropper at (3057,543) with Copper Pickaxe in 1 swings"
+   ]
+  },
+  {
+   "from": "0:09:36",
+   "secs": 40,
+   "pos": [
+    3074.4,
+    563.5
+   ],
+   "action": "dig_to",
+   "script": "explore",
+   "progress": "explored 0.23% of the world (+0.01% this run), 20 moves, 406 tiles walked, now +19 x, +21 y from the start; looted 0 pots, 0 chests (0 stack",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"down\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\"",
+    "script_status {}"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: dig toward (3082,571). explored 0.23% of the world (+0.01% this run), 24 moves, 406 tiles walked, now +19 x, +21 y fr"
+   ]
+  },
+  {
+   "from": "0:26:03",
+   "secs": 39,
+   "pos": [
+    3155.8,
+    502.9
+   ],
+   "action": "go_to",
+   "script": "mine_until",
+   "progress": "14/24 Iron Ore (+0 this run), 0 ore tiles mined",
+   "calls_before": [
+    "body_mine_vein {\"tile\": [3200, 464]}",
+    "run_script {\"name\": \"mine_until\", \"args\": {\"item\": \"Iron Ore\", \"count\": 24}, \"stop\": {\"hp_below_pct\": 25, \"time_s\": 300}}"
+   ],
+   "events": [
+    "mine_until stuck: no progress for 40 s; last: explore cave to (3195,477). 14/24 Iron Ore (+0 this run), 0 ore tiles mined"
+   ]
+  },
+  {
+   "from": "0:31:32",
+   "secs": 39,
+   "pos": [
+    3205.4,
+    482.4
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.29% of the world (+0.00% this run), 3 moves, 73 tiles walked, now -4 x, +19 y from the start; looted 0 pots, 0 chests (0 stacks t",
+   "calls_before": [
+    "cancel_action {}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"E\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore E to (3212,473). explored 0.29% of the world (+0.00% this run), 7 moves, 85 tiles walked, now -4 x, +19 y fro"
+   ]
+  }
+ ],
+ "movement": {
+  "build_up": {
+   "calls": 1,
+   "reached": 1
+  },
+  "climb_rope": {
+   "calls": 1,
+   "refused": 1
+  },
+  "dig_to": {
+   "calls": 3,
+   "ended_short": 3
+  },
+  "explore": {
+   "calls": 11,
+   "cancelled": 5,
+   "stuck": 4,
+   "reached": 2
+  },
+  "go_near": {
+   "calls": 3,
+   "reached": 3
+  },
+  "go_to": {
+   "calls": 6,
+   "reached": 1,
+   "died": 1,
+   "cancelled": 2,
+   "ended_short": 2
+  },
+  "mine_until": {
+   "calls": 4,
+   "cancelled": 2,
+   "stuck": 1,
+   "reached": 1
+  }
+ }
+}

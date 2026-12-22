@@ -529,6 +529,12 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 13:58 CLIMBHOME PARITY CHECK found a real parity bug and fixed it.
+        - Agent bodies jumped HIGHER than a player: 101.9 px observed vs 98.07 px. Levy's PlayerRisePx = h·v + v²/2g ignores the gravity added during the 16-tick hold.
+        - LEVY_JUMPPARITY (agent-only; ApplyPlayerJump runs only for agent bodies) now launches the arc to peak at 98.07; observed 97.8-98.1.
+        - The corrected player model: platform ladder at 6-row spacing 11.2 rows/s; wall-step blocks 11.2; a filled pillar only 2.6 (reach under the feet is 2 rows); rope 7.05-7.35.
+        - With the parity fix (ch_m055): 9/9 reached, 0 deaths. sh60 blocks 9.04, build_up blocks 8.68, platforms 9.84, go_to platforms 8.03, rope 6.85, mixed 6.38; sh120 platforms 9.76; sh200 rope 7.28; a detour home with the mixed kit 107.6 s. ALL under the player model.
+        - climbhome 9c0f6bb (merged rc328 797cd2d). Next: the climbset bench, the full 361, movelab, harness, full lab, per-switch A/B.
       - 13:33 integrator: rc328 797cd2d = + movepass4r final dbeb601 (clean). Plan:
         - round 5 on 797cd2d (full lab, CRAFT, AL_ONLY_MOVE), after the regen327 bench on 6b49071 finishes;
         - after combatleash: round 6 (full lab, combatleash's section, OVERLAP, PLACEFIX, regen327 + sq1220 benches on the final code);

@@ -814,6 +814,13 @@ rows of the goal), squad-084 (go_to across the house, 10 s on regen327, timed ou
 goal in the air, one column past the bench's tolerance). End classes, regen327 -> this branch: dig "gave up after 401 steps" 34 -> 0, dig "cannot get onto
 the next step" 31 -> 2, stuck "a way exists" 12 -> 5, blocked by a tile 11 -> 5, failed other 19 -> 6, timeouts (still busy) 35 -> 35, time limit 26 -> 24.
 
+Re-check on the final code (dd241f3) of the 158 cases where a switch changed after b18bc9f had acted (rope, pillar, build_up, climb_out, DIGLIP, DIGAROUND):
+regen327 50, b18bc9f 92, dd241f3 90 (3 gained: seg3-056, squad-165, squad-180; 5 lost: seg1-056, seg2-009, seg2-037, squad-166, squad-186; deaths 0). With
+the other 203 cases as on b18bc9f, the final code reaches about **250 of 361** (regen327 163). seg1-056 (a 2-row climb that dropped back to its start
+once the rope climb ended done without ground) reaches again on 055d200 (the lip rule): on the 33 build_up / climb_out / rope cases 055d200 reaches 19
+(regen327 8, b18bc9f 19, dd241f3 18), no deaths, so the final code is at about **251 of 361**; seg2-009, seg2-037, squad-166, squad-186 lose at or near the time
+limit or on a "no way" for a 1-2 row move (one run each). The three regen327 losses (seg1-035, squad-084, squad-208) still fail on dd241f3.
+
 Gates on the final code (60b8257):
 - Movement lab (`AL_ONLY_MOVE`, course + walk + real + course2): 219 trials. Against 3.1.27 (44332dff) on the 200 trials both have: reached 121 -> 137
   (17 gained, 1 lost), deaths 2 -> 1, falls 0 -> 0. The two deaths of 3.1.27 (real05, real-explore2, a Rolling Cactus at the start tile) are gone; the new
@@ -837,7 +844,8 @@ Gates on the final code (60b8257):
   mouth the feet are level with the ground's top row, so no step-off qualifies at that row, every time (the full lab on 60b8257 and the integrator's 21/1 on
   60d66cd4 fail with this message). Not timing and not terrain: the rule is deterministic there. dd241f3 ends the climb at its goal as 3.1.27 did.
   `ROPELAND` only refuses step-offs onto a floor lower than the start row and is not involved. Reproduced with `AL_ONLY_CRAFT=1`: d83ecdd 20 / 2; with
-  `LEVY_ROPESTALL=0` 22 / 0; dd241f3 22 / 0 in each of three runs, the rope climb the same each time (15 tiles by rope, 16 pieces).
+  `LEVY_ROPESTALL=0` 22 / 0; dd241f3 22 / 0 in each of three runs, the rope climb the same each time (15 tiles by rope, 16 pieces). 055d200 keeps the
+  handover where no ledge is at the lip (seg1-056) and ends done at a shaft's mouth: craft 22 / 0 in each of two runs.
 - Deaths in the movement lab on this branch alone (d83ecdd, the real part): real-climb2 died "of a hazardous tile" at the desert's top after a faster climb
   than regen327's (57 rows against 37), and real-dig2, from the same start 3 s later at 9 life; real18-cavern did not die (two runs). `CLIMBHAZARD` stops a
   climb before it rises into a tile that hurts on touch (23bb414): on 60b8257 real-climb2 lived, but real-dig2 still died 0.9 s in, at the start, "of a

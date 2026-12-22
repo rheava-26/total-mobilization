@@ -555,7 +555,7 @@ namespace Levy.Common.Agents.Scripts
 			// (agent) the walk ended where it says it can get: the goal is inside blocks or in the air and the body stands on the nearest tile it can (the body's go_to resolves that stand). The script took only
 			// "within 4 tiles of the raw goal" and sent the same walk again for as long as it ran: d2 1:05 ("8 tiles from (3645,420)" for 112 s at night while zombies took Ada to 22 HP), d2-019 / d2-020 on the bench (LEVY_GOTOSTAND)
 			if (GotoStandOn && _sent && body.LastResult != null && body.LastResult.Ok && Settled() && Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= GotoStandTiles)
-			{ global::Levy.Common.Movement.SwitchHits.Hit("GOTOSTAND"); return $"arrived at {_label}: {Shorten(body.LastResult.Reason)}"; }
+			{ global::Levy.Common.Movement.SwitchHits.Hit("GOTOSTAND"); return $"arrived as near {_label} as the body can stand: {Shorten(body.LastResult.Reason)}"; }
 			if (_sent && body.LastResult != null && !body.LastResult.Ok && CancelMark != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{

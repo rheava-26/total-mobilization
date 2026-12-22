@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 09:59 INTEGRATOR respawn A/B (4 rc328 runs vs stardust):
+        - (a) Spread "3 distinct columns of 6": placements cluster at 2666/2676. AStand and Nearest are unchanged vs stardust → INFERRED random clustering near a shaft; it's measuring the stardust rate.
+        - (b) A REAL BUG: an IDLE agent body (just put back at world load) engaged a naturally spawned Green Slime, chased it 15 tiles west across a 40-deep shaft and died of the fall (the slime hit 3 of 4 runs).
+          - Idle bodies belong to the combat AI between LLM calls, so this matters in real play.
+          - Sent to combatleash with item 5 (explore's 42-tile drop): Levy's AI must never take a drop deeper than AgentSafeFall with an agent body (reuse AgentRouteDropOk). The check stays as is.
       - 09:5x OVERLAP AUDIT (origin/overlap ae69968, not final yet), the answer to Eve's "AI systems interlapping" hunch: YES, mainly the combat AI.
         - Squad run: 15.6% of agent action time in Engage; 48 of 161 failed calls had combat holding the body for the last 8 s.
         - Scripts sat suspended "fighting" 2,201 s (squad) / 1,683 s (solo c1-c3) / 2,748 s (partials) → combatleash's.

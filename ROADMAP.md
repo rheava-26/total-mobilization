@@ -518,6 +518,9 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - 04:10 placefix → hosted on the SQUAD MACHINE (beside moveplan), since the solo machine is busy. Sonnet, branch placefix off origin/movepass4r.
+        - Scope: placement (grass "protected"; stations finding a flat spot or naming what's missing; air/tree refusal wording); a `shelter` script (2-wide pit, roofed); gives by item not slot; body_wait keeps combat AI; the stale bounds anchor; mine_vein collects drops (fixes the flaky lab count); the GUIDE common-sense line.
+        - missionctl waits for a free machine.
       - 04:04 SOLO MACHINE: restarts every ~53-67 min even with an active turn (02:03→02:56, 02:56→04:03). Set 3 was killed 65 min in, saved as partial-r7..r9 (62.5/62.2/60.9 game min; deepest y 767/803/831; deaths 2/1/2; stuck spells 20/18/31). Partials r1-r9 = 9 runs of 44-62 game min.
         - This machine: up 1:04 at 04:05, 16 GB with 11 GB free, disk 23%. The cause is unknown.
         - Told the operator: (d) write the comparison from the 9 partials now (matched windows only, movement section first); then (c) 3 FULL 100-game-min runs that survive restarts (console save every 5 min, disclosed; resume from save with add_agent rejoin + continuation prompt; count game minutes across segments; record interruptions; push every 15 min).

@@ -518,6 +518,18 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - ✅ 07:16 MOVEPLAN DONE (tip 0c71e59 = its changes + movepass4r up to c8f25c4; full write-up at the end of MOVEMENT_AUDIT).
+        - ROOT CAUSE (OBSERVED): the one-tile "no way" and Calypso's 47k ticks were the COMBAT AI. The bodies sat in Engage on an unreachable target (a slime 20 rows down through rock; enemies 21-24 tiles behind terrain), and the action's goal is only read in ThinkOrder after the fight checks. "No way" was WhyNoPath's 8 s fallback text. There was no lake. The lab never showed it because it clears hostiles. Failure 4 (237 for 53) was a real detour that CAPREPLAN already handles.
+        - KEPT switches: AGENTMARCH (an action's walk marches like a map order and keeps firing; unseen targets dropped), REFEED, TAKEOFF, STARTEDGE, CLIMBHEAD, CAPCLIMB (the cap counts |dx|+|dy|), EXPLOREPLAN (targets from a walk-only planner flood), EXPLOREDEPTH.
+        - REMOVED after A/B (each lost a case): LEGROUTE, SWIMDUCK, CLIMBBAN.
+        - Results:
+          - sq1220 case set (308): 163 → 173 (go_to 84 → 86, go_near 32 → 34, dig_to 17 → 22).
+          - AL_ONLY_MOVE 219 trials: reached 151 → 154, deaths 4 → 3.
+          - CombatHarness identical (4×).
+          - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
+        - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
+        - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ▶ `combatleash` (Opus) → SQUAD MACHINE, branch off origin/moveplan: write off unreachable targets (evidence-based); script InFight only for fights the body can join; the 2 new deaths; sq1-087. Test with hostiles kept.
       - 07:14 check-in: b18bc9f seg1-3 vs regen327 (Ada's own 188 cases): 85 → 138 reached, falls 1 → 0. The real runs had 39/188. Squad segment running.
         - Pushes: missionctl 68ce96a (started), placefix 6be70f0 (started), movepass4r c8f25c4 (benching), moveplan 644b11b.
       - 06:45 check-in:

@@ -367,7 +367,7 @@ def e2e_respawn(tk, adm):
     sw(spread=1, safe=1); scene(depth=40, plug=0); revive(); admin("lab_heal")
     wl = []
     for i in range(4):
-        r = admin("lab_world_load_place", agent=aid); time.sleep(5.0); b = body(tk)
+        admin("lab_clear_hostiles"); admin("lab_heal"); r = admin("lab_world_load_place", agent=aid); time.sleep(5.0); b = body(tk)
         wl.append((r, b)); note(f"respawn world load {i}: {r}; body ({b.get('x')},{b.get('y')}) hp {b.get('hp')}/{b.get('hp_max')} dead {b.get('dead')}")
     check("respawn: a saved body put back at world load over a 40-tile shaft appears on the floor beside it, alive and unhurt",
           all(x[0].get("has_body") is True and x[1].get("y") == Y0 - 2 and 2 <= abs(x[1].get("x", 0) - SX) <= 12 and x[1].get("hp") == x[1].get("hp_max") and not x[1].get("dead") for x in wl), str([(x[0], x[1].get("x"), x[1].get("y"), x[1].get("hp")) for x in wl]))

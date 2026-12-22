@@ -1020,7 +1020,7 @@ namespace Levy.Common.Systems
 				pos = Movement.FollowerTravel.FindStandingSpot(commander.Center, LevyConstants.SpawnNearCommanderRadius, out var spot) ? spot : commander.Bottom;
 				// a saved agent body put back when the world loads stands where its commander does: the stand-in at the world spawn. It lands beside the spawn on safe floor, as a respawn does (over a shaft it would fall the whole way).
 				if (rec.AgentMode && global::Levy.Common.Agents.Link.AgentMode.On && Math.Abs(pos.X / 16f - Main.spawnTileX) <= 12f && Math.Abs(pos.Y / 16f - Main.spawnTileY) <= 24f)
-					pos = global::Levy.Common.Agents.Body.AgentSafeRespawn.Adjust(rec, pos, "spawn", "Placed");
+					pos = global::Levy.Common.Agents.Body.AgentSafeRespawn.Adjust(rec, new Vector2(Main.spawnTileX * 16 + 8, Main.spawnTileY * 16), "spawn", "Placed"); // the spawn point itself, as for a respawn
 				return true;
 			}
 			if (home != null) { pos = home.MusterPoint; return true; }

@@ -534,6 +534,12 @@
         - NEW STANDING RULE: "if there's any system or mechanic... you're unsure about, check what Terraria actually does to players and try to mimic that" → NORTH_STAR §3.
         - Applying it: (1) formation defence comes OFF for agent bodies (players don't get it); (2) no auto-retreat, the agent is told it's losing (players decide). Both stated to Eve with a veto.
         - (4) the ordinary-levy proposals are still open.
+        - → climbhome told to add the Magic Mirror / recall item to return_home: the player's use time; bed spawn else world spawn; the potion consumed; reuse the existing recall path; its own switch, default ON.
+        - ▶ `parity2` (Opus, LOCAL, ports 9670-9679, from rc328), a parity audit under Eve's new rule:
+          - (1) no formation defence for agent bodies;
+          - (2) a throttled "losing this fight" agent event (no auto-retreat);
+          - (3) a systematic agent-body vs player audit from decompiled Terraria (damage taken/dealt, regen, breath, lava, debuffs, death and coins, buffs, mining/placement, Levy-only effects) → PARITY_AUDIT.md. Agent-only fixes with switches; ordinary-levy items are proposals.
+
       - 17:20: the squad remainder is at 87/112 on the bench; d1-d3 end ~17:25; the integrator's verify is still running. climbhome is chasing seg2-045 (ROPEROOF skipped a rope; BuildUp's done check fired while floating in water).
       - 17:1x EVE IS AWAKE (11:12 her time, so UTC-6): "Holy shit, you're still running?... Let me know how it's going." Gave her the morning summary and the open design questions (formation-defence parity; hopeless-fight retreat; the recall item in return_home; the ordinary-levy proposals).
       - 16:45 my local bench was killed by the tool's 2 h background limit at squad 61/173. Saved as squad.part1.jsonl; the remaining 112 labels (from the same 173 selection as regen327/mp4r2) were resumed DETACHED (setsid nohup) as rc328_e0eac59_sq2 with --rm-only; concatenate when done.

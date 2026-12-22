@@ -40,8 +40,10 @@ for i in $(seq 1 300); do grep -q "Listening on port\|Server started" "$S/server
 sleep 5
 H() { curl -s -m 5 "http://127.0.0.1:$LP/health" | python3 -I -c 'import sys,json; print(json.load(sys.stdin).get("ticks",0))' 2>/dev/null || echo 0; }
 if [ "$SEG" = 1 ]; then
-  SP=$(curl -s -X POST -H "Authorization: Bearer $ADMIN" -d '{"id":"a1","name":"Pvt. Ada"}' "http://127.0.0.1:$LP/admin/spawn_agent")
-  op "spawn_agent: $(echo "$SP" | cut -c1-160)"
+  # the 3.1.19 kit: no new-player start kit (no Starter Bag, no Field Manual); the body wields the Copper Shortsword; Copper Pickaxe and Copper Axe in the bag
+  SP=$(curl -s -X POST -H "Authorization: Bearer $ADMIN" -d '{"id":"a1","name":"Pvt. Ada","start_kit":false}' "http://127.0.0.1:$LP/admin/spawn_agent")
+  op "spawn_agent (start_kit false): $(echo "$SP" | cut -c1-160)"
+  for it in "Copper Pickaxe" "Copper Axe"; do op "give (start kit, before the agent starts): $(curl -s -X POST -H "Authorization: Bearer $ADMIN" -d "{\"agent\":\"a1\",\"item\":\"$it\",\"count\":1}" "http://127.0.0.1:$LP/admin/give")"; done
 else
   SP=$(curl -s -X POST -H "Authorization: Bearer $ADMIN" -d '{"id":"a1","name":"Pvt. Ada","levy_id":1,"start_kit":false}' "http://127.0.0.1:$LP/admin/add_agent")
   op "add_agent: $(echo "$SP" | cut -c1-300)"

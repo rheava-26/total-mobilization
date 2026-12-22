@@ -518,6 +518,16 @@
       - The 2nd set was CUT at 02:56 UTC (~51 min in) by a CONTAINER RESTART, not the limit (the 5h window was at 22%). INFERRED: the child session was reclaimed for inactivity, because its turn had ended ~02:09 with all the work in background processes. Saved as partial-r4..r6.
       - 3rd set started 03:02 UTC, ends ~04:43. The operator keeps its turn active with foreground waits.
       - LESSON: a child session running long background jobs must keep its turn alive (foreground waits) or it can be reclaimed mid-run. That may also explain earlier "limit" stops.
+      - EVE 12-22 03:0x: "take as long as you need... double usage limit for the next week, and I have a free reset until December 24th... Use as many sub agents as you need."
+        - PLAN (machines are the constraint: ≤3 tML-heavy jobs per 4-core box):
+          - LOCAL: movepass4r-2 (dig/climb/water/place actions), agentevents, regen327 bench.
+          - SQUAD MACHINE (session_015x7nu58k5u99yThefqCPmk, idle, fully set up): hosts `moveplan` (Opus, foreground so the box stays alive), branch moveplan off origin/movepass4r.
+            - It owns the planners and the walk executor: one-tile "no way", the lake pocket, overhang no-headway, "a way exists", the path cap refusing climbs (237 for 53), explore drift.
+            - Test data: its own case set extracted from the squad run.
+          - SOLO MACHINE after the runs (~04:45): host `placefix` (placement refused on grass "protected"/air/trees, stations needing a flat row, the night-shelter box, gives by slot, body_wait not fighting back, the stale bounds anchor, mine_vein drops, the explore churn, GUIDE common sense: small night shelter + ore in caves) and `missionctl` v1.
+            - missionctl v1: AgentLink serves a /mission page (admin token) with a live map, every agent's position/status, chat and events, opened on localhost when Eve hosts on her PC; verified headless with Playwright.
+            - v2: experiment-mode edit tools (place/clear tiles, spawn NPC/boss, High Command line, pause), off unless an experiment flag is set, and every edit logged to the recorder as an intervention.
+          - SHIP 3.1.28 (respawnfix + agentevents + docs/text fixes) once agentevents lands; verify on a quiet machine.
       - movepass4r-2 STATE (its /home/user/movepass4r-lab/STATE.md, 03:00 UTC 12-22): 28 commits on movepass4r (tip bda2e7d).
         - Switches: 8 inherited + 7 climb + 17 new (DIGTREE BRIDGEMINE PILLARTORCH DIGBESIDE DIGSTEP JUMPFIT SWIMJUMP REACHSTOP WALKNEAR PILLARWATER SWIMTAKEOFF PILLARALIGN DIGBRIDGEFIRST DIGDROPCAP DIGSTOP SINKGUARD DIGEDGE), each with a lab station and switch_hits counting.
         - It built a NEW replay set from the squad run: 206 cases on levy-squad-01 (sq1220cases).

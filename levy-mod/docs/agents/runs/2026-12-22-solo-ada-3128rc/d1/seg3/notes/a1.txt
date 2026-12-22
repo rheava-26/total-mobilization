@@ -13,3 +13,5 @@ WISHES
 - Better pickaxe/sword (25 Tin Bar, 4 Iron Bar: need 1 more iron for an anvil), more armor, a hammer for crimson hearts, Merchant.
 - Underground forge (Work Bench, Furnace, Iron Anvil) at ~(2880-2887,727). Copper coins don't merge in bag (clog ~12 slots) -- a chest or piggy bank would help.
 - Session 2 haul: Iron Pickaxe, Tin Chainmail, Web Slinger hook (equipped), Life Crystal (120 HP). Caverns ~ (3030-3100, 1040) have spider nest, gold/silver. Bag full = ore lost; keep ~5 free slots (trashed copper coin stacks).
+- Forge chest #378 at (2888,726) holds spare stuff (seeds, herbs, umbrella, gold ore, junk). Copper->Silver->Gold coins can be crafted by hand (recipes 3019/3021) — fixes coin clutter. Lucky Horseshoe (8 gold bars) = no fall dmg, equipped. Silver Bow main weapon.
+- Died at spawn at night with 21 HP after Magic Mirror escape (potion sickness). Next time: mirror early (~40% HP) or drink potion before; surface at night with low HP is deadlier than the cave.

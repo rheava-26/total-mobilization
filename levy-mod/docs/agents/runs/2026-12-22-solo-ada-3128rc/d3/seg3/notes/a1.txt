@@ -1,19 +1,16 @@
 LESSONS
-- Day 1: with wood sword/helmet (def 1), surface Jungle E of spawn (~x3700+) killed me: Wulfrum Rover (9 dmg/hit, shielded) + Jungle Bats (18-19). Weigh again once I have ore armor + better weapon.
-- Slimes hit up to 25 on surface (harsh difficulty).
-- use_item on a Present timed out.
+- Day 1: wood gear, surface Jungle E (~x3700+) killed me: Wulfrum Rover + Jungle Bats (18-19). Weigh again with better gear.
+- Harsh world: slimes up to 25, Skeletons 18-35, Giant Shelly 32, Cave Bats 20 in cavern (~y900).
 - World pauses on every event; resume or act to unpause. Narrowed wake_rules.
-- Explore script stops at Crimson edge (W caves; crimstone needs 65 pick power). Forest trees block dig_hold down; dig_to a deep tile works.
-- Stations (anvils) can be mined and carried! Magic Water Droppers block dig_to: mine them.
-- Blue Jellyfish hit 24 in cave water.
+- explore script stops at Crimson edge and loops in my own tunnels; dig_to a far tile then explore again works better.
+- Trees block dig_hold down. Stations can be mined and carried (bench+furnace+anvil in bag); place needs 2 flat solid tiles. Magic Water Droppers block dig_to.
+- Ammo runs out fast: 163 arrows gone in ~20 fights. Stone+wood at bench = arrows.
+- Crystal chest (3481,904) sits on Explosives (3482,908),(3486,908) + dart trap: don't mine there.
 PEOPLE & WORLD
-- Spawn ~ (3208,404) forest. Guide Jacob Bryson, Automaton 113-ATO. Work Bench at (3200,405).
-- Jungle E from ~x3690. Door + pots at (3759,408) in jungle.
-- Crimson W ~x2920. My shaft (3066,405)->(3066,480).
-- Underground cabin ~ (3177,635): gold chest looted, statues, pressure plate trap at (3165,632). Blinkroot herbs ~(3130,640).
-GEAR (day 2): Silver Pickaxe, Tin Broadsword, Tin Helmet+wood armor, Shoe Spikes, Iron Anvil in bag, 10 iron ore, 10 tin ore.
+- Spawn ~ (3208,404) forest. Guide Jacob Bryson, Automaton 113-ATO. Work Bench (3200,405).
+- Jungle E from ~x3690 surface. Crimson W ~x2920. My shaft (3066,405)->(3066,480).
+- Cabins w/ gold chests (all looted): (3177,635), (3503,767), (3492,885), crystal (3481,904). Spider cave ~(3550,785).
+- Crimtane ore (3484,911) & (3388,751) needs better pick.
+GEAR (day 3): Gold Broadsword, Gold Bow + 150 wood/42 flaming arrows, Silver Pickaxe, Tin helm/greaves, wood chest, Hermes Boots, Shoe Spikes, Magic Mirror. Bag: 18 iron bars, 7 gold bars, 6 silver bars, Mace, Enchanted Knife Staff, Dead Man's Sweater.
 WISHES
-- Furnace -> smelt ore -> full armor; a bow; Hermes boots; more chests; seeds for blowpipe.
-- Day2 evening ~(3410,743): carry Work Bench+Furnace+Iron Anvil; place on flat dry floor (needs 2 flat tiles), craft, mine back up. Now Gold Bow+163 arrows, Tin helm/greaves, 12 iron bars (helmet needs 15, chain 25, greaves 20). Crimtane ore at (3388,751).
-- explore 'cave' can loop in my own dug tunnels; dig_to a far tile then explore again.
-- Day2 night: cabin (3503,767) gold chest #133 looted: MAGIC MIRROR (use to go home). Wall Creepers/spider area E ~3560.
+- Iron chainmail (25 bars) or better armor; more accessories (cloud bottle!); find the underground jungle / a lake; sell junk to buy stuff.

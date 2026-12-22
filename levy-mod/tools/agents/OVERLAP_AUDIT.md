@@ -60,7 +60,7 @@ Levy order path skips agent records.
 |---|---|---|---|---|---|
 | 1 | Combat engage, walking (`TryEngage`, Brain) | yes | yes | the action (AGENTMARCH, moveplan); the weapon fires | any enemy in reach |
 | 2 | Combat engage, still actions (mine, place, a dig's or a build's still step, craft, use) | yes | yes | **the combat AI**: AGENTMARCH covers only an action with a goal | any enemy in reach (OBSERVED); now **AGENTSTILL** |
-| 3 | Combat engage, `body_wait` and no action | yes | n/a | the combat AI, by moveplan's decision (a wait lets the body fight) | - |
+| 3 | Combat engage, `body_wait` and no action | yes | n/a | the combat AI, by moveplan's decision (a wait lets the body fight), within the hold leash of 15 tiles; now, after the merge of `placefix`: a wait guards its spot, its footwork only strikes what comes within 4 tiles (**WAITGUARD**, placefix), and the rout, flee and decoy never walk it off (**AGENTROUT, AGENTFLEE, AGENTBODYGUARD** count a wait as the agent leading); with no action the combat AI keeps the 15-tile leash | a hostile near a waiting or idle body |
 | 4 | Hook toward a flying target (`HookAltitudeIntent` -> `_hkAltSeen` -> `HookTrigger(Altitude)`, Hook.cs) | yes, with a hook equipped | yes, also during an AGENTMARCH walk: the march clears `WantsAltitude` but not this | **the hook** | a flier 4+ tiles above, in reach (Demon Eyes, bats); now **MARCHHOOK** |
 | 5 | Fear: Routed (`ThinkRouted`, Fear.cs) | yes, except while the commander has the Spectator buff (`FearSystem.Immune`) | yes: the Routed case never reaches `ThinkOrder` | **the rout**: away from the threat or to the anchor (the commander), for 20 s out of a boss's sight | main-boss fights in single player and co-op (the cloud runs' stand-in commander is a Spectator, so no fear there); now **AGENTROUT** |
 | 6 | Fear: Shaken | as 5 | no (it engages like Engage; the action still reads) | the action; Shaken is a damage and aim penalty | as 5 |
@@ -178,9 +178,15 @@ play, and OBSERVED in the lab with the trigger.
 ## What changed (agent bodies only; each rule has its own switch)
 
 The rules live in `Common/Agents/Body/AgentOverlap.cs`; every one reads `AgentBodyOn` (the record's agent flag and the master
-switch) or an agent controller, so an ordinary levy never takes a new branch. "The agent leads" means an action other than
-`body_wait` runs, or a script runs and is not waiting out a fight (`SoldierNPC.AgentLeads`). When nothing runs, the combat AI
-keeps its own footing, as moveplan decided for AGENTMARCH.
+switch) or an agent controller, so an ordinary levy never takes a new branch. "The agent leads" means an action runs (a
+`body_wait` too, since the merge of `placefix`), or a script runs and is not waiting out a fight (`SoldierNPC.AgentLeads`). When
+nothing runs, the combat AI keeps its own footing, as moveplan decided for AGENTMARCH.
+
+A `body_wait` is split on purpose, so that this branch and `placefix`'s WAITGUARD agree: the fight's footwork is NOT held during a
+wait (`AgentHolding` leaves the wait out), because WAITGUARD lets a waiting body step out up to 4 tiles to strike what comes at it
+and keeps it from chasing further; Levy's retreats and decoys (rout, flee, bodyguard) DO give way during a wait (`AgentLeads`
+counts it), because none of them is a strike at what comes: each walks the body off the spot the wait guards. The other rules
+(unarmed, resupply, fall-back, commander's hook, Old One's Army, render cap, reserve) apply to an agent body whatever it does.
 
 | switch (`LEVY_*=0` turns it off) | where | what it does |
 |---|---|---|
@@ -230,13 +236,35 @@ trigger present), then on. Two runs (ov1, ov2) on the first build; the census is
 
 | # | system | why it stays |
 |---|---|---|
-| 3 | the combat AI during `body_wait` | moveplan's decision: a wait lets the body fight. OBSERVED: in the squad run the body walked 2+ tiles off in 229 of the 472 s of waits in Engage. A choice for Eve: a wait could hold the body like any still action (one line, the `"wait"` test in `AgentHolding`). |
+| 3 | the combat AI during `body_wait` | decided by `placefix` (WAITGUARD, merged here): a waiting body strikes what comes within 4 tiles of its spot and does not chase further; before it, in the squad run the body walked 2+ tiles off in 229 of the 472 s of waits in Engage (OBSERVED). This branch keeps the wait's footwork (AGENTSTILL leaves the wait out) and adds only that the rout, flee and decoy no longer walk a waiting body off its spot (lab: a rout during a wait). |
 | 6, 10 | Shaken; spawn grace | Shaken is a damage and aim penalty, not a move; the grace is 45 ticks (OBSERVED about 0.7 s a respawn). |
 | 17-21, 23, 24 | blast avoid, arena box, threat dodge, charge lane, worm dodge, fall catch, knockback, player nudge | reflexes or world walls: each lasts ticks, then the action's walk takes over again with its route intact (the 3-slime walk: 9 ticks of dodge, 12-36 of knockback). The nudge pushes a respawned body out of the stand-in commander at the world spawn (a few px). |
 | 25 | set-bonus dashes (God Slayer, Solar Flare) | combat moves of endgame sets the agent equipped; INFERRED rare, not measured. |
 | 26 | the Avatar of Emptiness void hold (Wrath of the Gods) | every agent body is held still in the void (it has no Follow order). Wrath of the Gods is not in the lab's mods, so it has no lab check; the fix would be one line in `AvatarMode` (an agent body gets mode 0, or 1 with wings). Proposal only. |
 | 29 | a boss making room retires the farthest levy body, agent bodies included; its reserve holds a respawn | the NPC table is a hard limit and the boss's segments need the slots. Retiring an agent body is the same overlap as the render cap, but a lab check needs the whole NPC table full of levy bodies (about 195 on a shared 4-core box), so it is a proposal: `BossSlots.FarthestLevy` skips agent records (one line, as AGENTROOM does in `SpawnBody`). |
 | 32 | Mind Link (single player) | a human taking a body on purpose. Its "via death" pick takes the next levy, agent bodies included: proposal, `MindControl.PickNext` skips agent records. |
+
+## Other branches on the same seams (for the integrator)
+
+- **placefix** (0d6c0e9, WAITGUARD and the rest): merged here (1da834b). The four conflicts were lines both branches added at
+  the same place: the two blocks after `AgentJumpHeld` in `SoldierNPC.Agent.cs` (both kept), the lab registrations in
+  `AgentLinkLab.cs` (`AgentPlaceLab.Register(); AgentOverlapLab.Register();`), the flag lines in `agentlink_lab.sh` and the
+  argparse line in `agentlink_test.py` (both flags kept). The wait semantics are reconciled as described under "What changed"
+  (dd33ab5): `AgentHolding` leaves the wait to WAITGUARD's 4-tile strike, `AgentLeads` counts the wait so no retreat or decoy walks
+  a waiting body off its spot.
+- **combatleash** (927e568, on moveplan; not merged: still moving). Its edits on the Engage seam are inside `TryEngage`
+  (`Leash_Lift` before the target is chosen, `Leash_WriteOff` after) and in `ScriptEngine.InFight` / the suspension (only fights the
+  body can take part in; a body in the air is not cut off mid-jump). This branch's edits are after `TryEngage` returns
+  (`MarchWhileEngaged`, the AGENTSTILL branch) and in the redirects. They do not touch the same lines: `git merge-tree` of this tip
+  and combatleash conflicts only on the argparse line of `agentlink_test.py` (both add a flag); `SoldierNPC.Brain.cs`,
+  `ScriptEngine.cs` and `AgentLinkLab.cs` merge on their own. Behaviour, INFERRED from the code (not built together):
+  - a target the leash writes off leaves `TryEngage` with no target, so the march or hold path is never entered for it and the
+    action simply goes on; a body AGENTSTILL holds never closes on a target, so a target it cannot hurt from its spot is written
+    off after 12 s (24 s with a clear line in reach), and comes back if it hits the body (`Leash_Lift`): the two compose;
+  - `AgentLeads` reads `ScriptRun.Suspended`; combatleash makes a script suspend for fewer fights, so a script leads more of the
+    time and the rout, flee and decoy give way more often: also composes;
+  - the census and the recorder's `brain` field will show `order` where combatleash dropped the target, and `march` / `hold` where
+    the combat AI kept one while an action ran.
 
 ## Proposals that touch ordinary levies (not applied)
 
@@ -265,6 +293,8 @@ think, and which moved it instead of its walk since the last sample. The 12-20 r
 [...]` prints the tables above, and a table of who decided while each action ran when the new fields are there.
 
 ## Gates
+
+(On the tip before the merge of placefix, 87d129a, unless marked.)
 
 - Overlap section (`AL_ONLY_OVERLAP=1`, tML 08, ports 9680/9681): 26/26 pass, 0 exception lines (ov3, the rule build 2f8d38f).
 - The same section on the final build (4398646, with the recorder fields): 26/26, 0 exception lines; the lab's own run.jsonl then shows,

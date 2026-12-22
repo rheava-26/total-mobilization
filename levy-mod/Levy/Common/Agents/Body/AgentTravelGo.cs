@@ -185,7 +185,12 @@ namespace Levy.Common.Agents.Body
 			_leg = leg; _ph = Ph.Leg; _walk = null; _sub = null; LegsRun++; _legFeet = b.FeetTile; _legMark = _legFeet; _legMined = 0; _legIdle = 0;
 			switch (leg.Kind)
 			{
-				case Wayfinder.EWalk: _walk = new Walker(leg.To, 1, 1); return null;
+				case Wayfinder.EWalk:
+					_walk = new Walker(leg.To, 1, 1);
+					// (agent) the leg is walked on the plan's own cells: the route planner asked again for the same leg found a different way (round a cliff 60 tiles back, 237 tiles for a goal 53 away, which the path cap
+					// refused), or none ("no way on foot reaches (3768,504)") where the plan walked; LEVY_LEGROUTE
+					if (LegRouteOn && _wf != null) { var pts = Wayfinder.LegWaypoints(_wf.Path, leg, leg.From, out var kinds); if (pts != null) { b.LegPts = pts; b.LegKinds = kinds; b.LegGoal = leg.To; LabLog($"walk leg on the plan's cells: {string.Join(" ", pts.Select(v => { var q = TileNav.FeetTile(v); return $"({q.X},{q.Y})"; }))}"); } }
+					return null;
 				case Wayfinder.EDig: _sub = new DigToAction(new Point(leg.To.X + leg.Dx, leg.To.Y + leg.Dy), true); _digLegs++; break;   // one step past the leg's end: a dig counts itself arrived a tile short of its goal
 				case Wayfinder.EClimb:
 					_climbLegs++;
@@ -232,6 +237,7 @@ namespace Levy.Common.Agents.Body
 
 		private AgentActionResult LegEnd(AgentBody b, AgentActionResult r)
 		{
+			b.LegPts = null; b.LegKinds = null;
 			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
 			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
 			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
@@ -251,6 +257,7 @@ namespace Levy.Common.Agents.Body
 			if ((r.Reason.StartsWith("refused") && !capRefusal) || r.Reason.Contains("your bounds") || ++_fails >= 4) return Fail(Stopped(b, r.Reason));
 			if (wasWalk) { _walkStuck = true; _banWalk.Add(Wayfinder.Key(leg.To.X, leg.To.Y)); return Plan(b, false); }   // the walk to there failed: not planned on foot again
 			_banAll.Add(Wayfinder.Key(leg.To.X, leg.To.Y));   // a dig, climb or bridge that failed here is not planned again the same way
+			if (leg.Kind == Wayfinder.EClimb && ClimbBanOn) { SwitchHits.Hit("CLIMBBAN"); for (int y = leg.To.Y; y < leg.From.Y; y++) _banAll.Add(Wayfinder.Key(leg.From.X, y)); }   // (agent) nor is any row of that climb's column: the plan climbed the same column again from a row lower and failed the same way (LEVY_CLIMBBAN)
 			if (leg.Kind == Wayfinder.EClimb) _climbFails++; if (leg.Kind == Wayfinder.EBridge) _bridgeFails++;   // two failed climbs (or bridges) and the rest of the trip goes without them: dig or walk
 			return Plan(b, false);
 		}
@@ -270,6 +277,10 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult Done(AgentBody b, string reason) => Ok(reason + WorkText(b) + (_note != null ? " (" + _note + ")" : ""));
 		private string Stopped(AgentBody b, string why) { var f = b.FeetTile; string w = WorkText(b); return why + (w.Length > 0 ? $" (at ({f.X},{f.Y}){w})" : ""); }
 
-		public override void Cleanup(AgentBody b) { try { _sub?.Cleanup(b); } catch (Exception) { } }
+		public override void Cleanup(AgentBody b) { b.LegPts = null; b.LegKinds = null; try { _sub?.Cleanup(b); } catch (Exception) { } }
+		/// <summary>Lab switch: LEVY_LEGROUTE=0 walks a trip's walk legs on the route planner's own way (A/B).</summary>
+		internal static readonly bool LegRouteOn = Environment.GetEnvironmentVariable("LEVY_LEGROUTE") != "0";
+		/// <summary>Lab switch: LEVY_CLIMBBAN=0 closes only the end cell of a failed climb to the next plan (A/B).</summary>
+		internal static readonly bool ClimbBanOn = Environment.GetEnvironmentVariable("LEVY_CLIMBBAN") != "0";
 	}
 }

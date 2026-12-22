@@ -59,6 +59,18 @@ namespace Levy.Content.NPCs
 		/// with "the route planner found no way" (squad run 12-20: a 1-tile place walk, and Calypso's 47,000 ticks on the mound at (3380,408)). With no action running, or a wait or hold, the combat AI fights as before. Always false for an ordinary levy.</summary>
 		internal bool AgentMarching { get { if (!AgentMarchOn || !Abilities.AgentNav) return false; var c = AgentCtl; return c != null && c.Goal.HasValue; } }
 
+		internal static long AgentLegRoutes;
+		/// <summary>(agent) The route of a trip's walk leg, from the trip's own plan (<see cref="AgentBody.LegPts"/>), taken once for the goal tile <paramref name="g"/>; null when there is none (the route planner plans it).</summary>
+		private Route AgentLegRoute(Point g)
+		{
+			var c = AgentCtl; if (c == null || c.LegPts == null || c.LegGoal != g) return null;
+			var r = new Route { State = Route.S.Ready, Start = TileNav.FeetTile(NPC.Bottom), Goal = g, Born = Main.GameUpdateCount, Jump = Abilities.JumpTiles, Edits = RoutePlanner.Edits };
+			r.Pts.AddRange(c.LegPts); r.Kinds.AddRange(c.LegKinds ?? new System.Collections.Generic.List<byte>());
+			while (r.Kinds.Count < r.Pts.Count) r.Kinds.Add(0);
+			c.LegPts = null; c.LegKinds = null; AgentLegRoutes++; SwitchHits.Hit("LEGROUTE");
+			return r;
+		}
+
 		/// <summary>An agent body whose hold has the jump key down (body_hold with jump): a jump the look-ahead asks for rises the player's full held jump. Always false for an ordinary levy.</summary>
 		internal bool AgentJumpHeld { get { var c = AgentCtl; return c != null && c.JumpHeld; } }
 

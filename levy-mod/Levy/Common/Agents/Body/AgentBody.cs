@@ -76,6 +76,9 @@ namespace Levy.Common.Agents.Body
 		internal Func<SoldierNPC, bool> Kinematic;
 
 		internal bool WantGoal(out Vector2 goal) { goal = Goal ?? default; return Goal.HasValue; }
+		/// <summary>(agent) The waypoints a trip's walk leg was planned on (bottom-centre, the leg's start left out), for the goal tile <see cref="LegGoal"/>: the route follower takes them as the route instead of asking the route planner
+		/// for its own way (SoldierNPC.Route.cs, LEVY_LEGROUTE). Taken once; a body that stalls or strays on them asks the planner as before.</summary>
+		internal List<Vector2> LegPts; internal List<byte> LegKinds; internal Point LegGoal;
 		internal bool WantStill => Still;
 		/// <summary>The running action is a held direction key (hold, or a jump with a direction): the body may step off a ledge (see SoldierNPC.AgentKeyDrop).</summary>
 		internal bool KeyDrop { get => KeyDropMode > 0; set => KeyDropMode = value ? 1 : 0; }

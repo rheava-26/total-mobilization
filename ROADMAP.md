@@ -529,6 +529,39 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ▶ 07:10 e1-e3 STARTED (squad machine; ea0a741d rebuilt; d1-d3's recipe + the 6be70f0 GUIDE line, byte-checked in all three live prompts). Spawns x 3194.5 / 3200.8 / 3204.5 (spawn spread; d1-d3 all at 3200.8). Doc on run-1223-solo; half-way ~50 game min.
+      - ✅ 07:2x REALGOTO FINAL & MERGED into integration (cb3694e; realgoto 3b9f5ae from rc328). e1-e3 started on the squad machine.
+        - Fixes: WALLCATCH + SPIKESLIDE (a player's wall-slide with spikes; d3 knock-backs 3/6 deaths → 0/6); ARRIVEGROUND; GOTOSTAND; FIGHTPICKUP (307 of 368 no-target suspensions in d1-d3 had cancelled an action); TACTICSICK. DIGDROPWALL off.
+        - Bench: d cases 27 → 28/53; regen327 233 (325 cases); body go_to 81/108.
+        - Gates on rc328: full lab 607/2 (the respawn flake; a perf check at 1.12 vs 1.0 ms not rerun); AL_ONLY_MOVE 152 vs 153 (Rolling Cactus); SYS 65/0; harness unchanged (2 runs each).
+        - Merge conflicts (Builtins go_to script, ArmorSets, argparse, the audit) resolved by keeping both. My glue: climbhome's breadcrumb walks count fight cancels by CancelMark. Compiles. To be verified in the 3.1.29 round.
+        - Still open (its list): the flooded pocket, the water hole (bobbing counts as progress), the house exit, 200+ row climbs, the go_to script's loot detours (47 s vs 6 s), a spike-less body knocked in at a deep lip, the queue giving up after 6 real fight cancels.
+        - Ordinary-levy proposal (Eve decides): WALLCATCH/SPIKESLIDE for ordinary levies with wall-climb gear.
+        - Told levymove, parity3 and breath to merge the integration branch before their final gates.
+      - 07:06 all 4 builders resumed (breath on solo; realgoto on squad, with move-tip/move-rc328/respawn gates done, wrapping up so e1-e3 can start; levymove + parity3 local).
+      - ⛔ ~05:20-06:30 UTC: the 5-HOUR LIMIT stopped everything (local builders levymove + parity3; likely the remote ones too). The local container also restarted at ~07:04. At 07:05 (Eve: "please restart... You have plenty of time") I resumed levymove and parity3 via SendMessage and messaged both hosts to resume realgoto and breath.
+        - parity3 found an INTERACTION in integration: IndexOutOfRange in AgentWorld.BestTool via climbhome's Climber.Kit (ClimbOut.cs:49) on a stub body's short Bag (no bounds guard) → it fixes this as glue on parity3.
+        - levymove: ordinary-levy std course base 5683-5715 ticks vs tip 5701-5720 (15/15); a lipTurned counter; its full lab #1 was killed.
+        - breath 5906fa8.
+      - 05:15: levymove e269881 (full lab #1 running on 34f85bf); parity3 142cb40 (full lab running, 119/0 so far); breath and realgoto still in benches/gates (no pushes since ~02:30-02:45).
+      - 04:34: levymove 0a343a4 (dodges for ordinary levies done; next: movement, with a new harness course LEVY_TRAVEL_COURSE=levymove: spikes, meteorite, a 2x6 hole under a wall, 2x18/3x18 shafts). parity3 c1d8ba6 (AgentParity3Lab; section running). breath 3ea9225 (benches); realgoto 03d2fcc (gates).
+      - 04:1x EVE: "Agents should use the exact same measurements as players. Levies can stay the exact same." → (4) ordinary levies KEEP 0.75 i-frames and the ×4 whip; agents get the player's.
+        - Applying it to (1) army perks and (2) fear: OFF for agents (told Eve, with a veto).
+        - → resumed the parity2 builder as `parity3` (from integration, ports 9660-9669): flip AGENTARMORY/STATIONS/ARMYBUFFS/FEAR/DMGSETTING to player rules; switches for Autonomous + officer services (player rules); the `hit` event names the real attacker; record Q8/Q9.
+      - 03:55 e1-e3 PREPARED on the squad machine (start after realgoto). run_agent.sh = d1-d3's + only 6be70f0's GUIDE text: "At night on the surface, hide in a small covered pit, 2 wide and a few deep with the top blocked (run_script shelter does it). Ore is found in caves and deeper layers, not by digging under spawn. Do not dig shafts where people spawn." Build from ea0a741d (behaviour identical to e0eac59).
+      - 04:0x EVE ANSWERED the 8 questions:
+        - (1) army perks and (2) fear: she didn't follow the questions → re-explained simply; her "act like normal people" points to OFF for agents, so I asked her to confirm.
+        - (3) KEEP the aim error ("I would still keep a[im e]rror").
+        - (4) "we should have them act like normal people": agents get the player's i-frames and whip (as built). Asked whether she ALSO means ordinary levies (a big whip change).
+        - (5) dodge accessories work for ORDINARY levies too; (6) docs out of the .tmod; (8) the ordinary-levy movement proposals (spikes, hole edge, shaft lip): YES → ▶ `levymove` builder (Opus, LOCAL, ports 9670-9679, from integration). The full ship suite as gates.
+        - (7) three Ada games with the new GUIDE: YES → e1-e3 on the squad machine after realgoto (the same 3.1.28 build and recipe as d1-d3; only the GUIDE lines from 6be70f0 added) → doc 2026-12-23-solo-ada-guide.md on run-1223-solo.
+        - NORTH_STAR updated with these decisions.
+      - 03:0x Eve checked in → status summary + the 8 open questions (army perks, fear, aim, the two levy rulings, dodge for ordinary levies, the .tmod trim, 3 Ada games with the new GUIDE, the ordinary-levy movement proposals).
+      - 03:48 quiet (local restarted again): breath 3ea9225, realgoto 03d2fcc (gates rerunning).
+      - 02:57 quiet (the local machine restarted again, nothing running locally): breath 3ea9225 benching; realgoto rerunning gates.
+      - 02:45 breath interim (3ea9225, climbhome merged): the 10 wettest bench cases with AGENTDROWN on: 7/10 DROWNED, 0 reached → with the breath guard + dive limit + back-to-face resume: 0 drownings over 4 runs, 4-5 reached (vs 6 with AGENTDROWN=0; single runs, noisy). Now: the full regen327, the 139 wet cases as a control, movelab, harness, full lab.
+      - 02:25 the squad container restarted again; realgoto was resumed (tip 03d2fcc adds its MOVEMENT_AUDIT section). Its full lab on the tip 607/2; CombatHarness has no result (a missing ShipWorld.twld in its travel setup) and is rerunning; AL_ONLY_MOVE was cut and is rerunning.
+      - 02:11 this LOCAL machine restarted (up 0 min). Nothing local was running; the worktree and scratchpad are intact (HEAD = origin 5f3f845). breath 2938cf7 (solo), realgoto 03d2fcc (squad).
       - ✅ ~01:5x CLIMBHOME FINAL & MERGED into integration (cd24a82; climbhome a14e1bc, code b2452df, which already contained rc328 + parity2 + movepass4r).
         - Bench 257/361 (base rc328 249; regen327 163), 0 deaths: build_up 21, go_to 82, the 40 climb cases 13 (base 7); +11/-3 (seg2-045's old build_up rule exposed by ROPEROOF; squad-164/165).
         - return_home still 3/13 within 75 s (914 vs 902 tiles nearer home); climb_out squad-122 54 rows (base 25).

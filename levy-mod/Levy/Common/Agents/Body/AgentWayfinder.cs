@@ -35,7 +35,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_STARTEDGE=0 starts the plan in the body's centre column even when the body rests on the block beside it (A/B).</summary>
 		public static readonly bool StartEdgeOn = Environment.GetEnvironmentVariable("LEVY_STARTEDGE") != "0";
 		private bool _climbPlat;
-		private int _jump, _gap, _safe; private bool _dig, _wings; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
+		private int _jump, _gap, _safe; private bool _dig, _wings, _slide; private float _tpt; private int _pick, _climbCap, _bridgeCap; private bool _ropeOnly; private float _hitTicks;
 		private Player _d; private AgentInventory _inv; private Agent _agent; private Bounds _bnd;
 		private readonly Dictionary<int, float> _typeCost = new();
 		private readonly HashSet<long> _ban, _banAll; private readonly List<(int x0, int x1, int y0, int y1)> _houses = new();
@@ -138,6 +138,7 @@ namespace Levy.Common.Agents.Body
 			_tpt = 16f / Math.Max(2f, ab.MaxRunSpeed);
 			BreathGuard.Budget(s, out _diveMax, out int diveSpent); if (_wings) _diveMax = 0;
 			_d = s.Dummy; _inv = b.Inv; _agent = AgentRegistry.ByLevy(b.LevyId); _bnd = Bounds.For(b); if (_bnd != null && _bnd.Empty) _bnd = null; if (_bnd?.MaxDrop != null) _safe = Math.Min(_safe, Math.Max(1, _bnd.MaxDrop.Value));
+			_slide = PathSearch.SlidePlanned && ab.CanWallClimb && !ab.HasWings && _safe < 400 && _bnd?.MaxDrop == null;   // (a slide down a wall with spikes: PathSearch.SlideSafe; not past the agent's own max_drop)
 			int ps = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
 			_pick = ps >= 0 ? b.Bag[ps].pick : 0;
@@ -418,7 +419,15 @@ namespace Levy.Common.Agents.Body
 					if (c0 > 0f && !float.IsPositiveInfinity(c0))
 					{
 						float cl = Block(x - 1, y + 1), cr = Block(x + 1, y + 1), cs = Math.Min(cl, cr);
-						if (!float.IsPositiveInfinity(cs)) DigDown(x, y + 1, cur, g + (DigStep + c0 + cs) * WorkAversion, used);
+						// (agent) a shaft step with an open drop that kills right beside the body (no wall between: the body stands half over it, or the next column is the hole) is priced up, so the dig keeps a column of
+						// rock between itself and the hole, as a careful player digs down beside a shaft: d3 1:32:10, a dig beside Ada's old 56-row shaft, two Zombie knock-backs, a 47-tile fall (LEVY_DIGDROPWALL)
+						float wall = 0f;
+						if (DigDropWallOn && !float.IsPositiveInfinity(cs))
+						{
+							int a = cr <= cl ? x : x - 1, bb = a + 1;
+							if (DropBeside(a, y + 1) || DropBeside(bb, y + 1) || DropBeside(a - 1, y + 1) || DropBeside(bb + 1, y + 1)) { wall = DigDropWallCost; SwitchHits.Hit("DIGDROPWALL"); }
+						}
+						if (!float.IsPositiveInfinity(cs)) DigDown(x, y + 1, cur, g + (DigStep + c0 + cs + wall) * WorkAversion, used);
 					}
 				}
 				// climbing: a piece (rope, platform, block) per row, the block over the head mined
@@ -508,7 +517,7 @@ namespace Levy.Common.Agents.Body
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, kind, used);
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
-					if (AStand(x, fy) && d <= _safe) Relax(x, fy, cur, c, kind, used);
+					if (AStand(x, fy) && (d <= _safe || (_slide && PathSearch.SlideSafe(x, y, fy, _safe)))) { if (d > _safe) SwitchHits.Hit("SPIKESLIDE"); Relax(x, fy, cur, c, kind, used); }
 					return;
 				}
 			}
@@ -538,6 +547,20 @@ namespace Levy.Common.Agents.Body
 				if (AStand(cx, y)) Relax(cx, y, cur, g + w + JumpEdgeCost + (_bridgeCap > 0 && GapDeadly(x + side, y) ? (w - 1 >= 4 ? 60f : 8f) : 0f), EWalk, used);   // a jump over a drop that kills is worth a bridge when the bag has one
 				return;
 			}
+		}
+
+		/// <summary>Lab switch, OFF by default: LEVY_DIGDROPWALL=1 prices a shaft step beside an open drop that kills higher. On the d3 shaft cases it sent the trip 120 tiles past the goal
+		/// to a climb that stuck (x3-shaft, x3-knock-far, deterministic), and it did not stop the knock-back deaths, which came at the shaft's lip (realgoto, MOVEMENT_AUDIT.md).</summary>
+		public static readonly bool DigDropWallOn = Environment.GetEnvironmentVariable("LEVY_DIGDROPWALL") == "1";
+		/// <summary>The extra cost (tiles of walking) of one shaft step with such a drop beside it.</summary>
+		public const float DigDropWallCost = 8f;
+		/// <summary>Column c is open at row r (no block to mine there) and the drop under it is one the body would not survive (a slide down its wall with spikes counts as survivable).</summary>
+		private bool DropBeside(int c, int r)
+		{
+			if (TileNav.IsSolid(c, r) || TileNav.IsDeepWater(c, r)) return false;
+			if (!GapDeadly(c, r)) return false;
+			if (_slide) { int fy = r; while (fy < r + 400 && In(c, fy + 1) && !TileNav.IsFloor(c, fy + 1) && !TileNav.IsDeepWater(c, fy + 1) && !TileNav.HasLava(c, fy + 1)) fy++; if (TileNav.IsFloor(c, fy + 1) && PathSearch.SlideSafe(c, r, fy, _safe)) return false; }
+			return true;
 		}
 
 		/// <summary>The drop in column x under row y is deeper than the safe fall (or has no floor, or lava).</summary>

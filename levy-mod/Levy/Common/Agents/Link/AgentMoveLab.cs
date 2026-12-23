@@ -102,7 +102,7 @@ namespace Levy.Common.Agents.Link
 			{
 				if ((bool?)j["status"] == true) return _air == null ? null : new JObject { ["armed"] = !_air.Fired, ["fired_tick"] = _air.FiredTick, ["at"] = _air.At, ["drop"] = _air.Drop, ["who"] = _air.Who };
 				if ((bool?)j["off"] == true) { _air = null; return true; }
-				_air = new AirSpawn { Agent = (string)j["agent"], Type = (int)j["type"], Dx = (int?)j["dx"] ?? 6, Dy = (int?)j["dy"] ?? -2, MinDrop = (int?)j["min_drop"] ?? 10, Delay = (int?)j["delay"] ?? 0 };
+				_air = new AirSpawn { Agent = (string)j["agent"], Type = (int)j["type"], Dx = (int?)j["dx"] ?? 6, Dy = (int?)j["dy"] ?? -2, MinDrop = (int?)j["min_drop"] ?? 10, Delay = (int?)j["delay"] ?? 0, AnyCol = (bool?)j["any_col"] ?? false };
 				return true;
 			};
 			AgentAdmin.Extra["lab_move_debug"] = j =>
@@ -112,7 +112,7 @@ namespace Levy.Common.Agents.Link
 			};
 		}
 
-		private sealed class AirSpawn { public string Agent, At; public int Type, Dx, Dy, MinDrop, Delay, Drop, Who = -1, Ticks; public bool Fired; public uint FiredTick; }
+		private sealed class AirSpawn { public string Agent, At; public int Type, Dx, Dy, MinDrop, Delay, Drop, Who = -1, Ticks; public bool Fired, AnyCol; public uint FiredTick; }
 		private static AirSpawn _air;
 		private static void AirSpawnTick()
 		{
@@ -121,6 +121,8 @@ namespace Levy.Common.Agents.Link
 			if (++w.Ticks < w.Delay || n.velocity.Y == 0f || n.wet) return;
 			int x = (int)(n.Center.X / 16f), y = (int)(n.Bottom.Y / 16f), d = 0;
 			while (d < 120 && TileNav.InBounds(x, y + d) && !TileNav.IsFloor(x, y + d)) d++;
+			if (w.AnyCol)   // (the deepest drop under any column the body's box covers: a body digging down beside a hole is over it by a few px; realgoto x3 cases)
+				for (int cx = (int)(n.position.X / 16f); cx <= (int)((n.position.X + n.width - 1f) / 16f); cx++) { int dd = 0; while (dd < 120 && TileNav.InBounds(cx, y + dd) && !TileNav.IsFloor(cx, y + dd)) dd++; if (dd > d) d = dd; }
 			if (d < w.MinDrop) return;
 			int i = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (x + w.Dx) * 16 + 8, (y + w.Dy) * 16, w.Type);
 			w.Fired = true; w.FiredTick = Main.GameUpdateCount; w.Drop = d; w.At = $"({x},{y})"; w.Who = i;

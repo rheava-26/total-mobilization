@@ -126,16 +126,16 @@ namespace Levy.Content.NPCs
 				if (Endurance > 0f) hm.FinalDamage *= 1f - Endurance; // Player.Hurt's ApplyVanillaHurtEffectModifiers: endurance (Endurance potion, Worm Scarf, Brain of Confusion, Calamity's DR)
 				var info = hm.ToHurtInfo(Math.Max(1, baseDamage), HitDefense(), LevyUtil.ModeDefenseEffectiveness(), 4.5f, d.noKnockback);
 				r.Info = info; r.Damage = info.Damage; r.Ran = true; SeqRuns++;
-				int playerDodge = 0;
+				int playerDodge = 0; _dodgeFx = -1;
 				if (info.Cancelled) r.Dodged = true;
 				else if (info.Dodgeable && PlayerLoader.FreeDodge(d, in info)) r.Dodged = true;
-				else if (info.Dodgeable && (playerDodge = AgentPlayerDodge(d)) > 0) r.Dodged = true; // (agent) Player.Hurt: the Black Belt and the Brain of Confusion, after FreeDodge and before the consumable dodges (AGENTDODGE)
+				else if (info.Dodgeable && (playerDodge = PlayerDodge(d)) > 0) r.Dodged = true; // Player.Hurt: the Black Belt and the Brain of Confusion, after FreeDodge and before the consumable dodges (agent bodies: AGENTDODGE; every other levy: LEVYDODGE)
 				else if (info.Dodgeable && PlayerLoader.ConsumableDodge(d, in info)) r.Dodged = true;
 				if (r.Dodged)
 				{
 					SeqDodges++; r.DummyImmune = d.immuneTime;
 					if (SeqDodges <= 5) Levy.Instance?.Logger.Info($"[PlayerHit] dodge #{SeqDodges}: cancelled={info.Cancelled} dodgeable={info.Dodgeable} from {(a != null ? a.TypeName : p?.Name)} base={baseDamage} dmg={info.Damage} dummyImmune={d.immuneTime} shadow={d.shadowDodge}");
-					int t = playerDodge > 0 ? ImmuneScaled(playerDodge) : ImmuneScaled(d.immuneTime);
+					int t = playerDodge > 0 ? PlayerDodgeWindow(playerDodge) : ImmuneScaled(d.immuneTime);
 					if (t > 0) { if (t > ImmuneTime) ImmuneTime = t; if (t > AllImmune) AllImmune = t; }
 				}
 				d.immune = false; d.immuneTime = 0; Array.Clear(d.hurtCooldowns);
@@ -146,28 +146,172 @@ namespace Levy.Content.NPCs
 				if (GearUpkeep.WarnOnce(e)) Levy.Instance?.Logger.Warn("Levy: the player hit sequence threw on a soldier dummy (once per kind): " + e);
 			}
 			finally { if (opened) CloseDummy(o, false); }
+			if (_dodgeFx >= 0) { DodgeFx((byte)_dodgeFx); _dodgeFx = -1; } // the dodge's look, outside the frame (which forces Main.dedServ)
 			return r;
 		}
+
+		/// <summary>
+		/// LEVY_LEVYDODGE=0: an ordinary levy (not an agent body) has no Black Belt or Brain of Confusion dodge, and its Hallowed dodge's window stays 80 ticks with a Cross Necklace (Levy's rule before 12-23).
+		/// On (Eve 12-23: "Dodge accessories should work for levies"): the dodges Player.Hurt rolls for a player with the same gear, with their cooldown, buff, effects and windows (see <see cref="PlayerDodge"/>).
+		/// Agent bodies keep their own switch (LEVY_AGENTDODGE). The lab flips it at run time.
+		/// </summary>
+		internal static bool LevyDodgesOn = Environment.GetEnvironmentVariable("LEVY_LEVYDODGE") != "0";
+		/// <summary>Player.Hurt's vanilla dodges apply to this body: an agent body by AGENTDODGE, any other friendly body (a Regular, militia) by LEVYDODGE. A hostile (Warbands) body is left as it was.</summary>
+		internal bool VanillaDodgesOn => AgentBodyOn ? global::Levy.Common.Agents.Parity.PlayerRules.Dodges : LevyDodgesOn && !Hostile;
+		/// <summary>The all-types window after a vanilla dodge: an agent body's goes through its immunity rule (AGENTIFRAMES); an ordinary levy takes the player's own 80 / 120 ticks, as its Hallowed dodge always has (Levy's 0.75 is for the window after a hit).</summary>
+		private int PlayerDodgeWindow(int ticks) => AgentBodyOn ? ImmuneScaled(ticks) : ticks;
+		/// <summary>Counters the labs read: Black Belt and Brain of Confusion dodges taken by ordinary levies, and Brain of Confusion confusions after a landed hit (every body).</summary>
+		internal static long LevyBeltDodges, LevyBrainDodges, BrainConfusions;
+		/// <summary>The dodge the last roll took (-1 none): its look is shown once the gear frame is closed.</summary>
+		private int _dodgeFx = -1;
 
 		/// <summary>Counters the parity2 lab reads: Black Belt and Brain of Confusion dodges taken by agent bodies.</summary>
 		internal static long AgentBeltDodges, AgentBrainDodges;
 
 		/// <summary>
-		/// (agent, AGENTDODGE) The two dodges Player.Hurt rolls itself, which a levy's hit sequence skipped: the Black Belt (and Master Ninja Gear), 1 in 10, and the Brain of Confusion, 1 in 6 while its Cerebral Mindtrick
-		/// cooldown (buff 321, 4 s, which also gives +10% crit) is not running. Both take the hit and give an all-types window of 80 ticks, 120 with a Cross Necklace or Star Veil (Player.NinjaDodge, Player.BrainOfConfusionDodge).
-		/// Returns the window (0: no dodge). Agent bodies only.
+		/// The two dodges Player.Hurt rolls itself (tML 2026.08 Player.Hurt, after PlayerLoader.FreeDodge and before ShadowDodge and ConsumableDodge), which a levy's hit sequence skipped: the Black Belt (and Master Ninja Gear,
+		/// both set Player.blackBelt in UpdateEquips), 1 in 10 (Player.NinjaDodge), and the Brain of Confusion, 1 in 6 while its Cerebral Mindtrick cooldown (buff 321, 240 ticks: +10% crit and +10% summon damage in
+		/// Player.UpdateBuffs) is not running (Player.BrainOfConfusionDodge). Both take the hit and give an all-types window of 80 ticks, 120 with a Cross Necklace or Star Veil (longInvince).
+		/// Returns the window (0: no dodge). Agent bodies by AGENTDODGE, every other friendly body by LEVYDODGE (<see cref="VanillaDodgesOn"/>).
 		/// </summary>
-		private int AgentPlayerDodge(Player d)
+		private int PlayerDodge(Player d)
 		{
-			if (!global::Levy.Common.Agents.Parity.PlayerRules.Dodges || !AgentBodyOn) return 0;
+			if (d == null || !VanillaDodgesOn) return 0;
+			bool agent = AgentBodyOn;
 			int window = d.longInvince ? 120 : 80;
-			if (d.blackBelt && Main.rand.Next(10) == 0) { AgentBeltDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); return window; }
+			if (d.blackBelt && Main.rand.Next(10) == 0)
+			{
+				if (agent) { AgentBeltDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); } else { LevyBeltDodges++; global::Levy.Common.Movement.SwitchHits.Hit("LEVYDODGE"); }
+				_dodgeFx = DodgeFxNinja; return window;
+			}
 			if (d.brainOfConfusionItem != null && !d.brainOfConfusionItem.IsAir && Main.rand.Next(6) == 0 && !NPC.HasBuff(BuffID.BrainOfConfusionBuff))
 			{
 				NPC.buffImmune[BuffID.BrainOfConfusionBuff] = false; NPC.AddBuff(BuffID.BrainOfConfusionBuff, 240); StatsDirty = true;
-				AgentBrainDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); return window;
+				if (agent) { AgentBrainDodges++; global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); } else { LevyBrainDodges++; global::Levy.Common.Movement.SwitchHits.Hit("LEVYDODGE"); }
+				_dodgeFx = DodgeFxBrain; return window;
 			}
 			return 0;
+		}
+
+		/// <summary>
+		/// The same two rolls for a hit that does not go through the player's hit sequence (a fall, a tile hazard for an ordinary levy, a hostile levy's blade): Player.Update hands a player's fall damage and Player.ApplyTouchDamage
+		/// a spike's to Player.Hurt with dodgeable left true, so the Black Belt and the Brain of Confusion dodge those too. True when the hit is dodged: the window is set and the look shown.
+		/// </summary>
+		internal bool TryPlayerDodgeRoll()
+		{
+			if (LevyUtil.IsClient || !IsAlive || Dummy == null || !VanillaDodgesOn) return false;
+			_dodgeFx = -1;
+			int w = PlayerDodge(Dummy);
+			if (w <= 0) return false;
+			int t = PlayerDodgeWindow(w);
+			if (t > ImmuneTime) ImmuneTime = t; if (t > AllImmune) AllImmune = t;
+			if (_dodgeFx >= 0) { DodgeFx((byte)_dodgeFx); _dodgeFx = -1; }
+			NPC.netUpdate = true;
+			return true;
+		}
+
+		// ------------------------------------------------------------------------------------------------------------
+		// The Brain of Confusion's other half: Player.Hurt(HurtInfo) runs Player.OnHurt_Part3 on a landed hit, which confuses nearby enemies (a chance of (300 + 2 x damage) / 500 each, within a range that grows
+		// with the damage) and floats the brain's illusion (projectile 565). A levy's dummy runs the real Player.Hurt only inside the gear frame (GearOnHurt); without it the same vanilla method is run here.
+		// ------------------------------------------------------------------------------------------------------------
+		private static System.Reflection.MethodInfo _onHurt3; private static bool _onHurt3Init;
+		/// <summary>After a landed hit: the dummy's own Player.OnHurt_Part3 with the hit's damage, standing at the body, when the gear frame did not already run the whole Player.Hurt (<paramref name="frameRan"/>).</summary>
+		private void BrainOnHurt(int damage, bool frameRan)
+		{
+			Player d = Dummy;
+			if (frameRan || damage <= 0 || d == null || LevyUtil.IsClient || !IsAlive || !VanillaDodgesOn || d.brainOfConfusionItem == null || d.brainOfConfusionItem.IsAir) return;
+			if (!_onHurt3Init) { _onHurt3Init = true; _onHurt3 = typeof(Player).GetMethod("OnHurt_Part3", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, new[] { typeof(Player.HurtInfo) }, null); }
+			if (_onHurt3 == null) return;
+			Opened o = default; bool opened = false;
+			try
+			{
+				o = OpenDummy(); opened = true;
+				var info = new Player.HurtInfo { Damage = damage, SourceDamage = damage, DamageSource = PlayerDeathReason.ByCustomReason(Terraria.Localization.NetworkText.FromLiteral(SoldierName)), CooldownCounter = -1, Dodgeable = false };
+				long before = 0; for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !Main.npc[i].friendly && Main.npc[i].HasBuff(BuffID.Confused)) before++;
+				_onHurt3.Invoke(d, new object[] { info });
+				long after = 0; for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !Main.npc[i].friendly && Main.npc[i].HasBuff(BuffID.Confused)) after++;
+				if (after > before) BrainConfusions += after - before;
+				if (AgentBodyOn) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTDODGE"); else global::Levy.Common.Movement.SwitchHits.Hit("LEVYDODGE");
+			}
+			catch (Exception e) { SeqErrors++; if (GearUpkeep.WarnOnce(e)) Levy.Instance?.Logger.Warn("Levy: the Brain of Confusion's hurt step threw on a soldier dummy (once per kind): " + e); }
+			finally { if (opened) CloseDummy(o, true); }
+		}
+
+		// ------------------------------------------------------------------------------------------------------------
+		// The dodges' look: Player.NinjaDodge's smoke (dust 31 and gores 61-63), Player.BrainOfConfusionDodge's illusion ring (brainOfConfusionDodgeAnimationCounter, drawn by LegacyPlayerRenderer.DrawPlayerFull for
+		// its first 30 of 300 ticks). Played where the game is drawn: here in single player, on every client from the server.
+		// ------------------------------------------------------------------------------------------------------------
+		internal const int DodgeFxNinja = 0, DodgeFxBrain = 1;
+		/// <summary>Game tick a Brain of Confusion dodge's illusion started on this client (0: none).</summary>
+		private uint _brainFxAt;
+		private void DodgeFx(byte kind)
+		{
+			if (Main.netMode == NetmodeID.Server)
+			{
+				ModPacket pk = global::Levy.Common.Net.LevyPackets.New(global::Levy.Common.Net.LevyPacket.DodgeFx);
+				pk.Write((short)NPC.whoAmI); pk.Write(kind); pk.Send();
+			}
+			else if (!Main.dedServ) PlayDodgeFx(kind);
+		}
+
+		internal void PlayDodgeFx(byte kind)
+		{
+			try
+			{
+				if (kind == DodgeFxBrain) { _brainFxAt = Main.GameUpdateCount == 0 ? 1u : Main.GameUpdateCount; return; }
+				if (kind != DodgeFxNinja || !LevyUtil.IsOnScreen(NPC.Hitbox)) return;
+				Player d = Dummy;
+				var shader = d != null ? Terraria.Graphics.Shaders.GameShaders.Armor.GetSecondaryShader(d.cWaist, d) : null;
+				for (int i = 0; i < 100; i++)
+				{
+					int k = Dust.NewDust(NPC.position, NPC.width, NPC.height, 31, 0f, 0f, 100, default, 2f);
+					Dust dust = Main.dust[k];
+					dust.position.X += Main.rand.Next(-20, 21); dust.position.Y += Main.rand.Next(-20, 21);
+					dust.velocity *= 0.4f; dust.scale *= 1f + Main.rand.Next(40) * 0.01f; dust.shader = shader;
+					if (Main.rand.Next(2) == 0) { dust.scale *= 1f + Main.rand.Next(40) * 0.01f; dust.noGravity = true; }
+				}
+				Vector2 at = new Vector2(NPC.position.X + NPC.width / 2f - 24f, NPC.position.Y + NPC.height / 2f - 24f);
+				Vector2[] vel = { Vector2.Zero, new Vector2(1.5f, 1.5f), new Vector2(-1.5f, 1.5f), new Vector2(1.5f, -1.5f), new Vector2(-1.5f, -1.5f) };
+				foreach (var v0 in vel)
+				{
+					int g = Gore.NewGore(NPC.GetSource_FromThis(), at, default, Main.rand.Next(61, 64));
+					Gore gore = Main.gore[g]; gore.scale = 1.5f;
+					gore.velocity = new Vector2(v0.X + Main.rand.Next(-50, 51) * 0.01f * (v0.X < 0f ? -1f : 1f), v0.Y + Main.rand.Next(-50, 51) * 0.01f * (v0.Y < 0f ? -1f : 1f)) * 0.4f;
+				}
+			}
+			catch (Exception) { }
+		}
+
+		/// <summary>The Brain of Confusion's illusion ring around the body (LegacyPlayerRenderer.DrawPlayerFull: six copies at 60° steps, a radius from 2 to 120 px and the opacity rising over the counter's first 30 ticks). Inside the Immediate batch, before the body.</summary>
+		private void DrawBrainFx(Vector2 pos)
+		{
+			if (_brainFxAt == 0 || Dummy == null) return;
+			uint age = Main.GameUpdateCount - _brainFxAt;
+			if (age > 30u) { _brainFxAt = 0; return; }
+			float lerp = Utils.GetLerpValue(300f, 270f, 300f - age);
+			float radius = MathHelper.Lerp(2f, 120f, lerp);
+			Player p = Dummy;
+			try
+			{
+				for (float a = 0f; a < MathHelper.TwoPi; a += MathHelper.Pi / 3f)
+				{
+					Vector2 at = pos + new Vector2(0f, radius).RotatedBy(MathHelper.TwoPi * lerp * 0.5f + a);
+					Main.PlayerRenderer.DrawPlayer(Main.Camera, p, at, p.fullRotation, p.fullRotationOrigin, lerp);
+				}
+			}
+			catch (Exception) { _brainFxAt = 0; }
+		}
+
+		/// <summary>Lab (lab_p2_levy_dodge): the Hallowed dodge made ready (as a hit on an enemy readies it), its cooldown cleared.</summary>
+		internal void LabHolyReady() { _holyDodgeCooldown = 0; _holyDodgeReady = LevyConstants.HallowedReadyTicks; }
+		/// <summary>Lab: the Brain of Confusion's hurt step for a landed hit of this much damage, as AfterHit runs it without the gear frame.</summary>
+		internal void LabBrainOnHurt(int damage) => BrainOnHurt(damage, false);
+
+		internal static void OnDodgeFxPacket(System.IO.BinaryReader r, int from)
+		{
+			short idx = r.ReadInt16(); byte kind = r.ReadByte();
+			if (Main.netMode != NetmodeID.MultiplayerClient || idx < 0 || idx >= Main.maxNPCs || !Main.npc[idx].active || Main.npc[idx].ModNPC is not SoldierNPC s) return;
+			s.PlayDodgeFx(kind);
 		}
 
 		/// <summary>Step 4: the hit landed. The attacker's on-hit hooks run on the dummy, the debuffs it caught move onto the body, the knockback is taken.</summary>
@@ -233,7 +377,7 @@ namespace Levy.Content.NPCs
 		/// The world check runs the full step with these buffs and asserts it takes no life and no defense, with and without Calamity.
 		/// </summary>
 		internal static bool HarmlessSkipOn = Environment.GetEnvironmentVariable("LEVY_DOTHARMLESS") != "0";
-		internal static readonly int[] HarmlessDebuffs = { BuffID.Sunflower, BuffID.Campfire, BuffID.HeartLamp, BuffID.StarInBottle, BuffID.PeaceCandle, BuffID.WaterCandle, BuffID.ShadowCandle, BuffID.MonsterBanner, BuffID.PotionSickness, BuffID.ManaSickness };
+		internal static readonly int[] HarmlessDebuffs = { BuffID.Sunflower, BuffID.Campfire, BuffID.HeartLamp, BuffID.StarInBottle, BuffID.PeaceCandle, BuffID.WaterCandle, BuffID.ShadowCandle, BuffID.MonsterBanner, BuffID.PotionSickness, BuffID.ManaSickness, BuffID.BrainOfConfusionBuff };
 		internal static bool IsHarmlessDebuff(int type) => Array.IndexOf(HarmlessDebuffs, type) >= 0;
 
 		/// <summary>
@@ -274,6 +418,12 @@ namespace Levy.Content.NPCs
 			catch (Exception e) { SeqErrors++; if (GearUpkeep.WarnOnce(e)) Levy.Instance?.Logger.Warn("Levy: the damage-over-time step threw on a soldier (once per kind): " + e); }
 			finally { Main.player[Main.maxPlayers] = prev; Main.myPlayer = prevMy; SaveGate.Exit(gate); }
 		}
+	}
+
+	/// <summary>Registers the dodge-look packet (SoldierNPC.DodgeFx).</summary>
+	public sealed class DodgeFxNet : ModSystem
+	{
+		public override void Load() => global::Levy.Common.Net.LevyPackets.Register(global::Levy.Common.Net.LevyPacket.DodgeFx, SoldierNPC.OnDodgeFxPacket);
 	}
 
 	/// <summary>Switches the NPC's own buff damage over time off for a levy body (vanilla NPC.UpdateNPC_BuffApplyDOTs): the player-rule step in SoldierNPC.DebuffDot replaces it.</summary>

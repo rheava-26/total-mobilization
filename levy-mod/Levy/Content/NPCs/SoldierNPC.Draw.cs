@@ -234,6 +234,7 @@ namespace Levy.Content.NPCs
 					if (!lens && Record != null && Record.Mutinous && LevyConfig.Get.WageMutiny) DrawMutinyTint(sb, screenPos);
 					if (!lens && !ArmorDrawsTrail) DrawDashShadows(); // dash afterimages behind the body (SoldierNPC.MovementFx.cs); armor with its own trail draws it below
 					if (!lens) DrawArmorFx(new Vector2(Dummy.position.X, Dummy.position.Y + NPC.gfxOffY)); // SoldierNPC.ArmorFx.cs
+					if (!lens) DrawBrainFx(new Vector2(Dummy.position.X, Dummy.position.Y + NPC.gfxOffY)); // a Brain of Confusion dodge's illusion ring (SoldierNPC.PlayerHit.cs)
 					var pos = new Vector2(Dummy.position.X, Dummy.position.Y + NPC.gfxOffY);
 					global::Levy.Common.Util.HangWatch.DrawEnter(2); // watchdog breadcrumb: a frame stall here = this soldier's player-render (incl. its modded gear draw layers)
 					float bodyRot = Dummy.fullRotation; Vector2 bodyOrigin = Dummy.fullRotationOrigin;

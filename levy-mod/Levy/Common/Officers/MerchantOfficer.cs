@@ -87,6 +87,7 @@ namespace Levy.Common.Officers
 				if (s == null || !s.IsAlive || s.Record == null) continue;
 				if (s.State == SoldierState.Desert || s.State == SoldierState.Dead) continue;
 				if (Vector2.DistanceSquared(from, s.NPC.Center) > reachSq) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) continue; // (agent) a player buys from the shop (AGENTOFFICERS)
 				if (HandPotion(s, payer) || HandAmmo(s, payer)) served++;
 			}
 			if (served > 0) RosterSystem.SyncBarracks(payer);                // the treasury changed: clients' barracks panel shows it

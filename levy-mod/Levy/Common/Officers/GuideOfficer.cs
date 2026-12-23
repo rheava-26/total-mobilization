@@ -67,6 +67,7 @@ namespace Levy.Common.Officers
 				if (s == null || !s.IsAlive || s.Record == null || s.Record.HoldFire || s.State != SoldierState.Engage) continue;
 				if (Vector2.DistanceSquared(from, s.NPC.Center) > reach) continue;
 				if (s.AttackCooldown <= 0 || s.AttackCooldown > GuideVolleyPullTicks) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) continue; // (agent) nobody calls a player's shots (AGENTOFFICERS)
 				s.AttackCooldown = 0; n++;
 			}
 			return n;

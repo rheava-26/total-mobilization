@@ -320,26 +320,9 @@ namespace Levy.Content.NPCs
 		internal static readonly bool AgentShortStepOn = Environment.GetEnvironmentVariable("LEVY_SHORTSTEP") != "0";
 
 		/// <summary>(agent) The body stands with one edge of its box on the floor and the other over an open hole: the side to step toward to drop into it (0 = none). Only where the route goes down.</summary>
-		internal int AgentHoleNudge()
-		{
-			if (!AgentHoleNudgeOn) return 0;
-			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f);
-			if (x0 >= x1) return 0;
-			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
-			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
-			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
-			return 0;
-		}
-		/// <summary>The side a body standing on a lip steps to to fall: +1 when the floor is under its left column only, -1 under its right column only, else 0 (columns as the tile collision counts them).</summary>
-		internal int AgentLipSide()
-		{
-			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1;
-			if (x0 >= x1 || n.velocity.Y < 0f || n.velocity.Y > 2.5f) return 0;
-			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
-			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
-			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
-			return 0;
-		}
+		internal int AgentHoleNudge() => AgentHoleNudgeOn ? HoleEdgeSide() : 0;   // the geometry is shared with ordinary levies (LEVYHOLE, SoldierNPC.Movement.cs)
+		/// <summary>The side a body standing on a lip steps to to fall (SoldierNPC.LipSide, shared with ordinary levies: LEVYLIP).</summary>
+		internal int AgentLipSide() => LipSide();
 		/// <summary>Lab switch: LEVY_DROPLIP=0 aims a body on the lip of a drop by the route's onward direction only (it jittered where the way on is straight down).</summary>
 		internal static readonly bool AgentDropLipOn = Environment.GetEnvironmentVariable("LEVY_DROPLIP") != "0";
 		/// <summary>Lab switch: LEVY_HOLENUDGE=0 leaves a body perched on a hole's edge where it stands (A/B).</summary>

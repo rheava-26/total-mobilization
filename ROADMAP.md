@@ -529,6 +529,51 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 21:34 all resumed. breath (solo, from 7a2d4de). dighold (squad): its DIGHOLDDROP + ROPEDESCEND fixes are pushed in 08a846e; its tip bench 33/50 reached with 5 deaths (the base run was cut, so no comparison yet).
+      - ⛔ ~12:30 UTC 12-23: the WEEKLY LIMIT stopped everything (normal reset Dec 28 19:00 UTC). At 21:33 EVE USED ONE OF HER RESETS ("I popped one of my resets so you can do it"). I resumed integrator2 (local; it reruns move1, the bench and climb1) and asked the hosts to resume breath (solo) and dighold (squad).
+        - Usage is now precious: sparse check-ins, short replies.
+      - ✅ 12:23 INTEGRATOR2 round 1 on the combined tip (6c75f39 = 3.1.28 + parity2 + climbhome + realgoto + parity3 + levymove):
+        - FULL LAB 684/0 (74 exception lines = the lab's own). No interactions found.
+        - Harness: std tip ×3 within the base spread; the levymove course and U-turn on/off match levymove.
+        - move1 running (~60 min), then the bench (5 parts), then the climb lab. rc329 27cad59.
+      - 11:42 quiet: integrator2 is running its queued gates (full1 → harness std/levymove/uturn, move1, the 5-part bench → the climb lab); breath and dighold unchanged.
+      - 11:01: integrator2 rc329 8781f08 (queued: the full lab, the bench split into squad halves, the climb lab); breath 7a2d4de; dighold 2e97fa8.
+      - ▶ 11:1x `integrator2` (Opus, LOCAL, ports 9690-9699, branch rc329 from integration 98278d0): the 3.1.29 RC.
+        - Gates: full lab, AL_ONLY_MOVE, regen327 bench vs rc328_e0eac59, harness (std + levymove course). It hunts interactions (5 merges, 2 hand-resolved).
+        - It merges breath + dighold when they're final, then verifies on my word. RC329.md.
+      - ✅ ~11:0x LEVYMOVE FINAL & MERGED into integration (98278d0; levymove 2dd4f85, code d8e1d25).
+        - LEVYDODGE (Black Belt / MNG 1/10, Brain 1/6 + buff 321 + confusion, the Hallowed 120 window, rolls on fall/spike/blade paths; a DodgeFx packet).
+        - LEVYSPIKES: spike strikes 37 → 0, damage 1813 → 0, arrived 10 → 11/15.
+        - LEVYLIP: lip stall 9 → 14/15 arrived, lip time 277 → 4.2 s.
+        - LEVYHOLE (0 acts; kept as a guard).
+        - .tmod 12.3 → 8.7 MB (docs + tools in buildIgnore; no runtime reads).
+        - Gates: full lab 660/0; boot A known; shipworld B: SetAbility known + PerfBoss 0.66/0.65, CombatFix 5/8 and Bodyguard hunt, all three passing alone on tip AND base → flickers; harness within spread.
+        - Not addressed: 3 winged levies stall at a tunnel exit; 1-2 jump on the road above their goal (in every arm). A follow-up idea: Brand of the Inferno's right-click guard.
+        - Merge conflicts (tests/docs) resolved by keeping both; it compiles.
+      - 10:20: levymove is classifying shipworld B differences. The PerfBoss army wears Brain of Confusion (~2/3 of 150 levies), so LEVYDODGE changes that scene (dodges, buff 321, BrainOnHurt + proj 565 per landed hit). It's running PerfBoss tip / LEVYDODGE=0 / base, CombatFix scal and Bodyguard ×2-3 each. Watch the perf cost for big armies.
+      - 09:39: levymove's boot A = only known (summon-staff pick, Apathanull); its shipworld B finished (player-safety 4/0); report pending. dighold 2e97fa8 started (squad). breath c5e9a92 gating.
+      - ✅ 09:05 e1-e3 DONE (run-1223-solo 05b0a68, doc 2026-12-23-solo-ada-guide.md): the GUIDE advice changed LITTLE, and not mostly as it asks. n=3 vs 3; confound: d was split into 3 sessions each by restarts, e ran as 1 session each.
+        - Night deaths 7 → 4, but shelter-script use DOWN (10 → 4); e3 died twice to Demon Eyes on the surface at night.
+        - Spawn shafts: none in either set (d at most 24 tiles near spawn, e at most 4).
+        - First ore sooner in e1/e2 (10:03, 8:16 vs 9:52-17:53), e3 31:30; gear better in e1/e2.
+        - MOVEMENT by end events: go_to 46/77 (60%) vs 25/58 (43%); explore 25/70 vs 12/49; go_near 19/24 vs 3/5; dig_to used FAR less (9 calls vs 38). The advice moved her from digging to walking/exploring.
+        - Deaths 10 vs 11. Cost ~$15/19/14.
+        - NEW lethal fall (e2, 3.1.28): body_dig_hold mined the floor over a 50-tile drop, "hung 1 rope", and she fell 48 anyway. INFERRED: the drop check runs after mining; the rope didn't hold → ▶ `dighold` builder (Opus, squad machine, from integration).
+      - 08:58: levymove 50eedea is on shipworld B (since 08:31); breath merged integration (realgoto) at 07:15 and is gating; e1-e3 ending.
+      - ✅ ~08:3x PARITY3 FINAL & MERGED into integration (b582d32; parity3 e510270, code a4d3c87). Agents follow the player's rules by default:
+        - flipped: AGENTARMORY (incl. no Armory reforge runs), STATIONS, ARMYBUFFS, FEAR, DMGSETTING;
+        - new: AGENTAUTONOMY; AGENTOFFICERS (Nurse, Merchant, Goblin, Guide, Witch Doctor, plus the Arms Dealer, Demolitionist and the Dryad/Tax Collector marks); AGENTSERVICES (the vanilla Nurse quote 210 vs Levy's 40 copper; the reforge slot rules + Discount Card; the shop sees the Discount Card); AGENTHITBY (the real attacker or cause).
+        - Glue: BestTool guards a null or short bag.
+        - Gates: full lab 672/1 (its own test-coin bug, fixed → services 6/0); harness ×3 unchanged. PARITY_AUDIT: 46 rows, no open questions.
+        - New proposals: banner buffs reach agents anywhere (a player gets them only in its scan box); vanilla Dryad's ward never reaches an agent body.
+        - Lab note: the `s2` stub parked by the store section can pause the world via hp_low (the coop check).
+      - 08:17: levymove is on boot suite A (its full lab #2 done); parity3 341be7a (the services section 6/0, harness base vs tip ×3 running); breath c5e9a92.
+      - 08:05 e1-e3 HALF-WAY (47-50 game min), deaths 3/1/3 (d1-d3 at half-way: 0/3/1).
+        - e1: Crimera, Jungle Bat, Zombie; deepest 903; shelter ×1.
+        - e2: a 48-tile FALL at full HP (3283,951); deepest 947; no shelter.
+        - e3: Zombie, Jungle Bat, Giant Worm; deepest 663; shelter ×1.
+        - Ends ~09:00.
+      - 07:36 all running: levymove d8e1d25 (full lab #2); parity3 a4d3c87 (classifying lab results against a base build); breath c5e9a92; e1-e3 running.
       - ▶ 07:10 e1-e3 STARTED (squad machine; ea0a741d rebuilt; d1-d3's recipe + the 6be70f0 GUIDE line, byte-checked in all three live prompts). Spawns x 3194.5 / 3200.8 / 3204.5 (spawn spread; d1-d3 all at 3200.8). Doc on run-1223-solo; half-way ~50 game min.
       - ✅ 07:2x REALGOTO FINAL & MERGED into integration (cb3694e; realgoto 3b9f5ae from rc328). e1-e3 started on the squad machine.
         - Fixes: WALLCATCH + SPIKESLIDE (a player's wall-slide with spikes; d3 knock-backs 3/6 deaths → 0/6); ARRIVEGROUND; GOTOSTAND; FIGHTPICKUP (307 of 368 no-target suspensions in d1-d3 had cancelled an action); TACTICSICK. DIGDROPWALL off.

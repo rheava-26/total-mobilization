@@ -90,6 +90,7 @@ namespace Levy.Content.NPCs
 			if (!IsAlive || LevyUtil.IsClient || FizzyNow) return;
 			LastFallTiles = tiles;
 			if (TryShadowDodge()) return;
+			if (TryPlayerDodgeRoll()) return; // Player.Update: a player's fall damage goes through Player.Hurt, dodgeable (the Black Belt, the Brain of Confusion)
 			LastAttackerIndex = -1; LastAttackerType = LevyConstants.EnvKillerFall; LastAttackerName = LevyUtil.T("Damage.KillerFall");
 			int done;
 			_contactStriking = true;

@@ -211,6 +211,7 @@ The in-game **Field Manual** is the best player-side summary. New characters sta
 - **Hits use the player's pipeline** (3.0 "player parity"): every hostile hit on a levy runs the player's hit sequence on the levy's gear dummy, covering the difficulty multiplier, mod hooks, contact amount, knockback and Calamity defence damage.
   - 3.1.19 fixed a bug that had given levies double contact damage (vanilla also struck them as NPCs).
   - Fall damage and tile hazards are on by default; drowning is an option (off).
+  - **Dodges** (levymove, Eve 12-23, `LEVY_LEVYDODGE`): the Black Belt and Master Ninja Gear (1 in 10) and the Brain of Confusion (1 in 6, its 4 s Cerebral Mindtrick: +10% crit and summon damage, and its confusion of nearby enemies when the wearer is struck) dodge as in Player.Hurt, with the player's 80-tick window (120 with a Cross Necklace or Star Veil, also for the Hallowed dodge). Falls and spikes roll them too. `tools/agents/PARITY_AUDIT.md` section 17.
 - **Regen and potions** follow player rules: natural regen, potion sickness, healing and mana potions from the Armory slot.
 - **Healers.**
   - The Nurse officer heals the most wounded soldier to full, paid from the treasury.
@@ -473,11 +474,12 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
 - **Events**:
   - the pauseOn kinds;
   - `fight_losing` (parity2): the body is losing a fight: who hits it, how hard, its life, whether its hits hurt them; once per fight, again only when it gets worse; information only;
+  - `hit` names what hit the body (parity3): the creature or shooter, lava, a fall, drowning, spikes, or the debuffs burning it;
   - `breath_low` (breath): the body is under water with a third of its breath or less: the seconds left and the nearest air; once a dive;
   - finds: `chest_found`, `crystal_found`, `ore_found`, `house_found`, `place_found`, `statue_found`, `ally_found`;
   - people: `human_joined`, `human_left`, `human_near`, `human_away`, `human_hurt`, `human_died`, `human_biome`, `human_ping`, `human_emote`;
   - `check_in`, `timer`, `action_done`, `action_failed`, `script_died`, `world_paused`.
-- **A player's rules** (parity2, `tools/agents/PARITY_AUDIT.md`): where Levy treated a levy differently from a player with the same gear, an agent body takes the player's rule (immunity window, respawn wait, death drops, drowning, lava, mana regeneration, use speed, dodges, whip damage, tile hazards, melee strikes, no formation defense), each with a `LEVY_*=0` switch. Levy-only mechanics that reach the body because it is a levy (Armory potions, stations, army buffs, fear, the damage setting) stay as they are, behind switches off by default, as questions for Eve.
+- **A player's rules** (parity2 and parity3, `tools/agents/PARITY_AUDIT.md`; Eve 12-23: "Agents should use the exact same measurements as players. Levies can stay the exact same."): an agent body takes the player's rule wherever Levy treated a levy differently from a player with the same gear (immunity window, respawn wait, death drops, drowning, lava, mana regeneration, use speed, dodges, whip damage, tile hazards, melee strikes, no formation defense, the paid services at vanilla's price), and gets none of the Levy perks that reached it because it is a levy (Armory potions and reforge runs, station and army buffs, fear, the damage setting, the Autonomous buff, officers' services). Each has a `LEVY_*=0` switch; all are on by default. It keeps the combat AI's aim error. Ordinary levies keep Levy's rules.
 - **The default prompt** ("GUIDE" in `run_agent.sh`): the game is about exploring and loot; a loose direction beats a fixed plan; death is cheap; a human is a fellow player; react out loud; keep notes without NEVER rules; give orders that run for minutes; talk like a player, not a narrator.
 
 ### 4.5 Run tooling
@@ -523,6 +525,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
   - lake and cave pockets;
   - furniture taken on arrival.
 - **Ordinary levies.** Changes to ordinary-levy movement are proposals only, and Eve decides. Nine came from movepass and a few more from movepass2 and 3, all in MOVEMENT_AUDIT.md. The coordinator's recommendation in the ROADMAP is no blind walking, platform drop-through only where the path goes down, and jumps from slopes first. Agent-only movement work may go ahead: Eve, 12-09, "just get their pathfinding functional, that's what's limiting the most."
+  - Approved on 12-23 and built (`levymove`, MOVEMENT_AUDIT.md "levymove"): routes keep off spikes and other tiles that hurt on touch when a safe way exists, and a route over a platform bridge is not left by a drop onto them (`LEVY_LEVYSPIKES`); a levy held on a drop's lip steps off the floor's side instead of turning round there (`LEVY_LEVYLIP`); a perched levy whose route falls down the hole steps off its edge (`LEVY_LEVYHOLE`). The lab is the travel harness's `levymove` course.
 
 ### 4.7 Rules for real runs
 - **No cheating** (Eve, 12-04): no commands, world edits or reading live server state beyond the tools. Agents may use the wiki and may read mod code for knowledge. A "cheats allowed" run would be a separate experiment.
@@ -635,7 +638,7 @@ levy-mod/
     Common/             systems (below)        Content/   NPCs, items, tiles, tile entities, buffs, projectiles
     Localization/       hjson (every UI string; Guide.hjson = the Field Manual)
     Dialogue/en-US.txt  soldier and officer lines
-    docs/  tools/       older audits and labs (fightviewer lives in tools/)
+    docs/  tools/       older audits and labs (fightviewer lives in tools/); both are left out of the .tmod (build.txt buildIgnore, 12-23)
   docs/                 audits, lab results, agent plans and run reports (docs/agents/runs/)
   lab/                  the levylab boss-fight lab kit (README.md)
   tools/ship/           toolchain, build and ship scripts

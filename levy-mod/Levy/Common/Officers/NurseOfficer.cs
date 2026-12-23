@@ -156,6 +156,7 @@ namespace Levy.Common.Officers
 				int missing = b.lifeMax - b.life;
 				if (missing < Math.Max(NurseMinMissingHp, (int)(b.lifeMax * NurseMinMissingFrac))) continue;
 				if (Vector2.Distance(from, b.Center) > reach) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) continue; // (agent) the Nurse heals a player only for pay, at her chat button (AGENTOFFICERS)
 				if (st != null)
 				{
 					int key = s.Record != null && s.Record.Id > 0 ? s.Record.Id : -1000 - b.whoAmI;

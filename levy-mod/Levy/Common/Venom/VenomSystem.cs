@@ -43,6 +43,20 @@ namespace Levy.Common.Venom
 			Envenom(target, WitchDoctorVenomDurationTicks);
 		}
 
+		/// <summary>True when an on-duty Witch Doctor's venom reach covers a body standing at <paramref name="attackerAt"/> (the test <see cref="OnArmyHit"/> makes before it rolls).</summary>
+		public static bool Covers(Vector2 attackerAt)
+		{
+			var officers = OfficerSystem.Instance.ActiveBodies;
+			if (officers.Count == 0) return false;
+			float reach = WitchDoctorVenomRadiusTiles * LevyConstants.TilePx;
+			for (int i = 0; i < officers.Count; i++)
+			{
+				OfficerBody b = officers[i];
+				if (b.IsAlive && b.TownNpc != null && b.TownNpc.type == NPCID.WitchDoctor && Vector2.DistanceSquared(attackerAt, b.NPC.Center) <= reach * reach) return true;
+			}
+			return false;
+		}
+
 		/// <summary>Hang venom on an enemy (server). Overrides debuff immunity so it always lands — bosses included — and syncs.</summary>
 		public static void Envenom(NPC npc, int durationTicks)
 		{

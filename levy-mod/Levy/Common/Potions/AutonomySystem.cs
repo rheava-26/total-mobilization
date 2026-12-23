@@ -15,8 +15,13 @@ namespace Levy.Common.Potions
 	{
 		public static bool Studied => GuideSystem.IsStudied("Autonomy");
 
-		/// <summary>True for a levy body that is Autonomous right now (its commander is a Spectator and has studied the guide).</summary>
-		public static bool IsAutonomous(SoldierNPC s) => s != null && s.NPC != null && s.NPC.active && s.NPC.HasBuff(ModContent.BuffType<AutonomousBuff>());
+		/// <summary>True for a levy body that is Autonomous right now (its commander is a Spectator and has studied the guide). Never for an agent body under AGENTAUTONOMY (a player picks its own targets).</summary>
+		public static bool IsAutonomous(SoldierNPC s)
+		{
+			if (s == null || s.NPC == null || !s.NPC.active || !s.NPC.HasBuff(ModContent.BuffType<AutonomousBuff>())) return false;
+			if (global::Levy.Common.Agents.Parity.PlayerRules.NoAutonomy && s.AgentBodyOn) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTAUTONOMY"); return false; } // (agent) a buff put on it some other way does nothing (AGENTAUTONOMY)
+			return true;
+		}
 
 		/// <summary>Target priority for an Autonomous levy: 2 = boss, 1 = hits hard, 0 = anything else.</summary>
 		public static int ThreatTier(NPC n) => LevyUtil.IsBossNpc(n) ? 2 : n.damage >= PotionConstants.AutonomousDangerDamage ? 1 : 0;
@@ -25,6 +30,12 @@ namespace Levy.Common.Potions
 		{
 			if (!LevyUtil.IsServerOrSingle || !Studied) return;
 			if (Main.GameUpdateCount % PotionConstants.AutonomousPulseTicks != 0) return;
+			Pulse();
+		}
+
+		/// <summary>One pulse: the Autonomous buff on every living body whose commander is a Spectator (the lab runs it on demand).</summary>
+		public static void Pulse()
+		{
 			var roster = RosterSystem.Instance;
 			if (roster == null) return;
 			int buff = ModContent.BuffType<AutonomousBuff>();
@@ -33,6 +44,7 @@ namespace Levy.Common.Potions
 				if (s == null || !s.IsAlive) continue;
 				Player boss = s.Commander;
 				if (!SpectatorPlayer.IsSpectator(boss)) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.NoAutonomy && s.AgentBodyOn) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTAUTONOMY"); continue; } // (agent) a player never carries the Autonomous buff (AGENTAUTONOMY)
 				s.NPC.AddBuff(buff, PotionConstants.AutonomousDurationTicks);
 			}
 		}

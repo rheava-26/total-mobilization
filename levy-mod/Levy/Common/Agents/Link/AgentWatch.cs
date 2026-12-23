@@ -17,6 +17,12 @@ namespace Levy.Common.Agents.Link
 		/// <summary>An enemy type off screen this long is news again when it comes back.</summary>
 		public const int EnemyForgetTicks = 60 * 30;
 		private static readonly System.Collections.Generic.Dictionary<string, (int Dmg, uint First)> _pendingHits = new();
+		/// <summary>AGENTHITBY: what hurt the body in the pending hit's window (label to damage, in the order first seen), and the body's strike and drowning counters at the last tick.</summary>
+		private static readonly System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<HitSource>> _pendingBy = new();
+		private static readonly System.Collections.Generic.Dictionary<string, (int Who, int Hits, int Drown)> _hitSeen = new();
+		private sealed class HitSource { public string By, Kind; public int Dmg, Who = -1; }
+		/// <summary>The debuffs whose damage over time Player.UpdateLifeRegen takes (Poisoned, Venom, On Fire!, Hellfire, Frostburn, Frostbite, Cursed Inferno, Burning, Suffocation, Electrified, The Tongue in Expert).</summary>
+		private static readonly int[] DotBuffs = { 20, 70, 24, 323, 44, 324, 39, 67, 68, 144, 38 };
 
 		public static void Detect(Agent a)
 		{
@@ -36,17 +42,39 @@ namespace Levy.Common.Agents.Link
 			a.LastWho = n.whoAmI;
 			int life = n.life;
 			try { AgentFightWatch.Tick(a, n, a.LastLife >= 0 && life < a.LastLife ? a.LastLife - life : 0); } catch (Exception e) { AgentFault.Log("the fight watch", e); } // fight_losing: information only
+			var sb = n.ModNPC as global::Levy.Content.NPCs.SoldierNPC;
+			int strikes = 0, drowned = 0;
+			if (sb != null)
+			{
+				if (_hitSeen.TryGetValue(a.Id, out var seen) && seen.Who == n.whoAmI) { strikes = Math.Max(0, sb.HitsTaken - seen.Hits); drowned = Math.Max(0, sb.DrownDamageTotal - seen.Drown); }
+				_hitSeen[a.Id] = (n.whoAmI, sb.HitsTaken, sb.DrownDamageTotal);
+			}
 			if (a.LastLife >= 0 && life < a.LastLife)
 			{
 				int dmg = a.LastLife - life;
 				if (_pendingHits.TryGetValue(a.Id, out var p)) _pendingHits[a.Id] = (p.Dmg + dmg, p.First); else _pendingHits[a.Id] = (dmg, Main.GameUpdateCount);
 				a.LastHitTick = Main.GameUpdateCount;
+				if (sb != null) { try { NoteSource(a.Id, Source(sb, n, strikes, drowned), dmg); } catch (Exception e) { AgentFault.Log("the hit source", e); } }
 			}
 			if (_pendingHits.TryGetValue(a.Id, out var ph) && Main.GameUpdateCount - ph.First >= HitMergeTicks)
 			{
 				_pendingHits.Remove(a.Id);
-				string by = NearestHostile(n);
-				AgentRegistry.Emit(a, "hit", $"Took {ph.Dmg} damage{(by != null ? " (" + by + ")" : "")}; HP {life}/{n.lifeMax}.", new JObject { ["damage"] = ph.Dmg, ["hp"] = life, ["hp_max"] = n.lifeMax, ["by"] = by });
+				_pendingBy.TryGetValue(a.Id, out var srcs); _pendingBy.Remove(a.Id);
+				if (global::Levy.Common.Agents.Parity.PlayerRules.HitBy && sb != null)
+				{
+					// AGENTHITBY: what hit the body, not the hostile nearest it
+					var named = srcs == null ? new System.Collections.Generic.List<HitSource>() : srcs.Where(x => x.By != null).OrderByDescending(x => x.Dmg).ToList();
+					if (named.Count > 0) global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTHITBY");
+					string by = named.Count > 0 ? named[0].By : null;
+					string tail = named.Count == 0 ? "" : named.Count == 1 ? " (" + by + ")" : " (" + string.Join(", ", named.Take(3).Select(x => x.Dmg + " from " + x.By)) + (named.Count > 3 ? $", {named.Count - 3} more" : "") + ")";
+					var arr = new JArray(named.Select(x => { var o = new JObject { ["by"] = x.By, ["kind"] = x.Kind, ["damage"] = x.Dmg }; if (x.Who >= 0) o["who"] = x.Who; return (JToken)o; }));
+					AgentRegistry.Emit(a, "hit", $"Took {ph.Dmg} damage{tail}; HP {life}/{n.lifeMax}.", new JObject { ["damage"] = ph.Dmg, ["hp"] = life, ["hp_max"] = n.lifeMax, ["by"] = by, ["sources"] = arr });
+				}
+				else
+				{
+					string by = NearestHostile(n);
+					AgentRegistry.Emit(a, "hit", $"Took {ph.Dmg} damage{(by != null ? " (" + by + ")" : "")}; HP {life}/{n.lifeMax}.", new JObject { ["damage"] = ph.Dmg, ["hp"] = life, ["hp_max"] = n.lifeMax, ["by"] = by });
+				}
 			}
 			int thr = 25; if (a.Tactics.TryGetValue("retreat_hp", out var s) && int.TryParse(s, out int v)) thr = Math.Clamp(v, 1, 99);
 			float pct = n.lifeMax > 0 ? 100f * life / n.lifeMax : 100f;
@@ -86,6 +114,44 @@ namespace Levy.Common.Agents.Link
 		}
 
 		private static void ScriptsOnDeath(Agent a) { if (a.Script != null) a.Script.OnDeath(); }
+
+		private static void NoteSource(string id, (string By, string Kind, int Who) src, int dmg)
+		{
+			if (!_pendingBy.TryGetValue(id, out var l)) { l = new System.Collections.Generic.List<HitSource>(); _pendingBy[id] = l; }
+			var e = l.FirstOrDefault(x => x.By == src.By);
+			if (e == null) l.Add(new HitSource { By = src.By, Kind = src.Kind, Dmg = dmg, Who = src.Who }); else e.Dmg += dmg;
+		}
+
+		/// <summary>What took this tick's life from the body: the strike it took this tick (the creature that struck it or shot at it, a projectile with no known shooter, a fall, lava, a hazard tile), else drowning, lava it stands in,
+		/// or the debuffs whose damage over time a player takes (Player.UpdateLifeRegen). By is null when nothing is known.</summary>
+		private static (string By, string Kind, int Who) Source(global::Levy.Content.NPCs.SoldierNPC s, NPC body, int strikes, int drowned)
+		{
+			if (strikes > 0)
+			{
+				int idx = s.LastAttackerIndex;
+				if (idx >= 0 && idx < Main.maxNPCs && Main.npc[idx].active)
+				{
+					NPC root = global::Levy.Common.Util.LevyUtil.RootNpc(Main.npc[idx]);
+					return (root.TypeName + " " + SoundCues.Dir(body.Center, root.Center), "creature", root.whoAmI);
+				}
+				if (s.LastAttackerType == LevyConstants.EnvKillerFall) return (s.LastFallTiles > 0 ? $"a fall of {s.LastFallTiles} tiles" : "a fall", "fall", -1);
+				if (s.LastAttackerType == LevyConstants.EnvKillerHazard) return ("spikes", "tile_hazard", -1);
+				if (s.LastAttackerType == LevyConstants.EnvKillerSpray) return ("the Emptiness Spray", "spray", -1);
+				if (s.LastAttackerName == global::Levy.Common.Util.LevyUtil.T("Damage.KillerLava")) return ("lava", "lava", -1);
+				if (!string.IsNullOrWhiteSpace(s.LastAttackerName)) return (s.LastAttackerName, s.LastAttackerType > 0 ? "creature" : "projectile", -1);
+				return (null, "unknown", -1);
+			}
+			if (drowned > 0) return ("drowning", "drowning", -1);
+			if (body.lavaWet) return ("lava", "lava", -1);
+			var dots = new System.Collections.Generic.List<string>();
+			for (int i = 0; i < NPC.maxBuffs; i++)
+			{
+				int t = body.buffType[i];
+				if (t <= 0 || body.buffTime[i] <= 0) continue;
+				if (Array.IndexOf(DotBuffs, t) >= 0 || t >= Terraria.ID.BuffID.Count && Main.debuff[t]) dots.Add(Lang.GetBuffName(t));
+			}
+			return dots.Count > 0 ? (string.Join(" and ", dots), "damage_over_time", -1) : (null, "unknown", -1);
+		}
 
 		private static string NearestHostile(NPC body)
 		{

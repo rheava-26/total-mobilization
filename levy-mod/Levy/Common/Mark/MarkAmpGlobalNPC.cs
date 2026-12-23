@@ -22,6 +22,8 @@ namespace Levy.Common.Mark
 		{
 			if (!npc.HasBuff(ModContent.BuffType<MarkedBuff>())) return;   // fast reject: almost no enemy carries the mark
 			if (!MarkSystem.IsArmyProjectile(projectile)) return;         // only the player's army benefits from the mark
+			if (global::Levy.Common.Agents.Parity.PlayerRules.NoOfficers && projectile.TryGetGlobalProjectile(out SoldierProjectileTag tag) && global::Levy.Common.Agents.Parity.PlayerRules.IsAgentNpc(tag.SoldierIndex))
+			{ global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTOFFICERS"); return; } // (agent) an agent body's shot is a player's own, which the mark never amps (AGENTOFFICERS)
 			modifiers.FinalDamage *= 1f + MarkDamageFrac;
 		}
 	}

@@ -102,7 +102,8 @@ namespace Levy.Common.Agents.Body
 		public static int BestTool(Item[] bag, ToolKind k)
 		{
 			int best = -1, bestPow = 0, bestTime = int.MaxValue;
-			for (int i = 0; i < AgentInventory.CursorSlot; i++)
+			if (bag == null) return best;
+			for (int i = 0; i < AgentInventory.CursorSlot && i < bag.Length; i++) // a stub body's bag can be shorter than a player's (Climber.Kit asks it for every go_to's progress)
 			{
 				Item it = bag[i]; if (it == null || it.IsAir) continue;
 				int pow = k == ToolKind.Pick ? it.pick : k == ToolKind.Axe ? it.axe : it.hammer;

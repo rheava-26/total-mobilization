@@ -113,7 +113,7 @@ namespace Levy.Common.Agents.Body
 			{
 				if (c < lx || c > rx || c == block.X) continue;
 				Tile t = Main.tile[c, fy + 1];
-				if (t.HasTile && !Rope(c, fy + 1)) { last = $"({c},{fy + 1}) is not open for rope"; continue; }
+				if (t.HasTile && !Rope(c, fy + 1) && !((Main.tileCut[t.TileType] && t.TileType != 484) || TileID.Sets.BreakableWhenPlacing[t.TileType])) { last = $"{AgentWorld.TileName(c, fy + 1)} at ({c},{fy + 1}) is in the way of the rope"; continue; }   // (a plant, vine or web there is cut by the placement, as a player's rope does: Player.PlaceThing_Tiles places over Main.tileCut and BreakableWhenPlacing tiles)
 				int land = LandFor(c, fy, out bool lava);
 				if (lava) { last = $"lava at ({c},{land}) under the column beside it"; continue; }
 				if (land == int.MaxValue) { last = $"no ground in 600 tiles under ({c},{fy + 1})"; continue; }

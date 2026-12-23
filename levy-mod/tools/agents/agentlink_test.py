@@ -2472,6 +2472,23 @@ def e2e_craft(tk, adm):
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
         time.sleep(1.0)
 
+    # ------------------------------------------------ 3b. (dighold) dig_hold down on the last block of a ledge over a 44-row pit: never mined from under the body; with rope it is hung beside it and climbed down
+    def ledge(depth=44): stage(); set_tiles(box_tiles(SX + 30, SX + 33, y0, y0 + depth, -1) + box_tiles(SX + 28, SX + 29, y0 + 1, y0 + depth, -1))
+    for rope_n in (60, 0):
+        clear_bag(); ledge(); admin("lab_heal")
+        if rope_n: admin("give", agent=aid, item="Rope", count=rope_n)
+        tpx(adm, SX + 29, f); time.sleep(0.8); fs0 = stat("lab_fall_stats", agent=aid); h0 = body(tk)["hp"]
+        r, last, b = act(tk, "body_dig_hold", direction="down", seconds=20, torches=False, max_s=90)
+        time.sleep(1.5); fs1 = stat("lab_fall_stats", agent=aid); b = body(tk); hits = fs1.get("fall_hits", 0) - fs0.get("fall_hits", 0)
+        rp = tiles_in(SX + 26, SX + 34, f - 4, y0 + 46, ROPE)
+        note(f"craft dig_hold down at a ledge over a 44-row pit, {rope_n} rope: {last[:400]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}; fall hits {hits}; rope tiles {rp}; alive {fs1.get('alive')}")
+        if rope_n: check("craft: dig_hold down on the last block of a ledge over a 44-row pit hangs rope beside it and climbs down: the body reaches the bottom with no fall and its life kept", bool(fs1.get("alive")) and hits == 0 and b["hp"] >= h0 and b["y"] >= y0 + 40 and rp >= 40 and "climbed down" in last, f"({b['x']},{b['y']}) hp {h0}->{b['hp']} hits {hits} rope {rp} {last[-240:]}")
+        else: check("craft: with no rope, dig_hold down stops before mining the last block over a 44-row pit and says why; the body stays on the ledge unhurt", bool(fs1.get("alive")) and hits == 0 and b["y"] <= f + 1 and "last floor under you" in last, f"({b['x']},{b['y']}) hits {hits} {last[-240:]}")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+            time.sleep(1.0)
+
     # ------------------------------------------------ 4. the body's motion as a client sees it
     stage(); admin("lab_heal"); fs = stat("lab_fall_stats", agent=aid); top = float(fs.get("run_speed", 3.0) or 3.0)
 

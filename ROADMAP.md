@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~08:3x PARITY3 FINAL & MERGED into integration (b582d32; parity3 e510270, code a4d3c87). Agents follow the player's rules by default:
+        - flipped: AGENTARMORY (incl. no Armory reforge runs), STATIONS, ARMYBUFFS, FEAR, DMGSETTING;
+        - new: AGENTAUTONOMY; AGENTOFFICERS (Nurse, Merchant, Goblin, Guide, Witch Doctor, plus the Arms Dealer, Demolitionist and the Dryad/Tax Collector marks); AGENTSERVICES (the vanilla Nurse quote 210 vs Levy's 40 copper; the reforge slot rules + Discount Card; the shop sees the Discount Card); AGENTHITBY (the real attacker or cause).
+        - Glue: BestTool guards a null or short bag.
+        - Gates: full lab 672/1 (its own test-coin bug, fixed → services 6/0); harness ×3 unchanged. PARITY_AUDIT: 46 rows, no open questions.
+        - New proposals: banner buffs reach agents anywhere (a player gets them only in its scan box); vanilla Dryad's ward never reaches an agent body.
+        - Lab note: the `s2` stub parked by the store section can pause the world via hp_low (the coop check).
       - 08:17: levymove is on boot suite A (its full lab #2 done); parity3 341be7a (the services section 6/0, harness base vs tip ×3 running); breath c5e9a92.
       - 08:05 e1-e3 HALF-WAY (47-50 game min), deaths 3/1/3 (d1-d3 at half-way: 0/3/1).
         - e1: Crimera, Jungle Bat, Zombie; deepest 903; shelter ×1.

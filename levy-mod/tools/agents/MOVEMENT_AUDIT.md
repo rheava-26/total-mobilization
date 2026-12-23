@@ -1533,3 +1533,89 @@ and GOTOCLIMB the full lab's two checks (Gates, below: failed before, pass with 
   body was not in water (a first reading said so; the fix made for that was taken out again). Where a step's edge leaves the body is
   build_up's older rule; not changed.
 - **Potion of Return** is not used as a recall item: its portal back is not emulated.
+
+# levymove (from worktree-levy-stardust fbc9ea7e): ordinary-levy movement, Eve's 12-23 approvals
+
+Eve approved three of the ordinary-levy proposals on 12-23 (pending since 12-09): keep off spikes when a safe way exists, step off a
+hole's edge instead of stalling, and no jitter on a shaft's lip. Each has its own switch, default on; `=0` gives the old behaviour
+back. Agent bodies keep their own rules: their two helpers (`AgentHoleNudge`, `AgentLipSide`) now call the shared geometry
+(`SoldierNPC.HoleEdgeSide`, `LipSide`), the same code, behind their own switches. OBSERVED = seen in a lab run or trace.
+
+## The lab: the levymove course
+
+`LEVY_HARNESS_SCENARIO=travel LEVY_TRAVEL_COURSE=levymove` (`Common/Testing/CombatHarness.TravelLevyMove.cs`), ordinary levies of
+mixed gear (none, Hermes Boots, Angel Wings, a Grappling Hook) by map order, camps every 150 tiles:
+- **spikes** (80..95): the road's top row is spikes, with a platform bridge three rows up from 72 to 103 (a safe way exists);
+- **hot** (230..245): the same with meteorite (a hot tile: On Fire!);
+- **hole2x6** (380), **shaft2x18** (530), **shaft3x18** (680): a hole or shaft as the only way on, under a 40-high wall, a 4-row tunnel
+  at the bottom and a ramp up the far side;
+- **uturn** (830): a 2-wide hole 10 deep in the road whose way on goes back under the road it was reached by (the goal in that tunnel:
+  `LEVY_TRAVEL_TO=820 LEVY_TRAVEL_GOALDY=10`).
+Per levy (levies.csv): hazard strikes and their damage, seconds of On Fire!, seconds grounded on a lip (one column of the box over a
+floor, the other over a drop of 3 rows or more) and the turn-rounds there; a 3-second lip spell is logged with the body's state. The
+lip measure also runs on the world course. New harness knobs: `LEVY_TRAVEL_DX` (px added to the spawn x), `LEVY_TRAVEL_GOALDY`
+(rows under the course surface), a DBG trace before the order; the RESULT line carries the switches and how often each acted.
+
+## Reproduced first (switches off, OBSERVED)
+
+- **Spikes**: on the full course every levy took 2 or 3 spike strikes (91-158 damage; 38 strikes and 1925 damage over 15 levies) and
+  3.7-4.5 s of On Fire! (62.4 s in all), though the bridges were there. Two causes, both seen in traces: the route search treated
+  spikes as floor, and an unequipped levy that did take the bridge dropped through it onto the spikes (`dropWhy=ok`: the brain's drop
+  request, its leg goal lying lower, armed the platform drop).
+- **Hole edges and the shaft lip**: on the clean hole and shafts, whose way on leads on, no levy stalled (lip 0.1-0.5 s: the walk's
+  momentum carries the box the last 2 px). The failure needs the way on to point back over the floor the body stands on:
+  - on real ShipWorld terrain (world course, goal `cave:120`), three winged levies stood on a lip at about x 2380, 205 rows down,
+    for 55 s with 645-693 turn-rounds. The trace (`LEVY_TRAVEL_DBG`): the drop waypoint 0.4 tiles right and 6 rows down, the next
+    one a tile left; the aim past the drop takes its side from that next point, so it pulled the body back onto the floor every tick
+    (±0.02 px/tick for half a second at a time, then wider swings);
+  - on the uturn hole: levies stood on the lip 20-52 s turning round 224-534 times; 8 of 15 arrived within 60 s.
+
+## What changed (ordinary levies only; agent bodies unchanged)
+
+- `LEVY_LEVYSPIKES` (`Pathfinder.cs`, `RoutePlanner.cs`, `SoldierNPC.Movement.cs`): the route search (the planner's and the short
+  local search) runs first with every cell under, beside or over a tile that hurts on touch closed (`PathSearch.LHazard`: the agent
+  rule `AHazard` without its pressure plates, which a levy never trips; a hot tile does not count for a body with fireWalk, as
+  `Collision.HurtTiles` skips it then: `MovementAbilities.HotSafe`, part of the route key). Only when that search does not reach the
+  goal, having closed such a cell, is it run again the old way, over them (no hazard in the window: one search, as before). A route
+  that walks a platform over spikes is not left by a brain drop request whose landing touches one (`PlatformDropOntoHazard`); the
+  route still drops where it goes down, and the dodge and charge-lane drops are untouched.
+- `LEVY_LEVYLIP` (`ResolveLocalGoal`): movepass4r's DROPLIP for ordinary levies: a body held on a drop's lip by the edge of its box
+  aims to the floor's far side (`LipSide`), not toward the route's onward point.
+- `LEVY_LEVYHOLE` (the executor's hole nudge): movepass2's HOLENUDGE for ordinary levies on a route: a body perched on a hole's edge,
+  its route falling down the hole and nothing moving it sideways, steps off the edge.
+
+## Numbers (OBSERVED, tML 2026.08, this machine; one run per row unless it says)
+
+| run | arrived | spike strikes / damage | On Fire! s | lip s (max) | turn-rounds | rule acted |
+|---|---|---|---|---|---|---|
+| full levymove course, all off | 11/15 | 38 / 1925 | 62.4 | 3.5 (0.3) | 0 | - |
+| full levymove course, all on | 11/15 | 0 / 0 | 0.0 | 3.7 (0.3) | 0 | safe routes 105 of 105, drops refused 279, lip 188 |
+| uturn, from 770, all off | 8/15 | - | - | 343.7 (51.9) | 3720 | - |
+| uturn, LEVYHOLE only | 7/15 | - | - | 337.9 (40.3) | 4054 | hole 0 |
+| uturn, LEVYLIP only | 13/15 | - | - | 3.9 (0.3) | 0 | lip 174 |
+| uturn, all on | 13/15 | - | - | 3.9 (0.3) | 0 | lip 175 |
+| uturn, all on, the final build | 12/15 | - | - | - | - | lip 161, every one turning the body toward the hole |
+| uturn, from 800 (a local path, no route), off / on | 8/15 / 13/15 | - | - | 20-52 a levy / 0.2-0.3 | 224-534 a levy / 0 | lip 168 |
+
+- On the full course the 3 winged levies stop at the hole2x6 tunnel's exit in both arms (their planned arc out of the tunnel is not
+  flown; not one of these cases), and one unequipped levy ends 15 tiles short in both.
+- The 2 levies of 15 that miss the uturn goal in every arm stand on the road right above it and jump in place: the trip is short
+  enough (24 tiles, 10 rows) to skip the planner and the short search finds no way (not one of these cases).
+- **LEVYHOLE never acted** in any run: with the drop aim on, a perched levy on a drop waypoint is always given a side (the aim), and
+  the nudge only acts when nothing moves the body sideways (both sides read as walls, or no aim). The stall Eve approved fixing is the
+  lip turn-round above, which LEVYLIP removes; LEVYHOLE is the agent rule for the case that is left, kept for parity with agent
+  bodies and measured as a no-op here.
+
+## Ordinary levies elsewhere (the CombatHarness travel gate)
+
+The standard 960-tile walk course (`LEVY_HARNESS_SCENARIO=travel`, 15 levies, `FROM=20 TO=920 CMDFAR=20 NOHOP=1`, a ShipWorld copy),
+base fbc9ea7e against the tip:
+
+| build | run | arrived | ticks | routes found | route nodes | mean / max arrival s | falls |
+|---|---|---|---|---|---|---|---|
+| base fbc9ea7e | 1 / 2 / 3 | 15/15 x3 | 5715 / 5689 / 5683 | 105 x3 | 80,480 / 82,932 / 84,513 | 77.2-77.3 / 92.7-93.3 | 12 x3 |
+| tip (3 runs, then 1 on the final build) | 1 / 2 / 3 / 4 | 15/15 x4 | 5708 / 5701 / 5708 / 5720 | 105 x4 | 82,789 / 82,922 / 83,447 / 81,334 | 77.1-77.4 / 93.0-93.3 | 12 x4 |
+
+Inside the base's own spread, per gear class too. The course has no tile that hurts (no second search, no drop refused). LEVYLIP
+acts 361-370 times a run there (bodies held on the lips of chasm A and the ledges) and changes no decision (lipTurned 0: the floor's
+far side is where the route goes on), so nothing differs.

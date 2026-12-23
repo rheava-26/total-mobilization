@@ -844,7 +844,7 @@ def e2e_parity2(tk, adm):
     """parity2 and parity3 (tools/agents/PARITY_AUDIT.md): an agent body against a player's rules, checked against Terraria's own player code. Each rule is A/B'd in this one server with its switch off (Levy's rule for a levy)
     and on (the player's rule); the switch is put back to its default after (every switch is on by default: Eve 12-23, "Agents should use the exact same measurements as players"). Also the fight_losing event: it fires in a losing
     fight and not in an even one; and the hit event names what hit the body.
-    --p2-only defaults,formation,fight,iframes,death,drown,lava,whip,dodge,mana,usespeed,hazards,meleehit,armory,stations,levy,autonomy,officers,services,hitby runs some groups (AL_MOVE_ARGS)."""
+    --p2-only defaults,formation,fight,iframes,death,drown,lava,whip,dodge,levydodge,mana,usespeed,hazards,meleehit,armory,stations,levy,autonomy,officers,services,hitby runs some groups (AL_MOVE_ARGS)."""
     x0, y0 = adm["x0"], adm["y0"]; aid = adm["id"]; F = y0 - 1
     admin("lab_fix_scene", kind="strip"); admin("lab_heal"); admin("lab_clear_hostiles"); settle(tk)
     clock0 = admin("lab_set_time"); admin("lab_set_time", day=True)
@@ -1054,6 +1054,54 @@ def e2e_parity2(tk, adm):
         note(f"parity2 AGENTDODGE: belt {json.dumps(belt)} | brain {json.dumps(brain)} | brain without clearing its cooldown {json.dumps(brain_cd)}")
         check("parity2 AGENTDODGE: with a Black Belt the body never dodges with the switch off and dodges about 1 hit in 10 with it on (Player.Hurt)", belt["black_belt"] and belt["off"] == 0 and 12 <= belt["on"] <= 55, json.dumps(belt))
         check("parity2 AGENTDODGE: with a Brain of Confusion it dodges about 1 in 6 with the switch on, never with it off, and its 4 s cooldown holds the next dodge back", brain["off"] == 0 and 25 <= brain["on"] <= 80 and brain_cd["on"] <= 1, f"{json.dumps(brain)} | {json.dumps(brain_cd)}")
+
+    def g_levydodge():
+        """LEVYDODGE (levymove, Eve 12-23 "Dodge accessories should work for levies"): the vanilla dodges on an ORDINARY levy, one check per accessory, switch off (Levy's rule before) and on (Player.Hurt's rule).
+        The sequence is the one its contact and projectile hits take; path=roll is a fall's or a spike's. Numbers from tML 2026.08 Player.Hurt / NinjaDodge / BrainOfConfusionDodge / ShadowDodge / UpdateBuffs / OnHurt_Part3."""
+        ready(S); w = spawn(3, S + 20, F - 1, hold=True)
+        lv = admin("lab_p2_levies", n=1, x=S + 6, y=F, name="Dodge Levy")["made"][0]; time.sleep(1.0)
+        try:
+            def run(**kw): return admin("lab_p2_levy_dodge", levy=lv, **kw)
+            belt = run(who=w, n=300, clear=False, acc=[963], boots=0)
+            ninja = run(who=w, n=300, clear=False, acc=[0], boots=984)
+            brain = run(who=w, n=300, clear=True, acc=[3223], boots=0)
+            brain_cd = run(who=w, n=60, clear=False, acc=[3223])
+            brain_long = run(who=w, n=300, clear=True, acc=[3223, 554])
+            roll = run(who=w, n=300, clear=False, acc=[963], path="roll")
+            crit = run(acc=[3223], crit=True)
+            conf = run(acc=[3223], confuse=6, n=20)
+            holy = run(acc=[0], armor=[553, 551, 552], holy=True)
+            holy_long = run(acc=[554], armor=[553, 551, 552], holy=True)
+            for k, v in (("belt", belt), ("ninja", ninja), ("brain", brain), ("brain_cd", brain_cd), ("brain_long", brain_long), ("roll", roll), ("crit", crit), ("confuse", conf), ("holy", holy), ("holy_long", holy_long)):
+                note(f"levymove LEVYDODGE {k}: {json.dumps(v)}")
+            check("levymove LEVYDODGE: an ordinary levy with a Black Belt never dodges with the switch off and dodges about 1 hit in 10 with it on, with the player's 80-tick window (Player.NinjaDodge)",
+                  belt["black_belt"] and belt["off"] == 0 and 12 <= belt["on"] <= 55 and belt["window"] == 80 and belt["agent_counted"] == 0, json.dumps(belt))
+            check("levymove LEVYDODGE: Master Ninja Gear in the boots slot gives the same Black Belt dodge (Player.ApplyEquipFunctional sets blackBelt for item 984)",
+                  ninja["black_belt"] and ninja["off"] == 0 and 12 <= ninja["on"] <= 55 and ninja["window"] == 80, json.dumps(ninja))
+            check("levymove LEVYDODGE: with a Brain of Confusion it dodges about 1 in 6 with the switch on, never with it off, and the dodge leaves Cerebral Mindtrick on (Player.BrainOfConfusionDodge)",
+                  brain["brain_item"] != "" and brain["off"] == 0 and 25 <= brain["on"] <= 80 and brain["window"] == 80 and brain["brain"] == brain["on"], json.dumps(brain))
+            check("levymove LEVYDODGE: the Brain of Confusion's 4 s cooldown holds the next dodge back (no second dodge while buff 321 is on)", brain_cd["off"] == 0 and brain_cd["on"] <= 1, json.dumps(brain_cd))
+            check("levymove LEVYDODGE: with a Cross Necklace the window after a dodge is 120 ticks (longInvince)", brain_long["long_invince"] and brain_long["window"] == 120 and brain_long["on"] >= 25, json.dumps(brain_long))
+            check("levymove LEVYDODGE: a fall's or a spike's hit rolls the same dodge (Player.Update and ApplyTouchDamage hand it to Player.Hurt, dodgeable)", roll["off"] == 0 and 12 <= roll["on"] <= 55 and roll["window"] == 80, json.dumps(roll))
+            check("levymove LEVYDODGE: Cerebral Mindtrick gives the dummy +10% crit and +10% summon damage (Player.UpdateBuffs, buff 321)",
+                  abs(crit["crit_with"] - crit["crit_without"] - 10) < 1e-3 and abs(crit["summon_with"] - crit["summon_without"] - 0.1) < 1e-4, json.dumps(crit))
+            check("levymove LEVYDODGE: a struck Brain of Confusion wearer confuses enemies beside it with the switch on, none with it off (Player.OnHurt_Part3: a chance of (300 + 2 x damage) / 500 each)",
+                  conf["confuse_slimes"] == 6 and conf["confused_off"] == 0 and 40 <= conf["confused_on"] <= 115, json.dumps(conf))
+            check("levymove LEVYDODGE: the Hallowed dodge keeps its 80-tick window without a Cross Necklace in both arms", holy["on_hit_dodge"] and holy["holy_off"] == 80 and holy["holy_on"] == 80, json.dumps(holy))
+            check("levymove LEVYDODGE: with a Cross Necklace the Hallowed dodge's window is 120 ticks with the switch on, 80 with it off (Player.ShadowDodge: longInvince ? 120 : 80)", holy_long["on_hit_dodge"] and holy_long["holy_off"] == 80 and holy_long["holy_on"] == 120, json.dumps(holy_long))
+            # live: the levy pinned in a held zombie that hits for 1, a Black Belt and a Brain of Confusion on it; 12 s with the switch off, 12 s with it on (healed at the start of each)
+            admin("lab_p2_levy_dodge", levy=lv, acc=[963, 3223], boots=0); admin("lab_p2_npc", who=w, damage=1, life=200000)   # (the levy fights back: the zombie must outlast both phases)
+            admin("lab_p2_pin", levy=lv, x=S + 20, y=F - 1)
+            def live(on):
+                admin("lab_p2_levy_counts", set=on); tool(tk, "resume"); c0 = admin("lab_p2_levy_counts", levy=lv, heal=True); time.sleep(12.0); c1 = admin("lab_p2_levy_counts", levy=lv)
+                zm = admin("lab_p2_npc", who=w)
+                return dict(hits=c1["hits"] - c0["hits"], dodges=(c1["belt"] - c0["belt"]) + (c1["brain"] - c0["brain"]), life=c1["life"], life_max=c1["life_max"], zombie_active=zm["active"], zombie_life=zm["life"])
+            try: loff = live(False); lon = live(True)
+            finally: admin("lab_p2_levy_counts", set=True); admin("lab_p2_pin", off=True)
+            note(f"levymove LEVYDODGE live: off {json.dumps(loff)} | on {json.dumps(lon)}")
+            check("levymove LEVYDODGE: in a real contact fight the ordinary levy is hit and never dodges with the switch off, and dodges with it on", loff["hits"] > 10 and loff["dodges"] == 0 and lon["hits"] > 10 and lon["dodges"] >= 1, f"off {loff} on {lon}")
+        finally:
+            admin("lab_p2_levies", drop=True); clear()
 
     def g_mana():
         def mana():
@@ -1344,7 +1392,7 @@ def e2e_parity2(tk, adm):
             check("parity3 AGENTARMORY: an Armory's reforge run works on the agent body's weapon with the switch off (the levy rule) and leaves it alone with it on; the ordinary levy's weapon is on the run in both arms", rr["off"]["agent_weapons"] >= 1 and rr["on"]["agent_weapons"] == 0 and rr["on"]["control_weapons"] >= 1 and rr["off"]["control_weapons"] >= 1, json.dumps(rr))
         finally: adm_try("lab_ov_armory", x=AX, y=F, remove=True); admin("lab_p2_levies", drop=True)
 
-    groups = [("defaults", g_defaults), ("formation", g_formation), ("fight", g_fight), ("iframes", g_iframes), ("death", g_death), ("drown", g_drown), ("lava", g_lava), ("whip", g_whip), ("dodge", g_dodge),
+    groups = [("defaults", g_defaults), ("formation", g_formation), ("fight", g_fight), ("iframes", g_iframes), ("death", g_death), ("drown", g_drown), ("lava", g_lava), ("whip", g_whip), ("dodge", g_dodge), ("levydodge", g_levydodge),
               ("mana", g_mana), ("usespeed", g_usespeed), ("hazards", g_hazards), ("meleehit", g_meleehit), ("armory", g_armory), ("armoryreforge", g_armory_reforge), ("stations", g_stations), ("levy", g_levy),
               ("autonomy", g_autonomy), ("officers", g_officers), ("services", g_services), ("hitby", g_hitby)]
     try:

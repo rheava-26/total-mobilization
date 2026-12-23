@@ -19,6 +19,8 @@ namespace Levy.Common.Movement
 		public readonly List<byte> Kinds = new();
 		public Point Start, Goal; public int Variant; public uint Born;
 		public int NodesUsed; public double Ms; public int Jump; public bool Climb; public bool Wings; public int HookTiles; public int HookEdges; public bool HookPass, GridPass;
+		/// <summary>(LEVYSPIKES) The route was searched hazard-free first (an ordinary levy); OverHazards: that search did not reach the goal and the route is the old search's, over the tiles that hurt.</summary>
+		public bool HazardFree, OverHazards;
 		/// <summary>The world's edit count (<see cref="RoutePlanner.Edits"/>) when the route was asked for: an agent route planned before a block was mined or placed is not handed out again.</summary>
 		public long Edits;
 		public bool Usable => State == S.Ready || State == S.Partial;
@@ -52,8 +54,8 @@ namespace Levy.Common.Movement
 		public static long Planned, PlannedNodes, PlannedFound, PlannedPartial, PlannedFailed, SliceTicks, SlicesRun; public static double PlannedMs, MaxSliceMs;
 
 		public static readonly List<string> Log = new();
-		public static void StatReset() { PathSearch.StatHookScans = PathSearch.StatHookEdges = PathSearch.StatArcScans = PathSearch.StatArcEdges = 0; Log.Clear(); Planned = PlannedNodes = PlannedFound = PlannedPartial = PlannedFailed = SliceTicks = SlicesRun = 0; PlannedMs = 0; MaxSliceMs = 0; }
-		public static string StatSummary() => $"routes={Planned} found={PlannedFound} partial={PlannedPartial} failed={PlannedFailed} nodes={PlannedNodes} ms={PlannedMs:0.0} maxSliceMs={MaxSliceMs:0.00} slices={SlicesRun} hookScans={PathSearch.StatHookScans} arcScans={PathSearch.StatArcScans} arcEdges={PathSearch.StatArcEdges} hookEdges={PathSearch.StatHookEdges} queued={_queue.Count}";
+		public static void StatReset() { PathSearch.StatHookScans = PathSearch.StatHookEdges = PathSearch.StatArcScans = PathSearch.StatArcEdges = 0; PathSearch.StatSafeFound = PathSearch.StatSafeRetries = 0; Log.Clear(); Planned = PlannedNodes = PlannedFound = PlannedPartial = PlannedFailed = SliceTicks = SlicesRun = 0; PlannedMs = 0; MaxSliceMs = 0; }
+		public static string StatSummary() => $"routes={Planned} found={PlannedFound} partial={PlannedPartial} failed={PlannedFailed} nodes={PlannedNodes} ms={PlannedMs:0.0} maxSliceMs={MaxSliceMs:0.00} slices={SlicesRun} hookScans={PathSearch.StatHookScans} arcScans={PathSearch.StatArcScans} arcEdges={PathSearch.StatArcEdges} hookEdges={PathSearch.StatHookEdges} queued={_queue.Count} safeFound={PathSearch.StatSafeFound} safeRetries={PathSearch.StatSafeRetries}";
 
 		private static long Key(Point goal, Point start, int jump, int wings, int variant, int hookTiles, int banHash, bool climb)
 		{
@@ -75,6 +77,7 @@ namespace Levy.Common.Movement
 			long key = Key(t, s, ab.JumpTiles, wingKey, variant, hookTiles, banHash & 0xFFFF, climb);
 			if (ab.LavaAllow != 0) key = key * 1000003 + ab.LavaAllow; // PARITY: a lava-proof body plans over lava, so its routes are not shared with a body that cannot
 			if (ab.AgentNav) key = key * 1000003 + 7919 + ab.AgentSafeFall * 31 + ab.AgentGapTiles; // an agent body plans ropes, water and wider gaps: never shared with an ordinary levy
+			else if (PathSearch.SafeFirst(ab)) key = key * 1000003 + (ab.HotSafe ? 4253 : 4241); // (LEVYSPIKES) hazard-free routes differ for a body that hot tiles cannot hurt
 			uint now = Main.GameUpdateCount;
 			if (_routes.TryGetValue(key, out var r))
 			{
@@ -129,7 +132,8 @@ namespace Levy.Common.Movement
 					_pendingAbilities.Remove(r); _pendingFrom.Remove(r); _pendingTo.Remove(r);
 					_pendingBan.TryGetValue(r, out var ban); _pendingBan.Remove(r);
 					TileNav.LavaAllow = ab.LavaAllow;
-					if (_big.Begin(from, to, ab, centred: false, hWeight: RouteHWeight, hookBan: ban, allowHooks: false)) { _active = r; _hookBase = 0; _aFrom = from; _aTo = to; _aAb = ab; _aBan = ban; r.NodesUsed = 0; r.Ms = 0; Planned++; }
+					r.HazardFree = PathSearch.SafeFirst(ab);
+					if (_big.Begin(from, to, ab, centred: false, hWeight: RouteHWeight, hookBan: ban, allowHooks: false, safe: r.HazardFree)) { _active = r; _hookBase = 0; _aFrom = from; _aTo = to; _aAb = ab; _aBan = ban; r.NodesUsed = 0; r.Ms = 0; Planned++; }
 					else { r.State = Route.S.Failed; PlannedFailed++; Planned++; }
 				}
 			}
@@ -141,6 +145,17 @@ namespace Levy.Common.Movement
 				while (st == PathSearch.State.Running && spent < RouteNodesPerTick && (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency < RouteSliceMs) { int chunk = _aAb != null && (_aAb.HasWings || (PathSearch.Travel8On && r.HookPass)) ? 2 : RouteChunkNodes; st = _big.Step(chunk); spent += chunk; }   // an arc node scans hundreds of tiles: check the clock more often
 				r.NodesUsed = _hookBase + _big.Expanded;
 				if (st == PathSearch.State.Running && _big.Expanded >= (_aAb != null && _aAb.HasWings && !r.GridPass && PathSearch.Travel6On ? ArcPassMaxNodes : RouteMaxNodes)) { _big.Abandon(); st = _big.Status; }
+				// (LEVYSPIKES) a route off the tiles that hurt comes first: only when none reaches the goal, and that search closed a cell beside one, does it run again the old way, over them
+				if (st != PathSearch.State.Running && r.HazardFree && !r.OverHazards && _big.HazardRefused)
+				{
+					if (st == PathSearch.State.Found) PathSearch.StatSafeFound++;
+					else
+					{
+						r.OverHazards = true; int used = r.NodesUsed; PathSearch.StatSafeRetries++;
+						if (_big.Begin(_aFrom, _aTo, _aAb, centred: false, hWeight: RouteHWeight, hookBan: _aBan, allowHooks: false)) { _hookBase = used; st = PathSearch.State.Running; r.NodesUsed = used; }
+						else st = _big.Status;
+					}
+				}
 				// a route on foot comes first: only when none reaches the goal does the search run again with the grappling hook's edges (a levy walks where it can)
 				if (st != PathSearch.State.Running && st != PathSearch.State.Found && r.HookTiles > 0 && !r.HookPass)
 				{
@@ -171,7 +186,7 @@ namespace Levy.Common.Movement
 			}
 			else { r.State = Route.S.Failed; PlannedFailed++; }
 			PlannedNodes += r.NodesUsed;
-			if (Log.Count < 400) { Point e = r.Pts.Count > 0 ? TileNav.FeetTile(r.Pts[r.Pts.Count - 1]) : r.Start; Log.Add($"route {r.State} jump={r.Jump} wings={r.Wings} hook={r.HookTiles} climbs={r.Kinds.FindAll(k => k == 3).Count} hooks={r.Kinds.FindAll(k => k == 1 || k == 2).Count} air={r.Kinds.FindAll(k => k == 4).Count} grid={r.GridPass} v={r.Variant} from=({r.Start.X},{r.Start.Y}) to=({r.Goal.X},{r.Goal.Y}) nodes={r.NodesUsed} pts={r.Pts.Count} end=({e.X},{e.Y}) status={st}"); }
+			if (Log.Count < 400) { Point e = r.Pts.Count > 0 ? TileNav.FeetTile(r.Pts[r.Pts.Count - 1]) : r.Start; Log.Add($"route {r.State} jump={r.Jump} wings={r.Wings} hook={r.HookTiles} climbs={r.Kinds.FindAll(k => k == 3).Count} hooks={r.Kinds.FindAll(k => k == 1 || k == 2).Count} air={r.Kinds.FindAll(k => k == 4).Count} grid={r.GridPass} v={r.Variant} from=({r.Start.X},{r.Start.Y}) to=({r.Goal.X},{r.Goal.Y}) nodes={r.NodesUsed} pts={r.Pts.Count} end=({e.X},{e.Y}) status={st}{(r.HazardFree ? (r.OverHazards ? " hazards=over" : " hazards=free") : "")}"); }
 			r.Born = Main.GameUpdateCount;
 			_active = null;
 		}

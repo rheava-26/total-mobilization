@@ -112,6 +112,7 @@ namespace Levy.Content.NPCs
 			// it only stands in for the goal-below test of the platform-drop block below, which still checks the floor and lava under him before arming.
 			bool brainDropRequest = WantsToFallThrough && _fallThroughTicks <= 0;
 			if (Abilities.AgentNav && _pathFromRoute && _path.Count > 0) brainDropRequest = false;   // (agent) on a planned route a platform is dropped through where the route goes down it, not wherever the goal lies lower: a platform bridge over a pit is walked across
+			else if (brainDropRequest && PathSearch.LevySpikesOn && _pathFromRoute && _path.Count > 0 && PlatformDropOntoHazard()) { brainDropRequest = false; LevyDropRefusals++; SwitchHits.Hit("LEVYSPIKES"); }   // (LEVYSPIKES) a route that walks a platform bridge over spikes is not left by a drop onto them: only where the route itself goes down
 			if (_fallThroughTicks > 0) { _fallThroughTicks--; WantsToFallThrough = _fallThroughTicks > 0; }
 			else WantsToFallThrough = false;
 			if (_dashCooldown > 0) _dashCooldown--;
@@ -210,7 +211,7 @@ namespace Levy.Content.NPCs
 				if (PlatformDropIsSafe()) { _fallThroughTicks = PlatformDropTicks; WantsToFallThrough = true; }
 				else if (_dropNudge != 0 && !Collision.SolidCollision(new Vector2(npc.position.X + _dropNudge * 1.5f, npc.position.Y), npc.width, npc.height - 2)) { npc.position.X += _dropNudge * 1.5f; dropNudged = true; }   // off the solid edge, then the next tick drops
 			}
-			if (!dropNudged && !air && grounded && !horizontal && Abilities.AgentNav && _pathFromRoute && dy > 2f * 16f) { int nd = AgentHoleNudge(); if (nd != 0 && !Collision.SolidCollision(new Vector2(npc.position.X + nd * 1.5f, npc.position.Y), npc.width, npc.height - 2)) { npc.position.X += nd * 1.5f; _dropNudge = nd; dropNudged = true; } }   // (agent) the route falls down the hole under the body, which rests on its edge: step off the edge into it (walk10)
+			if (!dropNudged && !air && grounded && !horizontal && (Abilities.AgentNav || LevyHoleOn) && _pathFromRoute && dy > 2f * 16f) { int nd = Abilities.AgentNav ? AgentHoleNudge() : HoleEdgeSide(); if (nd != 0 && !Collision.SolidCollision(new Vector2(npc.position.X + nd * 1.5f, npc.position.Y), npc.width, npc.height - 2)) { npc.position.X += nd * 1.5f; _dropNudge = nd; dropNudged = true; if (!Abilities.AgentNav) { LevyHoleNudges++; SwitchHits.Hit("LEVYHOLE"); } } }   // the route falls down the hole under the body, which rests on its edge: step off the edge into it (walk10; agent bodies HOLENUDGE, every other levy LEVYHOLE)
 			if (Abilities.HasWings && dy < -(Abilities.JumpTiles * 16f)) { wantFly = true; FlyWhy = 2; }
 			if (!TravelLegacy.On && _pathFromRoute && Abilities.HasWings && _wingTime > 0 && dy < -(Math.Abs(dx) < 24f && PathSearch.Travel6On ? ArriveYPx : RouteFlyRisePx)) { wantFly = true; FlyWhy = 3; }   // (a waypoint straight overhead, between 'arrived' and the flight threshold, used to leave the body standing under it until the wedge jump) // a planned route climbs by wing (a flight edge), not by hopping at the foot of the climb
 			if (!TravelLegacy.On && _pathFromRoute && Abilities.HasWings && RouteFlying) { if (_wingTime > 0) { wantFly = true; flyUp = false; FlyWhy = 4; } else if (!grounded) StatArcFuelOutNote(); } // a planned arc: thrust toward the next air point while the tank lasts, a glide after
@@ -1296,6 +1297,48 @@ namespace Levy.Content.NPCs
 			DropWhy = "ok"; return true;
 		}
 
+		/// <summary>
+		/// LEVY_LEVYHOLE=0: an ordinary levy perched on a hole's edge, its route falling down the hole under it and nothing moving it sideways, stays where it stands. On (Eve 12-23, the movepass2 proposal): it steps off the
+		/// edge into the hole, as an agent body does (HOLENUDGE). LEVY_LEVYLIP=0: a levy held on the lip of a drop by the edge of its box aims past the drop waypoint toward where the route goes on, which can be back over the
+		/// floor it stands on (a route down a hole and back under the ledge; straight down a shaft the side is a coin toss): it turned round on the lip for as long as the route lasted. On (Eve 12-23, the movepass4r DROPLIP
+		/// rule): it steps off the floor's side. Agent bodies keep their own switches. The lab flips both at run time.
+		/// </summary>
+		internal static bool LevyHoleOn = Environment.GetEnvironmentVariable("LEVY_LEVYHOLE") != "0", LevyLipOn = Environment.GetEnvironmentVariable("LEVY_LEVYLIP") != "0";
+		/// <summary>Times the two rules acted for an ordinary levy (the travel lab reads them), and the drops through a platform onto a tile that hurts that a route walking the platform refused (LEVYSPIKES).</summary>
+		internal static long LevyHoleNudges, LevyLipSides, LevyLipTurned, LevyDropRefusals;   // (LevyLipTurned: the lip side differed from the side the route's onward point gave)
+		/// <summary>(LEVYSPIKES) A drop through the platform under the body would land touching a tile that hurts (PathSearch.LHazard where the fall from any of the body's columns ends).</summary>
+		private bool PlatformDropOntoHazard()
+		{
+			var npc = NPC; int fy = TileNav.FeetTile(npc.Bottom).Y, x0 = (int)(npc.position.X / 16f), x1 = (int)((npc.position.X + npc.width - 1f) / 16f);
+			for (int x = x0; x <= x1; x++)
+			{
+				if (!TileNav.IsPlatform(x, fy + 1) || TileNav.IsSolid(x, fy + 1)) continue;
+				int d = TileNav.DropDepth(x, fy + 1);
+				if (d >= 0 && PathSearch.LHazard(x, fy + 1 + d, Abilities.HotSafe)) { DropWhy = "hazard"; return true; }
+			}
+			return false;
+		}
+		/// <summary>The body stands with one edge of its box on the floor and the other over an open hole: the side to step toward to drop into it (0 = none).</summary>
+		internal int HoleEdgeSide()
+		{
+			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)((n.position.X + n.width - 1f) / 16f);
+			if (x0 >= x1) return 0;
+			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
+			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
+			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
+			return 0;
+		}
+		/// <summary>The side a body standing on a lip steps to to fall: +1 when the floor is under its left column only, -1 under its right column only, else 0 (columns as the tile collision counts them; standing or settling only).</summary>
+		internal int LipSide()
+		{
+			var n = NPC; int fy = TileNav.FeetTile(n.Bottom).Y, x0 = (int)(n.position.X / 16f), x1 = (int)Math.Ceiling((n.position.X + n.width) / 16f) - 1;
+			if (x0 >= x1 || n.velocity.Y < 0f || n.velocity.Y > 2.5f) return 0;
+			bool l = TileNav.IsFloor(x0, fy + 1), r = TileNav.IsFloor(x1, fy + 1);
+			if (l && !r && !TileNav.HasLava(x1, fy + 1)) return 1;
+			if (r && !l && !TileNav.HasLava(x0, fy + 1)) return -1;
+			return 0;
+		}
+
 		/// <summary>The next waypoint while a path exists, else the brain's goal. Pops waypoints as they are reached.</summary>
 		private Vector2 ResolveLocalGoal()
 		{
@@ -1330,7 +1373,8 @@ namespace Levy.Content.NPCs
 					bool wallAt(float sd) { int ax = (int)((NPC.Center.X + sd * (NPC.width / 2f + LookAheadPx)) / 16f); return TileNav.IsSolid(ax, fy) || TileNav.IsSolid(ax, fy - 1) || TileNav.IsSolid(ax, fy - 2); }
 					// (agent) a body held on the lip of the drop by the 2 px of its box over the floor beside the hole steps off that floor's side, not toward 'onward': with the next waypoint
 					// straight down the same column the side flipped each time the centre crossed it, and the body jittered on the lip (seg1-024, seg1-039; LEVY_DROPLIP)
-					if (Abilities.AgentNav && AgentDropLipOn && AgentLipSide() is int lip && lip != 0) { side = lip; SwitchHits.Hit("DROPLIP"); }
+					int lip = Abilities.AgentNav ? (AgentDropLipOn ? AgentLipSide() : 0) : (LevyLipOn ? LipSide() : 0);   // (every other levy: LEVYLIP, Eve 12-23)
+					if (lip != 0) { if (!Abilities.AgentNav) { LevyLipSides++; if (lip != (int)side) LevyLipTurned++; SwitchHits.Hit("LEVYLIP"); } else SwitchHits.Hit("DROPLIP"); side = lip; }
 					if (wallAt(side)) side = wallAt(-side) ? 0f : -side;
 				}
 				next.X += side * 24f;

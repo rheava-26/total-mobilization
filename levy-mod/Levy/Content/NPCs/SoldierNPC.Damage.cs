@@ -160,7 +160,9 @@ namespace Levy.Content.NPCs
 			if (Record != null) Record.CurrentHp = Math.Max(0, NPC.life);
 			SetsOnHurt(damageDone, attackerIndex); // Paladin's Shield share, Solar flare burst, Beetle orb lost (SoldierNPC.ArmorSets.cs)
 			if (!IsAlive) return; // the roster and FearSystem.OnComradeDied own the death
+			int hurtCalls = GearUpkeep.HurtCalls;
 			GearOnHurt(damageDone, attackerIndex); // hurt-driven gear (Star Cloak, mod on-hurt hooks) via the dummy's own Player.Hurt (SoldierNPC.GearUpkeep.cs)
+			BrainOnHurt(damageDone, GearUpkeep.HurtCalls != hurtCalls); // the Brain of Confusion confuses enemies near a struck wearer (Player.OnHurt_Part3); the frame's Player.Hurt already ran it when it ran (SoldierNPC.PlayerHit.cs)
 			Rippers_OnHurt(damageDone); // Calamity's adrenaline loss for a levy outside the gear frame (SoldierNPC.Rippers.cs)
 			Fear_OnDamaged(damageDone, attackerIndex);
 			FearSystem.OnComradeHit(this, damageDone);
@@ -352,6 +354,7 @@ namespace Levy.Content.NPCs
 				case BuffID.WellFed2: return ApplyWellFed(d, 2); // Plenty Satisfied
 				case BuffID.WellFed3: return ApplyWellFed(d, 3); // Exquisitely Stuffed
 				case BuffID.Thorns: d.thorns += LevyConstants.Officer.DryadThornsReflectFrac; break; // the Thorns potion: reflect contact damage (capped in ReflectThorns)
+				case BuffID.BrainOfConfusionBuff: d.GetCritChance(DamageClass.Generic) += 10f; d.GetDamage(DamageClass.Summon) += 0.1f; break; // Cerebral Mindtrick after a Brain of Confusion dodge (Player.UpdateBuffs: allCrit += 10, minionDamage += 0.1); a debuff by Main.debuff, so an agent body's real buff pass skips it too
 			}
 			return 0;
 		}

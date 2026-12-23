@@ -239,6 +239,7 @@ namespace Levy.Content.NPCs
 		{
 			if (ImmuneTime > 0 || !IsAlive || LevyUtil.IsClient) return 0;
 			if (TryShadowDodge()) return 0;
+			if (TryPlayerDodgeRoll()) return 0; // the Black Belt and the Brain of Confusion, as Player.Hurt rolls them for a melee hit
 			LastAttackerIndex = attacker.whoAmI; LastAttackerType = attacker.type; LastAttackerName = attacker.GivenOrTypeName;
 			int done;
 			_contactStriking = true;

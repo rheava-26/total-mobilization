@@ -57,11 +57,21 @@ namespace Levy.Common.Agents.Link
 			// the body held at a tile (feet), or let go (off)
 			AgentAdmin.Extra["lab_p2_pin"] = j =>
 			{
-				var a = A(j);
 				if ((bool?)j["off"] ?? false) { _pinLevy = -1; return new JObject { ["pinned"] = false }; }
-				_pinLevy = a.LevyId; _pinFeet = new Vector2((int)j["x"] * 16f + 8f, (int)j["y"] * 16f + 16f);
-				var s = a.Soldier; if (s != null) { s.NPC.Bottom = _pinFeet; s.NPC.velocity = Vector2.Zero; }
+				_pinFeet = new Vector2((int)j["x"] * 16f + 8f, (int)j["y"] * 16f + 16f);
+				SoldierNPC s;
+				if (j["levy"] != null) { _pinLevy = (int)j["levy"]; var rec = RosterSystem.Instance?.FindById(_pinLevy); s = rec != null && rec.HasBody ? Main.npc[rec.BodyIndex].ModNPC as SoldierNPC : null; }   // an ordinary levy this lab made (levymove)
+				else { var a = A(j); _pinLevy = a.LevyId; s = a.Soldier; }
+				if (s != null) { s.NPC.Bottom = _pinFeet; s.NPC.velocity = Vector2.Zero; }
 				return new JObject { ["pinned"] = true, ["x"] = (int)j["x"], ["y"] = (int)j["y"] };
+			};
+			// LEVYDODGE (levymove): the dodge counters (ordinary levies' Black Belt and Brain of Confusion dodges, the confusions after a hit) and an ordinary levy's hits taken
+			AgentAdmin.Extra["lab_p2_levy_counts"] = j =>
+			{
+				var o = new JObject { ["belt"] = SoldierNPC.LevyBeltDodges, ["brain"] = SoldierNPC.LevyBrainDodges, ["confusions"] = SoldierNPC.BrainConfusions, ["switch"] = SoldierNPC.LevyDodgesOn };
+				if (j["levy"] != null) { var rec = RosterSystem.Instance?.FindById((int)j["levy"]); if (rec != null && rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC s) { if ((bool?)j["heal"] ?? false) { s.NPC.life = s.NPC.lifeMax; rec.CurrentHp = s.NPC.life; } o["hits"] = s.HitsTaken; o["life"] = s.NPC.life; o["life_max"] = s.NPC.lifeMax; } }
+				if (j["set"] != null) SoldierNPC.LevyDodgesOn = (bool)j["set"];
+				return o;
 			};
 			// an accessory in one of the body's accessory slots (item 0 empties it)
 			AgentAdmin.Extra["lab_p2_acc"] = j =>
@@ -320,6 +330,105 @@ namespace Levy.Common.Agents.Link
 					return new JObject { ["n"] = n, ["off"] = off, ["on"] = on, ["belt"] = SoldierNPC.AgentBeltDodges - b0, ["brain"] = SoldierNPC.AgentBrainDodges - c0, ["black_belt"] = s.Dummy?.blackBelt ?? false, ["brain_item"] = s.Dummy?.brainOfConfusionItem?.Name ?? "", ["long_invince"] = s.Dummy?.longInvince ?? false };
 				}
 				finally { PlayerRules.Dodges = was; int bi = s.NPC.FindBuffIndex(BuffID.BrainOfConfusionBuff); if (bi >= 0) s.NPC.DelBuff(bi); }
+			};
+			// LEVYDODGE (levymove, Eve 12-23 "Dodge accessories should work for levies"): an ordinary levy this lab made (lab_p2_levies) in the given gear (acc: accessory ids, slot 0 up; boots; armor: head, body, legs; grade Champion so five
+			// accessories are worn): the hit sequence its contact hits take, run n times against an attacker with the switch off and on (path=roll: the rolls a fall or a spike takes instead), the dodges counted and the window after the
+			// first one; holy: the Hallowed dodge made ready and taken once in each arm (its window); crit: the dummy's crit chance and summon damage without and with Cerebral Mindtrick (buff 321); confuse: k slimes beside the levy,
+			// the Brain of Confusion's hurt step run n times in each arm, the slimes confused counted. The switch goes back to what it was; the slimes are removed.
+			AgentAdmin.Extra["lab_p2_levy_dodge"] = j =>
+			{
+				var roster = RosterSystem.Instance; int id = (int?)j["levy"] ?? (_made.Count > 0 ? _made[0] : -1);
+				var rec = roster.FindById(id) ?? throw new ArgumentException("no levy " + id);
+				if (!rec.HasBody || Main.npc[rec.BodyIndex].ModNPC is not SoldierNPC s) throw new ArgumentException("no body");
+				if (s.AgentBodyOn) throw new ArgumentException("levy " + id + " is an agent body");
+				Item Mk(int t) { var it = new Item(); if (t > 0) it.SetDefaults(t); return it; }
+				rec.LoadoutLocked = true; rec.Grade = Grade.Champion;
+				if (j["acc"] is JArray acc) for (int i = 0; i < rec.Gear.Accessories.Length; i++) rec.Gear.Accessories[i] = Mk(i < acc.Count ? (int)acc[i] : 0);
+				if (j["boots"] != null) rec.Gear.Boots = Mk((int)j["boots"]);
+				if (j["armor"] is JArray ar && ar.Count >= 3) { rec.Gear.Head = Mk((int)ar[0]); rec.Gear.Body = Mk((int)ar[1]); rec.Gear.Legs = Mk((int)ar[2]); }
+				rec.InvalidateGearMana(); s.RefreshStats();
+				bool was = SoldierNPC.LevyDodgesOn; int n = (int?)j["n"] ?? 300; bool clear = (bool?)j["clear"] ?? true; string path = (string)j["path"] ?? "seq";
+				void DelBrainBuff() { int bi = s.NPC.FindBuffIndex(BuffID.BrainOfConfusionBuff); if (bi >= 0) s.NPC.DelBuff(bi); }
+				var o = new JObject { ["levy"] = id, ["black_belt"] = s.Dummy?.blackBelt ?? false, ["brain_item"] = s.Dummy?.brainOfConfusionItem?.Name ?? "", ["long_invince"] = s.Dummy?.longInvince ?? false, ["on_hit_dodge"] = s.Dummy?.onHitDodge ?? false, ["slots"] = rec.AccessorySlots };
+				var spawned = new List<int>();
+				try
+				{
+					if (j["who"] != null)
+					{
+						var npc = Main.npc[(int)j["who"]];
+						int window = -1;
+						int Run(bool on)
+						{
+							SoldierNPC.LevyDodgesOn = on; int dodged = 0;
+							for (int k = 0; k < n; k++)
+							{
+								if (clear) DelBrainBuff();
+								int imm = s.ImmuneTime, all = s.AllImmune; s.ImmuneTime = 0; s.AllImmune = 0;
+								bool dg;
+								if (path == "roll") dg = s.TryPlayerDodgeRoll();
+								else { var r = s.PlayerSequence(npc, null, 20, 1, -1); dg = r.Ran && r.Dodged; }
+								if (dg) { dodged++; if (on && window < 0) window = s.AllImmune; }
+								s.ImmuneTime = imm; s.AllImmune = all;
+							}
+							return dodged;
+						}
+						long b0 = SoldierNPC.LevyBeltDodges, c0 = SoldierNPC.LevyBrainDodges, a0 = SoldierNPC.AgentBeltDodges + SoldierNPC.AgentBrainDodges;
+						int off = Run(false), onN = Run(true);
+						o["n"] = n; o["path"] = path; o["off"] = off; o["on"] = onN; o["window"] = window;
+						o["belt"] = SoldierNPC.LevyBeltDodges - b0; o["brain"] = SoldierNPC.LevyBrainDodges - c0; o["agent_counted"] = SoldierNPC.AgentBeltDodges + SoldierNPC.AgentBrainDodges - a0;
+						o["brain_buff_after"] = s.NPC.HasBuff(BuffID.BrainOfConfusionBuff);
+						DelBrainBuff();
+					}
+					if ((bool?)j["holy"] ?? false)
+					{
+						int Holy(bool on)
+						{
+							SoldierNPC.LevyDodgesOn = on; s.LabHolyReady();
+							int imm = s.ImmuneTime, all = s.AllImmune; s.ImmuneTime = 0; s.AllImmune = 0;
+							bool dg = s.TryShadowDodge(); int w = dg ? s.AllImmune : -1;
+							s.ImmuneTime = imm; s.AllImmune = all;
+							return w;
+						}
+						o["holy_off"] = Holy(false); o["holy_on"] = Holy(true);
+					}
+					if ((bool?)j["crit"] ?? false)
+					{
+						SoldierNPC.LevyDodgesOn = true;
+						DelBrainBuff(); s.RefreshStats(); float c0 = s.Dummy.GetCritChance(DamageClass.Generic), m0 = s.Dummy.GetDamage(DamageClass.Summon).Additive;
+						s.NPC.buffImmune[BuffID.BrainOfConfusionBuff] = false; s.NPC.AddBuff(BuffID.BrainOfConfusionBuff, 240); s.RefreshStats();
+						float c1 = s.Dummy.GetCritChance(DamageClass.Generic), m1 = s.Dummy.GetDamage(DamageClass.Summon).Additive;
+						DelBrainBuff(); s.RefreshStats();
+						o["crit_without"] = c0; o["crit_with"] = c1; o["summon_without"] = m0; o["summon_with"] = m1;
+					}
+					if (j["confuse"] != null)
+					{
+						int k = (int)j["confuse"];
+						for (int i = 0; i < k; i++)
+						{
+							int w = NPC.NewNPC(new Terraria.DataStructures.EntitySource_WorldEvent(), (int)s.NPC.Center.X + (i % 2 == 0 ? 1 : -1) * (48 + 16 * (i / 2)), (int)s.NPC.Center.Y, NPCID.BlueSlime);
+							if (w >= 0 && w < Main.maxNPCs) { spawned.Add(w); Main.npc[w].SpawnedFromStatue = true; Main.npc[w].buffImmune[BuffID.Confused] = false; }
+						}
+						int Confuse(bool on)
+						{
+							SoldierNPC.LevyDodgesOn = on; int got = 0;
+							for (int t = 0; t < n; t++)
+							{
+								foreach (int w in spawned) { int bi = Main.npc[w].FindBuffIndex(BuffID.Confused); if (bi >= 0) Main.npc[w].DelBuff(bi); }
+								s.LabBrainOnHurt(20);
+								foreach (int w in spawned) if (Main.npc[w].active && Main.npc[w].HasBuff(BuffID.Confused)) got++;
+							}
+							return got;
+						}
+						long q0 = SoldierNPC.BrainConfusions;
+						o["confuse_n"] = n; o["confuse_slimes"] = spawned.Count; o["confused_off"] = Confuse(false); o["confused_on"] = Confuse(true); o["confusions_counted"] = SoldierNPC.BrainConfusions - q0;
+					}
+				}
+				finally
+				{
+					SoldierNPC.LevyDodgesOn = was; DelBrainBuff();
+					foreach (int w in spawned) { Main.npc[w].active = false; Main.npc[w].netUpdate = true; }
+				}
+				return o;
 			};
 			// AGENTMANA: the pool set (mana now, and max through mana crystals); and the reference: a fresh Player's own UpdateManaRegen run for the same ticks from the same start (the delay a spend from full gives), standing still
 			AgentAdmin.Extra["lab_p2_mana"] = j =>

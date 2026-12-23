@@ -1291,7 +1291,7 @@ Climbing:
 - **ROPEHANG** (`RopeUpAction.Tick`): a rope climb that cannot go on in mid-air (out of rope, a block over it, no ground at the top)
   keeps hold of the rope, puts a platform or block from the bag under its feet beside the rope (in the first row whose top is at or under
   the feet: a platform in a row the feet reach into by 0.9 px let the body fall through it), stands on it and hands the climb on. The
-  mixed kit's three deaths in the shafts are gone. The final movepass4r rule (055d200: done at a shaft's mouth, handed to blocks
+  mixed kit's four deaths in the shafts are gone. The final movepass4r rule (055d200: done at a shaft's mouth, handed to blocks
   elsewhere) is kept; the handover now starts from a piece the body stands on.
 - **ROPEROOF** (`ClimbUpAction.StartRope`): no rope climb starts under a block within two rows over the head; the platforms or blocks
   start at once (squad-122's 4.25 s of refused pieces).

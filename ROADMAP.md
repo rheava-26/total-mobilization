@@ -529,6 +529,19 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~01:5x CLIMBHOME FINAL & MERGED into integration (cd24a82; climbhome a14e1bc, code b2452df, which already contained rc328 + parity2 + movepass4r).
+        - Bench 257/361 (base rc328 249; regen327 163), 0 deaths: build_up 21, go_to 82, the 40 climb cases 13 (base 7); +11/-3 (seg2-045's old build_up rule exposed by ROPEROOF; squad-164/165).
+        - return_home still 3/13 within 75 s (914 vs 902 tiles nearer home); climb_out squad-122 54 rows (base 25).
+        - Climb lab rows/s: blocks 0.23 → 7.83, platforms 0.99 → 8.70, rope 3.1 → 7.3, mixed died → 6.38. ALL under a player's pace.
+        - Parity: JUMPPARITY, HELDJUMP, the rope stop rule, RECALLTIME; placements via vanilla ItemCheck.
+        - RECALL (Eve's decision): mirrors first, then the potion, timed as ItemCheck_Inner (curse, frozen, web, stone cancel); 0/361 bench kits had one.
+        - CLIMBWALK off. ROPEMOUTH + GOTOCLIMB fixed its two lab failures (BUALIGN made a walk stall under a ladder).
+        - Gates: full lab 648/1 (a respawn flake); harness within spread; AL_ONLY_MOVE 151/2 deaths (Rolling Cactus).
+        - Proposals for the movement owner:
+          - the walk can't climb a 2-wide shaft's ladder;
+          - walk jumps still top 5 ticks early (the one-push arc);
+          - return_home's 75 s bench limit is unmeetable from 100-250 rows down (a separate time-to-home measure is available).
+        - Told breath to merge the integration branch.
       - 01:25 quiet: breath 3e0b234 started (solo); climbhome's movelab running (~02:15); realgoto rerunning its full lab.
       - 00:41 the squad container restarted AGAIN (while the host was in a foreground loop, so restarts aren't only idle reclaims). realgoto was resumed at 00:42 from its transcript; nothing lost (origin = worktree 35cc3ea); its per-switch A/B finished before. Its full lab is being rerun; ETA slips about 1 h.
       - 00:39 climbhome gates (b6b89c7): full lab 648/1 (the respawn flake: alone 21/0 ×2 on the tip, base 20/1); harness identical; recall kits OK (the potion used up, the mirror kept); movelab running (~02:15).

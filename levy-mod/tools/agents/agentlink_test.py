@@ -1194,6 +1194,7 @@ def e2e_parity2(tk, adm):
 
     def g_officers():
         ready(S); admin("lab_p2_levies", n=1, x=S - 2, y=F); time.sleep(1.0)
+        admin("lab_commander", x=S + 12, y=F)   # the stand-in commander near: an officer far from his commander catches up to him (Officer_ThinkFollow), away from the held spot
         try:
             # the passive services: the Arms Dealer (aim and free ammo) and the Guide (aim, volley) held 4 tiles off
             ad, ado = officer(19, 4)
@@ -1220,6 +1221,7 @@ def e2e_parity2(tk, adm):
             clear()
             # the paid officers: the Nurse heals the most wounded, the Merchant hands a potion to the hurt, the Goblin Tinkerer rerolls a weapon below the floor
             def hurt(frac):
+                admin("lab_items_clear")   # hearts the earlier fights dropped would heal a hurt body that walks over them
                 admin("lab_p2_life", agent=aid, life=int(admin("lab_p2_body", agent=aid)["life_max"] * frac), clear_sickness=True)
                 admin("lab_p3_hurt_control", frac=frac)
             admin("lab_p2_pin", agent=aid, x=S, y=F)   # the body held at its spot for the paid officers' trials (the nearest soldier is served first)
@@ -1255,13 +1257,14 @@ def e2e_parity2(tk, adm):
             check("parity3 AGENTOFFICERS: with the switch off the Goblin Tinkerer rerolls the agent body's plain weapon (the levy rule); with it on he leaves it plain and rerolls the ordinary levy's", off["agent"] != "Copper Shortsword" and on["agent"] == "Copper Shortsword" and on["control"] != "Copper Shortsword", f"off {off} on {on}")
             admin("lab_p3_officer", remove=True); admin("lab_ov_kit", agent=aid, weapon=kit0_type)
         finally:
-            clear(); adm_try("lab_p2_pin", agent=aid, off=True); adm_try("lab_p3_officer", remove=True); admin("lab_p2_levies", drop=True); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
+            clear(); adm_try("lab_p2_pin", agent=aid, off=True); adm_try("lab_p3_officer", remove=True); adm_try("lab_commander", restore=True); admin("lab_p2_levies", drop=True); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
 
     def g_services():
         ready(S)
         nurse = spawn(18, S + 2, F - 1, hold=True); time.sleep(0.4)
         admin("lab_set_item", agent=aid, item=73, count=40)   # 40 gold
         def heal_trial():
+            admin("lab_items_clear")   # hearts the earlier fights dropped would heal the hurt body before the Nurse does
             admin("lab_p2_life", agent=aid, life=int(admin("lab_p2_body", agent=aid)["life_max"] * 0.6))
             admin("lab_p3_buff", agent=aid, buff=20, ticks=1200)   # Poisoned (the Nurse removes it)
             q = admin("lab_p3_quote", agent=aid, nurse=nurse)

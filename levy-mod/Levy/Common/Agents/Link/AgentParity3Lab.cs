@@ -36,7 +36,10 @@ namespace Levy.Common.Agents.Link
 			finally { set(was); }
 		}
 
-		public override void PreUpdateNPCs()
+		public override void PreUpdateNPCs() => PinOfficers();
+
+		/// <summary>Every lab officer's avatar put back at its tile (before the NPCs update, and again before each read: an officer far from its commander may have caught up to him in its own update).</summary>
+		private static void PinOfficers()
 		{
 			if (_officers.Count == 0 || !AgentLinkLab.On) return;
 			foreach (var kv in _officers)
@@ -105,6 +108,7 @@ namespace Levy.Common.Agents.Link
 			// AGENTOFFICERS, the passive services: the aim factor the officers in reach put on a shot, whether ammo is free, whether a Witch Doctor's venom covers the body; agent body and control, switch off then on
 			AgentAdmin.Extra["lab_p3_support"] = j =>
 			{
+				PinOfficers();
 				var a = A(j); var s = Body(a); var c = Control(a);
 				JObject Read() => new JObject
 				{
@@ -126,6 +130,7 @@ namespace Levy.Common.Agents.Link
 			// AGENTOFFICERS: the Guide's volley called from his avatar, with the agent body and the control both fighting and almost ready (cooldown 3); the cooldown after (0 = pulled forward)
 			AgentAdmin.Extra["lab_p3_volley"] = j =>
 			{
+				PinOfficers();
 				var a = A(j); var s = Body(a); var c = Control(a) ?? throw new ArgumentException("no control levy");
 				var guide = OfficerSystem.Instance.ActiveBodies.FirstOrDefault(b => b.TownNpc.type == NPCID.Guide);
 				if (guide == null) return new JObject { ["on_duty_now"] = 0 }; // the lab's stand-in commander is off line this tick (a dedicated server drops slot 0's active flag between hooks): the caller asks again
@@ -159,6 +164,7 @@ namespace Levy.Common.Agents.Link
 			// AGENTOFFICERS: n hits booked for the agent body on a held NPC (the path every soldier hit takes), then n for the control: how many left venom on it (a Witch Doctor on duty within reach)
 			AgentAdmin.Extra["lab_p3_venom"] = j =>
 			{
+				PinOfficers();
 				var a = A(j); var s = Body(a); var c = Control(a) ?? throw new ArgumentException("no control levy"); NPC t = Main.npc[(int)j["target"]]; int n = (int?)j["n"] ?? 40;
 				int vb = global::Levy.Common.Venom.VenomSystem.BuffType;
 				int Hits(SoldierNPC who) { int k = 0; for (int i = 0; i < n; i++) { int b = t.FindBuffIndex(vb); if (b >= 0) t.DelBuff(b); global::Levy.Common.Targeting.LootCredit.OnSoldierHit(t, who, 1); if (t.HasBuff(vb)) k++; } int e = t.FindBuffIndex(vb); if (e >= 0) t.DelBuff(e); return k; }

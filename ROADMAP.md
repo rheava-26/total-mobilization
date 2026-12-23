@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 23:06 all working. rc329 bench: seg1 + seg2 done (127/361 cases; seg1 53/79 reached, its 4 deaths all drowned = the known AGENTDROWN interaction that breath fixes), seg3 next, then squad (~2 h), then climb1.
+        - dighold: tip vs base on 209 cases is 127 vs 131 reached, 29 vs 26 deaths, but DIGHOLDDROP acted on only 1 case, so the 6 flips look like noise; it is rerunning the flips twice on each side to check.
+        - breath: a bench run in progress (no push since 21:35).
       - 22:04 all pushing: breath 8e5780b, dighold 0f311b8, rc329 a94100e (the bench in chunks from 21:56).
       - 21:34 all resumed. breath (solo, from 7a2d4de). dighold (squad): its DIGHOLDDROP + ROPEDESCEND fixes are pushed in 08a846e; its tip bench 33/50 reached with 5 deaths (the base run was cut, so no comparison yet).
       - ⛔ ~12:30 UTC 12-23: the WEEKLY LIMIT stopped everything (normal reset Dec 28 19:00 UTC). At 21:33 EVE USED ONE OF HER RESETS ("I popped one of my resets so you can do it"). I resumed integrator2 (local; it reruns move1, the bench and climb1) and asked the hosts to resume breath (solo) and dighold (squad).

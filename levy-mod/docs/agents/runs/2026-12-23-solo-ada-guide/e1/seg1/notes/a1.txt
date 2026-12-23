@@ -13,3 +13,4 @@ PEOPLE & WORLD
 GEAR: Silver Helmet, Wood Breastplate, Iron Greaves, Hermes Boots, Shoe Spikes, Aglet, Amethyst Hook, Gold Broadsword, Gold Pickaxe, Magic Mirror.
 WISH LIST
 - Body armor (silver chainmail 25 bars), more life crystals, healing potions, a real Merchant/Nurse.
+- Spider nest around (3150-3190, y1010-1050) deep under spawn: Wall Creepers 52 dmg x3 in a row, swarm. Got 2 life crystals near it (3227,1010),(3096,1040). Avoid the nest until DEF is much higher.

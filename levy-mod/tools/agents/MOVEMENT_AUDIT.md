@@ -1887,5 +1887,5 @@ The levymove course on d8e1d256: all off 10/15 arrived, 37 spike strikes, 1813 d
   The PerfBoss army wears the Brain of Confusion (4 of its 6 proc accessories rotate through each levy), so LEVYDODGE does act there:
   the cost with the fixes on is the same with the switch on, off and on the base (tip 47.5 / 32.0, switch off 47.9 / 32.3, base
   44.5 / 32.2 ms a tick), and the ratio moves as much between two runs of one build as between builds (ROADMAP: "PerfBoss flood
-  ratio noisy denominator"). The CombatFix levies cannot be hurt in that scene and stand on a floor with no hurting tile; the
+  ratio noisy denominator"). The CombatFix levies cannot be hurt in that scene (`dontTakeDamage` every tick, so no dodge rolls), on a Gray Brick floor; the
   Bodyguard levies carry a Handgun and nothing else, on a flat floor (the ROADMAP lists its hunt check as a flicker in earlier ship runs).

@@ -11,3 +11,4 @@ PEOPLE & WORLD
 WISH LIST
 - Better armor (13 gold bars, 6 silver bars, 4 iron in bag), healing potions, more life crystals, a Merchant/Nurse.
 - Night 2: explore 'cave' from spawn walked 470 tiles E on the surface at night and zombies killed me. At night with weak gear: stay in the house until dawn.
+- House now has iron anvil, furnace, chest #378 (bars, gems, odd items). Gold chest #159 (3177,635) holds spare coins/junk. Silver helmet on (DEF 6).

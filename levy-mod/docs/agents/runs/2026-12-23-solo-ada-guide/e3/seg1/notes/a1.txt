@@ -14,3 +14,4 @@ WISH LIST
 - Day 3: Jungle Bats also roam the jungle EDGE (dug at 3600,420): 31-33/hit, 3 hits kills. Stay west of ~3550 until armor.
 - House built at (3166-3183, 403-409), valid, left empty for Merchant. Pit/rope shaft at (3200,405-420) near spawn (my mistake).
 - Recall Potion = instant home; good escape.
+- Region (3170-3250, 625-670) has an invisible/unkillable Giant Worm that hits 4-5 every ~3.5s endlessly. Twice now. Avoid it.

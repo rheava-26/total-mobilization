@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 03:55 e1-e3 PREPARED on the squad machine (start after realgoto). run_agent.sh = d1-d3's + only 6be70f0's GUIDE text: "At night on the surface, hide in a small covered pit, 2 wide and a few deep with the top blocked (run_script shelter does it). Ore is found in caves and deeper layers, not by digging under spawn. Do not dig shafts where people spawn." Build from ea0a741d (behaviour identical to e0eac59).
       - 04:0x EVE ANSWERED the 8 questions:
         - (1) army perks and (2) fear: she didn't follow the questions → re-explained simply; her "act like normal people" points to OFF for agents, so I asked her to confirm.
         - (3) KEEP the aim error ("I would still keep a[im e]rror").

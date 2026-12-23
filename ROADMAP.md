@@ -529,6 +529,41 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 01:25 quiet: breath 3e0b234 started (solo); climbhome's movelab running (~02:15); realgoto rerunning its full lab.
+      - 00:41 the squad container restarted AGAIN (while the host was in a foreground loop, so restarts aren't only idle reclaims). realgoto was resumed at 00:42 from its transcript; nothing lost (origin = worktree 35cc3ea); its per-switch A/B finished before. Its full lab is being rerun; ETA slips about 1 h.
+      - 00:39 climbhome gates (b6b89c7): full lab 648/1 (the respawn flake: alone 21/0 ×2 on the tip, base 20/1); harness identical; recall kits OK (the potion used up, the mirror kept); movelab running (~02:15).
+        - ⚠ INTERACTION FOUND by climbhome: with parity2's AGENTDROWN, 6/10 of the bench's WET cases DROWN (0 with AGENTDROWN=0). The movement doesn't manage breath (parity2 noted that the planner ignores long dives).
+        - → ▶ `breath` builder (Opus, SOLO machine, from integration 8b77727+): breath-aware water routing within the budget from gear/buffs, surfacing for air in the executor, scripts and idle bodies, and a low-breath event. Target: 0 drownings on the wet cases with AGENTDROWN on, no fewer reached.
+        - FALLBACK if breath isn't ready for 3.1.29: default AGENTDROWN off as a labelled stopgap.
+      - 23:53 quiet: climbhome benching (b2452df); realgoto gates (ETA 04-05 UTC); waiting on Eve.
+      - 23:41 the run doc is corrected (run-1222-solo 4896ed1) with realmoves_truth.py: go_to 37/81 (46%) → 25/58 (43%); dig_to 6/31 → 11/38; explore 4/43 → 12/49. The reading is unchanged.
+      - ✅ 23:22 REALGOTO CAUSE TABLE (its own words; the final report is ETA 04:00-05:00 UTC):
+        - CORRECTION to the d1-d3 doc: the extractor MISREAD outcomes. Re-tallied from end events (new realmoves_truth.py): go_to done 25/58 (d) vs 37/81 (c), ~43% vs 46%, so still flat, but the d trips are LONGER (median 55 tiles vs 18 on the bench). "Stuck doubled" only because Ada ran the go_to SCRIPT 24× vs 10×; the per-script stuck rate is unchanged (~1/3).
+        - The 41 "failures":
+          - 12 not failures (misread);
+          - 4 Ada's own cancels (chests, crystals);
+          - 7 combat: 3 fight deaths, 1 hp_low cancel, 3 given up after fight cancels. 2 of those had NO target ever held: FIGHTREAL's pickup window cancelled the action every ~4 s, a combatleash bug → FIGHTPICKUP;
+          - 1 heal_below cancelling every 15 ticks, unaware of potion sickness → TACTICSICK;
+          - 1 goal inside blocks (a script loop) → GOTOSTAND;
+          - 11 executor stuck (a flooded pocket, a water hole, the house east of spawn...);
+          - 5 no route / climb failed (200+ row climbs, a 476-row trip → climbhome's area).
+        - THE d3 DEATH: not a climb-down. go_to dug down beside her open old shaft with the body 5 px over it, and a Zombie's knockback put her in. She WORE SHOE SPIKES. In decompiled Player: Hurt's knockback takes a player off a rope, but WallslideMovement with spikes resets fallStart every tick, so a careful player slides down.
+          - → WALLCATCH (spiked bodies catch a hurtful fall on a wall and slide) + SPIKESLIDE (planners use wall-slide shafts). Lab knock cases: 3/6 died → 0/6.
+          - ARRIVEGROUND: "arrived" only on ground, in liquid or on a rope.
+          - DIGDROPWALL is built but OFF (it sent a trip 120 tiles past the goal).
+        - Numbers: d cases 27 → 28/53; regen327 233 vs 157 on 325 cases; 0 deaths.
+      - 23:20 realgoto (squad host's read of its lab; ~5h45 in):
+        - d1-d3 go_to cases replayed on its tip: 28/53 reached (9/22, 8/13, 11/18), 0 deaths (live: 17/58).
+        - regen327 on its tip: 233/325 (seg1 54/79, seg2 34/48, seg3 49/61, squad 96/137), 0 deaths.
+        - Now: the switches-off A/B, then gates; ETA 2+ h. No cause table yet (and no base replay number yet, so its fixes vs replay ease is unknown).
+      - 23:12: climbhome is benching (pipe4/pipe5). realgoto's last push was 35cc3ea at 20:30 (WALLCATCH; DIGDROPWALL off by default; the --rm-settle tracker; the solo1222 cases) → asked the squad host for status and the cause table.
+      - 22:31 quiet: climbhome b2452df; realgoto unchanged since 35cc3ea; waiting on Eve.
+      - 22:00 quiet: climbhome is debugging the agentfix shaft go_to (the body stood still 40 s) and the rope mouth (ROPEMOUTH); realgoto 35cc3ea; the solo machine is idle, waiting on Eve's parity answers.
+      - 21:38 the sq1220 bench on the SHIPPED code ea0a741d (rc328 d88605d, results docs/agents/realmoves/sq1220_ship328 + sq1220x_ship328): 174/308, 0 deaths (moveplan base 163, tip 173; combatleash 176).
+        - go_to 88/172, go_near 35/42, dig_to 21/45; sq1 96/168, sq2 78/140.
+        - Hostile extras: 15/21 non-wait reached; x4-cap / x4-up48 time out. One death: a 174-tile go_to with only a Copper Pickaxe fought two Gyrators for 11 s (landing hits, so no write-off). That's the hopeless-fight case; parity2's fight_losing event now tells the agent.
+        - The integrator is DONE and the solo machine is free.
+      - 20:58: climbhome 85003f0. Its full lab, stopped at 295 checks, had 2 regressions (the agentfix shaft go_to; craft rope build_up ending at the mouth and falling) → ROPEMOUTH; repro running. realgoto 35cc3ea. Eve hasn't answered the parity questions yet.
       - ✅ ~20:5x PARITY2 FINAL & MERGED into integration (8b77727; parity2 a711534, code f431f72). PARITY_AUDIT.md: 40 rows cited from decompiled tML; 15 same / 13 fixed / 4 proposals / 8 questions.
         - FIXES (default ON):
           - FORMATION 12% → 0; FIGHTLOSING (event: who, hits, life, rate; info only);

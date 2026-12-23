@@ -1473,9 +1473,14 @@ and GOTOCLIMB the full lab's two checks (Gates, below: failed before, pass with 
 
   Inside the base's own spread (parity2's runs: 5652-5714 ticks, 81,906-84,372 nodes). Every change of this branch in a shared file is
   behind an agent check (`IsAgent`, `AgentCtl`, the agent profile's own fields), so an ordinary levy takes the old path.
-- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run) on the pre-merge tip f9151464: 152 reached, 2 deaths, 0 falls, 0 exception
-  lines. The deaths are real18-cavern (script go_to) and real-explore2 (explore), the two Rolling Cactus spots combatleash found killing
-  bodies on its base too. {{MOVEBASE}}
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run each, ports 9680/9681): the tip b2452dfe **151 reached, 2 deaths, 0
+  falls, 400 stuck spells, 0 exception lines**; the pre-merge tip f9151464 (this branch on rc328 e0eac597) 152, 2, 0, 411. Three trials
+  differ: vinerope_shaft script_go_to now arrives; real-climb2 climb_out and real-dig2 dig_to died, both on a Rolling Cactus
+  (`touch_damage:484`, first at (828,382)), the spot combatleash traced: the course does not put the cave's terrain back between trials, an
+  earlier trial knocks cacti loose, and which later trial meets them varies (f9151464's two deaths were real18-cavern and real-explore2 at
+  the same cave; moveplan's base died at real05-underground, real-explore2, real-climb2 and real18-cavern). For reference on this
+  course: 4398646 156 reached / 3 deaths, moveplan's tip 154 / 3, its base 151 / 4 (OVERLAP_AUDIT.md). The base (rc328 or stardust)
+  was not run again here, for time.
 
 ## The two notes from parity2 (weighed; not changed here)
 

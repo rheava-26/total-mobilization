@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 09:05 e1-e3 DONE (run-1223-solo 05b0a68, doc 2026-12-23-solo-ada-guide.md): the GUIDE advice changed LITTLE, and not mostly as it asks. n=3 vs 3; confound: d was split into 3 sessions each by restarts, e ran as 1 session each.
+        - Night deaths 7 → 4, but shelter-script use DOWN (10 → 4); e3 died twice to Demon Eyes on the surface at night.
+        - Spawn shafts: none in either set (d at most 24 tiles near spawn, e at most 4).
+        - First ore sooner in e1/e2 (10:03, 8:16 vs 9:52-17:53), e3 31:30; gear better in e1/e2.
+        - MOVEMENT by end events: go_to 46/77 (60%) vs 25/58 (43%); explore 25/70 vs 12/49; go_near 19/24 vs 3/5; dig_to used FAR less (9 calls vs 38). The advice moved her from digging to walking/exploring.
+        - Deaths 10 vs 11. Cost ~$15/19/14.
+        - NEW lethal fall (e2, 3.1.28): body_dig_hold mined the floor over a 50-tile drop, "hung 1 rope", and she fell 48 anyway. INFERRED: the drop check runs after mining; the rope didn't hold → ▶ `dighold` builder (Opus, squad machine, from integration).
       - 08:58: levymove 50eedea is on shipworld B (since 08:31); breath merged integration (realgoto) at 07:15 and is gating; e1-e3 ending.
       - ✅ ~08:3x PARITY3 FINAL & MERGED into integration (b582d32; parity3 e510270, code a4d3c87). Agents follow the player's rules by default:
         - flipped: AGENTARMORY (incl. no Armory reforge runs), STATIONS, ARMYBUFFS, FEAR, DMGSETTING;

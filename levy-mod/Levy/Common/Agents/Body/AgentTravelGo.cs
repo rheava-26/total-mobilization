@@ -48,14 +48,13 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Resume(AgentBody b)
 		{
 			try { _sub?.Cleanup(b); } catch (Exception) { }
-			_sub = null; _walk = null; _walkStuck = false; _legIdle = 0;
+			_sub = null; _walk = null; _walkStuck = false; _legIdle = 0; _airAsked = false;
 			return Plan(b, false);
 		}
 
 		private AgentActionResult Plan(AgentBody b, bool probe)
 		{
 			if (++_plans > 40) return Fail(Stopped(b, _lastWhy ?? "the way was planned 40 times without arriving"));
-			BreathGuard.AskAirBeforePlan(b);   // (BREATH) deep in a dive: up for air first, then this plan is made again with a full breath (Resume)
 			var n = b.Npc; var feet = b.FeetTile;
 			_wf = new Wayfinder(_banWalk, _banAll) { NoClimb = _climbFails >= 2, NoBridge = _bridgeFails >= 2, WorkAversion = _capReplanned ? CapReplanAversion : 1.2f };
 			if (!_wf.Begin(b, feet, _stand, true)) _wf = null;
@@ -125,6 +124,7 @@ namespace Levy.Common.Agents.Body
 				}
 			}
 		}
+		private bool _airAsked;
 		private Point _legMark; private int _legMined, _legIdle; public static long IdleAborts;
 		public static long Hops => global::Levy.Content.NPCs.SoldierNPC.AgentHops;
 		/// <summary>Lab switch: LEVY_TRAVELWATCH=0 lets a leg run on without headway (A/B).</summary>
@@ -153,6 +153,9 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult Decide(AgentBody b)
 		{
 			var wf = _wf; bool usable = wf != null && (wf.Status == Wayfinder.St.Found || wf.Status == Wayfinder.St.Partial) && wf.Legs.Count > 0;
+			// (BREATH) no way to the goal from deep in a dive (what is left of the breath limits the plan): up for air first; the way is planned again with a full breath (Resume). Asked before every plan, it
+			// took bodies off short dives they could finish and planned them from the water's top (squad-074, OBSERVED on the bench)
+			if (!_airAsked && (wf == null || wf.Status != Wayfinder.St.Found) && BreathGuard.AskAirBeforePlan(b)) { _airAsked = true; b.Goal = null; b.Still = true; Progress = "up for air before the way is planned"; return null; }
 			bool work = usable && wf.Legs.Any(l => l.Kind != Wayfinder.EWalk);
 			if (wf == null || wf.Status == Wayfinder.St.Failed) LabLog("plan failed: " + (wf == null ? "no window" : wf.Debug()));
 			LastPlan = wf == null ? "no plan" : $"{wf.Status} cost {wf.Cost:0} nodes {wf.Expanded}: {wf.Describe()}";

@@ -170,7 +170,10 @@ namespace Levy.Common.Agents.Body
 					if (bottom >= _land - 1) { _s = S.Up; _upRow = _fy; return null; }
 					if (Ropes.Slot(b) < 0) return end($"ran out of rope after lowering {Placed} pieces down to ({_c},{bottom}); you are still on the ledge", false);
 					// the first piece goes into the open cell beside the block the body stands on (it stays by the block beside it); after it, the cursor on the rope: vanilla puts the piece under its bottom
-					Use(b, new Point(_c, _fy + 1));
+					// a click on the rope extends it only into an empty cell (Player.PlaceThing_Tiles_CheckRopeUsability); a vine or plant under its bottom is placed over directly, the cursor on it, as a player would once the click does nothing
+					Point aim = new Point(_c, _fy + 1);
+					if (_stall >= 20 && bottom > _fy && Main.tile[_c, bottom + 1].HasTile && _slot >= 0 && AgentWorld.InReach(n.position, _c, bottom + 1, b.Bag[_slot]?.tileBoost ?? 0)) aim = new Point(_c, bottom + 1);
+					Use(b, aim);
 					int nb = Bottom();
 					if (nb > bottom) { Placed += nb - bottom; Ropes.Placed += nb - bottom; _stall = 0; }
 					else if (++_stall > 90)

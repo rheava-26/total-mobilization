@@ -1865,3 +1865,27 @@ process that had just exited (another builder's processes on the machine).
 The levymove course on d8e1d256: all off 10/15 arrived, 37 spike strikes, 1813 damage, 63.0 s of On Fire!; all on 11/15, none
 (105 routes hazard-free, 274 drops refused). The uturn hole: off 9/15, 276.9 s on the lip (one levy 37.7 s), 3108 turn-rounds; on
 14/15, 4.2 s (at most 0.3 s a levy), none (190 lip sides, all of them turning the body toward the hole).
+
+## The ship gates on the merged tip (d8e1d256; the docs-only 50eedea9 for the suites)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, private dirs, ports 9670/9671): 660 pass, 0 fail (74 exception
+  lines, the lab's own fault tests). The levydodge group inside it 11/11; parity2's AGENTDODGE checks pass. (The run on 34f85bf7, before
+  the merge, was 659/1: `coop: ... the stand-in stops self-stepping` saw no tick at all in its 1.5 s window, self and natural both
+  flat; the coop section alone on the tip then passed 63/0.)
+- **Boot suite A** (`SHIPMS=1 SHIPWOTG=1 shipboth.sh --no-world`): vanilla exc 0, every self-check fail=0 but the known summon-staff
+  pick (2); Calamity exc 0 failN 0; WotG exc 0, only the known Apathanull tier; Magic Storage boot ok, world craft 36/0.
+- **Shipworld B** (`SHIPWORLD_SERIAL=1 SHIPWORLD_TIMEOUT=5400`, ports 9675-9678, 4134 s): the vanilla half all PASS (the known
+  summon-staff pick only, exc 7). The Calamity half (exc 87): SetAbility 37/1 (the known slime contact) and three more, each run
+  again alone with Calamity on the tip and on the base (integration cb17dcea built for tML 2026.10), one server at a time:
+
+| check (ship verdict) | alone: tip d8e1d256 | alone: base cb17dcea |
+|---|---|---|
+| PerfBoss, an army taking a flood: ratio 0.66, must be under 0.65 | 0.53, 0.47 (23/0 x2); with `LEVY_LEVYDODGE=0` 0.58, 0.55 (23/0 x2) | 0.48, 0.60 (23/0 x2) |
+| CombatFix, the bullet hell's flights cross 5 of 8 levies, needs 6 | 8, 8, 8 of 8 (6/0 x3) | 7, 8, 8 of 8 (6/0 x3) |
+| Bodyguard, a two-second hunt's growth 6.98 -> 3.63 tiles, needs +1 | 6.88 -> 12.74, 0.87 -> 12.74 (8/0 x2) | -0.30 -> 8.11, 0.71 -> 12.83 (8/0 x2) |
+
+  The PerfBoss army wears the Brain of Confusion (4 of its 6 proc accessories rotate through each levy), so LEVYDODGE does act there:
+  the cost with the fixes on is the same with the switch on, off and on the base (tip 47.5 / 32.0, switch off 47.9 / 32.3, base
+  44.5 / 32.2 ms a tick), and the ratio moves as much between two runs of one build as between builds (ROADMAP: "PerfBoss flood
+  ratio noisy denominator"). The CombatFix levies cannot be hurt in that scene and stand on a floor with no hurting tile; the
+  Bodyguard levies carry a Handgun and nothing else, on a flat floor (the ROADMAP lists its hunt check as a flicker in earlier ship runs).

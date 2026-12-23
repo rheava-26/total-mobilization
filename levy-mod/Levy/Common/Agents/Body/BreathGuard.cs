@@ -185,7 +185,9 @@ namespace Levy.Common.Agents.Body
 	{
 		private readonly List<Point> _way; private int _i, _ticks, _noGain, _replans; private float _best = float.MaxValue; public bool Breathing; public Point Air; public readonly Point From; public int Ticks => _ticks;
 		public string Progress = "";
-		public SurfaceAction(List<Point> way, Point from) { _way = new List<Point>(way); From = from; Air = way.Count > 0 ? way[^1] : from; }
+		private readonly bool _back; private List<Point> _bw; private int _j, _bNo; private float _bBest = float.MaxValue; public bool Back;
+		/// <summary><paramref name="back"/>: after the breath the body swims back down the same way to where it turned (a dig goes on at its face: the dig's own steps down a flooded shaft wait on a floor each row).</summary>
+		public SurfaceAction(List<Point> way, Point from, bool back = false) { _way = new List<Point>(way); From = from; Air = way.Count > 0 ? way[^1] : from; _back = back; }
 
 		/// <summary>One tick. True when done (the meter full again, or the way could not be swum: <paramref name="why"/> says which).</summary>
 		public bool Tick(AgentBody b, SoldierNPC s, out string why)
@@ -197,11 +199,24 @@ namespace Levy.Common.Agents.Body
 			if (!wet)
 			{
 				Breathing = true;
-				if (now >= full) { why = $"breathed at ({f.X},{f.Y})"; return true; }
+				if (now >= full && !Back)
+				{
+					if (!_back) { why = $"breathed at ({f.X},{f.Y})"; return true; }
+					Back = true; _bw = new List<Point>(_way); _bw.Reverse(); _bw.Add(From); _j = 0;   // full again: back down the way it came up
+				}
 			}
 			if (_ticks > 60 * 30) { why = "no air reached in 30 s"; return true; }
 			Point tgt;
-			if (Breathing && !wet) tgt = Air;   // hold at the air: the goal over the feet keeps the body swimming up while it sinks
+			if (Back)
+			{
+				if (wet && now < full / 2) { why = $"breathed, and turned back on the way down at ({f.X},{f.Y})"; return true; }
+				while (_j < _bw.Count - 1 && Math.Abs(_bw[_j].X - f.X) + Math.Abs(_bw[_j].Y - f.Y) <= 1) _j++;
+				if (Math.Abs(From.X - f.X) + Math.Abs(From.Y - f.Y) <= 1 || _ticks > 60 * 30) { why = $"breathed and swam back down to ({f.X},{f.Y})"; return true; }
+				float bd = Vector2.Distance(n.Bottom, TileNav.BottomCentre(From.X, From.Y));
+				if (bd < _bBest - 4f) { _bBest = bd; _bNo = 0; } else if (++_bNo > 90) { why = $"breathed; the way back down made no headway at ({f.X},{f.Y})"; return true; }
+				tgt = _bw[_j];
+			}
+			else if (Breathing && !wet) tgt = Air;   // hold at the air: the goal over the feet keeps the body swimming up while it sinks
 			else
 			{
 				while (_i < _way.Count - 1 && (Math.Abs(_way[_i].X - f.X) + Math.Abs(_way[_i].Y - f.Y) <= 1 || Passed(f, _way[_i]))) _i++;
@@ -222,13 +237,14 @@ namespace Levy.Common.Agents.Body
 			// the goal is the step's feet tile; when it is above the feet the body swims up (SoldierNPC.SwimAssist); held a row over the air while it breathes in water
 			Vector2 g = TileNav.BottomCentre(tgt.X, tgt.Y);
 			// (the swim up only pushes while the goal is more than a tile over the feet: SoldierNPC.SwimAssist) a step up is aimed a little higher, and the water's top a row over the air, so the head comes out
-			bool top = (Breathing || tgt == Air) && !PathSearch.AStand(tgt.X, tgt.Y);
+			bool top = !Back && (Breathing || tgt == Air) && !PathSearch.AStand(tgt.X, tgt.Y);
 			if (top) g.Y -= 24f; else if (tgt.Y < f.Y) g.Y -= 10f;
 			// the 20 px body is wider than a tile: centred on a column it reaches 2 px into each neighbour, and a block beside the way up stops it (squad-123: pinned under a block of the column beside its shaft for
 			// 7 s, OBSERVED in the move trace). It leans to the clear side, as the route search's body does (PathSearch.ALean): the narrowest of the next steps decides
 			int lean = 3;
-			for (int k = Math.Min(_i, Math.Max(0, _way.Count - 1)), m = 0; k < _way.Count && m < 4; k++, m++) lean &= PathSearch.ALean(_way[k].X, _way[k].Y) is int l && l != 0 ? l : 3;
-			if (_way.Count == 0) lean = PathSearch.ALean(tgt.X, tgt.Y);
+			var lw = Back ? _bw : _way; int li = Back ? _j : _i;
+			for (int k = Math.Min(li, Math.Max(0, lw.Count - 1)), m = 0; k < lw.Count && m < 4; k++, m++) lean &= PathSearch.ALean(lw[k].X, lw[k].Y) is int l && l != 0 ? l : 3;
+			if (lw.Count == 0) lean = PathSearch.ALean(tgt.X, tgt.Y);
 			float cx = tgt.X * 16f + (lean == 1 ? 5f : lean == 2 ? 11f : 8f);
 			g.X = cx;
 			if (lean != 3 && lean != 0 && Math.Abs(n.Center.X - cx) > 0.5f)
@@ -238,7 +254,7 @@ namespace Levy.Common.Agents.Body
 				if (!Collision.SolidCollision(new Vector2(n.position.X + step, n.position.Y), n.width, n.height)) n.position.X += step;
 			}
 			b.Goal = g; b.Steer = true; b.Still = false; b.KeyDropMode = 0; b.JumpHeld = false;
-			Progress = Breathing ? $"breathing at the surface ({s.Dummy.breath}/{s.Dummy.breathMax})" : $"swimming up for air to ({Air.X},{Air.Y}), breath {s.Dummy.breath}/{s.Dummy.breathMax}";
+			Progress = Back ? $"swimming back down to ({From.X},{From.Y}) to go on" : Breathing ? $"breathing at the surface ({s.Dummy.breath}/{s.Dummy.breathMax})" : $"swimming up for air to ({Air.X},{Air.Y}), breath {s.Dummy.breath}/{s.Dummy.breathMax}";
 			return false;
 		}
 		private static bool Passed(Point f, Point w) => f.Y < w.Y - 1;   // the body rose past a step (it swims up faster than the way's corners)

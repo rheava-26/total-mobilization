@@ -28,6 +28,8 @@ namespace Levy.Common.Agents.Body
 		public virtual AgentActionResult Resume(AgentBody b) => null;
 		/// <summary>(BREATH) Where the action is headed, when it has one place: the breath guard asks whether each dive got the body nearer to it.</summary>
 		public virtual Point? HeadedTo => null;
+		/// <summary>(BREATH) After the breath the body swims back to where it turned before the action goes on (a dig works at its face).</summary>
+		public virtual bool BackToFace => false;
 		protected static AgentActionResult Ok(string s) => AgentActionResult.Success(s);
 		protected static AgentActionResult Fail(string s) => AgentActionResult.Fail(s);
 		protected static string P(Point p) => "(" + p.X + "," + p.Y + ")";
@@ -43,6 +45,7 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Start(AgentBody b) => StartFrom(b);
 		public override AgentActionResult Resume(AgentBody b) => _i < _parts.Length ? _parts[_i].Resume(b) : null;
 		public override Point? HeadedTo => _i < _parts.Length ? _parts[_i].HeadedTo : null;
+		public override bool BackToFace => _i < _parts.Length && _parts[_i].BackToFace;
 		private AgentActionResult StartFrom(AgentBody b)
 		{
 			while (_i < _parts.Length)

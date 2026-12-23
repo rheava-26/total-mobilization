@@ -44,6 +44,7 @@ namespace Levy.Common.Agents.Body
 
 		/// <summary>(BREATH) Back from the air: the leg in hand is dropped and the way is planned again from where the body is, with a full breath.</summary>
 		public override Point? HeadedTo => _stand;
+		public override bool BackToFace => _sub is DigToAction;
 		public override AgentActionResult Resume(AgentBody b)
 		{
 			try { _sub?.Cleanup(b); } catch (Exception) { }

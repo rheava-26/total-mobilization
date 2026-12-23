@@ -236,7 +236,8 @@ namespace Levy.Common.Agents.Body
 			try { want = BreathGuard.WantAir(n, st, out _, out _); } catch (Exception e) { Link.AgentFault.Log("the breath guard", e); want = false; }
 			if (!want) return false;
 			var from = FeetTile;
-			st.Surface = new SurfaceAction(st.Way, from); BreathGuard.Surfacings++;
+			bool back = false; try { back = _cur != null && _cur.BackToFace; } catch (Exception) { }
+			st.Surface = new SurfaceAction(st.Way, from, back); BreathGuard.Surfacings++;
 			if (_cur != null) { if (!ReferenceEquals(st.DivesFor, _cur)) { st.DivesFor = _cur; st.DiveSpots.Clear(); } st.DiveSpots.Add(from); }
 			BreathGuard.Meter(n, out int full, out int left, out _);
 			BreathGuard.Note($"surface {(_cur?.Name ?? "idle")}: up from ({from.X},{from.Y}) with {left}/{full} ticks of breath, air at ({st.Surface.Air.X},{st.Surface.Air.Y}) {st.Way.Count} steps");

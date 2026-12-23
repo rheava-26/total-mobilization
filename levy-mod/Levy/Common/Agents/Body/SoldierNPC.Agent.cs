@@ -204,6 +204,7 @@ namespace Levy.Content.NPCs
 		{
 			var ctl = AgentCtl;
 			if (ctl == null) { if (_arPts != null) AgentRopeCancel(); return false; }
+			AgentJumpHoldTick();   // (agent) a climb's held jump (LEVY_HELDJUMP)
 			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this) || AgentRopeTick(); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
 		}
 
@@ -531,6 +532,7 @@ namespace Levy.Content.NPCs
 			NPC.Bottom = bottom; NPC.velocity = Vector2.Zero; NPC.oldPosition = NPC.position;
 			_fallImmuneTicks = LevyConstants.Movement.TeleportFallImmunityTicks; _fallStartRow = int.MinValue; // a jump in place is not a fall from where the body was
 			RouteReset(); ClearGoal(); _agentGoalKey = long.MinValue;
+			AgentCtl?.Trail.Break();   // (agent) a teleport starts the way it came anew (LEVY_BREADCRUMB)
 			if (Record != null && Record.Order == SoldierOrder.Hold) Record.HoldPos = NPC.Center;
 			NPC.netUpdate = true;
 			SyncDummyTransform();

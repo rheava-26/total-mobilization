@@ -178,6 +178,30 @@ namespace Levy.Common.Movement
 			try { return dummy.GetWingStats(w).HasDownHoverStats; } catch (Exception) { return false; }
 		}
 
+		/// <summary>Lab switch: LEVY_JUMPPARITY=0 launches an agent body's full jump to peak at jumpHeight x jumpSpeed + jumpSpeed^2 / 2g (about 4 px over a player's held jump, which gravity slows during the hold).</summary>
+		public static readonly bool JumpParityOn = Environment.GetEnvironmentVariable("LEVY_JUMPPARITY") != "0";
+		/// <summary>Agent only (LEVY_JUMPPARITY): the launch speed whose arc, under the body's own tick (gravity added, then the move), peaks at <see cref="PlayerRisePx"/>; 0 = from the rise.</summary>
+		public float AgentJumpV0;
+		/// <summary>Lab switch: LEVY_HELDJUMP=0 launches a climb's full jump in one push (the same top, reached 5 ticks sooner than a player's held jump).</summary>
+		public static readonly bool HeldJumpOn = Environment.GetEnvironmentVariable("LEVY_HELDJUMP") != "0";
+		/// <summary>Agent only (LEVY_HELDJUMP): the player's jump speed and hold (Player.jumpSpeed, Player.jumpHeight after the gear), for a climb's held jump.</summary>
+		public float AgentJumpSpeed; public int AgentJumpHoldTicks;
+		/// <summary>The top of a player's held jump in px: the hold (press tick + <paramref name="h"/>) at v - g a tick, then the coast while the speed lasts.</summary>
+		public static float HeldApexPx(float v, int h, float g)
+		{
+			float vh = v - g; if (vh <= 0f) return 0f;
+			float y = (h + 1) * vh; for (float u = vh - g; u > 0f; u -= g) y += u;
+			return y;
+		}
+		/// <summary>The launch speed whose arc under the body's tick (speed += g, then move) tops out at <paramref name="apex"/> px.</summary>
+		public static float NpcV0ForApex(float apex, float g)
+		{
+			static float Peak(float v0, float gg) { float y = 0f; for (float u = v0 - gg; u > 0f; u -= gg) y += u; return y; }
+			float lo = 0f, hi = 30f;
+			for (int i = 0; i < 60; i++) { float mid = (lo + hi) / 2f; if (Peak(mid, g) < apex) lo = mid; else hi = mid; }
+			return hi;
+		}
+
 		/// <summary>
 		/// Reads the dummy's stats. Balloons add to jumpSpeedBoost in UpdateEquips; Frog Leg, Empress Brooch and Moon Lord
 		/// Legs only add theirs in Player.UpdateJumpHeight (not run for the dummy), so their flags are added here.
@@ -194,7 +218,15 @@ namespace Levy.Common.Movement
 				var m = typeof(Player).GetMethod("UpdateJumpHeight", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
 				if (m == null) return;
 				float s0 = Player.jumpSpeed; int h0 = Player.jumpHeight;
-				try { m.Invoke(dummy, null); float v = Player.jumpSpeed; int h = Player.jumpHeight; PlayerRisePx = h * v + v * v / (2f * Player.defaultGravity); }
+				try
+				{
+					m.Invoke(dummy, null); float v = Player.jumpSpeed; int h = Player.jumpHeight;
+					PlayerRisePx = h * v + v * v / (2f * Player.defaultGravity);
+					// (agent) the held jump as Player.Update runs it: JumpMovement sets the speed to -jumpSpeed for the hold (the press tick and jumpHeight more), and gravity is added after it every tick, so the
+					// body rises jumpSpeed - gravity a tick while held, then coasts: 98.07 px with the base 5.01 and 15, not 106.5. The body's own arc is launched to peak there (LEVY_JUMPPARITY)
+					if (JumpParityOn) { PlayerRisePx = HeldApexPx(v, h, Player.defaultGravity); AgentJumpV0 = NpcV0ForApex(PlayerRisePx, Player.defaultGravity); }
+					if (HeldJumpOn) { AgentJumpSpeed = v; AgentJumpHoldTicks = h; }
+				}
 				finally { Player.jumpSpeed = s0; Player.jumpHeight = h0; }
 				if (PlayerRisePx > 0f) JumpTiles = Math.Clamp((int)(PlayerRisePx / 16f), 1, LevyConstants.Movement.MaxJumpTiles);
 			}

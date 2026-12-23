@@ -62,6 +62,48 @@ namespace Levy.Common.Agents.Body
 		}
 	}
 
+	/// <summary>
+	/// (agent) The use button held on a placeable item, the way a player holds the mouse button and moves the cursor: the item auto-reuses at its own use time (8 ticks for rope, 10 for blocks and
+	/// platforms) and every use places at the tile the cursor is on at that moment, through the item's real use (ItemCheck on the body's dummy, vanilla's own reach and placement rules). The caller moves
+	/// the cursor every tick; nothing is placed that vanilla refuses. Used by the climbs of LEVY_ROPEPACE and LEVY_PILLARMULTI.
+	/// </summary>
+	internal sealed class HeldPlacer
+	{
+		private readonly int _tileType; private bool _drained; public int Slot, Placed, Uses, Ticks; private int _prevAnim;
+		public HeldPlacer(int slot, Item item) { Slot = slot; _tileType = item.createTile; }
+		public bool Matches(AgentBody b) { var it = b.Bag[Slot]; return it != null && !it.IsAir && it.createTile == _tileType; }
+
+		/// <summary>One tick with the button held and the cursor on <paramref name="t"/>; true when a piece went down there this tick. A swing of another item still running is let run out first.</summary>
+		public bool Hold(AgentBody b, Point t)
+		{
+			if (!_drained) { if (!TilePlacer.Drain(b)) return false; _drained = true; }
+			if (!Matches(b)) return false;
+			Ticks++;
+			Tile tile = Main.tile[t.X, t.Y]; bool had = tile.HasTile && tile.TileType == _tileType;
+			int anim = 0;
+			var o = AgentFrame.Run(b, null, t, Slot, d => { d.controlUseItem = true; d.controlUseTile = false; if (d.itemAnimation == 0) d.releaseUseItem = true; d.ItemCheck(); anim = d.itemAnimation; });
+			if (!o.Ok) return false;
+			if (anim > 0 && (_prevAnim == 0 || anim > _prevAnim)) Uses++;
+			_prevAnim = anim;
+			tile = Main.tile[t.X, t.Y];
+			if (!had && tile.HasTile && tile.TileType == _tileType)
+			{
+				Placed++;
+				if (Main.netMode == NetmodeID.Server) NetMessage.SendTileSquare(-1, t.X, t.Y, 3);
+				return true;
+			}
+			return false;
+		}
+
+		/// <summary>A tick with the button let go: the use in progress runs on (its timers count down), nothing new starts.</summary>
+		public void Release(AgentBody b)
+		{
+			if (b.Hands.Anim <= 0 && b.Hands.Time <= 0) { _prevAnim = 0; return; }
+			AgentFrame.Run(b, null, null, Slot, d => { d.controlUseItem = false; d.controlUseTile = false; d.ItemCheck(); });
+			_prevAnim = b.Hands.Anim;
+		}
+	}
+
 	/// <summary>Torch questions: is the body in the dark (by the same light model its eyes use, without its own carried light), is a torch near, and where would Smart Cursor put one.</summary>
 	internal static class Torches
 	{

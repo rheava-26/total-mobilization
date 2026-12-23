@@ -188,6 +188,10 @@ The core vision: you collect thousands of weapons but can wield one, so you hand
 **Levies and militia**
 - **Militia are not levies.** When Eve says militia, address militia only (11-04). Levies are Eve's regulars who follow them. Militia are base-defense conscripts. Guides that raise HP and mana buff militia, not regulars.
 - Levy HP and mana mirror the vanilla player and are hard-capped at 500 HP and 200 mana (10-24). Mages should have high mana (60 to 120) and be maxed by Brain of Cthulhu. Most levies should reach about 240 to 340 HP by Skeletron, rising 40 to 60 per tier to 500 (11-07).
+- Agent bodies act like normal players (Eve 12-23: "we should have them act like normal people"): the player's immunity window and whip damage for agents, while ordinary levies keep Eve's levy values unless she says otherwise (asked 12-23). Agent bodies keep Levy's combat aim error (12-23).
+- Vanilla dodge accessories (Black Belt, Brain of Confusion and the like) work for ordinary levies too (Eve 12-23: "Dodge accessories should work for levies").
+- Ordinary-levy movement (Eve 12-23, approving the 12-09 proposals): avoid spikes when a safe route exists, step off a hole's edge when the route goes down, no jitter on a shaft's lip.
+- The Levy .tmod leaves out the docs/ test data (Eve 12-23: "Sure, move it out").
 - Agent bodies use a Magic Mirror (or another recall item in their own bag) to get home, as a player would (Eve 12-22: "Levy should use their magic mirror if they have a magic mirror").
 - Fall damage: ordinary levies take none by default (Eve 12-21, restoring 11-06: "levies are extremely bad at not taking fall damage"); agent bodies always take full fall damage, like a player (Eve 12-21). The 11-15 parity batch had turned it on for all. Drowning is a toggle, off by default. Wage mutiny is on by default ("honestly too nice" without it). (11-06)
   - Note (12-21): the code still defaults `LevyConfig.WageMutiny` to false (since 10-21); Eve is settling that in another chat. Agent bodies never mutiny or desert: they have no way to pay themselves (Eve 12-21).

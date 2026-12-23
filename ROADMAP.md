@@ -529,6 +529,13 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 04:0x EVE ANSWERED the 8 questions:
+        - (1) army perks and (2) fear: she didn't follow the questions → re-explained simply; her "act like normal people" points to OFF for agents, so I asked her to confirm.
+        - (3) KEEP the aim error ("I would still keep a[im e]rror").
+        - (4) "we should have them act like normal people": agents get the player's i-frames and whip (as built). Asked whether she ALSO means ordinary levies (a big whip change).
+        - (5) dodge accessories work for ORDINARY levies too; (6) docs out of the .tmod; (8) the ordinary-levy movement proposals (spikes, hole edge, shaft lip): YES → ▶ `levymove` builder (Opus, LOCAL, ports 9670-9679, from integration). The full ship suite as gates.
+        - (7) three Ada games with the new GUIDE: YES → e1-e3 on the squad machine after realgoto (the same 3.1.28 build and recipe as d1-d3; only the GUIDE lines from 6be70f0 added) → doc 2026-12-23-solo-ada-guide.md on run-1223-solo.
+        - NORTH_STAR updated with these decisions.
       - 03:0x Eve checked in → status summary + the 8 open questions (army perks, fear, aim, the two levy rulings, dodge for ordinary levies, the .tmod trim, 3 Ada games with the new GUIDE, the ordinary-levy movement proposals).
       - 03:48 quiet (local restarted again): breath 3ea9225, realgoto 03d2fcc (gates rerunning).
       - 02:57 quiet (the local machine restarted again, nothing running locally): breath 3ea9225 benching; realgoto rerunning gates.

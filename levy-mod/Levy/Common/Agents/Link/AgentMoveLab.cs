@@ -288,11 +288,11 @@ namespace Levy.Common.Agents.Link
 				{
 					int x0 = s.X0, f = s.F, a = x0 + 9, b = a + len;
 					Box(x0 + 12, x0 + s.W - 13, f - Up, f - 1, Stone);                       // the dry way over the top, filled in
-					Box(a, b, f + 1, f + 4, Open); Box(a, b, f + 1, f + 4, (x, y) => Liquid(x, y, LiquidID.Water));   // the tunnel, 4 tall, full
+					Box(a, b, f + 1, f + 6, Open); Box(a, b, f + 1, f + 6, (x, y) => Liquid(x, y, LiquidID.Water));   // the tunnel, 6 tall, full (4 tall, the body walked its floor and stuck: the swim is what is measured)
 					Box(a, a + 2, f, f, Open); Box(a, a + 2, f, f, (x, y) => Liquid(x, y, LiquidID.Water));        // the way down into it from the start chamber
 					Box(b - 2, b, f, f, Open); Box(b - 2, b, f, f, (x, y) => Liquid(x, y, LiquidID.Water));        // and up out of it into the goal chamber
 					if (pocketAt > 0) Box(a + pocketAt, a + pocketAt + 4, f - 3, f, Open);                                    // an air bell over the tunnel
-					s.Start = P(x0 + 4, f - 1); s.Goal = P(s.X0 + s.W - 5, f - 1); s.Extra["tunnel"] = new JArray(a, b, f + 1, f + 4);
+					s.Start = P(x0 + 4, f - 1); s.Goal = P(s.X0 + s.W - 5, f - 1); s.Extra["tunnel"] = new JArray(a, b, f + 1, f + 6);
 				}
 				Tunnel(Cell("dive_sealed", 168), 150, 0);
 				Tunnel(Cell("dive_pocket", 110), 92, 44);

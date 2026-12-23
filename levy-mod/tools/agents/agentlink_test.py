@@ -1252,7 +1252,8 @@ def e2e_parity2(tk, adm):
             q = admin("lab_p3_quote", agent=aid, nurse=nurse)
             c0 = tool(tk, "look", what="inventory")["result"].get("coins", ""); events(tk)
             r = tool(tk, "body_service", npc_index=nurse, service="heal")
-            hit, _ = await_kind(tk, ["action_done", "action_failed"], secs=20, scan=False)
+            hit, _ = await_kind(tk, ["action_done", "action_failed"], secs=8, scan=False)   # the Nurse stands 2 tiles off: the call itself can finish the heal and answer with its result
+            hit = hit or [dict(kind="answer", text=json.dumps(r.get("result", r)))]
             b = admin("lab_p2_body", agent=aid); q2 = admin("lab_p3_quote", agent=aid, nurse=nurse)
             return dict(quote=q, coins_before=c0, coins_after=tool(tk, "look", what="inventory")["result"].get("coins", ""), life=b["life"], life_max=b["life_max"], poisoned="Poisoned" in b["buffs"],
                         text=[e.get("text", "") for e in hit][:1], last_price=q2["last_nurse_price"], last_health=q2["last_nurse_health"])
@@ -1270,11 +1271,12 @@ def e2e_parity2(tk, adm):
 
     def g_hitby():
         def trial(kind):
-            ready(S); admin("lab_ov_kit", agent=aid, weapon=0); admin("lab_p2_pin", agent=aid, x=S, y=F)
-            decoy = spawn(1, S, F - 1, hold=True); admin("lab_ov_npc", who=decoy, damage=0)
+            ready(S + 12); admin("lab_ov_kit", agent=aid, weapon=0)
+            decoy = spawn(1, S, F - 1, hold=True); admin("lab_ov_npc", who=decoy, damage=0)   # the harmless slime is made harmless before the body stands on it
+            time.sleep(0.3); admin("lab_p2_pin", agent=aid, x=S, y=F)
             if kind == "zombie": z = spawn(3, S + 1, F - 1, hold=True); admin("lab_npc", who=z, life=5000); admin("lab_ov_npc", who=z, damage=8)
             else: admin("lab_p3_buff", agent=aid, buff=24, ticks=600)   # On Fire!
-            evs = []; t0 = time.time()
+            events(tk, 0.2); evs = []; t0 = time.time()
             try:
                 while time.time() - t0 < 4.0:
                     evs += events(tk, 0.4)

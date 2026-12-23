@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ▶ 07:10 e1-e3 STARTED (squad machine; ea0a741d rebuilt; d1-d3's recipe + the 6be70f0 GUIDE line, byte-checked in all three live prompts). Spawns x 3194.5 / 3200.8 / 3204.5 (spawn spread; d1-d3 all at 3200.8). Doc on run-1223-solo; half-way ~50 game min.
       - ✅ 07:2x REALGOTO FINAL & MERGED into integration (cb3694e; realgoto 3b9f5ae from rc328). e1-e3 started on the squad machine.
         - Fixes: WALLCATCH + SPIKESLIDE (a player's wall-slide with spikes; d3 knock-backs 3/6 deaths → 0/6); ARRIVEGROUND; GOTOSTAND; FIGHTPICKUP (307 of 368 no-target suspensions in d1-d3 had cancelled an action); TACTICSICK. DIGDROPWALL off.
         - Bench: d cases 27 → 28/53; regen327 233 (325 cases); body go_to 81/108.

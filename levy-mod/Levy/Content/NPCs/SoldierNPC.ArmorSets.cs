@@ -572,7 +572,7 @@ namespace Levy.Content.NPCs
 			if (_holyDodgeReady <= 0 || Dummy == null || !Dummy.onHitDodge) return false;
 			_holyDodgeReady = 0;
 			_holyDodgeCooldown = LevyConstants.HallowedCooldownTicks;
-			int holy = global::Levy.Common.Agents.Parity.PlayerRules.Dodges && AgentBodyOn && Dummy.longInvince ? 120 : LevyConstants.HallowedDodgeImmuneTicks; // (agent) Player.ShadowDodge: 120 with a Cross Necklace or Star Veil (AGENTDODGE)
+			int holy = VanillaDodgesOn && Dummy.longInvince ? 120 : LevyConstants.HallowedDodgeImmuneTicks; // Player.ShadowDodge: 120 with a Cross Necklace or Star Veil (agent bodies AGENTDODGE, every other levy LEVYDODGE)
 			ImmuneTime = holy; AllImmune = holy; // Player.ShadowDodge: SetImmuneTimeForAllTypes
 			if (!Main.dedServ)
 			{

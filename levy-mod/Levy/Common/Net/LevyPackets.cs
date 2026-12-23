@@ -112,6 +112,7 @@ namespace Levy.Common.Net
 		AgentRoster, // server -> one client: int count, then count x int levy id - the levies that are agent bodies (agent mode only; the client's right-click on one opens chat). Appended so no existing value moves
 		AgentFx, // server -> clients near an agent body: byte kind (0 a sound: x, y, string path, byte type, byte n + n x short variant, volume, pitch, pitch variance, byte max instances; 1 dust: byte n, then n x (x, y, byte w, byte h, short type, vx, vy, byte alpha, scale)); Common/Agents/Body/AgentSoundRelay.cs. Appended so no existing value moves
 		AgentWormhole, // client -> server: int levy id - teleport the sender to that agent levy with a Wormhole Potion (Common/Agents/Link/AgentWormhole.cs). Appended so no existing value moves
+		DodgeFx, // server -> clients: short npcIndex, byte kind (0 the Black Belt's smoke, 1 the Brain of Confusion's illusion ring): a vanilla dodge's look at that levy (SoldierNPC.PlayerHit.cs). Appended so no existing value moves
 	}
 
 	public static class LevyPackets

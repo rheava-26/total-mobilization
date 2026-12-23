@@ -119,6 +119,7 @@ namespace Levy.Content.NPCs
 		private void TakeHazardDamage(int damage, int tileType)
 		{
 			if (TryShadowDodge()) return;
+			if (TryPlayerDodgeRoll()) return; // Player.ApplyTouchDamage: a spike's hit goes through Player.Hurt, dodgeable (the Black Belt, the Brain of Confusion)
 			LastAttackerIndex = -1; LastAttackerType = LevyConstants.EnvKillerHazard; LastAttackerName = LevyUtil.T("Damage.KillerHazard");
 			int done;
 			_contactStriking = true;

@@ -1168,3 +1168,218 @@ mine_vein ("bag 0 -> 5", needs 6) failed in the full lab on cl9 and on the tip, 
 - mine_vein in the full lab on cl9 and the tip (2 of 2) against cl7/cl8 (3 of 3 passing). cl9's only change from cl8 is that AGENTLEDGE no
   longer holds an action's route walk; INFERRED candidates: the body now walks a route off a ledge near the vein and some ore drops land
   out of reach, a sequence effect of earlier sections, or chance. Not found.
+
+
+# realgoto (from rc328 ea0a741): go_to in the real games against the bench
+
+The puzzle: on the real-move bench (old runs' calls, regen327 worlds) rc328's go_to reaches 80 of 108; in the 12-22 solo games d1-d3 on the same
+code go_to "reached" 17 of 58, "stuck" endings doubled (7 -> 14) and go_to deaths went 2 -> 4. Everything here is agent-only and every change has a
+`LEVY_*=0` switch. Lab dir `/home/user/realgoto-lab/`. OBSERVED = read from the recorder (`brain`/`move` fields, events, decisions), a lab trace or a
+bench line; INFERRED = reasoning or code reading.
+
+## Why the bench and the games disagree (OBSERVED unless marked)
+
+Short answer: the real tally undercounts, the real calls are much harder trips than the bench's, and a quarter of the real failures need live enemies,
+the agent's own rules or the agent's own choice. Read from the runs' own end events (`realmoves_truth.py`), d1-d3's go_to calls were **done 25 of 58**
+(43%), against c1-c3's **37 of 81** (46%); failed or stuck 16 of 58 (28%) against 30 of 81 (37%). By kind, d1-d3 against c1-c3: body go_to done 8 of 17
+(18 of 48), failed 2 (20); queue steps done 9 of 17 (15 of 23), failed 6 (7); go_to script done 8 of 24 (4 of 10), stuck 8 (3). "Stuck doubled"
+is the script's word for failing, and Ada ran the script 24 times instead of 10: its share of the go_to calls went from 12% to 41%, and its failure
+rate stayed at about a third. The body go_to's failure rate fell from 42% to 12%.
+
+Five things, in order of weight:
+
+1. **The tally counts calls that did not fail.** `realmoves_extract.py` reads a call's end off the samples and the next event, and a queue's go_to
+   step off the samples between queue events. 12 of the 41 "failed" go_to calls did not fail: 4 body go_to's that arrived (`action_done arrived`)
+   but were followed by a script whose own go_to walks kept the sample's action name `go_to`, so the call looked "replaced" or "short" (d1 27301,
+   231640, 310994; d3 327843 failed "stuck" 33 s before a death the tally gave it); 6 queue steps whose queue ran on past them or finished (d1 219865,
+   222385, d2 69131, 342491, d3 240488) or whose "stuck" text is the previous queue's (d2 334631: that queue's craft refusal, logged the same tick;
+   d3 229928); 2 refusals (busy with explore; dead). One call it counted done was a death (d3 329871, below).
+2. **The d calls are much harder trips.** Median straight distance 55 tiles against 18 on the regen327 go_to cases; 19 of 53 cases over 100 tiles
+   (16 of 133); 27 of 53 more than 20 rows up or down (21 of 133); 24 of 53 are go_to scripts (25 of 133). On the bench, rc328 reaches 27 of the 53 d
+   cases (body go_to 17 of 29, script 10 of 24), against 80 of 108 body go_to's on regen327.
+3. **Live play: fights, night and the agent's own rules.** 3 deaths in fights, a go_to cancelled by the agent at hp_low mid-fight, 3 queue steps
+   given up after fight cancels, a go_to cancelled 15 ticks after its start for 25 s by heal_below, a knock-back into a shaft. None of these exist on
+   the bench (hostiles cleared every 3 s, day, no tactics).
+4. **The agent's own choices.** 4 calls cancelled or replaced on purpose (a chest or a Life Crystal came into view), one of them 6 tiles short.
+5. **Movement failures that also fail on the bench**: 11 executor stucks and 5 climbs or trips with no way (below), most in two places (a flooded
+   pocket under obsidian at (2886,1209), the house east of spawn).
+
+## The 41 failed go_to calls by cause
+
+"Tally" is the extractor's outcome; "lab" is rc328 on the bench with hostiles cleared (the d cases, `realmoves/solo1222/go_cases.jsonl`,
+each run's 100-minute world with the view record's tiles put back); "-" means no bench case (a refusal or a queue step folded into another case).
+
+| cause | calls (run tick, tally) | lab on rc328 | evidence (OBSERVED unless marked) |
+|---|---|---|---|
+| not a failure (accounting) | d1 27301 repl, 231640 repl, 310994 repl, 219865 short, 222385 short, 35334 busy; d2 69131 short, 342491 short, 334631 stuck, 304604 refused (dead); d3 229928 stuck, 240488 short | reached where replayed | `action_done arrived`, `queue done` or the queue went on past the step; the stuck texts belong to the previous queue |
+| agent's choice | d1 198313 (6 tiles short, a Gold Chest), 338549 (a chest); d3 340958 (a Life Crystal), 348308 (a chest) | d1-019 reached; the others long trips | `cancel_script` / a new queue right after a find |
+| combat: death | d2 269662 (Sapphire Crawlers), d3 9733 (Jungle Bats, HP 23 at the call), d3 324000 (Zombie, spawn, night) | reached (d2-023, d3-050); d3-001 start inside blocks | brain `engage` / `march`, `death` by a creature |
+| combat: the agent cancelled at hp_low | d2 148677 | fails (d2-009, 37 s, its own climb) | `hp_low` then `cancel_action` in the same tick |
+| combat hold: queue step given up after 7 fight cancels | d3 188648, 189638 (no target ever held), d1 329351 (target held) | d3-031 reached in 23 s | samples `fighting; step 1 of 5` every 4 s with target -1, brain `order`; `REFUSED: go_to cancelled` |
+| heal_below cancels | d1 215228 | reached (d1-022) | `tactic:heal FAIL: potion sickness` every 15 ticks, the body never moved, no action end event |
+| knock-back into a shaft (death, tallied done) | d3 329871 | reached without the Zombie | below |
+| goal inside blocks, script loops at the stand | d2 233811 (8 tiles short for 112 s, zombies, shelter at 22 HP) | fails the same way (d2-019, d2-020: 6 tiles off for 90 s) | the body's go_to ends "arrived" at the resolved stand, the script sends it again |
+| executor stuck (route found) | d1 35402 (91 s bobbing in a 2-wide water hole at (3715,384), 976 tiles walked); d1 307452, 313186, 316095 (q), 329351 (s) in the flooded pocket at (2886,1209); d1 343091 (stuck at (2965,1056), cave bats, water); d3 239048 (house east wall), 229448 (q, house, walk_only); d3 26489 (script oscillated 45 s, a body go_to from the same spot arrived in 31 s); d3 64354 (40 s without moving a pixel at (3200,653), night); d3 327843 ((3210,409)) | d1-009, -038, -041, -042, -047, -053 fail; d3-042, d3-039 fail; d3-005, d3-012, d3-051 reach | `a way exists, but the body could not get past`, `no headway`; samples |
+| no route / climb failed | d1 316095 (479 rows up from the pocket), 320777 (Minecart Track blocks the climb's dig); d2 205978 (235 up, a Magic Water Dropper), 290322 (209 up, 10 climbs); d3 227955 (476 down, "no way on foot") | all fail (d1-043, -045; d2-017, -024; d3-038) | the stuck texts |
+
+## The d3 death (1:32:10, x 3066)
+
+What happened (OBSERVED, samples every 30 ticks, the inventory and tile records):
+- `go_to (3064,478)` (the script) walked 150 tiles west along the surface to (3065,406), then went down at 1 row per 30 ticks with x fixed at 3065.7.
+  It was **digging, not climbing down**: Dirt Block +1-3 and a torch every 10 rows in the bag record, and the tile record shows the old shaft at
+  x 3066-3067 open from row 407 to 463 *before* the body got there. The trip planner's shaft step pairs the body's column with the cheaper column
+  beside it, and an open column costs nothing, so the plan dug down x 3065 with the body's box 5 px over the old shaft (INFERRED from the code,
+  `AgentWayfinder` shaft step; the lab replay digs down x 3064-3065 beside it, OBSERVED).
+- A Zombie came down the old shaft (view record: type 332 at (3066.3,425.6) at tick 331673, the body at row 430). Two hits from above, both with
+  `move knock`; after the second the body's x was 3066.6, over the open shaft, and it fell from row 437 to 474 in one second. The fall was measured
+  from row 431 (the first hit): 47 tiles, 22 past the free 25 at 10 a tile, 220 > 100 HP.
+- 8 ticks before the death, at row 473.9 and falling, the script ended "arrived at (3064,478). 4 tiles from": its arrival test was a distance from
+  the body's centre, with no check that the body stood anywhere. Ada's bug report ("said arrived while the body was at the top/side of my old
+  shaft") read the order of events from that message.
+- She wore Shoe Spikes and carried 409 Rope.
+
+What a player does (decompiled `Terraria.Player`, tML 2026.08, ilspycmd 9.1):
+- `Hurt`: knock-back sets `velocity.X = kb * hitDirection`, `velocity.Y = -kb * 7/9` and `fallStart` to the current row. Being knocked about is player
+  behaviour, and is kept.
+- On a rope (`pulley`): `if (velocity.X != 0f) pulley = false;` a hit's knock-back **does** take a player off a rope. `FindPulley` grabs it again only
+  with up or down held and the body's centre over the rope column, so in a 2-wide shaft a knock toward the far wall can leave the player falling.
+  A rope is no protection against this.
+- `WallslideMovement` with `spikedBoots` 1 (Shoe Spikes, Climbing Claws): holding toward a wall that is solid at the feet row and the row under them,
+  while falling faster than 0.5 px a tick, the speed is set to 0.5 (4 with down held) and **`fallStart` is reset every tick**. `spikedBoots` 2 holds the
+  player still. A player falling in a shaft in Shoe Spikes who holds toward either wall slides to the bottom and takes no fall damage, however deep.
+  That is what a careful player in Ada's boots does, both to go down the old shaft in the first place and to catch the knock-back.
+
+Reproduced (`realmoves/solo1222/knock/`, OBSERVED): three cases from the run's tick, the bag and gear of that moment and the tiles the view
+record had (x3-knock-far: the whole script from (3212,412); x3-knock-top: body go_to from the shaft's lip; x3-knock-s: the script from the lip), with a
+Zombie spawned 6 rows over the body and a column west of it the first moment the body is in the air over a 30-row drop under any column of its box
+(`hostile_on_air` with `any_col`). The lab's tracker now waits 2 s after a trial ends (`--rm-settle`): without it the script's mid-fall "arrived"
+ended the trial before the body landed, and the bench counted the death as a reach, as the run's tally did.
+
+| build (2 runs x 3 cases) | deaths | reached |
+|---|---|---|
+| this branch with WALLCATCH, SPIKESLIDE, DIGDROPWALL and ARRIVEGROUND off (rc328's behaviour) | **3 of 6** (x3-knock-top twice; x3-knock-s once: "arrived at (3064,478). 4 tiles from" 3.3 s in, then the death, Ada's sequence) | 3 |
+| this branch (WALLCATCH and SPIKESLIDE on) | **0 of 6** | 3 (the others alive, fighting the Zombie at the shaft's foot when the trial ended) |
+| WALLCATCH off alone (no slide planned, DIGDROPWALL on) | 2 of 3 | 0 |
+| SPIKESLIDE off alone (the dig beside the shaft, WALLCATCH catches the knock) | 0 of 3 | 2 |
+| DIGDROPWALL off alone (the default now) | 0 of 3 | 3 |
+
+Without the Zombie (x3-shaft cases, rc328 against this branch): the same trip digs 93 blocks down beside the old shaft in 37-52 s on rc328; on this
+branch the plan is `walk>(3064,477)`, a slide down the open shaft, arriving in 4-12 s with no fall damage.
+
+Without wall-climb gear (the same cases with Shoe Spikes taken off, `realmoves/solo1222/knockns/`, 2 runs each) the knock at the lip kills
+4 of 6 on this branch's default and 5 of 6 with DIGDROPWALL on: the Zombie in these cases comes the first moment the body is over the hole, at the
+lip, where no dig choice acts, and DIGDROPWALL's detour stuck once more (x3-ns-far). A careful player without spikes has no catch either: a rope does
+not hold against a knock-back (above). What would help is a descent in survivable stages (a platform every 20 rows down a shaft a body has to go down)
+or not standing at a deep lip with a hostile over it; neither is built here (below).
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **WALLCATCH** (`SoldierNPC.AgentWallCatch.cs`, run from `PostAI`): an agent body with wall-climb gear (`Abilities.SpikedBoots`) that is falling where
+  the landing would hurt (rows fallen since the fall start plus the deepest drop under any column of its box past the free 25 + extra, or lava) presses toward a wall beside it
+  (the player's contact test: solid at the feet row and the row under, 1 px past the hitbox) and slides down it at 4 px a tick, its fall start reset
+  every tick, as `Player.WallslideMovement` with the direction and down keys held. With no wall in contact but one within 18 px, it steers toward it at
+  the player's run slowdown and acceleration. A fall whose landing does not hurt is left alone (a player just lands). Ordinary levies are unchanged.
+- **SPIKESLIDE** (`PathSearch.SlideSafe`; the agent profile of `Pathfinder.AFall`, `AgentWayfinder.Fall`, `SoldierNPC.AgentDropSafe`): for a body with
+  wall-climb gear and no wings, a drop deeper than the safe fall is planned (and the ledge check walks off it) when a wall the body can press
+  against (two rows high, in the column beside the falling one) runs beside the drop to within the safe fall of the landing. Not past an agent's
+  own `max_drop` bound, and only while WALLCATCH is on (with it off the slide is not planned: an early build planned it anyway, and 2 of 4 shaft
+  cases fell to their death with WALLCATCH alone off).
+- **DIGDROPWALL**, **off by default** (`LEVY_DIGDROPWALL=1` opts in; `AgentWayfinder` shaft step): a shaft step with an open drop that kills right beside the body (the paired column is the hole, or the
+  column next to the pair is) costs 8 more, so a dig down keeps a column of rock between the body and the hole. A drop the body can slide down
+  (SPIKESLIDE) does not count. Taken off after the A/B: on x3-shaft and x3-knock-far it sent the trip 120 tiles past the goal to a climb that stuck (4 of 4 runs), and on the cases without spikes it did not stop a death (5 of 6 died with it, 4 of 6 without).
+- **ARRIVEGROUND** (`GoToScript.Settled`): the go_to script calls a trip done only with the body on the ground, in a liquid, or still on a rope.
+- **GOTOSTAND** (`GoToScript.Step`): a walk that ended "arrived" or "already at" the stand the body's go_to resolved (the goal inside blocks or in the
+  air), within 12 tiles of the goal, ends the script; it no longer sends the same walk again until its time or the agent runs out.
+- **FIGHTPICKUP** (`ScriptRun.Tick`, `InFight`): while a script waits on seen hostiles the combat AI has not taken up (FIGHTREAL's 3 s pickup window),
+  the body's action goes on; it is cancelled when the combat AI holds a target. OBSERVED in d1-d3: 368 of 598 suspensions never had a target or an
+  engage sample, all 4 s or shorter, and 307 of them came while an action was under way (explore 219, queue 56, mine_until 23, go_to 5), each one
+  cancelling it; in d3 such suspensions recurred every ~4 s while the body bobbed in a shaft (a hostile coming in and out of sight restarts the window). Steps and walks a fight cancelled are counted by the cancels
+  (`FightCancels`), not by the suspensions, so the queue's 6 retries and go_to's resend count real interruptions only.
+- **TACTICSICK** (`TacticsRunner`): `heal_below` reads the body's own potion sickness (`SoldierNPC.PotionSickness`, which `UseItem` refuses on), so it
+  no longer cancels the body's action every 15 ticks for a drink that cannot happen.
+- Tooling: `tools/agents/realmoves_truth.py` (outcomes from end events); the real-move lab's `hostile_on_air` may measure the drop under any column the
+  body covers (`any_col`).
+
+## What still fails (INFERRED unless marked)
+
+- **The flooded pocket at (2886,1209)** (d1, 6 calls over 30 game minutes, OBSERVED; fails on the bench with and without this pass): a pool under an
+  obsidian roof. The executor stops "a way exists, but the body could not get past" at (2886,1209) and (2893,1204), the climbs out are refused by a
+  Minecart Track and by the planner's own climb heads. Candidates: swimming edges the planner takes that the swim executor cannot (a 2-wide gap over
+  water), the obsidian the Iron Pickaxe cannot mine closing the dig legs, the track (furniture) closing the climb column. Not traced to one cause.
+- **A 2-wide water hole at (3715,384)** (d1 35402, OBSERVED in the run and on the bench): the body bobs in it for 80 s; its script counts the bobbing
+  (more than 3 tiles from its anchor) as progress, so it never ends "stuck" by itself (the agent cancelled it after 91 s, 976 tiles walked).
+- **The house east of spawn** (d3 229448, 239048; d3-042 on the bench): from inside the house the walk to the hill east of it stops at the house's
+  inner wall or at the door. Not traced here.
+- **Long climbs** (200+ rows) and the 476-row trip down: climbs blocked by placed objects (a Magic Water Dropper, a Minecart Track); the go_to script's
+  climber gives up after 8-10 tries.
+- **A queue gives a step up after 6 fight cancels** even with a held target (d1 329351): the go_to script resends without a cap. Left as is: the queue's
+  cap is its own design, and with FIGHTPICKUP only real fights count against it.
+- **Lab-only failures** (d1-007, d1-027: real arrived in 3 and 6 s): both start next to the house the run built later; the rewind never removes
+  furniture or doors, so the lab's start has a house the call never saw.
+
+- **The go_to script's loot detours** (OBSERVED): the same 22-tile trip took the body go_to 6 s and the go_to script 47 s in the lab (x3-s31 / x3-q31,
+  4 runs), the script spending most of it on a `go_near` detour to loot it then reached; in the run, the script's trip at d3 190383 spent 25 of 44 s in
+  `go_near`. A detour has no time limit of its own beyond the walk's no-headway clock. Not changed (a detour cap is a design choice).
+- **Without wall-climb gear, a knock at a deep lip** still kills (above).
+## Numbers
+
+**The d cases** (53 cases from d1-d3's 58 go_to calls, tML 08, hostiles cleared, one run each; rc328 = ea0a741, this branch = the final build):
+
+| | rc328 | this branch |
+|---|---|---|
+| all (53) | 27 | **28** |
+| body go_to (29) | 17 | 18 |
+| go_to script (24) | 10 | 10 |
+| deaths / falls / fall damage | 0 / 0 / 0 | 0 / 0 / 0 |
+| bench seconds, all 53 | 2103 | 1968 |
+
+Gained d3-054 (the go_to to the shaft's foot from spawn: 60 s timeout -> 11.8 s, a slide). Lost none. Where a switch acted: d3-052 (the death's own
+trip, without the Zombie) 36.7 s -> 12.7 s; d2-019 and d2-020 end "arrived as near (3645,420) as the body can stand" at 70 s and 61 s instead of looping
+6 tiles off to the 90 s limit (the bench still counts them short: the stand is 5 rows from the goal); d2-023 75 s -> 56 s. An earlier build's slide
+(walls two columns off) took a 27-row fall on d3-056 (19 damage); the final build plans walls beside the falling column only and has no fall there.
+Cases where no switch acted vary between runs by up to 20 s (d1-015 32.6 s and 41.0 s, d1-035 69 s and 90 s), with the same outcome.
+
+**The regen327 set** (worlds per run_bench.sh: the regenerated AdaCmp, `/home/user/solo3128/pristine/AdaCmp.wld`, whose rewind edits match
+regen327's case for case; 325 of the 361 cases: the 36 dig_to, build_up and bridge_to cases without wall-climb gear were left out, since no switch
+of this pass can act on them; one run each):
+
+| | regen327 (3.1.27) | this branch |
+|---|---|---|
+| all (325) | 157 | **233** |
+| body go_to (108) | 64 | **81** (movepass4r's b18bc9f: 80) |
+| go_to script (25) | 9 | 11 |
+| dig_to (101) / build_up (18) / bridge_to (11) / go_near (23) | 36 / 4 / 2 / 17 | 77 / 12 / 8 / 18 |
+| explore / mine_until / return_home / climb_out | 13 / 7 / 3 / 2 | 14 / 7 / 3 / 2 |
+| deaths / fall damage | 0 / 19 | 0 / 0 |
+
+Lost against regen327: seg1-035, seg2-009, seg3-034, squad-084, squad-208 (seg1-035, squad-084 and squad-208 are movepass4r's known three; seg2-009 is
+one of movepass4r's dd241f3 losses; seg3-034 none of this pass's switches acted on).
+
+**A/B: every case where a switch of this pass acted, with all of them off** (rc328's behaviour; the other cases are unchanged code paths):
+
+| | cases | reached off / on | flips | seconds off / on |
+|---|---|---|---|---|
+| regen327 set | 31 (SPIKESLIDE 24, WALLCATCH 5, ARRIVEGROUND 4, GOTOSTAND 2) | 14 / 14 | none | 1596 / 1447 |
+| d cases | 10 | 4 / 5 | gained d3-054 | |
+
+Times where a switch acted: seg1-024 37.7 -> 7.1 s (a slide), seg3-056 81.0 -> 19.7 s and squad-186 67.6 -> 41.6 s (ARRIVEGROUND: the script no
+longer ended on a mid-air pass, then went round again), seg2-002 90.5 -> 64.0 s and seg3-029 86.4 -> 52.5 s (GOTOSTAND). Single-switch A/B on the
+cases where each acted (at most 12 a run): SPIKESLIDE 24 cases 9 / 9, GOTOSTAND 2 cases 0 / 0, ARRIVEGROUND 4 cases 4 / 4; no flips, no deaths.
+FIGHTPICKUP and TACTICSICK never acted on the bench (hostiles cleared, no tactics set).
+
+## Which failures need live play (OBSERVED, the bench above against the run)
+
+Reproduce on the bench with hostiles cleared (rc328 and this branch alike): the flooded pocket (d1-038, -041, -042, -043, -045, -047), the water
+hole (d1-009), the house exit (d3-042, d3-039), the long climbs and trips (d1-051, -053, d2-017, -024, d3-038, -056, -058, at the bench's 60-90 s
+limits), the goal-inside-blocks loop (d2-019, -020; ended by GOTOSTAND).
+Fail only live (reach on the bench): the three fight deaths' trips (d2-023, d3-050), the queue steps given up after fight cancels (d3-031 in 23 s),
+the heal_below cancel (d1-022), d3-051 ((3210,409)) and d3-012 (40 s without moving a pixel at (3200,653) at night, no hits, brain `order`; not
+found), the knock-back death (d3-052 without the Zombie). The fight-cancel replay (x3-q31: the queue with the run's piranhas, jellyfish, bat and
+shelly spawned) did not reproduce the suspensions in the lab (2 runs each, FIGHTPICKUP on and off, all reached in 6-23 s): FIGHTPICKUP's effect on
+those three calls is INFERRED from the run's samples and the code, not measured.
+## Proposals for ordinary levies (not applied)
+
+- WALLCATCH for an ordinary levy wearing wall-climb gear when fall damage is on for it (`SoldiersTakeFallDamage`): it is what a player does with the
+  same accessory. With the default (no fall damage) it changes nothing.
+- SPIKESLIDE in the ordinary profile of the route planner: a levy with spikes could take a shaft down instead of walking round. Changes routes, so
+  Eve's call.

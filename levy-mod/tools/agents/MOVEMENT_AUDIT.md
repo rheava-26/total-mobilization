@@ -1383,3 +1383,21 @@ those three calls is INFERRED from the run's samples and the code, not measured.
   same accessory. With the default (no fall damage) it changes nothing.
 - SPIKESLIDE in the ordinary profile of the route planner: a levy with spikes could take a shaft down instead of walking round. Changes routes, so
   Eve's call.
+
+## Gates (the final build, tML 08)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, lab dir `realgoto-lab/labC`): **607 pass / 2 fail**, 74 exception lines (the lab's own
+  injected faults, as in every pass since movepass3). The two:
+  - the respawn world-load check ("a saved body put back at world load over a 40-tile shaft appears on the floor beside it"). It flakes on rc328 too,
+    in its own section (`AL_ONLY_RESPAWN=1`): rc328 fails it 2 of 2, this branch 1 of 3, this branch with WALLCATCH and SPIKESLIDE off 1 of 2. In every
+    failure the body is alive and unhurt but sampled 2 rows over the floor (mid-hop) 5 s after placement; a 5th run on this branch was cut by a restart.
+  - the shared-scan perf check, 1.12 ms per tick against the 1.0 ms bar (0.48-0.76 in earlier passes' full labs). The scan is perception code
+    this pass does not touch; not rerun (another job was waiting for the cores), so load noise is INFERRED, not shown.
+- **Movement lab** (`AL_ONLY_MOVE=1`, 219 trials, one run each): rc328 153 reached, 2 deaths (real05-underground, real-explore2); this branch 152, 1 death
+  (real-dig2); stuck spells 411 -> 412. Gained real-explore0; lost real-dig2 and real-dighold2. Both of those died or stopped on the Rolling Cactus at
+  (828,382), the start-tile cactus that earlier trials knock loose (combatleash); no switch of this pass acted on them. ARRIVEGROUND acted on 15 script
+  trials and FIGHTPICKUP on real-explore2, none of them flipped.
+- **CombatHarness travel, ordinary levies** (15 levies, 900 tiles, ShipWorld copy, two runs each): rc328 15/15 arrived, 5713 and 5693 ticks, 105 of 105
+  routes; this branch 15/15, 5689 and 5689 ticks, 105 of 105 routes. Every change is behind an agent check (`AgentParity.IsAgent`, the agent profile
+  of the planners, the scripts).
+- Section checks: `AL_ONLY_SYS=1` 65/0.

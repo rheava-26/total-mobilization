@@ -83,7 +83,7 @@ namespace Levy.Common.Agents.Body
 		private static readonly PriorityQueue<int, float> _pq = new();
 		/// <summary>The nearest place (by swim time) where the body's head is out of water and it can stay there: a floor to stand on, or the top of the water. The way there in feet tiles (start excluded) and its ticks;
 		/// false when none is within <see cref="R"/> tiles through open water and air (a flooded pocket sealed by rock).</summary>
-		internal static bool WayToAir(Point start, List<Point> way, out float ticks, out bool land)
+		internal static bool WayToAir(Point start, List<Point> way, out float ticks, out bool land, List<Point> ban = null)
 		{
 			way.Clear(); ticks = 0; land = false;
 			if (++_gen == int.MaxValue) { Array.Clear(_stamp, 0, _stamp.Length); _gen = 1; }
@@ -96,7 +96,7 @@ namespace Levy.Common.Agents.Body
 			{
 				if (pr > _g[cur] + 0.01f) continue;
 				int cx = ox + cur % W, cy = oy + cur / W;
-				if (cur != si && !HeadWetAt(cx, cy) && (PathSearch.AStand(cx, cy) || Wet(cx, cy) || Wet(cx, cy - 1))) { found = cur; land = PathSearch.AStand(cx, cy); break; }
+				if (cur != si && !HeadWetAt(cx, cy) && (PathSearch.AStand(cx, cy) || Wet(cx, cy) || Wet(cx, cy - 1)) && !Banned(ban, cx, cy)) { found = cur; land = PathSearch.AStand(cx, cy); break; }
 				for (int dy = -1; dy <= 1; dy++)
 					for (int dx = -1; dx <= 1; dx++)
 					{
@@ -117,6 +117,8 @@ namespace Levy.Common.Agents.Body
 			way.Reverse();
 			return true;
 		}
+
+		private static bool Banned(List<Point> ban, int x, int y) { if (ban == null) return false; foreach (var p in ban) if (Math.Abs(p.X - x) <= 2 && Math.Abs(p.Y - y) <= 2) return true; return false; }
 
 		// ---------------------------------------------------------------- the reflex (AgentBody.Tick)
 		/// <summary>Per body: the surfacing in hand, and the watch's own state.</summary>
@@ -189,7 +191,7 @@ namespace Levy.Common.Agents.Body
 		public string Progress = "";
 		private readonly bool _back; private List<Point> _bw; private int _j, _bNo; private float _bBest = float.MaxValue; public bool Back;
 		/// <summary><paramref name="back"/>: after the breath the body swims back down the same way to where it turned (a dig goes on at its face: the dig's own steps down a flooded shaft wait on a floor each row).</summary>
-		private readonly float _est; public float Pace = -1f;
+		private readonly float _est; public float Pace = -1f; private readonly List<Point> _ban = new();
 		public SurfaceAction(List<Point> way, Point from, bool back = false, float est = 0f) { _est = est; _way = new List<Point>(way); From = from; Air = way.Count > 0 ? way[^1] : from; _back = back; }
 
 		/// <summary>One tick. True when done (the meter full again, or the way could not be swum: <paramref name="why"/> says which).</summary>
@@ -227,13 +229,13 @@ namespace Levy.Common.Agents.Body
 				tgt = _way.Count > 0 ? _way[Math.Min(_i, _way.Count - 1)] : Air;
 				float d = Vector2.Distance(n.Bottom, TileNav.BottomCentre(Air.X, Air.Y));
 				if (d < _best - 4f) { _best = d; _noGain = 0; }
-				else if (++_noGain > 90)
+				else if (++_noGain > 60)
 				{
 					// no headway toward the air for 1.5 s: the way is found again from here (the water moved, a current, a body in the way)
 					_noGain = 0; _best = float.MaxValue;
 					if (++_replans > 3) { why = "the way up made no headway"; return true; }
-					var w = new List<Point>();
-					if (!BreathGuard.WayToAir(f, w, out _, out _)) { why = "no air within reach any more"; return true; }
+					var w = new List<Point>(); _ban.Add(Air);   // (the air it could not get to is not tried again: seg3-031 swam at a dry cell beside it for 6 s, the same one each time)
+					if (!BreathGuard.WayToAir(f, w, out _, out _, _ban) && !BreathGuard.WayToAir(f, w, out _, out _)) { why = "no air within reach any more"; return true; }
 					_way.Clear(); _way.AddRange(w); _i = 0; Air = w.Count > 0 ? w[^1] : f;
 					BreathGuard.Note($"surface: replanned from ({f.X},{f.Y}) to ({Air.X},{Air.Y})");
 				}

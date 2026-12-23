@@ -1,10 +1,11 @@
 LESSONS
-- Day 1 surface W of spawn (~x3060): Wulfrum Gyrators/Rovers hit 8-13 each, took me 100->17 with copper sword + wood armor. Fight with Wooden Boomerang (ranged) instead.
+- Day 1 surface W of spawn (~x3060): Wulfrum Gyrators/Rovers hit 8-13 each. Wood armor + copper is weak; boomerang ok.
 - World freezes on events: call resume or any act.
+- Night 1 jungle surface: zombies 23-25/hit, died. Day 2 jungle underground (3761,439): Jungle Bats hit 35-38, died fast. Jungle is too much until real armor (iron+ / more HP).
+- Living tree shaft: platforms block digging; mine the platforms (body_mine) then drop.
 PEOPLE & WORLD
-- Spawn ~ (3204,404). Guide Jacob (npc1), Automaton 113-ATO (npc2). Work Bench at (3225,401).
+- Spawn ~ (3176,407). Guide Jacob (npc1), Automaton 113-ATO (npc2). Work Bench at (3225,401).
 - Crimson somewhere W/SW (Perforator Cyst seen).
+- Jungle starts ~x3650 E. Living tree at (3761,380-440), chest looted. Cave entrance (3640,420). Tin ore (3704,400) underwater, (3472,384).
 WISH LIST
-- torches (gel), iron/lead for better pick & armor, healing potions, chests in caves
-- Night 1, jungle living tree (3761,400): zombies did 23-25/hit, died at 3 HP while go_to busy (couldn't drink potion). Set heal_below tactic; avoid surface at night with wood armor.
-- Living tree in jungle at ~(3761,380-430): shaft down, probably chest at bottom. Rope x22 dropped at (3751,410). Cave entrance at (3640,420). Tin ore at (3704,400) underwater.
+- iron anvil, more ore (forest caves), better armor, life crystals, a merchant

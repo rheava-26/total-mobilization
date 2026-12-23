@@ -1,8 +1,12 @@
 LESSONS
-- Crimson starts ~x2850 west of spawn (spawn ~3200,404). Jungle surface from ~x3650 east; jungle bats hit 17-18 on wood armor.
-- Living wood tree at (3759,408) had chest #235 at (3788,477) under it (looted).
+- Crimson starts ~x2850 west of spawn (spawn ~3200,404). Jungle surface from ~x3650 east.
+- Underground jungle with wood armor (def 5): bats/spiked slimes/hornets hit 17-47, burned through 13 healing pots worth; ran out of 270 throwing knives. Need real armor before going back.
+- Jungle water pools hide piranhas (20+ dmg each).
+- Living-wood tree (3759,408); jungle cabins ~(3840-3900,590-600) looted; Draedon lab (3896-3955,810-880) looted; crystal chest (3928,786) looted.
 PEOPLE/WORLD
-- Guide Jacob Bryson, Automaton 113-ATO at spawn. Work Bench at (3216,403).
+- Guide Jacob Bryson, Automaton 113-ATO at spawn.
+- My house at spawn x3197-3213 y402-406 (valid, empty for Merchant). Chest #378 inside (lab parts, schematic, seeds, misc). Anvil at (3204,405). Work Bench (3216,403).
 - Cave entrance at (3640,420).
 WISH LIST
-- anvil (have 8 iron bars), better pick, Merchant, more chests underground
+- armor (need ore + furnace), Merchant, better weapon, more life crystals
+- House blocks the walk east at spawn: from the left door, walk 6 left then hold right+jump to hop over the roof.

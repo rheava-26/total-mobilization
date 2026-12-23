@@ -4953,7 +4953,7 @@ def rm_trial(tk, adm, c, terr, jump):
             rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
                              "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
             drops = []
-            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
+            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000], **({"platforms": True} if c.get("rewind_platforms") else {})) or {}).get("drops") or []
             rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
             if c.get("trees"):   # the case asks for the view's trees back (the rewind leaves non-solid tiles alone): a trunk tile on every open cell the view saw a tree in
                 tx0, tx1, ty0, ty1 = t["box"]; wx0, wx1, wy0, wy1 = w["box"]; tid = next((k for k, n in t["pal"].items() if n == "Trees"), None); put = []

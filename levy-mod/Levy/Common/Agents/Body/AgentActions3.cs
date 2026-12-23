@@ -257,7 +257,7 @@ namespace Levy.Common.Agents.Body
 			int safe = 25 + (ab?.ExtraFall ?? 0);
 			if (rows + 1 <= safe) return null;
 			int dmg = (rows + 1 - safe) * 10;
-			return $"dig stopped: the next row down opens a drop of {rows + 1} tiles under you at ({x},{y + rows}); a fall that far costs about {dmg} life (you have {b.Npc.NPC.life}). Hang rope as you dig (body_dig_hold down puts rope behind you), place a platform below, or dig beside it";
+			return $"dig stopped: the next row down opens a drop of {rows + 1} tiles under you at ({x},{y + rows}); a fall that far costs about {dmg} life (you have {b.Npc.NPC.life}). " + (DigDrop.On && DigDrop.RopeOn ? "With rope in the bag, body_dig_hold down hangs it down beside the last block and climbs down it (the rope a dig hangs behind it does not catch a fall); or dig beside it, or find another way down" : "Hang rope as you dig (body_dig_hold down puts rope behind you), place a platform below, or dig beside it");
 		}
 
 		public override AgentActionResult Tick(AgentBody b)

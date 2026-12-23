@@ -112,6 +112,7 @@ namespace Levy.Content.NPCs
 			// it only stands in for the goal-below test of the platform-drop block below, which still checks the floor and lava under him before arming.
 			bool brainDropRequest = WantsToFallThrough && _fallThroughTicks <= 0;
 			if (Abilities.AgentNav && _pathFromRoute && _path.Count > 0) brainDropRequest = false;   // (agent) on a planned route a platform is dropped through where the route goes down it, not wherever the goal lies lower: a platform bridge over a pit is walked across
+			else if (brainDropRequest && PathSearch.LevySpikesOn && _pathFromRoute && _path.Count > 0 && PlatformDropOntoHazard()) { brainDropRequest = false; LevyDropRefusals++; SwitchHits.Hit("LEVYSPIKES"); }   // (LEVYSPIKES) a route that walks a platform bridge over spikes is not left by a drop onto them: only where the route itself goes down
 			if (_fallThroughTicks > 0) { _fallThroughTicks--; WantsToFallThrough = _fallThroughTicks > 0; }
 			else WantsToFallThrough = false;
 			if (_dashCooldown > 0) _dashCooldown--;
@@ -1303,8 +1304,20 @@ namespace Levy.Content.NPCs
 		/// rule): it steps off the floor's side. Agent bodies keep their own switches. The lab flips both at run time.
 		/// </summary>
 		internal static bool LevyHoleOn = Environment.GetEnvironmentVariable("LEVY_LEVYHOLE") != "0", LevyLipOn = Environment.GetEnvironmentVariable("LEVY_LEVYLIP") != "0";
-		/// <summary>Times the two rules acted for an ordinary levy (the travel lab reads them).</summary>
-		internal static long LevyHoleNudges, LevyLipSides;
+		/// <summary>Times the two rules acted for an ordinary levy (the travel lab reads them), and the drops through a platform onto a tile that hurts that a route walking the platform refused (LEVYSPIKES).</summary>
+		internal static long LevyHoleNudges, LevyLipSides, LevyDropRefusals;
+		/// <summary>(LEVYSPIKES) A drop through the platform under the body would land touching a tile that hurts (PathSearch.LHazard where the fall from any of the body's columns ends).</summary>
+		private bool PlatformDropOntoHazard()
+		{
+			var npc = NPC; int fy = TileNav.FeetTile(npc.Bottom).Y, x0 = (int)(npc.position.X / 16f), x1 = (int)((npc.position.X + npc.width - 1f) / 16f);
+			for (int x = x0; x <= x1; x++)
+			{
+				if (!TileNav.IsPlatform(x, fy + 1) || TileNav.IsSolid(x, fy + 1)) continue;
+				int d = TileNav.DropDepth(x, fy + 1);
+				if (d >= 0 && PathSearch.LHazard(x, fy + 1 + d, Abilities.HotSafe)) { DropWhy = "hazard"; return true; }
+			}
+			return false;
+		}
 		/// <summary>The body stands with one edge of its box on the floor and the other over an open hole: the side to step toward to drop into it (0 = none).</summary>
 		internal int HoleEdgeSide()
 		{

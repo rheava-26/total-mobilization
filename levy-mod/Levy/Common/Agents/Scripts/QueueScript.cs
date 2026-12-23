@@ -84,7 +84,7 @@ namespace Levy.Common.Agents.Scripts
 					{
 						Out($"step {_next + 1} {st.Action}: until '{st.Until}' held"); Advance(); continue;
 					}
-					bool fightCancelled = lr != null && !lr.Ok && _instant == null && Suspensions != _suspAtIssue;
+					bool fightCancelled = lr != null && !lr.Ok && _instant == null && CancelMark != _suspAtIssue;
 					if (fightCancelled && _retries++ < MaxRetries) { _issued = false; Note = $"step {_next + 1} ({st.Action}) was interrupted by a fight; starting it again"; continue; }
 					if (lr != null && !lr.Ok) return Refused(_next, lr.Reason);
 					if (st.Until != null)
@@ -110,7 +110,7 @@ namespace Levy.Common.Agents.Scripts
 				Actions++;
 				if (r == null || !r.Ok) { ActionsFailed++; return Refused(_next, r?.Reason ?? "null"); }
 				Note = $"step {_next + 1} {s.Action}";
-				_suspAtIssue = Suspensions; Progressed();
+				_suspAtIssue = CancelMark; Progressed();
 				_issued = true; _untilHit = false;
 				_instant = body.IsBusy ? null : r; // an action that finished at the call (a craft, a select): its result is the one returned
 			}

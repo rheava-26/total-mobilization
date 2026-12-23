@@ -505,6 +505,21 @@ namespace Levy.Common.Agents.Scripts
 			label = "home"; return new Point(Main.spawnTileX, Main.spawnTileY - 2);
 		}
 
+		/// <summary>Lab switch: LEVY_ARRIVEGROUND=0 lets go_to report "arrived" for a body that passes within 4 tiles of the goal in the air (A/B).</summary>
+		public static readonly bool ArriveGroundOn = Environment.GetEnvironmentVariable("LEVY_ARRIVEGROUND") != "0";
+		/// <summary>(agent) The body is where it can stop: on the ground, in a liquid, or holding a rope. A body falling past the goal has not arrived (d3 1:32:10: "arrived ... 4 tiles from (3064,478)" 8 ticks before a 47-tile fall killed it).</summary>
+		private bool Settled()
+		{
+			if (!ArriveGroundOn || !(A.Soldier is global::Levy.Content.NPCs.SoldierNPC sn)) return true;
+			var c = sn.NPC.Center; bool rope = Math.Abs(sn.NPC.velocity.Y) < 1f && global::Levy.Common.Agents.Body.Ropes.IsRope((int)(c.X / 16f), (int)(c.Y / 16f));
+			if (sn.AgentGrounded || sn.NPC.wet || rope) return true;
+			global::Levy.Common.Movement.SwitchHits.Hit("ARRIVEGROUND"); return false;
+		}
+		/// <summary>Lab switch: LEVY_GOTOSTAND=0 makes go_to wait for the body within 4 tiles of the raw goal however the walk ended (A/B).</summary>
+		public static readonly bool GotoStandOn = Environment.GetEnvironmentVariable("LEVY_GOTOSTAND") != "0";
+		/// <summary>How far from the raw goal the stand the walk resolved may lie for go_to to call the trip done there.</summary>
+		public const float GotoStandTiles = 12f;
+		private static string Shorten(string t) { t = t ?? ""; int i = t.IndexOf(" (bag:", StringComparison.Ordinal); if (i > 0) t = t.Substring(0, i); return t.Length <= 160 ? t : t.Substring(0, 157) + "..."; }
 		private bool _goalChecked; private int _suspAtSend;
 		/// <summary>Lab switch: LEVY_GOTOCLIMB=0 lets a go_to or return_home trip that makes no headway under a goal high above run until the script's own no-progress stop.</summary>
 		internal static readonly bool GotoClimbOn = Environment.GetEnvironmentVariable("LEVY_GOTOCLIMB") != "0";
@@ -516,7 +531,7 @@ namespace Levy.Common.Agents.Scripts
 				_goalChecked = true;
 				if (!Home && Bnd != null && !Bnd.Empty && Bnd.Violation(A, _target.X, _target.Y) is string gv) return $"refused: the goal {_label} is outside your bounds ({gv}); go somewhere inside them or widen them (set_bounds, or this script's bounds argument)";
 			}
-			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4) return "arrived at " + _label;
+			if (Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= 4 && Settled()) return "arrived at " + _label;
 			if (_climber != null)
 			{
 				switch (_climber.Step(body))
@@ -569,7 +584,11 @@ namespace Levy.Common.Agents.Scripts
 				}
 			}
 			if (Home && Body.Trail.On && !_crumbOff && body is Body.AgentBody && CrumbStep(body)) return null;
-			if (_sent && body.LastResult != null && !body.LastResult.Ok && Suspensions != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
+			// (agent) the walk ended where it says it can get: the goal is inside blocks or in the air and the body stands on the nearest tile it can (the body's go_to resolves that stand). The script took only
+			// "within 4 tiles of the raw goal" and sent the same walk again for as long as it ran: d2 1:05 ("8 tiles from (3645,420)" for 112 s at night while zombies took Ada to 22 HP), d2-019 / d2-020 on the bench (LEVY_GOTOSTAND)
+			if (GotoStandOn && _sent && body.LastResult != null && body.LastResult.Ok && Settled() && Vector2.Distance(body.Position / 16f, _target.ToVector2()) <= GotoStandTiles)
+			{ global::Levy.Common.Movement.SwitchHits.Hit("GOTOSTAND"); return $"arrived as near {_label} as the body can stand: {Shorten(body.LastResult.Reason)}"; }
+			if (_sent && body.LastResult != null && !body.LastResult.Ok && CancelMark != _suspAtSend) { _sent = false; Note = "walk interrupted by a fight; going on"; Progressed(); } // a fight cancelled the walk: not a refusal, send it again
 			if (_sent && body.LastResult != null && !body.LastResult.Ok)
 			{
 				var f = body.FeetTile; string why = body.LastResult.Reason;
@@ -581,7 +600,7 @@ namespace Levy.Common.Agents.Scripts
 				}
 				Refusals++; Note = "go_to refused: " + why; if (Refusals >= 3) { Finish("stuck", "cannot reach " + _label + ": " + why); }
 			}
-			_suspAtSend = Suspensions; _sent = Do("go to " + _label, () => body.GoTo(_target)); _wBestY = int.MaxValue; _wBestD = float.MaxValue; _wTicks = 0;
+			_suspAtSend = CancelMark; _sent = Do("go to " + _label, () => body.GoTo(_target)); _wBestY = int.MaxValue; _wBestD = float.MaxValue; _wTicks = 0;
 			return null;
 		}
 		// ---- (agent) back the way the body came (LEVY_BREADCRUMB): home deep above and the trail leads there, so the trip goes back along the trail a stretch at a time, each stretch a go_to of its own
@@ -607,7 +626,7 @@ namespace Levy.Common.Agents.Scripts
 			{
 				_crumbSent = false; var lr = body.LastResult;
 				if (lr != null && lr.Ok) { _ci = Math.Max(_ci, _cTarget); _crumbFails = 0; _crumbLeg = CrumbLegTiles; Progressed(); }
-				else if (Suspensions == _suspAtSend)
+				else if (CancelMark == _suspAtSend)   // (merge glue: the trail's walks count fight cancels the way realgoto's FIGHTPICKUP does; CancelMark is Suspensions with LEVY_FIGHTPICKUP=0)
 				{
 					_crumbFails++; _crumbLeg = Math.Max(6, _crumbLeg / 2);
 					if (_crumbFails >= 3) { _crumbOff = true; Note = "the way it came is blocked (" + Trim(lr?.Reason) + "); going straight home"; return false; }
@@ -623,7 +642,7 @@ namespace Levy.Common.Agents.Scripts
 				if (j > _ci && (len + d > _crumbLeg || Vector2.Distance(_crumb[j + 1].ToVector2(), f.ToVector2()) > 28)) break;
 				len += d; j++;
 			}
-			_cTarget = j; var pt = _crumb[j]; _suspAtSend = Suspensions;
+			_cTarget = j; var pt = _crumb[j]; _suspAtSend = CancelMark;
 			_crumbSent = Do($"go back the way it came, to ({pt.X},{pt.Y})", () => body.GoTo(pt));
 			if (_crumbSent) { Note = $"back the way it came: point {j} of {_crumb.Count - 1} on the trail home"; return true; }
 			if (++_crumbFails >= 3) { _crumbOff = true; return false; }

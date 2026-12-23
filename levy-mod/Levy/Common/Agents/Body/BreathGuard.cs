@@ -20,16 +20,16 @@ namespace Levy.Common.Agents.Body
 	internal static class BreathGuard
 	{
 		/// <summary>LEVY_BREATH=0: no surfacing reflex (the body dives on until its action ends or it drowns, as before).</summary>
-		internal static readonly bool On = Environment.GetEnvironmentVariable("LEVY_BREATH") != "0";
+		internal static bool On = Environment.GetEnvironmentVariable("LEVY_BREATH") != "0";
 		/// <summary>LEVY_BREATHPLAN=0: the route search and the trip planner take any stretch under water, however long.</summary>
-		internal static readonly bool PlanOn = Environment.GetEnvironmentVariable("LEVY_BREATHPLAN") != "0";
+		internal static bool PlanOn = Environment.GetEnvironmentVariable("LEVY_BREATHPLAN") != "0";
 		/// <summary>LEVY_BREATHLOW=0: no breath_low event.</summary>
-		internal static readonly bool EventOn = Environment.GetEnvironmentVariable("LEVY_BREATHLOW") != "0";
+		internal static bool EventOn = Environment.GetEnvironmentVariable("LEVY_BREATHLOW") != "0";
 
 		/// <summary>The share of a full breath a planned dive may use (the rest is the margin: the walk is slower than planned, the water moves, a fight).</summary>
 		internal const float PlanShare = 0.6f;
-		/// <summary>Ticks a swim step takes, by direction (measured on the bench: about 3 px a tick up, 1.6 across).</summary>
-		internal const float TicksUp = 6f, TicksSide = 10f, TicksDown = 8f;
+		/// <summary>Ticks a swim step takes, by direction (measured on the bench, fix10b: 18 to 20 rows up in 250 to 270 ticks, about 13 a row; a wet NPC moves at half its velocity).</summary>
+		internal const float TicksUp = 13f, TicksSide = 14f, TicksDown = 10f;
 
 		/// <summary>Surfacings started so far (the lab reads the change over a trial).</summary>
 		public static long Surfacings, Futile, Events;
@@ -221,7 +221,9 @@ namespace Levy.Common.Agents.Body
 			}
 			// the goal is the step's feet tile; when it is above the feet the body swims up (SoldierNPC.SwimAssist); held a row over the air while it breathes in water
 			Vector2 g = TileNav.BottomCentre(tgt.X, tgt.Y);
-			if (Breathing && !PathSearch.AStand(tgt.X, tgt.Y)) g.Y -= 18f;
+			// (the swim up only pushes while the goal is more than a tile over the feet: SoldierNPC.SwimAssist) a step up is aimed a little higher, and the water's top a row over the air, so the head comes out
+			bool top = (Breathing || tgt == Air) && !PathSearch.AStand(tgt.X, tgt.Y);
+			if (top) g.Y -= 24f; else if (tgt.Y < f.Y) g.Y -= 10f;
 			b.Goal = g; b.Steer = true; b.Still = false; b.KeyDropMode = 0; b.JumpHeld = false;
 			Progress = Breathing ? $"breathing at the surface ({s.Dummy.breath}/{s.Dummy.breathMax})" : $"swimming up for air to ({Air.X},{Air.Y}), breath {s.Dummy.breath}/{s.Dummy.breathMax}";
 			return false;

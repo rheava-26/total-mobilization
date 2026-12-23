@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 01:25 quiet: breath 3e0b234 started (solo); climbhome's movelab running (~02:15); realgoto rerunning its full lab.
       - 00:41 the squad container restarted AGAIN (while the host was in a foreground loop, so restarts aren't only idle reclaims). realgoto was resumed at 00:42 from its transcript; nothing lost (origin = worktree 35cc3ea); its per-switch A/B finished before. Its full lab is being rerun; ETA slips about 1 h.
       - 00:39 climbhome gates (b6b89c7): full lab 648/1 (the respawn flake: alone 21/0 ×2 on the tip, base 20/1); harness identical; recall kits OK (the potion used up, the mirror kept); movelab running (~02:15).
         - ⚠ INTERACTION FOUND by climbhome: with parity2's AGENTDROWN, 6/10 of the bench's WET cases DROWN (0 with AGENTDROWN=0). The movement doesn't manage breath (parity2 noted that the planner ignores long dives).

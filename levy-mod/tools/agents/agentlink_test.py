@@ -1184,24 +1184,32 @@ def e2e_parity2(tk, adm):
             time.sleep(0.4)
         return w, None
 
+    def duty(cmd, **kw):
+        """an officer read in a tick the officer is on duty: on this dedicated lab server the stand-in commander's slot 0 drops its active flag between hooks, and an officer whose commander is off line is off duty that tick"""
+        for k in range(40):
+            r = admin(cmd, **kw)
+            if r.get("on_duty_now", 1) > 0: r["reads"] = k + 1; return r
+            time.sleep(0.1)
+        return r
+
     def g_officers():
         ready(S); admin("lab_p2_levies", n=1, x=S - 2, y=F); time.sleep(1.0)
         try:
             # the passive services: the Arms Dealer (aim and free ammo) and the Guide (aim, volley) held 4 tiles off
             ad, ado = officer(19, 4)
             check("parity3 officers: a lab officer (the Arms Dealer) is on duty for the stand-in commander", ado is not None, json.dumps(admin("lab_p3_officers")))
-            sp = admin("lab_p3_support", agent=aid); note(f"parity3 AGENTOFFICERS Arms Dealer: {json.dumps(sp)}")
+            sp = duty("lab_p3_support", agent=aid); note(f"parity3 AGENTOFFICERS Arms Dealer: {json.dumps(sp)}")
             check("parity3 AGENTOFFICERS: with the switch off the Arms Dealer near the agent body steadies its aim and makes its ammo free (the levy rule)", sp["off"]["agent_aim"] < 1 and sp["off"]["agent_free_ammo"], json.dumps(sp["off"]))
             check("parity3 AGENTOFFICERS: with it on the agent body aims and spends ammo as a player; the ordinary levy beside it keeps both in both arms", sp["on"]["agent_aim"] == 1 and not sp["on"]["agent_free_ammo"] and sp["on"]["control_aim"] < 1 and sp["on"]["control_free_ammo"] and sp["off"]["control_free_ammo"], json.dumps(sp))
             admin("lab_p3_officer", remove=True); time.sleep(0.5)
             gd, gdo = officer(22, 4)
-            vo = admin("lab_p3_volley", agent=aid); note(f"parity3 AGENTOFFICERS Guide volley: {json.dumps(vo)}")
+            vo = duty("lab_p3_volley", agent=aid); note(f"parity3 AGENTOFFICERS Guide volley: {json.dumps(vo)}")
             check("parity3 AGENTOFFICERS: with the switch off the Guide's volley pulls the agent body's next shot forward (the levy rule); with it on it does not, and the ordinary levy's is pulled in both arms", vo["off"]["agent_cooldown"] == 0 and vo["on"]["agent_cooldown"] == 3 and vo["on"]["control_cooldown"] == 0 and vo["off"]["control_cooldown"] == 0, json.dumps(vo))
             admin("lab_p3_officer", remove=True); time.sleep(0.5)
             # the Witch Doctor's venom on the agent body's hits, a held zombie the target
             z = spawn(3, S + 6, F - 1, hold=True); admin("lab_npc", who=z, life=5000)
             wd, wdo = officer(228, 4)
-            ve = admin("lab_p3_venom", agent=aid, target=z, n=40); note(f"parity3 AGENTOFFICERS venom: {json.dumps(ve)}")
+            ve = duty("lab_p3_venom", agent=aid, target=z, n=40); note(f"parity3 AGENTOFFICERS venom: {json.dumps(ve)}")
             check("parity3 AGENTOFFICERS: with the switch off the Witch Doctor's venom rides the agent body's hits (the levy rule); with it on none of its 40 hits envenom, while the ordinary levy's do in both arms", ve["off"]["agent_envenomed"] > 0 and ve["on"]["agent_envenomed"] == 0 and ve["on"]["control_envenomed"] > 0 and ve["off"]["control_envenomed"] > 0, json.dumps(ve))
             admin("lab_p3_officer", remove=True); time.sleep(0.5)
             # the marks' amp (the Dryad's and the Tax Collector's shred) and the Demolitionist's grenades need no officer on the field to be read
@@ -1214,6 +1222,7 @@ def e2e_parity2(tk, adm):
             def hurt(frac):
                 admin("lab_p2_life", agent=aid, life=int(admin("lab_p2_body", agent=aid)["life_max"] * frac), clear_sickness=True)
                 admin("lab_p3_hurt_control", frac=frac)
+            admin("lab_p2_pin", agent=aid, x=S, y=F)   # the body held at its spot for the paid officers' trials (the nearest soldier is served first)
             def nurse_trial():
                 time.sleep(5.5); hurt(0.5); time.sleep(3.0)
                 b = admin("lab_p2_body", agent=aid); c = admin("lab_p3_hurt_control", read=True)
@@ -1233,14 +1242,20 @@ def e2e_parity2(tk, adm):
             check("parity3 AGENTOFFICERS: with it on he hands it nothing (no sickness, still hurt), and the ordinary levy beside it gets its potion in both arms", on["agent_sickness"] == 0 and on["agent_life"] < on["agent_max"] * 0.5 and on["control_sickness"] > 0 and off["control_sickness"] > 0, json.dumps(on))
             admin("lab_p3_officer", remove=True); time.sleep(0.5); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
             def goblin_trial():
-                admin("lab_ov_kit", agent=aid, weapon=kit0_type); admin("lab_p3_hurt_control", weapon=kit0_type); time.sleep(9.0)
-                return dict(agent=admin("lab_p3_hurt_control", read=True, agent=aid)["agent_weapon"], control=admin("lab_p3_hurt_control", read=True)["weapon"])
+                # one weapon a visit (every 4 s), the nearest first: the body held 3 tiles from him, the control 5; wait for the visit that changes a weapon, then one more visit
+                admin("lab_ov_kit", agent=aid, weapon=kit0_type); admin("lab_p3_hurt_control", weapon=kit0_type); t0 = time.time(); seen = None
+                while time.time() - t0 < 16.0:
+                    time.sleep(0.5); r = admin("lab_p3_hurt_control", read=True, agent=aid)
+                    if seen is None and (r["agent_weapon"] != "Copper Shortsword" or r["weapon"] != "Copper Shortsword"): seen = time.time()
+                    if seen is not None and time.time() - seen > 4.5: break
+                r = admin("lab_p3_hurt_control", read=True, agent=aid)
+                return dict(agent=r["agent_weapon"], control=r["weapon"], secs=round(time.time() - t0, 1))
             gb, gbo = officer(107, 3)
             off, on = ab("AGENTOFFICERS", goblin_trial)
             check("parity3 AGENTOFFICERS: with the switch off the Goblin Tinkerer rerolls the agent body's plain weapon (the levy rule); with it on he leaves it plain and rerolls the ordinary levy's", off["agent"] != "Copper Shortsword" and on["agent"] == "Copper Shortsword" and on["control"] != "Copper Shortsword", f"off {off} on {on}")
             admin("lab_p3_officer", remove=True); admin("lab_ov_kit", agent=aid, weapon=kit0_type)
         finally:
-            clear(); adm_try("lab_p3_officer", remove=True); admin("lab_p2_levies", drop=True); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
+            clear(); adm_try("lab_p2_pin", agent=aid, off=True); adm_try("lab_p3_officer", remove=True); admin("lab_p2_levies", drop=True); admin("lab_heal"); admin("lab_p2_life", agent=aid, life=10 ** 6, clear_sickness=True)
 
     def g_services():
         ready(S)

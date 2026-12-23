@@ -112,13 +112,23 @@ namespace Levy.Common.Agents.Link
 					["control_aim"] = c == null ? -1 : Math.Round(OfficerSupport.AimErrorFactor(c), 4), ["control_free_ammo"] = c != null && OfficerSupport.AmmoIsFree(c),
 					["venom_covers"] = global::Levy.Common.Venom.VenomSystem.Covers(s.NPC.Center), ["control"] = c != null,
 				};
-				return Arms(Read, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers);
+				if (OfficerSystem.Instance.ActiveBodies.Count == 0) return new JObject { ["on_duty_now"] = 0 }; // the stand-in commander is off line this tick: the caller asks again
+				var res = Arms(Read, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers);
+				var diag = new JArray();
+				foreach (var b in OfficerSystem.Instance.ActiveBodies)
+				{
+					var kit = b.Avatar?.OfficerDef?.Kit; int r = -1; float em = 1f; bool aim = kit != null && kit.AimSupport(out r, out em);
+					diag.Add(new JObject { ["town"] = b.TownNpc.TypeName, ["alive"] = b.IsAlive, ["kit"] = kit?.GetType().Name ?? "", ["aim"] = aim, ["radius"] = r, ["mult"] = em, ["tiles_to_agent"] = Math.Round(Vector2.Distance(b.NPC.Center, s.NPC.Center) / 16f, 1), ["tiles_to_control"] = c == null ? -1 : Math.Round(Vector2.Distance(b.NPC.Center, c.NPC.Center) / 16f, 1) });
+				}
+				res["officers"] = diag; res["agent_at"] = new JArray((int)(s.NPC.Center.X / 16f), (int)(s.NPC.Center.Y / 16f)); res["on_duty_now"] = OfficerSystem.Instance.ActiveBodies.Count;
+				return res;
 			};
 			// AGENTOFFICERS: the Guide's volley called from his avatar, with the agent body and the control both fighting and almost ready (cooldown 3); the cooldown after (0 = pulled forward)
 			AgentAdmin.Extra["lab_p3_volley"] = j =>
 			{
 				var a = A(j); var s = Body(a); var c = Control(a) ?? throw new ArgumentException("no control levy");
-				var guide = OfficerSystem.Instance.ActiveBodies.FirstOrDefault(b => b.TownNpc.type == NPCID.Guide) ?? throw new ArgumentException("no Guide on duty");
+				var guide = OfficerSystem.Instance.ActiveBodies.FirstOrDefault(b => b.TownNpc.type == NPCID.Guide);
+				if (guide == null) return new JObject { ["on_duty_now"] = 0 }; // the lab's stand-in commander is off line this tick (a dedicated server drops slot 0's active flag between hooks): the caller asks again
 				JObject Trial()
 				{
 					var st = (s.State, c.State, s.AttackCooldown, c.AttackCooldown);
@@ -130,7 +140,7 @@ namespace Levy.Common.Agents.Link
 					}
 					finally { s.State = st.Item1; c.State = st.Item2; }
 				}
-				return Arms(Trial, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers);
+				var res2 = Arms(Trial, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers); res2["on_duty_now"] = 1; return res2;
 			};
 			// AGENTOFFICERS: the Demolitionist's sappers armed from (the agent body's spot) with only the agent body fighting (target: a held NPC), then only the control; grenades thrown each time
 			AgentAdmin.Extra["lab_p3_sappers"] = j =>
@@ -153,7 +163,9 @@ namespace Levy.Common.Agents.Link
 				int vb = global::Levy.Common.Venom.VenomSystem.BuffType;
 				int Hits(SoldierNPC who) { int k = 0; for (int i = 0; i < n; i++) { int b = t.FindBuffIndex(vb); if (b >= 0) t.DelBuff(b); global::Levy.Common.Targeting.LootCredit.OnSoldierHit(t, who, 1); if (t.HasBuff(vb)) k++; } int e = t.FindBuffIndex(vb); if (e >= 0) t.DelBuff(e); return k; }
 				JObject Trial() => new JObject { ["agent_envenomed"] = Hits(s), ["control_envenomed"] = Hits(c), ["n"] = n };
-				return Arms(Trial, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers);
+				int duty = OfficerSystem.Instance.ActiveBodies.Count(b => b.TownNpc.type == NPCID.WitchDoctor);
+				if (duty == 0) return new JObject { ["on_duty_now"] = 0 }; // the stand-in commander is off line this tick: the caller asks again
+				var res = Arms(Trial, v => PlayerRules.NoOfficers = v, PlayerRules.NoOfficers); res["on_duty_now"] = duty; return res;
 			};
 			// AGENTOFFICERS: a marked NPC (the Dryad's and Tax Collector's shred) and a bullet tagged as the agent body's shot, then as the control's: the damage multiplier the game's hit hooks give it (NPCLoader.ModifyHitByProjectile)
 			AgentAdmin.Extra["lab_p3_mark"] = j =>

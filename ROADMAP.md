@@ -529,6 +529,15 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ ~11:0x LEVYMOVE FINAL & MERGED into integration (98278d0; levymove 2dd4f85, code d8e1d25).
+        - LEVYDODGE (Black Belt / MNG 1/10, Brain 1/6 + buff 321 + confusion, the Hallowed 120 window, rolls on fall/spike/blade paths; a DodgeFx packet).
+        - LEVYSPIKES: spike strikes 37 → 0, damage 1813 → 0, arrived 10 → 11/15.
+        - LEVYLIP: lip stall 9 → 14/15 arrived, lip time 277 → 4.2 s.
+        - LEVYHOLE (0 acts; kept as a guard).
+        - .tmod 12.3 → 8.7 MB (docs + tools in buildIgnore; no runtime reads).
+        - Gates: full lab 660/0; boot A known; shipworld B: SetAbility known + PerfBoss 0.66/0.65, CombatFix 5/8 and Bodyguard hunt, all three passing alone on tip AND base → flickers; harness within spread.
+        - Not addressed: 3 winged levies stall at a tunnel exit; 1-2 jump on the road above their goal (in every arm). A follow-up idea: Brand of the Inferno's right-click guard.
+        - Merge conflicts (tests/docs) resolved by keeping both; it compiles.
       - 10:20: levymove is classifying shipworld B differences. The PerfBoss army wears Brain of Confusion (~2/3 of 150 levies), so LEVYDODGE changes that scene (dodges, buff 321, BrainOnHurt + proj 565 per landed hit). It's running PerfBoss tip / LEVYDODGE=0 / base, CombatFix scal and Bodyguard ×2-3 each. Watch the perf cost for big armies.
       - 09:39: levymove's boot A = only known (summon-staff pick, Apathanull); its shipworld B finished (player-safety 4/0); report pending. dighold 2e97fa8 started (squad). breath c5e9a92 gating.
       - ✅ 09:05 e1-e3 DONE (run-1223-solo 05b0a68, doc 2026-12-23-solo-ada-guide.md): the GUIDE advice changed LITTLE, and not mostly as it asks. n=3 vs 3; confound: d was split into 3 sessions each by restarts, e ran as 1 session each.

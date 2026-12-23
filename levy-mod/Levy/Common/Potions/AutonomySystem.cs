@@ -30,6 +30,12 @@ namespace Levy.Common.Potions
 		{
 			if (!LevyUtil.IsServerOrSingle || !Studied) return;
 			if (Main.GameUpdateCount % PotionConstants.AutonomousPulseTicks != 0) return;
+			Pulse();
+		}
+
+		/// <summary>One pulse: the Autonomous buff on every living body whose commander is a Spectator (the lab runs it on demand).</summary>
+		public static void Pulse()
+		{
 			var roster = RosterSystem.Instance;
 			if (roster == null) return;
 			int buff = ModContent.BuffType<AutonomousBuff>();

@@ -11,3 +11,6 @@ WISH LIST
 - iron anvil, more ore (forest caves), better armor, life crystals, a merchant
 - Day 2 cave below (3180,630): swarm of Giant Worms (6-12/hit) wore me down from 100 with potion sickness; died. Stop explore at higher HP (40%) and retreat upward instead of pushing.
 - Gold Chest #159 at (3177,635) with Shoe Spikes + 12 Silver Bars + Mining Potions (statues beside it). Shaft from (3010,400) down-right to it.
+- Day 3: Jungle Bats also roam the jungle EDGE (dug at 3600,420): 31-33/hit, 3 hits kills. Stay west of ~3550 until armor.
+- House built at (3166-3183, 403-409), valid, left empty for Merchant. Pit/rope shaft at (3200,405-420) near spawn (my mistake).
+- Recall Potion = instant home; good escape.

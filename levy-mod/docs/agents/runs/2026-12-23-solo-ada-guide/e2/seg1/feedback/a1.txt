@@ -1,0 +1,1 @@
+[2026-12-23 08:02:54] [play 47.7 min, tick 171761 at (3207,404)] bug: use_item on a Present or Herb Bag (right-click-to-open bags) times out after 10 s and does nothing. A way to open grab bags would help.

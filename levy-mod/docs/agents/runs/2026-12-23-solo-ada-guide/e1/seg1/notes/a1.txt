@@ -1,9 +1,13 @@
 LESSONS
-- Day 1, no armor, wooden sword: west of spawn (~x2920) is Crimson (Blood Crawler 31 dmg, Crimera). Wulfrum Gyrators hit 15 each. Died walking home at low HP from slimes. Get armor/HP before going far W.
+- No armor/wood armor, iron broadsword, 120HP: jungle surface at night (Jungle Bats 30-35 dmg + zombies) killed me at cave entrance (3640,420). Travel E to jungle only by day, or underground.
+- Emerald Crawlers deep (~y900) hit 40. Crimson W (~x2920): Blood Crawler 31, Crimera.
+- Healing potion runs out fast; buy/brew more.
+- Crafting overflow drops items to ground when bag is full; copper coins fill many slots (no merge).
 PEOPLE & WORLD
-- Spawn (3199,406). Guide npc1, Automaton npc2 (no shop). Work Bench at (3211,405).
-- Crimson west ~x2920. Chasm down at x=2942.
+- Spawn (3199,406). Guide npc1, Automaton npc2 (no shop). Work Bench (3211,405).
+- My stone house (3238-3254, y397-400), doors both sides, furnace inside. Valid housing, empty for a Merchant.
+- Underground station: workbench+iron anvil at (3655,587) (jungle edge).
+- Living tree chest (3739,409) looted. Cabin gold chest (3507,766) looted. Gold+crystal chests (3492,885),(3481,904) looted. Crimtane ore near (3481,906).
 WISH LIST
-- armor (copper/iron), better weapon, healing potions, torches
-- Living tree E of spawn (3739,409) chest looted. Jungle starts ~x3650 E. Workbench+furnace+iron anvil underground at (3655,587).
-- Got Magic Mirror from cabin gold chest (3507,766). Use it to go home when low/stuck. Gem ore (amethyst, topaz) around y~760-800 under jungle edge x3500.
+- Better armor (13 gold bars, 6 silver bars, 4 iron in bag), healing potions, more life crystals, a Merchant/Nurse.
+- Night 2: explore 'cave' from spawn walked 470 tiles E on the surface at night and zombies killed me. At night with weak gear: stay in the house until dawn.

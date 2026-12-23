@@ -10,3 +10,5 @@ PEOPLE/WORLD
 WISH LIST
 - armor (need ore + furnace), Merchant, better weapon, more life crystals
 - House blocks the walk east at spawn: from the left door, walk 6 left then hold right+jump to hop over the roof.
+- DIED (fall 48 tiles) at (3283,951): go_to walked off the ledge at (3284,935). Life Crystal still at (3286,953) in a mushroom/stone cavern under spawn-east. Approach from below or rope down; set max_drop bounds.
+- House now has doors both sides (3197 and 3213). Guide moved in; need another room for the Merchant.

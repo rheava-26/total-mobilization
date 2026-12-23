@@ -28,11 +28,13 @@ namespace Levy.Common.Movement
 			int prevLava = TileNav.LavaAllow; if (abilities != null && abilities.LavaAllow != 0) TileNav.LavaAllow = abilities.LavaAllow;   // PARITY: a lava-proof body plans over lava
 			try
 			{
-				if (_local.Begin(fromWorld, toWorld, abilities, centred: true, hWeight: 1f))
+				bool safe = PathSearch.SafeFirst(abilities);
+				if (_local.Begin(fromWorld, toWorld, abilities, centred: true, hWeight: 1f, safe: safe))
 				{
 					_local.Step(maxNodes);
 					expanded = _local.Expanded;
 					ok = _local.Status == PathSearch.State.Found && _local.BuildPath(path);
+					if (safe) { if (ok) { if (_local.HazardRefused) PathSearch.StatSafeFound++; } else if (_local.HazardRefused) { PathSearch.StatSafeRetries++; path.Clear(); if (_local.Begin(fromWorld, toWorld, abilities, centred: true, hWeight: 1f)) { _local.Step(maxNodes); expanded += _local.Expanded; ok = _local.Status == PathSearch.State.Found && _local.BuildPath(path); } } }   // (LEVYSPIKES) no way round the spikes: the old search, over them
 				}
 			}
 			finally { TileNav.LavaAllow = prevLava; }
@@ -76,6 +78,18 @@ namespace Levy.Common.Movement
 		/// <summary>Agent profile only: a step reached by climbing a rope or a vine (up, down, onto it from a ledge or a fall, and off it onto ground beside it). Route kind 5.</summary>
 		public const byte KindRope = 9;
 		private bool _agent, _aRopes; private int _aSafe;
+		/// <summary>
+		/// LEVY_LEVYSPIKES=0: an ordinary levy's route goes over spikes and other tiles that hurt on touch as over any floor. On (Eve 12-23): its route keeps off them when it can: the search is run first with every
+		/// cell that touches one closed (<see cref="LHazard"/>, the agent rule without its pressure plates, which a levy never trips), and only when that search does not reach the goal, having closed such a cell,
+		/// is it run again the old way. Agent bodies keep their own rule (<see cref="AgentHazardOn"/>).
+		/// </summary>
+		public static bool LevySpikesOn = Environment.GetEnvironmentVariable("LEVY_LEVYSPIKES") != "0";
+		/// <summary>A search for this body runs hazard-free first: an ordinary levy (not the agent profile) with the switch on.</summary>
+		public static bool SafeFirst(MovementAbilities ab) => LevySpikesOn && !TravelLegacy.On && (ab == null || !ab.AgentNav);
+		/// <summary>The search was run hazard-free (<see cref="LevySpikesOn"/>) and closed at least one cell for touching a tile that hurts: a search without the rule may reach where this one could not.</summary>
+		public bool HazardRefused { get; private set; }
+		public static long StatSafeFound, StatSafeRetries;
+		private bool _safe, _hotSafe; private readonly int[] _hzGen; private readonly byte[] _hzVal;
 
 		public State Status { get; private set; }
 		public int Expanded { get; private set; }
@@ -87,6 +101,7 @@ namespace Levy.Common.Movement
 			_maxW = maxW; _maxH = maxH; int cells = maxCells > 0 ? maxCells : maxW * maxH; _cells = cells;
 			_arcAy = new short[cells]; _arcCx = new short[cells]; int arcSpan = ArcMaxCruiseTiles + ArcMaxGlideCols + 4; _afr = new int[arcSpan]; _afs = new int[arcSpan]; _ats = new int[arcSpan]; _afl = new bool[arcSpan]; _atc = new sbyte[arcSpan];
 			_fl = new ushort[cells]; _trap = new int[cells]; _g = new float[cells]; _from = new int[cells]; _stamp = new int[cells]; _closed = new bool[cells]; _kind = new byte[cells];
+			_hzGen = new int[cells]; _hzVal = new byte[cells];
 			_heapF = new float[Math.Min(cells * 2, 1 << 16)]; _heapI = new int[_heapF.Length];
 		}
 
@@ -94,14 +109,15 @@ namespace Levy.Common.Movement
 		/// Starts a search. <paramref name="centred"/>: the window is centred on the start (the short search). Otherwise it is the bounding box of start and goal plus a margin, clipped to the buffer
 		/// (a goal outside the window fails the search). <paramref name="hWeight"/> above 1 trades route optimality for far fewer expanded nodes.
 		/// </summary>
-		public bool Begin(Vector2 fromWorld, Vector2 toWorld, MovementAbilities abilities, bool centred, float hWeight, int padX = 60, int padUp = 90, int padDown = 150, HashSet<long> hookBan = null, bool allowHooks = true, bool gridFlight = false)
+		public bool Begin(Vector2 fromWorld, Vector2 toWorld, MovementAbilities abilities, bool centred, float hWeight, int padX = 60, int padUp = 90, int padDown = 150, HashSet<long> hookBan = null, bool allowHooks = true, bool gridFlight = false, bool safe = false)
 		{
-			Status = State.Failed; Expanded = 0; _bestIdx = -1;
+			Status = State.Failed; Expanded = 0; _bestIdx = -1; HazardRefused = false;
 			abilities ??= new MovementAbilities();
 			Point s = TileNav.FeetTile(fromWorld);
 			Point t = TileNav.FeetTile(toWorld);
 			if (!TileNav.InBounds(s.X, s.Y) || !TileNav.InBounds(t.X, t.Y)) return false;
 			_agent = abilities.AgentNav && !TravelLegacy.On; _aRopes = _agent && !centred; _aSafe = abilities.AgentSafeFall;
+			_safe = safe && LevySpikesOn && !_agent && !TravelLegacy.On; _hotSafe = abilities.HotSafe;
 			if (!(_agent && ANode(s.X, s.Y)) && !TileNav.IsStandable(s.X, s.Y) && !TileNav.NearestStandable(s.X, s.Y, GoalSnapTiles, out s)) return false;   // (an agent in water, on a rope or standing over a crack starts where it is)
 			if (!(_agent && ANode(t.X, t.Y)) && !TileNav.IsStandable(t.X, t.Y) && !TileNav.NearestStandable(t.X, t.Y, GoalSnapTiles, out t)) return false;
 			if (s == t) return false;
@@ -145,7 +161,7 @@ namespace Levy.Common.Movement
 			_climb = !TravelLegacy.On && !centred && abilities.CanWallClimb;
 			_hookReachPx = _hook ? abilities.HookReachPx : 0f; _ban = hookBan;
 			_goalTile = t; _bestRow = Math.Max(s.Y, t.Y) + 15;
-			if (++_gen == int.MaxValue) { Array.Clear(_stamp, 0, _stamp.Length); _gen = 1; }
+			if (++_gen == int.MaxValue) { Array.Clear(_stamp, 0, _stamp.Length); Array.Clear(_hzGen, 0, _hzGen.Length); _gen = 1; }
 			_heapN = 0;
 			_startIdx = Idx(s.X, s.Y); _goalIdx = Idx(t.X, t.Y);
 			_bestIdx = _startIdx; _bestH = Heur(s.X, s.Y);
@@ -621,6 +637,31 @@ namespace Levy.Common.Movement
 			}
 			return Spike(x, y - 3);
 		}
+		/// <summary>(ordinary levies, LEVYSPIKES) A tile that hurts on touch under, beside or over a body standing at (x, y), as Collision.HurtTiles finds it against the levy's box (it reaches 2 px into each neighbouring column):
+		/// the agent rule <see cref="AHazard"/> without its pressure plates. A hot tile does not count for a body with fireWalk (an Obsidian Skull: HurtTiles skips TouchDamageHot then).</summary>
+		public static bool LHazard(int x, int y, bool hotSafe)
+		{
+			for (int dx = -1; dx <= 1; dx++)
+			{
+				if (LHurts(x + dx, y + 1, hotSafe)) return true;
+				if (dx != 0 && (LHurts(x + dx, y, hotSafe) || LHurts(x + dx, y - 1, hotSafe) || LHurts(x + dx, y - 2, hotSafe))) return true;
+			}
+			return LHurts(x, y - 3, hotSafe);
+		}
+		private static bool LHurts(int x, int y, bool hotSafe)
+		{
+			if (!Spike(x, y)) return false;
+			if (!hotSafe) return true;
+			int ty = Terraria.Main.tile[x, y].TileType;
+			return !(ty < Terraria.ID.TileID.Count && Terraria.ID.TileID.Sets.TouchDamageHot[ty] && Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] <= 0);
+		}
+		/// <summary><see cref="LHazard"/> for a cell of this search, worked out once per search.</summary>
+		private bool LHazardAt(int x, int y, int idx)
+		{
+			if (_hzGen[idx] == _gen) return _hzVal[idx] == 2;
+			bool h = LHazard(x, y, _hotSafe); _hzGen[idx] = _gen; _hzVal[idx] = h ? (byte)2 : (byte)1;
+			return h;
+		}
 		/// <summary>A tile that hurts on touch, by vanilla's own touch-damage sets (spikes, thorns, hot tiles; cactus only in the worlds where vanilla makes it hurt): the levy's tile hazards hurt an agent body there as they hurt a player.</summary>
 		public static bool Spike(int x, int y) { if (!TileNav.InBounds(x, y)) return false; var t = Terraria.Main.tile[x, y]; if (!t.HasTile) return false; int ty = t.TileType; if (ty == Terraria.ID.TileID.Cactus && !Terraria.Main.dontStarveWorld && !Terraria.Main.getGoodWorld) return false; return ty < Terraria.ID.TileID.Count ? (Terraria.ID.TileID.Sets.TouchDamageImmediate[ty] > 0 || Terraria.ID.TileID.Sets.TouchDamageHot[ty] || Terraria.ID.TileID.Sets.TouchDamageBleeding[ty]) : (ty == Terraria.ID.TileID.Spikes || ty == Terraria.ID.TileID.WoodenSpikes); }
 		/// <summary>(agent) A body that walks off the ledge at (x, y) into column nx clears the ledge's floor only when it can stand in nx leaning away from the ledge: the 20 px body
@@ -815,6 +856,7 @@ namespace Levy.Common.Movement
 			if (kind >= KindFall && kind != KindFly && !_wings && !TravelLegacy.On && LavaBeside(x, y)) return;   // no planned landing (fall, jump, hook, climb) beside lava
 			if (kind == KindRope && HookBanned(x, y)) return;   // (agent profile) a rope step the body failed to make is not planned again
 			int idx = Idx(x, y);
+			if (_safe && idx != _goalIdx && LHazardAt(x, y, idx)) { HazardRefused = true; return; }   // (LEVYSPIKES) not onto or beside a tile that hurts on touch, on the hazard-free pass
 			int fl = 0;
 			if (kind == KindFly)
 			{

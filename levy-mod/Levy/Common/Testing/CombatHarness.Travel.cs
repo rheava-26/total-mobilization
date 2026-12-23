@@ -32,7 +32,7 @@ namespace Levy.Common.Testing
 		private static readonly int[] TvLavaLvl = new int[1100];   // lava course: elevation of the lava surface (int.MinValue = none)
 		private static int[] TvSurf;                 // world mode: feet row of the standing surface for every world column (-1 = none)
 		private string _tvMode = "map", _tvOut = "", _tvGear = "mixed";
-		private int _tvFrom, _tvTo, _tvN = 15, _tvCap = 12000, _tvTick; private bool _tvStarted;
+		private int _tvFrom, _tvTo, _tvN = 15, _tvCap = 12000, _tvTick; private bool _tvStarted; private float _tvSpawnDx;
 		private sealed class TvLevy
 		{
 			public string Gear; public SoldierRecord Rec; public int Idx = -1;
@@ -40,6 +40,7 @@ namespace Levy.Common.Testing
 			public int LavaTicks, LavaEntries, LavaDeaths; public bool InLava; public int LavaLastTick; public int HkCasts, HkLatches, HkChains, HkAborts, HkReleases, HkLandings, RtCasts, RtBans, StepBacks; public float EndElev; public float FallTiles, BestProg; public int BestProgTick; public int VisTele, Hops, ClimbDone;
 			public Vector2 Anchor; public int AnchorTick; public bool InStuck; public int FlyTicks, AirTicks, TravTicks; public float MaxDepth, DepthSum, RefRow = float.NaN;
 			public string StuckWhere = "";
+			public int HazHits, HazDmg, FireTicks, LipTicks, LipFlips, LipSign, LipEps, LipFrom, LipLong; public bool OnLip;   // the levymove course (CombatHarness.TravelLevyMove.cs)
 			public bool StallOpen; public int StallFrom;
 			public float FallStartY = float.NaN; public bool Falling; public string StallWhere = ""; public int LastHasBody = 1;
 		}
@@ -53,6 +54,7 @@ namespace Levy.Common.Testing
 		private static string TvFeature(float off)
 		{
 			if (TvWorld) return "w" + ((int)(off + TvX0) / 50 * 50);
+			if (TvLevyMove) return TvLmFeature(off);
 			if (TvRavine || TvLips) { foreach (var f in TvFeats) if (off >= f.A - 3 && off <= f.B + 3) return f.Name; return "flat"; }
 			if (TvLavaC) { int lg = (int)Math.Floor((off - 20) / 150f); string[] ln = { "lavalake", "lavagap8", "lavapit", "lavapool3", "lavashaft", "lavaledge" }; return lg >= 0 && lg < ln.Length ? "v" + lg + "-" + ln[lg] : "camp"; }
 			if (TvWall) return off < 100 ? "foot" : off < 300 ? (TvWallH > 0 ? "plateau" : "far") : "end";
@@ -74,6 +76,7 @@ namespace Levy.Common.Testing
 			if (int.TryParse(Environment.GetEnvironmentVariable("LEVY_TRAVEL_N"), out int n) && n > 0) _tvN = n;
 			if (int.TryParse(Environment.GetEnvironmentVariable("LEVY_TRAVEL_CAP"), out int cap) && cap > 600) _tvCap = cap;
 			_tvGear = (Environment.GetEnvironmentVariable("LEVY_TRAVEL_GEAR") ?? "mixed").ToLowerInvariant();
+			_tvSpawnDx = float.TryParse(Environment.GetEnvironmentVariable("LEVY_TRAVEL_DX"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sdx) ? sdx : 0f;
 			{ _tvDbgFrom = -1; string dbg = Environment.GetEnvironmentVariable("LEVY_TRAVEL_DBG"); if (!string.IsNullOrEmpty(dbg)) { var q = dbg.Split(','); int.TryParse(q[0], out _tvDbgFrom); _tvDbgTo = q.Length > 1 && int.TryParse(q[1], out int t1) ? t1 : _tvDbgFrom + 300; _tvDbgStep = q.Length > 2 && int.TryParse(q[2], out int t2) && t2 > 0 ? t2 : 10; _tvDbgWho = q.Length > 3 && int.TryParse(q[3], out int t3) ? t3 : -1; } }
 			_tvOut = Environment.GetEnvironmentVariable("LEVY_TRAVEL_OUT") ?? Path.Combine(Path.GetTempPath(), "levy_travel");
 			Directory.CreateDirectory(_tvOut);
@@ -86,6 +89,7 @@ namespace Levy.Common.Testing
 			TvWall = string.Equals(course, "wall", StringComparison.OrdinalIgnoreCase);
 			TvLavaC = string.Equals(course, "lava", StringComparison.OrdinalIgnoreCase);
 			TvRavine = string.Equals(course, "ravine", StringComparison.OrdinalIgnoreCase); TvLips = string.Equals(course, "lips", StringComparison.OrdinalIgnoreCase);
+			TvLevyMove = string.Equals(course, "levymove", StringComparison.OrdinalIgnoreCase);
 			TvG = 150; if (TvWall) { TvG = 300; int.TryParse(Environment.GetEnvironmentVariable("LEVY_TRAVEL_WALLH"), out TvWallH); if (TvWallH == 0) TvWallH = 20; }
 			SoldierHooks.LogCasts = Environment.GetEnvironmentVariable("LEVY_TRAVEL_HOOKLOG") != "0"; SoldierHooks.CastLog.Clear();
 			OffscreenHop.LabNoHop = Environment.GetEnvironmentVariable("LEVY_TRAVEL_NOHOP") == "1";
@@ -155,6 +159,7 @@ namespace Levy.Common.Testing
 		private static void TvDefineCourse()
 		{
 			if (TvRavine || TvLips) { TvDefineRavine(); return; }
+			if (TvLevyMove) { TvDefineLevyMove(); return; }
 			if (TvLavaC) { TvDefineLava(); return; }
 			if (TvWall) { TvDefineWall(); return; }
 			if (TvCorrupt) { TvDefineCorrupt(); return; }
@@ -344,7 +349,7 @@ namespace Levy.Common.Testing
 			}
 			foreach (int x in new[] { x0 - 1, x1 + 1 }) for (int y = 30; y < TvG + 100; y++) TvSet(x, y, TileID.GrayBrick);
 			// house 382..406: 1-thick wood walls, doors at ground both ends, flat roof, a one-tile crate inside
-			if (!TvRavine && !TvLips && Environment.GetEnvironmentVariable("LEVY_TRAVEL_NOHOUSE") != "1")   // (lab: LEVY_TRAVEL_NOHOUSE=1 leaves the house out; on the corruption course it stands across the chasm)
+			if (!TvRavine && !TvLips && !TvLevyMove && Environment.GetEnvironmentVariable("LEVY_TRAVEL_NOHOUSE") != "1")   // (lab: LEVY_TRAVEL_NOHOUSE=1 leaves the house out; on the corruption course it stands across the chasm)
 			{
 				int hx0 = TvX0 + 382, hx1 = TvX0 + 406, top = TvG;
 				for (int x = hx0; x <= hx1; x++)
@@ -362,9 +367,10 @@ namespace Levy.Common.Testing
 				// chasm walls: ledges every 10 rows, 2 wide, alternating sides
 				for (int k = 1; k <= 5; k++) { int side = (k & 1) == 0 ? 400 : 406; for (int w = 0; w < 2; w++) for (int y = TvG + 10 * k; y < TvG + 10 * k + 2; y++) TvSet(TvX0 + side + w, y, TileID.Stone); }
 			}
+			else if (TvLevyMove) TvBuildLevyMove();
 			else if (!TvZoo && !TvRavine && !TvLips) TvBuildFixtures();
 			// natural slopes: smooth every surface step the way world generation does
-			for (int x = x0; x <= x1; x++) { int off = x - TvX0; if (off < 0 || off >= TvLen) continue; int top = TvG - TvElev[off]; try { Tile.SmoothSlope(x, top, false, false); } catch { } }
+			for (int x = x0; x <= x1; x++) { int off = x - TvX0; if (off < 0 || off >= TvLen) continue; if (TvLevyMove && TvLmFeature(off) != "flat") continue; int top = TvG - TvElev[off]; try { Tile.SmoothSlope(x, top, false, false); } catch { } }   // (the levymove stations keep square edges)
 			if (TvRavine || TvLips) { TvApplyRims(); _tvEvents.AppendLine("features: " + string.Join(" ", TvFeats.ConvertAll(f => f.Name + "@" + f.A))); }
 			_tvEvents.AppendLine($"course built: X0={TvX0} world={world}x{Main.maxTilesY} zoo={TvZoo}");
 		}
@@ -441,7 +447,7 @@ namespace Levy.Common.Testing
 				if (g == "hook" || g == "wh") { var it = new Item(); it.SetDefaults(ItemID.GrapplingHook); rec.Gear.Hook = it; rec.Gear.SetLocked(SoldierGear.SlotHook, true); }
 				RosterSystem.Instance.Regulars.Add(rec);
 				int off = _tvFrom + (i - _tvN / 2);
-				Vector2 at = new Vector2((TvX0 + off) * 16f + 8f, TvSpawnRow(off) * 16f);
+				Vector2 at = new Vector2((TvX0 + off) * 16f + 8f + _tvSpawnDx, TvSpawnRow(off) * 16f);   // (LEVY_TRAVEL_DX: px added to every spawn x, a start a few px off the tile centre)
 				int idx = RosterSystem.Instance.SpawnBody(rec, at);
 				if (_tvMode == "map" && Environment.GetEnvironmentVariable("LEVY_TRAVEL_HOLD") == "1") { rec.Order = SoldierOrder.Hold; rec.HoldPos = at; if (rec.HasBody && Main.npc[rec.BodyIndex].ModNPC is SoldierNPC hb) hb.HoldPosition = true; } // far commander: the levies wait where they are (a Follow levy 400+ tiles from the commander is pulled back to them before the order lands)
 				var lv = new TvLevy { Gear = g, Rec = rec, Idx = idx };
@@ -512,6 +518,7 @@ namespace Levy.Common.Testing
 				_tvCmdX = (TvX0 + _tvFrom) * 16f;
 				TvSpawn();
 				_tvGx = TvX0 + _tvTo; _tvGy = _tvGoalRowAbs != int.MinValue ? _tvGoalRowAbs - 3 : TvRow(_tvTo) - 3;
+				if (int.TryParse(Environment.GetEnvironmentVariable("LEVY_TRAVEL_GOALDY"), out int gdy)) _tvGy += gdy;   // (lab: a goal this many rows under the course's surface there, e.g. in the levymove course's tunnels)
 				_tvStarted = true; _tvTick = 0; _tvWatch.Restart();
 				TvPinCommander();
 				SoldierNPC.StatArcStarts = SoldierNPC.StatArcFuelOut = SoldierNPC.FlyUnjams = 0; SoldierNPC.FlightShouts = SoldierNPC.FlightLines = 0; Pathfinder.StatReset(); RoutePlanner.StatReset(); SoldierHooks.ResetCounters(); PathSearch.StatHookScans = PathSearch.StatHookEdges = 0;
@@ -543,7 +550,12 @@ namespace Levy.Common.Testing
 				Mod.Logger.Info($"HARNESS-TRAVEL: order issued; took={took}");
 			}
 			if (_tvTick == 120) foreach (var l in _tv) if (l.Rec.HasBody) TvReset(l);
-			if (_tvTick < 120) return;
+			if (_tvTick < 120)
+			{
+				if (_tvDbgFrom >= 0 && _tvTick >= _tvDbgFrom && _tvTick % _tvDbgStep == 0)   // (the DBG trace from before the order: where the bodies settle while they wait)
+					foreach (var l0 in _tv) if (l0.Rec.HasBody && (_tvDbgWho < 0 || _tv.IndexOf(l0) == _tvDbgWho)) { NPC n0 = Main.npc[l0.Rec.BodyIndex]; var s0 = (SoldierNPC)n0.ModNPC; _tvEvents.AppendLine($"DBG t={_tvTick} {l0.Rec.Name} pos=({n0.Center.X / 16f - TvX0:0.00},{TvG - n0.Bottom.Y / 16f:0.00}) v=({n0.velocity.X:0.00},{n0.velocity.Y:0.00}) state={s0.State} order={l0.Rec.Order} why={s0.StillReason()} box=({n0.position.X:0.0}..{n0.position.X + n0.width:0.0})"); }
+				return;
+			}
 			if (_tvFoes && _tvTick % 360 == 0) TvSpawnFoe();
 			if (Environment.GetEnvironmentVariable("LEVY_LAVA_DROP") == "1" && _tvTick == 200) foreach (var l in _tv) if (l.Rec.HasBody) { NPC dn = Main.npc[l.Rec.BodyIndex]; dn.position = new Vector2((TvX0 + 685) * 16f + l.Idx % 5 * 8f, (TvG + 40 - 16 - 32) * 16f); dn.velocity = Vector2.Zero; dn.netUpdate = true; _tvEvents.AppendLine($"t={_tvTick} dropped {l.Rec.Name}({l.Gear}) into the shaft"); }   // 16 tiles above the top of a 40-deep shaft (row TvG+40 is its floor)
 			if (Environment.GetEnvironmentVariable("LEVY_LAVA_GLIDE") == "1" && _tvTick == 200)
@@ -621,11 +633,12 @@ namespace Levy.Common.Testing
 				if (l.ArriveTick < 0)
 				{
 					float dxT = Math.Abs(c.X - goalPx) / 16f, dyT = Math.Abs(n.Bottom.Y - goalY) / 16f;
-					if (_tvBannerMode ? TvBannerArrived(sn, n) : (dxT <= 12f && dyT <= 10f)) l.ArriveTick = _tvTick - 120;
+					if (_tvBannerMode ? TvBannerArrived(sn, n) : TvLevyMove ? (dxT <= 6f && Math.Abs(n.Bottom.Y - (_tvGy + 3) * 16f) / 16f <= 1.5f) : (dxT <= 12f && dyT <= 10f)) l.ArriveTick = _tvTick - 120;   // (the levymove course: on the goal's own floor, not over it)
 					else if (_tvMode == "map" && rec.Order != (_tvBannerMode ? SoldierOrder.HoldBanners : SoldierOrder.GoTo) && l.GaveUp < 0) { l.GaveUp = _tvTick - 120; _tvEvents.AppendLine($"t={_tvTick} {rec.Name}({l.Gear}) ORDER ENDED away from goal at {offNow:0} ({TvFeature(offNow)}) now={rec.Order}"); }
 					if (l.ArriveTick < 0 && l.GaveUp < 0) allDone = false;
 				}
 				if (_tvDbgFrom >= 0 && _tvTick >= _tvDbgFrom && _tvTick <= _tvDbgTo && _tvTick % _tvDbgStep == 0 && (_tvDbgWho < 0 || l.Idx == _tvDbgWho || _tv.IndexOf(l) == _tvDbgWho)) _tvEvents.AppendLine($"DBG t={_tvTick} {rec.Name} pos=({n.Center.X / 16f - TvX0:0.00},{TvG - n.Bottom.Y / 16f:0.00}) v=({n.velocity.X:0.00},{n.velocity.Y:0.00}) fly={sn.IsFlying} wing={sn.WingTime} blocked={sn.MoveBlocked} why={sn.StillReason()} {sn.DebugRoute()} {TvTiles(n)} solidL={Collision.SolidCollision(n.position + new Vector2(-2f, 0f), n.width, n.height)} solidR={Collision.SolidCollision(n.position + new Vector2(2f, 0f), n.width, n.height)} solidUp={Collision.SolidCollision(n.position + new Vector2(0f, -2f), n.width, n.height)} solidNow={Collision.SolidCollision(n.position, n.width, n.height)} tcolL={Collision.TileCollision(n.position, new Vector2(-3f, 0f), n.width, n.height, false, false, 1).X:0.0} tcolR={Collision.TileCollision(n.position, new Vector2(3f, 0f), n.width, n.height, false, false, 1).X:0.0} col={n.collideX}/{n.collideY} pos=({n.position.X:0.0},{n.position.Y:0.0})");
+				if ((TvLevyMove || TvWorld) && l.ArriveTick < 0) TvLmTrack(l, n, sn, offNow);
 				if (_tvTick % 30 == 0) _tvTrace.AppendLine($"{_tvTick},{rec.Name},{l.Gear},{offNow:0.0},{TvG - c.Y / 16f:0.0},{(int)sn.State}");
 			}
 			if (_tvTick % 600 == 0) Mod.Logger.Info($"HARNESS-TRAVEL: t={_tvTick} arrived={_tv.FindAll(l => l.ArriveTick >= 0).Count}/{_tv.Count} medOffset={Median():0}");
@@ -659,7 +672,7 @@ namespace Levy.Common.Testing
 			double ms = _tvWatch.Elapsed.TotalMilliseconds;
 			if (_tvBannerMode) TvBannerReport();
 			var sb = new StringBuilder();
-			sb.AppendLine("name,gear,arrived,arriveSec,gaveUpSec,straightTiles,pathTiles,ratio,stuckSec,stuckEps,stallSec,stallEps,teleports,falls,fallTiles,wetSec,deepSec,bodyGone,endOffset,endFeature,endState,endOrder,stuckWhere,stallWhere,visTele,climbEdges,hkCasts,hkLatches,hkChains,hkAborts,hkReleases,hkLandings,rtCasts,rtBans,stepBacks,endElev,lavaSec,lavaEntries,maxDepth,meanDepth,flyShare,airShare,travSec");
+			sb.AppendLine("name,gear,arrived,arriveSec,gaveUpSec,straightTiles,pathTiles,ratio,stuckSec,stuckEps,stallSec,stallEps,teleports,falls,fallTiles,wetSec,deepSec,bodyGone,endOffset,endFeature,endState,endOrder,stuckWhere,stallWhere,visTele,climbEdges,hkCasts,hkLatches,hkChains,hkAborts,hkReleases,hkLandings,rtCasts,rtBans,stepBacks,endElev,lavaSec,lavaEntries,maxDepth,meanDepth,flyShare,airShare,travSec,hazHits,hazDmg,fireSec,lipSec,lipEps,lipFlips");
 			foreach (var l in _tv)
 			{
 				if (l.InStuck) l.StuckTicks += _tvTick - l.AnchorTick;
@@ -667,7 +680,7 @@ namespace Levy.Common.Testing
 				float straight = Vector2.Distance(l.Start, new Vector2(_tvGx * 16f + 8f, _tvGy * 16f)) / 16f;
 				float pathT = l.Path / 16f; float endOff = l.Last.X / 16f - TvX0;
 				string st = ""; if (l.Rec.HasBody) st = ((SoldierNPC)Main.npc[l.Rec.BodyIndex].ModNPC).State.ToString();
-				sb.AppendLine(string.Join(",", l.Rec.Name, l.Gear, l.ArriveTick >= 0 ? 1 : 0, l.ArriveTick >= 0 ? (l.ArriveTick / 60f).ToString("0.0") : "", l.GaveUp >= 0 ? (l.GaveUp / 60f).ToString("0.0") : "", straight.ToString("0"), pathT.ToString("0"), (pathT / Math.Max(1f, straight)).ToString("0.00"), (l.StuckTicks / 60f).ToString("0.0"), l.StuckEps, (l.StallTicks / 60f).ToString("0.0"), l.StallEps, l.Teleports, l.Falls, l.FallTiles.ToString("0"), (l.WetTicks / 60f).ToString("0.0"), (l.DeepTicks / 60f).ToString("0.0"), l.Gone, endOff.ToString("0"), TvFeature(endOff), st, l.Rec.Order.ToString(), "\"" + l.StuckWhere.Trim() + "\"", "\"" + l.StallWhere.Trim() + "\"", l.VisTele, l.ClimbDone, l.HkCasts, l.HkLatches, l.HkChains, l.HkAborts, l.HkReleases, l.HkLandings, l.RtCasts, l.RtBans, l.StepBacks, l.EndElev.ToString("0"), (l.LavaTicks / 60f).ToString("0.0"), l.LavaEntries, l.MaxDepth.ToString("0.0"), (l.DepthSum / Math.Max(1, l.TravTicks)).ToString("0.0"), (l.FlyTicks / (float)Math.Max(1, l.TravTicks)).ToString("0.000"), (l.AirTicks / (float)Math.Max(1, l.TravTicks)).ToString("0.000"), (l.TravTicks / 60f).ToString("0.0")));
+				sb.AppendLine(string.Join(",", l.Rec.Name, l.Gear, l.ArriveTick >= 0 ? 1 : 0, l.ArriveTick >= 0 ? (l.ArriveTick / 60f).ToString("0.0") : "", l.GaveUp >= 0 ? (l.GaveUp / 60f).ToString("0.0") : "", straight.ToString("0"), pathT.ToString("0"), (pathT / Math.Max(1f, straight)).ToString("0.00"), (l.StuckTicks / 60f).ToString("0.0"), l.StuckEps, (l.StallTicks / 60f).ToString("0.0"), l.StallEps, l.Teleports, l.Falls, l.FallTiles.ToString("0"), (l.WetTicks / 60f).ToString("0.0"), (l.DeepTicks / 60f).ToString("0.0"), l.Gone, endOff.ToString("0"), TvFeature(endOff), st, l.Rec.Order.ToString(), "\"" + l.StuckWhere.Trim() + "\"", "\"" + l.StallWhere.Trim() + "\"", l.VisTele, l.ClimbDone, l.HkCasts, l.HkLatches, l.HkChains, l.HkAborts, l.HkReleases, l.HkLandings, l.RtCasts, l.RtBans, l.StepBacks, l.EndElev.ToString("0"), (l.LavaTicks / 60f).ToString("0.0"), l.LavaEntries, l.MaxDepth.ToString("0.0"), (l.DepthSum / Math.Max(1, l.TravTicks)).ToString("0.0"), (l.FlyTicks / (float)Math.Max(1, l.TravTicks)).ToString("0.000"), (l.AirTicks / (float)Math.Max(1, l.TravTicks)).ToString("0.000"), (l.TravTicks / 60f).ToString("0.0"), l.HazHits, l.HazDmg, (l.FireTicks / 60f).ToString("0.0"), (l.LipTicks / 60f).ToString("0.0"), l.LipEps, l.LipFlips));
 			}
 			File.WriteAllText(Path.Combine(_tvOut, "levies.csv"), sb.ToString());
 			File.WriteAllText(Path.Combine(_tvOut, "trace.csv"), "tick,name,gear,x,elevation,state\n" + _tvTrace);
@@ -689,7 +702,7 @@ namespace Levy.Common.Testing
 			foreach (string hl in SoldierHooks.CastLog) _tvEvents.AppendLine(hl);
 			File.WriteAllText(Path.Combine(_tvOut, "events.txt"), _tvEvents.ToString());
 			int arrived = _tv.FindAll(l => l.ArriveTick >= 0).Count;
-			Mod.Logger.Info($"HARNESS-TRAVEL: RESULT mode={_tvMode} from={_tvFrom} to={_tvTo} arrived={arrived}/{_tv.Count} ticks={_tvTick} pathfinder[{Pathfinder.StatSummary()}] planner[{RoutePlanner.StatSummary()}] out={_tvOut}");
+			Mod.Logger.Info($"HARNESS-TRAVEL: RESULT mode={_tvMode} from={_tvFrom} to={_tvTo} arrived={arrived}/{_tv.Count} ticks={_tvTick} pathfinder[{Pathfinder.StatSummary()}] planner[{RoutePlanner.StatSummary()}] levymove[spikes={(PathSearch.LevySpikesOn ? 1 : 0)} hole={(SoldierNPC.LevyHoleOn ? 1 : 0)} lip={(SoldierNPC.LevyLipOn ? 1 : 0)} holeNudges={SoldierNPC.LevyHoleNudges} lipSides={SoldierNPC.LevyLipSides}] out={_tvOut}");
 			if (TvNextRun()) return;
 			Finish($"travel scenario complete arrived={arrived}/{_tv.Count}");
 		}

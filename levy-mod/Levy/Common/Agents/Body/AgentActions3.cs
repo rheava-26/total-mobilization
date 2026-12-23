@@ -87,6 +87,7 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>(BREATH) Back from the air: the step in hand is dropped and the dig plans its next step from where the body is (the shaft it dug is open water now: the body swims back down it).</summary>
+		public override Point? HeadedTo => _goal;
 		public override AgentActionResult Resume(AgentBody b)
 		{
 			try { _mine?.Cleanup(b); } catch (Exception) { }

@@ -207,12 +207,14 @@ namespace Levy.Common.Agents.Body
 				if (_cur == null) return true;
 				if (ReferenceEquals(st.DivesFor, _cur) && st.DiveSpots.Count >= 3)
 				{
-					var sp = st.DiveSpots; int k = sp.Count; bool same = true;
-					for (int i = k - 3; i < k && same; i++) for (int j = i + 1; j < k; j++) if (Math.Max(Math.Abs(sp[i].X - sp[j].X), Math.Abs(sp[i].Y - sp[j].Y)) > 4) { same = false; break; }
+					// three dives in a row that turned back no nearer the action's goal (or, with no one goal, from the same spot): one breath does not carry the body there
+					var sp = st.DiveSpots; int k = sp.Count; bool same = true; var hg = _cur.HeadedTo;
+					if (hg is Point gp) { float D(Point p) => Vector2.Distance(p.ToVector2(), gp.ToVector2()); same = D(sp[k - 1]) > D(sp[k - 3]) - 1.5f && D(sp[k - 2]) > D(sp[k - 3]) - 1.5f; }
+					else for (int i = k - 3; i < k && same; i++) for (int j = i + 1; j < k; j++) if (Math.Max(Math.Abs(sp[i].X - sp[j].X), Math.Abs(sp[i].Y - sp[j].Y)) > 4) { same = false; break; }
 					if (same)
 					{
 						BreathGuard.Futile++; var p0 = sp[k - 1];
-						End(_cur, AgentActionResult.Fail($"{_cur.Name} stopped: the way goes further under water than one breath carries (three dives turned back for air at ({p0.X},{p0.Y})). A player needs Gills, a Diving Helmet or another way round"));
+						End(_cur, AgentActionResult.Fail($"{_cur.Name} stopped: the way goes further under water than one breath carries (three dives turned back for air at ({p0.X},{p0.Y}), none of them nearer the goal). A player needs Gills, a Diving Helmet or another way round"));
 						return true;
 					}
 				}

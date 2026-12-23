@@ -224,6 +224,19 @@ namespace Levy.Common.Agents.Body
 			// (the swim up only pushes while the goal is more than a tile over the feet: SoldierNPC.SwimAssist) a step up is aimed a little higher, and the water's top a row over the air, so the head comes out
 			bool top = (Breathing || tgt == Air) && !PathSearch.AStand(tgt.X, tgt.Y);
 			if (top) g.Y -= 24f; else if (tgt.Y < f.Y) g.Y -= 10f;
+			// the 20 px body is wider than a tile: centred on a column it reaches 2 px into each neighbour, and a block beside the way up stops it (squad-123: pinned under a block of the column beside its shaft for
+			// 7 s, OBSERVED in the move trace). It leans to the clear side, as the route search's body does (PathSearch.ALean): the narrowest of the next steps decides
+			int lean = 3;
+			for (int k = Math.Min(_i, Math.Max(0, _way.Count - 1)), m = 0; k < _way.Count && m < 4; k++, m++) lean &= PathSearch.ALean(_way[k].X, _way[k].Y) is int l && l != 0 ? l : 3;
+			if (_way.Count == 0) lean = PathSearch.ALean(tgt.X, tgt.Y);
+			float cx = tgt.X * 16f + (lean == 1 ? 5f : lean == 2 ? 11f : 8f);
+			g.X = cx;
+			if (lean != 3 && lean != 0 && Math.Abs(n.Center.X - cx) > 0.5f)
+			{
+				// steering stops within 4 px of the goal (ArriveXPx): the last few px are a nudge, as the dig's lip step is (DIGLIP)
+				float step = Math.Sign(cx - n.Center.X) * Math.Min(1.5f, Math.Abs(cx - n.Center.X));
+				if (!Collision.SolidCollision(new Vector2(n.position.X + step, n.position.Y), n.width, n.height)) n.position.X += step;
+			}
 			b.Goal = g; b.Steer = true; b.Still = false; b.KeyDropMode = 0; b.JumpHeld = false;
 			Progress = Breathing ? $"breathing at the surface ({s.Dummy.breath}/{s.Dummy.breathMax})" : $"swimming up for air to ({Air.X},{Air.Y}), breath {s.Dummy.breath}/{s.Dummy.breathMax}";
 			return false;

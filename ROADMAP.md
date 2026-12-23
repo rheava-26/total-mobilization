@@ -529,6 +529,10 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 00:39 climbhome gates (b6b89c7): full lab 648/1 (the respawn flake: alone 21/0 ×2 on the tip, base 20/1); harness identical; recall kits OK (the potion used up, the mirror kept); movelab running (~02:15).
+        - ⚠ INTERACTION FOUND by climbhome: with parity2's AGENTDROWN, 6/10 of the bench's WET cases DROWN (0 with AGENTDROWN=0). The movement doesn't manage breath (parity2 noted that the planner ignores long dives).
+        - → ▶ `breath` builder (Opus, SOLO machine, from integration 8b77727+): breath-aware water routing within the budget from gear/buffs, surfacing for air in the executor, scripts and idle bodies, and a low-breath event. Target: 0 drownings on the wet cases with AGENTDROWN on, no fewer reached.
+        - FALLBACK if breath isn't ready for 3.1.29: default AGENTDROWN off as a labelled stopgap.
       - 23:53 quiet: climbhome benching (b2452df); realgoto gates (ETA 04-05 UTC); waiting on Eve.
       - 23:41 the run doc is corrected (run-1222-solo 4896ed1) with realmoves_truth.py: go_to 37/81 (46%) → 25/58 (43%); dig_to 6/31 → 11/38; explore 4/43 → 12/49. The reading is unchanged.
       - ✅ 23:22 REALGOTO CAUSE TABLE (its own words; the final report is ETA 04:00-05:00 UTC):

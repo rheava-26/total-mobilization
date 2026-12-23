@@ -209,6 +209,7 @@ namespace Levy.Common.Agents.Body
 				try { done = st.Surface.Tick(this, n, out why); } catch (Exception e) { done = true; why = "failed: " + Link.AgentHttpServer.Plain(e); }
 				if (!done) return true;
 				var sf = st.Surface; st.Surface = null; Goal = null; Steer = false; Still = false; st.Cooldown = now + 60;
+				if (sf.Pace > 0f) st.Pace = Math.Max(0.8f, 0.5f * st.Pace + 0.5f * sf.Pace);   // the body's own pace for the next turn
 				BreathGuard.Note($"surface {(_cur?.Name ?? "idle")}: {why} after {sf.Ticks} ticks (from ({sf.From.X},{sf.From.Y}))");
 				if (_cur == null) return true;
 				if (ReferenceEquals(st.DivesFor, _cur) && st.DiveSpots.Count >= 3)
@@ -233,11 +234,12 @@ namespace Levy.Common.Agents.Body
 			st.NextCheck = now + 6;
 			if (_cur is HoldAction || _cur is JumpAction) return false;   // the agent's own keys: a player holding them decides; the event tells it
 			bool want;
-			try { want = BreathGuard.WantAir(n, st, out _, out _); } catch (Exception e) { Link.AgentFault.Log("the breath guard", e); want = false; }
+			float wayTicks = 0f;
+			try { want = BreathGuard.WantAir(n, st, out wayTicks, out _); } catch (Exception e) { Link.AgentFault.Log("the breath guard", e); want = false; }
 			if (!want) return false;
 			var from = FeetTile;
 			bool back = false; try { back = _cur != null && _cur.BackToFace; } catch (Exception) { }
-			st.Surface = new SurfaceAction(st.Way, from, back); BreathGuard.Surfacings++;
+			st.Surface = new SurfaceAction(st.Way, from, back, wayTicks); BreathGuard.Surfacings++;
 			if (_cur != null) { if (!ReferenceEquals(st.DivesFor, _cur)) { st.DivesFor = _cur; st.DiveSpots.Clear(); } st.DiveSpots.Add(from); }
 			BreathGuard.Meter(n, out int full, out int left, out _);
 			BreathGuard.Note($"surface {(_cur?.Name ?? "idle")}: up from ({from.X},{from.Y}) with {left}/{full} ticks of breath, air at ({st.Surface.Air.X},{st.Surface.Air.Y}) {st.Way.Count} steps");

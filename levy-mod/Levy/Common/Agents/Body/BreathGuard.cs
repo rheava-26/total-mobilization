@@ -126,10 +126,12 @@ namespace Levy.Common.Agents.Body
 			public object DivesFor; public readonly List<Point> DiveSpots = new();
 			/// <summary>An action asked for air before it plans (a trip planned from deep in a dive has little breath to plan with).</summary>
 			public bool Force;
+			/// <summary>This body's own swim pace against <see cref="WayToAir"/>'s estimate, from its last ways up (1 = as estimated; never below 0.8).</summary>
+			public float Pace = 1f;
 		}
 
 		/// <summary>The breath the body keeps in hand at the turn: the way up's ticks with half again, and 2.5 s.</summary>
-		internal static float Need(float wayTicks) => wayTicks * 1.5f + 150f;
+		internal static float Need(float wayTicks, float pace = 1f) => wayTicks * pace * 1.25f + 120f;
 
 		/// <summary>True when the body should start up for air now (its head is under water, it drowns, and what is left of the breath is about what the nearest air takes, with a margin).</summary>
 		internal static bool WantAir(SoldierNPC s, State st, out float wayTicks, out bool reachable)
@@ -142,7 +144,7 @@ namespace Levy.Common.Agents.Body
 			if (now > full * 0.8f) return false;   // a fresh breath: nothing to decide yet (and a body that just came up does not go up again)
 			reachable = WayToAir(TileNav.FeetTile(s.NPC.Bottom), st.Way, out wayTicks, out _);
 			if (!reachable) return false;
-			return now <= Math.Max(Need(wayTicks), full * 0.25f);
+			return now <= Math.Max(Need(wayTicks, st.Pace), full * 0.25f);
 		}
 
 		/// <summary>An action about to plan a way from under water asks for air first when a third of the breath or more is gone: the plan then has a full breath to spend (TravelAction).</summary>
@@ -187,7 +189,8 @@ namespace Levy.Common.Agents.Body
 		public string Progress = "";
 		private readonly bool _back; private List<Point> _bw; private int _j, _bNo; private float _bBest = float.MaxValue; public bool Back;
 		/// <summary><paramref name="back"/>: after the breath the body swims back down the same way to where it turned (a dig goes on at its face: the dig's own steps down a flooded shaft wait on a floor each row).</summary>
-		public SurfaceAction(List<Point> way, Point from, bool back = false) { _way = new List<Point>(way); From = from; Air = way.Count > 0 ? way[^1] : from; _back = back; }
+		private readonly float _est; public float Pace = -1f;
+		public SurfaceAction(List<Point> way, Point from, bool back = false, float est = 0f) { _est = est; _way = new List<Point>(way); From = from; Air = way.Count > 0 ? way[^1] : from; _back = back; }
 
 		/// <summary>One tick. True when done (the meter full again, or the way could not be swum: <paramref name="why"/> says which).</summary>
 		public bool Tick(AgentBody b, SoldierNPC s, out string why)
@@ -198,6 +201,7 @@ namespace Levy.Common.Agents.Body
 			bool wet = BreathGuard.HeadWet(s);
 			if (!wet)
 			{
+				if (!Breathing && _est > 30f) Pace = _ticks / _est;   // the first breath: how long the way up really took against its estimate
 				Breathing = true;
 				if (now >= full && !Back)
 				{

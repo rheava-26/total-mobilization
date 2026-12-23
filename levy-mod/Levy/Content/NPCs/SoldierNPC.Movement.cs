@@ -1305,7 +1305,7 @@ namespace Levy.Content.NPCs
 		/// </summary>
 		internal static bool LevyHoleOn = Environment.GetEnvironmentVariable("LEVY_LEVYHOLE") != "0", LevyLipOn = Environment.GetEnvironmentVariable("LEVY_LEVYLIP") != "0";
 		/// <summary>Times the two rules acted for an ordinary levy (the travel lab reads them), and the drops through a platform onto a tile that hurts that a route walking the platform refused (LEVYSPIKES).</summary>
-		internal static long LevyHoleNudges, LevyLipSides, LevyDropRefusals;
+		internal static long LevyHoleNudges, LevyLipSides, LevyLipTurned, LevyDropRefusals;   // (LevyLipTurned: the lip side differed from the side the route's onward point gave)
 		/// <summary>(LEVYSPIKES) A drop through the platform under the body would land touching a tile that hurts (PathSearch.LHazard where the fall from any of the body's columns ends).</summary>
 		private bool PlatformDropOntoHazard()
 		{
@@ -1374,7 +1374,7 @@ namespace Levy.Content.NPCs
 					// (agent) a body held on the lip of the drop by the 2 px of its box over the floor beside the hole steps off that floor's side, not toward 'onward': with the next waypoint
 					// straight down the same column the side flipped each time the centre crossed it, and the body jittered on the lip (seg1-024, seg1-039; LEVY_DROPLIP)
 					int lip = Abilities.AgentNav ? (AgentDropLipOn ? AgentLipSide() : 0) : (LevyLipOn ? LipSide() : 0);   // (every other levy: LEVYLIP, Eve 12-23)
-					if (lip != 0) { side = lip; if (Abilities.AgentNav) SwitchHits.Hit("DROPLIP"); else { LevyLipSides++; SwitchHits.Hit("LEVYLIP"); } }
+					if (lip != 0) { if (!Abilities.AgentNav) { LevyLipSides++; if (lip != (int)side) LevyLipTurned++; SwitchHits.Hit("LEVYLIP"); } else SwitchHits.Hit("DROPLIP"); side = lip; }
 					if (wallAt(side)) side = wallAt(-side) ? 0f : -side;
 				}
 				next.X += side * 24f;

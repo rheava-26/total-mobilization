@@ -702,7 +702,7 @@ namespace Levy.Common.Testing
 			foreach (string hl in SoldierHooks.CastLog) _tvEvents.AppendLine(hl);
 			File.WriteAllText(Path.Combine(_tvOut, "events.txt"), _tvEvents.ToString());
 			int arrived = _tv.FindAll(l => l.ArriveTick >= 0).Count;
-			Mod.Logger.Info($"HARNESS-TRAVEL: RESULT mode={_tvMode} from={_tvFrom} to={_tvTo} arrived={arrived}/{_tv.Count} ticks={_tvTick} pathfinder[{Pathfinder.StatSummary()}] planner[{RoutePlanner.StatSummary()}] levymove[spikes={(PathSearch.LevySpikesOn ? 1 : 0)} hole={(SoldierNPC.LevyHoleOn ? 1 : 0)} lip={(SoldierNPC.LevyLipOn ? 1 : 0)} holeNudges={SoldierNPC.LevyHoleNudges} lipSides={SoldierNPC.LevyLipSides} dropRefusals={SoldierNPC.LevyDropRefusals}] out={_tvOut}");
+			Mod.Logger.Info($"HARNESS-TRAVEL: RESULT mode={_tvMode} from={_tvFrom} to={_tvTo} arrived={arrived}/{_tv.Count} ticks={_tvTick} pathfinder[{Pathfinder.StatSummary()}] planner[{RoutePlanner.StatSummary()}] levymove[spikes={(PathSearch.LevySpikesOn ? 1 : 0)} hole={(SoldierNPC.LevyHoleOn ? 1 : 0)} lip={(SoldierNPC.LevyLipOn ? 1 : 0)} holeNudges={SoldierNPC.LevyHoleNudges} lipSides={SoldierNPC.LevyLipSides} lipTurned={SoldierNPC.LevyLipTurned} dropRefusals={SoldierNPC.LevyDropRefusals}] out={_tvOut}");
 			if (TvNextRun()) return;
 			Finish($"travel scenario complete arrived={arrived}/{_tv.Count}");
 		}

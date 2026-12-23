@@ -529,6 +529,11 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 08:05 e1-e3 HALF-WAY (47-50 game min), deaths 3/1/3 (d1-d3 at half-way: 0/3/1).
+        - e1: Crimera, Jungle Bat, Zombie; deepest 903; shelter ×1.
+        - e2: a 48-tile FALL at full HP (3283,951); deepest 947; no shelter.
+        - e3: Zombie, Jungle Bat, Giant Worm; deepest 663; shelter ×1.
+        - Ends ~09:00.
       - 07:36 all running: levymove d8e1d25 (full lab #2); parity3 a4d3c87 (classifying lab results against a base build); breath c5e9a92; e1-e3 running.
       - ▶ 07:10 e1-e3 STARTED (squad machine; ea0a741d rebuilt; d1-d3's recipe + the 6be70f0 GUIDE line, byte-checked in all three live prompts). Spawns x 3194.5 / 3200.8 / 3204.5 (spawn spread; d1-d3 all at 3200.8). Doc on run-1223-solo; half-way ~50 game min.
       - ✅ 07:2x REALGOTO FINAL & MERGED into integration (cb3694e; realgoto 3b9f5ae from rc328). e1-e3 started on the squad machine.

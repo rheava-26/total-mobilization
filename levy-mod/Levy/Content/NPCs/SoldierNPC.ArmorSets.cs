@@ -104,6 +104,7 @@ namespace Levy.Content.NPCs
 		{
 			Agent_ExtraGravity();
 			Agent_LavaPostAI(); // (agent) the NPC's own lava strike is held off; the player's lava hit is BodyLava's (parity2, AGENTLAVA)
+			AgentWallCatch();   // (agent) wall-climb gear catches a fall that would hurt on a wall beside the body (Common/Agents/Body/SoldierNPC.AgentWallCatch.cs, LEVY_WALLCATCH)
 			if (!LevyUtil.IsClient && global::Levy.Common.Compat.Calamity.ArenaBoxes.Active) NoteBoxHeld(global::Levy.Common.Compat.Calamity.ArenaBoxes.Contain(NPC)); // Calamity's arena box holds a levy as it holds a player (Common/Compat/Calamity/ArenaBoxes.cs)
 			Player d = Dummy;
 			if (d == null || Record == null) return;

@@ -12,7 +12,7 @@ P.add_argument("--only-e2e", action="store_true"); P.add_argument("--e2e-stop-af
 P.add_argument("--only-mission", action="store_true"); P.add_argument("--mission-shot", default=""); P.add_argument("--mission-hold", type=int, default=0)
 P.add_argument("--climb-kits", default="blocks,platforms,rope,mixed"); P.add_argument("--climb-calls", default="climb_out,build_up,script_go_to,go_to,return_home"); P.add_argument("--climb-limit", type=float, default=1.0); P.add_argument("--climb-trials", default="", help="station/call/kit triples (fnmatch patterns), e.g. sh60_w2/*/*,sh200_w2/climb_out/rope")
 P.add_argument("--rm-limit-scale", type=float, default=1.0, help="a separate, labelled measure only: the trial time limits times this (the bench itself always runs at 1)")
-P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default="")
+P.add_argument("--only-overlap", action="store_true"); P.add_argument("--only-realmove", action="store_true"); P.add_argument("--rm-run", default=""); P.add_argument("--rm-only", default=""); P.add_argument("--rm-cap", default=""); P.add_argument("--rm-max", type=int, default=0); P.add_argument("--rm-no-rewind", action="store_true"); P.add_argument("--rm-probe", action="store_true"); P.add_argument("--rm-probe-box", default=""); P.add_argument("--rm-cases", default=""); P.add_argument("--rm-terrain", default=""); P.add_argument("--rm-settle", type=float, default=2.0)
 P.add_argument("--move-only-real", default="")
 P.add_argument("--only-parity2", action="store_true"); P.add_argument("--p2-only", default="")
 A = P.parse_args()
@@ -4848,7 +4848,7 @@ def rm_trial(tk, adm, c, terr, jump):
                 rec["types"] = {"box": [bx0, bx1, by0, by1], "t": admin("lab_tiles", at=pts)}
         if c.get("hostile_on_air"):   # a hostile that comes on screen when the body is first in the air over a drop of min_drop rows or more: [type, dx, dy, min_drop]
             ha = c["hostile_on_air"]; hostile = True
-            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3])
+            admin("lab_spawn_when_airborne", agent=aid, type=ha[0], dx=ha[1], dy=ha[2], min_drop=ha[3], any_col=bool(ha[4]) if len(ha) > 4 else False)
         events(tk, 0.05)
         admin("lab_move_track", agent=aid, start=True)
         t0 = time.time(); text = ""; ended = "timeout"; dbg = []; started = ""
@@ -4883,6 +4883,7 @@ def rm_trial(tk, adm, c, terr, jump):
                         lastpos = pos
                 else: tool(tk, "cancel_action"); time.sleep(0.3); text = body(tk).get("last_result", "")
         rec["secs"] = round(time.time() - t0, 1)
+        time.sleep(A.rm_settle)   # (realgoto) the body settles before the tracker stops: a call that ended "arrived" in mid-fall died after the trial, unseen (d3 1:32:10, x3-knock on the old build)
         if c.get("hostile_on_air"): rec["air_spawn"] = adm_try("lab_spawn_when_airborne", status=True); admin("lab_spawn_when_airborne", off=True)
         rep = admin("lab_move_track", agent=aid, stop=True) or {}
         b = body(tk); fx, fy = b.get("x"), b.get("y"); feet_y = None if fy is None else fy + 1

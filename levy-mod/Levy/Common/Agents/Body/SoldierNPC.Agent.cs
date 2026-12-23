@@ -499,7 +499,7 @@ namespace Levy.Content.NPCs
 				int y = fy + d;
 				if (TileNav.HasLava(ax, y)) return false;
 				if (TileNav.IsDeepWater(ax, y)) { bool okDrop = d - 1 <= safe || !AgentDropPoolOn || PathSearch.APool(ax, y + 1); if (!okDrop) SwitchHits.Hit("DROPPOOL"); return okDrop; }   // (a drop past the safe fall lands only in a settled pool two rows deep or more, as the route search plans it: squad-159 fell 32 rows into a puddle)
-				if (TileNav.IsFloor(ax, y)) return d - 1 <= safe;
+				if (TileNav.IsFloor(ax, y)) return d - 1 <= safe || (Abilities.CanWallClimb && AgentWallCatchOn && PathSearch.SpikeSlideOn && !Abilities.HasWings && PathSearch.SlideSafe(ax, fy, y - 1, safe));   // (wall-climb gear: a drop down a shaft with a wall to slide on; LEVY_SPIKESLIDE)
 			}
 			return false;
 		}

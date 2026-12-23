@@ -77,7 +77,7 @@ namespace Levy.Common.Movement
 		public static readonly bool AgentNavOn = Environment.GetEnvironmentVariable("LEVY_AGENTNAV") != "0";
 		/// <summary>Agent profile only: a step reached by climbing a rope or a vine (up, down, onto it from a ledge or a fall, and off it onto ground beside it). Route kind 5.</summary>
 		public const byte KindRope = 9;
-		private bool _agent, _aRopes; private int _aSafe;
+		private bool _agent, _aRopes, _aSlide; private int _aSafe;
 		/// <summary>
 		/// LEVY_LEVYSPIKES=0: an ordinary levy's route goes over spikes and other tiles that hurt on touch as over any floor. On (Eve 12-23): its route keeps off them when it can: the search is run first with every
 		/// cell that touches one closed (<see cref="LHazard"/>, the agent rule without its pressure plates, which a levy never trips), and only when that search does not reach the goal, having closed such a cell,
@@ -116,7 +116,7 @@ namespace Levy.Common.Movement
 			Point s = TileNav.FeetTile(fromWorld);
 			Point t = TileNav.FeetTile(toWorld);
 			if (!TileNav.InBounds(s.X, s.Y) || !TileNav.InBounds(t.X, t.Y)) return false;
-			_agent = abilities.AgentNav && !TravelLegacy.On; _aRopes = _agent && !centred; _aSafe = abilities.AgentSafeFall;
+			_agent = abilities.AgentNav && !TravelLegacy.On; _aRopes = _agent && !centred; _aSafe = abilities.AgentSafeFall; _aSlide = _agent && SlidePlanned && abilities.CanWallClimb && !abilities.HasWings && _aSafe > 0;
 			_safe = safe && LevySpikesOn && !_agent && !TravelLegacy.On; _hotSafe = abilities.HotSafe;
 			if (!(_agent && ANode(s.X, s.Y)) && !TileNav.IsStandable(s.X, s.Y) && !TileNav.NearestStandable(s.X, s.Y, GoalSnapTiles, out s)) return false;   // (an agent in water, on a rope or standing over a crack starts where it is)
 			if (!(_agent && ANode(t.X, t.Y)) && !TileNav.IsStandable(t.X, t.Y) && !TileNav.NearestStandable(t.X, t.Y, GoalSnapTiles, out t)) return false;
@@ -802,11 +802,28 @@ namespace Levy.Common.Movement
 				if (ARope(x, fy)) Relax(x, fy, cur, c + 1f, KindRope);                       // grab the rope on the way down (and the fall goes on below it)
 				if (TileNav.IsFloor(x, fy + 1) || AStand(x, fy))
 				{
-					if (AStand(x, fy) && d <= lim) Relax(x, fy, cur, c, KindFall);
+					if (AStand(x, fy) && (d <= lim || (_aSlide && SlideSafe(x, y, fy, lim)))) { if (d > lim) SwitchHits.Hit("SPIKESLIDE"); Relax(x, fy, cur, c, KindFall); }
 					return;
 				}
 			}
 		}
+
+		/// <summary>Lab switch: LEVY_SPIKESLIDE=0 plans no fall past the safe fall for a body with wall-climb gear, as before (A/B).</summary>
+		public static readonly bool SpikeSlideOn = Environment.GetEnvironmentVariable("LEVY_SPIKESLIDE") != "0";
+		/// <summary>
+		/// (agent) With wall-climb gear (Player.spikedBoots) a player pressed against a wall while falling slides on it and its fall is measured again every tick it slides (Player.WallslideMovement): a drop down a shaft
+		/// is safe when a wall the body can press against (two rows high, in the column beside the falling one) runs beside it to within <paramref name="safe"/> rows of the landing. The agent body slides the same way
+		/// (SoldierNPC.AgentWallCatch). d3 1:32:10: with Shoe Spikes Ada dug down beside an open 56-row shaft instead of sliding down it, and a Zombie's knock-back put her in it.
+		/// </summary>
+		public static bool SlideSafe(int x, int y0, int fy, int safe)
+		{
+			int last = int.MinValue;
+			for (int r = y0; r <= fy; r++) if (WallNear(x, r)) last = r;
+			return last != int.MinValue && fy - last <= safe;
+		}
+		private static bool WallNear(int x, int r) => (TileNav.IsSolid(x - 1, r) && TileNav.IsSolid(x - 1, r + 1)) || (TileNav.IsSolid(x + 1, r) && TileNav.IsSolid(x + 1, r + 1));   // (beside the falling column: the body's box reaches it, or steers to it within a tile)
+		/// <summary>The planners take a slide only while the body would make it (SoldierNPC.AgentWallCatch on).</summary>
+		public static bool SlidePlanned => SpikeSlideOn && global::Levy.Content.NPCs.SoldierNPC.AgentWallCatchOn;
 
 		/// <summary>Agent: water that breaks a long fall: deep at the landing and the row over it, and deep all the way down to its floor (a pool that has settled, not water still falling or a puddle).</summary>
 		public static bool APool(int x, int fy)

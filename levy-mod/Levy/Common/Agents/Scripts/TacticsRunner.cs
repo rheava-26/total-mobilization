@@ -24,6 +24,9 @@ namespace Levy.Common.Agents.Scripts
 		private static readonly int[] BuffPotions = { ItemID.IronskinPotion, ItemID.RegenerationPotion, ItemID.SwiftnessPotion, ItemID.EndurancePotion, ItemID.ArcheryPotion, ItemID.MagicPowerPotion, ItemID.ManaRegenerationPotion, ItemID.SummoningPotion, ItemID.WrathPotion, ItemID.RagePotion, ItemID.LifeforcePotion, ItemID.ThornsPotion, ItemID.ObsidianSkinPotion, ItemID.TitanPotion, ItemID.HeartreachPotion };
 		private static readonly int[] Explosives = { ItemID.Grenade, ItemID.StickyGrenade, ItemID.BouncyGrenade, ItemID.Bomb, ItemID.StickyBomb, ItemID.BouncyBomb, ItemID.Dynamite, ItemID.StickyDynamite, ItemID.BouncyDynamite, ItemID.Beenade, ItemID.MolotovCocktail, ItemID.PartyGirlGrenade };
 
+		/// <summary>Lab switch: LEVY_TACTICSICK=0 lets heal_below cancel the body's action every 15 ticks while the body's own Potion Sickness refuses the drink (A/B).</summary>
+		public static readonly bool TacticSickOn = Environment.GetEnvironmentVariable("LEVY_TACTICSICK") != "0";
+
 		public static void Tick(Agent a)
 		{
 			if (a.Tactics.Count <= 2 || Main.GameUpdateCount % 15 != 0) return; // only stance and retreat_hp: nothing to do
@@ -31,7 +34,8 @@ namespace Levy.Common.Agents.Scripts
 			var bag = body.Bag;
 			float hp = 100f * n.life / Math.Max(1, n.lifeMax);
 			// healing
-			if (Int(a, "heal_below", 0) is int hb && hb > 0 && hp < hb && !WorldScan.HasBuff(a, BuffID.PotionSickness))
+			// (the body's own cooldown counts: a levy body keeps Potion Sickness in SoldierNPC.PotionSickness, not as a buff, and UseItem refuses on it; d1 0:59-1:00 cancelled every go_to for 25 s, 15 ticks after each start; LEVY_TACTICSICK)
+			if (Int(a, "heal_below", 0) is int hb && hb > 0 && hp < hb && !WorldScan.HasBuff(a, BuffID.PotionSickness) && !(TacticSickOn && a.Soldier != null && a.Soldier.PotionSickness > 0))
 			{
 				int best = -1, heal = 0;
 				for (int i = 0; i < bag.Length; i++) if (!StatusBuilder.Empty(bag[i]) && bag[i].healLife > heal && bag[i].potion) { best = i; heal = bag[i].healLife; }

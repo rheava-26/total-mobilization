@@ -1286,6 +1286,30 @@ def e2e_parity2(tk, adm):
         want = int((on["last_health"] + 100 * qn["removable_debuffs"]) * mult * qn["price_adjustment"])
         check("parity3 AGENTSERVICES: with it on the paid heal takes vanilla's price for the wounds it healed, heals to full and treats the Poisoned debuff", on["life"] == on["life_max"] and not on["poisoned"] and abs(on["last_price"] - want) <= 1 and any("healed" in t and "treated 1 debuff" in t for t in on["text"]), json.dumps(on)[:500])
         check("parity3 AGENTSERVICES: with the switch off the paid heal is Levy's (healed to full; no vanilla price recorded)", off["life"] == off["life_max"] and any("healed" in t for t in off["text"]) and off["last_price"] == -1, json.dumps(off)[:500])
+        # the Discount Card (worn in the first accessory slot): vanilla's reforge slot and shop take 20% off; Levy's agent actions never saw it
+        def copper(txt):
+            units = {"platinum": 1000000, "gold": 10000, "silver": 100, "copper": 1}; toks = txt.replace(",", " ").replace(";", " ").split(); v = 0
+            for a, b in zip(toks, toks[1:]):
+                if b in units and a.isdigit(): v += int(a) * units[b]
+            return v
+        gob = spawn(107, S - 2, F - 1, hold=True); mer = spawn(17, S + 3, F - 1, hold=True)
+        admin("lab_p2_acc", agent=aid, slot=0, item=854); time.sleep(0.6)
+        def card_trial():
+            admin("lab_set_item", agent=aid, item=4, count=1); time.sleep(0.3)   # a plain Iron Broadsword
+            k = bag_slot("Iron Broadsword")
+            r = tool(tk, "body_service", npc_index=gob, service="reforge", bag_slot=k)
+            hit, _ = await_kind(tk, ["action_done", "action_failed"], secs=8, scan=False)
+            txt = hit[0].get("text", "") if hit else json.dumps(r.get("result", r))
+            sh = tool(tk, "shop", npc=mer).get("result", {}); rows = sh.get("stock", [])
+            prices = {row.split(": ", 1)[1].split(",")[0]: copper(row.split(",", 1)[1]) for row in rows if ": " in row and "," in row}
+            return dict(slot=k, reforge_text=txt[:200], reforge=copper(txt.split(" for ", 1)[1]) if " for " in txt else -1, shop=prices)
+        try: off, on = ab("AGENTSERVICES", card_trial)
+        finally: admin("lab_p2_acc", agent=aid, slot=0, item=0); admin("lab_set_item", agent=aid, item=4, count=0)
+        common = [n for n in off["shop"] if n in on["shop"] and off["shop"][n] >= 100]
+        ratios = sorted(round(on["shop"][n] / off["shop"][n], 3) for n in common)
+        note(f"parity3 AGENTSERVICES Discount Card: reforge off {off['reforge']} on {on['reforge']}; shop ratios on/off {ratios[:12]}")
+        check("parity3 AGENTSERVICES: with a Discount Card worn the reforge costs 20% less with the switch on (Main.DrawInventory) than with it off (Levy's)", off["reforge"] > 0 and on["reforge"] > 0 and 0.74 <= on["reforge"] / off["reforge"] <= 0.86, f"off {off['reforge_text']} | on {on['reforge_text']}")
+        check("parity3 AGENTSERVICES: with a Discount Card worn the Merchant's prices are 20% lower with the switch on (Player.GetItemExpectedPrice with discountAvailable) than off", len(ratios) >= 2 and all(0.78 <= x <= 0.82 for x in ratios), f"{ratios} {json.dumps(off['shop'])[:300]}")
 
     def g_hitby():
         def trial(kind):

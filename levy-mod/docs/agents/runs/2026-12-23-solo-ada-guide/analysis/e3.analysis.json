@@ -1,0 +1,437 @@
+{
+ "run": "e3",
+ "ticks": 360570,
+ "game_min": 100.2,
+ "days": 4.17,
+ "deepest_y": 668.7,
+ "deepest_at": "1:06:16",
+ "hp_max_end": 100,
+ "hp_max_max": 100,
+ "def_end": 8,
+ "def_max": 8,
+ "deaths": [
+  {
+   "at": "0:12:05",
+   "text": "Pvt. Ada died of Zombie (2 tiles away when the body fell) at (3760,404), HP 3/100 a moment before; near: Zombie 2 tiles; respawn in about 60 s",
+   "pos": [
+    3760.4,
+    404.7
+   ],
+   "hits_before": [
+    "Took 24 damage (Zombie here); HP 39/100.",
+    "HP low: 16/100 (16%).",
+    "Took 23 damage (Zombie N); HP 16/100.",
+    "Took 13 damage (Zombie N); HP 3/100."
+   ]
+  },
+  {
+   "at": "0:22:37",
+   "text": "Pvt. Ada died of Jungle Bat (1 tiles away when the body fell) at (3761,439), HP 6/100 a moment before; near: Jungle Bat 1 tiles; respawn in about 60 s",
+   "pos": [
+    3761.6,
+    439.7
+   ],
+   "hits_before": [
+    "Took 17 damage (Jungle Bat N); HP 48/100.",
+    "Took 36 damage (Jungle Bat here); HP 62/100.",
+    "HP low: 24/100 (24%).",
+    "Took 38 damage (Jungle Bat SE); HP 24/100."
+   ]
+  },
+  {
+   "at": "0:34:06",
+   "text": "Pvt. Ada died of Giant Worm (0 tiles away when the body fell) at (3193,636), HP 2/100 a moment before; near: Giant Worm 0 tiles, Giant Worm 1 tiles, Giant Worm 1 tiles, Giant Worm 2 tiles, Giant Worm 3 tiles; respawn in about 60 s",
+   "pos": [
+    3193.7,
+    636.1
+   ],
+   "hits_before": [
+    "HP low: 24/100 (24%).",
+    "Took 2 damage (Giant Worm S); HP 24/100.",
+    "Took 8 damage (Giant Worm SW); HP 16/100.",
+    "Took 8 damage (Giant Worm W); HP 8/100."
+   ]
+  },
+  {
+   "at": "0:53:19",
+   "text": "Pvt. Ada died of Jungle Bat (0 tiles away when the body fell) at (3596,422), HP 6/100 a moment before; near: Jungle Bat 0 tiles; respawn in about 60 s",
+   "pos": [
+    3596.6,
+    422.7
+   ],
+   "hits_before": [
+    "Took 32 damage (Jungle Bat here); HP 20/100.",
+    "Took 31 damage (Jungle Bat here); HP 39/100.",
+    "HP low: 23/100 (23%).",
+    "Took 33 damage (Jungle Bat here); HP 6/100."
+   ]
+  },
+  {
+   "at": "1:07:35",
+   "text": "Pvt. Ada died of Demon Eye (1 tiles away when the body fell) at (3171,408), HP 9/100 a moment before; near: Demon Eye 1 tiles, Zombie 19 tiles; respawn in about 60 s",
+   "pos": [
+    3171.6,
+    408.7
+   ],
+   "hits_before": [
+    "Took 13 damage (Demon Eye E); HP 46/100.",
+    "Took 13 damage (Demon Eye NW); HP 33/100.",
+    "HP low: 21/100 (21%).",
+    "Took 12 damage (Demon Eye E); HP 21/100."
+   ]
+  },
+  {
+   "at": "1:09:30",
+   "text": "Pvt. Ada died of Demon Eye (1 tiles away when the body fell) at (3182,407), HP 7/100 a moment before; near: Demon Eye 1 tiles, Green Slime 9 tiles; respawn in about 60 s",
+   "pos": [
+    3182.4,
+    407.7
+   ],
+   "hits_before": [
+    "Took 12 damage (Demon Eye W); HP 30/100.",
+    "HP low: 18/100 (18%).",
+    "Took 12 damage (Demon Eye W); HP 18/100.",
+    "Took 11 damage (Demon Eye W); HP 7/100."
+   ]
+  }
+ ],
+ "event_kinds": {
+  "script_done": 31,
+  "action_done": 17,
+  "enemy_seen": 93,
+  "hit": 183,
+  "hp_low": 9,
+  "place_found": 3,
+  "script_progress": 24,
+  "script_cancelled": 8,
+  "nightfall": 4,
+  "script_stuck": 13,
+  "action_failed": 2,
+  "chat": 6,
+  "death": 6,
+  "respawn": 6,
+  "daybreak": 4,
+  "chest_found": 4,
+  "statue_found": 2,
+  "ore_found": 2,
+  "script_died": 1
+ },
+ "script_stuck": {
+  "queue": 9,
+  "build_room": 1,
+  "explore": 3
+ },
+ "script_stuck_list": [
+  [
+   "0:11:19",
+   "queue stuck: step 3 of 3 (go_to) was refused: stuck at (3763,398) on the way to (3763,400): a way exists, but the body could not get past this spot. Try again from a step or two back, go in stages, or dig through (body_d"
+  ],
+  [
+   "0:21:49",
+   "queue stuck: step 2 of 2 (dig_hold) was refused: dug down for 1.4 s with Copper Pickaxe: mined nothing; moved 1 tile right; hung 1 rope; bag change: -1 Rope, now at (3761,410). Stopped: OpenDoor at (3760,410) stands on o"
+  ],
+  [
+   "0:45:41",
+   "queue stuck: step 2 of 2 (mine_vein) was refused: nothing to mine at (3199,625): air. 1 steps did not run, starting with that one. step 2 of 2; step 2 mine_vein: REFUSED: nothing to mine at (3199,625): air"
+  ],
+  [
+   "0:45:41",
+   "queue stuck: step 1 of 3 (mine_vein) was refused: nothing to mine at (3208,624): DirtUnsafe3 wall (no block). 3 steps did not run, starting with that one. step 1 of 3; step 1 mine_vein: REFUSED: nothing to mine at (3208,"
+  ],
+  [
+   "0:46:49",
+   "queue stuck: step 1 of 6 (use_item) was refused: no bag slot given and none selected: give bag_slot (see status for the bag), or select a slot first. 6 steps did not run, starting with that one. step 1 of 6; step 1 use_i"
+  ],
+  [
+   "0:48:22",
+   "build_room stuck: the bag needs 64 more Wood Wall, 1 more Wooden Chair, 1 more Work Bench, 1 more Wooden Door for the room. room: 0/109 spots done (0 placed)"
+  ],
+  [
+   "0:49:39",
+   "queue stuck: step 4 of 4 (mine) was refused: nothing to mine at (3184,407): air. 1 steps did not run, starting with that one. step 4 of 4; step 4 mine: REFUSED: nothing to mine at (3184,407): air"
+  ],
+  [
+   "0:50:42",
+   "explore stuck: no progress for 40 s; last: walk E to (3205,405). explored 0.56% of the world (+0.00% this run), 20 moves, 66 tiles walked, now +6 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 crysta"
+  ],
+  [
+   "0:51:59",
+   "explore stuck: no progress for 40 s; last: explore cave to (3588,396). explored 0.56% of the world (+0.00% this run), 13 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 c"
+  ],
+  [
+   "0:54:58",
+   "queue stuck: step 1 of 1 (go_to) was refused: go_to cancelled. 1 steps did not run, starting with that one. step 1 of 1; step 1 go_to: REFUSED: go_to cancelled"
+  ],
+  [
+   "1:12:56",
+   "queue stuck: step 1 of 4 (mine_vein) was refused: Stone Block at (3192,552) is not an ore or gem; a vein is the connected blocks of one ore (use mine for a single block). 4 steps did not run, starting with that one. step"
+  ],
+  [
+   "1:18:25",
+   "explore stuck: no progress for 40 s; last: explore W to (3193,625). explored 0.61% of the world (+0.00% this run), 12 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks taken), 0 crys"
+  ],
+  [
+   "1:20:36",
+   "queue stuck: step 1 of 2 (dig_hold) was refused: dug left for 22 s with Tin Pickaxe: mined 45 blocks (Sand Block 17, Iron Ore 12, Dirt Block 9, Stone Block 7); moved 17 tiles left and 1 tile down; placed 2 torches; 11 mo"
+  ]
+ ],
+ "scripts_called": {
+  "gather": 1,
+  "explore": 22,
+  "shelter": 3,
+  "go_to": 4,
+  "build_room": 3,
+  "mine_until": 1,
+  "return_home": 1
+ },
+ "valid_housing_mentions": [],
+ "npc_moved_in": [],
+ "final_bag": [
+  "1906 x1",
+  "3503 x1",
+  "38 x1",
+  "5830 x1",
+  "Acorn x18",
+  "Amethyst x12",
+  "Blinkroot x1",
+  "Blowpipe x1",
+  "Bomb x15",
+  "Bottle x18",
+  "Clay Block x23",
+  "Copper Axe x1",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x100",
+  "Copper Coin x55",
+  "Daybloom Seeds x3",
+  "Daybloom x2",
+  "Dirt Block x291",
+  "Energy Core x1",
+  "Furnace x1",
+  "Gel x20",
+  "Glowstick x8",
+  "Herb Bag x3",
+  "Iron Ore x7",
+  "Ironskin Potion x2",
+  "Lesser Healing Potion x9",
+  "Mining Potion x2",
+  "Night Owl Potion x1",
+  "Present x4",
+  "Recall Potion x1",
+  "Rope x59",
+  "Seed x8",
+  "Shuriken x62",
+  "Silver Bar x5",
+  "Silver Bow x1",
+  "Silver Coin x67",
+  "Silver Ore x1",
+  "Spear x1",
+  "Stone Block x656",
+  "Tin Bar x12",
+  "Torch x40",
+  "Wood Helmet x1",
+  "Wood Platform x29",
+  "Wood x223",
+  "Wooden Arrow x400",
+  "Wooden Boomerang x1",
+  "Wooden Chair x1",
+  "Wooden Door x1",
+  "Work Bench x1",
+  "Wulfrum Metal Scrap x4"
+ ],
+ "final_gear": [
+  "4",
+  "Iron Helmet",
+  "Wood Breastplate",
+  "Wood Greaves",
+  "Aglet",
+  "Shoe Spikes",
+  "Shackle"
+ ],
+ "pickaxes_ever": [
+  "Copper Pickaxe"
+ ],
+ "tool_calls": 528,
+ "errors": 28,
+ "error_rate_pct": 5.3,
+ "calls_by_tool": {
+  "wait_for_event": 210,
+  "run_script": 36,
+  "body_craft": 33,
+  "status": 30,
+  "look": 23,
+  "body_inventory": 23,
+  "say": 18,
+  "queue": 18,
+  "body_take_from_chest": 12,
+  "script_status": 11,
+  "body_fight_with": 11,
+  "body_wait": 11,
+  "cancel_action": 10,
+  "body_use_item": 10,
+  "body_go_to": 8,
+  "notes": 7,
+  "recipes": 7,
+  "body_equip": 7,
+  "cancel_script": 7,
+  "resume": 6,
+  "body_place": 4,
+  "peek_chest": 3,
+  "body_open_chest": 3,
+  "set_tactics": 2,
+  "body_dig_hold": 2,
+  "body_climb_rope": 2,
+  "body_go_near": 2,
+  "body_close_chest": 2,
+  "WebFetch": 2,
+  "wake_rules": 1,
+  "body_mine_vein": 1,
+  "body_dig_to": 1,
+  "body_mine": 1,
+  "emote": 1,
+  "shop": 1,
+  "feedback": 1,
+  "body_guide_lookup": 1
+ },
+ "errors_by_tool": {
+  "body_use_item": 7,
+  "body_craft": 5,
+  "body_inventory": 5,
+  "body_fight_with": 3,
+  "body_wait": 2,
+  "recipes": 1,
+  "body_place": 1,
+  "body_open_chest": 1,
+  "shop": 1,
+  "run_script": 1,
+  "WebFetch": 1
+ },
+ "craft": [
+  33,
+  5
+ ],
+ "resume": 6,
+ "wiki": {
+  "WebSearch": 0,
+  "WebFetch": 2,
+  "body_guide_lookup": 1
+ },
+ "weapon_seq": [
+  "Copper Shortsword",
+  "Wooden Boomerang",
+  "Iron Broadsword",
+  "Silver Bow"
+ ],
+ "weapon_end": "Iron Broadsword",
+ "models": {
+  "claude-opus-5-5": 671
+ },
+ "sessions": 1,
+ "cost_usd_completed": 0.0,
+ "sessions_cut": [
+  1
+ ],
+ "tokens": {
+  "input_tokens": 704,
+  "output_tokens": 7011,
+  "cache_creation_input_tokens": 210276,
+  "cache_read_input_tokens": 45670416
+ },
+ "supervisor_tail": [
+  "[supervisor 07:10:15 +0s] session 1 starts (9000s of wall time left, model claude-opus-5-5, effort default)",
+  "[supervisor 08:57:42 +6447s] the operator stopped a1: not relaunching",
+  "[supervisor 08:57:42 +6447s] done: 1 session(s), 6447s wall (log /home/user/solo-guide/e3/seg1/tmp/levy-agent-a1.8kZ8EW/supervisor.log; per-session files in /home/user/solo-guide/e3/seg1/tmp/levy-agent-a1.8kZ8EW)"
+ ],
+ "stuck_spells": 8,
+ "stuck_total_s": 260,
+ "stuck_spells_per_game_hour": 4.8,
+ "script_stuck_per_game_hour": 7.8,
+ "worst_stuck": [
+  {
+   "from": "0:51:20",
+   "secs": 42,
+   "pos": [
+    3621.4,
+    401.2
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.56% of the world (+0.00% this run), 1 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"E\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": t",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore cave to (3588,396). explored 0.56% of the world (+0.00% this run), 13 moves, 0 tiles walked, now +0 x, +0 y f"
+   ]
+  },
+  {
+   "from": "0:50:02",
+   "secs": 40,
+   "pos": [
+    3182.0,
+    407.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.56% of the world (+0.00% this run), 8 moves, 66 tiles walked, now +6 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks ta",
+   "calls_before": [
+    "say {\"text\": \"Built a little wooden house by spawn. Hoping a merchant shows up to take my silver.\"}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"E\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": t"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: walk E to (3205,405). explored 0.56% of the world (+0.00% this run), 20 moves, 66 tiles walked, now +6 x, +0 y from t"
+   ]
+  },
+  {
+   "from": "1:17:46",
+   "secs": 40,
+   "pos": [
+    3200.6,
+    622.2
+   ],
+   "action": "go_near",
+   "script": "explore",
+   "progress": "explored 0.61% of the world (+0.00% this run), 0 moves, 0 tiles walked, now +0 x, +0 y from the start; looted 0 pots, 0 chests (0 stacks tak",
+   "calls_before": [
+    "script_status {\"details\": true}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"W\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
+   ],
+   "events": [
+    "explore stuck: no progress for 40 s; last: explore W to (3193,625). explored 0.61% of the world (+0.00% this run), 12 moves, 0 tiles walked, now +0 x, +0 y from"
+   ]
+  },
+  {
+   "from": "1:39:23",
+   "secs": 38,
+   "pos": [
+    3297.3,
+    591.8
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.65% of the world (+0.00% this run), 13 moves, 424 tiles walked, now +33 x, +5 y from the start; looted 0 pots, 0 chests (0 stacks",
+   "calls_before": [
+    "queue {\"steps\": [{\"action\": \"go_to\", \"tile\": [3264, 508]}, {\"action\": \"dig_hold\", \"direction\": \"down\", \"seconds\": 90}]}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"E\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\": f"
+   ],
+   "events": []
+  },
+  {
+   "from": "1:11:43",
+   "secs": 33,
+   "pos": [
+    3144.6,
+    557.7
+   ],
+   "action": "go_to",
+   "script": "explore",
+   "progress": "explored 0.61% of the world (+0.00% this run), 9 moves, 315 tiles walked, now +63 x, +66 y from the start; looted 0 pots, 1 chests (0 stacks",
+   "calls_before": [
+    "run_script {\"name\": \"go_to\", \"args\": {\"place\": \"3085,490\"}, \"stop\": {\"hp_below_pct\": 40}}",
+    "run_script {\"name\": \"explore\", \"args\": {\"direction\": \"cave\", \"loot_pots\": true, \"loot_chests\": true, \"mine\": \"all\", \"stop_at_night\""
+   ],
+   "events": []
+  }
+ ]
+}

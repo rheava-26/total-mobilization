@@ -5016,11 +5016,21 @@ def rm_trial(tk, adm, c, terr, jump):
             r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
             if refused(r): ended = "refused"; text = started
             else:
-                time.sleep(0.3); n = 0; lastpos = None
+                time.sleep(0.3); n = 0; lastpos = None; then = c.get("then"); fired = None
                 while time.time() - t0 < max_s:
                     b = body(tk)
+                    if then and fired is None and b.get("y") is not None and b["y"] + 1 - sy >= then.get("when_dy", 10**9):   # (dighold) a second call once the body is this many rows down (Ada's go_to mid-fall at 46:09)
+                        fr = tool(tk, then["tool"], **then.get("args", {})); fired = {"t": round(time.time() - t0, 1), "at": [b.get("x"), b.get("y")], "r": json.dumps(fr.get("result") if fr.get("ok") else fr.get("error"))[:300]}; rec["then"] = fired
+                        if then["tool"] == "run_script":
+                            while time.time() - t0 < max_s + 8:
+                                done = None
+                                for e in events(tk, 1.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
+                                    if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
+                                if done: fired["end"] = done.get("text", "")[:300]; break
+                            ended = "then"; text = fired.get("end", ""); break
+                        continue
                     if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
-                    time.sleep(0.5); n += 1
+                    time.sleep(0.1 if then else 0.5); n += 1
                     if n % 6 == 0:
                         if not hostile: admin("lab_clear_hostiles")
                         pos = (b.get("x"), b.get("y"))

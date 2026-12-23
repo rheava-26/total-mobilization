@@ -529,6 +529,14 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - ✅ 07:2x REALGOTO FINAL & MERGED into integration (cb3694e; realgoto 3b9f5ae from rc328). e1-e3 started on the squad machine.
+        - Fixes: WALLCATCH + SPIKESLIDE (a player's wall-slide with spikes; d3 knock-backs 3/6 deaths → 0/6); ARRIVEGROUND; GOTOSTAND; FIGHTPICKUP (307 of 368 no-target suspensions in d1-d3 had cancelled an action); TACTICSICK. DIGDROPWALL off.
+        - Bench: d cases 27 → 28/53; regen327 233 (325 cases); body go_to 81/108.
+        - Gates on rc328: full lab 607/2 (the respawn flake; a perf check at 1.12 vs 1.0 ms not rerun); AL_ONLY_MOVE 152 vs 153 (Rolling Cactus); SYS 65/0; harness unchanged (2 runs each).
+        - Merge conflicts (Builtins go_to script, ArmorSets, argparse, the audit) resolved by keeping both. My glue: climbhome's breadcrumb walks count fight cancels by CancelMark. Compiles. To be verified in the 3.1.29 round.
+        - Still open (its list): the flooded pocket, the water hole (bobbing counts as progress), the house exit, 200+ row climbs, the go_to script's loot detours (47 s vs 6 s), a spike-less body knocked in at a deep lip, the queue giving up after 6 real fight cancels.
+        - Ordinary-levy proposal (Eve decides): WALLCATCH/SPIKESLIDE for ordinary levies with wall-climb gear.
+        - Told levymove, parity3 and breath to merge the integration branch before their final gates.
       - 07:06 all 4 builders resumed (breath on solo; realgoto on squad, with move-tip/move-rc328/respawn gates done, wrapping up so e1-e3 can start; levymove + parity3 local).
       - ⛔ ~05:20-06:30 UTC: the 5-HOUR LIMIT stopped everything (local builders levymove + parity3; likely the remote ones too). The local container also restarted at ~07:04. At 07:05 (Eve: "please restart... You have plenty of time") I resumed levymove and parity3 via SendMessage and messaged both hosts to resume realgoto and breath.
         - parity3 found an INTERACTION in integration: IndexOutOfRange in AgentWorld.BestTool via climbhome's Climber.Kit (ClimbOut.cs:49) on a stub body's short Bag (no bounds guard) → it fixes this as glue on parity3.

@@ -54,6 +54,7 @@ namespace Levy.Content.TileEntities
 			foreach (var rec in new List<SoldierRecord>(ServedSoldiers()))
 			{
 				if (rec?.Gear == null) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.NoArmoryPotions && global::Levy.Common.Agents.Parity.PlayerRules.IsAgent(rec)) { global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTARMORY"); continue; } // (agent) the weapons in an agent body's hands are its own, as a player's (AGENTARMORY)
 				if (!IsAir(rec.Gear.Weapon)) list.Add(new ReforgeCandidate { Item = rec.Gear.Weapon, Region = 2, Holder = rec });
 				if (!IsAir(rec.Gear.Sidearm)) list.Add(new ReforgeCandidate { Item = rec.Gear.Sidearm, Region = 3, Holder = rec });
 			}

@@ -28,7 +28,7 @@ namespace Levy.Common.Officers
 				if (!b.IsAlive) continue;
 				OfficerKit kit = b.Avatar.OfficerDef?.Kit;
 				if (kit == null || !kit.AimSupport(out int radiusTiles, out float errorMult)) continue;
-				if (InReach(s, b, radiusTiles)) m *= errorMult;
+				if (InReach(s, b, radiusTiles) && !global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) m *= errorMult; // (agent) no officer steadies a player's aim (AGENTOFFICERS)
 			}
 			return m;
 		}
@@ -44,7 +44,7 @@ namespace Levy.Common.Officers
 				OfficerBody b = officers[i];
 				if (!b.IsAlive) continue;
 				OfficerKit kit = b.Avatar.OfficerDef?.Kit;
-				if (kit != null && kit.BottomlessAmmo(out int radiusTiles) && InReach(s, b, radiusTiles)) return true;
+				if (kit != null && kit.BottomlessAmmo(out int radiusTiles) && InReach(s, b, radiusTiles)) return !global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s); // (agent) a player's ammo is spent as Player.PickAmmo spends it (AGENTOFFICERS)
 			}
 			return false;
 		}

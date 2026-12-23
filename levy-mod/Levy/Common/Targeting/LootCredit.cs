@@ -54,7 +54,8 @@ namespace Levy.Common.Targeting
 			if (target == null || body == null || body.Record == null || LevyUtil.IsClient) return;
 			Credit(target, body); // harmless repeat; keeps melee callers that only call this correct for non-lethal hits
 			BossRule.OnSoldierDamagedNpc(target, body, damageDone);
-			Venom.VenomSystem.OnArmyHit(target, body.NPC.Center); // the Witch Doctor's venom: a share of every soldier's hits (a no-op with no Witch Doctor fielded)
+			if (!(global::Levy.Common.Agents.Parity.PlayerRules.NoOfficers && body.AgentBodyOn && Venom.VenomSystem.Covers(body.NPC.Center) && global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(body))) // (agent) a player's hits envenom only under a Flask of Venom (Player.StatusToNPC) (AGENTOFFICERS)
+				Venom.VenomSystem.OnArmyHit(target, body.NPC.Center); // the Witch Doctor's venom: a share of every soldier's hits (a no-op with no Witch Doctor fielded)
 			LevyNpcData.Of(target).LastHitBySoldier = body.NPC.whoAmI;
 			if (body.AgentBodyOn) global::Levy.Common.Agents.Link.AgentFightWatch.Dealt(body, target, damageDone); // (agent) what its hits take, for the fight_losing event
 			NPC root = LevyUtil.RootNpc(target);

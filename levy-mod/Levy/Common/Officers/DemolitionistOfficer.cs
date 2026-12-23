@@ -100,6 +100,7 @@ namespace Levy.Common.Officers
 				float range = DemoGrenadeRangeTiles * LevyConstants.TilePx;
 				float dist = Vector2.Distance(s.NPC.Center, t.Center);
 				if (dist > range) continue;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) continue; // (agent) a player throws only the grenades it carries (AGENTOFFICERS)
 				Vector2 aim = s.NPC.DirectionTo(t.Center + new Vector2(0f, -DemoGrenadeGravityCorrection * MathHelper.Clamp(dist / range, 0f, 1f)));
 				if (aim.HasNaNs()) continue;
 				int dmg = (int)(DemoGrenadeDamage * OfficerBrain.TownDamageScale() * AttackDamageMult);

@@ -84,6 +84,7 @@ namespace Levy.Common.Officers
 				if (s == null || !s.IsAlive || s.Record == null) continue;
 				if (Vector2.DistanceSquared(from, s.NPC.Center) > reachSq) continue;
 				if (!ArmoryTE.IsReforgeable(s.Record.Gear.Weapon)) continue; // a cheap filter first: only weapons that can take a prefix at all
+				if (global::Levy.Common.Agents.Parity.PlayerRules.OfficerSkips(s)) continue; // (agent) a player pays for its own reforge at the Goblin Tinkerer (AGENTOFFICERS)
 				st.Reach.Add(s);
 			}
 			if (st.Reach.Count == 0) return;

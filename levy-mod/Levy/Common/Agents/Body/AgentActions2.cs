@@ -350,6 +350,7 @@ namespace Levy.Common.Agents.Body
 				var items = new List<Item>();
 				shop.FillShop(items, keeper);
 				d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, keeper);
+				if (global::Levy.Common.Agents.Parity.PlayerRules.PlayerServices) d.discountAvailable = d.discountEquipped; // Player.Update: a Discount Card or Greedy Ring takes 20% off (AGENTSERVICES); the dummy never runs Player.Update
 				foreach (var it in items) { if (it == null || it.IsAir) { res.Add((new Item(), 0)); continue; } d.GetItemExpectedPrice(it, out _, out long buy); res.Add((it, it.shopSpecialCurrency != -1 ? -1 : buy)); }
 			});
 			return res;
@@ -388,7 +389,7 @@ namespace Levy.Common.Agents.Body
 				if (it.IsACoin) return Fail("coins can't be sold");
 				if (it.favorited) return Fail(it.Name + " is favourited; unfavourite it to sell it");
 				long before = b.Inv.CoinValue(); bool ok = false; string name = it.Name; int st = it.stack;
-				AgentFrame.Run(b, null, null, 0, d => { d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, keeper); ok = d.SellItem(it, st); });
+				AgentFrame.Run(b, null, null, 0, d => { d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, keeper); if (global::Levy.Common.Agents.Parity.PlayerRules.PlayerServices) d.discountAvailable = d.discountEquipped; ok = d.SellItem(it, st); });
 				if (!ok) return Fail($"{keeper.GivenOrTypeName} won't buy {name} (it has no value)");
 				b.Bag[_slot] = new Item(); Sold++;
 				return Ok($"sold {st} {name} to {keeper.GivenOrTypeName} for {Coins(b.Inv.CoinValue() - before)}");
@@ -421,6 +422,24 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Start(AgentBody b)
 		{
 			NPC k = Main.npc[_npc]; var n = b.Npc;
+			if (_svc == "heal" && global::Levy.Common.Agents.Parity.PlayerRules.PlayerServices)
+			{
+				if (k.type != NPCID.Nurse) return Fail("only the Nurse heals");
+				var q = NurseQuote(b, k);
+				if (!q.CanHeal) return Fail("the Nurse won't heal now" + (string.IsNullOrWhiteSpace(q.Chat) ? "" : ": " + q.Chat));
+				if (q.Price <= 0) return Fail("the body is at full health with nothing for the Nurse to treat");
+				if (b.Inv.CoinValue() < q.Price) return Fail($"the heal costs {ShopAction.Coins(q.Price)}, carrying {ShopAction.Coins(b.Inv.CoinValue())}");
+				bool paid2 = false; AgentFrame.Run(b, null, null, 0, d => paid2 = d.BuyItem(q.Price));
+				if (!paid2) return Fail("the payment failed");
+				global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTSERVICES");
+				int healed = Math.Min(q.Health, n.NPC.lifeMax - n.NPC.life);
+				if (healed > 0) { n.NPC.life += healed; n.NPC.HealEffect(healed); b.Rec.CurrentHp = n.NPC.life; }
+				int cured = 0;
+				if (q.RemoveDebuffs) for (int i = 0; i < n.NPC.buffType.Length; i++) { int t = n.NPC.buffType[i]; if (t > 0 && n.NPC.buffTime[i] > 0 && Main.debuff[t] && !BuffID.Sets.NurseCannotRemoveDebuff[t]) { n.NPC.DelBuff(i); i = -1; cured++; } }
+				AgentFrame.Run(b, null, null, 0, d => { try { PlayerLoader.PostNurseHeal(d, k, q.Health, q.RemoveDebuffs, (int)Math.Min(int.MaxValue, q.Price)); } catch (Exception) { } });
+				LastNursePrice = q.Price;
+				return Ok($"the Nurse healed {healed} life" + (cured > 0 ? $" and treated {cured} debuff{(cured == 1 ? "" : "s")}" : "") + $" for {ShopAction.Coins(q.Price)}");
+			}
 			if (_svc == "heal")
 			{
 				if (k.type != NPCID.Nurse) return Fail("only the Nurse heals");
@@ -442,15 +461,70 @@ namespace Levy.Common.Agents.Body
 				Item it = b.Bag[_slot];
 				if (!it.CanHavePrefixes() || it.maxStack > 1) return Fail(it.Name + " can't be reforged");
 				long price = it.value; // vanilla's reforge price: the item's value, with the shop discount
-				AgentFrame.Run(b, null, null, 0, d => { d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, k); price = (long)(it.value * d.currentShoppingSettings.PriceAdjustment); });
-				price = Math.Max(1, price / 3);
+				bool canReforge = true;
+				if (global::Levy.Common.Agents.Parity.PlayerRules.PlayerServices)
+				{
+					// Main.DrawInventory's reforge slot: value x stack; ItemLoader.ReforgePrice; a Discount Card takes 20% (when the hook allows it); the town's price; / 3 (AGENTSERVICES)
+					AgentFrame.Run(b, null, null, 0, d =>
+					{
+						d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, k);
+						int v = it.value * it.stack; bool canApplyDiscount = true;
+						if (ItemLoader.ReforgePrice(it, ref v, ref canApplyDiscount))
+						{
+							if (canApplyDiscount && d.discountEquipped) v = (int)(v * 0.8);
+							v = (int)(v * d.currentShoppingSettings.PriceAdjustment);
+							v /= 3;
+						}
+						price = v; canReforge = ItemLoader.CanReforge(it);
+					});
+					if (!canReforge) return Fail(it.Name + " can't be reforged now");
+				}
+				else
+				{
+					AgentFrame.Run(b, null, null, 0, d => { d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, k); price = (long)(it.value * d.currentShoppingSettings.PriceAdjustment); });
+					price = Math.Max(1, price / 3);
+				}
 				if (b.Inv.CoinValue() < price) return Fail($"the reforge costs {ShopAction.Coins(price)}, carrying {ShopAction.Coins(b.Inv.CoinValue())}");
 				bool paid = false; AgentFrame.Run(b, null, null, 0, d => paid = d.BuyItem(price));
 				if (!paid) return Fail("the payment failed");
+				if (global::Levy.Common.Agents.Parity.PlayerRules.PlayerServices)
+				{
+					// Main.DrawInventory: PreReforge, ResetPrefix, Prefix(-2), PostReforge on the item itself (its mod data stays)
+					global::Levy.Common.Agents.Parity.PlayerRules.Hit("AGENTSERVICES");
+					ItemLoader.PreReforge(it); it.ResetPrefix(); it.Prefix(-2); ItemLoader.PostReforge(it);
+					LastReforgePrice = price;
+					return Ok($"reforged into {it.AffixName()} for {ShopAction.Coins(price)}");
+				}
 				Item fresh = new Item(); fresh.netDefaults(it.netID); fresh.Prefix(-2); fresh.favorited = it.favorited; b.Bag[_slot] = fresh;
 				return Ok($"reforged into {fresh.AffixName()} for {ShopAction.Coins(price)}");
 			}
 			return Fail("unknown service '" + _svc + "' (heal, reforge)");
+		}
+
+		/// <summary>The lab reads the last price paid.</summary>
+		public static long LastNursePrice = -1, LastReforgePrice = -1;
+
+		/// <summary>The Nurse's quote as Main.GUIChatDrawInner makes it for a player talking to her (AGENTSERVICES): the missing life, 100 for each debuff she can remove with over a second left, times the world's progress
+		/// (3 after the Eye, 10 after the Eater or the Brain, 25 after Skeletron or the Queen Bee, 60 in Hardmode, 100 after a mechanical boss, 150 after Plantera, 200 after Golem), twice in Expert, times the town's price; then
+		/// tModLoader's ModifyNurseHeal and ModifyNursePrice hooks, run on the body's dummy.</summary>
+		public static (long Price, int Health, bool RemoveDebuffs, bool CanHeal, string Chat) NurseQuote(AgentBody b, NPC nurse)
+		{
+			NPC body = b.Npc.NPC;
+			int num5 = body.lifeMax - body.life;
+			for (int j = 0; j < body.buffType.Length; j++) { int t = body.buffType[j]; if (t > 0 && Main.debuff[t] && body.buffTime[j] > 60 && !BuffID.Sets.NurseCannotRemoveDebuff[t]) num5 += 100; }
+			int health = body.lifeMax - body.life; bool removeDebuffs = true; bool canHeal = true; string chat = "";
+			if (NPC.downedGolemBoss) num5 *= 200; else if (NPC.downedPlantBoss) num5 *= 150; else if (NPC.downedMechBossAny) num5 *= 100; else if (Main.hardMode) num5 *= 60;
+			else if (NPC.downedBoss3 || NPC.downedQueenBee) num5 *= 25; else if (NPC.downedBoss2) num5 *= 10; else if (NPC.downedBoss1) num5 *= 3;
+			if (Main.expertMode) num5 *= 2;
+			int price = num5;
+			AgentFrame.Run(b, null, null, 0, d =>
+			{
+				d.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(d, nurse);
+				price = (int)(num5 * d.currentShoppingSettings.PriceAdjustment);
+				try { canHeal = PlayerLoader.ModifyNurseHeal(d, nurse, ref health, ref removeDebuffs, ref chat); PlayerLoader.ModifyNursePrice(d, nurse, health, removeDebuffs, ref price); } catch (Exception) { }
+			});
+			if (price < 0) price = 0;
+			return (price, health, removeDebuffs, canHeal, chat);
 		}
 	}
 }

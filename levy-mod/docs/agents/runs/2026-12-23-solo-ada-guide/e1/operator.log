@@ -5,3 +5,9 @@
 [2026-12-23T07:09:32Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Pickaxe"}}
 [2026-12-23T07:09:32Z] give (start kit, before the agent starts): {"ok":true,"result":{"gave":1,"item":"Copper Axe"}}
 [2026-12-23T07:09:32Z] agent start (segment 1): SUPERVISE=1 HEADLESS=1 WIKI=1 WALL_S=9000 MAX_RELAUNCH=8 MODEL=claude-opus-5-5
+2026-12-23T09:01:49Z target reached at segment tick 360018
+{"ok":true,"result":{"id":"a1","stopped":true}}
+[2026-12-23T09:01:52Z] supervisor ended rc=0
+[2026-12-23T09:02:07Z] save + exit sent at segment tick 360197
+[2026-12-23T09:02:07Z] segment 1 kept 360197 ticks; run total 360197 (100 game min)
+[2026-12-23T09:02:09Z] RUN COMPLETE: 360197 ticks

@@ -1851,3 +1851,17 @@ base fbc9ea7e against the tip:
 Inside the base's own spread, per gear class too. The course has no tile that hurts (no second search, no drop refused). LEVYLIP
 acts 361-370 times a run there (bodies held on the lips of chasm A and the ledges) and changes no decision (lipTurned 0: the floor's
 far side is where the route goes on), so nothing differs.
+
+After merging the integration branch (realgoto, cb3694e) into levymove (d8e1d256), the same gate against the new base:
+
+| build | run | arrived | ticks | routes found | route nodes | mean / max arrival s | falls |
+|---|---|---|---|---|---|---|---|
+| base cb17dcea (code cb3694e) | 1 / 2 / 3 | 15/15 x3 | 5725 / 5720 / 5720 | 105 x3 | 80,802 / 83,808 / 82,246 | 77.1-77.4 / 93.3-93.4 | 12 x3 |
+| tip d8e1d256 | 1 / 2 / 3 | 15/15 x3 | 5713 / 5683 / 5708 | 105 x3 | 84,207 / 83,479 / 80,969 | 77.1-77.4 / 92.7-93.2 | 12 x3 |
+
+LEVYLIP acted 365-371 times a run and changed no decision; no second search, no drop refused. Two exception traces in six runs,
+both outside Levy: the AmbienceServer race this harness is known for, and tML's own MemoryTracking reading `/proc/<pid>/stat` of a
+process that had just exited (another builder's processes on the machine).
+The levymove course on d8e1d256: all off 10/15 arrived, 37 spike strikes, 1813 damage, 63.0 s of On Fire!; all on 11/15, none
+(105 routes hazard-free, 274 drops refused). The uturn hole: off 9/15, 276.9 s on the lip (one levy 37.7 s), 3108 turn-rounds; on
+14/15, 4.2 s (at most 0.3 s a levy), none (190 lip sides, all of them turning the body toward the hole).

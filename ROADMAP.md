@@ -529,6 +529,7 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 08:17: levymove is on boot suite A (its full lab #2 done); parity3 341be7a (the services section 6/0, harness base vs tip ×3 running); breath c5e9a92.
       - 08:05 e1-e3 HALF-WAY (47-50 game min), deaths 3/1/3 (d1-d3 at half-way: 0/3/1).
         - e1: Crimera, Jungle Bat, Zombie; deepest 903; shelter ×1.
         - e2: a 48-tile FALL at full HP (3283,951); deepest 947; no shelter.

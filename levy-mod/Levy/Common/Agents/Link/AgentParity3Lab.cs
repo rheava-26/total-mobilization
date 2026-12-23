@@ -213,8 +213,18 @@ namespace Levy.Common.Agents.Link
 				return new JObject
 				{
 					["vanilla"] = q.Price, ["levy"] = old, ["missing"] = missing, ["removable_debuffs"] = removable, ["debuffs"] = debuffs, ["tier"] = tier, ["expert"] = Main.expertMode, ["price_adjustment"] = Math.Round(adj, 4),
-					["can_heal"] = q.CanHeal, ["last_nurse_price"] = global::Levy.Common.Agents.Body.ServiceAction.LastNursePrice, ["last_reforge_price"] = global::Levy.Common.Agents.Body.ServiceAction.LastReforgePrice,
+					["can_heal"] = q.CanHeal, ["last_nurse_price"] = global::Levy.Common.Agents.Body.ServiceAction.LastNursePrice, ["last_nurse_health"] = global::Levy.Common.Agents.Body.ServiceAction.LastNurseHealth, ["last_reforge_price"] = global::Levy.Common.Agents.Body.ServiceAction.LastReforgePrice,
 				};
+			};
+			// the control levy (the first "Parity Levy" on the field): its life set to a fraction of its max with no potion sickness (frac), a fresh weapon (weapon), and what it and the agent body hold (read)
+			AgentAdmin.Extra["lab_p3_hurt_control"] = j =>
+			{
+				SoldierNPC c = RosterSystem.Instance.ActiveBodies().FirstOrDefault(b => b != null && b.IsAlive && !b.AgentBodyOn && !b.OfficerMode && b.Record?.Name != null && b.Record.Name.StartsWith("Parity Levy")) ?? throw new ArgumentException("no control levy");
+				if (j["weapon"] != null) { var w = new Item(); w.SetDefaults((int)j["weapon"]); c.Record.Gear.Weapon = w; c.NotifyGearChanged(); }
+				if (j["frac"] != null) { c.NPC.life = Math.Max(1, (int)(c.NPC.lifeMax * (double)j["frac"])); c.Record.CurrentHp = c.NPC.life; c.PotionSickness = 0; c.NPC.netUpdate = true; }
+				var o = new JObject { ["life"] = c.NPC.life, ["max"] = c.NPC.lifeMax, ["sickness"] = c.PotionSickness, ["weapon"] = c.Record.Gear.Weapon?.AffixName() ?? "" };
+				if (j["agent"] != null) { var s = Body(A(j)); o["agent_weapon"] = s.Record.Gear.Weapon?.AffixName() ?? ""; }
+				return o;
 			};
 			// a buff (or debuff) put on the body for some ticks (AGENTHITBY's damage over time; the Nurse's debuffs)
 			AgentAdmin.Extra["lab_p3_buff"] = j => { var s = Body(A(j)); int t = (int)j["buff"]; if ((bool?)j["off"] ?? false) { int k = s.NPC.FindBuffIndex(t); if (k >= 0) s.NPC.DelBuff(k); } else { s.NPC.buffImmune[t] = false; s.NPC.AddBuff(t, (int?)j["ticks"] ?? 300); } return new JObject { ["has"] = s.NPC.HasBuff(t) }; };

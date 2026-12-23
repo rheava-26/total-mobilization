@@ -437,7 +437,7 @@ namespace Levy.Common.Agents.Body
 				int cured = 0;
 				if (q.RemoveDebuffs) for (int i = 0; i < n.NPC.buffType.Length; i++) { int t = n.NPC.buffType[i]; if (t > 0 && n.NPC.buffTime[i] > 0 && Main.debuff[t] && !BuffID.Sets.NurseCannotRemoveDebuff[t]) { n.NPC.DelBuff(i); i = -1; cured++; } }
 				AgentFrame.Run(b, null, null, 0, d => { try { PlayerLoader.PostNurseHeal(d, k, q.Health, q.RemoveDebuffs, (int)Math.Min(int.MaxValue, q.Price)); } catch (Exception) { } });
-				LastNursePrice = q.Price;
+				LastNursePrice = q.Price; LastNurseHealth = q.Health;
 				return Ok($"the Nurse healed {healed} life" + (cured > 0 ? $" and treated {cured} debuff{(cured == 1 ? "" : "s")}" : "") + $" for {ShopAction.Coins(q.Price)}");
 			}
 			if (_svc == "heal")
@@ -502,7 +502,7 @@ namespace Levy.Common.Agents.Body
 		}
 
 		/// <summary>The lab reads the last price paid.</summary>
-		public static long LastNursePrice = -1, LastReforgePrice = -1;
+		public static long LastNursePrice = -1, LastReforgePrice = -1; public static int LastNurseHealth = -1;
 
 		/// <summary>The Nurse's quote as Main.GUIChatDrawInner makes it for a player talking to her (AGENTSERVICES): the missing life, 100 for each debuff she can remove with over a second left, times the world's progress
 		/// (3 after the Eye, 10 after the Eater or the Brain, 25 after Skeletron or the Queen Bee, 60 in Hardmode, 100 after a mechanical boss, 150 after Plantera, 200 after Golem), twice in Expert, times the town's price; then

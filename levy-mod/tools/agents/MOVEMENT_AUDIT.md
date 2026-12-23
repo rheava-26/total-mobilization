@@ -1169,7 +1169,7 @@ mine_vein ("bag 0 -> 5", needs 6) failed in the full lab on cl9 and on the tip, 
   longer holds an action's route walk; INFERRED candidates: the body now walks a route off a ledge near the vein and some ore drops land
   out of reach, a sequence effect of earlier sections, or chance. Not found.
 
-# climbhome (from rc328 6b49071 + movepass4r dbeb601): getting home from deep underground, and long climbs
+# climbhome (from rc328 6b49071; merged movepass4r dbeb601, rc328 e0eac597 and worktree-levy-stardust 03bf2e4f): getting home from deep underground, and long climbs
 
 Goal: an agent body gets home from deep underground and climbs long distances at a player's pace, with only what its bag holds, by a
 player's rules. Everything below is agent-only (the agent profile, an agent body's own actions and scripts); each change has its own
@@ -1357,7 +1357,9 @@ Getting home:
   its IL once per type), else a Recall Potion; the Shellphone in spawn mode only when home is the world spawn. Before this work it used
   the first vanilla one in bag order (a Recall Potion before a mirror). Off, return_home walks and climbs whatever the bag holds. The
   run_script text says it in one sentence. No real-move case's kit holds a recall item (0 of the 361, so 0 of the 13 return_home
-  cases): the bench is the same with it on or off. The climb lab's detour has `mirror`, `potion` and `phone` kits.
+  cases): the bench is the same with it on or off. The climb lab's detour (90 rows down) has `mirror`, `potion` and `phone` kits
+  (OBSERVED on the tip): the Magic Mirror takes the body home in its 90-tick use and stays in the bag; one of two Recall Potions is
+  used up and the body is home 10 ticks in; the Shellphone's spawn mode takes it to the world spawn (the detour's home) and stays.
 - **RECALLTIME** (`UseItemAction`): see the parity check.
 - **TRIPSAYS** (`GoToScript.Progress`, `Climber.Describe`): the result says how far the trip got (rows up and tiles across left, the
   distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,
@@ -1372,6 +1374,31 @@ Lab: `AgentClimbLab.cs` (`lab_climb_course`: shafts 60, 120 and 200 rows deep, 2
 (`AgentTorch.cs`), `--rm-limit-scale` (a separate, labelled measure with every real-move limit multiplied; the bench itself runs at 1).
 
 ## Numbers (OBSERVED, one run each, tML 08, this machine)
+
+**The climb lab** (one run per trial; base = rc328 6b49071 with the lab added, 28aaf55e; this branch = the climb code of the tip, runs
+nd1, held2, rec1 and parity1; a player's pace with the same kit: wall steps and the platform ladder 11.2 rows/s, a filled pillar 2.6,
+rope 7.05 for 60 rows and 7.35 for 200):
+
+| station / call / kit | base 28aaf55e | this branch |
+|---|---|---|
+| sh60_w2/climb_out/blocks | 26 rows, 112.4 s, **0.23**/s (not reached) | 65 rows, 8.3 s, **7.83**/s |
+| sh60_w2/build_up/blocks | 66 rows, 62.1 s, **1.06**/s | 65 rows, 8.6 s, **7.56**/s |
+| sh60_w2/climb_out/platforms | 60 rows, 60.4 s, **0.99**/s | 60 rows, 6.9 s, **8.70**/s |
+| sh60_w2/build_up/platforms | 60 rows, 60.6 s, **0.99**/s | 60 rows, 7.1 s, **8.45**/s |
+| sh60_w2/go_to/platforms | 65 rows, 68.9 s, **0.94**/s | 61 rows, 8.1 s, **7.53**/s |
+| sh60_w2/climb_out/rope | 61 rows, 19.8 s, **3.08**/s | 61 rows, 8.9 s, **6.85**/s |
+| sh60_w2/build_up/rope | 61 rows, 20.1 s, **3.03**/s | 61 rows, 9.2 s, **6.63**/s |
+| sh60_w2/climb_out/mixed | **died** (fell) | 60 rows, 9.4 s, **6.38**/s |
+| sh60_w2/build_up/mixed | **died** (fell) | 60 rows, 9.7 s, **6.19**/s |
+| sh120_w2/climb_out/platforms | 120 rows, 123.4 s, **0.97**/s | 120 rows, 12.3 s, 9.76/s (before HELDJUMP, which took sh60 from 9.84 to 8.70) |
+| sh120_w2/climb_out/mixed | **died** (fell) | 120 rows, 16.4 s, **7.32**/s |
+| sh200_w2/climb_out/rope | 201 rows, 65.0 s, **3.09**/s | 201 rows, 27.6 s, **7.28**/s |
+| open60/climb_out/blocks | the station is new | 59 rows, 27.1 s, **2.18**/s |
+| open60/climb_out/platforms | the station is new | 58 rows, 23.5 s, **2.47**/s |
+| cave_steep/go_to/mixed | 78 rows, 39.8 s, **1.96**/s | 78 rows, 49.2 s, **1.59**/s |
+| detour/return_home/mixed (90 rows up, 130 across) | the station is new | home in 107.6 s (before HELDJUMP) |
+| detour/return_home/mirror | the station is new | home in 0.8 s (the move at 45 ticks) |
+| detour/return_home/potion | the station is new | home in 0.2 s (the move at 10 ticks) |
 
 **The real-move bench** (361 cases, the bench's own limits, hostiles cleared; `realmoves_report.py`). This branch = 29eef55f (the tip
 differs from it in the recall code, which no bench case reaches: no case's kit holds a recall item, 0 of 361, 0 of the 13 return_home
@@ -1396,6 +1423,60 @@ nearer, seg2-039 11, seg3-061 10, squad-056 8; seg2-028 27 tiles further than th
 squad-122 climbed 54 rows (the base 25), seg2-032 47 (46), squad-090 got out in 7.1 s (8.9), squad-027 in 2.9 s (2.9); squad-128 is
 skipped by the bench in both.
 
+**A/B per switch** (each switch off alone on the tip build b2452dfe; "on" = the tip's climb code, the runs of the climb table):
+
+| switch | climb lab trial | on | off |
+|---|---|---|---|
+| ROPEPACE | sh60_w2 climb_out rope | 6.85 rows/s | 3.08 |
+| ROPEPACE | sh200_w2 climb_out rope | 7.28 | 3.09 |
+| ROPEHANG | sh60_w2 climb_out mixed (60 rope) | 6.38 | the body fell down the shaft and died |
+| PILLARSTEP | sh60_w2 climb_out blocks | 7.83 (11 blocks) | 2.17 (61 blocks) |
+| PILLARSTEP | sh60_w2 build_up blocks | 7.56 | 2.17 |
+| PILLARMULTI | sh60_w2 build_up blocks | 7.56 | 7.56 (the walled shaft is PILLARSTEP's; PILLARMULTI acts in open air, the base's pillar there was 1.06) |
+| PLATSTEP | sh60_w2 climb_out platforms | 8.70 (10 platforms) | 5.70 (15) |
+| PLATSTEP | sh60_w2 go_to platforms | 7.53 | 5.45 |
+| BUALIGN | sh60_w2 climb_out platforms | 8.70 | 0.99 (56 platforms) |
+| BUALIGN | sh60_w2 go_to platforms | 7.53 | 0.96 |
+| PLATMULTI | open60 climb_out platforms | 2.47 | 2.18 |
+| CLIMBBLOCKS | sh60_w2 climb_out blocks | 7.83 | 0.23 (stairs dug beside the shaft, not reached in 112 s) |
+| HELDJUMP | sh60_w2 climb_out platforms | 8.70 | 9.84 (the parity fix: off is faster than a player can) |
+| HELDJUMP | open60 climb_out blocks | 2.18 | 2.35 |
+| JUMPPARITY | sh60_w2 climb_out platforms, build_up blocks | 8.70, 7.56 | the same: a climb's jump is HELDJUMP's; JUMPPARITY sets the walk's jumps (seg1-037 on the bench) |
+| BREADCRUMB | detour return_home mixed | home in 107.6 s | not home in 148.2 s |
+| RECALL | detour return_home, a Magic Mirror in the bag | home in 2.5 s (the 90-tick use, then a short walk) | home in 97.0 s (walked and climbed) |
+| RECALLTIME | the same | 2.5 s | 0.8 s (home on the press) |
+
+On the bench, each switch off on the cases where it acted: ROPEROOF (on / off) seg1-061 reached 14.4 / 7.6 s, seg1-064 1.4 / 2.4 s,
+seg1-082 2.9 / 2.4 s, seg2-039 ended 13 / 34 tiles from home, seg2-045 failed / reached 2.4 s, seg2-057 and seg3-063 the same;
+CLIMBWALK (now off by default, on / off) seg1-083 497 / 493 (the row reached), seg3-061 505 / 479, squad-027 4.0 / 2.8 s, squad-090
+16.5 / 7.0 s; CLIMBNODROP's case seg2-032 (single switches off before it existed: ROPEPACE 50 rows, ROPEHANG 47, BUALIGN 47, PLATSTEP 39,
+CLIMBSTAY 16, HELDJUMP 16, all on 5; with CLIMBNODROP 47, the base 46); ROPELEDGE seg1-006 failed before it, reached with it; ROPEMOUTH
+and GOTOCLIMB the full lab's two checks (Gates, below: failed before, pass with them). LEGROPE and TRIPSAYS (text) were not A/B'd on their own.
+
+## Gates (on the tip b2452dfe, after the merge of worktree-levy-stardust; OBSERVED)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, ports 9686/9687): **648 pass / 1 fail, 74 exception lines** (the
+  lab's own fault tests; parity2's run on stardust had 649 / 0 and 72, rc328's 74). The fail: "respawn: a saved body put back at world
+  load over a 40-tile shaft appears on the floor beside it": one of the four loads stood at y 327, a row over the floor's 328 (the
+  others at 328, all alive and unhurt). The respawn section alone (`AL_ONLY_RESPAWN=1`): the tip 21 / 0 twice; the base
+  (stardust 03bf2e4f) 20 / 1, failing a sibling world-load check ("with the spread and safe switches off ... the commander's spot"). So
+  the world-load placement checks vary run to run on both builds; no switch of this branch acts there (no climb, no trip).
+  A first full run on the merge (85003f0f) had two fails of this branch's: the craft rope check (fixed by ROPEMOUTH) and the agentfix
+  shaft go_to (fixed by GOTOCLIMB); both pass on the tip, in the full run and in their sections alone (craft 24 / 0, agentfix 25 / 0).
+- **Ordinary levies, CombatHarness travel** (`LEVY_HARNESS_SCENARIO=travel`, 15 levies, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20 NOHOP=1`,
+  the command in OVERLAP_AUDIT.md "Gates"), alternating builds, 0 exception lines in every run:
+
+  | build | run | arrived | ticks | routes found | route nodes |
+  |---|---|---|---|---|---|
+  | base worktree-levy-stardust 03bf2e4f | 1 / 2 | 15/15 x2 | 5720 / 5721 | 105 x2 | 84,257 / 84,373 |
+  | this branch b2452dfe | 1 / 2 | 15/15 x2 | 5715 / 5683 | 105 x2 | 84,463 / 84,436 |
+
+  Inside the base's own spread (parity2's runs: 5652-5714 ticks, 81,906-84,372 nodes). Every change of this branch in a shared file is
+  behind an agent check (`IsAgent`, `AgentCtl`, the agent profile's own fields), so an ordinary levy takes the old path.
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run) on the pre-merge tip f9151464: 152 reached, 2 deaths, 0 falls, 0 exception
+  lines. The deaths are real18-cavern (script go_to) and real-explore2 (explore), the two Rolling Cactus spots combatleash found killing
+  bodies on its base too. {{MOVEBASE}}
+
 ## The two notes from parity2 (weighed; not changed here)
 
 - **Knockback and the climbs.** `Player.Hurt(HurtInfo)` sets `velocity.X = Knockback x dir`, `velocity.Y = Knockback x -7/9` and
@@ -1407,8 +1488,17 @@ skipped by the bench in both.
   lip), and its branch does not touch `Knock_Hold`; the agent-side change would end the hold at the first tick the body overlaps rope
   while a climb wants it. Left for realgoto and the movement owner.
 - **A long dive and drowning.** With parity2's AGENTDROWN a body drowns as a player does (`Player.CheckDrowning`: breath 200, one a
-  step, then 2 life a step). The trip planners price water like any walk; nothing limits a dive to the breath. Evidence in these runs:
-  {{WET}}
+  step, then 2 life a step). The trip planners price water like any walk, and a dig goes on under water ("the dig goes through water;
+  you swim where it is deep"); nothing limits a dive to the breath, and nothing surfaces for air. Evidence (OBSERVED): the ten bench
+  cases that spent longest in water on 29eef55f (no drowning then; 1,000 to 5,400 wet ticks each), run on the merged tip: **6 died**
+  (seg1-025, seg1-026, seg1-035 and squad-123 digging, seg3-031 and squad-045 exploring), each 27 to 36 s in, after 1,600 to 2,000 wet
+  ticks (the 1,400 ticks of a player's breath and then the drowning damage); 4 of the 6 had arrived or finished on 29eef55f. The same tip
+  with `LEVY_AGENTDROWN=0`: seg1-025 no death (time limit, as before), seg1-026 arrived in 70.4 s (as before). So the evidence supports a
+  fix, and it is not in this branch: a player surfaces for air when the breath runs low, and the body's actions do not. The fix would be
+  a breath guard on the agent body (under water with a third of the breath left: stop the action, swim up to the nearest air, wait for
+  the breath, go on) and a dive limit in the trip planners (no route stays under water longer than the breath allows). It touches the
+  dig, the trip and every script's step, so it needs its own bench and full lab; it is left to the coordinator to hand out (parity2 made
+  the rule, moveplan owns the planners).
 
 ## What still fails, and why it was left
 

@@ -4587,7 +4587,7 @@ def move_climb(tk, adm):
                 if not rec: continue
                 given = {}
                 for it in CL_KITS[kit]:
-                    nm = {2: "Dirt Block", 3: "Stone Block", 94: "Wood Platform", 965: "Rope", 9: "Wood"}.get(it[0])
+                    nm = {2: "Dirt Block", 3: "Stone Block", 94: "Wood Platform", 965: "Rope", 9: "Wood", 2350: "Recall Potion", 50: "Magic Mirror", 5359: "Shellphone (Spawn)"}.get(it[0])
                     if nm: given[nm] = given.get(nm, 0) + it[1]
                 after = cl_bag(tk); used = {k: given[k] - after.get(k, 0) for k in given if given[k] != after.get(k, 0)}
                 m = cl_metrics(rec, sy, top); m["used"] = used

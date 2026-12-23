@@ -707,6 +707,7 @@ namespace Levy.Common.Agents.Body
 			}
 			Point f = b.FeetTile; _startY = f.Y; _goalY = f.Y - _tiles;
 			if (!TileNav.InBounds(f.X, _goalY - 6)) return Fail("the climb would leave the world");
+			b.HeldJump = true;   // (agent) its jumps are held jumps (LEVY_HELDJUMP)
 			return null;
 		}
 
@@ -749,10 +750,16 @@ namespace Levy.Common.Agents.Body
 			}
 			if (_walk != null)
 			{
-				var r = _walk.Step(b);
-				if (r == null && _walk.Ticks < 300) { Progress = _walkWhat; return null; }
-				_walk = null; b.Goal = null;
-				if (r != null && !r.Ok) { _cycleFails++; _lastWalkWhy = r.Reason; }
+				// (agent) the walk onto a step never goes down first: a route that drops under the row the walk started from gives the climb's height away (seg2-032: a step 3 tiles to the side was
+				// reached by a route down to the cave's floor 7 rows lower, where the walk stood 5 s under a jump it could not make; LEVY_CLIMBNODROP)
+				if (ClimbNoDropOn && StepWalkDrops(b)) { SwitchHits.Hit("CLIMBNODROP"); _lastWalkWhy = $"the way onto the step at ({_walk.Stand.X},{_walk.Stand.Y}) went down first"; _walk = null; b.Goal = null; b.Still = true; }
+				else
+				{
+					var r = _walk.Step(b);
+					if (r == null && _walk.Ticks < 300) { Progress = _walkWhat; return null; }
+					_walk = null; b.Goal = null;
+					if (r != null && !r.Ok) { _cycleFails++; _lastWalkWhy = r.Reason; }
+				}
 			}
 			var n = b.Npc.NPC;
 			if (_pillarRow >= 0)
@@ -760,7 +767,21 @@ namespace Levy.Common.Agents.Body
 				// a pillar jump: leap, and put a platform into the tile the feet just left, as a player does under a roof he cannot reach
 				_pillarTicks++;
 				b.Still = true; b.Goal = null;
-				if (_child == null && !_pillarPlaced && n.Bottom.Y <= _pillarRow * 16 - 2)
+				if (_pillarMulti)
+				{
+					// (agent) the use button held through the jump: a platform into every row the feet clear while it is in reach (two rows under the feet), each on the one under it, as a player
+					// pillars (one platform a jump made an open cave's climb a row a jump: seg2-029; LEVY_PLATMULTI)
+					int slot = b.Inv.Find(_type);
+					int row = _pillarNext;
+					bool placing = slot >= 0 && row >= _goalY + 1 && n.Bottom.Y <= row * 16 - 2 && !TileNav.IsSolid(_pillarCol, row) && !Main.tile[_pillarCol, row].HasTile && AgentWorld.InReach(n.position, _pillarCol, row, b.Bag[slot].tileBoost);
+					if (placing)
+					{
+						if (_platHeld == null || _platHeld.Slot != slot || !_platHeld.Matches(b)) _platHeld = new HeldPlacer(slot, b.Bag[slot]);
+						if (_platHeld.Hold(b, new Point(_pillarCol, row))) { _laid++; _pillarPlaced = true; _pillarNext = row - 1; if (row < _pillarRow) SwitchHits.Hit("PLATMULTI"); }
+					}
+					else _platHeld?.Release(b);
+				}
+				else if (_child == null && !_pillarPlaced && n.Bottom.Y <= _pillarRow * 16 - 2)
 				{
 					var pa = new PlaceAction(new Point(_pillarCol, _pillarRow), _type);
 					var r = pa.Start(b);
@@ -769,6 +790,7 @@ namespace Levy.Common.Agents.Body
 				}
 				if (b.Npc.AgentGrounded && _pillarTicks > 4)
 				{
+					if (_pillarMulti && _platHeld != null && !TilePlacer.Drain(b)) return null;   // (the held use runs out before a pickaxe or a new use starts)
 					int fy = TileNav.FeetTile(n.Bottom).Y; bool ok = fy <= _pillarFrom - 1; _pillarRow = -1;
 					if (ok) { _pillars++; _cycleFails = 0; } else { _cycleFails++; if (_lastWalkWhy == "") _lastWalkWhy = "the pillar jump did not land on the new platform"; }
 				}
@@ -822,18 +844,26 @@ namespace Levy.Common.Agents.Body
 						if (_badStep.Contains(K(sx, sy)) || !TileNav.IsStandable(sx, sy)) continue;
 						if (ClimbHazardOn && PathSearch.AHazard(sx, sy)) { SwitchHits.Hit("CLIMBHAZARD"); continue; }   // (agent) not a step beside or on a tile that hurts on touch (real-climb2 climbed into a cactus at the desert's top and died; LEVY_CLIMBHAZARD)
 						if (BuStepOn && !StepReachable(f, sx, sy)) { SwitchHits.Hit("BUSTEP"); continue; }   // (a step behind a wall or under an overhang: the walk to it stood 5 s each time, six of them a 30 s stall)
+						// (agent) a ledge to the side is no step when the body's own column is open higher up than the ledge's: the climb would leave an open shaft for a nook under rock (seg2-039 left the
+						// 4-wide spawn shaft for a vine nook and dug up through dirt beside it; LEVY_CLIMBSTAY)
+						if (ClimbStayOn && sx != f.X && OpenAbove(f.X, f.Y, 10) > OpenAbove(sx, sy, 10) + (f.Y - sy)) { SwitchHits.Hit("CLIMBSTAY"); continue; }
 						best = new Point(sx, sy); found = true; break;
 					}
 			if (found)
 			{
 				_badStep.Add(K(best.X, best.Y)); _stepped++; Tr(b, $"use step {best}");
 				if (Math.Abs(best.X - f.X) <= 1 && f.Y - best.Y >= 1) { _wantJump = true; _jumpTiles = f.Y - best.Y + 1; _jumpNeed = f.Y - best.Y - 1 > 0 ? f.Y - best.Y - 1 : 1; Progress = $"jumping up onto the step at ({best.X},{best.Y})"; return null; }
-				_walk = new Walker(best, 1, 1); _walkWhat = $"stepping up onto ({best.X},{best.Y})";
+				_walk = new Walker(best, 1, 1); _walkWhat = $"stepping up onto ({best.X},{best.Y})"; _walkFromY = n.Bottom.Y;
 				return null;
 			}
 
 			// (agent) a tile that hurts on touch beside or over the rows the body rises into: the climb stops there with the reason, instead of climbing into it (LEVY_CLIMBHAZARD)
 			if (ClimbHazardOn && HazardOver(lx, rx, f.Y) is Point hz) { SwitchHits.Hit("CLIMBHAZARD"); return Fail($"{AgentWorld.TileName(hz.X, hz.Y)} at ({hz.X},{hz.Y}) is over the climb and hurts on touch ({Where(b)}); climb elsewhere, or clear it first"); }
+			// (agent) the 20 px body a few px into the wall of a two-wide shaft (set down on a tile's centre): it slides off the wall, as the pillar does, instead of mining the wall at every row; the wall
+			// rows out of the arm's reach also turned every step into a one-row pillar jump (the climb lab's 60-row shaft: a platform a row, 1 row a second; LEVY_BUALIGN)
+			if (BuAlignOn && _aligns < 20 && PillarUpAction.AlignShift(n, (int)(n.position.Y / 16f)) is float sh && sh != 0f)
+			{ _aligns++; SwitchHits.Hit("BUALIGN"); n.position.X += Math.Sign(sh) * Math.Min(Math.Abs(sh), 2f); n.velocity.X = 0f; return null; }
+			_aligns = 0;
 			// 2. the head room the next platform and the body on it need: rows f-3 (the platform) to f-6 (the head), both body columns
 			int pick = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			for (int dy = 3; dy <= 6; dy++)
@@ -869,11 +899,21 @@ namespace Levy.Common.Agents.Body
 			// 3. a platform just over the head, where it attaches
 			int py = f.Y - 3;
 			var cols = new List<int> { f.X }; for (int x = lx; x <= rx; x++) if (x != f.X) cols.Add(x);
+			// (agent) with open air seven rows over the head, the platform goes five rows over the feet, where the body's full jump lands on it: six rows a jump instead of four (LEVY_PLATSTEP)
+			if (PlatStepOn && f.Y - 5 > _goalY && OpenOver(lx, rx, f.Y, 7) >= 7 && (b.Npc.AgentAbilities?.JumpTiles ?? 0) >= 6)
+				foreach (int x in cols)
+				{
+					int hy = f.Y - 5;
+					if (Main.tile[x, hy].HasTile && !Main.tileCut[Main.tile[x, hy].TileType]) continue;
+					if (!Anchored(x, hy) || !AgentWorld.InReach(n.position, x, hy, 0)) continue;
+					_stand = new Point(x, f.Y - 6); _tall = true; SwitchHits.Hit("PLATSTEP");
+					return Place(b, new Point(x, hy));
+				}
 			foreach (int x in cols)
 			{
 				if (Main.tile[x, py].HasTile && !Main.tileCut[Main.tile[x, py].TileType]) continue;
 				if (!Anchored(x, py)) continue;
-				_stand = new Point(x, f.Y - 4);
+				_stand = new Point(x, f.Y - 4); _tall = false;
 				return Place(b, new Point(x, py));
 			}
 			// open air with nothing to attach to: rise the way a player does on a pillar of platforms (jump, and put a platform into the tile the feet left, which the floor or the platform below holds)
@@ -882,9 +922,46 @@ namespace Levy.Common.Agents.Body
 		}
 
 		private Point _stand;
+		/// <summary>Lab switch: LEVY_CLIMBSTAY=0 lets build_up step sideways onto a ledge whose column is closed lower than the body's own.</summary>
+		internal static readonly bool ClimbStayOn = Environment.GetEnvironmentVariable("LEVY_CLIMBSTAY") != "0";
+		/// <summary>Rows of open air over the head of a body standing at (x, fy) in both of its columns (x and x+1), counted up to <paramref name="max"/>.</summary>
+		internal static int OpenAbove(int x, int fy, int max)
+		{
+			int n = 0;
+			for (int k = 3; k < 3 + max; k++) { if (TileNav.IsSolid(x, fy - k) || TileNav.IsSolid(x + 1, fy - k)) break; n++; }
+			return n;
+		}
+		/// <summary>Rows of open air over the head of a body whose columns are <paramref name="lx"/>..<paramref name="rx"/> standing on feet row <paramref name="fy"/>, counted up to <paramref name="max"/>.</summary>
+		private static int OpenOver(int lx, int rx, int fy, int max)
+		{
+			int n = 0;
+			for (int k = 3; k < 3 + max; k++) { bool solid = false; for (int x = lx; x <= rx; x++) if (TileNav.IsSolid(x, fy - k)) solid = true; if (solid) break; n++; }
+			return n;
+		}
+		private bool _tall; private int _aligns;
+		/// <summary>Lab switch: LEVY_PLATMULTI=0 puts one platform under the feet a pillar jump (a small jump), the hands emptied between platforms.</summary>
+		internal static readonly bool PlatMultiOn = Environment.GetEnvironmentVariable("LEVY_PLATMULTI") != "0";
+		private bool _pillarMulti; private int _pillarNext; private HeldPlacer _platHeld;
+		/// <summary>Lab switch: LEVY_BUALIGN=0 mines the wall a body overlaps by a few px at every row of a platform climb instead of sliding off it.</summary>
+		internal static readonly bool BuAlignOn = Environment.GetEnvironmentVariable("LEVY_BUALIGN") != "0";
+		/// <summary>Lab switch: LEVY_PLATSTEP=0 puts each platform three rows over the feet; on, five rows when the air over the body is open that high (a player's full jump lands on it).</summary>
+		internal static readonly bool PlatStepOn = Environment.GetEnvironmentVariable("LEVY_PLATSTEP") != "0";
 		/// <summary>Lab switch: LEVY_BUSTEP=0 lets build_up walk to any standable tile within a jump as a step, reachable or not.</summary>
 		internal static readonly bool BuStepOn = Environment.GetEnvironmentVariable("LEVY_BUSTEP") != "0";
 		/// <summary>A step the body can get onto from where it stands: room over its head for the rise, and the columns between clear for its three rows at the step's height.</summary>
+		/// <summary>Lab switch: LEVY_CLIMBNODROP=0 lets a climb walk onto a step by a route that goes down first.</summary>
+		internal static readonly bool ClimbNoDropOn = Environment.GetEnvironmentVariable("LEVY_CLIMBNODROP") != "0";
+		private float _walkFromY;
+		/// <summary>The walk onto a step goes more than a row under the row it started from: by the route the planner chose for it, or the body already on its way down.</summary>
+		private bool StepWalkDrops(AgentBody b)
+		{
+			var s = b.Npc; var n = s.NPC;
+			if (n.Bottom.Y > _walkFromY + 20f) return true;
+			var rt = s.AgentRoute;
+			if (rt != null && rt.Usable && Math.Abs(rt.Goal.X - _walk.Stand.X) <= 1 && Math.Abs(rt.Goal.Y - _walk.Stand.Y) <= 1)
+				foreach (var p in rt.Pts) if (p.Y > _walkFromY + 20f) return true;
+			return false;
+		}
 		private static bool StepReachable(Point f, int sx, int sy)
 		{
 			int rise = f.Y - sy;
@@ -900,9 +977,11 @@ namespace Levy.Common.Agents.Body
 			for (int pcx = lx; pcx <= rx; pcx++)
 				if (Anchored(pcx, f.Y) && (!Main.tile[pcx, f.Y].HasTile || Main.tileCut[Main.tile[pcx, f.Y].TileType])) { col = pcx; if (pcx == f.X) break; }
 			if (col < 0) return false;
-			_pillarCol = col; _pillarRow = f.Y; _pillarFrom = f.Y; _pillarTicks = 0; _pillarPlaced = false; _lastWalkWhy = "";
-			Tr(b, $"pillar jump at ({col},{f.Y})");
-			if (!b.Npc.AgentJump(2)) { _pillarRow = -1; _cycleFails++; _lastWalkWhy = "the body could not start a jump"; }
+			_pillarCol = col; _pillarRow = f.Y; _pillarFrom = f.Y; _pillarTicks = 0; _pillarPlaced = false; _lastWalkWhy = ""; _pillarNext = f.Y;
+			// open air four rows or more over the head: the full jump, a platform into every row it clears (LEVY_PLATMULTI); under a low roof the small jump and one platform, as before
+			_pillarMulti = PlatMultiOn && f.Y - _goalY >= 2 && OpenOver(lx, rx, f.Y, 4) >= 4 && (b.Npc.AgentAbilities?.JumpTiles ?? 0) >= 4;
+			Tr(b, $"pillar jump at ({col},{f.Y})" + (_pillarMulti ? " (held use)" : ""));
+			if (!b.Npc.AgentJump(_pillarMulti ? b.Npc.AgentAbilities.JumpTiles : 2)) { _pillarRow = -1; _cycleFails++; _lastWalkWhy = "the body could not start a jump"; }
 			return true;
 		}
 
@@ -916,13 +995,13 @@ namespace Levy.Common.Agents.Body
 			var r = pa.Start(b);
 			if (r == null) { _child = pa; _childWhat = anchorColumn ? $"stacking an anchor platform at ({at.X},{at.Y})" : $"placing a platform at ({at.X},{at.Y})"; _hop = anchorColumn ? null : _stand; if (_hop.HasValue) _badStep.Add(K(_hop.Value.X, _hop.Value.Y)); return null; }
 			if (!r.Ok) return Fail($"build_up stopped ({_startY - b.FeetTile.Y} tiles up so far): {r.Reason}" + Hint(r.Reason));
-			_laid++; if (!anchorColumn) { _wantJump = true; _jumpTiles = 5; _jumpNeed = 3; }
+			_laid++; if (!anchorColumn) { _wantJump = true; _jumpTiles = _tall ? 6 : 5; _jumpNeed = _tall ? 5 : 3; }
 			return null;
 		}
 		private Point? _hop;
 
 		// after a placed step platform the body jumps up onto it (set by Tick when the place child ends)
-		private void AfterPlace(AgentBody b) { if (_hop.HasValue) { _wantJump = true; _jumpTiles = 5; _jumpNeed = 3; _hop = null; } }
+		private void AfterPlace(AgentBody b) { if (_hop.HasValue) { _wantJump = true; _jumpTiles = _tall ? 6 : 5; _jumpNeed = _tall ? 5 : 3; _hop = null; } }
 	}
 
 	// =============================================================================================== ClimbRope

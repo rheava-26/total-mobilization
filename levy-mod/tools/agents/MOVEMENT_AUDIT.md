@@ -1168,3 +1168,368 @@ mine_vein ("bag 0 -> 5", needs 6) failed in the full lab on cl9 and on the tip, 
 - mine_vein in the full lab on cl9 and the tip (2 of 2) against cl7/cl8 (3 of 3 passing). cl9's only change from cl8 is that AGENTLEDGE no
   longer holds an action's route walk; INFERRED candidates: the body now walks a route off a ledge near the vein and some ore drops land
   out of reach, a sequence effect of earlier sections, or chance. Not found.
+
+# climbhome (from rc328 6b49071; merged movepass4r dbeb601, rc328 e0eac597 and worktree-levy-stardust 03bf2e4f): getting home from deep underground, and long climbs
+
+Goal: an agent body gets home from deep underground and climbs long distances at a player's pace, with only what its bag holds, by a
+player's rules. Everything below is agent-only (the agent profile, an agent body's own actions and scripts); each change has its own
+`LEVY_*=0` switch. OBSERVED = seen in a trace, a bench line or a lab run; INFERRED = read from code or numbers.
+
+## Parity with the player's rules (the coordinator's check)
+
+Levy's rule is that a body moves by a player's rules and never faster. Sources: the tML 2026.08 decompile of `Terraria.Player`,
+`Terraria.Item` and `Terraria.WorldGen` (ilspycmd 9.1); the pace model is `analysis/player_pace.py` (lab notes, not in the repo; its
+numbers are below).
+
+The player, from the code:
+- **Jump.** `JumpMovement` sets `velocity.Y = -jumpSpeed` (5.01) on the press tick and for `jumpHeight` (15) more ticks; `Player.Update`
+  adds gravity (0.4) after it every tick, then moves. The body rises 4.61 px a tick for 16 ticks (73.76 px), then coasts 24.31 px: the
+  apex is **98.07 px (6.13 rows) after 27 ticks**.
+- **Rope.** With up held, the body climbs while the tile 16 px over its head is rope (`(int)(position.Y - 16) / 16`): `vy -= 0.2` while
+  `vy > -3`, then `-= 0.02`, capped at -8; no gravity on a rope; `vy = 0` when the tile over the head is not rope. Jump on a rope is a full
+  jump off it.
+- **Placing.** `PlaceThing_Tiles` places only when `ItemTimeIsZero && itemAnimation > 0 && controlUseItem`, then `ApplyItemTime(item,
+  tileSpeed)`: blocks and platforms every 10 ticks (useAnimation 15, autoReuse), Rope every 8 (tileBoost +3). Reach is
+  `tileRangeX` 5 / `tileRangeY` 4 plus the item's `tileBoost` and `blockRange` from the box's edges: up to 4 rows over the box's top, and
+  down to `bottom / 16 + 4 - 2`, i.e. **only 2 rows under the feet**. A solid tile is never placed over a body (`Collision.EmptyTile`), and
+  a block, platform or rope needs a tile beside, over or under it, or a wall behind it (`PlaceThing_Tiles_BlockPlacementForAssortedThings`;
+  rope on rope counts, so a rope can be hung upward from the floor).
+- **Mining.** `PickTile`: a Copper Pickaxe (pick 35, useTime 15) does 35 a hit to dirt or stone, 100 breaks it: 3 hits, 45 ticks a block.
+- **Recall** (`Player.ItemCheck_Inner`, `Player.Spawn`, `Player.Shellphone_Spawn`, `Item.SetDefaults`). Magic Mirror (50), Cell Phone
+  (3124), Ice Mirror (3199), Shellphone in home mode (5358): useTime and useAnimation 90; at `itemTime == itemTimeMax / 2` (45 ticks in)
+  `RemoveAllGrapplingHooks()` and `Spawn(PlayerSpawnContext.RecallFromItem)`, which puts the player at its bed spawn when
+  `CheckSpawn(SpawnX, SpawnY)` holds and at the world spawn otherwise; not used up. Shellphone in spawn mode (5359): the same moment,
+  `Shellphone_Spawn()`, the world spawn. Recall Potion (2350): useTime and useAnimation 30; at `itemTime == 20` (10 ticks in) the same
+  `Spawn`, immunity kept, then `ItemLoader.ConsumeItem` and one off the stack. No use starts while the player is cursed (`noItems`,
+  `ItemCheck_CheckCanUse`); frozen, webbed or stoned (`CCed`) ends a use (`itemAnimation = 0`); a hit does not. The Potion of Return
+  (4870) does the same `Spawn` and leaves a portal back (`DoPotionOfReturnTeleportationAndSetTheComebackPoint`).
+
+A player's pace with exactly these kits (ticks from the code above):
+
+| technique | per cycle | rows/s |
+|---|---|---|
+| platform ladder, a platform every 6 rows (reach: 6 rows over the feet; the 98.07 px jump clears a 96 px step by 2.07 px, lands at tick 31, the next press at 32; the next platform can go up at the top of the jump, 12 rows of reach) | 6 rows / 32 ticks | **11.2** |
+| the same every 5 rows (the model's first version) | 5 rows / 38 ticks | 7.9 |
+| wall steps: blocks in a 2-wide walled shaft, one block at the top of each jump in the row just under the feet (its top 2.07 px under them: in reach, not over the body, held by the wall), landing on it | 6 rows / 32 ticks, 1 block | **11.2** |
+| a filled pillar, a block in every row (each row placed once the feet clear it, every 10 ticks, and only rows within 2 under the feet) | 2 rows / 47 ticks | 2.6 |
+| rope hung while climbing (a piece every 8 ticks within 7 rows over the head; the climb as above) | 60 / 120 / 200 rows in 511 / 992 / 1633 ticks | **7.05 / 7.26 / 7.35** |
+| digging up a 2-wide shaft with a Copper Pickaxe | 2 blocks / 90 ticks a row | 0.67 |
+
+So the first model was conservative where it used a 15-tick hold (93.5 px: 5 rows a platform, 8.1 rows/s) and generous for the filled
+pillar (it ignored the reach under the feet: 5.9 rows/s).
+
+What the body did, checked against it:
+- **(a) Placements.** Every piece the climbs put down goes through vanilla `Player.ItemCheck` on the body's dummy, which stands at the
+  body's position with the body's 20x42 box (`SoldierOwner.Enter` copies `NPC.position` every frame): `TilePlacer` (one use, the hands
+  emptied first), `PlaceAction` and the new `HeldPlacer` (the button held, the cursor moved each tick). So the use time and animation
+  (with `tileSpeed`), the reach with the item's own `tileBoost`, the no-block-over-a-body rule and the attach rule are vanilla's own, one
+  `ItemCheck` a tick. While a held use is not placing, `HeldPlacer.Release` runs `ItemCheck` with the button up, so its timers count down
+  as a player's do; a timer that is not run only delays. A gap that is not new and not used by the climbs: `AgentBody.Begin` gives every
+  new body action fresh hands, so the first use of an action can come up to one animation (15 ticks) early, once per action; each climb is
+  one action.
+- **(b) Jump and rise.** OBSERVED (fine trace, the climb lab's pillar): the body's full jump rose **101.9 px**, 4 px over a player's.
+  Levy's `PlayerRisePx` was `jumpHeight x jumpSpeed + jumpSpeed^2 / 2g` = 106.5 px, which leaves out the gravity Player.Update adds during
+  the hold, and the body's own tick (speed += gravity, then the move) peaks at 102.2 px for that launch. **Fixed (LEVY_JUMPPARITY):** the
+  rise is the held jump's (`HeldApexPx`, 98.07 px with any mod's jump speed and hold) and the launch speed is the one whose arc under the
+  body's tick peaks there (`NpcV0ForApex`, 9.058 px a tick); OBSERVED 97.8-98.1 px (sampled every 3 ticks), 27 ticks in the air on a
+  6-row step. `JumpTiles` stays 6. The rope climb (`LEVY_ROPEPACE`) went on until the feet reached the rope's top, 2 to 3 rows past where a
+  player stops (the old rope_up did the same); it now climbs only while rope is over the head, and hangs the rope three rows over the goal
+  row so the feet reach it (OBSERVED: 65 pieces for 61 rows, a player's 64). No placement gives lift; every jump starts from the ground
+  (`AgentJump` requires it); `BUALIGN` and `PILLARALIGN` slide the body at most 2 px a tick sideways, and only off a wall a teleport set it
+  2 px into.
+- **The arc's shape.** With the top fixed, the body's arc still reached it in 22 ticks against a player's 27 (one push, then gravity;
+  a player's speed is held for 16 ticks): the same height, less time in the air. In the open-air pillar that made the body 1.5% faster
+  than a player could (2.64 rows/s against 2.6, the climb lab's `open60` station). **Fixed for the climbs (LEVY_HELDJUMP):** a pillar's
+  or a platform climb's full jump holds the player's jump speed (`Player.jumpSpeed` after the gear) for the player's hold
+  (`Player.jumpHeight` + the press tick), gravity after it, then coasts, as `JumpMovement` and `Player.Update` do. OBSERVED: 97.2-98.1 px,
+  the top at 27-30 ticks (sampled every 3), 30-36 ticks in the air on a 6-row step. With a hold of only 15 it rose 93.3 px (the climb's
+  jump is set after that tick's move, so the press tick's rise comes a tick late; the hold is one tick longer to match). The walk's own
+  jumps (ledges, gaps) keep the one-push arc with the player's top: changing their shape changes every jump the route planner and the
+  walk executor are tuned for, so it is a proposal for the movement owner, not done here.
+- **(c) The pace.** After the fixes (climb lab, one run each): blocks in a walled shaft (wall steps) **7.6-7.8 rows/s** (11 blocks for 61
+  rows), platforms **8.7**, go_to with platforms 7.5, a filled pillar in open air (blocks) **2.2** and (platforms) **2.3**, rope **6.85** for 60
+  rows and **7.28** for 200 (205 pieces, as many as the player model): all under the player's numbers above (11.2, 11.2, 2.6, 2.6, 7.05,
+  7.35). A wall-step cycle is 39-42 ticks against the player's 32 (the body settles 4 ticks and empties its hands after landing).
+- **PILLARSTEP's 11 blocks for 61 rows** are the wall steps above: one block at the top of each 6-row jump, held by the shaft's wall (a
+  background wall or the block beside), the rows between left open, as a platform ladder leaves them. No block is reused or taken: the
+  climbs mine only overhead, with the bag's pickaxe through `ItemCheck` (`MineAction`), and what they mine drops as items.
+- **Recall** (pre-existing, found in this check): `UseItemAction` moved the body home on the press. **Fixed (LEVY_RECALLTIME):** the
+  body goes home at the item's own moment (a mirror 45 ticks into its 90, a Recall Potion 10 into its 30, used up then through
+  `ItemLoader.ConsumeItem`), its hands stay busy to the end of the use, a cursed body cannot start it and frozen, webbed or stoned
+  ends it; the Shellphone's spawn mode goes to the world spawn (the old path sent it to the bed). It reuses the use_item path, so the
+  body lands where it respawns (its bed, else its barracks, else the world spawn), beside the spot on safe floor (`AgentSafeRespawn`).
+
+## Where the time went (OBSERVED)
+
+- **The real-move bench's climb cases** (40: return_home 13, climb_out 5, and every case with a rise of 20 rows or more; base rc328 on
+  this machine reaches 7, b18bc9f reached 8). Summing the running action's own progress words per 15 ticks over the 40 trials: dig 778 s,
+  walk 429 s, mining overhead in a climb 197 s, platforms 87 s, steps 64 s, planning 44 s, jumps 43 s, blocks 35 s, rope 30 s, pillar jumps
+  26 s. Most real return_home cases are 100-250 rows down with rock between the body and home, so the trip is a long dig with a Copper
+  Pickaxe (45 ticks a block, a player's pace: the bench's 75 s limit cannot be met by anyone there) or a climb.
+- **Climbs that left an open way** (traces): seg2-039, 17 tiles from home at 75 s: the climb leg walked onto a "step" three columns to
+  the side, a vine nook beside the open 4-wide spawn shaft, and from there dug up through dirt at x 3202-3203, two blocks a row, a row
+  per pillar jump, re-planned every row. seg2-032: climb_out went straight up into the rock beside a cave that leads up. squad-122: the
+  rope was tried for 4.25 s under solid rock (three refused pieces) before every pillar.
+- **The climb lab** (`--move-part climb`, new: shafts 60, 120 and 200 rows deep, 2 wide and 1 wide; two winding caves; a 90-row detour;
+  kits blocks, platforms, rope, mixed, each with a Copper Pickaxe and torches) on the base build with only the lab added (28aaf55e):
+  - blocks: climb_out **0.23 rows/s**: the climb counted only rope and platforms, so with blocks it dug 45-degree stairs into the rock
+    beside the open shaft. build_up (the pillar) 1.06 rows/s, one block a jump.
+  - platforms: **0.99 rows/s** for climb_out, build_up and go_to alike: the body, set down on a tile's centre, overlapped the shaft's
+    wall by 2 px, so every cycle mined the wall over its head, and the wall rows out of the arm's reach turned every cycle into a
+    one-row pillar jump (55 platforms for 60 rows).
+  - rope: **3.0 rows/s**: the body stopped on the rope for every piece and emptied its hands before the next (16 ticks a piece), and
+    a piece went up only within the plain 4-row reach (the rope's own reach is 7).
+  - mixed (60 rope, platforms, blocks): the rope ran out two rows under the top of the 60-row shaft, the climb let go of the rope,
+    and the body **fell 60 rows and died**; the same in the 120- and 200-row shafts (4 deaths in 23 trials).
+
+## What changed (agent-only; each has a `LEVY_*=0` switch)
+
+Climbing:
+- **ROPEPACE** (`RopeUpAction.PaceTick`): rope is hung while climbing: the use button stays held (`HeldPlacer`), a piece goes up over the
+  rope's top each time the rope's own use time allows and within the rope's own reach (tileBoost 3), and the body climbs with a player's
+  rope climb (0.2 px a tick faster each tick up to 3, then 0.02 up to 8) while rope is over its head. 3.0 -> 6.85-7.3 rows/s.
+- **ROPEHANG** (`RopeUpAction.Tick`): a rope climb that cannot go on in mid-air (out of rope, a block over it, no ground at the top)
+  keeps hold of the rope, puts a platform or block from the bag under its feet beside the rope (in the first row whose top is at or under
+  the feet: a platform in a row the feet reach into by 0.9 px let the body fall through it), stands on it and hands the climb on. The
+  mixed kit's four deaths in the shafts are gone. The final movepass4r rule (055d200: done at a shaft's mouth, handed to blocks
+  elsewhere) is kept; the handover now starts from a piece the body stands on.
+- **ROPEROOF** (`ClimbUpAction.StartRope`): no rope climb starts under a block within two rows over the head; the platforms or blocks
+  start at once (squad-122's 4.25 s of refused pieces).
+- **ROPEMOUTH** (`RopeUpAction`): at a shaft's mouth, with the ground one row up and nothing level with the feet, the climb goes one row
+  further up the rope and steps off onto the ground. The rope climb stops the feet at the goal row (a player's rule, above), which at a
+  mouth is level with the lip, and letting go there dropped the body back down: the full lab's "build_up climbs the shaft by rope ...
+  and ends on the ground" failed on the merged tip (OBSERVED: the body 4 rows down the shaft) and passes with it (the craft section
+  24 / 0).
+- **ROPELEDGE** (`RopeUpAction`): at the goal, a ledge level with the feet within four columns is stepped onto before any lower floor.
+  seg1-006 (build_up 3 rows by rope) stepped off toward a floor two rows down beside its ledge and ended a row short; it now stands on the
+  ledge.
+- **PILLARMULTI** (`PillarUpAction`): the use button is held through a pillar jump, so a block goes into every row the feet clear while
+  it is in reach (2 rows under the feet at most), not one a jump.
+- **PILLARSTEP** (`PillarUpAction`): where a wall or block beside the column holds a block (a walled shaft), one block goes in at the top
+  of the jump in the row just under the feet and the body lands on it: the wall steps of the parity table, 6 rows a jump, a block for
+  them. Climbs of a row or two fill under the feet as before (a 1-row climb leg of a trip looped jump after jump without a block until
+  this was added).
+- **PLATSTEP** (`BuildUpAction`): with open air seven rows over the head and the full 6-row jump, the platform goes five rows over the
+  feet (six over the floor), not three.
+- **PLATMULTI** (`BuildUpAction`): the platform pillar (no wall or ledge to build from, four rows open over the head) holds the use
+  button through a full jump and puts a platform into every row the feet clear while it is in reach, as the blocks pillar does; it put
+  one platform a jump before (seg2-029 spent 43 s placing platforms in an open cave).
+- **BUALIGN** (`BuildUpAction`): a body a few px into the shaft's wall slides off it (at most 2 px a tick, 20 ticks), as the pillar's
+  PILLARALIGN does, instead of mining the wall at every row. With PLATSTEP: 0.99 -> 9.8 rows/s. Both measure the box by its true right
+  edge (a body 0.6 px into the next column bumps a block there as the collision sees it; seg3-064's pillar jumps hit one seven times).
+- **CLIMBSTAY** (`BuildUpAction`): a ledge to the side is no step when the body's own column is open higher than the ledge's (seg2-039's
+  vine nook).
+- **CLIMBNODROP** (`BuildUpAction`): the walk onto a step is called off when its route, or the body, goes more than a row under the row
+  the walk started from; the climb goes on from where it stands. seg2-032 (OBSERVED, traced): a step 3 tiles to the side was walked to by
+  a route down to the cave floor 7 rows lower, where the walk stood 5 s under a jump it could not make, and the climb never got back.
+- **CLIMBBLOCKS** (`Climber`): blocks in the bag climb too (pillar), before stairs are dug; 0.23 -> 9.0 rows/s in the 60-row shaft.
+- **CLIMBWALK** (`Climber.WalkUp`), **off by default** (`LEVY_CLIMBWALK=1` turns it on): climb_out (and the climb of go_to and
+  return_home) first walks the open way up that gains the most height for the walk (a walk-only flood of the planner, 60 tiles each side;
+  a row counts as 4 tiles of walking, 12 when rock is over the body). It lost more than it gained where it acted (OBSERVED, on vs off on
+  the same build): seg1-083 497 vs 493 (the row reached), seg3-061 505 vs 479, squad-027 4.0 vs 2.8 s, squad-090 16.5 vs 7.0 s. The walks
+  stood "path-blocked" under a jump the walk-only flood had counted on (seg2-032, traced), or went down before going up (seg3-061). It
+  waits for the walk to follow every jump the flood plans.
+- **LEGROPE** (`TravelAction.StartLeg`): a trip's climb leg uses rope when the bag holds rope for the whole climb, the column is open over
+  it and there is ground to step onto at the top (rope is the quickest climb, 7 rows a second).
+- **JUMPPARITY** (`MovementAbilities.ApplyPlayerJump`, `SoldierNPC.JumpSpeedFor`): see the parity check.
+- **HELDJUMP** (`SoldierNPC.TryJump`, `AgentJumpHoldTick`; set by `PillarUpAction` and `BuildUpAction` for their own jumps): see the parity
+  check.
+
+Getting home:
+- **GOTOCLIMB** (`GoToScript`): a go_to or return_home trip that has neither risen two rows nor come three tiles nearer for 15 s, with
+  the goal more than four rows up, is called off and the climb takes over, as when the trip is refused. The full lab's "go_to from the
+  bottom of the shaft with a pickaxe and no Wood digs stairs out and arrives" failed on the merged tip (OBSERVED, three runs): the trip
+  planner took the platform ladder that the return_home check had left in the 2-wide shaft for a walk, the walk stood under it ("no
+  headway for 8 s"), and the planner sent the same walk again until the script's 40 s stop. Bisected (one run each, the go_to check
+  alone with the bag a full run leaves): every climbhome switch off passes; JUMPPARITY and HELDJUMP off fails; PLATSTEP off fails;
+  BUALIGN, PLATSTEP, PLATMULTI, CLIMBSTAY and CLIMBNODROP off passes; **BUALIGN off alone passes**. With BUALIGN the platform climb no
+  longer mines the shaft's wall at every row, and the walk cannot climb a clean 2-wide shaft's ladder (with the wall mined it could).
+  The walk's limit is the movement owner's; GOTOCLIMB is the climb side's answer.
+- **BREADCRUMB** (`Trail`, `GoToScript.CrumbStep`): the body records where it stood (a point every 3 tiles walking, swimming or on a
+  rope; a loop is cut out when it comes back near where it stood; a teleport or a death starts it again). return_home with home 12 rows
+  or more above goes back along the trail a stretch at a time (36 tiles of trail, at most 28 tiles away, each a go_to of its own, so a
+  drop it fell down is climbed), when the trail starts within 20 tiles of home, passes within 8 tiles of the body, is at most 8 times
+  the straight way plus 80 tiles, and the straight way is 30% rock or more; three stretches failing in a row, or home no longer deep, and
+  it plans straight for home. The bench cannot show it (a bench case starts from a teleport, with no trail); the climb lab's detour can.
+- **RECALL** (`GoToScript`; Eve, 12-22: "Levy should use their magic mirror if they have a magic mirror"): return_home uses a recall
+  item from the body's own bag before any walking or climbing: one that is not used up first (Magic Mirror, Ice Mirror, Cell Phone,
+  Shellphone in home mode, or a mod's item whose own code calls `Player.Spawn(PlayerSpawnContext.RecallFromItem)`, found by reading
+  its IL once per type), else a Recall Potion; the Shellphone in spawn mode only when home is the world spawn. Before this work it used
+  the first vanilla one in bag order (a Recall Potion before a mirror). Off, return_home walks and climbs whatever the bag holds. The
+  run_script text says it in one sentence. No real-move case's kit holds a recall item (0 of the 361, so 0 of the 13 return_home
+  cases): the bench is the same with it on or off. The climb lab's detour (90 rows down) has `mirror`, `potion` and `phone` kits
+  (OBSERVED on the tip): the Magic Mirror takes the body home in its 90-tick use and stays in the bag; one of two Recall Potions is
+  used up and the body is home 10 ticks in; the Shellphone's spawn mode takes it to the world spawn (the detour's home) and stays.
+- **RECALLTIME** (`UseItemAction`): see the parity check.
+- **TRIPSAYS** (`GoToScript.Progress`, `Climber.Describe`): the result says how far the trip got (rows up and tiles across left, the
+  distance at the start) and what the bag still holds to climb with, or what is missing ("nothing left to climb with: no rope,
+  platforms, Wood or blocks, and no pickaxe").
+
+Tool texts: run_script (return_home's recall rule; climb_out climbs with blocks too), build_up and rope_up
+(the rope hung while climbing, the hand-over to a platform or block beside the rope, blocks as wall steps).
+
+Lab: `AgentClimbLab.cs` (`lab_climb_course`: shafts 60, 120 and 200 rows deep, 2 and 1 wide; two winding caves; a 90-row detour; a
+60-row climb in open air, `open60`), `agentlink_test.py --move-part climb` (`--climb-trials station/call/kit`, `--climb-kits`,
+`--climb-limit`; `climb_results.jsonl` with rows, rows per second, the time to the goal row and where the time went), `HeldPlacer`
+(`AgentTorch.cs`), `--rm-limit-scale` (a separate, labelled measure with every real-move limit multiplied; the bench itself runs at 1).
+
+## Numbers (OBSERVED, one run each, tML 08, this machine)
+
+**The climb lab** (one run per trial; base = rc328 6b49071 with the lab added, 28aaf55e; this branch = the climb code of the tip, runs
+nd1, held2, rec1 and parity1; a player's pace with the same kit: wall steps and the platform ladder 11.2 rows/s, a filled pillar 2.6,
+rope 7.05 for 60 rows and 7.35 for 200):
+
+| station / call / kit | base 28aaf55e | this branch |
+|---|---|---|
+| sh60_w2/climb_out/blocks | 26 rows, 112.4 s, **0.23**/s (not reached) | 65 rows, 8.3 s, **7.83**/s |
+| sh60_w2/build_up/blocks | 66 rows, 62.1 s, **1.06**/s | 65 rows, 8.6 s, **7.56**/s |
+| sh60_w2/climb_out/platforms | 60 rows, 60.4 s, **0.99**/s | 60 rows, 6.9 s, **8.70**/s |
+| sh60_w2/build_up/platforms | 60 rows, 60.6 s, **0.99**/s | 60 rows, 7.1 s, **8.45**/s |
+| sh60_w2/go_to/platforms | 65 rows, 68.9 s, **0.94**/s | 61 rows, 8.1 s, **7.53**/s |
+| sh60_w2/climb_out/rope | 61 rows, 19.8 s, **3.08**/s | 61 rows, 8.9 s, **6.85**/s |
+| sh60_w2/build_up/rope | 61 rows, 20.1 s, **3.03**/s | 61 rows, 9.2 s, **6.63**/s |
+| sh60_w2/climb_out/mixed | **died** (fell) | 60 rows, 9.4 s, **6.38**/s |
+| sh60_w2/build_up/mixed | **died** (fell) | 60 rows, 9.7 s, **6.19**/s |
+| sh120_w2/climb_out/platforms | 120 rows, 123.4 s, **0.97**/s | 120 rows, 12.3 s, 9.76/s (before HELDJUMP, which took sh60 from 9.84 to 8.70) |
+| sh120_w2/climb_out/mixed | **died** (fell) | 120 rows, 16.4 s, **7.32**/s |
+| sh200_w2/climb_out/rope | 201 rows, 65.0 s, **3.09**/s | 201 rows, 27.6 s, **7.28**/s |
+| open60/climb_out/blocks | the station is new | 59 rows, 27.1 s, **2.18**/s |
+| open60/climb_out/platforms | the station is new | 58 rows, 23.5 s, **2.47**/s |
+| cave_steep/go_to/mixed | 78 rows, 39.8 s, **1.96**/s | 78 rows, 49.2 s, **1.59**/s |
+| detour/return_home/mixed (90 rows up, 130 across) | the station is new | home in 107.6 s (before HELDJUMP) |
+| detour/return_home/mirror | the station is new | home in 0.8 s (the move at 45 ticks) |
+| detour/return_home/potion | the station is new | home in 0.2 s (the move at 10 ticks) |
+
+**The real-move bench** (361 cases, the bench's own limits, hostiles cleared; `realmoves_report.py`). This branch = 29eef55f (the tip
+differs from it in the recall code, which no bench case reaches: no case's kit holds a recall item, 0 of 361, 0 of the 13 return_home
+cases; and in tool texts). base = rc328 e0eac597 (the merge base), run by the coordinator on the same worlds.
+
+| | regen327 | b18bc9f | base e0eac597 | this branch |
+|---|---|---|---|---|
+| all | 163 | 252 | 249 | **257** |
+| build_up (28) | 6 | 17 | 17 | **21** |
+| go_to (108) | 64 | 80 | 79 | **82** |
+| go_near (23) | 17 | 19 | 18 | 19 |
+| dig_to (123) | 39 | 88 | 87 | 87 |
+| script:go_to (25) | 9 | 10 | 11 | 11 |
+| return_home (13) / climb_out (5) | 3 / 2 | 3 / 2 | 3 / 2 | 3 / 2 |
+| the 40 climb cases | 6 | 8 | 7 | **13** |
+
+Deaths 0 and falls 0 in both; stuck spells 1114 -> 1094, timeouts 39 -> 32. Against the base: 11 gained (seg1-055, seg3-034, seg3-063,
+squad-049, -064, -070, -107, -113, -127, -170, and squad-166 where no switch of this branch acted), 3 lost: seg2-045 (below),
+squad-164 (a dig_to where no switch of this branch acted) and squad-165 (a 90 s script go_to, BUALIGN acted once). return_home within
+its 75 s: 3 of 13 in both; summed over the 13, the bodies ended 914 tiles nearer home than they started, the base 902 (seg1-083 9 tiles
+nearer, seg2-039 11, seg3-061 10, squad-056 8; seg2-028 27 tiles further than the base's end, seg2-029 7). climb_out in its 60 s:
+squad-122 climbed 54 rows (the base 25), seg2-032 47 (46), squad-090 got out in 7.1 s (8.9), squad-027 in 2.9 s (2.9); squad-128 is
+skipped by the bench in both.
+
+**A/B per switch** (each switch off alone on the tip build b2452dfe; "on" = the tip's climb code, the runs of the climb table):
+
+| switch | climb lab trial | on | off |
+|---|---|---|---|
+| ROPEPACE | sh60_w2 climb_out rope | 6.85 rows/s | 3.08 |
+| ROPEPACE | sh200_w2 climb_out rope | 7.28 | 3.09 |
+| ROPEHANG | sh60_w2 climb_out mixed (60 rope) | 6.38 | the body fell down the shaft and died |
+| PILLARSTEP | sh60_w2 climb_out blocks | 7.83 (11 blocks) | 2.17 (61 blocks) |
+| PILLARSTEP | sh60_w2 build_up blocks | 7.56 | 2.17 |
+| PILLARMULTI | sh60_w2 build_up blocks | 7.56 | 7.56 (the walled shaft is PILLARSTEP's; PILLARMULTI acts in open air, the base's pillar there was 1.06) |
+| PLATSTEP | sh60_w2 climb_out platforms | 8.70 (10 platforms) | 5.70 (15) |
+| PLATSTEP | sh60_w2 go_to platforms | 7.53 | 5.45 |
+| BUALIGN | sh60_w2 climb_out platforms | 8.70 | 0.99 (56 platforms) |
+| BUALIGN | sh60_w2 go_to platforms | 7.53 | 0.96 |
+| PLATMULTI | open60 climb_out platforms | 2.47 | 2.18 |
+| CLIMBBLOCKS | sh60_w2 climb_out blocks | 7.83 | 0.23 (stairs dug beside the shaft, not reached in 112 s) |
+| HELDJUMP | sh60_w2 climb_out platforms | 8.70 | 9.84 (the parity fix: off is faster than a player can) |
+| HELDJUMP | open60 climb_out blocks | 2.18 | 2.35 |
+| JUMPPARITY | sh60_w2 climb_out platforms, build_up blocks | 8.70, 7.56 | the same: a climb's jump is HELDJUMP's; JUMPPARITY sets the walk's jumps (seg1-037 on the bench) |
+| BREADCRUMB | detour return_home mixed | home in 107.6 s | not home in 148.2 s |
+| RECALL | detour return_home, a Magic Mirror in the bag | home in 2.5 s (the 90-tick use, then a short walk) | home in 97.0 s (walked and climbed) |
+| RECALLTIME | the same | 2.5 s | 0.8 s (home on the press) |
+
+On the bench, each switch off on the cases where it acted: ROPEROOF (on / off) seg1-061 reached 14.4 / 7.6 s, seg1-064 1.4 / 2.4 s,
+seg1-082 2.9 / 2.4 s, seg2-039 ended 13 / 34 tiles from home, seg2-045 failed / reached 2.4 s, seg2-057 and seg3-063 the same;
+CLIMBWALK (now off by default, on / off) seg1-083 497 / 493 (the row reached), seg3-061 505 / 479, squad-027 4.0 / 2.8 s, squad-090
+16.5 / 7.0 s; CLIMBNODROP's case seg2-032 (single switches off before it existed: ROPEPACE 50 rows, ROPEHANG 47, BUALIGN 47, PLATSTEP 39,
+CLIMBSTAY 16, HELDJUMP 16, all on 5; with CLIMBNODROP 47, the base 46); ROPELEDGE seg1-006 failed before it, reached with it; ROPEMOUTH
+and GOTOCLIMB the full lab's two checks (Gates, below: failed before, pass with them). LEGROPE and TRIPSAYS (text) were not A/B'd on their own.
+
+## Gates (on the tip b2452dfe, after the merge of worktree-levy-stardust; OBSERVED)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, ports 9686/9687): **648 pass / 1 fail, 74 exception lines** (the
+  lab's own fault tests; parity2's run on stardust had 649 / 0 and 72, rc328's 74). The fail: "respawn: a saved body put back at world
+  load over a 40-tile shaft appears on the floor beside it": one of the four loads stood at y 327, a row over the floor's 328 (the
+  others at 328, all alive and unhurt). The respawn section alone (`AL_ONLY_RESPAWN=1`): the tip 21 / 0 twice; the base
+  (stardust 03bf2e4f) 20 / 1, failing a sibling world-load check ("with the spread and safe switches off ... the commander's spot"). So
+  the world-load placement checks vary run to run on both builds; no switch of this branch acts there (no climb, no trip).
+  A first full run on the merge (85003f0f) had two fails of this branch's: the craft rope check (fixed by ROPEMOUTH) and the agentfix
+  shaft go_to (fixed by GOTOCLIMB); both pass on the tip, in the full run and in their sections alone (craft 24 / 0, agentfix 25 / 0).
+- **Ordinary levies, CombatHarness travel** (`LEVY_HARNESS_SCENARIO=travel`, 15 levies, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20 NOHOP=1`,
+  the command in OVERLAP_AUDIT.md "Gates"), alternating builds, 0 exception lines in every run:
+
+  | build | run | arrived | ticks | routes found | route nodes |
+  |---|---|---|---|---|---|
+  | base worktree-levy-stardust 03bf2e4f | 1 / 2 | 15/15 x2 | 5720 / 5721 | 105 x2 | 84,257 / 84,373 |
+  | this branch b2452dfe | 1 / 2 | 15/15 x2 | 5715 / 5683 | 105 x2 | 84,463 / 84,436 |
+
+  Inside the base's own spread (parity2's runs: 5652-5714 ticks, 81,906-84,372 nodes). Every change of this branch in a shared file is
+  behind an agent check (`IsAgent`, `AgentCtl`, the agent profile's own fields), so an ordinary levy takes the old path.
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run each, ports 9680/9681): the tip b2452dfe **151 reached, 2 deaths, 0
+  falls, 400 stuck spells, 0 exception lines**; the pre-merge tip f9151464 (this branch on rc328 e0eac597) 152, 2, 0, 411. Three trials
+  differ: vinerope_shaft script_go_to now arrives; real-climb2 climb_out and real-dig2 dig_to died, both on a Rolling Cactus
+  (`touch_damage:484`, first at (828,382)), the spot combatleash traced: the course does not put the cave's terrain back between trials, an
+  earlier trial knocks cacti loose, and which later trial meets them varies (f9151464's two deaths were real18-cavern and real-explore2 at
+  the same cave; moveplan's base died at real05-underground, real-explore2, real-climb2 and real18-cavern). For reference on this
+  course: 4398646 156 reached / 3 deaths, moveplan's tip 154 / 3, its base 151 / 4 (OVERLAP_AUDIT.md). The base (rc328 or stardust)
+  was not run again here, for time.
+
+## The two notes from parity2 (weighed; not changed here)
+
+- **Knockback and the climbs.** `Player.Hurt(HurtInfo)` sets `velocity.X = Knockback x dir`, `velocity.Y = Knockback x -7/9` and
+  `fallStart` to the hit's row, and nothing else; a player on a rope lets go when `velocity.X != 0` (`pulley = false` in
+  `Player.Update`'s rope block) and grabs it again by holding up over a rope tile. Levy's `Knock_Hold` (`SoldierNPC.PlayerHit.cs`, all
+  soldiers) skips `Agent_Hold` for up to 12 ticks after a hit, so a body on a rope or in a pillar jump loses its hold as a player does,
+  but cannot grab the rope again during those ticks as a player holding up can (INFERRED from the code; no case in these runs: the
+  real-move bench and the climb lab clear hostiles). realgoto owns the d3 death (its notes: the knock-back deaths came at the shaft's
+  lip), and its branch does not touch `Knock_Hold`; the agent-side change would end the hold at the first tick the body overlaps rope
+  while a climb wants it. Left for realgoto and the movement owner.
+- **A long dive and drowning.** With parity2's AGENTDROWN a body drowns as a player does (`Player.CheckDrowning`: breath 200, one a
+  step, then 2 life a step). The trip planners price water like any walk, and a dig goes on under water ("the dig goes through water;
+  you swim where it is deep"); nothing limits a dive to the breath, and nothing surfaces for air. Evidence (OBSERVED): the ten bench
+  cases that spent longest in water on 29eef55f (no drowning then; 1,000 to 5,400 wet ticks each), run on the merged tip: **6 died**
+  (seg1-025, seg1-026, seg1-035 and squad-123 digging, seg3-031 and squad-045 exploring), each 27 to 36 s in, after 1,600 to 2,000 wet
+  ticks (the 1,400 ticks of a player's breath and then the drowning damage); 4 of the 6 had arrived or finished on 29eef55f. The same tip
+  with `LEVY_AGENTDROWN=0`: seg1-025 no death (time limit, as before), seg1-026 arrived in 70.4 s (as before). So the evidence supports a
+  fix, and it is not in this branch: a player surfaces for air when the breath runs low, and the body's actions do not. The fix would be
+  a breath guard on the agent body (under water with a third of the breath left: stop the action, swim up to the nearest air, wait for
+  the breath, go on) and a dive limit in the trip planners (no route stays under water longer than the breath allows). It touches the
+  dig, the trip and every script's step, so it needs its own bench and full lab; it is left to the coordinator to hand out (parity2 made
+  the rule, moveplan owns the planners).
+
+## What still fails, and why it was left
+
+- **Long digs.** Most return_home cases start 100 to 250 rows down with rock between the body and home. The way up is a dig with a
+  Copper Pickaxe at a player's pace (45 ticks a block, two blocks a row straight up: 0.67 rows a second), so no player gets home from
+  there inside the bench's 75 s (OBSERVED: seg1-084 and seg1-085 spend 73-75 s of the 75 digging). The bench's limits are unchanged.
+- **The trail is not in the bench.** A bench case starts from a teleport, so BREADCRUMB never acts there; the climb lab's detour is its
+  only measure. The real runs it is for look like squad-048: an explore 215 rows down and 120 across before the return.
+- **The walk's own jumps** (ledges and gaps, not the climbs) keep a one-push arc to the player's top: it gets there in 22 ticks where a
+  player takes 27, so a ledge jump is up to 5 ticks quicker than a player's (INFERRED; it rises no higher). Giving them the held profile
+  changes how every jump the route planner and the walk executor plan behaves from the first tick (the held arc is lower for the first
+  ten ticks, so a jump taken close to a ledge meets its side). That is for the movement owner.
+- **6-row steps now have 2 px to spare** (98.07 px over 96) instead of 6: JUMPPARITY moved seg1-037's trip into a pool (it ends bobbing
+  a row under its goal, 34.6 s instead of 44.0 s with the switch off; the rc328 base fails it too). INFERRED: a planned 6-row step from
+  a half block or a slope can now come up short where it did not; no such case was seen.
+- **The walk executor does not follow every jump the walk-only flood plans** ("path-blocked: goal-above" under a jump the flood counted
+  on; OBSERVED in seg2-032, traced). That is why CLIMBWALK is off; it is the movement owner's.
+- **Goals in the air**: go_to ends on the floor under such a goal and says so; building up to stand at a point in the air is the
+  agent's call (build_up). Not changed.
+- **The winding caves**: the trip planner climbs through `cave_zig`'s thin ledges (a 6-row climb and two blocks mined) rather than
+  walking the 30-tile zigzag; the planner's costs are moveplan's. Not changed.
+- **Fresh hands at each body action** (`AgentBody.Begin`, before this work): a new action can use its item up to one animation early,
+  once per action. The climbs run as one action each, so no climb uses it. Not changed.
+- **seg2-045** (build_up of 2 rows, lost against the base; OBSERVED, twice): ROPEROOF skipped the rope under the dirt two rows over the
+  head; build_up stepped onto a block one row up, called the climb done there (its goal row plus one, its own tolerance), and the body
+  stood back on its start row once the action ended. On the base the rope lifted it a row and platforms took it three rows up. The
+  body was not in water (a first reading said so; the fix made for that was taken out again). Where a step's edge leaves the body is
+  build_up's older rule; not changed.
+- **Potion of Return** is not used as a recall item: its portal back is not emulated.

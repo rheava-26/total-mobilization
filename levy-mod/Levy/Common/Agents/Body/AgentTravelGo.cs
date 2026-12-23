@@ -134,6 +134,17 @@ namespace Levy.Common.Agents.Body
 		/// <summary>Lab switch: LEVY_CLIMB1=0 asks build_up for exactly the climb leg's rows (it then stops a row short, and a one-row leg does not rise).</summary>
 		internal static readonly bool Climb1On = Environment.GetEnvironmentVariable("LEVY_CLIMB1") != "0";
 
+		/// <summary>Lab switch: LEVY_LEGROPE=0 climbs a trip's climb leg with platforms or blocks first, rope last, whatever the bag holds.</summary>
+		internal static readonly bool LegRopeOn = Environment.GetEnvironmentVariable("LEVY_LEGROPE") != "0";
+		/// <summary>Ground to stand on where the climb ends, or beside it within two columns (the rope climb steps off onto it; with none the body would hang in the air).</summary>
+		private static bool GroundAtTop(Point to) { for (int dx = -2; dx <= 2; dx++) if (TileNav.IsStandable(to.X + dx, to.Y)) return true; return false; }
+		/// <summary>The rope's column (the body's centre column) and the body's columns are open for <paramref name="rows"/> rows over the head.</summary>
+		private static bool ColumnOpen(AgentBody b, int rows)
+		{
+			var n = b.Npc.NPC; int lx = (int)(n.position.X / 16f), rx = (int)((n.position.X + n.width - 1f) / 16f), head = (int)(n.position.Y / 16f);
+			for (int y = head - 1; y >= head - rows; y--) for (int x = lx; x <= rx; x++) if (TileNav.IsSolid(x, y)) return false;
+			return true;
+		}
 		/// <summary>A go_near stands within its reach of the target (the body is on its feet or swimming, in a tile within <c>reach</c> tiles of the target).</summary>
 		private bool InReach(AgentBody b) => _near > 0 && Vector2.Distance(b.FeetTile.ToVector2(), _t.ToVector2()) <= _near + 0.5f;
 		private static bool CanWork(AgentBody b) => AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick) >= 0 || Ropes.Count(b) > 0 || ClimbUpAction.HasPlatform(b, 0) || PillarUpAction.HasBlocks(b, 0);
@@ -225,6 +236,9 @@ namespace Levy.Common.Agents.Body
 						catch (Exception) { }
 						if (!crafted) cm = PillarUpAction.HasBlocks(b, 0) ? Wayfinder.ClimbMethod.Block : Wayfinder.ClimbMethod.Rope;
 					}
+					// (agent) rope in the bag for the whole climb and the column open over it: the rope is hung and climbed, the quickest climb a player has (seven rows a second against three to five
+					// for platforms or blocks; LEVY_LEGROPE)
+					if (LegRopeOn && RopeUpAction.RopePaceOn && leg.Rows >= 4 && Ropes.Count(b) >= leg.Rows + 2 && ColumnOpen(b, leg.Rows + 1) && GroundAtTop(leg.To)) { cm = Wayfinder.ClimbMethod.Rope; SwitchHits.Hit("LEGROPE"); }
 					// (build_up ends once the feet are within a row of its goal: asked for the leg's rows it rises one short, and a one-row leg does not rise at all; it is asked for a row more, LEVY_CLIMB1)
 					int buRows = leg.Rows + (Climb1On ? 1 : 0);
 					if (Climb1On && cm == Wayfinder.ClimbMethod.Platform && ClimbUpAction.HasPlatform(b, 0)) SwitchHits.Hit("CLIMB1");
@@ -253,7 +267,7 @@ namespace Levy.Common.Agents.Body
 		private AgentActionResult LegEnd(AgentBody b, AgentActionResult r)
 		{
 			if (_sub != null) { if (_sub is DigToAction d) _mined += d.MinedCount; try { _sub.Cleanup(b); } catch (Exception) { } }
-			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false;
+			b.Goal = null; b.Still = false; b.Steer = false; b.Kinematic = null; b.KeyDropMode = 0; b.JumpHeld = false; b.HeldJump = false;
 			var leg = _leg; bool wasWalk = _walk != null; bool idle = _sub is DigToAction dd && dd.MinedCount == 0 && b.FeetTile == _legFeet; _sub = null; _walk = null;
 			if (r.Ok && idle) r = Fail($"the dig toward {P(leg.To)} mined nothing and the body did not move");
 			if (r.Ok && leg.Kind == Wayfinder.EClimb && b.FeetTile.Y >= _legFeet.Y) r = Fail($"the climb at ({_legFeet.X},{_legFeet.Y}) did not raise the body: {r.Reason}");   // (a build-up that ends at once without rising looped the plan 40 times: squad-068)

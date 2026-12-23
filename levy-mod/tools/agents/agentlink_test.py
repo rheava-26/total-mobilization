@@ -4360,7 +4360,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "min_breath", "head_wet_ticks", "max_dive_ticks", "drown_hits", "drown_damage", "drown_deaths", "surfacings", "breath_log", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
@@ -4742,7 +4742,7 @@ def rm_trial(tk, adm, c, terr, jump):
         elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
         reached = bool(reached) and (rep.get("deaths") or 0) == 0
         rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
-        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight"):
+        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight", "min_breath", "head_wet_ticks", "max_dive_ticks", "drown_hits", "drown_damage", "drown_deaths", "surfacings", "breath_log"):
             rec[kk] = rep.get(kk)
         rec["samples"] = rep.get("samples", [])[-30:]
         return rec
@@ -4771,7 +4771,7 @@ def e2e_realmove():
         with open(out, "a") as f: f.write(json.dumps(rec) + "\n")
         n += 1; n_ok += bool(rec.get("reached"))
         orc = (rec.get("oracle") or {}).get("label", "-")
-        log(f"REALMOVE {i + 1}/{len(cs)} {c['id']} {c['call']} {rec['start']}->{rec['goal']} oracle={orc} reached={rec.get('reached')} ended={rec.get('ended')} {rec.get('secs')}s path={rec.get('path_tiles')} falls={rec.get('falls')} deaths={rec.get('deaths')} stuck={rec.get('stuck_spells')} orig={c['outcome']} :: {(rec.get('text') or '')[:160]}")
+        log(f"REALMOVE {i + 1}/{len(cs)} {c['id']} {c['call']} {rec['start']}->{rec['goal']} oracle={orc} reached={rec.get('reached')} ended={rec.get('ended')} {rec.get('secs')}s path={rec.get('path_tiles')} falls={rec.get('falls')} deaths={rec.get('deaths')} drowned={rec.get('drown_deaths')} breath_min={rec.get('min_breath')} dive={rec.get('max_dive_ticks')} surf={rec.get('surfacings')} stuck={rec.get('stuck_spells')} orig={c['outcome']} :: {(rec.get('text') or '')[:160]}")
     rows = [json.loads(l) for l in open(out)]
     note(f"realmove done: {len(rows)} trials, reached {n_ok}, deaths {sum((r.get('deaths') or 0) for r in rows)}, skipped {sum(1 for r in rows if r.get('ended') == 'skipped')}")
     check("realmove: every picked case ran to a record", len(rows) == len(cs), f"{len(rows)}/{len(cs)}")

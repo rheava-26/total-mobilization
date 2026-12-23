@@ -86,6 +86,14 @@ namespace Levy.Common.Agents.Body
 			fx = fy = 0; return false;
 		}
 
+		/// <summary>(BREATH) Back from the air: the step in hand is dropped and the dig plans its next step from where the body is (the shaft it dug is open water now: the body swims back down it).</summary>
+		public override AgentActionResult Resume(AgentBody b)
+		{
+			try { _mine?.Cleanup(b); } catch (Exception) { }
+			_mine = null; _walk = null; _place = null; _clearAt = null; _clearing = false; _dropping = false; _todo.Clear();
+			return Plan(b);
+		}
+
 		private AgentActionResult Plan(AgentBody b)
 		{
 			var n = b.Npc.NPC;

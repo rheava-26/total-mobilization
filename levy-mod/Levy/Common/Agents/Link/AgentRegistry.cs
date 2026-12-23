@@ -16,7 +16,7 @@ using Levy.Content.NPCs;
 
 namespace Levy.Common.Agents.Link
 {
-	/// <summary>One event an agent can wake on. Kinds: hit, hp_low, fight_losing, death, respawn, rejoined, enemy_seen, boss_seen, script_progress, script_done, script_stuck,
+	/// <summary>One event an agent can wake on. Kinds: hit, hp_low, fight_losing, breath_low, death, respawn, rejoined, enemy_seen, boss_seen, script_progress, script_done, script_stuck,
 	/// chest_found, crystal_found, chat, nightfall, daybreak, event_start, event_end, report, paused, resumed; the companion kinds (<see cref="AgentInteresting.Kinds"/>, <see cref="AgentPeople.Kinds"/>) and check_in (always wakes).</summary>
 	public sealed class AgentEvent
 	{

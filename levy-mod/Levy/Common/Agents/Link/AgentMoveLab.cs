@@ -26,6 +26,8 @@ namespace Levy.Common.Agents.Link
 			public readonly List<string> Fine = new();   // LEVY_MOVETRACE=N: the body's exact state every N ticks (the last 150)
 			public readonly List<string> Fight = new(); public string LastFight;   // the combat AI's state whenever it changes (sampled every 30 ticks, the last 60)
 			public long Leash0, Ignored0;
+			// breath: the lowest meter, ticks with the head under water (Collision.DrownCollision), the longest such stretch, the drowning losses, and deaths that came while drowning
+			public int MinBreath = int.MaxValue, HeadTicks, CurDive, MaxDive, Drown0, DrownDmg0, DrownDeaths, LastDrownTick = -1000, LastDrownHits; public long SurfaceN0;
 		}
 		private static readonly Dictionary<string, Track> _tr = new();
 		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
@@ -131,13 +133,19 @@ namespace Levy.Common.Agents.Link
 				var a = AgentRegistry.ById(t.Agent); var rec = a?.Record; var n = a?.Npc;
 				t.Ticks++;
 				bool dead = rec == null || rec.Dead || n == null;
-				if (dead) { if (!t.WasDead) t.Deaths++; t.WasDead = true; continue; }
+				if (dead) { if (!t.WasDead) { t.Deaths++; if (t.Ticks - t.LastDrownTick <= 60) t.DrownDeaths++; } t.WasDead = true; continue; }
 				t.WasDead = false;
 				var s = a.Soldier;
 				float d = Vector2.Distance(t.Prev, n.Center); if (t.Prev != Vector2.Zero && d < 96f) t.Path += d; t.Prev = n.Center;
 				if (n.velocity.Y != 0f) t.AirTicks++;
 				if (n.wet && !n.lavaWet && !n.honeyWet) t.WetTicks++; if (n.lavaWet) t.LavaTicks++; if (n.honeyWet) t.HoneyTicks++;
 				t.MinLife = Math.Min(t.MinLife, n.life);
+				if (s?.Dummy != null)
+				{
+					t.MinBreath = Math.Min(t.MinBreath, s.Dummy.breath);
+					if (Collision.DrownCollision(n.position, n.width, n.height, 1f)) { t.HeadTicks++; if (++t.CurDive > t.MaxDive) t.MaxDive = t.CurDive; } else t.CurDive = 0;
+					if (s.DrownHits != t.LastDrownHits) { t.LastDrownHits = s.DrownHits; t.LastDrownTick = t.Ticks; }
+				}
 				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
 				if (t.Ticks % 30 == 0 && s != null)
 				{
@@ -179,7 +187,7 @@ namespace Levy.Common.Agents.Link
 			if ((bool?)j["start"] == true)
 			{
 				var s = a.Soldier; var n = a.Npc;
-				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero, Leash0 = Content.NPCs.SoldierNPC.LeashWriteOffs, Ignored0 = Scripts.ScriptRun.FightsIgnored };
+				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero, Leash0 = Content.NPCs.SoldierNPC.LeashWriteOffs, Ignored0 = Scripts.ScriptRun.FightsIgnored, Drown0 = s?.DrownHits ?? 0, DrownDmg0 = s?.DrownDamageTotal ?? 0, LastDrownHits = s?.DrownHits ?? 0, SurfaceN0 = Body.BreathGuard.Surfacings };
 				Body.BuildUpAction.LastTrace.Clear(); Body.DigToAction.LastTrace.Clear();
 				_hits0.Clear(); foreach (var kv in SwitchHits.Counts) _hits0[kv.Key] = kv.Value;
 				return true;
@@ -191,6 +199,8 @@ namespace Levy.Common.Agents.Link
 			{
 				["ticks"] = t.Ticks, ["path_tiles"] = Math.Round(t.Path / 16.0, 1), ["air_ticks"] = t.AirTicks, ["wet_ticks"] = t.WetTicks, ["lava_ticks"] = t.LavaTicks, ["honey_ticks"] = t.HoneyTicks,
 				["falls"] = (sol?.FallHits ?? t.Fall0) - t.Fall0, ["fall_damage"] = (sol?.FallDamageTotal ?? t.FallDmg0) - t.FallDmg0, ["min_life"] = t.MinLife == int.MaxValue ? -1 : t.MinLife, ["deaths"] = t.Deaths,
+				["min_breath"] = t.MinBreath == int.MaxValue ? -1 : t.MinBreath, ["head_wet_ticks"] = t.HeadTicks, ["max_dive_ticks"] = t.MaxDive, ["drown_hits"] = (sol?.DrownHits ?? t.Drown0) - t.Drown0, ["drown_damage"] = (sol?.DrownDamageTotal ?? t.DrownDmg0) - t.DrownDmg0, ["drown_deaths"] = t.DrownDeaths,
+				["surfacings"] = Body.BreathGuard.Surfacings - t.SurfaceN0, ["breath_log"] = new JArray(Body.BreathGuard.Log.Skip(Math.Max(0, Body.BreathGuard.Log.Count - 12))),
 				["stuck_ticks"] = t.StuckTicks, ["stuck_spells"] = t.StuckSpells, ["stuck_max_ticks"] = t.StuckMax, ["max_feet_y"] = t.MaxDepth,
 				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),

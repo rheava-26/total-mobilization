@@ -44,6 +44,7 @@ namespace Levy.Common.Agents.Body
 		/// <summary>The search's buffers, pooled: a trip plans over several ticks while another body (or explore's reach check) plans in between, so each search holds its own set until it ends.</summary>
 		private sealed class Buf
 		{
+			public ushort[] Dive = new ushort[1];
 			public float[] G = new float[1]; public int[] From = new int[1], Stamp = new int[1]; public bool[] Closed = new bool[1]; public byte[] Kind = new byte[1]; public short[] Used = new short[1];
 			public sbyte[] CellCost = new sbyte[1]; public float[] CellVal = new float[1]; public sbyte[] BndOk = new sbyte[1]; public int Gen = 1; public float[] Hf = new float[1024]; public int[] Hi = new int[1024];
 		}
@@ -51,6 +52,8 @@ namespace Levy.Common.Agents.Body
 		private Buf _buf;
 		private float[] _g; private int[] _from, _stamp; private bool[] _closed; private byte[] _kind; private short[] _used;
 		private sbyte[] _cellCost; private float[] _cellVal; private sbyte[] _bndOk;
+		// (BREATH) ticks under water since the last breath on the best way to each cell, and the body's dive limit (0 = none); a step past it is not planned
+		private ushort[] _dive; private int _diveMax; public static long DiveCuts;
 		private int _gen = 1; private float[] _hf; private int[] _hi; private int _hn;
 		private void Release() { if (_buf == null) return; _buf.Gen = _gen; _buf.Hf = _hf; _buf.Hi = _hi; if (_pool.Count < 4) _pool.Push(_buf); _buf = null; }
 		private int _best; private float _bestH; private int _startIdx = -1;
@@ -133,6 +136,7 @@ namespace Levy.Common.Agents.Body
 			_jump = Math.Max(1, ab.JumpTiles); _gap = ab.AgentGapTiles > 0 ? ab.AgentGapTiles : ab.GapTiles; _wings = ab.HasWings;
 			_safe = ab.NoFallDamage || ab.HasWings || !Content.NPCs.SoldierNPC.AgentFallDamageEnabled ? 400 : (ab.AgentSafeFall > 0 ? ab.AgentSafeFall : 24);
 			_tpt = 16f / Math.Max(2f, ab.MaxRunSpeed);
+			BreathGuard.Budget(s, out _diveMax, out int diveSpent); if (_wings) _diveMax = 0;
 			_d = s.Dummy; _inv = b.Inv; _agent = AgentRegistry.ByLevy(b.LevyId); _bnd = Bounds.For(b); if (_bnd != null && _bnd.Empty) _bnd = null; if (_bnd?.MaxDrop != null) _safe = Math.Min(_safe, Math.Max(1, _bnd.MaxDrop.Value));
 			int ps = AgentWorld.BestTool(b.Bag, AgentWorld.ToolKind.Pick);
 			_dig = work && ps >= 0 && _d != null && WorldAlter.AgentMayUse(b.Rec, b.Bag[ps]);
@@ -175,13 +179,15 @@ namespace Levy.Common.Agents.Body
 			_buf = _pool.Count > 0 ? _pool.Pop() : new Buf();
 			var bf = _buf;
 			if (bf.G.Length < cells) { bf.G = new float[cells]; bf.From = new int[cells]; bf.Stamp = new int[cells]; bf.Closed = new bool[cells]; bf.Kind = new byte[cells]; bf.Used = new short[cells]; bf.CellCost = new sbyte[cells]; bf.CellVal = new float[cells]; bf.BndOk = new sbyte[cells]; bf.Gen = 1; }
-			_g = bf.G; _from = bf.From; _stamp = bf.Stamp; _closed = bf.Closed; _kind = bf.Kind; _used = bf.Used; _cellCost = bf.CellCost; _cellVal = bf.CellVal; _bndOk = bf.BndOk; _gen = bf.Gen; _hf = bf.Hf; _hi = bf.Hi;
+			if (bf.Dive.Length < cells) bf.Dive = new ushort[cells];
+			_g = bf.G; _from = bf.From; _stamp = bf.Stamp; _closed = bf.Closed; _kind = bf.Kind; _used = bf.Used; _cellCost = bf.CellCost; _cellVal = bf.CellVal; _bndOk = bf.BndOk; _dive = bf.Dive; _gen = bf.Gen; _hf = bf.Hf; _hi = bf.Hi;
 			if (++_gen >= int.MaxValue - 2) { Array.Clear(_stamp, 0, _stamp.Length); _gen = 1; }
 			Array.Clear(_cellCost, 0, cells); Array.Clear(_bndOk, 0, cells);
 			if (!In(from.X, from.Y) || !In(to.X, to.Y)) { Release(); return false; }
 			_hn = 0;
 			int si = Idx(from.X, from.Y); _startIdx = si;
 			_stamp[si] = _gen; _closed[si] = false; _g[si] = 0; _from[si] = -1; _kind[si] = EWalk; _used[si] = 0; Push(H(from.X, from.Y), si);
+			_dive[si] = (ushort)(_diveMax > 0 && BreathGuard.HeadWetAt(from.X, from.Y) ? Math.Min(_diveMax, diveSpent) : 0);
 			_best = si; _bestH = H(from.X, from.Y);
 			Status = St.Running; Plans++;
 			return true;
@@ -550,11 +556,25 @@ namespace Levy.Common.Agents.Body
 			if (kind == EWalk ? _ban.Contains(Key(x, y)) : _banAll.Contains(Key(x, y))) return;
 			if (!BndOk(x, y)) return;
 			int i = Idx(x, y);
+			int dv = 0;
+			if (_diveMax > 0 && from >= 0)
+			{
+				// (BREATH) a step with the head under water (or a dig into ground that water will flood) adds its time to the dive: the walk's time slowed by the water, or the mining time; a step in air gives the breath back
+				float et = Math.Max(1f, (g - _g[from]) * _tpt * (kind == EDig ? 1f : 1.5f));
+				if (BreathGuard.HeadWetAt(x, y) || (kind == EDig && FloodRisk(x, y))) { dv = _dive[from] + (int)et; if (dv > _diveMax) { DiveCuts++; return; } }
+				else dv = Math.Max(0, _dive[from] - (int)(et * 21f));
+			}
 			if (_stamp[i] == _gen && (_closed[i] || g >= _g[i])) return;
-			_stamp[i] = _gen; _closed[i] = false; _g[i] = g; _from[i] = from; _kind[i] = kind; _used[i] = (short)Math.Min(short.MaxValue, used);
+			_stamp[i] = _gen; _closed[i] = false; _g[i] = g; _from[i] = from; _kind[i] = kind; _used[i] = (short)Math.Min(short.MaxValue, used); _dive[i] = (ushort)Math.Min(ushort.MaxValue, dv);
 			Push(g + 1.15f * H(x, y), i);
 		}
 
+		/// <summary>(BREATH) Water beside or over the head of a body dug in at (x, y): the hole fills as it is dug, so the dig there is done under water.</summary>
+		private static bool FloodRisk(int x, int y)
+		{
+			for (int dx = -1; dx <= 1; dx++) for (int r = y - 3; r <= y - 1; r++) { if (!TileNav.InBounds(x + dx, r)) continue; var t = Main.tile[x + dx, r]; if (t.LiquidAmount > 0 && t.LiquidType != LiquidID.Lava && t.LiquidType != LiquidID.Shimmer) return true; }
+			return false;
+		}
 		/// <summary>A tile that hurts on touch beside or over a body at (x, y) (its own floor is a placed piece).</summary>
 		private static bool HazardBeside(int x, int y) { for (int r = y - 3; r <= y; r++) for (int dx = -1; dx <= 1; dx++) if (PathSearch.Spike(x + dx, r)) return true; return PathSearch.Spike(x - 1, y + 1) || PathSearch.Spike(x + 1, y + 1); }
 		private static bool LavaNear(int x, int y) => TileNav.HasLava(x - 1, y) || TileNav.HasLava(x + 1, y) || TileNav.HasLava(x - 1, y + 1) || TileNav.HasLava(x + 1, y + 1) || TileNav.HasLava(x, y + 1);

@@ -74,7 +74,8 @@ namespace Levy.Common.Movement
 			int wingKey = ab.HasWings ? 1 + Math.Min(7, ab.WingTimeMax / 35) + (ab.MaxRunSpeed > 4.5f ? 8 : 0) : 0;   // the wing tank and the run speed set how far an arc reaches
 			long key = Key(t, s, ab.JumpTiles, wingKey, variant, hookTiles, banHash & 0xFFFF, climb);
 			if (ab.LavaAllow != 0) key = key * 1000003 + ab.LavaAllow; // PARITY: a lava-proof body plans over lava, so its routes are not shared with a body that cannot
-			if (ab.AgentNav) key = key * 1000003 + 7919 + ab.AgentSafeFall * 31 + ab.AgentGapTiles; // an agent body plans ropes, water and wider gaps: never shared with an ordinary levy
+			if (ab.AgentNav) key = key * 1000003 + 7919 + ab.AgentSafeFall * 31 + ab.AgentGapTiles;
+			if (ab.AgentNav && ab.AgentDiveTicks > 0) key = key * 1000003 + 104729 + ab.AgentDiveTicks / 120 * 37 + ab.AgentDiveSpent / 240;   // (BREATH) a dive limit plans other ways under water: never shared with a body that has another // an agent body plans ropes, water and wider gaps: never shared with an ordinary levy
 			uint now = Main.GameUpdateCount;
 			if (_routes.TryGetValue(key, out var r))
 			{

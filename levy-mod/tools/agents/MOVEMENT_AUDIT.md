@@ -1766,3 +1766,119 @@ those three calls is INFERRED from the run's samples and the code, not measured.
   routes; this branch 15/15, 5689 and 5689 ticks, 105 of 105 routes. Every change is behind an agent check (`AgentParity.IsAgent`, the agent profile
   of the planners, the scripts).
 - Section checks: `AL_ONLY_SYS=1` 65/0.
+
+# dighold (from worktree-levy-stardust 72622eda): dig_hold over a cavern lip, and the rope that held nothing
+
+The e2 death (46:09, HP 140/140, Levy 3.1.28 ea0a741d; `docs/agents/runs/2026-12-23-solo-ada-guide.md` on run-1223-solo): explore stopped at "the next
+row down opens a drop of 50 tiles" and its own advice said "Hang rope as you dig (body_dig_hold down puts rope behind you)". Ada called
+`body_dig_hold down`; it ended 0.6 s later with "mined 1 block ... hung 1 rope ... Stopped: an open drop of 14+ tiles is under you", and she fell 48
+tiles. Everything below is agent-only and each change has a `LEVY_*=0` switch. Lab dir `/home/user/dighold-lab/`. OBSERVED = a lab record or the
+run's own recorder; INFERRED = code reading or reasoning.
+
+## What happened (OBSERVED unless marked)
+
+The recorder (body samples every 30 ticks, the view record's tiles at tick 166027) puts the body at (3284.7, 903.7) with its 20 px box over columns
+3284 and 3285: a one-block ledge at the left wall of a cavern 47 rows deep (floor at row 952-955), 3285 open from row 896 down. The case was rebuilt
+with `realmoves/extra_cases.py` from that tick (bag, worn gear: Aglet, Shoe Spikes, Cloud in a Bottle, Rover Drive, 541 Rope) on e2's 100-minute
+world, the view record's tiles put back (`realmoves/solo1223/dighold/`, `x2-dighold`; the case also removes the platforms Ada placed there later,
+`rewind_platforms`, new). On the integration branch (72622eda, WALLCATCH and SPIKESLIDE in) the replay dies the same way: 3 Stone Blocks mined,
+2 rope hung, a 47-row fall, dead, 1 of 1 (and 5 of 5 with this branch's switches all off, including the variants below).
+
+Three things in the code, each confirmed in the lab trace (`dig_trace`, lab only):
+1. **The drop check came after the swing.** `DigHoldAction.Tick` swings at the block Smart Cursor picks in the rows under the feet, then, on a later
+   tick with nothing left in reach, `DeepDrop` stops it with "the way down is open". The body stood on 2 px of (3283,906) after the first two blocks
+   went; the third swing took that block, the box had no floor in any column, and it fell. Nothing looked at the drop before a block went.
+2. **The rope it hung held nothing.** `RopeTrail` puts a piece on the tile over the feet each row the body goes down, so a dug shaft can be climbed
+   back. A body is held on a rope only by an action that holds it (climb_rope, rope_up, a route's rope run); a falling body passes its own rope.
+   The dig_to refusal named it as the way down anyway.
+3. **WALLCATCH skipped the slide for a falling body with rope in its centre column**, as if the rope held it (`SoldierNPC.AgentWallCatch`). Not
+   reached in e2 (no wall within reach of the box), but the same rope trail sits in every shaft a dig_hold digs.
+
+INFERRED, not the cause here: in e2's real game the body had no WALLCATCH (3.1.28); on the integration branch the replay still dies, so WALLCATCH
+does not save this geometry. My first version of the new drop check let it through for the same reason: `PathSearch.SlideSafe` judged the drop
+slideable from the box's edge column, beside which a four-row step stands at the foot of the cavern, 14 px off the box. The body does not press
+against that; the fall check now asks SlideSafe about the body's centre column.
+
+## What a player does (decompiled tML 2026.08 `Terraria.Player`, ilspycmd 9.1)
+
+- **Mining the block under its own feet.** `PickTile` refuses only what `WorldGen.CanKillTile` refuses (something resting on the block). A player
+  can mine the last floor over a 50-tile drop, and then falls: `Update` hurts by `(rows - 25 - extraFall) * 10` from `fallStart`.
+- **A rope placed, then a fall past it.** A player is on a rope only in the `pulley` state. `FindPulley` runs each tick a player is not on one
+  (not frozen, webbed, stoned, jumping, hooked, mounted), and grabs only with **up or down held** and rope in the centre column at the grip row
+  `(position.Y - 8) / 16`; it then sets the player on the rope's centre (or 6 px to a side when the centre collides). On the rope `fallStart` follows
+  the player every tick, so the fall counts from where it lets go. A player holding nothing falls past a rope. A hit's knock-back takes a player off
+  a rope (`velocity.X != 0` ends `pulley`). So a rope behind a dig is a way back up, not a catch, unless the player holds up or down as it falls.
+- **On a rope with no key held** the speed decays to 0 (`velocity.Y *= 0.7`) and there is no gravity: the player hangs. With down held: +0.2 a
+  tick to 3, then +0.1, to the fall speed cap; off the rope's end the player lets go.
+- **Lowering a rope.** With rope held and the cursor on a rope tile in reach, `PlaceThing_Tiles_CheckRopeUsability` moves the target to the first
+  empty cell under the bottom of that rope, any depth (not under lava); the reach test is on the clicked tile. A plant, vine or web is not an
+  empty cell for that; `PlaceThing_Tiles` places over `Main.tileCut` (not 484) and `BreakableWhenPlacing` tiles when they are the target.
+- What a careful player does at a cavern lip with rope, then: from the ledge, a rope in the open column beside the block it stands on (rope stays
+  on a block beside it), clicked down to the cavern floor, then down it with down held. Without rope it does not mine that block.
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **DIGHOLDDROP** (`DigHoldAction.Tick`, `DigDrop.FallIfGone`, `AgentDigDrop.cs`): before each swing, the fall the body would take if that block
+  were gone: none while a column of its box keeps a floor; otherwise the open rows to where the first column lands, judged by the player's rules
+  (past the agent's safe fall, not into a settled pool as the route search plans it, not down a wall its spikes slide on, and lava always). Such a
+  block is not mined. With rope the body goes down by ROPEDESCEND; without enough it stops, still on the ledge: "Stone Block at (3283,906) is the
+  last floor under you, and under it is a drop of 50 tiles (a fall that far costs about 260 life ...); the dig stopped before mining it (no rope in
+  the bag to climb down on) ...". This is the player's safe choice, not the player's rule (a player can mine it); it applies to dig_hold, which is
+  a held input the agent cannot watch tick by tick.
+- **ROPEDESCEND** (`RopeDescent`): at such a block, with rope for the whole drop plus three: a rope in the open column of the box beside the block
+  (the body's centre column first; never the block's own), lowered from the ledge to the ground with the button held and the cursor on the rope
+  (vanilla's own retarget puts each piece at the bottom; a vine, plant or web under the bottom is placed over directly), a piece or two over the
+  rope's top up to the body's grip, then the climb down with the player's down-held speed, held on the rope's centre (moved off a wall as climb_rope
+  does), the fall start reset every tick. It ends standing at the bottom: "the next block down was the last floor over a drop; hung 52 rope down the
+  open column beside it (3284) and climbed down 50 tiles to (3284,954)". The body stays on the ledge until the rope is down, so a refusal or a
+  short rope leaves it there. The dig's own time does not cut a descent short. The tool text now says dig_hold does this, that the rope it hangs
+  behind it does not catch a fall, and dig_to's refusal points to it (with the switches off the old text stands).
+- **ROPEIDLE** (`SoldierNPC.AgentRopeIdle.cs`): a descent cut short (the agent cancels it, or replaces it with a script, as Ada did with go_to when
+  the Life Crystal came into view mid-fall) leaves the body hanging on the rope, as a player with no key held, until a new action moves it (a walk,
+  a climb, a route's rope run) or the rope under its grip is gone. With it off the body lets go and falls from there.
+- **MINEDROP** (`MineAction.Tick`, careful mines only): the mining a movement does on its way (a dig_to's steps, vein mining, a climb's overhead
+  mining) never breaks the last floor under the body over a fall that hurts. `body_mine` is not careful and breaks what it is told to, as before.
+- **WALLROPE** (`SoldierNPC.AgentWallCatch`): the slide is no longer skipped for a falling body whose centre column has rope; a body actually held
+  on a rope has gravity off or a rope run under way, which the check already leaves alone.
+- Lab: a real-move case may name a second call fired once the body is N rows down (`then`), and may ask the rewind to remove platforms placed later
+  (`rewind_platforms`); a new craft check (3b) digs down at a one-block ledge over a 44-row pit, with 60 rope and with none.
+
+## Numbers (OBSERVED, tML 08)
+
+**The e2 case** (`realmoves/solo1223/dighold/dig_cases.jsonl`, e2's world; deaths of runs):
+
+| case | integration 72622eda | this branch, switches off | this branch |
+|---|---|---|---|
+| x2-dighold (Ada's bag, 541 rope) | dead (1 of 1) | dead | **at the floor (3284,954) in 10.7 s, no fall, no damage** (3 of 3) |
+| x2-dighold-norope | dead | dead | stops before the last block, on the ledge, unhurt |
+| x2-dighold-short (20 rope) | dead | dead | stops ("needs about 53 pieces and the bag holds 19"), unhurt |
+| x2-dighold-then (run_script go_to (3285,952) once 15 rows down, Ada's call) | - | dead | the go_to takes the rope on down and arrives, no fall |
+| x2-dighold-cancel (cancel_action 15 rows down) | - | dead | hangs at row 920; with ROPEIDLE off alone: dead |
+
+**The e1 case of the same bug** (h1-311538: e1 311538, `body_dig_hold down` at (3186,1012) mined into a 32-row cave full of cobwebs; in the run
+the body fell to row 1044 among Wall Creepers and lived). On the integration build the replay falls the same 31 rows and takes no fall damage
+(the webs break the fall). This branch's bench build stopped before the block ("Cobweb ... is in the way of the rope", then, with webs allowed,
+"the rope would not hang lower": a web under the rope's bottom); the final build places the rope over the webs and climbs down 25 rows, no fall,
+no damage, 9.7 s.
+
+**The dig-down bench** (one run per build, then the flips re-run twice on both): integration 72622eda against this branch (the bench build
+0f311b80's predecessor 2e97fa84; the two later changes act only once DIGHOLDDROP has fired), hostiles cleared, the d/e cases on each run's
+100-minute world, regen327's dig_to cases on the regenerated AdaCmp (`realmoves/solo1223/bench/`):
+
+| group | cases | reached base / branch | deaths base / branch | fall damage |
+|---|---|---|---|---|
+| regen327 dig_to | 123 | 84 / 82 | 8 / 9 | 0 / 0 |
+| d dig_to down | 24 | 6 / 6 | 9 / 9 | 0 / 0 |
+| d explore down | 14 | 11 / 10 | 2 / 3 | 0 / 0 |
+| d dig_hold down (the runs' own calls) | 5 | - | 0 / 0 | 0 / 0 |
+| e dig_to down | 7 | 3 / 3 | 2 / 2 | 0 / 0 |
+| e explore down | 32 | 27 / 26 | 5 / 6 | 0 / 0 |
+| e dig_hold down | 4 | - | 0 / 0 | 0 / 0 |
+| all | 209 | 131 / 127 | 26 / 29 | 0 / 0 |
+
+A switch of this pass acted on one bench case (h1-311538, above). The six flips (d1-056, d2-030, d3-035, e2-052, seg2-010, seg3-030) are all cases
+no switch touched, re-run twice on each build: deaths 7 of 12 on both (d1-056 2/2 both, seg3-030 2/2 both, d2-030 base 1/2 branch 2/2, d3-035 base
+2/2 branch 1/2), reached seg2-010 base 2/2, branch 1/2, e2-052 2/2 both. Every bench death is drowning (wet 1,600-2,300 ticks, no fall damage):
+flooded shafts and the flooded pocket under d1's obsidian (realgoto's list), the same on both builds. Not this pass's.
+
+## Gates

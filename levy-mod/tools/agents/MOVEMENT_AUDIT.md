@@ -2011,10 +2011,10 @@ equal. 13 gained, 11 lost; 26 cases surfaced. Data: `docs/agents/realmoves/breat
   NOHOP=1`, port 9742), alternating builds, 0 exception lines: base (integration 795f52e) 15/15, 5726 / 5708 ticks, 105 routes found,
   84,146 / 84,768 nodes; this branch (8e5780b) 15/15, 5702 / 5720 ticks, 105 found, 84,058 / 84,370 nodes. Unchanged: every breath
   seam reads the agent profile (`_dvMax` is 0 unless `AgentNav`) or `AgentBodyOn`.
-- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials): on 7a2d4de (realgoto merged, before parity3 / levymove) **151 reached, 2
-  deaths, 0 drowned, 392 stuck spells, 0 exception lines**; climbhome's tip had 151, 2, 400. Both deaths are Rolling Cactus
-  (`touch_damage:484`) at real02-cavern and real-dig2, the spots combatleash traced. The rerun on 8e5780b was stopped at the pause after
-  176 of 219 trials: 127 reached, 0 deaths, 0 drowned so far. TO DO: rerun it whole.
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run each): on the final build 12a5436 (= 8e5780b's code, parity3 and levymove
+  merged) **152 reached, 2 deaths, 0 drowned, 393 stuck spells, 0 exception lines**; on 7a2d4de (realgoto merged) 151, 2, 0, 392;
+  climbhome's tip 151, 2, 400. The deaths are Rolling Cactus (`touch_damage:484`): real18-cavern and real-dig2 on the final build
+  (real02-cavern and real-dig2 on 7a2d4de), the spots combatleash traced, where which trial meets the loosened cacti varies.
 - **Move part `breath`** (opt-in, `AL_MOVE_ARGS="--move-part breath"`, 7a2d4de): 11 pass / 2 fail. Pass: no drowning in all seven
   trials; Diving Gear carries the body through the sealed 150-tile tunnel the bare body's plan refuses (the planner reads the gear);
   the idle body at the bottom of the pool comes up (2 surfacings, 3 breath_low events); the dig under the pool arrives (2 surfacings);

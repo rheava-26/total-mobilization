@@ -205,7 +205,7 @@ namespace Levy.Content.NPCs
 			var ctl = AgentCtl;
 			if (ctl == null) { if (_arPts != null) AgentRopeCancel(); return false; }
 			AgentJumpHoldTick();   // (agent) a climb's held jump (LEVY_HELDJUMP)
-			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || ctl.KinematicTick(this) || AgentRopeTick(); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
+			return (Record.AgentMode && global::Levy.Common.Agents.Parity.ParityWall.Pull(this)) || AgentRopeIdleTick(ctl) || ctl.KinematicTick(this) || AgentRopeTick(); // the Wall's tongue pulls a Horrified body that strays, as it pulls a player (Common/Agents/Parity)
 		}
 
 		// ---------------------------------------------------------------- AGENT PROFILE: a rope or vine on a planned route (route kind 5; only an agent body's route has them)

@@ -411,6 +411,12 @@ namespace Levy.Common.Agents.Body
 			Item tool = b.Bag[_slot];
 			if (tool == null || tool.IsAir) return Fail("the tool left the bag");
 			if (!AgentWorld.InReach(n.NPC.position, _t.X, _t.Y, tool.tileBoost)) { var r = Reach(b); if (r != null) return r; return null; }
+			// (dighold) the mining a movement does on its way (a dig's steps, vein mining) never breaks the last floor under the body over a fall that hurts (LEVY_MINEDROP); body_mine breaks what it is told to
+			if (!_wall && Careful && DigDrop.MineOn && !n.NPC.noGravity && !n.NPC.wet && global::Levy.Common.Agents.Parity.AgentParity.IsAgent(n) && Main.tile[_t.X, _t.Y].HasTile)
+			{
+				int rows = DigDrop.FallIfGone(n, _t.X, _t.Y, out bool hurts, out bool lv);
+				if (rows > 0 && hurts) { DigDrop.MineRefused++; SwitchHits.Hit("MINEDROP"); return Fail(DigDrop.Why(n, _t.X, _t.Y, rows, lv) + "; movement does not mine it (body_mine does when you mean to)"); }
+			}
 			b.Still = true; b.Goal = null;
 			Progress = $"swinging {tool.Name} at {_what} ({_swings} swings)";
 			if (!_fallback)

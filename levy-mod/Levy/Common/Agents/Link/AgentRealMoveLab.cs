@@ -177,14 +177,14 @@ namespace Levy.Common.Agents.Link
 		/// <summary>edits: [[x, y, class, name], ...] with the class the view record saw there (0/1 open, 2 liquid, 3 solid, 4 non-solid tile, 5 platform, 6 rope).</summary>
 		private static object Rewind(JObject j)
 		{
-			int n = 0; var done = new List<Point>();
+			int n = 0; var done = new List<Point>(); bool plats = j["platforms"] != null && (bool)j["platforms"];   // (dighold) a case may ask for platforms the run placed later to go too (the view record knows them by class)
 			foreach (var e in (JArray)j["edits"])
 			{
 				int x = (int)e[0], y = (int)e[1], c = (int)e[2]; string name = e.Count() > 3 ? (string)e[3] : null;
 				if (!TileNav.InBounds(x, y)) continue;
 				Tile t = Main.tile[x, y]; int w = ClassAt(x, y);
 				// furniture, doors and chests stay as the world has them (the view record only knows them by their map name)
-				if (t.HasTile && Main.tileFrameImportant[t.TileType] && !Main.tileRope[t.TileType]) continue;
+				if (t.HasTile && Main.tileFrameImportant[t.TileType] && !Main.tileRope[t.TileType] && !(plats && TileID.Sets.Platforms[t.TileType])) continue;
 				if ((c == 3 || c == 5) && FurnitureName(name)) continue;
 				switch (c)
 				{

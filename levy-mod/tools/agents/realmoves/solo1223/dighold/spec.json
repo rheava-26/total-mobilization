@@ -1,0 +1,1 @@
+[{"id":"x2-dighold","run":"e2","agent":"a1","tick":166027,"call":"dig_hold","args":{"direction":"down","seconds":30},"goal":[3284,952]}]

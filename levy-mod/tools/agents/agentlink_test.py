@@ -2520,6 +2520,23 @@ def e2e_craft(tk, adm):
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
         time.sleep(1.0)
 
+    # ------------------------------------------------ 3b. (dighold) dig_hold down on the last block of a ledge over a 44-row pit: never mined from under the body; with rope it is hung beside it and climbed down
+    def ledge(depth=44): stage(); set_tiles(box_tiles(SX + 30, SX + 33, y0, y0 + depth, -1) + box_tiles(SX + 26, SX + 29, y0 + 1, y0 + depth, -1) + box_tiles(SX + 27, SX + 27, y0, y0, -1))   # (a two-block ledge, open on both sides under it, as at e2's cavern lip)
+    for rope_n in (60, 0):
+        clear_bag(); ledge(); admin("lab_heal")
+        if rope_n: admin("give", agent=aid, item="Rope", count=rope_n)
+        tpx(adm, SX + 29, f); time.sleep(0.8); fs0 = stat("lab_fall_stats", agent=aid); h0 = body(tk)["hp"]
+        r, last, b = act(tk, "body_dig_hold", direction="down", seconds=20, torches=False, max_s=90)
+        time.sleep(1.5); fs1 = stat("lab_fall_stats", agent=aid); b = body(tk); hits = fs1.get("fall_hits", 0) - fs0.get("fall_hits", 0)
+        rp = tiles_in(SX + 26, SX + 34, f - 4, y0 + 46, ROPE)
+        note(f"craft dig_hold down at a ledge over a 44-row pit, {rope_n} rope: {last[:400]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}; fall hits {hits}; rope tiles {rp}; alive {fs1.get('alive')}")
+        if rope_n: check("craft: dig_hold down on the last block of a ledge over a 44-row pit hangs rope beside it and climbs down: the body reaches the bottom with no fall and its life kept", bool(fs1.get("alive")) and hits == 0 and b["hp"] >= h0 and b["y"] >= y0 + 40 and rp >= 40 and "climbed down" in last, f"({b['x']},{b['y']}) hp {h0}->{b['hp']} hits {hits} rope {rp} {last[-240:]}")
+        else: check("craft: with no rope, dig_hold down stops before mining the last block over a 44-row pit and says why; the body stays on the ledge unhurt", bool(fs1.get("alive")) and hits == 0 and b["y"] <= f + 1 and "last floor under you" in last, f"({b['x']},{b['y']}) hits {hits} {last[-240:]}")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+            time.sleep(1.0)
+
     # ------------------------------------------------ 4. the body's motion as a client sees it
     stage(); admin("lab_heal"); fs = stat("lab_fall_stats", agent=aid); top = float(fs.get("run_speed", 3.0) or 3.0)
 
@@ -5050,7 +5067,7 @@ def rm_trial(tk, adm, c, terr, jump):
             rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
                              "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
             drops = []
-            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
+            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000], **({"platforms": True} if c.get("rewind_platforms") else {})) or {}).get("drops") or []
             rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
             if c.get("trees"):   # the case asks for the view's trees back (the rewind leaves non-solid tiles alone): a trunk tile on every open cell the view saw a tree in
                 tx0, tx1, ty0, ty1 = t["box"]; wx0, wx1, wy0, wy1 = w["box"]; tid = next((k for k, n in t["pal"].items() if n == "Trees"), None); put = []
@@ -5113,11 +5130,21 @@ def rm_trial(tk, adm, c, terr, jump):
             r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
             if refused(r): ended = "refused"; text = started
             else:
-                time.sleep(0.3); n = 0; lastpos = None
+                time.sleep(0.3); n = 0; lastpos = None; then = c.get("then"); fired = None
                 while time.time() - t0 < max_s:
                     b = body(tk)
+                    if then and fired is None and b.get("y") is not None and b["y"] + 1 - sy >= then.get("when_dy", 10**9):   # (dighold) a second call once the body is this many rows down (Ada's go_to mid-fall at 46:09)
+                        fr = tool(tk, then["tool"], **then.get("args", {})); fired = {"t": round(time.time() - t0, 1), "at": [b.get("x"), b.get("y")], "r": json.dumps(fr.get("result") if fr.get("ok") else fr.get("error"))[:300]}; rec["then"] = fired
+                        if then["tool"] == "run_script":
+                            while time.time() - t0 < max_s + 8:
+                                done = None
+                                for e in events(tk, 1.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
+                                    if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
+                                if done: fired["end"] = done.get("text", "")[:300]; break
+                            ended = "then"; text = fired.get("end", ""); break
+                        continue
                     if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
-                    time.sleep(0.5); n += 1
+                    time.sleep(0.1 if then else 0.5); n += 1
                     if n % 6 == 0:
                         if not hostile: admin("lab_clear_hostiles")
                         pos = (b.get("x"), b.get("y"))

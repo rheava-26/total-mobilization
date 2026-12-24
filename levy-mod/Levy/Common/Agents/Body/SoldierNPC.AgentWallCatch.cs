@@ -15,6 +15,9 @@ namespace Levy.Content.NPCs
 	{
 		/// <summary>Lab switch: LEVY_WALLCATCH=0 lets an agent body with wall-climb gear fall past a wall it could catch (A/B).</summary>
 		internal static readonly bool AgentWallCatchOn = Environment.GetEnvironmentVariable("LEVY_WALLCATCH") != "0";
+		/// <summary>Lab switch: LEVY_WALLROPE=0 skips the slide for a falling body whose centre column has rope at its rows, as if the rope held it (it holds only a body on it: a rope run, climb_rope,
+		/// a rope descent, a rope hang, all with gravity off or a rope run under way, which this check already leaves alone). dighold: a body falling past the rope a dig hung behind it did not slide.</summary>
+		internal static readonly bool AgentWallRopeOn = Environment.GetEnvironmentVariable("LEVY_WALLROPE") != "0";
 		/// <summary>Ticks this body slid on a wall to break a fall (lab telemetry).</summary>
 		internal int WallCatchTicks;
 		private int _wcDir;
@@ -59,7 +62,7 @@ namespace Levy.Content.NPCs
 			if (!(n.velocity.Y > (spikes >= 2 ? 0f : 0.5f))) { _wcDir = 0; return; }
 			// a body on a rope (a route's rope run, climb_rope, a rope hung by a dig) is held by it, as a player on a rope is not sliding
 			if (_arPts != null) { _wcDir = 0; return; }
-			{ int rc = (int)(n.Center.X / 16f); for (int ry = (int)(n.position.Y / 16f); ry <= (int)((n.position.Y + n.height - 1f) / 16f); ry++) if (RopeAt(rc, ry)) { _wcDir = 0; return; } }
+			if (!AgentWallRopeOn) { int rc = (int)(n.Center.X / 16f); for (int ry = (int)(n.position.Y / 16f); ry <= (int)((n.position.Y + n.height - 1f) / 16f); ry++) if (RopeAt(rc, ry)) { _wcDir = 0; return; } }
 			int row = (int)(n.position.Y / 16f);
 			int fallen = _fallStartRow == int.MinValue ? 0 : Math.Max(0, row - _fallStartRow);
 			int free = 25 + Math.Max(0, Abilities.ExtraFall);

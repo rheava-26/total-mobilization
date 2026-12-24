@@ -7,12 +7,13 @@ using Terraria.ID;
 using Levy.Common.Movement;
 using Levy.Common.Agents.Link;
 using Levy.Common.Weapons;
+using Levy.Content.NPCs;
 
 namespace Levy.Common.Agents.Body
 {
 	public sealed partial class AgentBody
 	{
-		[AgentDoc("Dig the way a player digs with Smart Cursor: hold the best pickaxe or drill in the bag and a direction, and walk into the gap as the blocks in front of you break. Every swing is a real use of the tool at the block Smart Cursor picks on your path, at the tool's own speed and pick power. Directions: left, right, down, up, up_left, up_right, down_left, down_right (the diagonals dig stairs). It stops at the time, after the tile limit, at lava, at furniture or a station it will not break, at a block the pickaxe cannot break, or when the body stands still. It places a torch from the bag on its own, as a player digging a dark tunnel does, when its tile is dark and no torch is within 8 tiles; going down it hangs rope from the bag behind it so the shaft can be climbed back; and an ore or gem block it breaks draws the rest of that vein in reach. Turn each off with torches, rope, vein set to false. The result says how many blocks were mined, how many torches and rope pieces were placed, how far the body moved and why it stopped.")]
+		[AgentDoc("Dig the way a player digs with Smart Cursor: hold the best pickaxe or drill in the bag and a direction, and walk into the gap as the blocks in front of you break. Every swing is a real use of the tool at the block Smart Cursor picks on your path, at the tool's own speed and pick power. Directions: left, right, down, up, up_left, up_right, down_left, down_right (the diagonals dig stairs). It stops at the time, after the tile limit, at lava, at furniture or a station it will not break, at a block the pickaxe cannot break, or when the body stands still. It places a torch from the bag on its own, as a player digging a dark tunnel does, when its tile is dark and no torch is within 8 tiles; going down it hangs rope from the bag behind it so the shaft can be climbed back (that rope does not catch a fall); it never mines the last block under you over a fall that would hurt: with rope in the bag it hangs rope down the open side beside that block to the ground and climbs down it, else it stops there; and an ore or gem block it breaks draws the rest of that vein in reach. Turn each off with torches, rope, vein set to false. The result says how many blocks were mined, how many torches and rope pieces were placed, how far the body moved and why it stopped.")]
 		public AgentActionResult DigHold([AgentParam("left | right | down | up | up_left | up_right | down_left | down_right")] string direction, [AgentParam("seconds to dig, 1 to 120 (default 20)")] int seconds = 20, [AgentParam("stop after this many blocks are mined; 0 means no limit")] int tiles = 0, [AgentParam("place torches from the bag in the dark (default true)")] bool torches = true, [AgentParam("hang rope behind you when digging down, if rope is in the bag (default true)")] bool rope = true, [AgentParam("mine the rest of an ore or gem vein in reach when a block of it breaks (default true)")] bool vein = true) => Begin(new DigHoldAction(direction, seconds, tiles, torches, rope, vein));
 	}
 
@@ -52,7 +53,10 @@ namespace Levy.Common.Agents.Body
 		private readonly TorchKeeper _torch = new(); private readonly RopeTrail _rope = new(); private readonly bool _veinOn; private MineVeinAction _vein; private int _veinBlocks;
 		public DigHoldAction(string direction, int seconds, int tiles, bool torches = true, bool rope = true, bool vein = true) { _dirText = (direction ?? "").Trim().ToLowerInvariant().Replace('-', '_').Replace(' ', '_'); _ticks = seconds * 60; _maxTiles = tiles; _torch.On = torches; _rope.On = rope; _veinOn = vein; }
 		public override string Name => "dig_hold";
-		public override int MaxTicks => _ticks + 120;
+		public override int MaxTicks => _ticks + 120 + (_descent != null ? 60 * 120 : 0);   // (a rope descent runs to the ground past the dig's own time)
+		private RopeDescent _descent; private Point _lastTr = new Point(int.MinValue, 0);
+		/// <summary>The action ends while the body hangs on the descent's rope (cancelled, replaced): it stays on the rope, as a player who takes its hands off the keys does (LEVY_ROPEIDLE).</summary>
+		public override void Cleanup(AgentBody b) { if (_descent != null && _descent.Climbing) _descent.Release(b); }
 
 		public override AgentActionResult Start(AgentBody b)
 		{
@@ -150,6 +154,7 @@ namespace Levy.Common.Agents.Body
 		}
 
 		private string WhyStillText(AgentBody b) => HoldAction.WhyStill(b, _dx);
+		private static bool AgentParityIsAgent(SoldierNPC s) => global::Levy.Common.Agents.Parity.AgentParity.IsAgent(s);
 		private static MethodInfoBox _lookup;
 		private sealed class MethodInfoBox { public System.Reflection.MethodInfo M; }
 		/// <summary>Vanilla's Smart Cursor lookup for the dummy (cursor already on the aim): the tile it picks, or null.</summary>
@@ -208,6 +213,7 @@ namespace Levy.Common.Agents.Body
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			var s = b.Npc; var n = s.NPC;
+			if (_descent != null) { var dr = _descent.Tick(b, (why, ok) => Stop(b, why, ok)); Progress = _descent.Progress; return dr; }   // (dighold) the way down a player takes past the last floor: it runs to its end, past the dig's time
 			Item tool = b.Bag[_slot];
 			if (tool == null || tool.IsAir || tool.pick <= 0) return Stop(b, "the pickaxe left the bag", false);
 			if (Age >= _ticks) return Stop(b, "the time was up", true);
@@ -236,6 +242,7 @@ namespace Levy.Common.Agents.Body
 				if (bnd.Violation(ag, v.Lx, v.Fy) is string bv0) return Stop(b, "your bounds: " + bv0, false);
 				if (bnd.Violation(ag, nx, ny) is string bv1) return Stop(b, $"your bounds: the next block ({nx},{ny}) is outside them ({bv1})", false);
 			}
+			if (AgentLinkLab.On && _dy > 0 && Age % 10 == 0) { DigToAction.LastTrace.Add($"t{Main.GameUpdateCount} dig_hold tick: box {v.Lx}-{v.Rx} feet {v.Fy} px {n.position.X:0.0},{n.position.Y:0.0} vel {n.velocity.X:0.00},{n.velocity.Y:0.00} target {(hasTarget ? $"({target.X},{target.Y})" : "none")} rope {_rope.Placed}"); if (DigToAction.LastTrace.Count > 60) DigToAction.LastTrace.RemoveAt(0); }
 			if (_dy > 0 && DeepDrop(v, out int rows, bnd?.MaxDrop ?? 14) && !hasTarget) return Stop(b, $"an open drop of {rows}+ tiles is under you at ({v.Lx},{v.Fy + rows}); the way down is open", false);
 
 			// movement: the body presses into the gap, and pauses at a block in the column next to it that is not broken yet
@@ -251,7 +258,7 @@ namespace Levy.Common.Agents.Body
 
 			if (hasTarget)
 			{
-				Point chosen = target; bool viaSmart = false; string bad = null; bool protect = false;
+				Point chosen = target; bool viaSmart = false; string bad = null; bool protect = false; Point dropAt = new Point(int.MinValue, 0); int dropRows = 0; bool dropLava = false;
 				int slot = _slot;
 				var o = AgentFrame.Run(b, new Vector2(target.X * 16 + 8, target.Y * 16 + 8), target, slot, d =>
 				{
@@ -263,6 +270,8 @@ namespace Levy.Common.Agents.Body
 					if (need < 0) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) cannot be mined with any pickaxe"; return; }
 					if (tool.pick < need) { bad = $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) needs pick power {need}; the best pickaxe in the bag is {tool.Name} ({tool.pick})"; return; }
 					if (!WorldGen.CanKillTile(chosen.X, chosen.Y)) { bad = PlaceRules.CantBreak(chosen.X, chosen.Y, $"{AgentWorld.TileName(chosen.X, chosen.Y)} at ({chosen.X},{chosen.Y}) can't be broken now: something rests on it or it is protected"); return; }
+					// (dighold) the drop is checked before the swing, not after the block is gone: the last floor under the body over a fall that hurts is not mined (LEVY_DIGHOLDDROP)
+					if (DigDrop.On && !n.noGravity && !n.wet && AgentParityIsAgent(s)) { int rows = DigDrop.FallIfGone(s, chosen.X, chosen.Y, out bool hurts, out bool lv); if (rows > 0 && hurts) { dropAt = chosen; dropRows = rows; dropLava = lv; return; } }
 					string nm = AgentWorld.TileName(chosen.X, chosen.Y); ushort ty0 = Main.tile[chosen.X, chosen.Y].TileType; bool oreBefore = MineVeinAction.IsVeinTile(Main.tile[chosen.X, chosen.Y]);
 					d.controlUseItem = true; d.controlUseTile = false; if (d.itemAnimation == 0) d.releaseUseItem = true;
 					d.ItemCheck();
@@ -282,6 +291,20 @@ namespace Levy.Common.Agents.Body
 					}
 				});
 				if (!o.Ok) return Fail("the body's hands are busy (no free player slot for its item use); try again");
+				if (AgentLinkLab.On && (dropAt.X != int.MinValue || _lastTr != chosen)) { _lastTr = chosen; DigToAction.LastTrace.Add($"t{Main.GameUpdateCount} dig_hold: box {v.Lx}-{v.Rx} feet {v.Fy} px {n.position.X:0.0},{n.position.Y:0.0} v {n.velocity.Y:0.00} swing ({chosen.X},{chosen.Y}){(dropAt.X != int.MinValue ? $" DROP {dropRows}" : "")} fall-if-gone {DigDrop.FallIfGone(s, chosen.X, chosen.Y, out bool th, out _)}{(th ? " hurts" : "")}"); if (DigToAction.LastTrace.Count > 60) DigToAction.LastTrace.RemoveAt(0); }
+				if (dropAt.X != int.MinValue)
+				{
+					SwitchHits.Hit("DIGHOLDDROP");
+					string why = DigDrop.Why(s, dropAt.X, dropAt.Y, dropRows, dropLava);
+					string rwhy = "rope climbing down is off";
+					if (DigDrop.RopeOn && !dropLava && dropRows != int.MaxValue)
+					{
+						var rd = RopeDescent.Plan(b, dropAt, out rwhy);
+						if (rd != null) { _descent = rd; Progress = _descent.Progress; return null; }
+					}
+					DigDrop.Refused++;
+					return Stop(b, why + $"; the dig stopped before mining it ({rwhy}). With enough rope in the bag dig_hold down hangs it down the open side beside the block and climbs down it; or dig down beside the drop, or find another way down", false);
+				}
 				if (viaSmart) { _smart++; SmartPicks++; } else if (bad == null) { _fallback++; PathPicks++; }
 				if (bad != null) return Stop(b, bad, false);
 				_idleTicks = 0;

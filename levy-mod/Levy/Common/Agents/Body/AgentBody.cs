@@ -62,7 +62,11 @@ namespace Levy.Common.Agents.Body
 		public bool IsBusy => _cur != null;
 		public string CurrentAction => _cur?.Name;
 		/// <summary>The running action's own words on what it is doing (a lab samples it).</summary>
-		internal string CurrentProgress => _cur?.Progress;
+		internal string CurrentProgress => Breath.Surface != null ? Breath.Surface.Progress + (_cur != null ? "; then on with " + _cur.Name : "") : _cur?.Progress;
+		/// <summary>The breath guard's state for this body (BreathGuard): the surfacing in hand, the breath_low throttle, the dives an action turned back from.</summary>
+		internal readonly BreathGuard.State Breath = new();
+		/// <summary>The body is swimming up for air (or breathing at the surface): its action, if any, waits.</summary>
+		internal bool Surfacing => Breath.Surface != null;
 		public AgentActionResult LastResult { get; private set; }
 		/// <summary>A dig_hold or dig_to stood in the world spawn column (within a tile) below the spawn row: its result says if the shaft is a drop there.</summary>
 		private bool _dugSpawnColumn;
@@ -173,6 +177,7 @@ namespace Levy.Common.Agents.Body
 			var n = Npc;
 			try { Trail.Tick(this, n); } catch (Exception) { }
 			if (OpenChestIndex != -1 && (n == null || !ChestInReach(n, OpenChestIndex, 1))) CloseChestNow();
+			if (BreathTick(n)) return;   // (BREATH) up for air: the action waits
 			if (_cur == null) return;
 			if (n == null || !n.IsAlive) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: the body died")); return; }
 			if (!AgentSwitch.Body(Rec)) { End(_cur, AgentActionResult.Fail(_cur.Name + " stopped: agent mode was switched off")); return; }
@@ -182,6 +187,64 @@ namespace Levy.Common.Agents.Body
 			catch (Exception e) { res = AgentActionResult.Fail(_cur.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
 			if (res == null && _cur != null && _cur.Age > _cur.MaxTicks) res = AgentActionResult.Fail(_cur.Name + " timed out after " + _cur.MaxTicks / 60 + " s" + (_cur.Progress != null ? " (" + _cur.Progress + ")" : ""));
 			if (res != null && _cur != null) End(_cur, res);
+		}
+
+		/// <summary>
+		/// BREATH: a player's breath reflex, ahead of the action (<see cref="BreathGuard"/>). Under water with the breath down to what the nearest air takes (and a margin), the body swims up to it and breathes until the
+		/// meter is full, then the action goes on from there (<see cref="AgentAction.Resume"/>); an idle body or a script between steps comes up the same way. The agent's own held keys (hold, jump) are left alone: the
+		/// breath_low event tells it. An action whose dives turn back three times from the same place ends, failed, with the reason: the way is longer under water than one breath.
+		/// True while the body is taken for air this tick.
+		/// </summary>
+		private bool BreathTick(SoldierNPC n)
+		{
+			var st = Breath;
+			if (n == null || !n.IsAlive || !n.AgentBodyOn) { st.Surface = null; return false; }
+			try { BreathGuard.MaybeEvent(this, n, st); } catch (Exception e) { Link.AgentFault.Log("the breath event", e); }
+			var ab = n.AgentAbilities; if (ab != null) { BreathGuard.Budget(n, out int dvMax, out int dvSpent); ab.AgentDiveTicks = dvMax; ab.AgentDiveSpent = dvSpent; }   // the planners' dive limit (LEVY_BREATHPLAN)
+			if (!BreathGuard.On) return false;
+			uint now = Main.GameUpdateCount;
+			if (st.Surface != null)
+			{
+				bool done; string why;
+				try { done = st.Surface.Tick(this, n, out why); } catch (Exception e) { done = true; why = "failed: " + Link.AgentHttpServer.Plain(e); }
+				if (!done) return true;
+				var sf = st.Surface; st.Surface = null; Goal = null; Steer = false; Still = false; st.Cooldown = now + 60;
+				if (sf.Pace > 0f) st.Pace = Math.Max(0.8f, 0.5f * st.Pace + 0.5f * sf.Pace);   // the body's own pace for the next turn
+				BreathGuard.Note($"surface {(_cur?.Name ?? "idle")}: {why} after {sf.Ticks} ticks (from ({sf.From.X},{sf.From.Y}))");
+				if (_cur == null) return true;
+				if (ReferenceEquals(st.DivesFor, _cur) && st.DiveSpots.Count >= 3)
+				{
+					// three dives in a row that turned back no nearer the action's goal (or, with no one goal, from the same spot): one breath does not carry the body there
+					var sp = st.DiveSpots; int k = sp.Count; bool same = true; var hg = _cur.HeadedTo;
+					if (hg is Point gp) { float D(Point p) => Vector2.Distance(p.ToVector2(), gp.ToVector2()); same = D(sp[k - 1]) > D(sp[k - 3]) - 1.5f && D(sp[k - 2]) > D(sp[k - 3]) - 1.5f; }
+					else for (int i = k - 3; i < k && same; i++) for (int j = i + 1; j < k; j++) if (Math.Max(Math.Abs(sp[i].X - sp[j].X), Math.Abs(sp[i].Y - sp[j].Y)) > 4) { same = false; break; }
+					if (same)
+					{
+						BreathGuard.Futile++; var p0 = sp[k - 1];
+						End(_cur, AgentActionResult.Fail($"{_cur.Name} stopped: the way goes further under water than one breath carries (three dives turned back for air at ({p0.X},{p0.Y}), none of them nearer the goal). A player needs Gills, a Diving Helmet or another way round"));
+						return true;
+					}
+				}
+				AgentActionResult r;
+				try { r = _cur.Resume(this); } catch (Exception e) { r = AgentActionResult.Fail(_cur.Name + " failed: " + Link.AgentHttpServer.Plain(e)); }
+				if (r != null && _cur != null) End(_cur, r);
+				return true;
+			}
+			if (!st.Force && (now < st.NextCheck || now < st.Cooldown)) return false;
+			st.NextCheck = now + 6;
+			if (_cur is HoldAction || _cur is JumpAction) return false;   // the agent's own keys: a player holding them decides; the event tells it
+			bool want;
+			float wayTicks = 0f;
+			try { want = BreathGuard.WantAir(n, st, out wayTicks, out _); } catch (Exception e) { Link.AgentFault.Log("the breath guard", e); want = false; }
+			if (!want) return false;
+			var from = FeetTile;
+			bool back = false; try { back = _cur != null && _cur.BackToFace; } catch (Exception) { }
+			st.Surface = new SurfaceAction(st.Way, from, back, wayTicks); BreathGuard.Surfacings++;
+			if (_cur != null) { if (!ReferenceEquals(st.DivesFor, _cur)) { st.DivesFor = _cur; st.DiveSpots.Clear(); } st.DiveSpots.Add(from); }
+			BreathGuard.Meter(n, out int full, out int left, out _);
+			BreathGuard.Note($"surface {(_cur?.Name ?? "idle")}: up from ({from.X},{from.Y}) with {left}/{full} ticks of breath, air at ({st.Surface.Air.X},{st.Surface.Air.Y}) {st.Way.Count} steps");
+			try { st.Surface.Tick(this, n, out _); } catch (Exception) { }
+			return true;
 		}
 
 		/// <summary>Starts an action built outside this folder (the mining-claim workers' tunnel, Common/Work); the same refusals as every other call.</summary>

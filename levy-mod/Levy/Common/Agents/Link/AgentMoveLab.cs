@@ -26,6 +26,8 @@ namespace Levy.Common.Agents.Link
 			public readonly List<string> Fine = new();   // LEVY_MOVETRACE=N: the body's exact state every N ticks (the last 150)
 			public readonly List<string> Fight = new(); public string LastFight;   // the combat AI's state whenever it changes (sampled every 30 ticks, the last 60)
 			public long Leash0, Ignored0;
+			// breath: the lowest meter, ticks with the head under water (Collision.DrownCollision), the longest such stretch, the drowning losses, and deaths that came while drowning
+			public int MinBreath = int.MaxValue, HeadTicks, CurDive, MaxDive, Drown0, DrownDmg0, DrownDeaths, LastDrownTick = -1000, LastDrownHits; public long SurfaceN0;
 		}
 		private static readonly Dictionary<string, Track> _tr = new();
 		private static readonly List<(int X, int Y0, int Y1)> _falls = new(); // maintained waterfalls: the column is held full of water, the corridor floor kept dry
@@ -36,6 +38,14 @@ namespace Levy.Common.Agents.Link
 			AgentAdmin.Extra["lab_move_setup"] = Setup;
 			AgentAdmin.Extra["lab_move_course"] = Course;
 			AgentAdmin.Extra["lab_move_kit"] = Kit;
+			AgentAdmin.Extra["lab_breath"] = j =>
+			{
+				// (breath) the breath switches at run time (LEVY_BREATH, LEVY_BREATHPLAN, LEVY_BREATHLOW) and what the guard did
+				if (j["on"] != null) Body.BreathGuard.On = (bool)j["on"]; if (j["plan"] != null) Body.BreathGuard.PlanOn = (bool)j["plan"]; if (j["event"] != null) Body.BreathGuard.EventOn = (bool)j["event"];
+				if ((bool?)j["clear"] == true) Body.BreathGuard.Log.Clear();
+				return new JObject { ["on"] = Body.BreathGuard.On, ["plan"] = Body.BreathGuard.PlanOn, ["event"] = Body.BreathGuard.EventOn, ["surfacings"] = Body.BreathGuard.Surfacings, ["futile"] = Body.BreathGuard.Futile, ["events"] = Body.BreathGuard.Events,
+					["dive_cuts_route"] = PathSearch.StatDiveCuts, ["dive_cuts_trip"] = Body.Wayfinder.DiveCuts, ["log"] = new JArray(Body.BreathGuard.Log) };
+			};
 			AgentAdmin.Extra["lab_move_track"] = TrackCmd;
 			AgentAdmin.Extra["lab_move_pairs"] = Pairs;
 			AgentAdmin.Extra["lab_move_oracle"] = j => Oracle((int)j["x0"], (int)j["y0"], (int)j["x1"], (int)j["y1"], (int?)j["jump"] ?? 5, (int?)j["safe_fall"] ?? 25);
@@ -133,13 +143,19 @@ namespace Levy.Common.Agents.Link
 				var a = AgentRegistry.ById(t.Agent); var rec = a?.Record; var n = a?.Npc;
 				t.Ticks++;
 				bool dead = rec == null || rec.Dead || n == null;
-				if (dead) { if (!t.WasDead) t.Deaths++; t.WasDead = true; continue; }
+				if (dead) { if (!t.WasDead) { t.Deaths++; if (t.Ticks - t.LastDrownTick <= 60) t.DrownDeaths++; } t.WasDead = true; continue; }
 				t.WasDead = false;
 				var s = a.Soldier;
 				float d = Vector2.Distance(t.Prev, n.Center); if (t.Prev != Vector2.Zero && d < 96f) t.Path += d; t.Prev = n.Center;
 				if (n.velocity.Y != 0f) t.AirTicks++;
 				if (n.wet && !n.lavaWet && !n.honeyWet) t.WetTicks++; if (n.lavaWet) t.LavaTicks++; if (n.honeyWet) t.HoneyTicks++;
 				t.MinLife = Math.Min(t.MinLife, n.life);
+				if (s?.Dummy != null)
+				{
+					t.MinBreath = Math.Min(t.MinBreath, s.Dummy.breath);
+					if (Collision.DrownCollision(n.position, n.width, n.height, 1f)) { t.HeadTicks++; if (++t.CurDive > t.MaxDive) t.MaxDive = t.CurDive; } else t.CurDive = 0;
+					if (s.DrownHits != t.LastDrownHits) { t.LastDrownHits = s.DrownHits; t.LastDrownTick = t.Ticks; }
+				}
 				int fy = (int)(n.Bottom.Y / 16f); if (fy > t.MaxDepth) t.MaxDepth = fy;
 				if (t.Ticks % 30 == 0 && s != null)
 				{
@@ -181,7 +197,7 @@ namespace Levy.Common.Agents.Link
 			if ((bool?)j["start"] == true)
 			{
 				var s = a.Soldier; var n = a.Npc;
-				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero, Leash0 = Content.NPCs.SoldierNPC.LeashWriteOffs, Ignored0 = Scripts.ScriptRun.FightsIgnored };
+				_tr[id] = new Track { Agent = id, On = true, Fall0 = s?.FallHits ?? 0, FallDmg0 = s?.FallDamageTotal ?? 0, Prev = n?.Center ?? Vector2.Zero, Anchor = n?.Center ?? Vector2.Zero, Leash0 = Content.NPCs.SoldierNPC.LeashWriteOffs, Ignored0 = Scripts.ScriptRun.FightsIgnored, Drown0 = s?.DrownHits ?? 0, DrownDmg0 = s?.DrownDamageTotal ?? 0, LastDrownHits = s?.DrownHits ?? 0, SurfaceN0 = Body.BreathGuard.Surfacings };
 				Body.BuildUpAction.LastTrace.Clear(); Body.DigToAction.LastTrace.Clear();
 				_hits0.Clear(); foreach (var kv in SwitchHits.Counts) _hits0[kv.Key] = kv.Value;
 				return true;
@@ -193,6 +209,8 @@ namespace Levy.Common.Agents.Link
 			{
 				["ticks"] = t.Ticks, ["path_tiles"] = Math.Round(t.Path / 16.0, 1), ["air_ticks"] = t.AirTicks, ["wet_ticks"] = t.WetTicks, ["lava_ticks"] = t.LavaTicks, ["honey_ticks"] = t.HoneyTicks,
 				["falls"] = (sol?.FallHits ?? t.Fall0) - t.Fall0, ["fall_damage"] = (sol?.FallDamageTotal ?? t.FallDmg0) - t.FallDmg0, ["min_life"] = t.MinLife == int.MaxValue ? -1 : t.MinLife, ["deaths"] = t.Deaths,
+				["min_breath"] = t.MinBreath == int.MaxValue ? -1 : t.MinBreath, ["head_wet_ticks"] = t.HeadTicks, ["max_dive_ticks"] = t.MaxDive, ["drown_hits"] = (sol?.DrownHits ?? t.Drown0) - t.Drown0, ["drown_damage"] = (sol?.DrownDamageTotal ?? t.DrownDmg0) - t.DrownDmg0, ["drown_deaths"] = t.DrownDeaths,
+				["surfacings"] = Body.BreathGuard.Surfacings - t.SurfaceN0, ["breath_log"] = new JArray(Body.BreathGuard.Log.Skip(Math.Max(0, Body.BreathGuard.Log.Count - 12))),
 				["stuck_ticks"] = t.StuckTicks, ["stuck_spells"] = t.StuckSpells, ["stuck_max_ticks"] = t.StuckMax, ["max_feet_y"] = t.MaxDepth,
 				["stuck_why"] = new JObject(t.StuckWhy.OrderByDescending(kv => kv.Value).Take(4).Select(kv => new JProperty(kv.Key.Length > 160 ? kv.Key.Substring(0, 160) : kv.Key, kv.Value))),
 				["samples"] = new JArray(t.Samples.Select(p => new JArray(p[0], p[1], p[2]))),
@@ -249,8 +267,8 @@ namespace Levy.Common.Agents.Link
 			_falls.Clear(); _drains.Clear(); RoutePlanner.Edits++;
 			int X = (int?)j["x"] ?? 3000, Xmax = (int?)j["x_max"] ?? 3940;
 			// set "mp4r2": the movepass4r-2 stations only, on a row of their own (the default course and the real-terrain pairs around it stay as they were)
-			bool set2 = (string)j["set"] == "mp4r2", setAir = (string)j["set"] == "air";
-			int[] rowF = set2 || setAir ? new[] { (int?)j["f1"] ?? 730 } : new[] { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
+			bool set2 = (string)j["set"] == "mp4r2", setAir = (string)j["set"] == "air", setBreath = (string)j["set"] == "breath";
+			int[] rowF = set2 || setAir || setBreath ? new[] { (int?)j["f1"] ?? 730 } : new[] { (int?)j["f1"] ?? 470, (int?)j["f2"] ?? 600 }; const int Up = 26, Down = 48;
 			var list = new List<St>(); int row = 0, cx = X;
 			// the rows: solid stone first, then each station is carved into its own cell
 			foreach (int f in rowF) Box(X - 3, Xmax + 3, f - Up - 3, f + Down + 3, Stone);
@@ -263,7 +281,33 @@ namespace Levy.Common.Agents.Link
 			}
 			Point P(int x, int y) => new Point(x, y);
 
-			if (setAir)
+			if (setBreath)
+			{
+				// (breath) water a player swims on one breath or does not: a flooded tunnel 150 long sealed by rock, with a dry chamber at each end (the only way: the dry way over it is filled in, and the trials carry no pickaxe)
+				void Tunnel(St s, int len, int pocketAt)
+				{
+					int x0 = s.X0, f = s.F, a = x0 + 9, b = a + len;
+					Box(x0 + 12, x0 + s.W - 13, f - Up, f - 1, Stone);                       // the dry way over the top, filled in
+					Box(a, b, f + 1, f + 6, Open); Box(a, b, f + 1, f + 6, (x, y) => Liquid(x, y, LiquidID.Water));   // the tunnel, 6 tall, full (4 tall, the body walked its floor and stuck: the swim is what is measured)
+					Box(a, a + 2, f, f, Open); Box(a, a + 2, f, f, (x, y) => Liquid(x, y, LiquidID.Water));        // the way down into it from the start chamber
+					Box(b - 2, b, f, f, Open); Box(b - 2, b, f, f, (x, y) => Liquid(x, y, LiquidID.Water));        // and up out of it into the goal chamber
+					if (pocketAt > 0) Box(a + pocketAt, a + pocketAt + 4, f - 3, f, Open);                                    // an air bell over the tunnel
+					s.Start = P(x0 + 4, f - 1); s.Goal = P(s.X0 + s.W - 5, f - 1); s.Extra["tunnel"] = new JArray(a, b, f + 1, f + 6);
+				}
+				Tunnel(Cell("dive_sealed", 168), 150, 0);
+				Tunnel(Cell("dive_pocket", 110), 92, 44);
+				{ // a pool 8 wide and 30 deep: an idle body set down at its bottom
+					var s = Cell("pool_idle", 22); int x0 = s.X0, f = s.F;
+					Box(x0 + 6, x0 + 13, f, f + 29, Open); Box(x0 + 6, x0 + 13, f, f + 29, (x, y) => Liquid(x, y, LiquidID.Water));
+					s.Start = P(x0 + 9, f + 29); s.Goal = P(x0 + 3, f - 1);
+				}
+				{ // the same pool: a dig_to its floor's far corner (the goal is under water: the body goes down, works, and comes up for air)
+					var s = Cell("pool_dig", 22); int x0 = s.X0, f = s.F;
+					Box(x0 + 6, x0 + 13, f, f + 29, Open); Box(x0 + 6, x0 + 13, f, f + 29, (x, y) => Liquid(x, y, LiquidID.Water));
+					s.Start = P(x0 + 3, f - 1); s.Goal = P(x0 + 13, f + 33);
+				}
+			}
+			else if (setAir)
 			{
 				{ // (combatleash) a jump across a gap 5 wide and 44 deep: a fall into it kills; a hostile comes close while the body is over it (lab_spawn_when_airborne)
 					var s = Cell("gap_deep", 40); int x0 = s.X0, f = s.F;

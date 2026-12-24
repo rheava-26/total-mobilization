@@ -1889,3 +1889,151 @@ The levymove course on d8e1d256: all off 10/15 arrived, 37 spike strikes, 1813 d
   44.5 / 32.2 ms a tick), and the ratio moves as much between two runs of one build as between builds (ROADMAP: "PerfBoss flood
   ratio noisy denominator"). The CombatFix levies cannot be hurt in that scene (`dontTakeDamage` every tick, so no dodge rolls), on a Gray Brick floor; the
   Bodyguard levies carry a Handgun and nothing else, on a flat floor (the ROADMAP lists its hunt check as a flicker in earlier ship runs).
+
+# breath (from worktree-levy-stardust 64da0c0, with climbhome and realgoto merged in): an agent body manages its breath
+
+Goal: parity2's AGENTDROWN (on by default) made agent bodies drown as players do, but nothing in the movement managed breath. A player
+manages it: dives only as far as one breath carries, and comes up for air when the bubbles run low. Every change is agent-only, with a
+`LEVY_*=0` switch. Code: `Common/Agents/Body/BreathGuard.cs`, the seams in `AgentBody.cs`, `AgentWayfinder.cs`, `Pathfinder.cs`
+(agent profile), `RoutePlanner.cs` (route key), `AgentTravelGo.cs`, `AgentActions*.cs` (`Resume`, `HeadedTo`, `BackToFace`),
+`StatusBuilder.cs`. Lab dir `/home/user/breath-lab/` (ports 9740-9742).
+
+## What Terraria does to a player (INFERRED from the code: tModLoader 2026.08.3.0 decompiled with ilspycmd)
+
+- `Player.CheckDrowning` (called each tick from `Player.Update`): the head is under liquid when `Collision.DrownCollision(position,
+  width, height, gravDir)` is true: a 10 x 12 px box at the top of the hitbox against any liquid tile that is not lava and not shimmer
+  (so water and honey drown; lava and shimmer never do, whatever the lava immunity). A Fish Bowl or Gold Goldfish Bowl helmet
+  (`armor[0].type` 250 / 4275) forces the flag on (the wearer drowns in air). A Breathing Reed held and not swinging turns it off when
+  the tile 44 px over the head is not liquid (a snorkel). `gills` (the Gills buff, `UpdateBuffs` type 4) flips it: `flag = getGoodWorld
+  && !flag` (For the Worthy: gills drown in air). `shimmering` and the Turtle mount (`MountID.Turtle` = 4) turn it off. For the local
+  player `accMerman` (Neptune's Shell 497, Moon Shell 861, Celestial Shell 3110) turns it off (and makes the player a merfolk).
+- Under: `breathCD++`; at `breathCDMax` the meter `breath` drops one; at 0 the player loses 2 life per step (no defense), and dies
+  `KillMe(ByOther(1))` at 0 life. In air: `breath += 3` a tick up to `breathMax`.
+- `breathMax` = 200 (`ResetEffects`). `breathCDMax` (property) = `breathEffectiveness` applied to 7, +1 while a Breathing Reed is held
+  and not animating, x6 with `accDivingHelm` (Diving Helmet 268 as armor; Diving Gear 394, Jellyfish Diving Gear 1860, Arctic Diving
+  Gear 1861 as accessories). So a bare breath lasts 200 x 7 = 1,400 ticks (23 s), 8,400 with diving gear, 2,800 with a reed; from empty
+  the meter is full again in 67 ticks of air. Mods change `breathMax` and `breathEffectiveness`.
+- The body's dummy runs exactly this (`SoldierNPC.Drown`, AGENTDROWN), so the guard reads the dummy's own `breath`, `breathMax`,
+  `breathCDMax`, `gills`, `accMerman`, `shimmering` and mount: whatever gear, buff or mod sets them counts.
+
+## What changed (agent-only; each switch on unless 0)
+
+- **BREATHPLAN**: the route search (`PathSearch`, agent profile only; `_dv` per cell, like the wing tank's `_fl`) and the trip planner
+  (`Wayfinder`, which explore's reach flood also uses) carry the ticks the head has been under water on the best way to each cell. A
+  step with the head under water (water two rows over the feet) adds its time (the edge cost x the walk's ticks per tile, x1.5 for the
+  water; a dig's own mining time); a step in air gives back 21 ticks of breath per tick. A step past 60% of the body's full breath is
+  not planned. A dig into ground with water beside or over the head counts as under water (the hole floods). Winged bodies, bodies
+  that breathe water and bodies that do not drown have no limit. Agent routes with a limit get their own route-cache key.
+- **BREATH**: the reflex, run by `AgentBody.Tick` ahead of the action, for hand calls, scripts' steps and idle bodies. Every 6 ticks
+  with the head under water and less than 80% of the breath left, `WayToAir` (Dijkstra through open water and air, 40 tiles round,
+  swim ticks by direction measured on the bench: 13 a row up, 14 across, 10 down) finds the nearest place the head is out and the body
+  can stay (a floor, or the water's top). When what is left is no more than that way's ticks x1.25 at the body's own measured pace plus
+  2 s (and never later than a quarter of the meter), the body swims there (the 20 px body leans to the clear side of its way, nudged the
+  last px, as the dig's lip step is), breathes until the meter is full, and hands back. The action's clock stops meanwhile; it goes on
+  through `Resume`: a dig (also a trip's dig leg) first swims back down the way it came to its face, a trip plans again from where the
+  body is, a walk gets a fresh headway clock. An air it could not swim to is not tried again. Three dives in a row that turn back no
+  nearer the action's goal end the action with the reason. A trip whose plan from deep in a dive does not reach the goal asks for air
+  first and plans again with a full breath. `hold` and `jump` (the agent's own keys) are left alone.
+- **BREATHLOW**: the `breath_low` event: under water with a third of the breath or less, once a dive and at most every 10 s: the
+  breath, the seconds left, the nearest air (where, how far, ground or the water's top), and whether the body is swimming up. `status`
+  shows the surfacing next to the breath. Information only.
+- Lab: `lab_breath` (switches at run time, counters, the guard's log); move part `breath`, opt-in; the move and real-move records carry
+  `min_breath`, `head_wet_ticks`, `max_dive_ticks`, `drown_hits`, `drown_damage`, `drown_deaths`, `surfacings`, `breath_log`.
+
+## The bug (OBSERVED)
+
+The ten wettest bench cases (the most wet ticks on rc328: seg1-025, seg1-026, seg1-035, seg3-029, seg3-031, squad-045, squad-099,
+squad-123, squad-159, squad-160; climbhome's lab was on another machine, so its ten were picked again the same way and hold its six
+drowned cases), on the integration tip 64da0c0 with this branch's telemetry only (`base10`): **7 drowned, 0 reached**. Each died 27-36 s
+in, after 966-1,743 ticks with the head under water: five digs down into flooded caves and two explores. The same build with
+`LEVY_AGENTDROWN=0` (`ctl10m`, after the climbhome merge): 0 deaths, 6 reached. Nothing in the body's movement looked at the meter.
+
+What the first cuts of the guard ran into, each seen in the lab's breath log and the move trace (`LEVY_MOVETRACE=5`), not guessed:
+- The swim up stopped a row under the air: `SwimAssist` only pushes while the goal is more than 16 px over the feet, and the air was one
+  row up (seg1-025 bobbed at rows 476/477 for 600 ticks and drowned). The way up now aims over each step and over the water's top.
+- The swim up was slower than estimated: 18-20 rows in 250-270 ticks, about 13 ticks a row (a wet NPC moves at half its velocity), not
+  the 5 that `SwimMaxUp` suggests; three bodies reached air with 19-41 breath left of 200. The step ticks are now the measured ones, and
+  each body's own pace (the last way up's ticks against its estimate) scales the next turn.
+- The body was pinned under a block of the column beside its shaft (squad-123: top at exactly row 702 for 7 s, the 20 px box 2 px into
+  the solid column 3347). It now leans to the clear side (`PathSearch.ALean`), nudged the last px.
+- After the breath a dig went back down its own flooded shaft one dig step at a time, 150 ticks a row (seg1-026: four steps, 0 blocks
+  mined, 600 ticks). A dig now swims back to its face first.
+- An air the body could not swim to was chosen again on every replan (seg3-031, 6 s at a dry cell beside it). It is not tried again.
+- A trip that asked for air before every plan took squad-074 off a 9-row dive it could finish and planned it from the water's top, where
+  the walk found no way. It now asks only when its plan from deep in a dive does not reach the goal.
+
+## Numbers (real-move bench, tML 08, one run each; OBSERVED)
+
+The ten wettest cases (above), runs as the code grew; reached / drowned:
+
+| run | build | reached | drowned |
+|---|---|---|---|
+| base10 | tip + telemetry, AGENTDROWN on | 0 | 7 |
+| ctl10m | climbhome merged, `LEVY_AGENTDROWN=0` | 6 | 0 |
+| fix10a | first guard | (stopped after seg1) | 3 of 3 |
+| fix10b | aim over the step | - | 4 (squad) |
+| fix10c | lean | 2 | 0 |
+| fix10d | back to the face | 5 | 0 |
+| fix10e | own pace | 4 | 0 |
+
+The wet set: every case whose start or goal is in water or whose rc328 run had wet ticks, 139 cases (`/home/user/breath-lab/wet_ids.txt`,
+the same picks as the full bench). Reached / deaths / drowned:
+
+| run | build | reached | deaths | drowned |
+|---|---|---|---|---|
+| rc328 (e0eac59, no drowning then) | | 93 | 0 | 0 |
+| control, `LEVY_AGENTDROWN=0` | c5e9a92 | 95 | 0 | 0 |
+| this branch, in the full bench | 3ea9225 | 89 | 0 | 0 |
+| this branch | 5906fa8+realgoto (c5e9a92) | 91 | 0 | 0 |
+| this branch, final | 8e5780b (parity3 and levymove merged) | 88 | 0 | 0 |
+
+So drowning on these cases is gone (0 in 3 x 139 runs; the lowest meter seen was 0 once, seg1-027: 7 drowning steps, 14 life, no
+death), and the body reaches 4-7 fewer than the control. The losses that repeat are time limits after surfacing: seg1-026, squad-037,
+squad-123 and squad-220 end at the bench's limit (76 / 37 / 57 / 49 s) with 1-4 surfacings, where the control (no breath) arrived in
+70 / 28 / 52 / 43 s. Those digs go down flooded shafts; a player with the same pickaxe would also spend the swims up and back
+(INFERRED: the bench's limit comes from the original call's time, made when bodies did not drown). The others flip between runs in
+both directions (seg3-029, seg3-043, squad-071, squad-074, squad-115, squad-166). seg2-026, lost once, reached in a single rerun on
+the final build in 11.2 s with BREATHPLAN on and 5.5 s with it off: the dive limit makes the route search work harder there.
+
+Full bench (`run_bench.sh`, 361 cases, the four regen327 worlds) on 3ea9225 against `rc328_e0eac59.jsonl.gz`: **251 vs 249 reached,
+0 deaths on both** (regen327 itself: 163). By call: dig_to 83 / 87, build_up 21 / 17, script:go_to 12 / 11, go_near 19 / 18, the rest
+equal. 13 gained, 11 lost; 26 cases surfaced. Data: `docs/agents/realmoves/breath_3ea9225.jsonl.gz`; the final wet run and its control
+`breath_wet_8e5780b.jsonl.gz`, `breath_wetctl_c5e9a92.jsonl.gz`. The full bench was not run again after the parity3 / levymove merge
+(the wet set was).
+
+## Gates (OBSERVED; where they stand at the pause)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, ports 9740/9741) on 8e5780b (parity3 and levymove merged):
+  **683 pass / 1 fail, 74 exception lines**. The fail is the world-load placement check climbhome also saw ("respawn: a saved body put
+  back at world load over a 40-tile shaft appears on the floor beside it": one load at y 330 for a floor at 328, all alive and unhurt);
+  the respawn section alone on the same build: 21 / 0. parity2's two AGENTDROWN checks pass (the body is pinned in them).
+- **Ordinary levies, CombatHarness travel** (`LEVY_HARNESS_SCENARIO=travel`, 15 levies, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20
+  NOHOP=1`, port 9742), alternating builds, 0 exception lines: base (integration 795f52e) 15/15, 5726 / 5708 ticks, 105 routes found,
+  84,146 / 84,768 nodes; this branch (8e5780b) 15/15, 5702 / 5720 ticks, 105 found, 84,058 / 84,370 nodes. Unchanged: every breath
+  seam reads the agent profile (`_dvMax` is 0 unless `AgentNav`) or `AgentBodyOn`.
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run each): on the final build 12a5436 (= 8e5780b's code, parity3 and levymove
+  merged) **152 reached, 2 deaths, 0 drowned, 393 stuck spells, 0 exception lines**; on 7a2d4de (realgoto merged) 151, 2, 0, 392;
+  climbhome's tip 151, 2, 400. The deaths are Rolling Cactus (`touch_damage:484`): real18-cavern and real-dig2 on the final build
+  (real02-cavern and real-dig2 on 7a2d4de), the spots combatleash traced, where which trial meets the loosened cacti varies.
+- **Move part `breath`** (opt-in, `AL_MOVE_ARGS="--move-part breath"`, 7a2d4de): 11 pass / 2 fail. Pass: no drowning in all seven
+  trials; Diving Gear carries the body through the sealed 150-tile tunnel the bare body's plan refuses (the planner reads the gear);
+  the idle body at the bottom of the pool comes up (2 surfacings, 3 breath_low events); the dig under the pool arrives (2 surfacings);
+  the reflex alone (plan off) turns back and the breath_low event comes. Fail: "pocket" and "pocket_script" do not arrive through the
+  tunnel with an air bell: the walk sticks on the tunnel floor 18 tiles in ("a way exists, but the body could not get past"), at the
+  same place in the sealed tunnel with the guard and the plan both off (the control), so it is the walk under water, not breath
+  (INFERRED from that; the cause is not traced). It stays opt-in until that is found.
+
+## What still fails (INFERRED unless marked)
+
+- Digs down flooded shafts reach the bench's time limit more often than with drowning off (above): the swims are a player's cost.
+  A side trench to drain the shaft (the dig's own note) would be the player's answer; not built.
+- The underwater walk stall in the `pocket` station (above).
+- A Partial walk route may still go well into water (the dive limit keeps it within 60% of a breath) and stop there; the reflex then
+  brings the body up (OBSERVED once in the sealed station: breath down to 70 of 200).
+- Not handled: the Fish Bowl helmets (they drown the wearer in air; the guard only looks under water), Calamity's Abyss breath loss
+  (the guard reads the live meter, so it reacts, but the planner's budget does not know the Abyss drains faster).
+
+## Proposals for ordinary levies (not applied)
+
+- With the `SoldiersCanDrown` setting on, ordinary levies drown too and have no reflex. The same guard could run for them behind that
+  setting; Eve decides.

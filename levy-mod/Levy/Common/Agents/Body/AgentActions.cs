@@ -24,6 +24,12 @@ namespace Levy.Common.Agents.Body
 		public abstract AgentActionResult Start(AgentBody b);
 		public abstract AgentActionResult Tick(AgentBody b);
 		public virtual void Cleanup(AgentBody b) { }
+		/// <summary>The body was taken away for air (<see cref="BreathGuard"/>) and is handed back, somewhere else: the action goes on from where the body is now. A result ends it at once; null runs on.</summary>
+		public virtual AgentActionResult Resume(AgentBody b) => null;
+		/// <summary>(BREATH) Where the action is headed, when it has one place: the breath guard asks whether each dive got the body nearer to it.</summary>
+		public virtual Point? HeadedTo => null;
+		/// <summary>(BREATH) After the breath the body swims back to where it turned before the action goes on (a dig works at its face).</summary>
+		public virtual bool BackToFace => false;
 		protected static AgentActionResult Ok(string s) => AgentActionResult.Success(s);
 		protected static AgentActionResult Fail(string s) => AgentActionResult.Fail(s);
 		protected static string P(Point p) => "(" + p.X + "," + p.Y + ")";
@@ -37,6 +43,9 @@ namespace Levy.Common.Agents.Body
 		public override string Name => _name;
 		public override int MaxTicks { get { int t = 0; foreach (var p in _parts) t += p.MaxTicks; return t; } }
 		public override AgentActionResult Start(AgentBody b) => StartFrom(b);
+		public override AgentActionResult Resume(AgentBody b) => _i < _parts.Length ? _parts[_i].Resume(b) : null;
+		public override Point? HeadedTo => _i < _parts.Length ? _parts[_i].HeadedTo : null;
+		public override bool BackToFace => _i < _parts.Length && _parts[_i].BackToFace;
 		private AgentActionResult StartFrom(AgentBody b)
 		{
 			while (_i < _parts.Length)
@@ -241,6 +250,8 @@ namespace Levy.Common.Agents.Body
 			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(stand));
 			return null;
 		}
+		public override Point? HeadedTo => _w?.Stand;
+		public override AgentActionResult Resume(AgentBody b) { if (_w != null) _w = new Walker(_w.Stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 }; return null; }   // (BREATH) the walk's headway clock starts again from the air
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_w.Stand.X, _w.Stand.Y)) / 16) + " tiles to go";

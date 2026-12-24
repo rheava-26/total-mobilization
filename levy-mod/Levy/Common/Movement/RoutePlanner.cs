@@ -78,6 +78,7 @@ namespace Levy.Common.Movement
 			if (ab.LavaAllow != 0) key = key * 1000003 + ab.LavaAllow; // PARITY: a lava-proof body plans over lava, so its routes are not shared with a body that cannot
 			if (ab.AgentNav) key = key * 1000003 + 7919 + ab.AgentSafeFall * 31 + ab.AgentGapTiles; // an agent body plans ropes, water and wider gaps: never shared with an ordinary levy
 			else if (PathSearch.SafeFirst(ab)) key = key * 1000003 + (ab.HotSafe ? 4253 : 4241); // (LEVYSPIKES) hazard-free routes differ for a body that hot tiles cannot hurt
+			if (ab.AgentNav && ab.AgentDiveTicks > 0) key = key * 1000003 + 104729 + ab.AgentDiveTicks / 120 * 37 + ab.AgentDiveSpent / 240;   // (BREATH) a dive limit plans other ways under water: never shared with a body that has another
 			uint now = Main.GameUpdateCount;
 			if (_routes.TryGetValue(key, out var r))
 			{

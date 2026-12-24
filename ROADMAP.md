@@ -529,6 +529,9 @@
           - Full lab 510/4: hidden-hostile explore + 2 craft rope checks fail on base too (their env?); "agentfix: dig_to under furniture" is a MOVEPASS4R REGRESSION (dig-around commits) → told movepass4r-2.
         - Still failing: sq1-087 (deterministic with REFEED+TAKEOFF); vinerope_shaft at the timeout edge; 2 NEW move-lab deaths at the tip (real-dig2, real18-cavern); Montiago's trees 48 up; explore along the grass.
         - Suspicions: the combat AI never writes off an unreachable target, so scripts suspend forever (InFight); the two planners disagree (Wayfinder vs RoutePlanner), so a shared executor-checked jump margin is likely the fix.
+      - 00:08 all working. rc329 bench at squad_2 (232/361 done at 23:55; ~1 h 15 m left), then climb1.
+        - dighold pushed ba15833 (the rope is lowered past a vine, plant or web under it) and f0469be (MOVEMENT_AUDIT draft): its final gates are running.
+        - breath: its full lab is running (561 checks so far; 1 FAIL so far, the known respawn world-load flake).
       - 23:06 all working. rc329 bench: seg1 + seg2 done (127/361 cases; seg1 53/79 reached, its 4 deaths all drowned = the known AGENTDROWN interaction that breath fixes), seg3 next, then squad (~2 h), then climb1.
         - dighold: tip vs base on 209 cases is 127 vs 131 reached, 29 vs 26 deaths, but DIGHOLDDROP acted on only 1 case, so the 6 flips look like noise; it is rerunning the flips twice on each side to check.
         - breath: a bench run in progress (no push since 21:35).

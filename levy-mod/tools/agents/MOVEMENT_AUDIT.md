@@ -1883,7 +1883,33 @@ flooded shafts and the flooded pocket under d1's obsidian (realgoto's list), the
 
 ## Gates
 
-(WIP, paused 2026-12-24 for usage.) Gates so far: AL_ONLY_MOVE on this branch (ba158334 build): 219 trials, 152 reached, 2 deaths (real18-cavern,
-real-dig2), 0 falls; no switch of this pass acted on any trial. The integration baseline's MOVE run was stopped at 156 of 219 trials (to rerun).
-CombatHarness travel: one baseline run seen 15/15 arrived, 5715 ticks; the other three runs' logs were lost (to rerun with `/home/user/dighold-lab/harness.sh`).
-Full lab (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, including the new craft check 3b): not run yet.
+Run on the final build unless marked (tML 08, `/home/user/dighold-lab/gates/`):
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, on c6 build ce26dc80): **673 pass / 2 fail**, 74 exception lines (the lab's own
+  injected faults, as in every pass since movepass3). The two failures:
+  - the new craft check 3b with rope. Its first scene left a one-wide gap between the ledge block and the pit wall. The 20 px body cannot pass that
+    gap, and the descent answered "climbed down 0 tiles" while still standing on the ledge (safe, but the words were wrong). Fixed: a column whose
+    way down is that narrow is not taken ("too narrow for the body"), and the scene is now a two-block ledge open on both sides, as at e2.
+    `AL_ONLY_CRAFT=1 -b` on the final build: **26/0**, the check reached the bottom (45 rows, 50 rope, no fall hit, life kept), and the no-rope check
+    stopped on the ledge.
+  - parity2 AGENTMELEEHIT "with it on ... armor penetration adds about 2.5 a hit": the on/off means differed by 1.29 against the check's bar. This
+    branch does not touch melee. `--p2-only meleehit` reruns: this branch failed 1 of 2 (the same numbers as the full lab's, 25.46/26.75; the other
+    run gave 24.87/26.76 and passed), integration passed 1 of 1 (25.08/27.0). INFERRED: a sampling flake in that check, not this pass's.
+- **Movement lab** (`AL_ONLY_MOVE=1`, 219 trials, one run each): integration 151 reached, 2 deaths, 0 falls; this branch (ba158334) **152**, 2 deaths,
+  0 falls. Flips: real-explore0 reached on this branch only. One death moved, real02-cavern (integration) to real18-cavern (this branch). No switch of
+  this pass acted on any trial.
+- **CombatHarness travel, ordinary levies** (15 levies, 900 tiles, ShipWorld copy, two runs each): integration 15/15, 5683 and 5702 ticks; this branch
+  15/15, 5726 and 5721 ticks; 105 of 105 routes found on every run. Every change sits behind an agent check (`AgentParity.IsAgent`, an agent body's
+  own action or partial).
+
+## Not done, and proposals (INFERRED)
+
+- **A falling body does not grab a rope it passes.** A player holding up or down does (`FindPulley`), as WALLCATCH assumes a player holds toward a
+  wall. Such a grab would make the rope a dig hangs behind it a real catch. It is not built: the hang would have to outlast the walk that a script
+  starts next, and the walk's goal ends a hang today (ROPEIDLE releases on a new goal).
+- **A hit's knock-back does not take the body off a rope**, here or in climb_rope, rope_up and route rope runs. A player's does
+  (`velocity.X != 0` ends `pulley`). The descent is therefore safer than a player's. Matching it is a parity change for every rope hold at once.
+- **body_mine of the block under the body** is unchanged (the agent asked for that block). dig_to already refused a drop opened by its next step
+  down (OpenDrop); MINEDROP covers its other mining.
+- **A diagonal dig down** (down_left, down_right) mines the stair column beside the body, not its floor, so the check rarely fires there. Walking
+  onto a stair step over a drop is the walk's ledge rule, which this pass did not change.
+- Ordinary levies: no change proposed (they take no fall damage by default).

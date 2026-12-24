@@ -117,6 +117,7 @@ namespace Levy.Common.Agents.Body
 				int land = LandFor(c, fy, out bool lava);
 				if (lava) { last = $"lava at ({c},{land}) under the column beside it"; continue; }
 				if (land == int.MaxValue) { last = $"no ground in 600 tiles under ({c},{fy + 1})"; continue; }
+				if (land <= fy + 2) { last = $"the open column beside it ({c}) is too narrow for the body at row {land}"; continue; }   // (a 1-wide gap between the block and a wall: the 20 px body does not pass it, so there is no climb down there)
 				int need = Math.Max(0, land - (fy + 1)) + 3;
 				if (have < need) { last = $"the rope down the open column beside it ({c}) needs about {need} pieces and the bag holds {have}"; continue; }
 				return new RopeDescent(c, fy, land);

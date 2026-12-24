@@ -2473,7 +2473,7 @@ def e2e_craft(tk, adm):
         time.sleep(1.0)
 
     # ------------------------------------------------ 3b. (dighold) dig_hold down on the last block of a ledge over a 44-row pit: never mined from under the body; with rope it is hung beside it and climbed down
-    def ledge(depth=44): stage(); set_tiles(box_tiles(SX + 30, SX + 33, y0, y0 + depth, -1) + box_tiles(SX + 28, SX + 29, y0 + 1, y0 + depth, -1))
+    def ledge(depth=44): stage(); set_tiles(box_tiles(SX + 30, SX + 33, y0, y0 + depth, -1) + box_tiles(SX + 26, SX + 29, y0 + 1, y0 + depth, -1) + box_tiles(SX + 27, SX + 27, y0, y0, -1))   # (a two-block ledge, open on both sides under it, as at e2's cavern lip)
     for rope_n in (60, 0):
         clear_bag(); ledge(); admin("lab_heal")
         if rope_n: admin("give", agent=aid, item="Rope", count=rope_n)

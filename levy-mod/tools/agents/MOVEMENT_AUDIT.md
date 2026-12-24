@@ -1882,3 +1882,8 @@ no switch touched, re-run twice on each build: deaths 7 of 12 on both (d1-056 2/
 flooded shafts and the flooded pocket under d1's obsidian (realgoto's list), the same on both builds. Not this pass's.
 
 ## Gates
+
+(WIP, paused 2026-12-24 for usage.) Gates so far: AL_ONLY_MOVE on this branch (ba158334 build): 219 trials, 152 reached, 2 deaths (real18-cavern,
+real-dig2), 0 falls; no switch of this pass acted on any trial. The integration baseline's MOVE run was stopped at 156 of 219 trials (to rerun).
+CombatHarness travel: one baseline run seen 15/15 arrived, 5715 ticks; the other three runs' logs were lost (to rerun with `/home/user/dighold-lab/harness.sh`).
+Full lab (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, including the new craft check 3b): not run yet.

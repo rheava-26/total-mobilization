@@ -30,6 +30,8 @@ namespace Levy.Content.NPCs
 		/// <summary>The drowning switch for this body: an agent body's own (AGENTDROWN), else the setting.</summary>
 		private bool DrownOnHere => AgentBodyOn && global::Levy.Common.Agents.Parity.PlayerRules.Drown ? AgentDrownEnabled : DrownOn;
 
+		/// <summary>This body drowns (its drowning switch is on and it is not an officer): the breath guard's first question (Common/Agents/Body/BreathGuard.cs).</summary>
+		internal bool DrownsHere => DrownOnHere && !OfficerMode;
 		/// <summary>Harness telemetry: drowning losses taken and the life they cost.</summary>
 		internal int DrownHits, DrownDamageTotal;
 		/// <summary>The breath meter (the dummy's), for the harness.</summary>

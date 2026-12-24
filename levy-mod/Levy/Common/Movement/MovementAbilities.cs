@@ -52,6 +52,9 @@ namespace Levy.Common.Movement
 		public int AgentSafeFall;
 		/// <summary>Agent only: the widest gap a running player's full jump clears (0 = the levy rule).</summary>
 		public int AgentGapTiles;
+		/// <summary>Agent only (BREATH, Common/Agents/Body/BreathGuard.cs): the ticks a planned stretch under water may take on one breath (a share of the full meter), 0 = no limit (the body does not drown); and the ticks
+		/// of the current dive already spent (0 with the head in air). Set by the agent body each few ticks; the route search reads them at its start.</summary>
+		public int AgentDiveTicks, AgentDiveSpent;
 
 		/// <summary>Turns the agent profile on for an agent body (called only for agent bodies, after <see cref="ApplyPlayerJump"/>). The gap is the run speed times the time a full jump keeps the body in the air (up and back down to the same height under the player's gravity), three quarters of it for the run-up and the landing.</summary>
 		public void ApplyAgentNav()

@@ -1889,3 +1889,298 @@ The levymove course on d8e1d256: all off 10/15 arrived, 37 spike strikes, 1813 d
   44.5 / 32.2 ms a tick), and the ratio moves as much between two runs of one build as between builds (ROADMAP: "PerfBoss flood
   ratio noisy denominator"). The CombatFix levies cannot be hurt in that scene (`dontTakeDamage` every tick, so no dodge rolls), on a Gray Brick floor; the
   Bodyguard levies carry a Handgun and nothing else, on a flat floor (the ROADMAP lists its hunt check as a flicker in earlier ship runs).
+
+# breath (from worktree-levy-stardust 64da0c0, with climbhome and realgoto merged in): an agent body manages its breath
+
+Goal: parity2's AGENTDROWN (on by default) made agent bodies drown as players do, but nothing in the movement managed breath. A player
+manages it: dives only as far as one breath carries, and comes up for air when the bubbles run low. Every change is agent-only, with a
+`LEVY_*=0` switch. Code: `Common/Agents/Body/BreathGuard.cs`, the seams in `AgentBody.cs`, `AgentWayfinder.cs`, `Pathfinder.cs`
+(agent profile), `RoutePlanner.cs` (route key), `AgentTravelGo.cs`, `AgentActions*.cs` (`Resume`, `HeadedTo`, `BackToFace`),
+`StatusBuilder.cs`. Lab dir `/home/user/breath-lab/` (ports 9740-9742).
+
+## What Terraria does to a player (INFERRED from the code: tModLoader 2026.08.3.0 decompiled with ilspycmd)
+
+- `Player.CheckDrowning` (called each tick from `Player.Update`): the head is under liquid when `Collision.DrownCollision(position,
+  width, height, gravDir)` is true: a 10 x 12 px box at the top of the hitbox against any liquid tile that is not lava and not shimmer
+  (so water and honey drown; lava and shimmer never do, whatever the lava immunity). A Fish Bowl or Gold Goldfish Bowl helmet
+  (`armor[0].type` 250 / 4275) forces the flag on (the wearer drowns in air). A Breathing Reed held and not swinging turns it off when
+  the tile 44 px over the head is not liquid (a snorkel). `gills` (the Gills buff, `UpdateBuffs` type 4) flips it: `flag = getGoodWorld
+  && !flag` (For the Worthy: gills drown in air). `shimmering` and the Turtle mount (`MountID.Turtle` = 4) turn it off. For the local
+  player `accMerman` (Neptune's Shell 497, Moon Shell 861, Celestial Shell 3110) turns it off (and makes the player a merfolk).
+- Under: `breathCD++`; at `breathCDMax` the meter `breath` drops one; at 0 the player loses 2 life per step (no defense), and dies
+  `KillMe(ByOther(1))` at 0 life. In air: `breath += 3` a tick up to `breathMax`.
+- `breathMax` = 200 (`ResetEffects`). `breathCDMax` (property) = `breathEffectiveness` applied to 7, +1 while a Breathing Reed is held
+  and not animating, x6 with `accDivingHelm` (Diving Helmet 268 as armor; Diving Gear 394, Jellyfish Diving Gear 1860, Arctic Diving
+  Gear 1861 as accessories). So a bare breath lasts 200 x 7 = 1,400 ticks (23 s), 8,400 with diving gear, 2,800 with a reed; from empty
+  the meter is full again in 67 ticks of air. Mods change `breathMax` and `breathEffectiveness`.
+- The body's dummy runs exactly this (`SoldierNPC.Drown`, AGENTDROWN), so the guard reads the dummy's own `breath`, `breathMax`,
+  `breathCDMax`, `gills`, `accMerman`, `shimmering` and mount: whatever gear, buff or mod sets them counts.
+
+## What changed (agent-only; each switch on unless 0)
+
+- **BREATHPLAN**: the route search (`PathSearch`, agent profile only; `_dv` per cell, like the wing tank's `_fl`) and the trip planner
+  (`Wayfinder`, which explore's reach flood also uses) carry the ticks the head has been under water on the best way to each cell. A
+  step with the head under water (water two rows over the feet) adds its time (the edge cost x the walk's ticks per tile, x1.5 for the
+  water; a dig's own mining time); a step in air gives back 21 ticks of breath per tick. A step past 60% of the body's full breath is
+  not planned. A dig into ground with water beside or over the head counts as under water (the hole floods). Winged bodies, bodies
+  that breathe water and bodies that do not drown have no limit. Agent routes with a limit get their own route-cache key.
+- **BREATH**: the reflex, run by `AgentBody.Tick` ahead of the action, for hand calls, scripts' steps and idle bodies. Every 6 ticks
+  with the head under water and less than 80% of the breath left, `WayToAir` (Dijkstra through open water and air, 40 tiles round,
+  swim ticks by direction measured on the bench: 13 a row up, 14 across, 10 down) finds the nearest place the head is out and the body
+  can stay (a floor, or the water's top). When what is left is no more than that way's ticks x1.25 at the body's own measured pace plus
+  2 s (and never later than a quarter of the meter), the body swims there (the 20 px body leans to the clear side of its way, nudged the
+  last px, as the dig's lip step is), breathes until the meter is full, and hands back. The action's clock stops meanwhile; it goes on
+  through `Resume`: a dig (also a trip's dig leg) first swims back down the way it came to its face, a trip plans again from where the
+  body is, a walk gets a fresh headway clock. An air it could not swim to is not tried again. Three dives in a row that turn back no
+  nearer the action's goal end the action with the reason. A trip whose plan from deep in a dive does not reach the goal asks for air
+  first and plans again with a full breath. `hold` and `jump` (the agent's own keys) are left alone.
+- **BREATHLOW**: the `breath_low` event: under water with a third of the breath or less, once a dive and at most every 10 s: the
+  breath, the seconds left, the nearest air (where, how far, ground or the water's top), and whether the body is swimming up. `status`
+  shows the surfacing next to the breath. Information only.
+- Lab: `lab_breath` (switches at run time, counters, the guard's log); move part `breath`, opt-in; the move and real-move records carry
+  `min_breath`, `head_wet_ticks`, `max_dive_ticks`, `drown_hits`, `drown_damage`, `drown_deaths`, `surfacings`, `breath_log`.
+
+## The bug (OBSERVED)
+
+The ten wettest bench cases (the most wet ticks on rc328: seg1-025, seg1-026, seg1-035, seg3-029, seg3-031, squad-045, squad-099,
+squad-123, squad-159, squad-160; climbhome's lab was on another machine, so its ten were picked again the same way and hold its six
+drowned cases), on the integration tip 64da0c0 with this branch's telemetry only (`base10`): **7 drowned, 0 reached**. Each died 27-36 s
+in, after 966-1,743 ticks with the head under water: five digs down into flooded caves and two explores. The same build with
+`LEVY_AGENTDROWN=0` (`ctl10m`, after the climbhome merge): 0 deaths, 6 reached. Nothing in the body's movement looked at the meter.
+
+What the first cuts of the guard ran into, each seen in the lab's breath log and the move trace (`LEVY_MOVETRACE=5`), not guessed:
+- The swim up stopped a row under the air: `SwimAssist` only pushes while the goal is more than 16 px over the feet, and the air was one
+  row up (seg1-025 bobbed at rows 476/477 for 600 ticks and drowned). The way up now aims over each step and over the water's top.
+- The swim up was slower than estimated: 18-20 rows in 250-270 ticks, about 13 ticks a row (a wet NPC moves at half its velocity), not
+  the 5 that `SwimMaxUp` suggests; three bodies reached air with 19-41 breath left of 200. The step ticks are now the measured ones, and
+  each body's own pace (the last way up's ticks against its estimate) scales the next turn.
+- The body was pinned under a block of the column beside its shaft (squad-123: top at exactly row 702 for 7 s, the 20 px box 2 px into
+  the solid column 3347). It now leans to the clear side (`PathSearch.ALean`), nudged the last px.
+- After the breath a dig went back down its own flooded shaft one dig step at a time, 150 ticks a row (seg1-026: four steps, 0 blocks
+  mined, 600 ticks). A dig now swims back to its face first.
+- An air the body could not swim to was chosen again on every replan (seg3-031, 6 s at a dry cell beside it). It is not tried again.
+- A trip that asked for air before every plan took squad-074 off a 9-row dive it could finish and planned it from the water's top, where
+  the walk found no way. It now asks only when its plan from deep in a dive does not reach the goal.
+
+## Numbers (real-move bench, tML 08, one run each; OBSERVED)
+
+The ten wettest cases (above), runs as the code grew; reached / drowned:
+
+| run | build | reached | drowned |
+|---|---|---|---|
+| base10 | tip + telemetry, AGENTDROWN on | 0 | 7 |
+| ctl10m | climbhome merged, `LEVY_AGENTDROWN=0` | 6 | 0 |
+| fix10a | first guard | (stopped after seg1) | 3 of 3 |
+| fix10b | aim over the step | - | 4 (squad) |
+| fix10c | lean | 2 | 0 |
+| fix10d | back to the face | 5 | 0 |
+| fix10e | own pace | 4 | 0 |
+
+The wet set: every case whose start or goal is in water or whose rc328 run had wet ticks, 139 cases (`/home/user/breath-lab/wet_ids.txt`,
+the same picks as the full bench). Reached / deaths / drowned:
+
+| run | build | reached | deaths | drowned |
+|---|---|---|---|---|
+| rc328 (e0eac59, no drowning then) | | 93 | 0 | 0 |
+| control, `LEVY_AGENTDROWN=0` | c5e9a92 | 95 | 0 | 0 |
+| this branch, in the full bench | 3ea9225 | 89 | 0 | 0 |
+| this branch | 5906fa8+realgoto (c5e9a92) | 91 | 0 | 0 |
+| this branch, final | 8e5780b (parity3 and levymove merged) | 88 | 0 | 0 |
+
+So drowning on these cases is gone (0 in 3 x 139 runs; the lowest meter seen was 0 once, seg1-027: 7 drowning steps, 14 life, no
+death), and the body reaches 4-7 fewer than the control. The losses that repeat are time limits after surfacing: seg1-026, squad-037,
+squad-123 and squad-220 end at the bench's limit (76 / 37 / 57 / 49 s) with 1-4 surfacings, where the control (no breath) arrived in
+70 / 28 / 52 / 43 s. Those digs go down flooded shafts; a player with the same pickaxe would also spend the swims up and back
+(INFERRED: the bench's limit comes from the original call's time, made when bodies did not drown). The others flip between runs in
+both directions (seg3-029, seg3-043, squad-071, squad-074, squad-115, squad-166). seg2-026, lost once, reached in a single rerun on
+the final build in 11.2 s with BREATHPLAN on and 5.5 s with it off: the dive limit makes the route search work harder there.
+
+Full bench (`run_bench.sh`, 361 cases, the four regen327 worlds) on 3ea9225 against `rc328_e0eac59.jsonl.gz`: **251 vs 249 reached,
+0 deaths on both** (regen327 itself: 163). By call: dig_to 83 / 87, build_up 21 / 17, script:go_to 12 / 11, go_near 19 / 18, the rest
+equal. 13 gained, 11 lost; 26 cases surfaced. Data: `docs/agents/realmoves/breath_3ea9225.jsonl.gz`; the final wet run and its control
+`breath_wet_8e5780b.jsonl.gz`, `breath_wetctl_c5e9a92.jsonl.gz`. The full bench was not run again after the parity3 / levymove merge
+(the wet set was).
+
+## Gates (OBSERVED; where they stand at the pause)
+
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, ports 9740/9741) on 8e5780b (parity3 and levymove merged):
+  **683 pass / 1 fail, 74 exception lines**. The fail is the world-load placement check climbhome also saw ("respawn: a saved body put
+  back at world load over a 40-tile shaft appears on the floor beside it": one load at y 330 for a floor at 328, all alive and unhurt);
+  the respawn section alone on the same build: 21 / 0. parity2's two AGENTDROWN checks pass (the body is pinned in them).
+- **Ordinary levies, CombatHarness travel** (`LEVY_HARNESS_SCENARIO=travel`, 15 levies, `LEVY_TRAVEL_FROM=20 TO=920 CMDFAR=20
+  NOHOP=1`, port 9742), alternating builds, 0 exception lines: base (integration 795f52e) 15/15, 5726 / 5708 ticks, 105 routes found,
+  84,146 / 84,768 nodes; this branch (8e5780b) 15/15, 5702 / 5720 ticks, 105 found, 84,058 / 84,370 nodes. Unchanged: every breath
+  seam reads the agent profile (`_dvMax` is 0 unless `AgentNav`) or `AgentBodyOn`.
+- **Movement course** (`AL_ONLY_MOVE=1`, 219 trials, one run each): on the final build 12a5436 (= 8e5780b's code, parity3 and levymove
+  merged) **152 reached, 2 deaths, 0 drowned, 393 stuck spells, 0 exception lines**; on 7a2d4de (realgoto merged) 151, 2, 0, 392;
+  climbhome's tip 151, 2, 400. The deaths are Rolling Cactus (`touch_damage:484`): real18-cavern and real-dig2 on the final build
+  (real02-cavern and real-dig2 on 7a2d4de), the spots combatleash traced, where which trial meets the loosened cacti varies.
+- **Move part `breath`** (opt-in, `AL_MOVE_ARGS="--move-part breath"`, 7a2d4de): 11 pass / 2 fail. Pass: no drowning in all seven
+  trials; Diving Gear carries the body through the sealed 150-tile tunnel the bare body's plan refuses (the planner reads the gear);
+  the idle body at the bottom of the pool comes up (2 surfacings, 3 breath_low events); the dig under the pool arrives (2 surfacings);
+  the reflex alone (plan off) turns back and the breath_low event comes. Fail: "pocket" and "pocket_script" do not arrive through the
+  tunnel with an air bell: the walk sticks on the tunnel floor 18 tiles in ("a way exists, but the body could not get past"), at the
+  same place in the sealed tunnel with the guard and the plan both off (the control), so it is the walk under water, not breath
+  (INFERRED from that; the cause is not traced). It stays opt-in until that is found.
+
+## What still fails (INFERRED unless marked)
+
+- Digs down flooded shafts reach the bench's time limit more often than with drowning off (above): the swims are a player's cost.
+  A side trench to drain the shaft (the dig's own note) would be the player's answer; not built.
+- The underwater walk stall in the `pocket` station (above).
+- A Partial walk route may still go well into water (the dive limit keeps it within 60% of a breath) and stop there; the reflex then
+  brings the body up (OBSERVED once in the sealed station: breath down to 70 of 200).
+- Not handled: the Fish Bowl helmets (they drown the wearer in air; the guard only looks under water), Calamity's Abyss breath loss
+  (the guard reads the live meter, so it reacts, but the planner's budget does not know the Abyss drains faster).
+
+## Proposals for ordinary levies (not applied)
+
+- With the `SoldiersCanDrown` setting on, ordinary levies drown too and have no reflex. The same guard could run for them behind that
+  setting; Eve decides.
+
+# dighold (from worktree-levy-stardust 72622eda): dig_hold over a cavern lip, and the rope that held nothing
+
+The e2 death (46:09, HP 140/140, Levy 3.1.28 ea0a741d; `docs/agents/runs/2026-12-23-solo-ada-guide.md` on run-1223-solo): explore stopped at "the next
+row down opens a drop of 50 tiles" and its own advice said "Hang rope as you dig (body_dig_hold down puts rope behind you)". Ada called
+`body_dig_hold down`; it ended 0.6 s later with "mined 1 block ... hung 1 rope ... Stopped: an open drop of 14+ tiles is under you", and she fell 48
+tiles. Everything below is agent-only and each change has a `LEVY_*=0` switch. Lab dir `/home/user/dighold-lab/`. OBSERVED = a lab record or the
+run's own recorder; INFERRED = code reading or reasoning.
+
+## What happened (OBSERVED unless marked)
+
+The recorder (body samples every 30 ticks, the view record's tiles at tick 166027) puts the body at (3284.7, 903.7) with its 20 px box over columns
+3284 and 3285: a one-block ledge at the left wall of a cavern 47 rows deep (floor at row 952-955), 3285 open from row 896 down. The case was rebuilt
+with `realmoves/extra_cases.py` from that tick (bag, worn gear: Aglet, Shoe Spikes, Cloud in a Bottle, Rover Drive, 541 Rope) on e2's 100-minute
+world, the view record's tiles put back (`realmoves/solo1223/dighold/`, `x2-dighold`; the case also removes the platforms Ada placed there later,
+`rewind_platforms`, new). On the integration branch (72622eda, WALLCATCH and SPIKESLIDE in) the replay dies the same way: 3 Stone Blocks mined,
+2 rope hung, a 47-row fall, dead, 1 of 1 (and 5 of 5 with this branch's switches all off, including the variants below).
+
+Three things in the code, each confirmed in the lab trace (`dig_trace`, lab only):
+1. **The drop check came after the swing.** `DigHoldAction.Tick` swings at the block Smart Cursor picks in the rows under the feet, then, on a later
+   tick with nothing left in reach, `DeepDrop` stops it with "the way down is open". The body stood on 2 px of (3283,906) after the first two blocks
+   went; the third swing took that block, the box had no floor in any column, and it fell. Nothing looked at the drop before a block went.
+2. **The rope it hung held nothing.** `RopeTrail` puts a piece on the tile over the feet each row the body goes down, so a dug shaft can be climbed
+   back. A body is held on a rope only by an action that holds it (climb_rope, rope_up, a route's rope run); a falling body passes its own rope.
+   The dig_to refusal named it as the way down anyway.
+3. **WALLCATCH skipped the slide for a falling body with rope in its centre column**, as if the rope held it (`SoldierNPC.AgentWallCatch`). Not
+   reached in e2 (no wall within reach of the box), but the same rope trail sits in every shaft a dig_hold digs.
+
+INFERRED, not the cause here: in e2's real game the body had no WALLCATCH (3.1.28); on the integration branch the replay still dies, so WALLCATCH
+does not save this geometry. My first version of the new drop check let it through for the same reason: `PathSearch.SlideSafe` judged the drop
+slideable from the box's edge column, beside which a four-row step stands at the foot of the cavern, 14 px off the box. The body does not press
+against that; the fall check now asks SlideSafe about the body's centre column.
+
+## What a player does (decompiled tML 2026.08 `Terraria.Player`, ilspycmd 9.1)
+
+- **Mining the block under its own feet.** `PickTile` refuses only what `WorldGen.CanKillTile` refuses (something resting on the block). A player
+  can mine the last floor over a 50-tile drop, and then falls: `Update` hurts by `(rows - 25 - extraFall) * 10` from `fallStart`.
+- **A rope placed, then a fall past it.** A player is on a rope only in the `pulley` state. `FindPulley` runs each tick a player is not on one
+  (not frozen, webbed, stoned, jumping, hooked, mounted), and grabs only with **up or down held** and rope in the centre column at the grip row
+  `(position.Y - 8) / 16`; it then sets the player on the rope's centre (or 6 px to a side when the centre collides). On the rope `fallStart` follows
+  the player every tick, so the fall counts from where it lets go. A player holding nothing falls past a rope. A hit's knock-back takes a player off
+  a rope (`velocity.X != 0` ends `pulley`). So a rope behind a dig is a way back up, not a catch, unless the player holds up or down as it falls.
+- **On a rope with no key held** the speed decays to 0 (`velocity.Y *= 0.7`) and there is no gravity: the player hangs. With down held: +0.2 a
+  tick to 3, then +0.1, to the fall speed cap; off the rope's end the player lets go.
+- **Lowering a rope.** With rope held and the cursor on a rope tile in reach, `PlaceThing_Tiles_CheckRopeUsability` moves the target to the first
+  empty cell under the bottom of that rope, any depth (not under lava); the reach test is on the clicked tile. A plant, vine or web is not an
+  empty cell for that; `PlaceThing_Tiles` places over `Main.tileCut` (not 484) and `BreakableWhenPlacing` tiles when they are the target.
+- What a careful player does at a cavern lip with rope, then: from the ledge, a rope in the open column beside the block it stands on (rope stays
+  on a block beside it), clicked down to the cavern floor, then down it with down held. Without rope it does not mine that block.
+
+## What changed (agent-only, each with a `LEVY_*=0` switch)
+
+- **DIGHOLDDROP** (`DigHoldAction.Tick`, `DigDrop.FallIfGone`, `AgentDigDrop.cs`): before each swing, the fall the body would take if that block
+  were gone: none while a column of its box keeps a floor; otherwise the open rows to where the first column lands, judged by the player's rules
+  (past the agent's safe fall, not into a settled pool as the route search plans it, not down a wall its spikes slide on, and lava always). Such a
+  block is not mined. With rope the body goes down by ROPEDESCEND; without enough it stops, still on the ledge: "Stone Block at (3283,906) is the
+  last floor under you, and under it is a drop of 50 tiles (a fall that far costs about 260 life ...); the dig stopped before mining it (no rope in
+  the bag to climb down on) ...". This is the player's safe choice, not the player's rule (a player can mine it); it applies to dig_hold, which is
+  a held input the agent cannot watch tick by tick.
+- **ROPEDESCEND** (`RopeDescent`): at such a block, with rope for the whole drop plus three: a rope in the open column of the box beside the block
+  (the body's centre column first; never the block's own), lowered from the ledge to the ground with the button held and the cursor on the rope
+  (vanilla's own retarget puts each piece at the bottom; a vine, plant or web under the bottom is placed over directly), a piece or two over the
+  rope's top up to the body's grip, then the climb down with the player's down-held speed, held on the rope's centre (moved off a wall as climb_rope
+  does), the fall start reset every tick. It ends standing at the bottom: "the next block down was the last floor over a drop; hung 52 rope down the
+  open column beside it (3284) and climbed down 50 tiles to (3284,954)". The body stays on the ledge until the rope is down, so a refusal or a
+  short rope leaves it there. The dig's own time does not cut a descent short. The tool text now says dig_hold does this, that the rope it hangs
+  behind it does not catch a fall, and dig_to's refusal points to it (with the switches off the old text stands).
+- **ROPEIDLE** (`SoldierNPC.AgentRopeIdle.cs`): a descent cut short (the agent cancels it, or replaces it with a script, as Ada did with go_to when
+  the Life Crystal came into view mid-fall) leaves the body hanging on the rope, as a player with no key held, until a new action moves it (a walk,
+  a climb, a route's rope run) or the rope under its grip is gone. With it off the body lets go and falls from there.
+- **MINEDROP** (`MineAction.Tick`, careful mines only): the mining a movement does on its way (a dig_to's steps, vein mining, a climb's overhead
+  mining) never breaks the last floor under the body over a fall that hurts. `body_mine` is not careful and breaks what it is told to, as before.
+- **WALLROPE** (`SoldierNPC.AgentWallCatch`): the slide is no longer skipped for a falling body whose centre column has rope; a body actually held
+  on a rope has gravity off or a rope run under way, which the check already leaves alone.
+- Lab: a real-move case may name a second call fired once the body is N rows down (`then`), and may ask the rewind to remove platforms placed later
+  (`rewind_platforms`); a new craft check (3b) digs down at a one-block ledge over a 44-row pit, with 60 rope and with none.
+
+## Numbers (OBSERVED, tML 08)
+
+**The e2 case** (`realmoves/solo1223/dighold/dig_cases.jsonl`, e2's world; deaths of runs):
+
+| case | integration 72622eda | this branch, switches off | this branch |
+|---|---|---|---|
+| x2-dighold (Ada's bag, 541 rope) | dead (1 of 1) | dead | **at the floor (3284,954) in 10.7 s, no fall, no damage** (3 of 3) |
+| x2-dighold-norope | dead | dead | stops before the last block, on the ledge, unhurt |
+| x2-dighold-short (20 rope) | dead | dead | stops ("needs about 53 pieces and the bag holds 19"), unhurt |
+| x2-dighold-then (run_script go_to (3285,952) once 15 rows down, Ada's call) | - | dead | the go_to takes the rope on down and arrives, no fall |
+| x2-dighold-cancel (cancel_action 15 rows down) | - | dead | hangs at row 920; with ROPEIDLE off alone: dead |
+
+**The e1 case of the same bug** (h1-311538: e1 311538, `body_dig_hold down` at (3186,1012) mined into a 32-row cave full of cobwebs; in the run
+the body fell to row 1044 among Wall Creepers and lived). On the integration build the replay falls the same 31 rows and takes no fall damage
+(the webs break the fall). This branch's bench build stopped before the block ("Cobweb ... is in the way of the rope", then, with webs allowed,
+"the rope would not hang lower": a web under the rope's bottom); the final build places the rope over the webs and climbs down 25 rows, no fall,
+no damage, 9.7 s.
+
+**The dig-down bench** (one run per build, then the flips re-run twice on both): integration 72622eda against this branch (the bench build
+0f311b80's predecessor 2e97fa84; the two later changes act only once DIGHOLDDROP has fired), hostiles cleared, the d/e cases on each run's
+100-minute world, regen327's dig_to cases on the regenerated AdaCmp (`realmoves/solo1223/bench/`):
+
+| group | cases | reached base / branch | deaths base / branch | fall damage |
+|---|---|---|---|---|
+| regen327 dig_to | 123 | 84 / 82 | 8 / 9 | 0 / 0 |
+| d dig_to down | 24 | 6 / 6 | 9 / 9 | 0 / 0 |
+| d explore down | 14 | 11 / 10 | 2 / 3 | 0 / 0 |
+| d dig_hold down (the runs' own calls) | 5 | - | 0 / 0 | 0 / 0 |
+| e dig_to down | 7 | 3 / 3 | 2 / 2 | 0 / 0 |
+| e explore down | 32 | 27 / 26 | 5 / 6 | 0 / 0 |
+| e dig_hold down | 4 | - | 0 / 0 | 0 / 0 |
+| all | 209 | 131 / 127 | 26 / 29 | 0 / 0 |
+
+A switch of this pass acted on one bench case (h1-311538, above). The six flips (d1-056, d2-030, d3-035, e2-052, seg2-010, seg3-030) are all cases
+no switch touched, re-run twice on each build: deaths 7 of 12 on both (d1-056 2/2 both, seg3-030 2/2 both, d2-030 base 1/2 branch 2/2, d3-035 base
+2/2 branch 1/2), reached seg2-010 base 2/2, branch 1/2, e2-052 2/2 both. Every bench death is drowning (wet 1,600-2,300 ticks, no fall damage):
+flooded shafts and the flooded pocket under d1's obsidian (realgoto's list), the same on both builds. Not this pass's.
+
+## Gates
+
+Run on the final build unless marked (tML 08, `/home/user/dighold-lab/gates/`):
+- **Full agent lab** (`AL_TIMEOUT=6000 agentlink_lab.sh -b -t 08`, on c6 build ce26dc80): **673 pass / 2 fail**, 74 exception lines (the lab's own
+  injected faults, as in every pass since movepass3). The two failures:
+  - the new craft check 3b with rope. Its first scene left a one-wide gap between the ledge block and the pit wall. The 20 px body cannot pass that
+    gap, and the descent answered "climbed down 0 tiles" while still standing on the ledge (safe, but the words were wrong). Fixed: a column whose
+    way down is that narrow is not taken ("too narrow for the body"), and the scene is now a two-block ledge open on both sides, as at e2.
+    `AL_ONLY_CRAFT=1 -b` on the final build: **26/0**, the check reached the bottom (45 rows, 50 rope, no fall hit, life kept), and the no-rope check
+    stopped on the ledge.
+  - parity2 AGENTMELEEHIT "with it on ... armor penetration adds about 2.5 a hit": the on/off means differed by 1.29 against the check's bar. This
+    branch does not touch melee. `--p2-only meleehit` reruns: this branch failed 1 of 2 (the same numbers as the full lab's, 25.46/26.75; the other
+    run gave 24.87/26.76 and passed), integration passed 1 of 1 (25.08/27.0). INFERRED: a sampling flake in that check, not this pass's.
+- **Movement lab** (`AL_ONLY_MOVE=1`, 219 trials, one run each): integration 151 reached, 2 deaths, 0 falls; this branch (ba158334) **152**, 2 deaths,
+  0 falls. Flips: real-explore0 reached on this branch only. One death moved, real02-cavern (integration) to real18-cavern (this branch). No switch of
+  this pass acted on any trial.
+- **CombatHarness travel, ordinary levies** (15 levies, 900 tiles, ShipWorld copy, two runs each): integration 15/15, 5683 and 5702 ticks; this branch
+  15/15, 5726 and 5721 ticks; 105 of 105 routes found on every run. Every change sits behind an agent check (`AgentParity.IsAgent`, an agent body's
+  own action or partial).
+
+## Not done, and proposals (INFERRED)
+
+- **A falling body does not grab a rope it passes.** A player holding up or down does (`FindPulley`), as WALLCATCH assumes a player holds toward a
+  wall. Such a grab would make the rope a dig hangs behind it a real catch. It is not built: the hang would have to outlast the walk that a script
+  starts next, and the walk's goal ends a hang today (ROPEIDLE releases on a new goal).
+- **A hit's knock-back does not take the body off a rope**, here or in climb_rope, rope_up and route rope runs. A player's does
+  (`velocity.X != 0` ends `pulley`). The descent is therefore safer than a player's. Matching it is a parity change for every rope hold at once.
+- **body_mine of the block under the body** is unchanged (the agent asked for that block). dig_to already refused a drop opened by its next step
+  down (OpenDrop); MINEDROP covers its other mining.
+- **A diagonal dig down** (down_left, down_right) mines the stair column beside the body, not its floor, so the check rarely fires there. Walking
+  onto a stair step over a drop is the walk's ledge rule, which this pass did not change.
+- Ordinary levies: no change proposed (they take no fall damage by default).

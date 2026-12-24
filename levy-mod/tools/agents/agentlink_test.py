@@ -2520,6 +2520,23 @@ def e2e_craft(tk, adm):
         if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
         time.sleep(1.0)
 
+    # ------------------------------------------------ 3b. (dighold) dig_hold down on the last block of a ledge over a 44-row pit: never mined from under the body; with rope it is hung beside it and climbed down
+    def ledge(depth=44): stage(); set_tiles(box_tiles(SX + 30, SX + 33, y0, y0 + depth, -1) + box_tiles(SX + 26, SX + 29, y0 + 1, y0 + depth, -1) + box_tiles(SX + 27, SX + 27, y0, y0, -1))   # (a two-block ledge, open on both sides under it, as at e2's cavern lip)
+    for rope_n in (60, 0):
+        clear_bag(); ledge(); admin("lab_heal")
+        if rope_n: admin("give", agent=aid, item="Rope", count=rope_n)
+        tpx(adm, SX + 29, f); time.sleep(0.8); fs0 = stat("lab_fall_stats", agent=aid); h0 = body(tk)["hp"]
+        r, last, b = act(tk, "body_dig_hold", direction="down", seconds=20, torches=False, max_s=90)
+        time.sleep(1.5); fs1 = stat("lab_fall_stats", agent=aid); b = body(tk); hits = fs1.get("fall_hits", 0) - fs0.get("fall_hits", 0)
+        rp = tiles_in(SX + 26, SX + 34, f - 4, y0 + 46, ROPE)
+        note(f"craft dig_hold down at a ledge over a 44-row pit, {rope_n} rope: {last[:400]}; body ({b['x']},{b['y']}) hp {h0}->{b['hp']}; fall hits {hits}; rope tiles {rp}; alive {fs1.get('alive')}")
+        if rope_n: check("craft: dig_hold down on the last block of a ledge over a 44-row pit hangs rope beside it and climbs down: the body reaches the bottom with no fall and its life kept", bool(fs1.get("alive")) and hits == 0 and b["hp"] >= h0 and b["y"] >= y0 + 40 and rp >= 40 and "climbed down" in last, f"({b['x']},{b['y']}) hp {h0}->{b['hp']} hits {hits} rope {rp} {last[-240:]}")
+        else: check("craft: with no rope, dig_hold down stops before mining the last block over a 44-row pit and says why; the body stays on the ledge unhurt", bool(fs1.get("alive")) and hits == 0 and b["y"] <= f + 1 and "last floor under you" in last, f"({b['x']},{b['y']}) hits {hits} {last[-240:]}")
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            if not admin("lab_fast_respawn", agent=aid, ticks=60).get("dead"): break
+            time.sleep(1.0)
+
     # ------------------------------------------------ 4. the body's motion as a client sees it
     stage(); admin("lab_heal"); fs = stat("lab_fall_stats", agent=aid); top = float(fs.get("run_speed", 3.0) or 3.0)
 
@@ -4606,7 +4623,7 @@ def mv_trial(tk, adm, label, tname, tl, args, kit, max_s, start, goal, extra_rec
     straight = ((gx - sx) ** 2 + (gy - sy) ** 2) ** 0.5
     rec = {"label": label, "trial": tname, "tool": tl, "args": args, "kit": [k[0] for k in kit], "start": [sx, sy], "goal": [gx, gy], "end": [fx, feet_y], "reached": bool(reached), "ended": ended,
            "text": (text or "")[:500], "started": started, "secs": secs, "straight": round(straight, 1)}
-    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
+    for k in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "honey_ticks", "falls", "fall_damage", "min_life", "deaths", "min_breath", "head_wet_ticks", "max_dive_ticks", "drown_hits", "drown_damage", "drown_deaths", "surfacings", "breath_log", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "gap_tiles", "run", "route_dbg", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "move_trace", "fight"):
         rec[k] = rep.get(k)
     rec["samples"] = rep.get("samples", []) if keep_samples else rep.get("samples", [])[-40:]; rec["dbg"] = dbg; rec["death_text"] = deaths_ev; rec["hazards"] = hz
     if extra_rec: rec.update(extra_rec)
@@ -4889,6 +4906,10 @@ def e2e_move():
                     mv_trial(tk, adm, f"{st['id']}{rep}", "queue_go", "script:queue", {"steps": [{"action": "go_to", "tile": st["goal"], "walk_only": True}]}, KW, 40, st["start"], st["goal"], {"expect": "reach", "air_arm": [1, 2, -2, md]})
         except Exception as e:
             import traceback; traceback.print_exc(); log(f"move air threw {type(e).__name__}: {e}")
+    if "breath" in parts:   # (breath, opt-in) water a player swims on one breath or does not: the body must never drown, and must arrive where one breath (or its gear) carries it
+        try: move_breath(tk, adm)
+        except Exception as e:
+            import traceback; traceback.print_exc(); log(f"move breath threw {type(e).__name__}: {e}")
     if "course2" in parts:   # the movepass4r-2 stations, on a row of their own after everything else (the default course and the real pairs are as before)
         try:
             c2 = admin("lab_move_course", set="mp4r2"); c2["set"] = "mp4r2"
@@ -4903,6 +4924,51 @@ def e2e_move():
     if A.move_hold > 0: note(f"move: holding the server {A.move_hold} s for probes"); time.sleep(A.move_hold)
     rows = [json.loads(l) for l in open(MV_OUT)]
     note(f"move done: {len(rows)} trials, reached {sum(r['reached'] for r in rows)}, deaths {sum((r.get('deaths') or 0) for r in rows)}, falls {sum((r.get('falls') or 0) for r in rows)}")
+
+
+def move_breath(tk, adm):
+    """(breath) The move part "breath" (set "breath" of lab_move_course): a flooded tunnel 150 long sealed by rock (no way round; the kit has no pickaxe), the same 92 long with an air bell halfway, a pool 30 deep
+    with an idle body at its bottom, and a dig to a goal under the pool's floor. The switches flip at run time (lab_breath). Every trial must end with no drowning; the tunnel with an air bell and the tunnel with Diving Gear
+    must be reached. The guard off and the plan off together is the control (OBSERVED only: it shows the course can drown a body)."""
+    aid = adm["id"]
+    def course(): return {x["id"]: x for x in admin("lab_move_course", set="breath")["stations"]}
+    def sw(on=True, plan=True): return admin("lab_breath", on=on, plan=plan, event=True)
+    def ok_dry(r): return (r.get("deaths") or 0) == 0 and (r.get("drown_deaths") or 0) == 0
+    def line(r): return f"reached={r.get('reached')} ended={r.get('ended')} {r.get('secs')}s deaths={r.get('deaths')} drowned={r.get('drown_deaths')} breath_min={r.get('min_breath')} dive={r.get('max_dive_ticks')} surf={r.get('surfacings')} :: {(r.get('text') or '')[:200]}"
+    res = {}
+    try:
+        for name, on, plan, wear, tl, sid, kit, max_s in (
+                ("sealed", True, True, None, "body_go_to", "dive_sealed", K0, 60),
+                ("sealed_reflex", True, False, None, "body_go_to", "dive_sealed", K0, 90),
+                ("sealed_gear", True, True, "Diving Gear", "body_go_to", "dive_sealed", K0, 90),
+                ("pocket", True, True, None, "body_go_to", "dive_pocket", K0, 60),
+                ("pocket_script", True, True, None, "script:go_to", "dive_pocket", K0, 60),
+                ("pool_dig", True, True, None, "body_dig_to", "pool_dig", KD, 75),
+                ("sealed_control", False, False, None, "body_go_to", "dive_sealed", K0, 60)):
+            c = course(); st = c[sid]; sw(on, plan); ev0 = admin("lab_breath")["events"]
+            admin("lab_rm_kit", agent=aid, items=[], wear=[wear] if wear else [])
+            r = mv_trial(tk, adm, f"breath_{name}", "go" if "go_to" in tl else "dig", tl, {}, kit, max_s, st["start"], st["goal"])
+            admin("lab_rm_kit", agent=aid, items=[]); r["breath_events"] = admin("lab_breath")["events"] - ev0; res[name] = r
+            log(f"MOVE breath_{name} (guard {on}, plan {plan}, wear {wear}) {line(r)} breath_low events {r['breath_events']}")
+        c = course(); st = c["pool_idle"]; sw(True, True); ev0 = admin("lab_breath")["events"]
+        mv_reset(tk, adm); admin("lab_set_time", day=True); admin("lab_clear_hostiles"); admin("lab_heal")
+        tp(adm, *st["start"]); admin("lab_move_kit", agent=aid, items=K0); time.sleep(0.5)
+        admin("lab_move_track", agent=aid, start=True); time.sleep(45.0)
+        rep_ = admin("lab_move_track", agent=aid, stop=True) or {}; b = body(tk)
+        ri = {"label": "breath_pool_idle", "trial": "idle", "tool": "-", "start": st["start"], "goal": st["goal"], "end": [b.get("x"), b.get("y")], "ended": "idle", "secs": 45, "breath_events": admin("lab_breath")["events"] - ev0}
+        for k in ("deaths", "drown_deaths", "min_breath", "max_dive_ticks", "head_wet_ticks", "surfacings", "breath_log", "samples", "min_life"): ri[k] = rep_.get(k)
+        ri["reached"] = ok_dry(ri); res["pool_idle"] = ri
+        with open(MV_OUT, "a") as f: f.write(json.dumps(ri) + "\n")
+        log(f"MOVE breath_pool_idle {line(ri)} breath_low events {ri['breath_events']}")
+    finally:
+        sw(True, True)
+    for name in ("sealed", "sealed_reflex", "sealed_gear", "pocket", "pocket_script", "pool_dig", "pool_idle"):
+        if name in res: check(f"breath {name}: the body does not drown", ok_dry(res[name]), line(res[name]))
+    for name in ("sealed_gear", "pocket", "pocket_script"):
+        if name in res: check(f"breath {name}: arrives (one breath, or Diving Gear, carries it)", bool(res[name].get("reached")) and ok_dry(res[name]), line(res[name]))
+    if "pool_idle" in res: check("breath pool_idle: an idle body at the bottom of a pool comes up for air", (res["pool_idle"].get("surfacings") or 0) >= 1 and ok_dry(res["pool_idle"]), line(res["pool_idle"]))
+    if "sealed_reflex" in res: check("breath sealed_reflex: the breath_low event came while the body dived", (res["sealed_reflex"].get("breath_events") or 0) >= 1, line(res["sealed_reflex"]))
+    if "sealed_control" in res: note(f"breath control (guard and plan off) on the sealed tunnel: {line(res['sealed_control'])}")
 
 
 # ================================================================================================ real-move benchmark (--only-realmove)
@@ -5001,7 +5067,7 @@ def rm_trial(tk, adm, c, terr, jump):
             rec["rewind"] = {"edits": len(ed), "near_start": sum(1 for e in ed if near(e, sx, sy)), "near_goal": sum(1 for e in ed if goal and near(e, gx, gy)),
                              "by_class": {str(k): sum(1 for e in ed if e[2] == k) for k in sorted(set(e[2] for e in ed))}}
             drops = []
-            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000]) or {}).get("drops") or []
+            for i in range(0, len(ed), 4000): drops += (admin("lab_rm_rewind", edits=ed[i:i + 4000], **({"platforms": True} if c.get("rewind_platforms") else {})) or {}).get("drops") or []
             rec["rewind"]["drops"] = drops   # items the rewind broke loose (furniture whose floor it put back), cleared before the trial
             if c.get("trees"):   # the case asks for the view's trees back (the rewind leaves non-solid tiles alone): a trunk tile on every open cell the view saw a tree in
                 tx0, tx1, ty0, ty1 = t["box"]; wx0, wx1, wy0, wy1 = w["box"]; tid = next((k for k, n in t["pal"].items() if n == "Trees"), None); put = []
@@ -5064,11 +5130,21 @@ def rm_trial(tk, adm, c, terr, jump):
             r = tool(tk, "body_" + c["call"], **c["args"]); started = json.dumps(r.get("result") if r.get("ok") else r.get("error"))[:300]
             if refused(r): ended = "refused"; text = started
             else:
-                time.sleep(0.3); n = 0; lastpos = None
+                time.sleep(0.3); n = 0; lastpos = None; then = c.get("then"); fired = None
                 while time.time() - t0 < max_s:
                     b = body(tk)
+                    if then and fired is None and b.get("y") is not None and b["y"] + 1 - sy >= then.get("when_dy", 10**9):   # (dighold) a second call once the body is this many rows down (Ada's go_to mid-fall at 46:09)
+                        fr = tool(tk, then["tool"], **then.get("args", {})); fired = {"t": round(time.time() - t0, 1), "at": [b.get("x"), b.get("y")], "r": json.dumps(fr.get("result") if fr.get("ok") else fr.get("error"))[:300]}; rec["then"] = fired
+                        if then["tool"] == "run_script":
+                            while time.time() - t0 < max_s + 8:
+                                done = None
+                                for e in events(tk, 1.0, ["script_done", "script_stuck", "script_cancelled", "script_died"]):
+                                    if e["kind"] in ("script_done", "script_stuck", "script_cancelled", "script_died"): done = e
+                                if done: fired["end"] = done.get("text", "")[:300]; break
+                            ended = "then"; text = fired.get("end", ""); break
+                        continue
                     if not b.get("busy"): ended = "done"; text = b.get("last_result", ""); break
-                    time.sleep(0.5); n += 1
+                    time.sleep(0.1 if then else 0.5); n += 1
                     if n % 6 == 0:
                         if not hostile: admin("lab_clear_hostiles")
                         pos = (b.get("x"), b.get("y"))
@@ -5091,7 +5167,7 @@ def rm_trial(tk, adm, c, terr, jump):
         elif goal is None and c["call"] != "script:climb_out": reached = ended == "script_done" and not time_stop
         reached = bool(reached) and (rep.get("deaths") or 0) == 0
         rec.update({"end": [fx, feet_y], "reached": reached, "ended": ended, "text": (text or "")[:500], "started": started, "dbg": dbg})
-        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight"):
+        for kk in ("ticks", "path_tiles", "air_ticks", "wet_ticks", "lava_ticks", "falls", "fall_damage", "min_life", "deaths", "stuck_ticks", "stuck_spells", "stuck_max_ticks", "stuck_why", "jump_tiles", "max_feet_y", "travel", "plans", "progress", "climb_trace", "dig_trace", "switch_hits", "route_dbg", "move_trace", "fight_trace", "fight", "min_breath", "head_wet_ticks", "max_dive_ticks", "drown_hits", "drown_damage", "drown_deaths", "surfacings", "breath_log"):
             rec[kk] = rep.get(kk)
         rec["samples"] = rep.get("samples", [])[-30:]
         return rec
@@ -5120,7 +5196,7 @@ def e2e_realmove():
         with open(out, "a") as f: f.write(json.dumps(rec) + "\n")
         n += 1; n_ok += bool(rec.get("reached"))
         orc = (rec.get("oracle") or {}).get("label", "-")
-        log(f"REALMOVE {i + 1}/{len(cs)} {c['id']} {c['call']} {rec['start']}->{rec['goal']} oracle={orc} reached={rec.get('reached')} ended={rec.get('ended')} {rec.get('secs')}s path={rec.get('path_tiles')} falls={rec.get('falls')} deaths={rec.get('deaths')} stuck={rec.get('stuck_spells')} orig={c['outcome']} :: {(rec.get('text') or '')[:160]}")
+        log(f"REALMOVE {i + 1}/{len(cs)} {c['id']} {c['call']} {rec['start']}->{rec['goal']} oracle={orc} reached={rec.get('reached')} ended={rec.get('ended')} {rec.get('secs')}s path={rec.get('path_tiles')} falls={rec.get('falls')} deaths={rec.get('deaths')} drowned={rec.get('drown_deaths')} breath_min={rec.get('min_breath')} dive={rec.get('max_dive_ticks')} surf={rec.get('surfacings')} stuck={rec.get('stuck_spells')} orig={c['outcome']} :: {(rec.get('text') or '')[:160]}")
     rows = [json.loads(l) for l in open(out)]
     note(f"realmove done: {len(rows)} trials, reached {n_ok}, deaths {sum((r.get('deaths') or 0) for r in rows)}, skipped {sum(1 for r in rows if r.get('ended') == 'skipped')}")
     check("realmove: every picked case ran to a record", len(rows) == len(cs), f"{len(rows)}/{len(cs)}")

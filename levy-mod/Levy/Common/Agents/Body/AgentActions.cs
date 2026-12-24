@@ -24,6 +24,12 @@ namespace Levy.Common.Agents.Body
 		public abstract AgentActionResult Start(AgentBody b);
 		public abstract AgentActionResult Tick(AgentBody b);
 		public virtual void Cleanup(AgentBody b) { }
+		/// <summary>The body was taken away for air (<see cref="BreathGuard"/>) and is handed back, somewhere else: the action goes on from where the body is now. A result ends it at once; null runs on.</summary>
+		public virtual AgentActionResult Resume(AgentBody b) => null;
+		/// <summary>(BREATH) Where the action is headed, when it has one place: the breath guard asks whether each dive got the body nearer to it.</summary>
+		public virtual Point? HeadedTo => null;
+		/// <summary>(BREATH) After the breath the body swims back to where it turned before the action goes on (a dig works at its face).</summary>
+		public virtual bool BackToFace => false;
 		protected static AgentActionResult Ok(string s) => AgentActionResult.Success(s);
 		protected static AgentActionResult Fail(string s) => AgentActionResult.Fail(s);
 		protected static string P(Point p) => "(" + p.X + "," + p.Y + ")";
@@ -37,6 +43,9 @@ namespace Levy.Common.Agents.Body
 		public override string Name => _name;
 		public override int MaxTicks { get { int t = 0; foreach (var p in _parts) t += p.MaxTicks; return t; } }
 		public override AgentActionResult Start(AgentBody b) => StartFrom(b);
+		public override AgentActionResult Resume(AgentBody b) => _i < _parts.Length ? _parts[_i].Resume(b) : null;
+		public override Point? HeadedTo => _i < _parts.Length ? _parts[_i].HeadedTo : null;
+		public override bool BackToFace => _i < _parts.Length && _parts[_i].BackToFace;
 		private AgentActionResult StartFrom(AgentBody b)
 		{
 			while (_i < _parts.Length)
@@ -241,6 +250,8 @@ namespace Levy.Common.Agents.Body
 			if (Walker.At(b.Npc, stand, _near > 0 ? 0 : 1, 1, _near > 0)) return Ok((_note != null ? _note + "; " : "") + "already at " + P(stand));
 			return null;
 		}
+		public override Point? HeadedTo => _w?.Stand;
+		public override AgentActionResult Resume(AgentBody b) { if (_w != null) _w = new Walker(_w.Stand, _near > 0 ? 0 : 1, 1) { AnyInTile = _near > 0 }; return null; }   // (BREATH) the walk's headway clock starts again from the air
 		public override AgentActionResult Tick(AgentBody b)
 		{
 			Progress = "walking, " + (int)(Vector2.Distance(b.Npc.NPC.Bottom, TileNav.BottomCentre(_w.Stand.X, _w.Stand.Y)) / 16) + " tiles to go";
@@ -400,6 +411,12 @@ namespace Levy.Common.Agents.Body
 			Item tool = b.Bag[_slot];
 			if (tool == null || tool.IsAir) return Fail("the tool left the bag");
 			if (!AgentWorld.InReach(n.NPC.position, _t.X, _t.Y, tool.tileBoost)) { var r = Reach(b); if (r != null) return r; return null; }
+			// (dighold) the mining a movement does on its way (a dig's steps, vein mining) never breaks the last floor under the body over a fall that hurts (LEVY_MINEDROP); body_mine breaks what it is told to
+			if (!_wall && Careful && DigDrop.MineOn && !n.NPC.noGravity && !n.NPC.wet && global::Levy.Common.Agents.Parity.AgentParity.IsAgent(n) && Main.tile[_t.X, _t.Y].HasTile)
+			{
+				int rows = DigDrop.FallIfGone(n, _t.X, _t.Y, out bool hurts, out bool lv);
+				if (rows > 0 && hurts) { DigDrop.MineRefused++; SwitchHits.Hit("MINEDROP"); return Fail(DigDrop.Why(n, _t.X, _t.Y, rows, lv) + "; movement does not mine it (body_mine does when you mean to)"); }
+			}
 			b.Still = true; b.Goal = null;
 			Progress = $"swinging {tool.Name} at {_what} ({_swings} swings)";
 			if (!_fallback)

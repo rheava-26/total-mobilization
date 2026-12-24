@@ -78,6 +78,9 @@ namespace Levy.Common.Movement
 		/// <summary>Agent profile only: a step reached by climbing a rope or a vine (up, down, onto it from a ledge or a fall, and off it onto ground beside it). Route kind 5.</summary>
 		public const byte KindRope = 9;
 		private bool _agent, _aRopes, _aSlide; private int _aSafe;
+		// (agent, BREATH) the ticks under water since the last breath on the best way to each cell; a step that would take a stretch under water past the body's dive limit is not planned
+		private readonly ushort[] _dv; private int _dvMax, _dv0; private float _dvTpc, _dvRefill;
+		public static long StatDiveCuts;
 		/// <summary>
 		/// LEVY_LEVYSPIKES=0: an ordinary levy's route goes over spikes and other tiles that hurt on touch as over any floor. On (Eve 12-23): its route keeps off them when it can: the search is run first with every
 		/// cell that touches one closed (<see cref="LHazard"/>, the agent rule without its pressure plates, which a levy never trips), and only when that search does not reach the goal, having closed such a cell,
@@ -100,7 +103,7 @@ namespace Levy.Common.Movement
 		{
 			_maxW = maxW; _maxH = maxH; int cells = maxCells > 0 ? maxCells : maxW * maxH; _cells = cells;
 			_arcAy = new short[cells]; _arcCx = new short[cells]; int arcSpan = ArcMaxCruiseTiles + ArcMaxGlideCols + 4; _afr = new int[arcSpan]; _afs = new int[arcSpan]; _ats = new int[arcSpan]; _afl = new bool[arcSpan]; _atc = new sbyte[arcSpan];
-			_fl = new ushort[cells]; _trap = new int[cells]; _g = new float[cells]; _from = new int[cells]; _stamp = new int[cells]; _closed = new bool[cells]; _kind = new byte[cells];
+			_fl = new ushort[cells]; _dv = new ushort[cells]; _trap = new int[cells]; _g = new float[cells]; _from = new int[cells]; _stamp = new int[cells]; _closed = new bool[cells]; _kind = new byte[cells];
 			_hzGen = new int[cells]; _hzVal = new byte[cells];
 			_heapF = new float[Math.Min(cells * 2, 1 << 16)]; _heapI = new int[_heapF.Length];
 		}
@@ -117,6 +120,8 @@ namespace Levy.Common.Movement
 			Point t = TileNav.FeetTile(toWorld);
 			if (!TileNav.InBounds(s.X, s.Y) || !TileNav.InBounds(t.X, t.Y)) return false;
 			_agent = abilities.AgentNav && !TravelLegacy.On; _aRopes = _agent && !centred; _aSafe = abilities.AgentSafeFall; _aSlide = _agent && SlidePlanned && abilities.CanWallClimb && !abilities.HasWings && _aSafe > 0;
+			_dvMax = _agent && !abilities.HasWings ? Math.Min(60000, abilities.AgentDiveTicks) : 0; _dv0 = Math.Min(_dvMax, abilities.AgentDiveSpent);
+			_dvTpc = 1.5f * 16f / Math.Max(2f, abilities.MaxRunSpeed); _dvRefill = 3f * 7f;   // a tick of walking in water against the planned cost (slowed by the water), and the breath a tick in air gives back (3 points of 7 ticks)
 			_safe = safe && LevySpikesOn && !_agent && !TravelLegacy.On; _hotSafe = abilities.HotSafe;
 			if (!(_agent && ANode(s.X, s.Y)) && !TileNav.IsStandable(s.X, s.Y) && !TileNav.NearestStandable(s.X, s.Y, GoalSnapTiles, out s)) return false;   // (an agent in water, on a rope or standing over a crack starts where it is)
 			if (!(_agent && ANode(t.X, t.Y)) && !TileNav.IsStandable(t.X, t.Y) && !TileNav.NearestStandable(t.X, t.Y, GoalSnapTiles, out t)) return false;
@@ -165,7 +170,7 @@ namespace Levy.Common.Movement
 			_heapN = 0;
 			_startIdx = Idx(s.X, s.Y); _goalIdx = Idx(t.X, t.Y);
 			_bestIdx = _startIdx; _bestH = Heur(s.X, s.Y);
-			Open(_startIdx, -1, 0f, Heur(s.X, s.Y), KindWalk); _fl[_startIdx] = 0; _trap[_startIdx] = 0;
+			Open(_startIdx, -1, 0f, Heur(s.X, s.Y), KindWalk); _fl[_startIdx] = 0; _trap[_startIdx] = 0; _dv[_startIdx] = (ushort)(_dvMax > 0 && global::Levy.Common.Agents.Body.BreathGuard.HeadWetAt(s.X, s.Y) ? _dv0 : 0);
 			Status = State.Running;
 			return true;
 		}
@@ -881,8 +886,17 @@ namespace Levy.Common.Movement
 				if (fl > _maxFlight) return;
 				if (Travel6On && TileNav.IsStandable(x, y)) fl = 0;   // touching down refills the tank
 			}
+			int dv = 0;
+			if (_dvMax > 0 && from >= 0)
+			{
+				// (agent, BREATH) a stretch with the head under water adds its time to the dive; a step in air gives the breath back at three points a tick
+				float et = Math.Max(1f, (g - _g[from]) * _dvTpc);
+				if (global::Levy.Common.Agents.Body.BreathGuard.HeadWetAt(x, y)) { dv = _dv[from] + (int)et; if (dv > _dvMax) { StatDiveCuts++; return; } }
+				else dv = Math.Max(0, _dv[from] - (int)(et * _dvRefill));
+			}
 			if (_stamp[idx] == _gen && (_closed[idx] || g >= _g[idx])) return;
 			Open(idx, from, g, Heur(x, y), kind);
+			_dv[idx] = (ushort)Math.Min(ushort.MaxValue, dv);
 			if (kind == KindArc) { _arcAy[idx] = (short)(_arcAyT - _oy); _arcCx[idx] = (short)_arcCxT; }
 			_fl[idx] = (ushort)fl;
 			int tr = _trap[from];

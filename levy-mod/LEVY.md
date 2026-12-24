@@ -475,6 +475,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
   - the pauseOn kinds;
   - `fight_losing` (parity2): the body is losing a fight: who hits it, how hard, its life, whether its hits hurt them; once per fight, again only when it gets worse; information only;
   - `hit` names what hit the body (parity3): the creature or shooter, lava, a fall, drowning, spikes, or the debuffs burning it;
+  - `breath_low` (breath): the body is under water with a third of its breath or less: the seconds left and the nearest air; once a dive;
   - finds: `chest_found`, `crystal_found`, `ore_found`, `house_found`, `place_found`, `statue_found`, `ally_found`;
   - people: `human_joined`, `human_left`, `human_near`, `human_away`, `human_hurt`, `human_died`, `human_biome`, `human_ping`, `human_emote`;
   - `check_in`, `timer`, `action_done`, `action_failed`, `script_died`, `world_paused`.
@@ -500,6 +501,7 @@ Most tools are generated. Every method of `IAgentBody` and the other `IAgent*` i
   - It walks when that is about as quick. Otherwise it runs the legs one at a time and replans after each (`walk_only` opts out).
   - It never mines furniture, chests, doors, traps, housed rooms or blocks beside lava.
   - Every fix since `movepass` has its own `LEVY_*=0` switch.
+  - Breath (`breath`, `Body/BreathGuard.cs`): planned stretches under water stay within one breath from the body's gear and buffs, and the body comes up for air when the breath runs low, then goes on (`LEVY_BREATHPLAN`, `LEVY_BREATH`, `LEVY_BREATHLOW`).
 - **Measured two ways.**
   - The movement course: `AL_ONLY_MOVE=1`, 45 stations plus walkable and random real-terrain pairs, compared against a player oracle.
   - The real-move benchmark: `AL_ONLY_REALMOVE=1` replays **361 movement calls agents really made** on their own worlds, with the bag of that moment (`tools/agents/realmoves/REALMOVES.md`).
